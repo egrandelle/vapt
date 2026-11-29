@@ -453,6 +453,7 @@ def test_passo_1_confirma_os_valores_marcados_em_lote_no_chromium(job_email):
 
 # ------------------------------------------------------------------ revisao adversarial da 0.9.6
 def test_confirmacao_de_antes_da_096_cai_so_na_familia_com_texto_editado():
+    from vapt.derivacao import galeria as mg
     from vapt.tela import rascunho
     formatos = {'f1': {'formato': {'composicao': 'c'}, 'situacao': 'derivado'}}
     agora = te.impressao_das_pecas(['f1'], formatos, [])
@@ -469,8 +470,10 @@ def test_confirmacao_de_antes_da_096_cai_so_na_familia_com_texto_editado():
         'formatos': ['f1'], 'pecas': antes}}, ['f1'], agora, sem_edicao=alt)
 
     def fam(edicoes, pecas):
+        # n 218 (7): a confirmacao leva a versao da galeria de agora (sem ela, a familia nao vale como confirmada)
         return {'confirmada': True, 'edicoes': edicoes,
-                'confirmacao': {'formatos': ['f1'], 'pecas': pecas, 'arquivo_de_edicao': 'f1'}}
+                'confirmacao': {'formatos': ['f1'], 'pecas': pecas, 'arquivo_de_edicao': 'f1',
+                                'galeria': mg.GALERIA_VERSAO}}
     # a familia sem texto editado confirmada na 0.9.5 continua confirmada: a previa dela nao mudou
     assert rascunho.confirmada_para(fam([mover], antes), ['f1'], agora, sem_edicao=alt)
     assert rascunho.confirmada_para(fam([], antes), ['f1'], agora, sem_edicao=alt)

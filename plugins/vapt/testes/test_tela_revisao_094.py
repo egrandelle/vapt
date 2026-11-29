@@ -28,6 +28,7 @@ import test_tela_palco as tp
 import test_tela_salvar as tsv
 from vapt import contratos, humano
 from vapt.briefing import modelo as mb
+from vapt.derivacao import galeria as mg
 from vapt.derivacao import medida_quebras
 from vapt.derivacao import nucleo as nd
 from vapt.derivacao import quebras as mq
@@ -39,7 +40,7 @@ from vapt.tela import estado as te
 from vapt.tela import rascunho as tr
 
 ROT0 = {'graus': 0, 'sentido': None}
-CONF = {'origem': 'da', 'meio': 'tela', 'em': '2026-11-17T10:00:00'}
+CONF = {'origem': 'da', 'meio': 'tela', 'em': '2026-11-17T10:00:00', 'galeria': mg.GALERIA_VERSAO}
 FORMATOS = [('f1080x1920', 1080, 1920), ('f1080x1080', 1080, 1080), ('f300x600', 300, 600), ('f970x250', 970, 250)]
 LINHAS_KV = ('HAX O', 'HOAXAV', 'H HOXAV', 'OX VA')
 CORPO = 60.0

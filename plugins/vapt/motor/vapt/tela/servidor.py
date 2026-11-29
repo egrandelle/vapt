@@ -319,6 +319,10 @@ class ServidorTela:
                                  for g, f in (conteudo.get('familias') or {}).items()}
         self.pecas_da_tela = {g: f.get('pecas') for g, f in (conteudo.get('familias') or {}).items()}
         self.sem_edicao_da_tela = {g: f.get('pecas_sem_edicao') for g, f in (conteudo.get('familias') or {}).items()}
+        # n 216 (4): as versoes da galeria de cada familia; a nao confirmada cuja versao gravada saiu perde a escolha
+        self.versoes_da_tela = {g: list(f.get('versoes') or ()) for g, f in (conteudo.get('familias') or {}).items()}
+        # e a versao de partida (a 1a sem falha): a da familia com a copia de outra familia valendo, que trava a galeria
+        self.partidas_da_tela = {g: f.get('partida') for g, f in (conteudo.get('familias') or {}).items()}
         # decisao 199 (0.10.0): o arquivo de edicao de cada familia como a tela mostra; a primeira gravacao da familia
         # o grava no rascunho (vapt.tela.rascunho._com_a_estrutura)
         self.arquivos_da_tela = {g: f.get('arquivo_de_edicao') for g, f in (conteudo.get('familias') or {}).items()}
@@ -707,6 +711,8 @@ class ServidorTela:
         self.familias_da_tela = {g: list(f.get('formatos') or ()) for g, f in (novo.get('familias') or {}).items()}
         self.pecas_da_tela = {g: f.get('pecas') for g, f in (novo.get('familias') or {}).items()}
         self.sem_edicao_da_tela = {g: f.get('pecas_sem_edicao') for g, f in (novo.get('familias') or {}).items()}
+        self.versoes_da_tela = {g: list(f.get('versoes') or ()) for g, f in (novo.get('familias') or {}).items()}
+        self.partidas_da_tela = {g: f.get('partida') for g, f in (novo.get('familias') or {}).items()}
         self.arquivos_da_tela = {g: f.get('arquivo_de_edicao') for g, f in (novo.get('familias') or {}).items()}
         self.elementos_da_tela = novo.get('elementos')
         self._pendente = None  # o pedido de ato aberto e de antes do passo 3 novo
@@ -727,7 +733,8 @@ class ServidorTela:
             dados, de_outro = None, True
         if dados is not None and self.familias_da_tela:
             dados = rascunho.sem_confirmacao_velha(dados, self.familias_da_tela, self.pecas_da_tela,
-                                                   self.sem_edicao_da_tela)
+                                                   self.sem_edicao_da_tela, self.versoes_da_tela,
+                                                   self.partidas_da_tela)
         corpo = {'rascunho': dados, 'de_outro_laudo': de_outro, 'espera_ms': self.espera_rascunho_ms,
                  'job_id': self.job_id, 'laudo_sha256': self.laudo_sha256}
         return json.dumps(corpo, ensure_ascii=False).encode('utf-8'), MIME_JSON
@@ -813,7 +820,8 @@ class ServidorTela:
             return False
         if self.familias_da_tela:
             dados = rascunho.sem_confirmacao_velha(dados, self.familias_da_tela, self.pecas_da_tela,
-                                                   self.sem_edicao_da_tela)
+                                                   self.sem_edicao_da_tela, self.versoes_da_tela,
+                                                   self.partidas_da_tela)
         return bool(((dados.get('familias') or {}).get(familia) or {}).get('confirmada'))
 
     def _cronometro_depois_do_ato(self, ato, resposta):

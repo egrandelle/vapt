@@ -21,6 +21,7 @@ import test_derivacao_apoio as ap
 from vapt import contratos
 from vapt.briefing import modelo as mb
 from vapt.derivacao import diferenca as mdif
+from vapt.derivacao import galeria as mg
 from vapt.derivacao import impressao as mi
 from vapt.derivacao import nucleo as nd
 
@@ -28,7 +29,8 @@ Q = chr(13)
 TEXTO = 'VOX AH' + Q + 'OX HA' + Q
 # espacos de TEXTO nas posicoes 3 e 9; a quebra gravada (a unica que abre linha) na 6
 FUN = {1: 'fundo', 10: 'titulo', 30: 'logo_principal'}
-CONF = {'origem': 'fixture_de_teste', 'meio': 'medicao', 'em': '2026-11-10T10:00:00-03:00'}
+CONF = {'origem': 'fixture_de_teste', 'meio': 'medicao', 'em': '2026-11-10T10:00:00-03:00',
+        'galeria': mg.GALERIA_VERSAO}
 CODIGOS_DA_QUEBRA = {'quebra_fora_de_espaco', 'quebra_aprovada_invalida', 'quebra_fora_da_familia',
                      'quebra_proposta_sem_aprovacao', 'quebras_conflitantes', 'quebra_em_caixa_de_paragrafo',
                      'quebra_para_formato_inexistente', 'pendente_obrigatorio'}

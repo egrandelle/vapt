@@ -2481,6 +2481,7 @@ def _painel_e_aprovacoes(pasta, lidas=None):
     lidas: um dict que recebe {formato: derivacao gravada ou None}, para a previa do layout salvo (montar)."""
     from vapt import contratos
     from vapt.briefing import modelo as mb
+    from vapt.derivacao import galeria as mg
     from vapt.derivacao import nucleo as nd
     from vapt.entrega import nucleo_aprovar, portao
     from vapt.tela import servidor
@@ -2519,7 +2520,10 @@ def _painel_e_aprovacoes(pasta, lidas=None):
     entradas = _entradas_do_historico(pasta)
     mudancas = _mudancas_por_formato(pasta, entradas)
     linhas = []
-    confirmados = {x for c in b.get('composicoes') or [] if c.get('confirmada') for x in c.get('formatos') or []}
+    # a familia confirmada noutra versao da galeria (decisoes-v1.md, n 218, 7) conta como nao confirmada
+    confirmados = {x for c in b.get('composicoes') or []
+                   if c.get('confirmada') and mg.confirmacao_da_galeria_de_agora(c.get('confirmacao'))
+                   for x in c.get('formatos') or []}
     # 0.15.0: o formato cuja folha nao diz o tipo de arquivo, sem a escolha do DA, nao tem arquivo final (o portao
     # recusa com sem_tipos_aceitos_confirmados): o painel diz antes do clique em Aprovar
     sem_tipo = {x['chave'] for x in formatos_sem_tipo(pasta) if not x['tipos']}
@@ -2814,7 +2818,11 @@ def montar(pasta, teto=None):
                 # os elementos da mestre que a tela mostra, para o rascunho conferir a quebra de linha (revisao 2 do C)
                 'elementos': ({e['id']: list(e['layer_ids']) for e in r['kv']['elementos']}
                               if editor is not None else None),
-                'familias': {gid: {'formatos': fids, 'versoes': versoes[gid], 'pecas': pecas[gid], 'pecas_sem_edicao': sem_edicao[gid],
+                'familias': {gid: {'formatos': fids, 'versoes': versoes[gid],
+                                   # n 216 (4): a versao de partida (a 1a sem falha), a da familia nao confirmada cuja
+                                   # versao gravada saiu da galeria (rascunho.versao_na_pagina)
+                                   'partida': editor.versao_de_partida(gid) if editor else None,
+                                   'pecas': pecas[gid], 'pecas_sem_edicao': sem_edicao[gid],
                                    'por_confirmar': sorted(set(fids) & por_confirmar(r['formatos'])),
                                    'aviso': avisos[gid],
                                    # decisao 199: o arquivo de edicao (o gravado ou a regra), os separados dela e a

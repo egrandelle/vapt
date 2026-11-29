@@ -27,7 +27,8 @@ from vapt.derivacao import proposta
 from vapt.derivacao import solver as mod_solver
 from test_tela_escala import conteudo_escala, job_escala  # noqa: F401 - o job sintetico com a assinatura
 
-CONF = {'origem': 'fixture_de_teste', 'meio': 'medicao', 'em': '2026-11-11T10:00:00-03:00'}
+CONF = {'origem': 'fixture_de_teste', 'meio': 'medicao', 'em': '2026-11-11T10:00:00-03:00',
+        'galeria': mg.GALERIA_VERSAO}
 PISO = ('abaixo_do_piso_da_regra', 'distancia_menor_que_na_mestre')
 
 # KV sintetico 400 x 200: fundo, titulo e apoio a esquerda, a assinatura embaixo do apoio e um produto a direita. A

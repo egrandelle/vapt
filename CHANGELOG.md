@@ -2,6 +2,57 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.19.4 (29/11/2026): versões melhores quando a proporção muda muito
+
+Quarta leva dos pedidos de 25/11 (item 11, caminho A). Nas trocas grandes de proporção, como um KV deitado numa peça em pé, as versões da galeria pareciam chutadas. A galeria agora segue mais o que o KV mostra e ganha uma versão a mais que depende do KV.
+
+Aviso para os jobs gravados antes da 0.19.4: toda família confirmada pede a confirmação de novo uma vez, mexida ou não.
+
+- A confirmação agora leva a versão da galeria em que você a deu. A confirmação de outra versão vale como não confirmada. Por isso o aviso vale para toda família confirmada: o Vapt não separa as que o motor mexeu das que ficaram iguais.
+- Ao abrir a tela, cada família confirmada aparece pedindo a confirmação, com o botão "Confirmar família" e o rodapé "Falta confirmar N famílias para salvar." de sempre. Não há frase nova. Abrir a tela não grava nada. A família cuja versão saiu da galeria aparece na versão de partida, a 1ª sem falha; as outras ficam na versão que você escolheu.
+- Basta um clique por família. Se o motor mexeu nos blocos, você confirma o layout novo, o que está vendo.
+- No "Salvar e seguir", a família com o layout igual não refaz arquivo nenhum: a aprovação e a arte final ficam. A família com o layout mexido refaz os arquivos dela, e a aprovação deles cai, como em qualquer mudança. O mesmo vale quando o Claude refez a derivação do job antes da sua confirmação.
+- Até você confirmar, a entrega recusa esses formatos e o render pede a derivação de novo. Depois de refeita a derivação, o render faz a arte, mas a entrega continua recusando até a confirmação.
+
+O respiro e a margem:
+
+- Na peça em pé e no formato deitado, a margem lateral do texto sai do respiro do conteúdo do KV, e não do item mais colado à borda. No deitado, o respiro vem da borda do conteúdo mais perto da lateral do KV e nunca fica abaixo da margem de antes. O topo, a base e o formato quadrado ficam como antes.
+- Se o respiro deixar algum bloco pequeno demais, ou a versão não couber nele, essa versão volta à margem de antes. Ela não some da galeria.
+- No formato deitado, quando o respiro troca a divisão do texto, o Vapt gera a mesma versão também na margem de antes e fica com a de nota melhor.
+- Os legais colados à borda e a foto numa faixa lateral do formato deitado ficam na margem de antes, dos dois lados. O respiro vale só para o texto.
+
+O alinhamento:
+
+- Os blocos que começam juntos, terminam juntos ou têm o mesmo centro no KV continuam alinhados em todas as versões. Acaba a escada.
+- O grupo alinhado guarda o recuo do KV. Quando o título enche a coluna, ele não leva mais o grupo todo para o começo dela: o grupo pode passar por cima da arte livre até a margem.
+
+A versão a mais:
+
+- Cada formato pode ganhar uma versão a mais. Ela é a sua 1ª versão com uma mudança só; quando essa não serve, ela sai da 2ª, da 3ª ou da 4ª. Ela entra em 2º lugar, ou em 3º quando a 2ª é a versão de fundo. Ela nunca é a 1ª.
+- Na peça em pé, "…, com o texto e a chamada centralizados" ("…, com o texto centralizado" quando o KV não tem chamada): título, apoio e chamada vão ao eixo da coluna. Só as caixas mudam; as linhas de cada parágrafo mantêm o alinhamento do KV. O logo que o KV alinhava ao fim do texto vai ao eixo com as outras caixas. O logo que o KV já centrava no texto continua no centro. O logo que o KV alinhava ao começo do texto, ou que não se alinha com texto nenhum, vai ao começo do texto vizinho. Neste último caso, o logo do canto pode trocar de lado; a regra está em aberto com o Duda.
+- No formato deitado ou quadrado, quando o KV tem a chamada colada à base, "…, com o destaque e a chamada na base". O bloco ao lado da chamada entra na frase pelo nome dele; sem bloco ao lado, "…, com a chamada na base". A chamada fica na distância própria dela à base, como no KV. O destaque ao lado se alinha pela base com ela e não desce mais que ela. Se título, destaque e chamada terminam juntos à direita no KV, ou têm o mesmo centro, a linha da base acompanha o título. O destaque que não cabe na linha volta ao texto, e só a chamada desce. A linha pode passar por cima da arte livre do KV, mas não passa por cima da figura nem dos legais colados.
+- Na versão com a chamada na base, quando o título da versão regular está acima do tamanho do KV, a chamada nunca passa do título. Quando ele já está abaixo do tamanho do KV, a chamada fica do tamanho do KV, mesmo maior que o título, e só diminui se isso tirar o título do piso.
+- A versão a mais só entra quando a 1ª não tem falha, quando ela mesma não tem falha nem figura de fundo, quando ela não repete outra versão e quando a nota dela não é menor que a da regular que ela tira. Nas faixas muito alongadas, ela tende a não entrar.
+- Continuam até 4 cartões. Quando a versão a mais entra, sai a última regular, por isso a 4ª pode sair. Se a galeria tinha uma regular com falha só para chegar ao mínimo, sai ela.
+
+A versão de fundo:
+
+- A versão com a figura de fundo segue a regra das repetidas. Se só a foto muda e o texto fica quase igual ao de uma versão com a foto numa faixa, ela sai. Isso só vale quando essa versão com faixa está na galeria: se o teto de 4 cartões a tirar, a versão de fundo volta.
+
+A escolha que sai da galeria:
+
+- A família não confirmada cuja versão escolhida saiu da galeria volta à versão de partida, a 1ª sem falha, e confirma sem clique na galeria. Sem versão de partida, a tela pede um clique na galeria antes de confirmar. Isso vale também com a cópia de outra família valendo.
+- Quando as suas quebras de linha tiram da prévia o cartão que você clicou, o "Confirmar família" grava a versão de onde a prévia partiu, a janela cita essa versão e o cartão marcado passa a ser o dela.
+
+A cópia entre famílias:
+
+- A cópia do layout de outra família fica como era: ela usa a margem de antes, e não o respiro novo.
+- O Desfazer da cópia devolve a versão de partida quando a versão de antes saiu da galeria.
+
+A velocidade:
+
+- A conta que acerta cada versão ficou mais rápida. A galeria com a versão a mais continua dentro do tempo da prévia ao vivo, também no KV com muito texto.
+
 ## 0.19.3 (26/11/2026): o clique espera a sua última escolha ser salva
 
 Conserto combinado com o Duda depois da 0.19.2: um clique feito enquanto o Vapt salvava sozinho podia chegar antes da escolha que estava sendo salva.

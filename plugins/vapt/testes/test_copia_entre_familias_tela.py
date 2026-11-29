@@ -11,7 +11,12 @@
     motivo, o POST velho da pagina recusado com a frase, e o Desfazer;
   - o texto da janela (respostas 1, 2 e 6 do Duda) e o do ato familia com a copia valendo;
   - o estado: copiar_de e a orientacao de cada familia, copiar, a origem menor e a frase da copia sem efeito;
-  - humano.ATOS_DA_TELA com o comando novo.
+  - humano.ATOS_DA_TELA com o comando novo;
+  - a versao gravada que saiu da galeria (decisoes-v1.md, n 216, 4): a copia com a vista da pagina passa, de ou para
+    a familia, a familia com a copia valendo recebe a partida e confirma sem clique na galeria travada, e o Desfazer
+    da copia devolve a versao como a pagina a recebe, e nao a que saiu: a partida (None so sem a partida na galeria),
+    tambem no antes de dentro de uma copia de copia e na copia gravada quando a galeria ainda tinha a versao que saiu;
+    a confirmacao velha para a tela conta como sem confirmacao no Confirmar familia e no Copiar layout.
 Tudo sintetico: o KV da diagonal (sinteticos.kv_diagonal), numa pasta temporaria; nenhum job real.
 """
 import copy
@@ -427,6 +432,30 @@ def test_texto_da_janela_em_cada_caso(srv, job, monkeypatch):
     assert t.endswith('Esta família pede a sua confirmação de novo.')
 
 
+def test_texto_da_janela_com_a_confirmacao_de_um_job_de_antes(srv, job, monkeypatch):
+    """n 218, 7: o destino confirmado num job gravado antes da 0.19.4 (a confirmacao sem a versao da galeria) vale como
+    nao confirmado tambem na janela do Copiar layout, como a pagina o mostra: ela nao diz que a confirmacao cai nem que
+    o Desfazer nao a devolve, e termina pedindo a confirmacao depois."""
+    g, el = job['gid'], job['el']
+    destino, origem = g['f1080x1350'], g['f1080x1920']
+    mexida = [{'elemento': el['assinatura'], 'acao': 'mover', 'dx': 0.01, 'dy': 0}]
+    _com_o_rascunho(srv, job, mexida)
+    codigo, p = _pedir(srv, 'familia', {'familia': destino, 'versao': None, 'edicoes': mexida, 'quebras': []})
+    assert codigo == 200 and _confirmar(srv, p['pedido'])[0] == 200
+    dados = _rascunho(job)
+    conf = dados['familias'][destino]['confirmacao']
+    assert dados['familias'][destino]['confirmada'] is True and 'galeria' in conf
+    # o job de antes: a confirmacao sem a versao da galeria
+    dados['familias'][destino]['confirmacao'] = {k: v for k, v in conf.items() if k != 'galeria'}
+    contratos.gravar(job['job'] / tr.ARQUIVO, dados, tr.ESQUEMA)
+    ato = ta._atos_da_estrutura(job['job'], job['conteudo'])['familia_copiar']
+    monkeypatch.setitem(job['conteudo'], 'copiar', lambda _d, _o: _r())
+    t = ato.texto(_dados(job, destino, origem))
+    assert 'As edições e as quebras de linha que você fez nesta família saem.' in t
+    assert 'não devolve a confirmação' not in t and 'pede a sua confirmação de novo' not in t, t
+    assert t.endswith('Confira e confirme a família depois.'), t
+
+
 def test_copiar_layout_direto(srv, job):
     g = job['gid']
     destino, origem = g['f1080x1350'], g['f1080x1920']
@@ -544,3 +573,355 @@ def test_tela_montada_de_novo_usa_o_editor_novo(srv, job):
     assert novo is not velho and not novo._copias
     assert ato.validar(_dados(job, destino, origem)) is True and novo._copias
     assert edicao.caixas_de(conteudo['copiar'](destino, origem)['edicoes'])
+
+
+# ------------------------------------------------------------------ a versao gravada que saiu da galeria (n 216, 4)
+# a galeria de agora: a ultima regular (r4) saiu pelo teto de 4 quando a versao a mais entrou. O KV da diagonal nao
+# tem galeria nessas familias: a galeria e a partida entram so no conteudo da tela e na vista do servidor, como
+# estado.montar as passa numa familia com galeria
+GALERIA = ['r1', 'r1__centralizado', 'r2', 'r3']
+
+
+def _gravar_versao(job, gid, versao):
+    """Grava no rascunho a versao da familia gid direto no arquivo (o rascunho de um job de antes da n 216)."""
+    arq = job['job'] / tr.ARQUIVO
+    d = json.loads(arq.read_text(encoding='utf-8'))
+    d['familias'][gid]['versao'] = versao
+    arq.write_text(json.dumps(d, ensure_ascii=False), encoding='utf-8')
+    contratos.ler(arq, tr.ESQUEMA)
+
+
+def _com_a_galeria(monkeypatch, srv, job, gid):
+    fam = dict(job['conteudo']['familias'][gid], versoes=list(GALERIA), partida=GALERIA[0])
+    monkeypatch.setitem(job['conteudo']['familias'], gid, fam)
+    srv.versoes_da_tela = dict(srv.versoes_da_tela, **{gid: list(GALERIA)})
+    srv.partidas_da_tela = dict(srv.partidas_da_tela, **{gid: GALERIA[0]})
+
+
+def _da_pagina(srv):
+    """O rascunho como a pagina o recebe (/api/rascunho)."""
+    return json.loads(srv._rascunho_lido()[0].decode('utf-8'))['rascunho']
+
+
+@pytest.mark.parametrize('lado', ['de', 'para'])
+def test_copiar_com_a_familia_cuja_versao_saiu_da_galeria(monkeypatch, srv, job, lado):
+    """A familia nao confirmada cuja versao gravada saiu da galeria chega a pagina de volta na 1a (a partida; n 216,
+    4), e o "Copiar layout de outra familia" com a vista da pagina passa, de ou para ela, e grava. Antes, o ato
+    comparava a vista da pagina com o rascunho gravado cru e recusava sem motivo, e reabrir a tela nao resolvia."""
+    g = job['gid']
+    destino, origem = g['f1080x1350'], g['f1080x1920']
+    _com_o_rascunho(srv, job)
+    alvo = origem if lado == 'de' else destino
+    _gravar_versao(job, alvo, 'r4')
+    _com_a_galeria(monkeypatch, srv, job, alvo)
+    pag = _da_pagina(srv)
+    assert pag['familias'][alvo]['versao'] == GALERIA[0]
+    dados = {'familia': destino, 'de': origem,
+             'vista': {'de': _vista(pag['familias'].get(origem)), 'para': _vista(pag['familias'].get(destino))}}
+    codigo, p = _pedir(srv, 'familia_copiar', dados)
+    assert codigo == 200, p
+    assert _confirmar(srv, p['pedido'])[0] == 200
+    assert edicao.caixas_de(_rascunho(job)['familias'][destino]['edicoes'])
+
+
+def test_familia_com_a_copia_e_a_versao_que_saiu_confirma_sem_clique_na_galeria(monkeypatch, srv, job):
+    """A familia com a copia valendo (decisao 215) e a versao gravada que saiu da galeria (a copia de um job de antes
+    gravou a versao que o DA tinha clicado, a ultima regular): a galeria fica travada pela copia, e a pagina recebe a
+    versao de partida (a 1a), e nao None. O "Confirmar familia" com ela passa e grava a partida. Antes, a pagina
+    recebia None, o botao ficava desligado pedindo um clique na galeria travada, e o servidor recusava a 1a."""
+    g = job['gid']
+    destino, origem = g['f1080x1350'], g['f1080x1920']
+    _com_o_rascunho(srv, job)
+    codigo, p = _pedir(srv, 'familia_copiar', _dados(job, destino, origem))
+    assert codigo == 200 and _confirmar(srv, p['pedido'])[0] == 200
+    _gravar_versao(job, destino, 'r4')
+    _com_a_galeria(monkeypatch, srv, job, destino)
+    f = _da_pagina(srv)['familias'][destino]
+    assert f['versao'] == GALERIA[0] and edicao.caixas_de(f['edicoes']) and not f['confirmada']
+    codigo, p = _pedir(srv, 'familia', {'familia': destino, 'versao': f['versao'], 'edicoes': f['edicoes'],
+                                        'quebras': f.get('quebras') or []})
+    assert codigo == 200, p
+    assert _confirmar(srv, p['pedido'])[0] == 200
+    gravada = _rascunho(job)['familias'][destino]
+    assert gravada['confirmada'] is True and gravada['versao'] == GALERIA[0]
+    # sem a copia, a mesma versao que saiu tambem volta a 1a (n 216, 4); sem a partida na galeria, sem versao
+    assert tr.versao_na_pagina(dict(gravada, versao='r4', confirmada=False, copiado_de=None), GALERIA,
+                               GALERIA[0]) == GALERIA[0]
+    assert tr.versao_na_pagina(dict(gravada, versao='r4', confirmada=False, copiado_de=None), GALERIA, None) is None
+
+
+def _editor_com_a_galeria(monkeypatch, job, gid, a_partida=GALERIA[0]):
+    """O Editor da tela com a galeria de agora (GALERIA) e a partida dela (a_partida; a 1a por padrao) na familia gid,
+    como a tela de um job com a versao a mais."""
+    ed = job['editor']
+    versoes, partida = ed.versoes, ed.versao_de_partida
+    monkeypatch.setattr(ed, 'versoes', lambda g: set(GALERIA) if g == gid else versoes(g))
+    monkeypatch.setattr(ed, 'versao_de_partida', lambda g: a_partida if g == gid else partida(g))
+
+
+def test_desfazer_da_copia_nao_devolve_a_versao_que_saiu_da_galeria(monkeypatch, srv, job):
+    """A familia nao confirmada cuja versao gravada (r4) saiu da galeria chega a pagina de volta na 1a (a partida; n
+    216, 4). Depois da copia, o Desfazer devolve a pagina a copiado_de.antes (tela.js desfazerCopia), e a pagina nao
+    le o rascunho de novo: antes.versao e a versao como a pagina a recebia, a partida, e nao o r4 cru do rascunho.
+    Antes, o Desfazer voltava a pagina ao r4: o "Confirmar familia" ficava ligado e era recusado sem motivo, e o
+    "Salvar e seguir" dizia que as escolhas ainda estavam sendo salvas. Com o Desfazer gravado como a pagina o manda,
+    a vista dela e a do servidor batem e o "Confirmar familia" com a versao da pagina (a 1a) passa sem clique."""
+    g = job['gid']
+    destino, origem = g['f1080x1350'], g['f1080x1920']
+    _com_o_rascunho(srv, job)
+    _gravar_versao(job, destino, 'r4')
+    _com_a_galeria(monkeypatch, srv, job, destino)
+    _editor_com_a_galeria(monkeypatch, job, destino)
+    pag = _da_pagina(srv)
+    assert pag['familias'][destino]['versao'] == GALERIA[0]
+    dados = {'familia': destino, 'de': origem,
+             'vista': {'de': _vista(pag['familias'].get(origem)), 'para': _vista(pag['familias'].get(destino))}}
+    codigo, p = _pedir(srv, 'familia_copiar', dados)
+    assert codigo == 200, p
+    assert _confirmar(srv, p['pedido'])[0] == 200
+    pag = _da_pagina(srv)
+    c = pag['familias'][destino]['copiado_de']
+    antes = c['antes']
+    assert antes['versao'] == GALERIA[0], antes
+    assert _rascunho(job)['familias'][destino]['copiado_de']['antes']['versao'] == GALERIA[0]
+    # o Desfazer da pagina: a familia de antes, com copia_desfeita
+    familias = {gid: tce._f(x.get('versao'), x.get('edicoes'), x.get('quebras')) for gid, x in pag['familias'].items()}
+    familias[destino] = dict(tce._f(antes['versao'], antes.get('edicoes'), antes.get('quebras')),
+                             copia_desfeita=c['em'])
+    assert _post(srv, familias)[0] == 200
+    gravada = _rascunho(job)['familias'][destino]
+    assert gravada.get('versao') == GALERIA[0] and not gravada.get('copiado_de')
+    vista = {gid: {k: v for k, v in f.items() if k != 'copia_desfeita'} for gid, f in familias.items()}
+    assert tr.mesma_vista(job['job'], {'job_id': srv.job_id, 'laudo_sha256': srv.laudo_sha256, 'familias': vista},
+                          srv.versoes_da_tela, srv.partidas_da_tela)
+    codigo, p = _pedir(srv, 'familia', {'familia': destino, 'versao': GALERIA[0], 'edicoes': gravada['edicoes'],
+                                        'quebras': gravada.get('quebras') or []})
+    assert codigo == 200, p
+
+
+def test_desfazer_da_copia_de_copia_devolve_a_partida_da_copia_de_antes(monkeypatch, srv, job):
+    """Copia de copia: a familia com a copia valendo e a versao gravada que saiu da galeria (r4) recebe a partida na
+    pagina (a galeria fica travada pela copia). A 2a copia guarda em antes.versao essa partida, e nao o r4: o
+    Desfazer devolve a copia de antes, valendo, com a versao que o "Confirmar familia" aceita."""
+    g = job['gid']
+    destino, origem = g['f1080x1350'], g['f1080x1920']
+    _com_o_rascunho(srv, job)
+    codigo, p = _pedir(srv, 'familia_copiar', _dados(job, destino, origem))
+    assert codigo == 200 and _confirmar(srv, p['pedido'])[0] == 200
+    _gravar_versao(job, destino, 'r4')
+    _com_a_galeria(monkeypatch, srv, job, destino)
+    _editor_com_a_galeria(monkeypatch, job, destino)
+    job['editor']._copias.clear()
+    pag = _da_pagina(srv)
+    assert pag['familias'][destino]['versao'] == GALERIA[0]
+    dados = {'familia': destino, 'de': origem,
+             'vista': {'de': _vista(pag['familias'].get(origem)), 'para': _vista(pag['familias'].get(destino))}}
+    codigo, p = _pedir(srv, 'familia_copiar', dados)
+    assert codigo == 200, p
+    assert _confirmar(srv, p['pedido'])[0] == 200
+    antes = _rascunho(job)['familias'][destino]['copiado_de']['antes']
+    assert antes.get('copiado_de') and antes['versao'] == GALERIA[0], antes
+
+
+def _com_a_galeria_de(monkeypatch, srv, job, gid, galeria):
+    """A tela e o Editor com a galeria dada na familia gid (a 1a e a partida)."""
+    fam = dict(job['conteudo']['familias'][gid], versoes=list(galeria), partida=galeria[0])
+    monkeypatch.setitem(job['conteudo']['familias'], gid, fam)
+    srv.versoes_da_tela = dict(srv.versoes_da_tela, **{gid: list(galeria)})
+    srv.partidas_da_tela = dict(srv.partidas_da_tela, **{gid: galeria[0]})
+    ed = job['editor']
+    versoes, partida = type(ed).versoes.__get__(ed), type(ed).versao_de_partida.__get__(ed)
+    monkeypatch.setattr(ed, 'versoes', lambda g: set(galeria) if g == gid else versoes(g))
+    monkeypatch.setattr(ed, 'versao_de_partida', lambda g: galeria[0] if g == gid else partida(g))
+
+
+def test_desfazer_da_copia_gravada_quando_a_galeria_ainda_tinha_a_versao_que_saiu(monkeypatch, srv, job):
+    """n 216 (4 e 5), o job gravado: a copia foi feita quando a galeria ainda tinha a 4a regular (r4), e o rascunho
+    guarda r4 em copiado_de.antes.versao. Depois a versao a mais entra e a r4 sai. A pagina recebe a familia de antes
+    da copia com a versao como ela a recebe (a partida), e o Desfazer dela (tela.js desfazerCopia, sem ler o rascunho
+    de novo) grava essa versao: o "Confirmar familia" com ela passa, e o "Salvar e seguir" nao diz que as escolhas
+    ainda estao sendo salvas. Antes, a pagina voltava ao r4: o Confirmar era recusado sem motivo."""
+    g = job['gid']
+    destino, origem = g['f1080x1350'], g['f1080x1920']
+    _com_o_rascunho(srv, job)
+    _gravar_versao(job, destino, 'r4')
+    _com_a_galeria_de(monkeypatch, srv, job, destino, ['r1', 'r2', 'r3', 'r4'])
+    pag = _da_pagina(srv)
+    assert pag['familias'][destino]['versao'] == 'r4'
+    dados = {'familia': destino, 'de': origem,
+             'vista': {'de': _vista(pag['familias'].get(origem)), 'para': _vista(pag['familias'].get(destino))}}
+    codigo, p = _pedir(srv, 'familia_copiar', dados)
+    assert codigo == 200, p
+    assert _confirmar(srv, p['pedido'])[0] == 200
+    assert _rascunho(job)['familias'][destino]['copiado_de']['antes']['versao'] == 'r4'  # o caso: gravado cru
+    # o motor novo: a r4 sai da galeria
+    _com_a_galeria_de(monkeypatch, srv, job, destino, GALERIA)
+    pag = _da_pagina(srv)
+    c = pag['familias'][destino]['copiado_de']
+    antes = c['antes']
+    assert antes['versao'] == GALERIA[0], antes
+    familias = {gid: tce._f(x.get('versao'), x.get('edicoes'), x.get('quebras')) for gid, x in pag['familias'].items()}
+    familias[destino] = dict(tce._f(antes['versao'], antes.get('edicoes'), antes.get('quebras')),
+                             copia_desfeita=c['em'])
+    assert _post(srv, familias)[0] == 200
+    vista = {gid: {k: v for k, v in f.items() if k != 'copia_desfeita'} for gid, f in familias.items()}
+    codigo, p = _pedir(srv, 'salvar', {'rascunho': {'job_id': srv.job_id, 'laudo_sha256': srv.laudo_sha256,
+                                                    'familias': vista}})
+    assert codigo == 200 or (p or {}).get('motivo') != ta.MOTIVO_RASCUNHO_GRAVANDO, (codigo, p)
+    f = vista[destino]
+    codigo, p = _pedir(srv, 'familia', {'familia': destino, 'versao': f['versao'], 'edicoes': f['edicoes'],
+                                        'quebras': f.get('quebras') or []})
+    assert codigo == 200, p
+
+
+def test_dois_desfazer_da_copia_de_copia_feita_quando_a_galeria_ainda_tinha_a_versao_que_saiu(monkeypatch, srv,
+                                                                                               job):
+    """n 216 (4), a copia de copia: a 1a copia foi feita quando a galeria ainda tinha a 4a regular (r4), e o rascunho
+    guarda r4 no antes dela. A r4 sai da galeria e o DA copia de novo: o antes da 2a copia leva o copiado_de da 1a
+    cru, com o r4 dentro. A pagina recebe a versao como a recebe (a partida) tambem no antes de dentro, e os dois
+    Desfazer dela (tela.js desfazerCopia, sem ler o rascunho de novo) gravam a partida: o "Confirmar familia" com ela
+    passa. Antes, sem descer ao antes de dentro, o 2o Desfazer voltava a pagina ao r4 e o Confirmar era recusado sem
+    motivo."""
+    g = job['gid']
+    destino, origem = g['f1080x1350'], g['f1080x1920']
+    _com_o_rascunho(srv, job)
+    _gravar_versao(job, destino, 'r4')
+    _com_a_galeria_de(monkeypatch, srv, job, destino, ['r1', 'r2', 'r3', 'r4'])
+    pag = _da_pagina(srv)
+    assert pag['familias'][destino]['versao'] == 'r4'
+    for vez in range(2):
+        if vez:
+            # o motor novo: a r4 sai da galeria
+            _com_a_galeria_de(monkeypatch, srv, job, destino, GALERIA)
+            job['editor']._copias.clear()
+            pag = _da_pagina(srv)
+        dados = {'familia': destino, 'de': origem,
+                 'vista': {'de': _vista(pag['familias'].get(origem)), 'para': _vista(pag['familias'].get(destino))}}
+        codigo, p = _pedir(srv, 'familia_copiar', dados)
+        assert codigo == 200, (vez, p)
+        assert _confirmar(srv, p['pedido'])[0] == 200
+    cru = _rascunho(job)['familias'][destino]['copiado_de']
+    assert cru['antes']['copiado_de']['antes']['versao'] == 'r4'  # o caso: gravado cru no antes de dentro
+    pag = _da_pagina(srv)
+    c = pag['familias'][destino]['copiado_de']
+    assert c['antes']['versao'] == GALERIA[0], c['antes']
+    assert c['antes']['copiado_de']['antes']['versao'] == GALERIA[0], c['antes']['copiado_de']['antes']
+    familias = {gid: tce._f(x.get('versao'), x.get('edicoes'), x.get('quebras')) for gid, x in pag['familias'].items()}
+    for copia in (c, c['antes']['copiado_de']):
+        # cada Desfazer da pagina: a familia de antes da copia, com copia_desfeita
+        antes = copia['antes']
+        familias = {gid: {k: v for k, v in f.items() if k != 'copia_desfeita'} for gid, f in familias.items()}
+        familias[destino] = dict(tce._f(antes['versao'], antes.get('edicoes'), antes.get('quebras')),
+                                 copia_desfeita=copia['em'])
+        assert _post(srv, familias)[0] == 200
+    gravada = _rascunho(job)['familias'][destino]
+    assert gravada.get('versao') == GALERIA[0] and not gravada.get('copiado_de'), gravada.get('versao')
+    codigo, p = _pedir(srv, 'familia', {'familia': destino, 'versao': familias[destino]['versao'],
+                                        'edicoes': gravada['edicoes'], 'quebras': gravada.get('quebras') or []})
+    assert codigo == 200, p
+
+
+def _confirmacao_velha(job, gid, versao):
+    """Grava no rascunho a versao da familia gid e deixa a confirmacao dela velha para a tela (os formatos de quando
+    ela foi feita nao sao os de agora: confirmada_para falso), direto no arquivo."""
+    arq = job['job'] / tr.ARQUIVO
+    d = json.loads(arq.read_text(encoding='utf-8'))
+    f = d['familias'][gid]
+    f['versao'] = versao
+    f['confirmacao']['formatos'] = ['f9999x9999']
+    arq.write_text(json.dumps(d, ensure_ascii=False), encoding='utf-8')
+    contratos.ler(arq, tr.ESQUEMA)
+
+
+@pytest.mark.parametrize('versao', ['r2', 'r4'])
+def test_confirmacao_velha_com_a_copia_e_a_versao_que_saiu_confirma_a_familia(monkeypatch, srv, job, versao):
+    """n 216 (4): a familia com a copia valendo, confirmada no rascunho com a confirmacao velha para a tela (a de
+    outros formatos ou de outras pecas, como a de antes da 0.10.0) e a versao gravada que saiu da galeria (r4). A
+    pagina a recebe sem confirmacao e com a partida (a galeria fica travada pela copia), e o "Confirmar familia" com
+    ela passa. Antes, o servidor aplicava a regra ao rascunho cru, em que a familia ainda contava como confirmada, e
+    recusava sem motivo; so uma edicao no palco ou o Desfazer tiravam o DA dali. Com a versao que a galeria tem (r2),
+    como antes."""
+    g = job['gid']
+    destino, origem = g['f1080x1350'], g['f1080x1920']
+    _com_o_rascunho(srv, job)
+    codigo, p = _pedir(srv, 'familia_copiar', _dados(job, destino, origem))
+    assert codigo == 200 and _confirmar(srv, p['pedido'])[0] == 200
+    f = _rascunho(job)['familias'][destino]
+    codigo, p = _pedir(srv, 'familia', {'familia': destino, 'versao': f['versao'], 'edicoes': f['edicoes'],
+                                        'quebras': f.get('quebras') or []})
+    assert codigo == 200 and _confirmar(srv, p['pedido'])[0] == 200
+    _confirmacao_velha(job, destino, versao)
+    _com_a_galeria(monkeypatch, srv, job, destino)
+    pag = _da_pagina(srv)['familias'][destino]
+    assert pag['confirmada'] is False and pag['versao'] == (versao if versao in GALERIA else GALERIA[0]), pag
+    codigo, p = _pedir(srv, 'familia', {'familia': destino, 'versao': pag['versao'], 'edicoes': pag['edicoes'],
+                                        'quebras': pag.get('quebras') or []})
+    assert codigo == 200, p
+    assert _confirmar(srv, p['pedido'])[0] == 200
+    assert _rascunho(job)['familias'][destino]['confirmada'] is True
+
+
+@pytest.mark.parametrize('versao', ['r2', 'r4'])
+def test_confirmacao_velha_com_a_versao_que_saiu_copia_para_a_familia(monkeypatch, srv, job, versao):
+    """n 216 (4): a familia sem copia, com a confirmacao velha para a tela e a versao gravada que saiu da galeria (r4),
+    chega a pagina sem confirmacao e de volta na 1a, e o "Copiar layout de outra familia" para ela, com a vista da
+    pagina, passa e grava. Antes, a vista gravada do servidor mantinha o r4 da familia que ainda contava como confirmada, e o
+    pedido dava 403 sem motivo."""
+    g = job['gid']
+    destino, origem = g['f1080x1350'], g['f1080x1920']
+    _com_o_rascunho(srv, job)
+    f = _rascunho(job)['familias'][destino]
+    codigo, p = _pedir(srv, 'familia', {'familia': destino, 'versao': f['versao'], 'edicoes': f['edicoes'],
+                                        'quebras': f.get('quebras') or []})
+    assert codigo == 200 and _confirmar(srv, p['pedido'])[0] == 200
+    _confirmacao_velha(job, destino, versao)
+    _com_a_galeria(monkeypatch, srv, job, destino)
+    pag = _da_pagina(srv)['familias']
+    assert pag[destino]['confirmada'] is False and \
+        pag[destino]['versao'] == (versao if versao in GALERIA else GALERIA[0])
+    dados = {'familia': destino, 'de': origem,
+             'vista': {'de': _vista(pag.get(origem)), 'para': _vista(pag.get(destino))}}
+    codigo, p = _pedir(srv, 'familia_copiar', dados)
+    assert codigo == 200, p
+    assert _confirmar(srv, p['pedido'])[0] == 200
+    assert edicao.caixas_de(_rascunho(job)['familias'][destino]['edicoes'])
+
+
+def test_tela_montada_de_novo_troca_a_galeria_e_a_partida_da_vista_da_pagina(monkeypatch, srv, job):
+    """n 216 (4) com a tela aberta: o DA muda o passo 2, o conteudo e montado de novo (ServidorTela._atualizar) e a
+    ultima regular (r4) da familia nao confirmada sai da galeria. Na montagem nova a partida tambem muda (a 1a versao
+    sem falha passa a ser a 2a da galeria, e a de antes continua nela). A vista da pagina (/api/rascunho) passa a usar
+    a galeria e a partida da montagem nova: a familia volta a partida nova, e o "Confirmar familia" com ela passa. Sem
+    a troca da galeria, a pagina seguia recebendo r4 pela galeria velha; sem a troca da partida, recebia a partida
+    velha; e o ato, que confere pelo conteudo novo, recusava sem motivo. Os outros testes trocam a galeria da vista a
+    mao (_com_a_galeria) ou abrem um servidor novo."""
+    g = job['gid']
+    destino = g['f1080x1350']
+    _com_o_rascunho(srv, job)
+    _gravar_versao(job, destino, 'r4')
+    _com_a_galeria_de(monkeypatch, srv, job, destino, GALERIA + ['r4'])  # a montagem de antes, ainda com a r4
+    assert _da_pagina(srv)['familias'][destino]['versao'] == 'r4'
+    assert srv.partidas_da_tela[destino] == GALERIA[0]  # a partida de antes, que continua na galeria nova
+    familias = dict(job['conteudo']['familias'])
+    familias[destino] = dict(familias[destino], versoes=list(GALERIA), partida=GALERIA[1])
+    novo = dict(job['conteudo'], familias=familias, atualizar=lambda: None)
+    for k in novo:  # _atualizar troca as chaves do conteudo no lugar: o job do modulo volta como era no fim
+        monkeypatch.setitem(job['conteudo'], k, job['conteudo'].get(k))
+    feitas = []
+
+    def atualizar():
+        feitas.append(True)
+        return novo if len(feitas) == 1 else None
+
+    job['conteudo']['atualizar'] = atualizar
+    _editor_com_a_galeria(monkeypatch, job, destino, GALERIA[1])
+    srv._atualizar()
+    assert feitas
+    f = _da_pagina(srv)['familias'][destino]
+    assert f['versao'] == GALERIA[1] and not f['confirmada'], f
+    codigo, p = _pedir(srv, 'familia', {'familia': destino, 'versao': f['versao'], 'edicoes': f['edicoes'],
+                                        'quebras': f.get('quebras') or []})
+    assert codigo == 200, p
+    assert _confirmar(srv, p['pedido'])[0] == 200
+    gravada = _rascunho(job)['familias'][destino]
+    assert gravada['confirmada'] is True and gravada['versao'] == GALERIA[1]

@@ -36,7 +36,8 @@ from vapt.tela import rascunho as tr
 from test_tela_escala import conteudo_escala, job_escala  # noqa: F401 - o packshot com a assinatura
 from test_tela_salvar import job, modelo  # noqa: F401 - o job sintetico de "Salvar e seguir"
 
-CONF = {'origem': 'fixture_de_teste', 'meio': 'medicao', 'em': '2026-11-11T10:00:00-03:00'}
+CONF = {'origem': 'fixture_de_teste', 'meio': 'medicao', 'em': '2026-11-11T10:00:00-03:00',
+        'galeria': mg.GALERIA_VERSAO}
 TOL = 0.5  # numero-neutro: px de folga do arredondamento da derivacao
 
 

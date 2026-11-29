@@ -976,6 +976,16 @@ class Editor:
     def versoes(self, gid):
         return {vid for fid in self.familias.get(gid, ()) for vid in (self.brutos.get(fid) or {})}
 
+    def versao_de_partida(self, gid):
+        """O id da versao de onde a familia parte sem escolha (vapt.derivacao.proposta.versao_de_partida: a 1a sem
+        falha da galeria do arquivo de edicao), ou None sem galeria. A pagina a recebe no lugar da versao gravada que
+        saiu da galeria na familia nao confirmada (rascunho.versao_na_pagina; n 216, 4: volta a 1a)."""
+        from vapt.derivacao import proposta
+        ref = self.arquivo_de_edicao(gid)
+        brutos = self.brutos.get(ref) or {}
+        vid = proposta.versao_de_partida(None, brutos, None) if brutos else None
+        return vid if vid in self.versoes(gid) else None
+
     def arquivo_de_edicao(self, gid):
         """O arquivo de edicao da familia (decisao 199, 1): o que a tela mostra (o gravado no rascunho, enquanto
         estiver na familia), senao a mesma regra da derivacao (vapt.derivacao.proposta.arquivo_de_edicao). None sem
@@ -1297,7 +1307,13 @@ class Editor:
         # "Devolver"
         do_vapt = set((lays.get(ref) or {}).get('tirados') or ()) - \
             {e['elemento'] for e in aceitas if e['acao'] == 'apagar'}
+        lay_ref = lays.get(ref) or {}
         return {'familia': gid, 'versao': versao, 'membros': membros, 'arquivo_de_edicao': ref,
+                # n 216 (4): o id da versao de onde o arquivo de edicao partiu de fato (a pedida, quando a galeria
+                # desta previa a tem; senao a partida, proposta.versao_de_partida), ou None fora da galeria. A galeria
+                # da previa leva as quebras do rascunho, e os cartoes da tela as do briefing gravado: o "Confirmar
+                # familia" grava este id, e o "Salvar e seguir" o confere
+                'versao_efetiva': lay_ref.get('versao') if lay_ref.get('caminho') == 'galeria' else None,
                 'apagados': [{'elemento': k, 'nome': nome(k), 'origem': 'vapt' if k in do_vapt else origem}
                              for k in apagados_fam],
                 'textos_editados': [{'elemento': k, 'nome': nome(k)} for k in textos_fam],
@@ -1524,8 +1540,12 @@ class Editor:
             situacao = 'ajustado'
         else:
             situacao = 'igual'
-        # xi) o copiado_de, com a familia de antes (resposta 2 do Duda em 26/11: o Desfazer tira a copia inteira)
-        antes = {'versao': f_d.get('versao'), 'edicoes': mod_copy.deepcopy(list(f_d.get('edicoes') or [])),
+        # xi) o copiado_de, com a familia de antes (resposta 2 do Duda em 26/11: o Desfazer tira a copia inteira). A
+        # versao de antes vai como a pagina a recebe (rascunho.versao_na_pagina; n 216, 4), sem a confirmacao, que o
+        # Desfazer nunca devolve: a versao gravada que saiu da galeria vira a partida (None so sem ela), e o Desfazer
+        # nao devolve a pagina a um id que o "Confirmar familia" recusa
+        versao_antes = rascunho.versao_na_pagina(dict(f_d, confirmada=False), versoes_d, self.versao_de_partida(destino))
+        antes = {'versao': versao_antes, 'edicoes': mod_copy.deepcopy(list(f_d.get('edicoes') or [])),
                  'quebras': mod_copy.deepcopy(list(f_d.get('quebras') or []))}
         if f_d.get('copiado_de'):
             antes['copiado_de'] = mod_copy.deepcopy(f_d['copiado_de'])

@@ -27,6 +27,7 @@ import test_tela_escrita as tte
 import test_tela_familia_estavel as tfe
 import test_tela_servidor as tts
 from vapt import contratos, limites, plataforma
+from vapt.derivacao import galeria as mg
 from vapt.tela import atos as ta
 from vapt.tela import estado as te
 from vapt.tela import rascunho as tr
@@ -166,7 +167,8 @@ def test_id_fica_com_a_parte_maior_e_a_confirmacao_da_menor_cai(tmp_path):
     assert 'outra família' in av['horizontal-2'] and 'outra família' in av['horizontal-3']
     assert not any(t in texto for texto in av.values() for t in TRAVESSOES)
     # a confirmacao feita com os quatro nao vale para nenhuma das partes
-    conf = {'origem': 'da', 'meio': 'tela', 'em': 'x', 'formatos': ['g', 'm', 'p', 'pp'], 'arquivo_de_edicao': 'g'}
+    conf = {'origem': 'da', 'meio': 'tela', 'em': 'x',
+            'galeria': mg.GALERIA_VERSAO, 'formatos': ['g', 'm', 'p', 'pp'], 'arquivo_de_edicao': 'g'}
     f = {'versao': None, 'confirmada': True, 'edicoes': [], 'confirmacao': conf, 'formatos': ['g', 'm', 'p', 'pp']}
     assert tr.confirmada_para(f, ['g', 'm']) is False and tr.confirmada_para(f, ['p']) is False
 

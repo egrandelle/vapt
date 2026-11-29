@@ -209,13 +209,20 @@ def test_falha_da_135_e_conferida_contra_a_mestre_verdadeira():
 
 def test_ordem_e_pela_nota_com_as_limpas_primeiro(galerias):
     """Sem molde por proporcao (decisao 166): a ordem nao depende de o formato ser faixa ou nao, sai da nota. As versoes
-    sem falha obrigatoria vem antes, da melhor nota para a pior; a com falha so entra para chegar ao minimo."""
+    sem falha obrigatoria vem antes, da melhor nota para a pior; a com falha so entra para chegar ao minimo. A ordem pela
+    nota vale entre as regulares: a versao a mais (n 216, 3), quando existe, e limpa e fica em 2o lugar (em 3o quando a
+    2a e a versao de fundo), qualquer que seja a nota dela."""
     minimo = limites.valor('derivacao.galeria_variantes_min')
     for _ctx, _kv, f, vs in galerias:
-        chaves = [(bool(v['falhas_obrigatorias']), -v['nota']) for v in vs]
+        regulares = [v for v in vs if v['a_mais'] is None]
+        chaves = [(bool(v['falhas_obrigatorias']), -v['nota']) for v in regulares]
         assert chaves == sorted(chaves), (f['id'], chaves)
         limpas = sum(1 for v in vs if not v['falhas_obrigatorias'])
         assert len(vs) - limpas <= max(0, minimo - limpas), (f['id'], chaves)
+        for v in vs:
+            if v['a_mais'] is not None:
+                assert not v['falhas_obrigatorias'] and not v['estrutura']['figura_de_fundo'], (f['id'], v['id'])
+                assert v['ordem'] == (3 if vs[1]['estrutura']['figura_de_fundo'] else 2), (f['id'], v['id'])
 
 
 def test_sem_falha_na_primeira_versao_quando_existe_versao_limpa(galerias):
@@ -385,10 +392,13 @@ def test_legal_colado_fica_fora_do_piso_da_135_e_o_resto_nao():
     # o mesmo encosto entre dois elementos que nao sao legal colado continua falha obrigatoria
     outros = [e['id'] for e in v['elementos'] if e['id'] not in ('el40', 'el30')
               and e['funcao'] not in ('fundo', 'texto_legal')]
-    alvo = outros[0]
+    # o encosto fica dentro do formato (o 1o que cabe abaixo da marca, com a projecao em x tocando a dela), para a
+    # conferencia ver a distancia, e nao so o bloco que sai do formato (n 217, 6 mudou o 1o layout)
+    alvo = next(i for i in outros if mc[3] + cx[i][3] - cx[i][1] <= f['altura'])
     ca = cx[alvo]
-    falsa2 = [dict(e, caixa=[mc[0], mc[3], mc[0] + (ca[2] - ca[0]), mc[3] + (ca[3] - ca[1])]) if e['id'] == alvo else e
-              for e in v['elementos']]
+    w, h = ca[2] - ca[0], ca[3] - ca[1]
+    x0 = max(0.0, min(mc[0], f['largura'] - w))
+    falsa2 = [dict(e, caixa=[x0, mc[3], x0 + w, mc[3] + h]) if e['id'] == alvo else e for e in v['elementos']]
     r2 = mg.conferir(ctx, kv, f, falsa2)
     assert any(x['codigo'] in ('distancia_menor_que_na_mestre', 'sobreposicao_nova') and alvo in x['elementos']
                for x in r2['falhas_obrigatorias']), r2

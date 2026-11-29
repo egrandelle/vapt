@@ -168,12 +168,12 @@ def _vertice(lineares, valores, n):
 
 
 def _matrizes(obrigatorias, n, extra=0):
-    import numpy as np
+    """As linhas das obrigatorias, esparsas ({coluna: coeficiente}, sem os zeros): a largura (n + extra) vem do vetor
+    de custo no linprog (_linprog_aqui). A matriz densa custava a maior parte do tempo do linprog so para ser varrida
+    de volta a esparsa pelo scipy; o programa que o HiGHS recebe e o mesmo."""
     A_ub, b_ub, A_eq, b_eq = [], [], [], []
     for forma, op, _r in obrigatorias:
-        linha = np.zeros(n + extra)
-        for i, c in forma.termos.items():
-            linha[i] = c
+        linha = {i: float(c) for i, c in forma.termos.items() if c}
         if op == 'eq':
             A_eq.append(linha)
             b_eq.append(-forma.const)
@@ -181,9 +181,27 @@ def _matrizes(obrigatorias, n, extra=0):
             A_ub.append(linha)
             b_ub.append(-forma.const)
         else:
-            A_ub.append(-linha)
+            A_ub.append({i: -c for i, c in linha.items()})
             b_ub.append(forma.const)
     return A_ub, b_ub, A_eq, b_eq
+
+
+def _esparsa(linhas, ncol):
+    """A matriz CSR das linhas ({coluna: coeficiente}, ou a sequencia densa), sem os zeros, ou None sem linha: a mesma
+    que o scipy montaria da matriz densa."""
+    import numpy as np
+    from scipy.sparse import csr_array
+    if not linhas:
+        return None
+    dados, cols, ptr = [], [], [0]
+    for linha in linhas:
+        termos = linha if isinstance(linha, dict) else {i: float(c) for i, c in enumerate(linha) if c}
+        for i in sorted(termos):
+            cols.append(i)
+            dados.append(termos[i])
+        ptr.append(len(cols))
+    return csr_array((np.asarray(dados, float), np.asarray(cols, np.int64), np.asarray(ptr, np.int64)),
+                     shape=(len(linhas), ncol))
 
 
 # O HiGHS (scipy 1.18.1, HiGHS 1.12.0, Windows) guarda um executor por fio do sistema que o chama, com 5 fios de
@@ -224,8 +242,9 @@ def _no_fio_do_highs(funcao, *args):
 def _linprog_aqui(c, A_ub, b_ub, A_eq, b_eq, limites_vars):
     import numpy as np
     from scipy.optimize import linprog
-    return linprog(np.asarray(c, float), A_ub=np.asarray(A_ub) if A_ub else None, b_ub=b_ub or None,
-                   A_eq=np.asarray(A_eq) if A_eq else None, b_eq=b_eq or None, bounds=limites_vars, method='highs')
+    n = len(c)
+    return linprog(np.asarray(c, float), A_ub=_esparsa(A_ub, n), b_ub=b_ub or None, A_eq=_esparsa(A_eq, n),
+                   b_eq=b_eq or None, bounds=limites_vars, method='highs')
 
 
 def _linprog(c, A_ub, b_ub, A_eq, b_eq, limites_vars):
@@ -253,14 +272,12 @@ def _resolver_lp(obrigatorias, suaves, n):
         raise NaoFecha(obrigatorias[alto - 1][2])
     m = len(suaves)
     A_ub, b_ub, A_eq, b_eq = _matrizes(obrigatorias, n, 2 * m)  # numero-neutro: erro para mais e para menos
-    import numpy as np
     for k, (forma, _forca, _peso, op) in enumerate(suaves):
-        linha = np.zeros(n + 2 * m)  # numero-neutro: idem
-        for i, c in forma.termos.items():
-            linha[i] = c
+        # a linha esparsa, como em _matrizes
+        linha = {i: float(c) for i, c in forma.termos.items() if c}
         if op == 'ge':
             # forma >= 0 com o deficit (erro para menos) pago: -forma - e_menos <= const
-            linha = -linha
+            linha = {i: -c for i, c in linha.items()}
             linha[n + m + k] = -1.0
             A_ub.append(linha)
             b_ub.append(forma.const)
@@ -285,7 +302,7 @@ def _resolver_lp(obrigatorias, suaves, n):
             # solucao da anterior (que cumpre todas as obrigatorias)
             break
         r = novo
-        A_ub.append(np.asarray(c, float))
+        A_ub.append({i: float(x) for i, x in enumerate(c) if x})
         b_ub.append(float(r.fun) + FOLGA_DO_OTIMO * (1.0 + abs(float(r.fun))))
     if r is None:
         r = _linprog([0.0] * (n + 2 * m), A_ub, b_ub, A_eq, b_eq, limites_vars)  # numero-neutro: idem

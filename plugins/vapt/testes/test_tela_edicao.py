@@ -33,6 +33,7 @@ import test_tela_palco as tp
 import test_tela_servidor as tts
 from vapt import humano, limites
 from vapt.briefing import modelo as mb
+from vapt.derivacao import galeria as mg
 from vapt.derivacao import quebras as mq
 from vapt.derivacao import validacao as mv
 from vapt.tela import atos as ta
@@ -440,7 +441,8 @@ def test_pagina_nunca_confirma_familia_pelo_rascunho(job_edicao, conteudo):
         assert lido['confirmada'] is False and 'confirmacao' not in lido
         # a pagina nao forja a confirmacao
         forjada = {'versao': vid, 'confirmada': False, 'edicoes': mexe,
-                   'confirmacao': {'origem': 'da', 'meio': 'tela', 'em': '2026-11-05T10:00:00'}}
+                   'confirmacao': {'origem': 'da', 'meio': 'tela', 'em': '2026-11-05T10:00:00',
+                                   'galeria': mg.GALERIA_VERSAO}}
         assert gravar(forjada) == 200
         lido = json.loads((job_edicao / tr.ARQUIVO).read_text(encoding='utf-8'))['familias'][gid]
         assert 'confirmacao' not in lido

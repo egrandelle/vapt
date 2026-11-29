@@ -30,6 +30,7 @@ from vapt import arquivos, contratos
 from vapt.briefing import historico as bh
 from vapt.briefing import modelo as mb
 from vapt.briefing import salvar as bs
+from vapt.derivacao import galeria as mg
 from vapt.derivacao import nucleo as nd
 from vapt.tela import estado as te
 from vapt.tela import rascunho as tr
@@ -230,7 +231,7 @@ def test_rascunho_marca_o_formato_que_outra_familia_levou(tmp_path):
                 {'horizontal-1': ['a', 'b']})
     assert g['familias']['horizontal-1']['cedidos'] == ['b']
     # a confirmacao velha de horizontal-1 (feita com a e b) nao vale quando b volta
-    conf = {'origem': 'da', 'meio': 'tela', 'em': 'x', 'formatos': ['a', 'b']}
+    conf = {'origem': 'da', 'meio': 'tela', 'em': 'x', 'galeria': mg.GALERIA_VERSAO, 'formatos': ['a', 'b']}
     f = dict(g['familias']['horizontal-1'], confirmada=True, confirmacao=conf)
     assert tr.confirmada_para(f, ['a', 'b']) is False
     assert tr.confirmada_para(dict(f, cedidos=[]), ['a', 'b']) is True

@@ -6491,6 +6491,15 @@
           const m = ed.previa.membros.find(function (x) { return x.formato === vista.formato; });
           if (m && comEdicoes()) descreverMembro(m);
         }
+        /* n 216 (4): a confirmacao grava a versao de onde a previa partiu de fato (o cartao que a quebra do rascunho
+           tira da previa vira a partida). O cartao marcado passa a ser o dela, como ao abrir a familia de novo: sem
+           isto, um clique no cartao ainda marcado gravava a versao clicada e tirava a confirmacao sem nada mudar */
+        const f = vista.familia ? rascunho.familias[vista.familia] : null;
+        if (f && f.versao && f.versao !== vista.variante && vista.modelo) {
+          const v = variantesDe(vista.modelo).find(function (x) { return x.id === f.versao; });
+          if (v) return escolherVariante(vista.formato, v);
+        }
+        return null;
       });
     };
     /* 0.9.6: depois do lote, os cartoes confirmados somem; o selo diz quantos valores entraram, e o foco vai ao

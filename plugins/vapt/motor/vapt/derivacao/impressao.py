@@ -35,7 +35,10 @@ from vapt.derivacao import quebras as mod_quebras
 
 FORA_DA_IMPRESSAO = ('gerado_em', 'briefing_sha256', 'inventario_entre_formatos', 'impressao_formato')
 CAMPOS_DA_SPEC_FORA = ('id', 'fonte')
-CARIMBO_DA_CONFIRMACAO = ('em',)
+# da confirmacao da familia: a hora e, decisoes-v1.md n 218 (7), a versao da galeria em que o DA a deu
+# (galeria.GALERIA_VERSAO). Nenhum dos dois muda o desenho: o layout ja entra pelas caixas, e a confirmacao que nao
+# vale (outra galeria) ja sai da proposta (proposta.aplicar, confirmada False)
+CARIMBO_DA_CONFIRMACAO = ('em', 'galeria')
 # do elemento da derivacao: so diz quem fez a quebra da familia (M7b, C2), e nao muda o que o formato desenha
 FORA_DO_ELEMENTO = ('quebras_origem',)
 ROTULOS_DA_FAMILIA = ('familia', 'formatos')
@@ -115,8 +118,9 @@ def entradas(derivacao_formato, briefing_resolvido, fid):
 
 def sem_carimbo(item):
     """A composicao do briefing ou a proposta da derivacao sem o que nao muda o formato: o carimbo da confirmacao
-    (confirmar a familia de novo, com a mesma versao e as mesmas edicoes, como a mudanca do passo 2 pede de toda
-    familia; decisoes-v1.md, 175), o id da familia (so um nome; tela.estado.abas) e a lista dos formatos dela. A origem
+    (CARIMBO_DA_CONFIRMACAO: confirmar a familia de novo, com a mesma versao e as mesmas edicoes, como a mudanca do
+    passo 2 pede de toda familia, decisoes-v1.md, 175, ou como o job gravado antes da 0.19.4 pede, n 218, 7), o id
+    da familia (so um nome; tela.estado.abas) e a lista dos formatos dela. A origem
     e o meio da confirmacao, a versao e as edicoes ficam. A trava do derivado (render.derivado) compara assim tambem."""
     if not isinstance(item, dict):
         return item

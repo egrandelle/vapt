@@ -206,7 +206,8 @@ def pendencias(pasta, conteudo, origem=None, detalhes=None):
                 (f.get('confirmacao') or {}).get('origem') not in origens:
             saida.append({'codigo': 'familia_sem_confirmacao', 'familia': gid})
             continue
-        if f['versao'] is not None and f['versao'] not in fam['versoes']:
+        fora = f['versao'] is not None and f['versao'] not in fam['versoes']
+        if not callable(editar) and fora:
             saida.append({'codigo': 'versao_que_a_familia_nao_tem', 'familia': gid})
             continue
         if callable(editar):
@@ -215,7 +216,10 @@ def pendencias(pasta, conteudo, origem=None, detalhes=None):
             # decisao 199 (5; 0.10.0): a previa vai com as quebras de linha gravadas, como a janela a pediu, e o layout
             # de cada arquivo tem de ser o que o DA confirmou (o hash da confirmacao, a impressao da 175)
             from vapt.tela import edicao
-            r = edicao.previa_gravada(editar, gid, f)
+            # os cartoes da tela (fam['versoes']) sao da galeria com as quebras do briefing gravado: o id efetivo que o
+            # "Confirmar familia" gravou (versao_efetiva, n 216, 4) pode faltar neles. Fora dos cartoes, a previa vai
+            # sem versao (a pagina a pede assim, Editor.conferir), e parte da partida da galeria com as quebras gravadas
+            r = edicao.previa_gravada(editar, gid, dict(f, versao=None) if fora else f)
             layouts = (f.get('confirmacao') or {}).get('layouts')
             if r is None:
                 saida.append({'codigo': 'edicao_invalida', 'familia': gid})
@@ -444,8 +448,11 @@ def situacao_na_tela(pasta, familias, sugestoes=None, separado_de=None):
     deixava a tela em "Briefing salvo"). familias: {id: [formatos]}. sugestoes (0.18.0): a mesma leitura das sugestoes que o salvar da tela usa (conteudo['sugestoes'], com o teto desta tela);
     sem ela, o teto do job, e a referencia das sugestoes podia diferir da gravada sem mudanca nenhuma do DA.
     separado_de: {id: familia de onde saiu ou None}, como a tela mostra (vapt.tela.estado.abas, com a familia que a
-    regra do tamanho separou, decisao 208); sem ele, so a familia que o DA separou (_com_a_estrutura)."""
+    regra do tamanho separou, decisao 208); sem ele, so a familia que o DA separou (_com_a_estrutura). A familia
+    confirmada noutra versao da galeria (decisoes-v1.md, n 218, 7: o job gravado antes da 0.19.4), no rascunho ou no
+    briefing, conta como nao confirmada."""
     from vapt.briefing import modelo as mb
+    from vapt.derivacao import galeria as mg
     nao = {'salvo': False, 'em': None}
     try:
         b = mb.ler(pasta)
@@ -463,7 +470,9 @@ def situacao_na_tela(pasta, familias, sugestoes=None, separado_de=None):
         return nao
     for gid, fids in familias.items():
         c, f = comps[gid], dados['familias'].get(gid) or {}
-        if c['formatos'] != list(fids) or not f.get('confirmada') or not c['confirmada']:
+        if c['formatos'] != list(fids) or not f.get('confirmada') or not c['confirmada'] or \
+                not mg.confirmacao_da_galeria_de_agora(f.get('confirmacao')) or \
+                not mg.confirmacao_da_galeria_de_agora(c.get('confirmacao')):
             return nao
     origem = b['cabecalho']['origem']
     try:

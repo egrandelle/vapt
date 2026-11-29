@@ -33,6 +33,7 @@ import test_tela_servidor as tts
 from vapt import arquivos, contratos, humano
 from vapt.briefing import modelo as mb
 from vapt.briefing import salvar as bs
+from vapt.derivacao import galeria as mg
 from vapt.derivacao import nucleo as nd
 from vapt.tela import atos as ta
 from vapt.tela import estado as te
@@ -918,7 +919,8 @@ def test_entregar_recusa_familia_e_proposta_sem_confirmacao(job):
                       'edicoes': [], 'confirmada': 'mesma' in f['formatos'], 'confirmacao': None})
     for c in comps:
         if c['confirmada']:
-            c['confirmacao'] = {'origem': 'da', 'meio': 'tela', 'em': '2026-11-05T10:00:00'}
+            c['confirmacao'] = {'origem': 'da', 'meio': 'tela', 'em': '2026-11-05T10:00:00',
+                                'galeria': mg.GALERIA_VERSAO}
     _briefing_do_da(job, composicoes=comps)
     assert _deriv(job, 'v1')['caminho'] == 'familia' and _deriv(job, 'v1')['proposta']['confirmada'] is False  # decisao 199: o v1 copia o v3
     conf = portao.conferir(job, aprovacao=False, final=False)
@@ -935,8 +937,9 @@ def test_entregar_recusa_familia_confirmada_fora_da_janela_do_da(job):
     gid = _familia_de(conteudo, 'mesma')
     comps = []
     for g, f in conteudo['familias'].items():
-        conf = {'origem': 'fixture_de_teste', 'meio': 'medicao', 'em': '2026-11-05T10:00:00'} if g == gid else \
-            {'origem': 'da', 'meio': 'tela', 'em': '2026-11-05T10:00:00'}
+        conf = {'origem': 'fixture_de_teste', 'meio': 'medicao', 'em': '2026-11-05T10:00:00',
+                'galeria': mg.GALERIA_VERSAO} if g == gid else \
+            {'origem': 'da', 'meio': 'tela', 'em': '2026-11-05T10:00:00', 'galeria': mg.GALERIA_VERSAO}
         comps.append({'familia': g, 'formatos': f['formatos'], 'versao': f['versoes'][0] if f['versoes'] else None,
                       'edicoes': [], 'confirmada': True, 'confirmacao': conf})
     _briefing_do_da(job, composicoes=comps)
@@ -994,7 +997,8 @@ def test_formato_de_escala_pura_com_edicao_deixa_o_resto_parado_e_em_escala_pura
     for g, f in conteudo['familias'].items():
         comps.append({'familia': g, 'formatos': f['formatos'], 'versao': f['versoes'][0] if f['versoes'] else None,
                       'edicoes': [], 'confirmada': True,
-                      'confirmacao': {'origem': 'da', 'meio': 'tela', 'em': '2026-11-05T10:00:00'}})
+                      'confirmacao': {'origem': 'da', 'meio': 'tela', 'em': '2026-11-05T10:00:00',
+                                      'galeria': mg.GALERIA_VERSAO}})
     _briefing_do_da(job, composicoes=comps)
     antes = {e['id']: e for e in _deriv(job, 'mesma')['elementos']}
     titulo = next(e['id'] for e in antes.values() if e['funcao'] == 'titulo')
@@ -1018,7 +1022,8 @@ def test_entregar_recusa_formato_fora_das_familias_confirmadas(job):
     conteudo = te.montar(job)
     gid = _familia_de(conteudo, 'mesma')
     comps = [{'familia': gid, 'formatos': conteudo['familias'][gid]['formatos'], 'versao': None, 'edicoes': [],
-              'confirmada': True, 'confirmacao': {'origem': 'da', 'meio': 'tela', 'em': '2026-11-05T10:00:00'}}]
+              'confirmada': True, 'confirmacao': {'origem': 'da', 'meio': 'tela', 'em': '2026-11-05T10:00:00',
+                                                  'galeria': mg.GALERIA_VERSAO}}]
     _briefing_do_da(job, composicoes=comps)
     conf = portao.conferir(job, aprovacao=False, final=False)
     assert 'familia_sem_confirmacao' in [x['codigo'] for x in conf['formatos']['quadrado']['falhas']]
@@ -1029,7 +1034,7 @@ def test_composicao_que_cita_formato_inexistente_e_recusada(job):
     b = contratos.ler(job / mb.ARQUIVO, 'briefing/1')
     laudo = contratos.ler(job / mb.ARQUIVO_LAUDO, 'laudo/1')
     c = {'familia': 'vertical-1', 'formatos': ['nao-existe'], 'versao': None, 'edicoes': [], 'confirmada': True,
-         'confirmacao': {'origem': 'da', 'meio': 'tela', 'em': '2026-11-05T10:00:00'}}
+         'confirmacao': {'origem': 'da', 'meio': 'tela', 'em': '2026-11-05T10:00:00', 'galeria': mg.GALERIA_VERSAO}}
     erros = mb.conferir(laudo, dict(b, composicoes=[c]))
     assert 'composicao_com_formato_inexistente' in {e['codigo'] for e in erros}
     dois = [dict(c, formatos=['v1']), dict(c, familia='vertical-2', formatos=['v1'])]
@@ -1046,7 +1051,8 @@ def test_render_desenha_o_texto_editado(job):
     for gid, f in conteudo['familias'].items():
         ed = [{'elemento': apoio, 'acao': 'texto', 'texto': 'HAH'}] if gid == gv else []
         comps.append({'familia': gid, 'formatos': f['formatos'], 'versao': None, 'edicoes': ed, 'confirmada': True,
-                      'confirmacao': {'origem': 'da', 'meio': 'tela', 'em': '2026-11-05T10:00:00'}})
+                      'confirmacao': {'origem': 'da', 'meio': 'tela', 'em': '2026-11-05T10:00:00',
+                                      'galeria': mg.GALERIA_VERSAO}})
     _briefing_do_da(job, composicoes=comps)
     d = _deriv(job, 'v1')
     el = next(e for e in d['elementos'] if e['id'] == apoio)

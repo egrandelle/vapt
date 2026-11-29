@@ -23,6 +23,7 @@ import test_tela_palco as tp
 from vapt import contratos
 from vapt.briefing import modelo as mb
 from vapt.chromium import navegador
+from vapt.derivacao import galeria as mg
 from vapt.derivacao import medida_quebras as mm
 from vapt.derivacao import nucleo as nd
 from vapt.derivacao import quebras as mq
@@ -283,7 +284,7 @@ def test_pagina_sem_quebra_no_rascunho_mostra_as_linhas_do_kv(job, modelo):
     conteudo = te.montar(job)
     gid = rte._familia_de(conteudo, 'mesma')
     b = contratos.ler(job / mb.ARQUIVO, 'briefing/1')
-    conf = {'origem': mb.ORIGEM_FIXTURE, 'meio': 'tela', 'em': '2026-11-06T10:00:00'}
+    conf = {'origem': mb.ORIGEM_FIXTURE, 'meio': 'tela', 'em': '2026-11-06T10:00:00', 'galeria': mg.GALERIA_VERSAO}
     b['composicoes'] = [{'familia': g, 'formatos': f['formatos'], 'versao': None, 'edicoes': [], 'confirmada': True,
                          'confirmacao': dict(conf)} for g, f in conteudo['familias'].items()]
     b['quebras_por_familia'] = [{'layer_id': modelo['layer_id'], 'familia': gid,

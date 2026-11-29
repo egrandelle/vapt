@@ -38,6 +38,7 @@ import test_fontes_apoio as fap
 import test_render_apoio as rap
 from vapt import arquivos, contratos, entrega, humano
 from vapt.briefing import modelo as mb
+from vapt.derivacao import galeria as mg
 from vapt.entrega import aprovacao, codificar, portao
 from vapt.job import nucleo
 from vapt.render import execucao
@@ -62,7 +63,8 @@ def _mudar_briefing(job, **cabecalho):
         # o briefing do DA sai do gravador da tela, sempre com as familias confirmadas na janela (revisao do M7a)
         b['composicoes'] = [{'familia': 'familia-%s' % f['id'], 'formatos': [f['id']], 'versao': None, 'edicoes': [],
                              'confirmada': True,
-                             'confirmacao': {'origem': 'da', 'meio': 'tela', 'em': '2026-11-05T10:00:00'}}
+                             'confirmacao': {'origem': 'da', 'meio': 'tela', 'em': '2026-11-05T10:00:00',
+                                             'galeria': mg.GALERIA_VERSAO}}
                             for f in b['formatos']]
     contratos.gravar(job / mb.ARQUIVO, b, 'briefing/1')
 

@@ -28,7 +28,8 @@ from vapt.tela import edicao as ed
 from vapt.tela import rascunho as tr
 from test_tela_grupo import conteudo_grupo, job_grupo  # noqa: F401 - as fixtures do job sintetico com o packshot
 
-CONF = {'origem': 'fixture_de_teste', 'meio': 'medicao', 'em': '2026-11-11T10:00:00-03:00'}
+CONF = {'origem': 'fixture_de_teste', 'meio': 'medicao', 'em': '2026-11-11T10:00:00-03:00',
+        'galeria': mg.GALERIA_VERSAO}
 TOL = 1.0  # numero-neutro: px de folga do criterio de pronto do D2
 
 

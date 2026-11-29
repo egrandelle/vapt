@@ -27,6 +27,7 @@ import test_fontes_apoio as fap
 import test_tela_palco as tp
 from vapt import contratos, humano
 from vapt.briefing import modelo as mb
+from vapt.derivacao import galeria as mg
 from vapt.derivacao import nucleo as nd
 from vapt.derivacao import quebras as mq
 from vapt.render import derivado as rd
@@ -35,7 +36,7 @@ from vapt.render import texto as rt
 from vapt.tela import estado as te
 
 ROT0 = {'graus': 0, 'sentido': None}
-CONF = {'origem': 'da', 'meio': 'tela', 'em': '2026-11-06T10:00:00'}
+CONF = {'origem': 'da', 'meio': 'tela', 'em': '2026-11-06T10:00:00', 'galeria': mg.GALERIA_VERSAO}
 # os glifos da fonte de autoteste em unidades por em (1000): avanco e tinta de cada um (vapt.render.autoteste)
 AVANCOS = tp.AVANCOS
 EM = 1000.0  # numero-neutro: unidades por em da fonte de autoteste

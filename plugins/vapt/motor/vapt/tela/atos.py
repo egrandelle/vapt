@@ -337,6 +337,22 @@ def _ato_formatos_digitados(pasta):
                executar=executar, validar=lambda d: digitados.conferir(pasta, d) is None)
 
 
+def _gravada(pasta, gid):
+    """A familia gid do rascunho gravado agora ({} sem ela ou sem rascunho valido)."""
+    from vapt.tela import rascunho
+    dados, _de_outro = rascunho.ler(pasta, rascunho.laudo_sha256(pasta))
+    return ((dados or {}).get('familias') or {}).get(gid) or {}
+
+
+def _versao_da_pagina(f, fam):
+    """A versao da familia f do rascunho gravado como a pagina a recebe (rascunho.versao_da_pagina), com a familia fam
+    do conteudo da tela ({'formatos', 'pecas', 'pecas_sem_edicao', 'versoes', 'partida'})."""
+    from vapt.tela import rascunho
+    fam = fam or {}
+    return rascunho.versao_da_pagina(f, fam.get('formatos') or [], fam.get('pecas'), fam.get('pecas_sem_edicao'),
+                                     fam.get('versoes'), fam.get('partida'))
+
+
 def _ato_da_familia(pasta, conteudo):
     """O ato "Confirmar familia" (decisoes-v1.md, 167): um clique, com a confirmacao na janela, confirma a familia
     inteira como a tela mostra, com a versao escolhida e as edicoes do rascunho. As familias ({id: {'formatos',
@@ -368,20 +384,37 @@ def _ato_da_familia(pasta, conteudo):
         # as edicoes, as quebras de linha e a versao que a janela mostra sao as do rascunho gravado: a versao vale so
         # depois do clique do DA na galeria, que a grava no rascunho (revisao do M7a); a quebra que a gravacao nao
         # levou nunca e confirmada as cegas (revisao do C). A versao gravada que a galeria nao tem mais (o rascunho da
-        # tela de antes da previa igual ao Salvar, M7b) conta como nenhuma, como a pagina mostra a familia
+        # tela de antes da previa igual ao Salvar, M7b, ou a regular que saiu com a versao a mais, n 216, 4) conta como
+        # a pagina a recebe (rascunho.versao_na_pagina): a partida (a familia volta a 1a e confirma sem clique na
+        # galeria), ou None sem a partida, e a pagina pede um clique na galeria antes. A confirmacao velha para a tela
+        # (a de outras pecas) ja saiu, como na pagina (versao_da_pagina)
         return rascunho.edicoes_gravadas(pasta, d['familia']) == d['edicoes'] and \
             rascunho.quebras_gravadas(pasta, d['familia']) == d.get('quebras', []) and \
-            rascunho.versao_de_agora(rascunho.versao_gravada(pasta, d['familia']), versoes) == d['versao']
+            rascunho.versao_de_agora(_versao_da_pagina(_gravada(pasta, d['familia']), familias[d['familia']]),
+                                     versoes) == d['versao']
 
-    def ordem_da_versao(d):
+    def ordem_da_versao(familia, vid):
         familias = conteudo.get('familias') or {}
         # o numero da versao como a galeria da tela mostra (revisao do M7a: o dialogo diz qual versao fica)
-        for fid in familias[d['familia']]['formatos']:
+        for fid in familias[familia]['formatos']:
             gal = ((conteudo.get('previas') or {}).get(fid) or {}).get('galeria') or {}
-            v = next((x for x in gal.get('variantes') or [] if x.get('id') == d['versao']), None)
+            v = next((x for x in gal.get('variantes') or [] if x.get('id') == vid), None)
             if v is not None:
                 return v.get('ordem')
         return None
+
+    def previa_e_efetiva(d):
+        # a previa da familia como a janela a mostra (a mesma da pagina) e, n 216 (4), o id da versao de onde ela
+        # partiu de fato: os cartoes sao da galeria com as quebras do briefing gravado, e a previa, da galeria com as
+        # do rascunho; o cartao que a quebra nova tira dela vira a partida. A janela cita e a confirmacao grava esse
+        # id, o layout que o DA viu (sem isto, a janela citava o cartao clicado, e o rascunho gravava um id que a
+        # galeria da previa nao tem, e o "Salvar e seguir" seguinte recusava)
+        from vapt.tela import edicao
+        if not callable(conteudo.get('editar')):
+            return None, None
+        r = edicao.previa_gravada(conteudo['editar'], d['familia'],
+                                  {'versao': d['versao'], 'edicoes': d['edicoes'], 'quebras': d.get('quebras', [])})
+        return r, ((r or {}).get('versao_efetiva') if d['versao'] is not None else None)
 
     def copiado_do(d):
         # decisao 215: o nome do arquivo de onde veio o layout copiado que vale na familia (as caixas gravadas, e a
@@ -400,7 +433,8 @@ def _ato_da_familia(pasta, conteudo):
     def texto(d):
         fam = conteudo['familias'][d['familia']]
         n = len(fam['formatos'])
-        ordem = ordem_da_versao(d) if d['versao'] is not None else None
+        efetiva = previa_e_efetiva(d)[1] if d['versao'] is not None else None
+        ordem = ordem_da_versao(d['familia'], efetiva or d['versao']) if d['versao'] is not None else None
         na = ' na versão %s' % ordem if ordem is not None else ''
         copiado = copiado_do(d)
         if copiado is not None:
@@ -424,17 +458,17 @@ def _ato_da_familia(pasta, conteudo):
         fam = conteudo['familias'][d['familia']]
         # decisao 199 (5; 0.10.0): a impressao da confirmacao leva o arquivo de edicao e o hash do layout de cada
         # arquivo como a janela mostra (a mesma previa da pagina)
-        layouts = None
-        if callable(conteudo.get('editar')):
-            r = edicao.previa_gravada(conteudo['editar'], d['familia'],
-                                      {'versao': d['versao'], 'edicoes': d['edicoes'], 'quebras': d.get('quebras', [])})
-            layouts = edicao.hash_dos_layouts(r) if r is not None else None
+        # n 216 (4): a confirmacao grava o id de onde a previa partiu de fato, o mesmo que a janela citou
+        r, efetiva = previa_e_efetiva(d)
+        layouts = edicao.hash_dos_layouts(r) if r is not None else None
         f = rascunho.confirmar_familia(pasta, d['familia'], d['versao'], disparo=disparo,
                                        job_id=conteudo['estado'].get('job_id'),
                                        laudo_atual=rascunho.laudo_sha256(pasta), edicoes=d['edicoes'],
                                        quebras=d.get('quebras', []),
                                        formatos=fam['formatos'], pecas=fam.get('pecas'), versoes=fam['versoes'],
-                                       arquivo_de_edicao=fam.get('arquivo_de_edicao'), layouts=layouts)
+                                       arquivo_de_edicao=fam.get('arquivo_de_edicao'), layouts=layouts,
+                                       partida=fam.get('partida'), sem_edicao=fam.get('pecas_sem_edicao'),
+                                       efetiva=efetiva)
         return {'familia': d['familia'], 'confirmada': f['confirmada']}
     def titulo(d):
         n = len(conteudo['familias'][d['familia']]['formatos'])
@@ -578,14 +612,20 @@ def _atos_da_estrutura(pasta, conteudo):
     # (conteudo['copiar'], guardadas nele: a tela montada de novo traz Editor novo e nada velho); o ato so confere o
     # pedido, monta a janela e grava
     def gravada(gid):
-        dados, _de_outro = rascunho.ler(pasta, rascunho.laudo_sha256(pasta))
-        return ((dados or {}).get('familias') or {}).get(gid) or {}
+        return _gravada(pasta, gid)
+
+    def versao_da_pagina(gid, f):
+        # n 216 (4): a versao gravada que a galeria nao tem mais, como a pagina a recebe (rascunho.versao_da_pagina,
+        # com a confirmacao velha para a tela ja tirada)
+        return _versao_da_pagina(f, (conteudo.get('familias') or {}).get(gid))
 
     def vista_gravada(gid, v):
-        # a familia que a janela mostra e a do rascunho gravado (a pagina manda {versao, edicoes, quebras} das duas)
+        # a familia que a janela mostra e a do rascunho gravado (a pagina manda {versao, edicoes, quebras} das duas); a
+        # versao conta como gravada ou como a pagina a recebe (n 216, 4: a regular que saiu da galeria)
         f = gravada(gid)
         return _chaves(v, 'versao', 'edicoes', 'quebras') and \
-            (v['versao'], v['edicoes'], v['quebras']) == (f.get('versao'), f.get('edicoes') or [], f.get('quebras') or [])
+            v['versao'] in (f.get('versao'), versao_da_pagina(gid, f)) and \
+            (v['edicoes'], v['quebras']) == (f.get('edicoes') or [], f.get('quebras') or [])
 
     def nomes_da_copia(d):
         nomes, fams = _nomes(conteudo), conteudo['familias']
@@ -628,6 +668,9 @@ def _atos_da_estrutura(pasta, conteudo):
         dest, orig = nomes_da_copia(d)
         r = conteudo['copiar'](d['familia'], d['de'])
         f = gravada(d['familia'])
+        # a confirmacao dada noutra versao da galeria (decisoes-v1.md, n 218, 7) ja nao vale: a pagina mostra a familia
+        # sem ela, e a janela tambem
+        confirmada = rascunho.confirmada_na_galeria_de_agora(f)
         partes = ['O %s passa a partir do layout que o %s tem agora: a posição e o tamanho de cada elemento, os '
                   'elementos apagados, o texto editado, as quebras de linha e o alinhamento das linhas.' % (dest, orig)]
         if f.get('edicoes') or f.get('quebras'):
@@ -635,7 +678,7 @@ def _atos_da_estrutura(pasta, conteudo):
             # o Desfazer nao devolve a confirmacao da familia (revisao da 215)
             partes.append('As edições e as quebras de linha que você fez nesta família saem. Se mudar de ideia, '
                           'Desfazer tira a cópia inteira de uma vez e devolve as suas edições e quebras de linha%s'
-                          % (', mas não devolve a confirmação.' if f.get('confirmada') else '.'))
+                          % (', mas não devolve a confirmação.' if confirmada else '.'))
         s = float(r['s'])
         if s < edicao.S_IGUAL:
             partes.append('Para caber, o conteúdo fica com %d%% do tamanho que tem no %s.' % (int(round(s * 100)), orig))
@@ -670,7 +713,7 @@ def _atos_da_estrutura(pasta, conteudo):
         if len(conteudo['familias'][d['familia']]['formatos']) > 1:
             partes.append('Os outros arquivos desta família seguem o layout novo do %s.' % dest)
         partes.append('É uma cópia: se você mexer depois na família do %s, este arquivo não muda.' % orig)
-        partes.append('Esta família pede a sua confirmação de novo.' if f.get('confirmada') else
+        partes.append('Esta família pede a sua confirmação de novo.' if confirmada else
                       'Confira e confirme a família depois.')
         return ' '.join(partes)
 
@@ -683,7 +726,9 @@ def _atos_da_estrutura(pasta, conteudo):
         rascunho.copiar_layout(pasta, d['familia'], formatos=fam['formatos'], versao=r['versao'],
                                edicoes=r['edicoes'], quebras=r['quebras'],
                                copiado_de=dict(r['copiado_de'], em=modelo.agora()),
-                               antes=(p['versao'], p['edicoes'], p['quebras']), **comum(disparo))
+                               antes=(p['versao'], p['edicoes'], p['quebras']), versoes=fam.get('versoes'),
+                               partida=fam.get('partida'), pecas=fam.get('pecas'),
+                               sem_edicao=fam.get('pecas_sem_edicao'), **comum(disparo))
         dest, orig = nomes_da_copia(d)
         return {'familia': d['familia'], 'de': d['de'], 'situacao': r['situacao'],
                 'mensagem': MENSAGEM_COPIADA % (orig, dest)}
@@ -802,7 +847,9 @@ def _ato_de_salvar(pasta, conteudo):
             return False
         if not conteudo.get('familias'):
             return Recusa(motivo_sem_familias(conteudo))
-        if not rascunho.mesma_vista(pasta, d['rascunho']):
+        versoes = {g: f.get('versoes') or [] for g, f in conteudo['familias'].items()}
+        partidas = {g: f.get('partida') for g, f in conteudo['familias'].items()}
+        if not rascunho.mesma_vista(pasta, d['rascunho'], versoes, partidas):
             return Recusa(MOTIVO_RASCUNHO_GRAVANDO)
         detalhes = {}
         pend = salvar.pendencias(pasta, conteudo, detalhes=detalhes)

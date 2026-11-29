@@ -106,6 +106,7 @@ def conferir_familia(pasta, briefing, formato):
     da galeria gravada tem de ser de familia confirmada. O gravador do briefing (vapt.briefing.salvar, da tela e do
     terminal) sempre grava as composicoes: briefing sem elas nao passou pela confirmacao das familias e o formato
     falha (revisao do M7a)."""
+    from vapt.derivacao import galeria as mg
     from vapt.derivacao import nucleo as nd
     falhas = []
     comps = briefing.get('composicoes')
@@ -113,9 +114,11 @@ def conferir_familia(pasta, briefing, formato):
         falhas.append(_falha('familia_sem_confirmacao'))
     else:
         comp = next((c for c in comps if formato in c['formatos']), None)
-        # so a confirmacao do DA na janela da tela vale (a do modo de teste, fixture_de_teste e medicao, nao)
+        # so a confirmacao do DA na janela da tela vale (a do modo de teste, fixture_de_teste e medicao, nao), e so a
+        # dada na galeria de agora (decisoes-v1.md, n 218, 7: a do job gravado antes da 0.19.4 pede outra)
         conf = (comp or {}).get('confirmacao') or {}
-        if comp is None or not comp['confirmada'] or conf.get('origem') != 'da' or conf.get('meio') != 'tela':
+        if comp is None or not comp['confirmada'] or conf.get('origem') != 'da' or conf.get('meio') != 'tela' or \
+                not mg.confirmacao_da_galeria_de_agora(conf):
             falhas.append(_falha('familia_sem_confirmacao'))
     arq = Path(pasta) / nd.PASTA / ('%s.json' % formato)
     try:

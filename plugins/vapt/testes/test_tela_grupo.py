@@ -23,11 +23,13 @@ import pytest
 import test_derivacao_apoio as ap
 from vapt import contratos
 from vapt.briefing import modelo as mb
+from vapt.derivacao import galeria as mg
 from vapt.derivacao import nucleo as nd
 from vapt.tela import edicao as ed
 from vapt.tela import rascunho as tr
 
-CONF = {'origem': 'fixture_de_teste', 'meio': 'medicao', 'em': '2026-11-11T10:00:00-03:00'}
+CONF = {'origem': 'fixture_de_teste', 'meio': 'medicao', 'em': '2026-11-11T10:00:00-03:00',
+        'galeria': mg.GALERIA_VERSAO}
 # o packshot sintetico: o circulo de fundo (grafismo), a garrafa e o copo (sujeito), no canto direito do KV 400 x 200
 CIRCULO, GARRAFA, COPO = 40, 41, 42
 CAIXAS_KV = {CIRCULO: [250, 50, 370, 170], GARRAFA: [275, 60, 305, 165], COPO: [315, 110, 345, 165]}

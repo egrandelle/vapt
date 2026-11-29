@@ -263,6 +263,23 @@ def test_kv_denso_em_menos_de_2_s():
         assert vs and t < ORCAMENTO_S, (fid, t)
 
 
+def test_kv_denso_com_a_chamada_na_base_em_menos_de_2_s():
+    """n 216, 3: o mesmo KV denso com uma chamada colada a base. A versao a mais entra (a chamada na base no deitado,
+    o texto centralizado em pe) e custa mais geracoes e mais solver; a previa do 728 x 90 passava de 2 s."""
+    W, H, cams, fun, anc = _kv_denso()
+    cams = cams + [(90, 'texto', [80, 1810, 500, 1860], 40)]
+    ctx, kv, fs = _job(W, H, cams, {**fun, 90: 'cta'}, dict(anc, cta=('esquerda', 'base')),
+                       [('b728x90', 728, 90), ('faixa', 1920, 192), ('v1080x1920', 1080, 1920),
+                        ('w970x250', 970, 250)], regras=dict(REGRAS, texto_legal='altura'))
+    mg.variantes(ctx, kv, fs['w970x250'])  # aquecimento
+    for fid in ('b728x90', 'faixa', 'v1080x1920'):
+        t0 = time.perf_counter()
+        vs = mg.variantes(ctx, kv, fs[fid])
+        t = time.perf_counter() - t0
+        assert any(v['a_mais'] for v in vs), (fid, [v['id'] for v in vs])  # o caso: a versao a mais entra
+        assert t < ORCAMENTO_S, (fid, t)
+
+
 # ------------------------------------------------------------------ o piso da 133 e o arredondamento
 @SEM_CARTAZ
 def test_arredondamento_das_caixas_nao_fura_o_piso():
@@ -387,7 +404,9 @@ def test_legal_de_regra_constante_nao_prende_o_titulo():
     """Achado 3 do revisor geral: o fluxo poe uma escala so, e o legal de regra constante (regra 1, contra 5,09 do
     titulo no 1080 x 1920) ficava a 3,16 vezes a regra dele, com a largura dele prendendo o titulo a 0,62 da regra.
     Cada bloco cresce sobre a regra dele: o titulo nunca fica abaixo dos outros textos sobre a regra, e a primeira
-    versao da ao titulo pelo menos 0,8 da regra (a galeria de antes de 19/11 dava 0,84 e 0,79)."""
+    versao da ao titulo pelo menos 0,8 da regra (a galeria de antes de 19/11 dava 0,84 e 0,79). Desde 27/11 (n 216, 1),
+    a margem lateral da peca em pe sai do respiro do conteudo do KV: no 300 x 600 a coluna fica mais estreita e o
+    titulo da 1a versao fica exatamente no 0,8 (a menos do arredondamento), por isso a folga numerica."""
     ctx, kv, fs = _kv_h([('alto', 1080, 1920), ('v', 300, 600)])
     for fid, f in fs.items():
         vs = mg.variantes(ctx, kv, f)
@@ -396,7 +415,7 @@ def test_legal_de_regra_constante_nao_prende_o_titulo():
                    if e['escala_regra'] and ms.conteudo(e)}
             assert all(rel['titulo'] >= x - FOLGA for k, x in rel.items() if k != 'titulo'), (fid, v['id'], rel)
             if v is vs[0]:
-                assert rel['titulo'] >= 0.8, (fid, rel)
+                assert rel['titulo'] >= 0.8 - FOLGA, (fid, rel)
 
 
 # ------------------------------------------------------------------ a fileira empilhada

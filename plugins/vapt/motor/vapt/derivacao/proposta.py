@@ -1322,6 +1322,7 @@ def aplicar(ctx, kv, resultados, derivar_um, *, specs, arquivo_specs, params):
     """Aplica as composicoes do briefing (as familias confirmadas na tela) aos formatos de resultados ({id:
     derivacao/1}), no lugar. derivar_um(formato) deriva um membro da familia que nao esta em resultados (a derivacao
     de um formato so precisa dos outros devolvidos da familia para montar a galeria como a tela)."""
+    from vapt.derivacao import galeria as mg
     comps = ctx['briefing'].get('composicoes') or []
     if not comps:
         return resultados
@@ -1337,8 +1338,11 @@ def aplicar(ctx, kv, resultados, derivar_um, *, specs, arquivo_specs, params):
                 dos[f] = resultados[f]
             elif f in por_id:
                 dos[f] = derivar_um(por_id[f])
+        # decisoes-v1.md, n 218 (7): a confirmacao dada noutra versao da galeria (o job gravado antes da 0.19.4, sem a
+        # chave) vale como nao confirmada: a derivacao grava a proposta sem ela, e a entrega a recusa (portao)
+        vale = bool(comp['confirmada']) and mg.confirmacao_da_galeria_de_agora(comp.get('confirmacao'))
         proposta = {'familia': comp['familia'], 'versao': comp['versao'], 'edicoes': len(comp['edicoes']),
-                    'confirmada': bool(comp['confirmada']), 'confirmacao': comp.get('confirmacao')}
+                    'confirmada': vale, 'confirmacao': comp.get('confirmacao') if vale else None}
         formatos = [por_id[f] for f in comp['formatos'] if f in dos and f in por_id]
         if not formatos:
             continue

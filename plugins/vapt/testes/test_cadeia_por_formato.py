@@ -24,6 +24,7 @@ import test_fontes_apoio as fap
 import test_render_apoio as rap
 from vapt import arquivos, contratos, entrega, humano
 from vapt.briefing import modelo as mb
+from vapt.derivacao import galeria as mg
 from vapt.derivacao import nucleo as nd
 from vapt.entrega import aprovacao, codificar, portao
 from vapt.job import nucleo
@@ -35,7 +36,7 @@ ROT0 = {'graus': 0, 'sentido': None}
 FORMATOS = [ap.formato('perto', 400, 240, rotacao=ROT0), ap.formato('mesma', 640, 320, rotacao=ROT0),
             ap.formato('dobro', 960, 480, rotacao=ROT0), ap.formato('alto', 160, 640, rotacao=ROT0)]
 RENDERIZADOS = ['perto', 'mesma', 'dobro']
-CONF = {'origem': 'da', 'meio': 'tela', 'em': '2026-11-06T10:00:00'}
+CONF = {'origem': 'da', 'meio': 'tela', 'em': '2026-11-06T10:00:00', 'galeria': mg.GALERIA_VERSAO}
 
 
 def _ids(job):

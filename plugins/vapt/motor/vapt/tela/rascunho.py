@@ -489,13 +489,16 @@ def juntar_por_tamanho(pasta, familia, arquivos, *, disparo, job_id, laudo_atual
 
 
 def copiar_layout(pasta, familia, *, disparo, job_id, laudo_atual, formatos, versao, edicoes, quebras, copiado_de,
-                  antes):
+                  antes, versoes=None, partida=None, pecas=None, sem_edicao=None):
     """O ato "Copiar o layout de outra familia" da janela (decisao 215): a familia passa a partir do layout de agora
     do arquivo de edicao de outra familia da mesma orientacao. A copia ja vem feita e conferida pelo Editor da tela
     (vapt.tela.edicao.Editor.copia_entre_familias): a versao de partida, as edicoes (o texto, o alinhamento das
     linhas, os apagados e as caixas) e as quebras de linha substituem as da familia, e o copiado_de diz de onde veio
     e guarda a familia de antes (o Desfazer de um clique, _com_a_copia). antes: (versao, edicoes, quebras) da familia
-    como a janela mostrou; diferentes das gravadas, ErroRascunho('mudou') e nada e gravado. formatos: os da familia na
+    como a janela mostrou; diferentes das gravadas, ErroRascunho('mudou') e nada e gravado (a versao conta tambem como
+    a pagina a recebe, versao_da_pagina, com versoes e partida: os ids da galeria da familia agora e a versao de partida
+    dela, e a confirmacao velha para a tela tirada com formatos, pecas e sem_edicao; decisoes-v1.md, n 216, 4).
+    formatos: os da familia na
     tela agora; as outras familias que ainda os tem guardam que esta os levou (cedidos). A confirmacao cai, e o aviso
     de layout mudado e de arquivo trocado sai (o DA acabou de trocar o layout inteiro; o Desfazer o devolve). O
     arquivo de edicao gravado passa a ser o da copia (copiado_de['para']). O Disparo vale um ato so."""
@@ -503,7 +506,9 @@ def copiar_layout(pasta, familia, *, disparo, job_id, laudo_atual, formatos, ver
     humano.conferir(disparo, COMANDO_COPIAR, consumir=True)
     dados, f = _familia_gravada(pasta, familia, laudo_atual, job_id)
     versao_a, edicoes_a, quebras_a = antes
-    if _escolhas_da_familia(f) != (versao_a, list(edicoes_a or []), list(quebras_a or [])):
+    v_g, edicoes_g, quebras_g = _escolhas_da_familia(f)
+    if versao_a not in (v_g, versao_da_pagina(f, formatos, pecas, sem_edicao, versoes, partida)) or \
+            (edicoes_g, quebras_g) != (list(edicoes_a or []), list(quebras_a or [])):
         raise ErroRascunho('mudou')
     if quebras:
         laudo = _laudo(pasta)
@@ -596,8 +601,38 @@ def versao_gravada(pasta, familia):
 def versao_de_agora(versao, versoes):
     """A versao gravada, quando a galeria da familia ainda a tem (versoes: as da tela agora), ou None. A versao que a
     galeria nao tem mais (o rascunho da tela de antes da previa igual ao Salvar, M7b, que oferecia galeria a outros
-    formatos devolvidos) nao e escolha do DA: a pagina mostra a familia sem versao e a confirma assim."""
+    formatos devolvidos, ou a regular que saiu com a versao a mais, decisoes-v1.md, n 216, 4) nao e escolha do DA: a
+    pagina recebe a familia com a versao de partida (versao_na_pagina, sem_confirmacao_velha), ou sem versao quando
+    nao ha partida, e entao pede um clique na galeria antes de confirmar."""
     return versao if versao in (versoes or ()) else None
+
+
+def versao_na_pagina(f, versoes=None, partida=None):
+    """A versao da familia f do rascunho gravado como a pagina a recebe (sem_confirmacao_velha; decisoes-v1.md, n 216,
+    4). versoes: os ids da galeria da familia na tela agora (vazio ou None: sem a galeria, na espera do motor, a versao
+    gravada fica); partida: o id da versao de onde a familia parte sem escolha (Editor.versao_de_partida, a 1a sem
+    falha). A versao gravada que a galeria nao tem mais, na familia nao confirmada, deixa de ser escolha: a familia
+    "perde a escolha e volta a 1a" (n 216, 4), e a pagina a recebe com a partida e confirma sem clique na galeria (com
+    ou sem a copia de outra familia valendo, decisao 215). So sem a partida na galeria (sem a 1a sem falha) ela vem
+    None, e a pagina pede um clique na galeria antes de confirmar. A familia confirmada guarda a dela; a confirmada
+    noutra versao da galeria (decisoes-v1.md, n 218, 7: o job gravado antes da 0.19.4) conta como nao confirmada
+    (confirmada_na_galeria_de_agora)."""
+    v = f.get('versao')
+    if not versoes or v is None or v in versoes or confirmada_na_galeria_de_agora(f):
+        return v
+    return partida if partida in versoes else None
+
+
+def versao_da_pagina(f, formatos, pecas=None, sem_edicao=None, versoes=None, partida=None):
+    """A versao da familia f do rascunho gravado como a pagina a recebe (sem_confirmacao_velha): primeiro sai a
+    confirmacao velha para a tela (confirmada_para, com formatos, pecas e sem_edicao da familia na tela agora), e so
+    depois vale versao_na_pagina. Os conferidores do servidor (o "Confirmar familia" e a copia de outra familia) a usam
+    para aceitar a versao que a pagina mostra (n 216, 4); sem isto, a familia confirmada sobre outras pecas guardava o
+    id que saiu da galeria, e o servidor recusava sem motivo."""
+    f = f or {}
+    if f.get('confirmada') and not confirmada_para(f, formatos or (), pecas, sem_edicao):
+        f = dict(f, confirmada=False)
+    return versao_na_pagina(f, versoes, partida)
 
 
 def quebras_gravadas(pasta, familia):
@@ -612,16 +647,23 @@ def _vista_das_familias(familias):
             for g, f in familias.items() if isinstance(f, dict)}
 
 
-def mesma_vista(pasta, vista):
+def mesma_vista(pasta, vista, versoes=None, partidas=None):
     """A vista da pagina (o rascunho como a janela o mostra, no formato que a pagina grava) e igual ao rascunho
     gravado agora: as familias (versao, edicoes, quebras e confirmada) e o passo 2 e o Design system. O ato "Salvar e
-    seguir" so vale para o que o DA viu (revisao do M7a)."""
+    seguir" so vale para o que o DA viu (revisao do M7a). versoes: {id: [ids da galeria da familia na tela agora]};
+    partidas: {id: a versao de partida dela}; com elas, a versao gravada que a galeria nao tem mais, na familia nao
+    confirmada, conta como a pagina a recebe (versao_na_pagina, sem_confirmacao_velha; n 216, 4). A familia confirmada
+    noutra versao da galeria (n 218, 7) conta como nao confirmada, como a pagina a recebe (confirmada_para): o "Salvar e
+    seguir" mandado direto recusa pela confirmacao que falta (pendencias), e nao por um rascunho diferente."""
     dados, _de_outro = ler(pasta, laudo_sha256(pasta))
     if dados is None or not isinstance(vista, dict) or not isinstance(vista.get('familias'), dict):
         return False
     if vista.get('laudo_sha256') != dados['laudo_sha256']:
         return False
-    if _vista_das_familias(vista['familias']) != _vista_das_familias(dados['familias']):
+    gravadas = {g: dict(f, confirmada=False) if isinstance(f, dict) and f.get('confirmada') and
+                not confirmada_na_galeria_de_agora(f) else f for g, f in dados['familias'].items()}
+    gravadas = _sem_a_versao_que_saiu(gravadas, versoes, partidas)
+    if _vista_das_familias(vista['familias']) != _vista_das_familias(gravadas):
         return False
     return all((vista.get(k) or {}) == (dados.get(k) or {}) for k in CAMPOS_DAS_ESCOLHAS)
 
@@ -653,6 +695,13 @@ def confirmada_de_antes(familia):
     return bool(f.get('confirmada')) and not confirmacao_da_0100(f.get('confirmacao'))
 
 
+def confirmada_na_galeria_de_agora(f):
+    """A familia f do rascunho esta confirmada, e na galeria de agora (decisoes-v1.md, n 218, 7;
+    galeria.confirmacao_da_galeria_de_agora)."""
+    from vapt.derivacao import galeria as mg
+    return bool(f.get('confirmada')) and mg.confirmacao_da_galeria_de_agora(f.get('confirmacao'))
+
+
 def confirmada_para(familia, formatos, pecas=None, sem_edicao=None):
     """A familia do rascunho esta confirmada para estes formatos: a confirmacao guarda os formatos que o DA viu
     (revisao do M7a), e a familia de mesmo id que ganhou ou perdeu formatos (vapt.tela.estado.abas) pede a
@@ -664,9 +713,13 @@ def confirmada_para(familia, formatos, pecas=None, sem_edicao=None):
     mesmas pecas pela regra da previa de antes da decisao 185 (estado.REGRA_SEM_EDICAO); vale tambem, so para a
     familia sem edicao do DA, cuja previa e a mesma pelas duas regras. sem_edicao pode ser tambem {'sem_edicao',
     'sem_texto'} (0.9.6): 'sem_texto' e a impressao pela regra de antes das linhas do DA
-    (estado.REGRA_SEM_TEXTO_EDITADO), que vale so para a familia sem texto editado, cuja previa nao muda."""
+    (estado.REGRA_SEM_TEXTO_EDITADO), que vale so para a familia sem texto editado, cuja previa nao muda. A
+    confirmacao dada noutra versao da galeria, ou sem ela (decisoes-v1.md, n 218, 7: o job gravado antes da 0.19.4),
+    nao vale: a familia pede a confirmacao de novo uma vez, mexida ou nao, com o botao e o rodape de sempre."""
     f = familia or {}
     conf = f.get('confirmacao') or {}
+    if not confirmada_na_galeria_de_agora(f):
+        return False
     if pecas is not None and not confirmacao_da_0100(conf):
         # decisao 199 (5; resposta 3 do Duda em 18/11): a confirmacao de antes da 0.10.0 foi feita numa tela em que
         # cada arquivo partia da propria proposta. Agora os outros arquivos seguem o arquivo de edicao, e ela cai uma
@@ -680,9 +733,15 @@ def confirmada_para(familia, formatos, pecas=None, sem_edicao=None):
     return bool(f.get('confirmada')) and conf.get('formatos') == list(formatos)
 
 
-def sem_confirmacao_velha(dados, familias, pecas=None, sem_edicao=None):
+def sem_confirmacao_velha(dados, familias, pecas=None, sem_edicao=None, versoes=None, partidas=None):
     """O rascunho com a confirmacao tirada da familia que hoje tem outros formatos ou outras pecas (ou que a tela nao
-    tem mais). familias: {id: [formatos]}; pecas e sem_edicao: {id: impressao} (confirmada_para). Nao grava."""
+    tem mais). familias: {id: [formatos]}; pecas e sem_edicao: {id: impressao} (confirmada_para). versoes: {id: [ids
+    da galeria da familia na tela agora]}; partidas: {id: a versao de partida dela}; com elas, a familia nao
+    confirmada cuja versao gravada a galeria nao tem mais (a 4a regular que saiu quando a versao a mais entrou,
+    decisoes-v1.md, n 216, 4) perde a escolha e volta a 1a (versao_na_pagina): a partida, e a pagina confirma sem
+    clique na galeria (sem a partida na galeria, None, e a pagina pede o clique). A familia confirmada noutra versao da
+    galeria (n 218, 7) perde a confirmacao aqui (confirmada_para). Sem a galeria (a lista vazia, na espera do motor), a
+    versao fica. Nao grava."""
     if dados is None:
         return None
     saida = dict(dados, familias={})
@@ -692,23 +751,66 @@ def sem_confirmacao_velha(dados, familias, pecas=None, sem_edicao=None):
             f = {k: v for k, v in f.items() if k != 'confirmacao'}
             f['confirmada'] = False
         saida['familias'][g] = f
+    saida['familias'] = _sem_a_versao_que_saiu(saida['familias'], versoes, partidas)
     return saida
 
 
+def _sem_a_versao_que_saiu(familias, versoes, partidas=None):
+    """As familias com a versao como a pagina a recebe (versao_na_pagina) na nao confirmada cuja versao gravada a
+    galeria nao tem mais (versoes: {id: [ids da galeria agora]}, a lista vazia, sem a galeria, nao conta; partidas:
+    {id: a versao de partida}). A familia de antes da copia de outra familia (copiado_de.antes, e a de antes da copia de
+    antes), que o Desfazer da copia devolve a pagina, vem pela mesma regra, sem a confirmacao (o Desfazer nunca a
+    devolve): o rascunho gravado com a copia feita quando a galeria ainda tinha a versao que saiu nao devolve esse id
+    a pagina (n 216, 4). Nao muda o dict recebido."""
+    saida = {}
+    for g, f in familias.items():
+        if isinstance(f, dict):
+            v = versao_na_pagina(f, (versoes or {}).get(g), (partidas or {}).get(g))
+            if v != f.get('versao'):
+                f = dict(f, versao=v)
+            c = _copia_na_pagina(f.get('copiado_de'), (versoes or {}).get(g), (partidas or {}).get(g))
+            if c is not f.get('copiado_de'):
+                f = dict(f, copiado_de=c)
+        saida[g] = f
+    return saida
+
+
+def _copia_na_pagina(c, versoes, partida):
+    """O copiado_de c com a versao da familia de antes da copia (antes.versao), e a das copias de antes dela, como a
+    pagina a recebe (versao_na_pagina, sem a confirmacao). O mesmo c quando nada muda."""
+    if not isinstance(c, dict) or not isinstance(c.get('antes'), dict):
+        return c
+    antes = c['antes']
+    novo = dict(antes)
+    if 'versao' in antes:
+        novo['versao'] = versao_na_pagina(dict(antes, confirmada=False), versoes, partida)
+    if antes.get('copiado_de') is not None:
+        novo['copiado_de'] = _copia_na_pagina(antes['copiado_de'], versoes, partida)
+    if novo.get('versao') == antes.get('versao') and novo.get('copiado_de') is antes.get('copiado_de'):
+        return c
+    return dict(c, antes=novo)
+
+
 def confirmar_familia(pasta, familia, versao, *, disparo, job_id, laudo_atual, edicoes=None, formatos=None,
-                      pecas=None, quebras=None, versoes=None, arquivo_de_edicao=None, layouts=None):
+                      pecas=None, quebras=None, versoes=None, arquivo_de_edicao=None, layouts=None, partida=None,
+                      sem_edicao=None, efetiva=None):
     """O ato "Confirmar familia" da janela (decisoes-v1.md, 167): a familia fica confirmada no rascunho, com a versao
     mostrada e as edicoes gravadas, e a confirmacao leva a origem e o meio do Disparo da tela e os formatos da familia.
     edicoes e quebras: as edicoes e as quebras de linha que a janela mostrou (revisao do C: a quebra e edicao da
     familia); diferentes das gravadas, ErroRascunho('mudou') e nada e gravado. versoes: as da galeria da familia na
-    tela agora; com elas, a versao gravada que a galeria nao tem mais conta como nenhuma (versao_de_agora), e a
-    confirmacao grava a versao que a janela mostrou. arquivo_de_edicao e layouts (decisao 199, 5; 0.10.0): o arquivo
+    tela agora; com elas, a versao gravada que a galeria nao tem mais, na familia nao confirmada, conta como a partida
+    (o id da versao de onde a familia parte sem escolha), ou como nenhuma sem a partida na galeria (versao_na_pagina; a confirmacao velha para a tela, com pecas e sem_edicao, ja tirada, versao_da_pagina), e a
+    confirmacao grava a versao que a janela mostrou. efetiva: o id da versao de onde a previa partiu de fato
+    (Editor.previa, 'versao_efetiva'; n 216, 4), gravado no lugar do cartao clicado quando a galeria da previa, com as
+    quebras do rascunho, nao o tem. A confirmacao leva a versao da galeria de agora (galeria.GALERIA_VERSAO;
+    decisoes-v1.md, n 218, 7). arquivo_de_edicao e layouts (decisao 199, 5; 0.10.0): o arquivo
     de edicao e o hash do layout de cada arquivo como a janela mostrou; vao a confirmacao (a impressao da 175). A
     familia com
     quebra de linha proposta pelo Vapt e ainda sem a aprovacao do DA nao e confirmada:
     ErroRascunho('quebra_proposta') (M7b, C4). O Disparo vale um ato so. Devolve a familia gravada."""
     from vapt import humano
     from vapt.briefing import modelo
+    from vapt.derivacao import galeria as mg
     humano.conferir(disparo, COMANDO_FAMILIA, consumir=True)
     if laudo_atual is None or laudo_sha256(pasta) != laudo_atual:
         raise ErroRascunho('outro_laudo')
@@ -720,13 +822,15 @@ def confirmar_familia(pasta, familia, versao, *, disparo, job_id, laudo_atual, e
         raise ErroRascunho('mudou')
     if quebras is not None and (f.get('quebras') or []) != quebras:
         raise ErroRascunho('mudou')
-    if (f.get('versao') if versoes is None else versao_de_agora(f.get('versao'), versoes)) != versao:
+    if (f.get('versao') if versoes is None else
+            versao_de_agora(versao_na_pagina(f, versoes, partida) if formatos is None else
+                            versao_da_pagina(f, formatos, pecas, sem_edicao, versoes, partida), versoes)) != versao:
         # a versao confirmada e a que o DA clicou na galeria, gravada no rascunho (revisao do M7a)
         raise ErroRascunho('mudou')
     if por_aprovar(f):
         # a quebra que o Vapt propos pede o clique do DA antes (arquitetura-v1.md, item 9)
         raise ErroRascunho('quebra_proposta')
-    conf = {'origem': disparo.origem, 'meio': disparo.meio, 'em': modelo.agora()}
+    conf = {'origem': disparo.origem, 'meio': disparo.meio, 'em': modelo.agora(), 'galeria': mg.GALERIA_VERSAO}
     if formatos is not None:
         conf['formatos'] = list(formatos)
         # a familia passa a ser destes formatos (revisao do M7b, fase A): o aviso de que ela mudou sai com a confirmacao
@@ -739,7 +843,7 @@ def confirmar_familia(pasta, familia, versao, *, disparo, job_id, laudo_atual, e
         f['arquivo_de_edicao'] = arquivo_de_edicao
     if layouts is not None:
         conf['layouts'] = dict(sorted(layouts.items()))
-    f.update(versao=versao, confirmada=True, confirmacao=conf)
+    f.update(versao=versao if versao is None or efetiva is None else efetiva, confirmada=True, confirmacao=conf)
     f.pop('layout_mudou', None)  # o DA conferiu os arquivos de novo (derrubar_por_layout)
     f.pop('arquivo_trocado', None)  # e viu as edicoes no arquivo de edicao de agora (_com_a_estrutura)
     dados['familias'] = dict(dados['familias'], **{familia: f})

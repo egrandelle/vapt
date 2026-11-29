@@ -6,10 +6,11 @@ import pytest
 
 import test_derivacao_apoio as ap
 from vapt.briefing import modelo as mb
+from vapt.derivacao import galeria as mg
 from vapt.derivacao import impressao as mi
 from vapt.derivacao import nucleo as nd
 
-CONF = {'origem': 'fixture_de_teste', 'meio': 'medicao', 'em': '2026-11-06T10:00:00'}
+CONF = {'origem': 'fixture_de_teste', 'meio': 'medicao', 'em': '2026-11-06T10:00:00', 'galeria': mg.GALERIA_VERSAO}
 CH = 'teste|folha|800x400'
 
 

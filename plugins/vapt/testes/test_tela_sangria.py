@@ -25,10 +25,12 @@ import pytest
 import test_derivacao_apoio as ap
 from vapt import contratos, humano, limites
 from vapt.briefing import modelo as mb
+from vapt.derivacao import galeria as mg
 from vapt.derivacao import nucleo as nd
 from vapt.tela import edicao as ed
 
-CONF = {'origem': 'fixture_de_teste', 'meio': 'medicao', 'em': '2026-11-11T10:00:00-03:00'}
+CONF = {'origem': 'fixture_de_teste', 'meio': 'medicao', 'em': '2026-11-11T10:00:00-03:00',
+        'galeria': mg.GALERIA_VERSAO}
 ROT0 = {'graus': 0, 'sentido': None}
 # o packshot sintetico do KV 400 x 200: o circulo de fundo (grafismo, sangra na base do KV) e, na frente dele, a
 # garrafa, o copo e a lata (sujeito), inteiros no KV
@@ -198,7 +200,6 @@ C = 'el%d' % CIRCULO
 
 def _layout(edicoes, fid):
     """O layout do membro fid com as edicoes, como a previa e a derivacao o montam (proposta.layout_do_membro)."""
-    from vapt.derivacao import galeria as mg
     from vapt.derivacao import proposta
     from vapt.derivacao import solver as mod_solver
     b = _briefing([])

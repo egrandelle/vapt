@@ -295,6 +295,10 @@
               "type": "string",
               "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
             },
+            "galeria": {
+              "description": "A versao da galeria em que o DA confirmou (decisoes-v1.md, 218, 7; vapt.derivacao.galeria.GALERIA_VERSAO). A confirmacao sem este campo, ou com outra versao, vale como nao confirmada: a familia pede a confirmacao de novo uma vez, mexida ou nao.",
+              "type": "string"
+            },
             "formatos": {
               "description": "Os formatos da familia quando o DA confirmou (revisao do M7a): a confirmacao nao passa para outro conjunto de formatos, mesmo com o id da familia igual.",
               "type": "array",

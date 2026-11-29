@@ -7,6 +7,16 @@ da faixa de familia, o motor monta de derivacao.galeria_variantes_min a derivaca
 fato diferentes, so com os blocos do proprio KV (sem modelo pronto e sem nada aprendido de outras pecas); o DA escolhe
 uma e ajusta no palco. A familia na faixa copia o KV e nao passa por aqui.
 
+Desde 27/11 (decisoes-v1.md, n 216, item 11 dos pedidos de 25/11): na peca em pe, a margem lateral do fluxo sai do
+respiro do conteudo do KV (margem_conteudo_rel), e nao do item mais colado a borda (desde 28/11, n 217, 6, tambem no
+formato deitado, com o respiro medido na largura); os blocos que comecam juntos,
+acabam juntos ou tem o mesmo centro no KV continuam alinhados em todas as versoes (a tolerancia da n 168); e cada
+formato ganha no maximo uma versao a mais, que depende do KV: a 1a versao com a chamada (e o destaque ao lado dela) na
+base, no formato deitado ou quadrado, ou com o texto e a chamada centralizados, na peca em pe. Ela entra em 2o lugar
+(em 3o, depois da versao de fundo), nunca em 1o, e so quando a 1a nao tem falha e ela nao repete outra versao. A
+galeria continua com ate derivacao.galeria_variantes_max cartoes no total: quando a versao a mais entra, sai a ultima
+regular.
+
 Sem molde fixo por proporcao (166): cada arquetipo so gera candidatas, e a escolha e pela nota. Os blocos: o conteudo
 da mestre cortado em atomos na ordem de leitura (as linhas da mestre vertical; os itens da horizontal, coluna por
 coluna); o legal fino perto da borda fica colado a ela; a cena e a arte que sangram ficam de fundo. Cada candidata
@@ -65,6 +75,22 @@ from vapt.derivacao import silhueta as mod_silhueta
 from vapt.derivacao import solver as mod_solver
 from vapt.derivacao import validacao as mod_validacao
 
+# decisoes-v1.md, n 218 (7): a versao da galeria que a confirmacao da familia leva. Sobe (para a versao do plugin da
+# release) quando uma mudanca do motor muda, para algum KV, o que a tela mostra como layout da familia antes de o DA
+# editar: os ids, a ordem ou as caixas das versoes (variantes, galeria_da_familia, variante_para_grupo), a versao de
+# partida (proposta.versao_de_partida) ou a copia do layout aos outros arquivos (proposta.layout_da_familia). Nao sobe
+# com conserto da tela, do salvar, do render ou da entrega, nem com refatoracao de saida igual. O teste-guarda
+# (test_confirmacao_da_galeria) guarda o sha da galeria dos KVs sinteticos de cada valor
+GALERIA_VERSAO = '0.19.4'
+
+
+def confirmacao_da_galeria_de_agora(conf):
+    """A confirmacao da familia (a do rascunho da tela ou a da composicao do briefing) foi dada na galeria de agora (n
+    218, 7): sem a chave 'galeria' (o job gravado antes da 0.19.4) ou com outra versao, a familia vale como nao
+    confirmada em todo lugar que le a confirmacao, e pede a confirmacao de novo uma vez, mexida ou nao."""
+    return isinstance(conf, dict) and conf.get('galeria') == GALERIA_VERSAO
+
+
 DESEMPATE = 1e-12  # numero-neutro: folga numerica ao comparar a pontuacao de duas particoes
 FOLGA_COTA = 1e-9  # numero-neutro: folga numerica da cota de cima da pontuacao (so corta o que certamente perde)
 MESMA_ESCALA = 1e-6  # numero-neutro: a escala do fluxo igual a provisoria (a reserva do legal nao muda mais)
@@ -75,6 +101,8 @@ FOLGA_RELATIVA = 1e-6  # numero-neutro: folga numerica relativa (a escala coloca
 ERRO_DO_ARREDONDAMENTO = 2.0  # numero-neutro: o dobro do erro do arredondamento
 FOLGA_PONTO_FIXO = 1e-3  # numero-neutro: folga numerica do ponto fixo (peso da hierarquia, vao da 135)
 MINUSCULO = 1e-6  # numero-neutro: piso numerico do log (escala zero)
+MESMA_NOTA = 1e-9  # numero-neutro: folga numerica da nota igual (a versao a mais contra a regular que ela tira)
+MESMO_PX = 1e-6  # numero-neutro: folga numerica em px (a linha da base ja no fim ou no centro do titulo)
 VOLTAS_HIERARQUIA = 4  # numero-neutro: ponto fixo do peso da hierarquia (converge em duas ou tres no tipico)
 # o vao da 135 depende da escala do fluxo e a escala do vao; tres voltas cercam o ponto fixo dos dois lados (a primeira,
 # na regra, acima ou abaixo dele; a segunda do outro lado; a terceira de novo do lado que cumpre)
@@ -100,6 +128,8 @@ BORDAS_DO_KV = {'esq': 'na borda esquerda', 'topo': 'no topo', 'dir': 'na borda 
 # o lado da figura e o lado oposto, na frase do DA
 LADO_NA_FRASE = {'esq': 'à esquerda', 'dir': 'à direita', 'topo': 'em cima', 'base': 'embaixo'}
 OPOSTO = {'esq': 'dir', 'dir': 'esq', 'topo': 'base', 'base': 'topo'}
+# n 216, 3: o pedaco do id (e o 'a_mais' da saida) da versao a mais, pela chave dela nos parametros
+SUFIXO_A_MAIS = {'base': 'chamada_na_base', 'centro': 'centralizado'}
 
 
 # ------------------------------------------------------------------ apoio
@@ -168,7 +198,9 @@ def _porcento_da_regra(fr, piso):
 # ------------------------------------------------------------------ os blocos da mestre
 def analisar(kv):
     """Atomos de conteudo da mestre na ordem de leitura, os colados a borda, a estrutura da mestre (colunas, k), o vao
-    tipico entre atomos, a caixa do conteudo e a margem da mestre em fracao do lado curto."""
+    tipico entre atomos, a caixa do conteudo e a margem da mestre em fracao do lado curto: a do item mais colado a
+    borda (margem_rel) e o respiro do conteudo (margem_conteudo_rel: a mediana, sobre os atomos, da distancia de cada um
+    a borda mais perto; n 216, 1), as duas com o mesmo piso e o mesmo teto."""
     Wm, Hm = float(kv['largura']), float(kv['altura'])
     curto = min(Wm, Hm)
     margem_cola = limites.valor('derivacao.galeria_colado_margem_max')
@@ -220,9 +252,14 @@ def analisar(kv):
                  or [margem_min * curto])
     # o conteudo pequeno no meio do KV nao e margem: sem o teto, o quadro do formato encolhe ate o tamanho dele
     margem_max = limites.valor('derivacao.galeria_margem_max_lado_curto')
+    margem_rel = min(max(margem_min, margem / curto), max(margem_min, margem_max))
+    # n 216, 1: o respiro do conteudo, para as laterais da peca em pe (_contexto); sem atomos, a margem de antes
+    respiros = [min(a['caixa'][0], a['caixa'][1], Wm - a['caixa'][2], Hm - a['caixa'][3]) for a in atomos]
+    margem_conteudo = min(max(margem_min, statistics.median(respiros) / curto), max(margem_min, margem_max)) \
+        if respiros else margem_rel
     return {'atomos': atomos, 'colados': colados, 'estrutura': estrutura, 'vao': vao,
             'bbox': _uniao([a['caixa'] for a in atomos]) if atomos else [0.0, 0.0, Wm, Hm],
-            'margem_rel': min(max(margem_min, margem / curto), max(margem_min, margem_max)), 'Wm': Wm, 'Hm': Hm}
+            'margem_rel': margem_rel, 'margem_conteudo_rel': margem_conteudo, 'Wm': Wm, 'Hm': Hm}
 
 
 def _atomos(itens, vertical, curto):
@@ -704,11 +741,116 @@ def _lado_a_lado(at, seq, k0):
     return {i: _uniao([at[j]['caixa_kv'] for j in grupos[raiz(i)]]) if len(grupos[raiz(i)]) > 1 else None for i in seq}
 
 
-def colocar(an2, prec, quadro, s, tipo, part, esp, espelhar, distrib):
+def _grupos_de_alinhamento(at, seq, kc, tol):
+    """{indice do atomo: (modo, ref, membros)} dos atomos de seq (os que nao estao num grupo de _lado_a_lado, que tem
+    prioridade) alinhados no KV atraves da trilha (eixo kc): os que comecam juntos (modo 'inicio', ref o menor dos
+    comecos), depois os que acabam juntos ('fim', o maior dos fins), depois os de mesmo centro ('centro', a media dos
+    centros), cada um na caixa do KV. Ligacao simples na ordem do valor: dois vizinhos a menos de tol ficam no mesmo
+    grupo; o atomo agrupado num criterio sai dos seguintes. So grupos de dois ou mais (n 216, 2: acaba a escada)."""
+    saida = {}
+    for modo, valor in (('inicio', lambda c: c[kc]), ('fim', lambda c: c[kc + 2]),
+                        ('centro', lambda c: (c[kc] + c[kc + 2]) / 2.0)):  # numero-neutro: centro
+        livres = sorted((valor(at[i]['caixa_kv']), i) for i in seq if i not in saida)
+        grupo = []
+        for v, i in livres + [(math.inf, None)]:
+            if grupo and v - grupo[-1][0] > tol:
+                if len(grupo) > 1:
+                    vs = [x[0] for x in grupo]
+                    ref = min(vs) if modo == 'inicio' else max(vs) if modo == 'fim' else statistics.mean(vs)
+                    for _v, j in grupo:
+                        saida[j] = (modo, ref, tuple(x[1] for x in grupo))
+                grupo = []
+            if i is not None:
+                grupo.append((v, i))
+    return saida
+
+
+def _atraves(at, seq, grupo, dims, s, kc, trilha, bb, tol, centro, folga=0.0):
+    """{indice do atomo: deslocamento atraves da trilha}. Sozinho, o centro relativo que tinha na caixa do conteudo
+    (_cruz); no grupo de _lado_a_lado, o comeco da uniao do grupo (_inicio_cruz). Os alinhados no KV
+    (_grupos_de_alinhamento; n 216, 2) ficam alinhados: o lugar relativo da referencia na caixa do conteudo, sem o
+    maior do grupo passar da trilha; no grupo que comeca junto, sem passar da trilha mais a folga (o espaco livre
+    depois dela, que colocar mede: a arte livre ate o quadro do membro). Sem a folga, o bloco que enche a trilha (o
+    titulo da coluna do conteudo) levava o grupo todo para o comeco dela, e o recuo do KV sumia. centro (a versao
+    centralizada da peca em pe, n 216, 3; so nas colunas): os atomos
+    que nao sao marca centrados na trilha, e a marca no comeco do proximo atomo da trilha que nao e marca (do anterior,
+    quando nao ha proximo), sem passar da trilha; a marca que o KV ja centrava no texto (no grupo de mesmo centro com
+    um atomo que nao e marca, ou com o centro a menos da tolerancia do de um atomo de texto da trilha; n 217, 3) fica
+    centrada na trilha, como o texto, e a marca que o KV alinhava ao fim do texto, e nao ao comeco dele, vai ao eixo
+    central com as outras caixas, sem trocar de lado (n 218, 1). O atomo e marca so quando todos os elementos dele
+    sao de classe marca: o atomo misto (a chamada que divide o atomo com o logo ao lado dela, qualquer que seja o tamanho do logo)
+    fica centralizado como um bloco so, como o bloco da base (_na_base). O atomo mais largo que a trilha (o fluxo no piso da
+    133) fica centrado nela tambem, com a sobra dividida pelos dois lados, e nao encostado no comeco: senao ele saia do
+    eixo dos outros. So as caixas: as linhas do paragrafo mantem o alinhamento do KV."""
+    a = {i: dims[i][kc] * s for i in seq}
+    out = {}
+    for i in seq:
+        c, u = at[i]['caixa'], grupo[i]
+        out[i] = _cruz(c[kc], c[kc + 2], bb[kc], bb[kc + 2], trilha, a[i]) if u is None else \
+            _inicio_cruz(u[kc], bb[kc], bb[kc + 2], trilha, a[i])
+    b0, b1 = bb[kc], bb[kc + 2]
+    alinhados = _grupos_de_alinhamento(at, [i for i in seq if grupo[i] is None], kc, tol)
+    if b1 > b0:
+        for i, (modo, ref, membros) in alinhados.items():
+            maior = max(a[j] for j in membros)
+            cr = (ref - b0) / (b1 - b0)
+            if modo == 'inicio':
+                out[i] = min(max(cr * trilha, 0.0), max(trilha + folga - maior, 0.0))
+            elif modo == 'fim':
+                # o maior mais largo que a trilha comeca nela (o fim do grupo passa dela), e os outros acabam com ele
+                out[i] = max(min(max(cr * trilha, maior), trilha), maior) - a[i]
+            else:
+                # o maior mais largo que a trilha fica centrado nela, com a sobra dividida pelos dois lados (como na
+                # versao centralizada), e os outros no mesmo eixo; senao ele ficava no comeco, fora do eixo dos outros
+                meio = min(max(cr * trilha, maior / 2.0), trilha - maior / 2.0)  # numero-neutro: centro
+                if maior > trilha:
+                    meio = trilha / 2.0  # numero-neutro: centro
+                out[i] = meio - a[i] / 2.0  # numero-neutro: centro
+    if centro:
+        marca = {i for i in seq if all(el['classe'] == 'marca' for el in at[i]['els'])}
+        for i in seq:
+            if i not in marca:
+                out[i] = (trilha - a[i]) / 2.0  # numero-neutro: centro
+        def _meio_kv(j):
+            return (at[j]['caixa_kv'][kc] + at[j]['caixa_kv'][kc + 2]) / 2.0  # numero-neutro: centro
+
+        def _junto_ao_texto(i, modo, membros, lado):
+            # a marca alinhada no KV a um atomo de texto da trilha pelo lado (inicio, fim ou centro): no grupo de
+            # alinhamento (n 216, 2) com um atomo que nao e marca, ou a menos da tolerancia da n 168 de um deles,
+            # mesmo quando o texto entrou num grupo de outro criterio
+            ponto = {'inicio': lambda j: at[j]['caixa_kv'][kc], 'fim': lambda j: at[j]['caixa_kv'][kc + 2],
+                     'centro': _meio_kv}[lado]
+            return (modo == lado and any(j not in marca for j in membros)) or \
+                any(abs(ponto(j) - ponto(i)) <= tol for j in seq if j not in marca)
+        for n, i in enumerate(seq):
+            if i in marca:
+                viz = [j for j in seq[n + 1:] if j not in marca] or [j for j in seq[:n][::-1] if j not in marca]
+                modo, _ref, membros = alinhados.get(i, (None, None, ()))
+                if _junto_ao_texto(i, modo, membros, 'centro'):
+                    # n 217, 3: a marca que o KV ja centrava no texto (o grupo de mesmo centro da n 216, 2, ou o
+                    # centro dela a menos da tolerancia da n 168 do de um atomo de texto da trilha, mesmo quando o
+                    # texto entrou no grupo que comeca ou acaba junto) continua centrada, como o texto
+                    out[i] = (trilha - a[i]) / 2.0  # numero-neutro: centro
+                elif _junto_ao_texto(i, modo, membros, 'fim') and not _junto_ao_texto(i, modo, membros, 'inicio'):
+                    # n 218, 1: a marca que o KV alinhava ao fim do texto (e nao ao comeco dele) vai ao eixo central,
+                    # com as outras caixas; no comeco do texto, ela trocava de lado
+                    out[i] = (trilha - a[i]) / 2.0  # numero-neutro: centro
+                elif viz:
+                    # no comeco do texto (que pode comecar antes da trilha, quando e mais largo que ela), sem passar
+                    # do fim da trilha; a marca mais larga que a trilha fica centrada nela, como o texto
+                    out[i] = min(out[viz[0]], max(trilha - a[i], (trilha - a[i]) / 2.0))  # numero-neutro: centro
+    return out
+
+
+def colocar(an2, prec, quadro, s, tipo, part, esp, espelhar, distrib, centro=False, fim_livre=None):
     """Caixas dos elementos dos atomos efetivos para (tipo, particao) na escala s. espelhar: inverte ao longo do lado
     maior do quadro (a ordem das trilhas, quando elas correm nele; a ordem dentro de cada trilha, senao). distrib:
     'espalhada' (as trilhas com o mesmo espaco entre si e as bordas, quando esse espaco cumpre a 135; senao juntas pelo
-    vao minimo, no centro), 'inicio' ou 'fim' (juntas contra aquele lado)."""
+    vao minimo, no centro), 'inicio' ou 'fim' (juntas contra aquele lado). Atraves da trilha, _atraves: os blocos
+    alinhados no KV continuam alinhados (n 216, 2), e centro (a versao centralizada, n 216, 3) centra as colunas.
+    fim_livre (so nas colunas): o x ate onde o espaco depois da ultima trilha esta livre (a arte livre no fim, _gerar);
+    o grupo que comeca junto pode passar da trilha ate ele (ou ate o vao antes da proxima trilha) e guardar o recuo do
+    KV. None: sem folga, como antes."""
     at, g = an2['atomos'], an2['vao']
     fx0, fy0, fx1, fy1 = quadro
     FW, FH = fx1 - fx0, fy1 - fy0
@@ -745,6 +887,9 @@ def colocar(an2, prec, quadro, s, tipo, part, esp, espelhar, distrib):
     lo_c, hi_c = (fy0, fy1) if colunas else (fx0, fx1)
     Dm = an2['Hm'] if colunas else an2['Wm']
     k0 = 1 if colunas else 0
+    kc = 1 - k0
+    # n 216, 2: a tolerancia da n 168 (a mesma do alinhar da edicao), sobre o lado maior do KV
+    tol = limites.valor('derivacao.alinhamento_intencao_tolerancia') * max(an2['Wm'], an2['Hm'])
     caixas = {}
     for k in ordem_t:
         seq = list(part[k])
@@ -758,18 +903,20 @@ def colocar(an2, prec, quadro, s, tipo, part, esp, espelhar, distrib):
             alvo = [lo_c + hi_c - a for a in alvo[::-1]]
         offs_t = [o * s for o in _offsets(dims, k0, prec, g, seq)[0]]
         grupo = _lado_a_lado(at, seq, k0)
+        trilha = esp_s[k] if un else (FW if colunas else FH)
+        folga = 0.0
+        if colunas and fim_livre is not None:
+            x_ini = inicio[k] if un else fx0
+            depois = [inicio[j] for j in ordem_t if un and inicio[j] > x_ini]
+            lim = min(depois) - g * s if depois else fim_livre
+            folga = max(lim - (x_ini + trilha), 0.0)
+        desl = _atraves(at, seq, grupo, dims, s, kc, trilha, bb, tol, centro and colunas, folga)
         for i, ini in zip(seq, _empilhar(offs_t, larg, alvo, lo_c, hi_c)):
-            c, u = at[i]['caixa'], grupo[i]
-            aw, ah = dims[i][0] * s, dims[i][1] * s
             if colunas:
-                trilha = esp_s[k] if un else FW
-                x = (inicio[k] if un else fx0) + (_cruz(c[0], c[2], bb[0], bb[2], trilha, aw) if u is None else
-                                                  _inicio_cruz(u[0], bb[0], bb[2], trilha, aw))
+                x = (inicio[k] if un else fx0) + desl[i]
                 y = ini
             else:
-                trilha = esp_s[k] if un else FH
-                y = (inicio[k] if un else fy0) + (_cruz(c[1], c[3], bb[1], bb[3], trilha, ah) if u is None else
-                                                  _inicio_cruz(u[1], bb[1], bb[3], trilha, ah))
+                y = (inicio[k] if un else fy0) + desl[i]
                 x = ini
             for eid, m in at[i]['membros'].items():
                 caixas[eid] = [x + s * m[0], y + s * m[1], x + s * m[2], y + s * m[3]]
@@ -1010,6 +1157,22 @@ def _contexto(ctx, kv, formato, specs=None, arquivo_specs=None, params=None):
     base_q = (areas.get('area_segura') or areas.get('area_util') or {}).get('caixa') or [0.0, 0.0, W, H]
     ins = an['margem_rel'] * min(W, H)
     quadro = [max(base_q[0], ins), max(base_q[1], ins), min(base_q[2], W - ins), min(base_q[3], H - ins)]
+    # n 216, 1: na peca em pe, as laterais do fluxo saem do respiro do conteudo do KV, e nao do item mais colado a borda.
+    # n 217, 6 (revisa a 216, 1): no formato deitado, as laterais tambem saem do respiro do conteudo do KV, medido na
+    # largura: a borda lateral mais perto da caixa do conteudo, em fracao da largura do KV, vezes a largura do formato
+    # (com o teto da margem, derivacao.galeria_margem_max_lado_curto, e nunca abaixo da margem de antes). O topo, a base
+    # e o quadrado ficam como antes (no quadrado, o respiro da peca em pe piorava o banner, e o da largura nao muda
+    # nada medido). O quadro do membro (cf['quadro']: o alinhar a margem, o palco, a copia entre familias) nao muda
+    quadro_do_fluxo = list(quadro)
+    orient = mod_escala.orientacao(W, H)
+    if orient == 'vertical':
+        ins_c = an['margem_conteudo_rel'] * min(W, H)
+        quadro_do_fluxo = [max(base_q[0], ins_c), quadro[1], min(base_q[2], W - ins_c), quadro[3]]
+    elif orient == 'horizontal':
+        b = an['bbox']
+        borda = min(b[0], an['Wm'] - b[2]) / an['Wm']
+        ins_x = max(ins, min(borda, limites.valor('derivacao.galeria_margem_max_lado_curto')) * W)
+        quadro_do_fluxo = [max(base_q[0], ins_x), quadro[1], min(base_q[2], W - ins_x), quadro[3]]
     # o formato na familia do KV (na faixa, ou na mesma proporcao, como derivacao.nucleo decide): o layout dele copia o
     # do KV, e as relacoes de fundo do KV valem nele (_relacoes_de_fundo). Na troca de orientacao e fora da faixa, a
     # galeria reorganiza o conteudo sobre a cena de proposito (a imagem livre), e as relacoes do KV nao se aplicam
@@ -1017,7 +1180,7 @@ def _contexto(ctx, kv, formato, specs=None, arquivo_specs=None, params=None):
     copia = fam['na_faixa'] or abs(bm[1] * W / bm[0] - H) <= limites.valor('derivacao.mesma_proporcao_px')
     return {'ctx': ctx, 'kv': kv, 'formato': formato, 'W': W, 'H': H, 'areas': areas, 'bf': bf, 'bm': bm,
             'regras': regras, 'regra_ref': statistics.median(rc) if rc else 1.0, 'an': an, 'quadro': quadro,
-            'copia_do_kv': bool(copia), '_figura': figura(kv), '_faixas': faixas_de_borda(an),
+            'quadro_do_fluxo': quadro_do_fluxo, 'base_q': list(base_q), 'copia_do_kv': bool(copia), '_figura': figura(kv), '_faixas': faixas_de_borda(an),
             '_arte_do_kv': arte_do_kv(an, figura(kv))}
 
 
@@ -1165,13 +1328,19 @@ def _escala_colado(cf, e, s):
     return max(s, _piso_com_folga(cf, e)) if r else s
 
 
-def _reservar(cf, regiao, s):
+def _reservar(cf, regiao, s, base=None, rm=None):
     """A regiao do fluxo sem a faixa de cada legal colado, na escala s. O legal fica do lado do conteudo: na regiao
     que sobra depois da figura e da imagem livre (com a figura ao lado, ele corre so na largura do conteudo; com a
-    figura na mesma borda, ele fica entre o conteudo e ela)."""
+    figura na mesma borda, ele fica entre o conteudo e ela). base: o fim de baixo de onde o legal colado da base fica,
+    quando nao e o da regiao (a versao com a chamada na base, n 216, 3: a regiao ja acaba acima da linha da base, e o
+    legal continua na margem de antes, embaixo dela). rm: a regiao dos legais colados (_caixa_do_colado), quando nao e
+    a propria regiao: na peca em pe, o legal colado de lado fica na margem de antes (n 216, 1), e a faixa dele parte
+    dali, e nao do respiro do conteudo (senao a distancia entre as duas margens entrava duas vezes: o vao entre o legal
+    e o fluxo dobrava e o fluxo perdia largura)."""
     an = cf['an']
     ins = an['margem_rel'] * min(cf['W'], cf['H'])
     q = list(regiao)
+    lados = regiao if rm is None else rm
     for e, lado in an['colados']:
         c = e['caixa']
         sc = _escala_colado(cf, e, s)
@@ -1179,14 +1348,31 @@ def _reservar(cf, regiao, s):
         # 135, decisoes-v1.md, 165)
         t = ((c[2] - c[0]) if lado in ('esq', 'dir') else (c[3] - c[1])) * sc + min(an['vao'] * s, ins)
         if lado == 'esq':
-            q[0] = max(q[0], regiao[0] + t)
+            q[0] = max(q[0], lados[0] + t)
         elif lado == 'dir':
-            q[2] = min(q[2], regiao[2] - t)
+            q[2] = min(q[2], lados[2] - t)
         elif lado == 'topo':
             q[1] = max(q[1], regiao[1] + t)
         else:
-            q[3] = min(q[3], regiao[3] - t)
+            q[3] = min(q[3], (regiao[3] if base is None else base) - t)
     return q
+
+
+def _caixa_do_colado(cf, e, lado, s, rm):
+    """A caixa do legal colado e (lado: a borda dele) com a escala do fluxo s: preso a borda de rm (a regiao dos
+    legais colados) e, ao longo dela, no lugar proporcional do KV, sem sair de rm nem do quadro do membro."""
+    W, H, bm, qm = cf['W'], cf['H'], cf['bm'], cf['quadro']
+    c = e['caixa']
+    sc = _escala_colado(cf, e, s)
+    w, h = (c[2] - c[0]) * sc, (c[3] - c[1]) * sc
+    cx, cy = (c[0] + c[2]) / 2.0 / bm[0] * W, (c[1] + c[3]) / 2.0 / bm[1] * H  # numero-neutro: centro
+    if lado in ('esq', 'dir'):
+        x0 = rm[0] if lado == 'esq' else rm[2] - w
+        y0 = max(min(max(cy - h / 2.0, rm[1]), rm[3] - h), qm[1])  # numero-neutro: centro
+    else:
+        y0 = rm[1] if lado == 'topo' else rm[3] - h
+        x0 = max(min(max(cx - w / 2.0, rm[0]), rm[2] - w), qm[0])  # numero-neutro: centro
+    return [x0, y0, x0 + w, y0 + h]
 
 
 def _vao_135(cf, colocados, s_a, s_b, minimo):
@@ -1200,33 +1386,98 @@ def _vao_135(cf, colocados, s_a, s_b, minimo):
     return v
 
 
-def gerar(cf, p, forcada=None):
+def gerar(cf, p, forcada=None, margens=True):
     """Uma candidata, antes do solver. p: {'fig': None | (eixo, lado), 'arte': None | 'inicio' | 'fim', 'faixa': None |
-    'inteira' | 'conteudo', 'serie': bool, 'modo': 'melhor' | 'outra', 'espelhar': bool}. forcada: (tipo, tamanhos
-    das trilhas) tirada de outro membro do grupo. Devolve a variante ou None quando a estrutura nao existe neste KV.
+    'inteira' | 'conteudo', 'serie': bool, 'modo': 'melhor' | 'outra', 'espelhar': bool, e, na versao a mais (n 216,
+    3), 'base': bool (a chamada na base) ou 'centro': bool (o texto e a chamada centralizados)}; as duas faltam na
+    versao regular. forcada: (tipo, tamanhos das trilhas) tirada de outro membro do grupo. Devolve a variante ou None
+    quando a estrutura nao existe neste KV.
     Piso por bloco: quando o conteudo so caberia abaixo do piso da 133, a figura cede primeiro (encolhe por
     derivacao.galeria_figura_reducao_passo ate derivacao.galeria_figura_reducao_min); se ainda nao couber, o conteudo
-    fica no piso e a conferencia diz o que nao fecha."""
+    fica no piso e a conferencia diz o que nao fecha.
+    O fluxo vai no quadro do fluxo (cf['quadro_do_fluxo']: na peca em pe e no formato deitado, as laterais do respiro
+    do conteudo; n 216, 1 e n 217, 6). No formato deitado, a foto na banda de lado fica na margem de antes, dos dois
+    lados (n 218, 2): o respiro vale so para o texto. Se ele deixar algum bloco de conteudo do fluxo abaixo de derivacao.escala_conteudo_min_da_regra /
+    derivacao.familia_ajuste_escala_min da regra dele (o que a copia da familia ainda pode encolher sem furar a 133), a
+    candidata sai de novo no quadro de antes (cf['quadro']), e fica a de maior menor escala sobre a regra; no empate (o
+    caso apertado, com as duas no piso da 133), a de antes. A candidata que nao sai no quadro do fluxo (o respiro mais
+    estreito deixa a faixa de borda, a figura em banda ou a linha da base abaixo do piso) tambem sai no quadro de
+    antes: o bloco pequeno demais volta a margem de antes nessa versao, e a versao nao some da galeria (n 216, 1).
+    No formato deitado, a regular que sai no respiro sai tambem na margem de antes, e fica a de nota melhor
+    (_melhor_das_margens; n 218, 5); a versao a mais fica no respiro. margens False: a regular sai so no respiro, com
+    'margem_pendente', e quem a usa chama _melhor_das_margens depois (variantes: so nas que vao ao solver, pelo tempo
+    da previa)."""
+    quadro = cf.get('quadro_do_fluxo') or cf['quadro']
+    v = _gerar_no_quadro(cf, p, forcada, quadro)
+    if quadro == cf['quadro']:
+        return v
+    if v is None:
+        return _gerar_no_quadro(cf, p, forcada, cf['quadro'])
+    piso = limites.valor('derivacao.escala_conteudo_min_da_regra') / limites.valor('derivacao.familia_ajuste_escala_min')
+    menor = _menor_sobre_a_regra(cf, v)
+    if menor >= piso:
+        if mod_escala.orientacao(cf['W'], cf['H']) != 'horizontal' or any(p.get(k) for k in SUFIXO_A_MAIS):
+            # a versao a mais fica no respiro: a linha da base refaz o fluxo varias vezes, e a margem de antes dobrava
+            # o tempo dela (a previa do KV denso do teste de tempo chegava perto do teto); seguir a margem da regular a
+            # tirava da galeria quando a regular so ganhava um fio na margem de antes
+            return v
+        return dict(v, margem_pendente=True) if not margens else _melhor_das_margens(cf, p, forcada, v)
+    v2 = _gerar_no_quadro(cf, p, forcada, cf['quadro'])
+    # no empate (as duas presas no piso da 133, com a mesma menor escala), fica a margem de antes: o quadro do fluxo e
+    # mais estreito e so deixa o conteudo igual ou pior
+    return v2 if v2 is not None and _menor_sobre_a_regra(cf, v2) > menor - MESMA_ESCALA else v
+
+
+def _melhor_das_margens(cf, p, forcada, v):
+    """No formato deitado, a candidata v (no respiro do conteudo, n 217, 6) ou a mesma versao na margem de antes, a de
+    nota melhor (n 218, 5): quando o respiro troca a divisao do texto (o tipo ou as trilhas da particao) e a nota antes
+    do solver cai, fica a margem de antes. Com a mesma divisao, fica o respiro (a troca que o Duda escolheu na n 217,
+    6: o texto so encolhe um pouco)."""
+    v = {k: x for k, x in v.items() if k != 'margem_pendente'}
+    v2 = _gerar_no_quadro(cf, p, forcada, cf['quadro'])
+    if v2 is None or _divisao(v2) == _divisao(v):
+        return v
+    fundo = _fundo_de(cf, p)
+    n1 = nota(cf, v, falhas_previstas(cf, v['caixas'], v['sangra'], fundo))
+    n2 = nota(cf, v2, falhas_previstas(cf, v2['caixas'], v2['sangra'], fundo))
+    return v2 if n2 > n1 + MESMA_NOTA else v
+
+
+def _divisao(v):
+    """A divisao do texto da candidata: o tipo da particao e o tamanho de cada trilha."""
+    return v['tipo'], tuple(len(t) for t in v['part'] or ())
+
+
+def _menor_sobre_a_regra(cf, v):
+    """A menor escala sobre a regra verdadeira entre os blocos de conteudo do fluxo da candidata (inf sem nenhum)."""
+    esc = _escalas(cf['kv'], v['caixas'])
+    rs = [esc[e['id']] / cf['regras'][e['id']] for e in cf['kv']['elementos']
+          if em_fluxo(e) and mod_solver.conteudo(e) and cf['regras'].get(e['id'])]
+    return min(rs) if rs else math.inf
+
+
+def _gerar_no_quadro(cf, p, forcada, quadro):
     passo = limites.valor('derivacao.galeria_figura_reducao_passo')
     minimo = limites.valor('derivacao.galeria_figura_reducao_min')
     fator = 1.0
     while True:
-        v = _gerar_135(cf, p, fator, forcada)
+        v = _gerar_135(cf, p, fator, forcada, quadro)
         if v is None or not v['abaixo_do_piso'] or p['fig'] is None or fator <= minimo * (1.0 + FOLGA_RELATIVA):
             return v
         fator = max(minimo, fator * passo)
 
 
-def _gerar_135(cf, p, fator, forcada):
+def _gerar_135(cf, p, fator, forcada, quadro=None):
     """_gerar com o vao da 135 entre a figura (ou a faixa) e o fluxo: o vao depende da escala do fluxo (s_viz) e a
     escala do fluxo do vao (mais vao, menos espaco). Comeca na regra e refaz com a maior escala que o fluxo deu, para
     cima ou para baixo: a estimada acima da do fluxo deixava o vao largo demais e o conteudo preso no piso com espaco
     vazio. Devolve a ultima candidata cujo vao cumpre a escala que o fluxo deu (a estimada nao fica abaixo dela); para
-    quando a estimada e a do fluxo se encontram ou quando o ponto fixo fica cercado pelos dois lados."""
+    quando a estimada e a do fluxo se encontram ou quando o ponto fixo fica cercado pelos dois lados. quadro: o do
+    fluxo (gerar), ou cf['quadro'] quando falta."""
     s_viz = cf['regra_ref']
     v, cumpre, abaixo = None, None, None
     for _volta in range(VOLTAS_135):
-        v = _gerar(cf, p, s_viz, fator, forcada)
+        v = _gerar(cf, p, s_viz, fator, forcada, quadro)
         if v is None:
             return cumpre
         esc = _escalas(cf['kv'], v['caixas'])
@@ -1259,21 +1510,301 @@ def _bloco_da_base(cf, p, fora=()):
     return i
 
 
-def _na_base(cf, i, s, q):
-    """As caixas do atomo i (_bloco_da_base) presas a base do quadro, alinhadas a esquerda do conteudo (q), na escala do
-    fluxo sobre a regra dele, sem passar da largura do quadro."""
-    an, quadro = cf['an'], cf['quadro']
+def _blocos_da_base(cf, p, fora=()):
+    """Os indices dos atomos presos a base do formato. Na versao regular (sem p['base']), a regra de _bloco_da_base:
+    [i] ou []. Na versao a mais com a chamada na base (p['base']; n 216, 3), so no formato que nao e em pe: a chamada
+    para acao (o atomo mais baixo do KV fora das faixas de borda, e no empate o que tem a chamada, com a cta ou o icone
+    dela; empatam os de base a ate a tolerancia da n 168, derivacao.alinhamento_intencao_tolerancia sobre o lado longo
+    da mestre, da base mais baixa; a menos de derivacao.galeria_faixa_distancia_max da base, com ao menos tres
+    atomos) e o vizinho colado a ela
+    no KV, quando ha
+    (logo acima dela, com sobreposicao em x, ou logo a esquerda, com sobreposicao em y; a ate o vao tipico do KV; nem o
+    titulo nem marca; o de menor vao), nessa ordem: [vizinho, chamada] ou [chamada]; [] quando o KV nao tem a chamada
+    colada a base ou a figura fica na banda de baixo. As faixas de borda (cf['_faixas']) nunca entram, presas a borda
+    ou nao; e, sem a faixa presa (p['faixa'] None), a faixa de borda da base fica no fluxo, acima da linha, e trocaria
+    a ordem de leitura: nessa versao, a chamada nao desce ([])."""
+    if not p.get('base'):
+        i = _bloco_da_base(cf, p, fora)
+        return [] if i is None else [i]
+    if mod_escala.orientacao(cf['W'], cf['H']) == 'vertical':
+        i = _bloco_da_base(cf, p, fora)
+        return [] if i is None else [i]
+    an = cf['an']
+    at = an['atomos']
+    faixas = cf.get('_faixas') or []
+    if not p['faixa'] and any(lf == 'base' for _i, lf in faixas):
+        return []
+    de_borda = {i for i, _lf in faixas}
+    cand = [k for k in range(len(at)) if k not in fora and k not in de_borda]
+    if len(at) < 3 or not cand or (p['fig'] is not None and p['fig'][1] == 'base'):  # numero-neutro: tres atomos
+        return []
+    def tem_cta(k):
+        return any(el['funcao'] in ('cta', 'icone_de_cta') for el in at[k]['els'])
+
+    # no empate da base, fica o atomo com a chamada: o destaque ou o logo lado a lado com ela, com a base a ate a
+    # tolerancia da n 168 da base mais baixa do KV (o logo 2 px abaixo da chamada nao tira a versao; n 216, 3)
+    tol = limites.valor('derivacao.alinhamento_intencao_tolerancia') * max(an['Wm'], an['Hm'])
+    fundo = max(at[k]['caixa'][3] for k in cand)
+    empate = [k for k in cand if at[k]['caixa'][3] >= fundo - tol]
+    i = max(empate, key=lambda k: (tem_cta(k), at[k]['caixa'][3]))
+    if (an['Hm'] - at[i]['caixa'][3]) / an['Hm'] > limites.valor('derivacao.galeria_faixa_distancia_max') or \
+            not tem_cta(i):
+        return []
+    ci = at[i]['caixa']
+    melhor = None
+    for k in cand:
+        if k == i:
+            continue
+        ck = at[k]['caixa']
+        if any(el['funcao'] == 'titulo' or el['classe'] == 'marca' for el in at[k]['els']):
+            continue
+        if _sobra(ck[0], ck[2], ci[0], ci[2]) > 0 and ck[3] <= ci[1]:
+            vao = ci[1] - ck[3]
+        elif _sobra(ck[1], ck[3], ci[1], ci[3]) > 0 and ck[2] <= ci[0]:
+            vao = ci[0] - ck[2]
+        else:
+            continue
+        if vao <= an['vao'] and (melhor is None or vao < melhor[0]):
+            melhor = (vao, k)
+    return [melhor[1], i] if melhor else [i]
+
+
+def _base_y1(cf, c):
+    """O fim de baixo da linha da base da versao com a chamada na base (_linha_da_base; c: a caixa da chamada no KV):
+    a distancia propria dela a base no KV, sobre o lado curto e nunca abaixo de
+    derivacao.galeria_margem_min_lado_curto, dentro da area segura (ou util) da folha (n 216, 3). O bloco da base da
+    n 204 (_na_base) continua no fim do quadro: na peca em pe, a n 216 (1) so muda as laterais."""
+    an, W, H = cf['an'], cf['W'], cf['H']
+    margem_min = limites.valor('derivacao.galeria_margem_min_lado_curto')
+    vao = max(margem_min, (an['Hm'] - c[3]) / min(an['Wm'], an['Hm'])) * min(W, H)
+    base_q = cf.get('base_q') or [0.0, 0.0, W, H]
+    return min(base_q[3], H - vao)
+
+
+def _na_base(cf, i, s, q, quadro=None, centro=False):
+    """As caixas do atomo i (_bloco_da_base) presas a base do quadro do membro (cf['quadro'], como antes da n 216: na
+    peca em pe, a n 216, 1, so muda as laterais), alinhadas a esquerda do conteudo (q), ou centradas nele na versao
+    centralizada (centro; n 216, 3), na escala do fluxo sobre a regra dele, sem passar da largura do quadro (o do
+    fluxo, quadro, ou cf['quadro'])."""
+    an = cf['an']
+    quadro = quadro or cf['quadro']
     a = an['atomos'][i]
     c = a['caixa']
     rel = (an.get('rel_regra') or [1.0] * len(an['atomos']))[i]
     sb = min(s * rel, (quadro[2] - q[0]) / (c[2] - c[0])) if c[2] > c[0] else s * rel
-    y0 = quadro[3] - (c[3] - c[1]) * sb
-    return {el['id']: [q[0] + (m[0] - c[0]) * sb, y0 + (m[1] - c[1]) * sb, q[0] + (m[2] - c[0]) * sb,
+    y0 = cf['quadro'][3] - (c[3] - c[1]) * sb
+    x0 = (q[0] + q[2] - (c[2] - c[0]) * sb) / 2.0 if centro else q[0]  # numero-neutro: centro
+    return {el['id']: [x0 + (m[0] - c[0]) * sb, y0 + (m[1] - c[1]) * sb, x0 + (m[2] - c[0]) * sb,
                        y0 + (m[3] - c[1]) * sb] for el in a['els'] for m in (el['caixa'],)}
 
 
-def _gerar(cf, p, s_viz, fator, forcada):
-    an, kv, W, H, quadro = cf['an'], cf['kv'], cf['W'], cf['H'], cf['quadro']
+def _alinhamento_da_linha(an, idxs):
+    """'fim', 'centro' ou 'inicio': o alinhamento da linha da base (n 218, 6), o do KV. As caixas comparadas sao as dos
+    atomos do titulo e as das fileiras dos atomos da linha (idxs; o destaque ao lado da chamada no KV forma uma fileira
+    com ela, e o de cima, outra). Quando todas terminam juntas a direita, a ate a tolerancia da n 168
+    (derivacao.alinhamento_intencao_tolerancia sobre o lado longo da mestre), 'fim'; com o mesmo centro, 'centro'; nos
+    outros casos (e quando comecam juntas, que vem antes, como em _grupos_de_alinhamento), 'inicio', a partir do
+    inicio do conteudo, como antes. Sem titulo, 'inicio'."""
+    at = an['atomos']
+    titulos = [at[k]['caixa'] for k in range(len(at)) if k not in idxs
+               and any(el['funcao'] == 'titulo' for el in at[k]['els'])]
+    if not titulos:
+        return 'inicio'
+    fileiras = []
+    for j in idxs:
+        c = at[j]['caixa']
+        for n, f in enumerate(fileiras):
+            if _sobra(f[1], f[3], c[1], c[3]) > 0:
+                fileiras[n] = _uniao([f, c])
+                break
+        else:
+            fileiras.append(list(c))
+    cs = titulos + fileiras
+    tol = limites.valor('derivacao.alinhamento_intencao_tolerancia') * max(an['Wm'], an['Hm'])
+    for modo, valor in (('inicio', lambda c: c[0]), ('fim', lambda c: c[2]),
+                        ('centro', lambda c: (c[0] + c[2]) / 2.0)):  # numero-neutro: centro
+        vs = [valor(c) for c in cs]
+        if max(vs) - min(vs) <= tol:
+            return modo
+    return 'inicio'
+
+
+def _linha_da_base(cf, idxs, s, q, p=None, teto=None, rm=None, s_col=None):
+    """(caixas, limite de baixo do fluxo, indices que ficaram na linha, (x0, fim, modo): o intervalo em x que a linha
+    pode ocupar e o alinhamento dela, para _alinhar_ao_titulo) da linha da base da versao com a chamada na base
+    (_blocos_da_base; n 216, 3), ou None quando ela nao cabe na largura: os atomos idxs lado a lado, na escala s da
+    linha sobre a regra de cada um (_gerar escolhe s: o titulo que o fluxo deixa, nunca acima dele, ou a regra; nem a
+    estimada do ponto fixo sem limite, que deixava a chamada a 4 vezes o titulo, no piso da 133, nem so a escala do
+    fluxo, que a deixava menor que no layout do DA), a partir do inicio do conteudo (q[0]), ou, quando o titulo, o
+    destaque e a chamada terminam juntos a direita no KV ou tem o mesmo centro, alinhados a direita ou ao centro do
+    conteudo (_alinhamento_da_linha; n 218, 6), com o vao
+    tipico do KV entre eles e alinhados pela base da chamada, que fica na distancia propria dela a base (_base_y1; n
+    217, 4: o companheiro, destaque ou numero, nunca desce mais que ela, mesmo quando e mais alto), e acima de teto
+    quando ha (o legal colado ou a faixa de borda da base embaixo dela). O legal colado a
+    borda esquerda ou direita (rm: a regiao dos legais colados) que cruza a linha em y fica fora dela, com o vao de
+    _reservar, medido na escala em que ele e posto (s_col, a do fluxo; sem ela, s). A linha pode passar por cima da
+    arte, como o DA fez no banner de 23/11: ela encolhe so para caber ate o
+    fim do quadro do membro, ou ate o fim do conteudo (q[2]) quando a figura fica na banda da direita (p['fig']), para
+    nao passar por cima dela; se isso deixar algum bloco abaixo do piso da 133, so a chamada desce, e o companheiro
+    volta ao fluxo (_gerar). O limite do fluxo e o topo da linha menos o vao da 135."""
+    an = cf['an']
+    at = an['atomos']
+    rels = an.get('rel_regra') or [1.0] * len(at)
+    ins = an['margem_rel'] * min(cf['W'], cf['H'])
+    fim0 = q[2] if p is not None and p['fig'] is not None and p['fig'][1] == 'dir' else cf['quadro'][2]
+    # n 217, 4: a distancia propria e a da chamada, tambem quando ela divide o atomo com o destaque ao lado dela (mais
+    # alto, com a base abaixo da dela); o membro que cruza a chamada em y e acaba abaixo dela se alinha pela base dela.
+    # Com um membro todo abaixo da chamada, o atomo fica inteiro pela base dele, como antes
+    jc = idxs[-1]
+    cc = at[jc]['caixa']
+    ch = [el['caixa'] for el in at[jc]['els'] if el['funcao'] in ('cta', 'icone_de_cta')]
+    pela_chamada = bool(ch) and not any(el['caixa'][1] >= _uniao(ch)[3] for el in at[jc]['els'])
+    base_kv = _uniao(ch) if pela_chamada else cc
+    for linha in (idxs, idxs[-1:]):
+        ss = [s * rels[j] for j in linha]
+        ws = [(at[j]['caixa'][2] - at[j]['caixa'][0]) * sj for j, sj in zip(linha, ss)]
+        hs = [(at[j]['caixa'][3] - at[j]['caixa'][1]) * sj for j, sj in zip(linha, ss)]
+        vao = an['vao'] * s
+        y1 = _base_y1(cf, base_kv)
+        if teto is not None:
+            y1 = min(y1, teto)
+        x0, fim = q[0], fim0
+        # o legal colado de lado que cruza a linha em y (na altura dela sem encolher, a maior) fica fora dela
+        for e, lado in an['colados'] if rm is not None else ():
+            if lado not in ('esq', 'dir'):
+                continue
+            cl = _caixa_do_colado(cf, e, lado, s if s_col is None else s_col, rm)
+            if _sobra(cl[1], cl[3], y1 - max(hs), y1) <= 0:
+                continue
+            if lado == 'esq':
+                x0 = max(x0, cl[2] + min(vao, ins))
+            else:
+                fim = min(fim, cl[0] - min(vao, ins))
+        if fim <= x0:
+            return None
+        tot = sum(ws) + vao * (len(linha) - 1)
+        k = min(1.0, (fim - x0) / tot) if tot > 0 else 1.0
+        if k < 1.0 and len(linha) > 1 and not all(
+                ss[n] * k >= _piso_com_folga(cf, el) for n, j in enumerate(linha) for el in at[j]['els']
+                if cf['regras'].get(el['id']) and mod_solver.conteudo(el)):
+            continue
+        break
+    ss, ws, hs, vao = [x * k for x in ss], [x * k for x in ws], [x * k for x in hs], vao * k
+    # n 218, 6: a linha segue o alinhamento do KV. Terminando junto com o titulo a direita, ela acaba no fim do
+    # conteudo (q[2]), ou antes, no fim que ela tem (o legal colado, a figura da direita); centrada, no centro do
+    # conteudo. Nos dois, sem sair de [x0, fim]: mais larga, ela passa do conteudo para o lado do fim, como a que comeca
+    # no inicio. Esta e a posicao provisoria: depois do fluxo, _alinhar_ao_titulo leva a linha ao fim (ou ao centro)
+    # do titulo que o fluxo pos, dentro dos mesmos [x0, fim] devolvidos aqui
+    larg = sum(ws) + vao * (len(linha) - 1)
+    modo = _alinhamento_da_linha(an, idxs)
+    lim_x = (x0, fim, modo)
+    if modo == 'fim':
+        x0 = max(x0, min(fim, q[2]) - larg)
+    elif modo == 'centro':
+        x0 = max(x0, min((q[0] + q[2] - larg) / 2.0, fim - larg))  # numero-neutro: centro
+    x = x0
+    caixas = {}
+    for j, sj, wj, hj in zip(linha, ss, ws, hs):
+        c = at[j]['caixa']
+        # todos pela base da chamada (n 217, 4): o companheiro mais alto que ela sobe, e nao a leva para cima
+        y0 = y1 - hj
+        if j == jc and pela_chamada:
+            y0 = y1 - (base_kv[3] - c[1]) * sj
+        for el in at[j]['els']:
+            m = el['caixa']
+            sobe = max(0.0, y0 + (m[3] - c[1]) * sj - y1)
+            caixas[el['id']] = [x + (m[0] - c[0]) * sj, y0 + (m[1] - c[1]) * sj - sobe, x + (m[2] - c[0]) * sj,
+                                y0 + (m[3] - c[1]) * sj - sobe]
+        x += wj + vao
+    topo = min(b[1] for b in caixas.values())
+    return caixas, topo - _vao_135(cf, caixas, min(ss), s, an['vao'] * s), list(linha), lim_x
+
+
+def _alinhar_ao_titulo(cf, linha_base, caixas, outras):
+    """As caixas da linha da base (linha_base: o que _linha_da_base devolve) levadas em x ao titulo que o fluxo pos
+    (caixas; n 218, 6): no modo 'fim', o fim da linha no fim do titulo; no 'centro', o centro da linha no centro dele.
+    O fluxo nem sempre poe o titulo no fim (ou no centro) do conteudo: nas colunas espalhadas, ou com o titulo no meio
+    da trilha, a linha alinhada ao conteudo ficava ate 145 px fora do fim do titulo (a escada da n 216, 2). So x muda:
+    a reserva do fluxo depende so da altura da linha. A linha fica nos [x0, fim] dela; se o deslocamento a puser em
+    cima de outra caixa (outras: as do fluxo, a figura, as faixas e os legais colados) que ela nao cruzava, ela fica
+    onde estava. Sem titulo no fluxo, ou no modo 'inicio', fica como esta."""
+    lb = linha_base[0]
+    x0, fim, modo = linha_base[3]
+    if modo not in ('fim', 'centro') or not lb:
+        return lb
+    at = cf['an']['atomos']
+    ids_t = [el['id'] for k, a in enumerate(at) if k not in linha_base[2]
+             and any(e['funcao'] == 'titulo' for e in a['els']) for el in a['els'] if el['id'] in caixas]
+    if not ids_t:
+        return lb
+    t = _uniao([caixas[i] for i in ids_t])
+    u = _uniao(list(lb.values()))
+    if modo == 'fim':
+        dx = min(fim, t[2]) - u[2]
+    else:
+        dx = (t[0] + t[2] - u[0] - u[2]) / 2.0  # numero-neutro: centro
+    dx = max(x0 - u[0], min(fim - u[2], dx))
+    if abs(dx) < MESMO_PX or u[0] + dx < x0 - MESMO_PX or u[2] + dx > fim + MESMO_PX:
+        return lb
+    novas = {i: [c[0] + dx, c[1], c[2] + dx, c[3]] for i, c in lb.items()}
+
+    def cruza(a, b):
+        return _sobra(a[0], a[2], b[0], b[2]) > 0 and _sobra(a[1], a[3], b[1], b[3]) > 0
+    for i, c in novas.items():
+        for j, o in outras.items():
+            if j not in lb and cruza(c, o) and not cruza(lb[i], o):
+                return lb
+    return novas
+
+
+def _vao_entre(cf, ids_a, ids_b, s_a, s_b, minimo):
+    """O vao entre dois grupos de blocos (ids_a na escala s_a, ids_b na escala s_b) para os pares vizinhos no KV de um
+    grupo com o outro nao ficarem abaixo do piso da 135; nunca abaixo de minimo. _vao_135 conta os pares do grupo com
+    todos os outros blocos."""
+    piso_d = _piso_135(cf)
+    v = minimo
+    for ia, ib, gap in vizinhos_135(cf):
+        if (ia in ids_a and ib in ids_b) or (ia in ids_b and ib in ids_a):
+            v = max(v, piso_d * gap * (s_a + s_b) / 2.0)  # numero-neutro: media das duas escalas
+    return v
+
+
+def _linha_com_teto(cf, idxs, s, q, p, rm, faixa_base, s_col=None):
+    """A linha da base (_linha_da_base) acima da faixa de borda da base presa a borda (faixa_base: (topo, ids, escala)
+    dela, ou None; o vao e o da 135 entre ela e os blocos da linha) e do legal colado da base que cruza a linha em x: o
+    legal continua na margem dele, e a linha sobe para acima dele, com o vao dele (o mesmo de _reservar). Na escala s
+    da linha; o legal e medido na escala em que ele e posto (s_col, a do fluxo; sem ela, s): medido na da linha,
+    abaixo da do fluxo, ele ficava mais estreito que o posto, a linha nao subia e a chamada caia em cima dele."""
+    an = cf['an']
+    ins = an['margem_rel'] * min(cf['W'], cf['H'])
+    s_c = s if s_col is None else s_col
+    teto_faixa = None
+    if faixa_base is not None:
+        topo_f, ids_f, s_f = faixa_base
+        ids_l = {el['id'] for j in idxs for el in an['atomos'][j]['els']}
+        teto_faixa = topo_f - _vao_entre(cf, ids_f, ids_l, s_f, s, min(an['vao'] * s, ins))
+    linha = _linha_da_base(cf, idxs, s, q, p, teto_faixa, rm, s_c)
+    if linha is None:
+        return None
+    ux = _uniao(list(linha[0].values()))
+    teto = None
+    for e, lado in an['colados']:
+        if lado != 'base':
+            continue
+        cl = _caixa_do_colado(cf, e, lado, s_c, rm)
+        if _sobra(cl[0], cl[2], ux[0], ux[2]) > 0:
+            t = cl[1] - min(an['vao'] * s, ins)
+            teto = t if teto is None else min(teto, t)
+    if teto is None:
+        return linha
+    if teto_faixa is not None:
+        teto = min(teto, teto_faixa)
+    return _linha_da_base(cf, idxs, s, q, p, teto, rm, s_c)
+
+
+def _gerar(cf, p, s_viz, fator, forcada, quadro=None):
+    an, kv, W, H = cf['an'], cf['kv'], cf['W'], cf['H']
+    quadro = quadro or cf['quadro']
     r = cf['regra_ref']
     cap = limites.valor('derivacao.galeria_teto_sobre_regra') * r
     ins = an['margem_rel'] * min(W, H)
@@ -1286,10 +1817,11 @@ def _gerar(cf, p, s_viz, fator, forcada):
     for i, _lado in faixas:
         idx.remove(i)
     # n 204: no formato em pe com a arte do KV embaixo, o bloco que fecha a leitura perto da base do KV fica preso a base
-    # do formato, abaixo da arte
-    base_i = _bloco_da_base(cf, p, [i for i, _l in faixas])
-    if base_i is not None:
-        idx.remove(base_i)
+    # do formato, abaixo da arte. n 216, 3: na versao com a chamada na base, a chamada e o vizinho dela, numa linha
+    base_is = _blocos_da_base(cf, p, [i for i, _l in faixas])
+    for i in base_is:
+        idx.remove(i)
+    base_i = base_is[-1] if base_is else None
 
     def faixas_em(x0, x1, lim):
         """Coloca as faixas presas a borda delas na largura [x0, x1] e devolve lim sem elas (ou None)."""
@@ -1316,6 +1848,10 @@ def _gerar(cf, p, s_viz, fator, forcada):
                 return None
             q = list(lim)
         lim_f = lim if eixo == 'y' else [lim[0], lim[1] if p['faixa'] == 'inteira' else quadro[1], lim[2], lim[3]]
+        if eixo == 'x' and mod_escala.orientacao(W, H) == 'horizontal':
+            # n 218, 2: no formato deitado, a foto na banda de lado fica na margem de antes (cf['quadro']), dos dois
+            # lados; o respiro do conteudo do KV (n 217, 6, o quadro do fluxo) vale so para o texto, que vem depois dela
+            lim_f = [cf['quadro'][0], lim_f[1], cf['quadro'][2], lim_f[3]]
         fig_caixa = _figura_na_banda(cf, fx, eixo, lado, lim_f, fator)
         if fig_caixa is None:
             return None
@@ -1349,54 +1885,242 @@ def _gerar(cf, p, s_viz, fator, forcada):
         else:
             q[k0] = q[k1] - fr * L
             banda = (0.0, q[k0], 'inicio')
-    # 4. o fluxo, com a reserva do legal colado do lado do conteudo
-    regiao = list(q)
-    s_prov, escolha, an2, prec = r, None, _an_efetivo(an, []), None
-    for _volta in range(2):  # numero-neutro: reserva o legal com a escala provisoria e refaz uma vez com a do fluxo
-        q = _reservar(cf, regiao, s_prov)
-        if q[2] - q[0] <= 0 or q[3] - q[1] <= 0:
+    # a regiao dos legais colados: a do fluxo antes da linha da base. n 216, 1: o legal colado continua na margem de
+    # antes (cf['quadro']) em cada lado em que ela e o proprio quadro do fluxo
+    regiao_m = list(q)
+    qm = cf['quadro']
+    rm = [qm[k] if regiao_m[k] == quadro[k] else regiao_m[k] for k in range(4)]  # numero-neutro: os quatro lados
+    # 4. a linha da base da versao com a chamada na base (n 216, 3): o fluxo fica acima dela, com o vao da 135, e ela
+    # fica na escala do titulo que o fluxo deixa, ou na regra (a escolha da escala, depois de _fluxo). Ela fica acima
+    # da faixa de borda da base presa a borda, com o vao da 135 entre as duas, e do legal colado da base
+    # (_linha_com_teto). O companheiro que nao coube na linha (so a chamada desce) volta ao fluxo
+    pede_linha = list(base_is) if base_is and p.get('base') else None
+    faixa_base = None
+    for i, lf in faixas if pede_linha else ():
+        if lf == 'base':
+            els_f = an['atomos'][i]['els']
+            esc_f = _escalas({'elementos': els_f}, caixas)
+            faixa_base = (min(caixas[el['id']][1] for el in els_f), {el['id'] for el in els_f},
+                          min(esc_f.values()))
+    regiao0, idx0 = list(q), list(idx)
+    # a estrutura forcada (variante_para_grupo) na versao com a chamada na base vale so no fluxo final, na escala da
+    # linha que a busca achou sem ela, como a galeria acha: na busca (t0, a linha no titulo, a bisseccao), cada passo
+    # escolhia a particao com a estrutura forcada, e a busca terminava em outra escala da linha; a versao refeita pelo
+    # id no grupo saia diferente da galeria (ate 264 px num KV inventado) e podia vir com falha obrigatoria
+    forcada_da_busca = None if pede_linha else forcada
+
+    def _fluxo(s_lin, s_col=None, est=forcada_da_busca):
+        """5. o fluxo, com a reserva do legal colado do lado do conteudo (na escala provisoria, refeita uma vez com a do
+        fluxo) e, na versao com a chamada na base, com a linha da base na escala s_lin (s_lin None: sem a linha, com os
+        blocos dela de volta no fluxo, o fluxo da regular de origem), que mede o legal colado na maior entre s_lin e
+        s_col (a escala do fluxo em que ele e posto, quando ja se sabe). est: a estrutura forcada da particao (a da
+        busca por padrao). (escolha, an2, prec, linha da base, q, idx, s_lin), ou None quando nao cabe."""
+        s_prov, escolha, an2_, prec_, lb, qq, ii = r, None, _an_efetivo(an, []), None, None, None, None
+        for _volta in range(2):  # numero-neutro: reserva o legal com a escala provisoria e refaz uma vez com a do fluxo
+            regiao, ii = list(regiao0), list(idx0)
+            if pede_linha and s_lin is None:
+                ii = sorted(ii + pede_linha)
+            elif pede_linha:
+                lb = _linha_com_teto(cf, pede_linha, s_lin, regiao0, p, rm, faixa_base,
+                                     s_lin if s_col is None else max(s_lin, s_col))
+                if lb is None:
+                    return None
+                ii = sorted(ii + [i for i in pede_linha if i not in lb[2]])
+                regiao[3] = min(regiao[3], lb[1])
+                if regiao[3] - regiao[1] <= 0:
+                    return None
+            qq = _reservar(cf, regiao, s_prov, regiao_m[3] if lb is not None else None, rm)
+            if qq[2] - qq[0] <= 0 or qq[3] - qq[1] <= 0:
+                return None
+            if not ii:
+                return (s_prov, s_prov, s_prov, None, [], []), an2_, prec_, lb, qq, ii, s_lin
+            # o fluxo da regular de origem (s_lin None, com os blocos da linha de volta) sai sem a estrutura forcada:
+            # ela e a da versao com a linha (variante_para_grupo), conta os atomos sem os da linha e nao serve a este
+            # fluxo; sem isto, o titulo da regular saia None e a versao refeita pelo id nao descia a linha como a
+            # galeria (n 217, 1)
+            an2_, escolha, prec_ = _particao(cf, an, ii, qq, cap, p['modo'], p['serie'],
+                                             None if s_lin is None and pede_linha else est)
+            if escolha is None:
+                return None
+            if abs(escolha[1] - s_prov) < MESMA_ESCALA:
+                break
+            s_prov = escolha[1]
+        return escolha, an2_, prec_, lb, qq, ii, s_lin
+
+    def _do_titulo(res):
+        """A escala do maior bloco do fluxo sobre a regra dele, na unidade da linha (a de um bloco de regra relativa 1):
+        a do titulo pesado pela hierarquia (n 200). None sem bloco no fluxo."""
+        esc, an2_ = res[0], res[1]
+        if not esc[4]:
             return None
-        if not idx:
-            escolha = (s_prov, s_prov, s_prov, None, [], [])
-            break
-        an2, escolha, prec = _particao(cf, an, idx, q, cap, p['modo'], p['serie'], forcada)
-        if escolha is None:
+        m = None
+        for a in an2_['atomos']:
+            rs = [cf['regras'][el['id']] for el in a['els'] if mod_solver.conteudo(el) and cf['regras'].get(el['id'])]
+            rel_a = max(rs) / r if rs and r else 1.0
+            m = esc[1] * a['peso'] / rel_a if m is None else max(m, esc[1] * a['peso'] / rel_a)
+        return m
+
+    def _segura(res, s_lin):
+        """O titulo que o fluxo deixa com a linha em s_lin nao fica abaixo dela."""
+        t = None if res is None else _do_titulo(res)
+        return t is not None and t >= s_lin * (1.0 - FOLGA_PONTO_FIXO)
+
+    res = _fluxo(r)
+    if res is None:
+        return None
+    t0 = _do_titulo(res) if pede_linha else None
+    # n 216, 3: a escala da linha da base (o mesmo papel da estimada do ponto fixo, a do maior bloco, no bloco preso a
+    # base). Na escala do fluxo, ela ficava menor que no layout do DA (o banner de 23/11); na estimada sem limite, a
+    # chamada ficava a 4 vezes o titulo, que caia no piso da 133 (o KV inventado de test_galeria_versao_a_mais). Por
+    # isso: com o titulo acima da regra, a linha fica no maior ponto fixo entre a regra e o titulo que ela deixa (a
+    # maior escala em que o titulo nao fica abaixo dela), so quando o titulo da regular de origem tambem fica acima da
+    # regra; se ele fica abaixo, a linha fica na regra (n 217, 1: a chamada do tamanho do KV, e o titulo sobe acima
+    # dela sem a puxar). Com o titulo abaixo da regra, o ramo sai do titulo da regular de origem (o fluxo sem a
+    # linha), e nao de t0, que ja e medido com a linha na regra e cai por causa dela: se o
+    # titulo da regular fica acima da regra, a linha desce ate o maior ponto fixo abaixo da regra (o titulo nao fica
+    # abaixo dela, n 200); se ele ja fica abaixo da regra sem a linha, a linha fica na regra, acima dele (como o DA fez
+    # no 1080 x 1080; n 217, 1: a chamada fica do tamanho do KV, mesmo maior que o titulo). Com o titulo abaixo do que
+    # a copia da familia ainda pode encolher sem furar a 133 (o piso da guarda do A1, em gerar), a linha so desce ao
+    # ponto fixo de baixo quando isso tira o titulo do piso da 133; se ele fica no piso com a linha na regra ou abaixo
+    # dela, a descida so derrubava a chamada, e a linha fica na regra. Nunca abaixo do piso da 133 dos blocos da linha
+    piso_a1 = limites.valor('derivacao.escala_conteudo_min_da_regra') / limites.valor(
+        'derivacao.familia_ajuste_escala_min')
+    desce, so_fora_do_piso, res_regra, sobe = False, False, res, False
+    if t0 is not None and (t0 < r * (1.0 - FOLGA_PONTO_FIXO) or t0 > r * (1.0 + FOLGA_PONTO_FIXO)):
+        # o titulo da regular de origem (o fluxo sem a linha) decide os dois ramos: t0 ja e medido com a linha na regra
+        # e sobe ou cai por causa dela (a chamada e o destaque saem do fluxo)
+        res_reg = _fluxo(None)
+        t_reg = None if res_reg is None else _do_titulo(res_reg)
+        if t0 > r:
+            # n 217, 1: com o titulo da regular abaixo da regra, a chamada fica do tamanho do KV, e a linha nao sobe
+            # com o titulo que ela deixa
+            sobe = t_reg is None or t_reg >= r
+        else:
+            desce = t_reg is not None and t_reg >= r
+            if not desce and t0 < r * piso_a1:
+                desce, so_fora_do_piso = True, True
+    def _bisseccao(lo, hi, t_hi, melhor):
+        """A maior escala segura da linha entre lo e hi (hi nao segura; t_hi: o titulo que a linha em hi deixa, ou
+        None): (lo, melhor), com melhor None quando nenhum meio e seguro."""
+        for _volta in range(VOLTAS_135 if lo < hi else 0):
+            if t_hi is not None and lo * (1.0 + FOLGA_PONTO_FIXO) < t_hi < hi:
+                # o titulo que a linha de cima deixou: o T salta quando a particao muda, e isso puxa para o ponto fixo
+                # logo abaixo
+                meio = t_hi
+            else:
+                meio = (lo + hi) / 2.0  # numero-neutro: bisseccao
+            res_m = _fluxo(meio)
+            if _segura(res_m, meio):
+                lo, melhor = meio, res_m
+            else:
+                hi, t_hi = meio, None if res_m is None else _do_titulo(res_m)
+        return lo, melhor
+
+    if t0 is not None and (sobe or desce):
+        if t0 > r:
+            lo, hi, melhor, t_hi = r, t0, res, None
+            # a linha no titulo que a da regra deixou: fica quando o titulo nao cai abaixo dela
+            res_hi = _fluxo(hi)
+            if _segura(res_hi, hi):
+                lo, melhor = hi, res_hi
+            elif res_hi is not None:
+                t_hi = _do_titulo(res_hi)
+            lo, melhor = _bisseccao(lo, hi, t_hi, melhor)
+        else:
+            rels = an.get('rel_regra') or [1.0] * len(an['atomos'])
+            pisos = [_piso_com_folga(cf, el) / rels[j] for j in pede_linha for el in an['atomos'][j]['els']
+                     if cf['regras'].get(el['id']) and mod_solver.conteudo(el) and rels[j]]
+            piso_lin = min(r, max(pisos)) if pisos else None
+            lo, melhor = _bisseccao(min(r, max([t0] + pisos)), r, None, None)
+            if melhor is None:
+                # nenhum meio acima de lo e seguro, e lo (t0 ou o piso da 133) nao e conferido pela bisseccao: o
+                # titulo salta quando a particao muda, e com a linha em t0 ele pode cair abaixo dela (n 217, 1: a
+                # chamada passava do titulo). A linha em lo so fica se o titulo nao cai abaixo dela; senao, ela desce ao
+                # maior ponto fixo entre o piso da 133 dos blocos dela e lo
+                res_lo = _fluxo(lo)
+                if _segura(res_lo, lo):
+                    melhor = res_lo
+                elif piso_lin is not None and piso_lin < lo:
+                    lo, melhor = _bisseccao(piso_lin, lo, None if res_lo is None else _do_titulo(res_lo), None)
+                    if melhor is None:
+                        res_p = _fluxo(piso_lin)
+                        melhor = res_p if _segura(res_p, piso_lin) else None
+            if melhor is None:
+                # sem ponto fixo acima do piso da 133: com o titulo da regular acima da regra, a versao nao sai (a
+                # chamada passaria do titulo, n 217, 1); com o titulo no piso da guarda do A1, a linha fica na regra
+                if not so_fora_do_piso:
+                    return None
+                melhor = res_regra
+        res = melhor
+
+    def _escala_final(res):
+        """(escala do fluxo, abaixo do piso): o piso por bloco, nenhum bloco de conteudo do fluxo abaixo do piso da
+        133 da regra verdadeira dele (com a folga do arredondamento das caixas)."""
+        esc, an2_ = res[0], res[1]
+        s_min = 0.0
+        for a in an2_['atomos']:
+            for el in a['els']:
+                if cf['regras'][el['id']] and mod_solver.conteudo(el):
+                    s_min = max(s_min, _piso_com_folga(cf, el) / a['peso'])
+        return (max(esc[1], s_min) if esc[4] else esc[1]), bool(esc[4]) and esc[1] < s_min
+
+    if so_fora_do_piso and res is not res_regra and not (_escala_final(res_regra)[1] and not _escala_final(res)[1]):
+        # n 217, 1: a descida nao tirou o titulo do piso da 133; a linha fica na regra
+        res = res_regra
+    if pede_linha and forcada is not None:
+        # o fluxo final com a estrutura forcada, na escala da linha que a busca achou sem ela (acima)
+        res = _fluxo(res[6], est=forcada)
+        if res is None:
             return None
-        if abs(escolha[1] - s_prov) < MESMA_ESCALA:
-            break
-        s_prov = escolha[1]
-    _score, s, s_fit, tipo, part, esp = escolha
-    # piso por bloco: nenhum bloco de conteudo do fluxo abaixo do piso da 133 da regra verdadeira dele (com a folga do
-    # arredondamento das caixas)
-    s_min = 0.0
-    for a in an2['atomos']:
-        for el in a['els']:
-            if cf['regras'][el['id']] and mod_solver.conteudo(el):
-                s_min = max(s_min, _piso_com_folga(cf, el) / a['peso'])
-    abaixo = bool(part) and s < s_min
-    if part:
-        s = max(s, s_min)
+
+    def _colado_na_linha(lb, s_):
+        """O legal colado, na escala s_ do fluxo em que ele e posto, cruza algum bloco da linha da base."""
+        for e, lado in an['colados']:
+            cl = _caixa_do_colado(cf, e, lado, s_, rm)
+            if any(_sobra(c[0], c[2], cl[0], cl[2]) > 0 and _sobra(c[1], c[3], cl[1], cl[3]) > 0
+                   for c in lb[0].values()):
+                return True
+        return False
+
+    s, abaixo = _escala_final(res)
+    if res[3] is not None and _colado_na_linha(res[3], s):
+        # a linha mediu o legal colado na escala dela, abaixo da do fluxo em que ele e posto (mais largo): refeita uma
+        # vez com o legal na escala do fluxo; se ainda cruza, a versao nao sai
+        res = _fluxo(res[6], s, est=forcada)
+        if res is None or res[3] is None:
+            return None
+        s, abaixo = _escala_final(res)
+        if _colado_na_linha(res[3], s):
+            return None
+    escolha, an2, prec, linha_base, q, idx = res[:6]
+    _score, _s_fluxo, s_fit, tipo, part, esp = escolha
+    if linha_base is not None:
+        base_is = linha_base[2]
     distrib = 'espalhada'
     if banda is not None and (tipo == 'colunas') == (longo == 'x'):
         # as trilhas correm no lado maior: juntas do lado do conteudo, longe da imagem
         distrib = 'inicio' if p['arte'] == 'fim' else 'fim'
     if part:
-        caixas.update(colocar(an2, prec, q, s, tipo, part, esp, p['espelhar'], distrib))
-    if base_i is not None:
-        caixas.update(_na_base(cf, base_i, s, q))
+        # a arte livre no fim do formato deitado: o grupo alinhado pode passar por cima dela ate o quadro do membro,
+        # como a linha da base (_linha_da_base) e o DA no banner de 23/11; com a figura em banda ou o legal colado a
+        # direita, nao
+        fim_livre = None
+        if banda is not None and p['arte'] == 'fim' and longo == 'x' and p['fig'] is None and \
+                not any(l_ == 'dir' for _e, l_ in an['colados']):
+            fim_livre = cf['quadro'][2]
+        caixas.update(colocar(an2, prec, q, s, tipo, part, esp, p['espelhar'], distrib, bool(p.get('centro')),
+                              fim_livre))
+    if linha_base is not None:
+        # n 218, 6: a linha no fim (ou no centro) do titulo que o fluxo pos, sem cruzar o que ja esta posto nem os
+        # legais colados (na escala s em que eles sao postos, abaixo)
+        outras = dict(caixas)
+        outras.update({e['id']: _caixa_do_colado(cf, e, lado, s, rm) for e, lado in an['colados']})
+        caixas.update(_alinhar_ao_titulo(cf, linha_base, caixas, outras))
+    elif base_i is not None:
+        caixas.update(_na_base(cf, base_i, s, q, quadro, bool(p.get('centro'))))
     bm = cf['bm']
     for e, lado in an['colados']:
-        c = e['caixa']
-        sc = _escala_colado(cf, e, s)
-        w, h = (c[2] - c[0]) * sc, (c[3] - c[1]) * sc
-        cx, cy = (c[0] + c[2]) / 2.0 / bm[0] * W, (c[1] + c[3]) / 2.0 / bm[1] * H  # numero-neutro: centro
-        if lado in ('esq', 'dir'):
-            x0 = regiao[0] if lado == 'esq' else regiao[2] - w
-            y0 = max(min(max(cy - h / 2.0, regiao[1]), regiao[3] - h), quadro[1])  # numero-neutro: centro
-        else:
-            y0 = regiao[1] if lado == 'topo' else regiao[3] - h
-            x0 = max(min(max(cx - w / 2.0, regiao[0]), regiao[2] - w), quadro[0])  # numero-neutro: centro
-        caixas[e['id']] = [x0, y0, x0 + w, y0 + h]
+        caixas[e['id']] = _caixa_do_colado(cf, e, lado, s, rm)
     arte = arte_parcial(kv) if banda is not None else None
     de_fundo = figura_de_fundo(cf, p)
     for e in kv['elementos']:
@@ -1413,7 +2137,7 @@ def _gerar(cf, p, s_viz, fator, forcada):
     return {'id': None, 'p': p, 'caixas': caixas, 'sangra': sangra, 'falha_solver': None, 'arte': arte,
             'tipo': tipo, 'part': part, 'an2': an2, 'espelhar': p['espelhar'], 'lado_img': p['arte'], 's': s,
             's_fit': s_fit, 'eixo_quadro': _eixo_longo(q[2] - q[0], q[3] - q[1]), 'q': q, 'fig_caixa': fig_caixa,
-            'faixas': faixas, 'abaixo_do_piso': abaixo}
+            'faixas': faixas, 'abaixo_do_piso': abaixo, 'base_is': list(base_is)}
 
 
 def _resolver(cf, caixas, sangra, fundo=()):
@@ -1458,11 +2182,14 @@ def _resolver(cf, caixas, sangra, fundo=()):
 
 
 # ------------------------------------------------------------------ a nota
-def ordem_invertida(cf, caixas, fundo=()):
+def ordem_invertida(cf, caixas, fundo=(), linha=()):
     """Fracao dos pares (conteudo do fluxo, objeto solto e figura) que tinham uma ordem clara no KV num eixo (um
     inteiro antes do outro) e que, no formato, aparecem na ordem contraria naquele eixo (pelo centro, com a folga de
     derivacao.galeria_ordem_tolerancia do lado do formato). A figura de fundo (fundo, n 202) fica de fora: ela esta
-    atras do conteudo, nunca antes ou depois dele."""
+    atras do conteudo, nunca antes ou depois dele. Os elementos da linha da base (linha: os ids dela, na versao com a
+    chamada na base) ficam lado a lado, alinhados pela base da chamada (n 217, 4): entre dois deles, a ordem de cima
+    para baixo e a da base: o destaque de altura menor que a chamada ao lado dela, com o centro abaixo do dela, nao
+    conta como invertido."""
     fx = cf['_figura']
     tol = limites.valor('derivacao.galeria_ordem_tolerancia')
     els = [e for e in cf['kv']['elementos'] if e['id'] not in fundo and
@@ -1480,7 +2207,10 @@ def ordem_invertida(cf, caixas, fundo=()):
                 continue
             tot += 1
             lado = cf['W'] if k0 == 0 else cf['H']
-            if (antes[k0] + antes[k1]) - (depois[k0] + depois[k1]) > 2.0 * tol * lado:  # numero-neutro: soma das bordas e o dobro do centro
+            if k0 == 1 and a['id'] in linha and b['id'] in linha:
+                if antes[k1] - depois[k1] > tol * lado:
+                    inv += 1
+            elif (antes[k0] + antes[k1]) - (depois[k0] + depois[k1]) > 2.0 * tol * lado:  # numero-neutro: soma das bordas e o dobro do centro
                 inv += 1
     return inv / tot if tot else 0.0
 
@@ -1616,7 +2346,10 @@ def nota(cf, v, falhas):
     if fluxo and aq:
         u = _uniao([caixas[e['id']] for e in fluxo])
         n -= P['vazio'] * (1.0 - min(_inter(u, q) / aq, 1.0))
-    n -= P['ordem'] * ordem_invertida(cf, caixas, fundo)
+    linha = ()
+    if v['p'].get('base') and len(v.get('base_is') or ()) > 1:
+        linha = {el['id'] for i in v['base_is'] for el in cf['an']['atomos'][i]['els']}
+    n -= P['ordem'] * ordem_invertida(cf, caixas, fundo, linha)
     n -= P['serie_partida'] * serie_partida(cf, v)
     if v['espelhar']:
         n -= P['espelho']
@@ -1659,7 +2392,7 @@ def _plural(rotulo):
 
 def descrever(cf, v):
     """Uma linha curta em portugues para o DA: onde fica a figura, a faixa de borda, como o conteudo se arruma (com a
-    lista girada e a ordem invertida) e a imagem."""
+    lista girada e a ordem invertida) e a imagem; na versao a mais, a mudanca dela no fim (_frase_a_mais)."""
     p, an2, part = v['p'], v['an2'], v['part']
     fx = cf['_figura']
     pedacos = []
@@ -1699,7 +2432,36 @@ def descrever(cf, v):
         pedacos.append('%s de fundo' % ('a imagem' if fx is None else _rotulo(fx)))
     if not pedacos:
         return 'Só a imagem'
-    return _maiuscula('; '.join(pedacos))
+    return _maiuscula('; '.join(pedacos)) + _frase_a_mais(cf, v)
+
+
+def _frase_a_mais(cf, v):
+    """O fim da frase da versao a mais (n 216, 3), ou '': ", com o destaque e a chamada na base" (cada bloco que ficou
+    na linha da base, v['base_is'], pelo rotulo do maior elemento dele, pela area da caixa no KV; o bloco com a cta ou
+    o icone dela sempre nomeia a chamada, que e o que a versao leva para a base, e, ao lado dela, o maior dos outros
+    elementos dele, na ordem do KV) ou ", com o texto e a chamada centralizados" (", com o texto centralizado" quando o
+    KV nao tem chamada fora das faixas de borda)."""
+    p = v['p']
+    if p.get('centro'):
+        fora = {i for i, _l in v['faixas']}
+        chamada = any(el['funcao'] in ('cta', 'icone_de_cta') for n, a in enumerate(cf['an']['atomos'])
+                      if n not in fora for el in a['els'])
+        return ', com o texto e a chamada centralizados' if chamada else ', com o texto centralizado'
+    if not p.get('base'):
+        return ''
+    rotulos = []
+    for i in v['base_is']:
+        els = cf['an']['atomos'][i]['els']
+        chamada = [el for el in els if el['funcao'] in ('cta', 'icone_de_cta')]
+        resto = [el for el in els if el['funcao'] not in ('cta', 'icone_de_cta')]
+        nomes = [max(resto, key=lambda e: _area(e['caixa']))] if resto else []
+        if chamada:
+            nomes.append(chamada[0])
+        for el in sorted(nomes, key=els.index):
+            r = ROTULO['cta'] if el in chamada else _rotulo(el)
+            if r not in rotulos:
+                rotulos.append(r)
+    return ', com %s na base' % _juntar(rotulos) if rotulos else ''
 
 # ------------------------------------------------------------------ conferencia
 def _escalas(kv, caixas):
@@ -2116,15 +2878,37 @@ def _avisos_da_variante(cf, v):
 
 def distancia(cf, a, b):
     """Media do deslocamento do centro de cada elemento de conteudo entre duas variantes, sobre a diagonal. A figura
-    de fundo das duas (n 202) fica no mesmo lugar nas duas e fica fora da media."""
+    de fundo (n 202) fica fora da media quando uma das duas e de fundo: entre duas de fundo ela fica no mesmo lugar, e
+    entre a de fundo e a com a figura numa banda so a foto muda; a de fundo com o texto quase igual ao de outra versao
+    e repetida (n 217, 7)."""
     diag = math.hypot(cf['W'], cf['H'])
-    fora = set(_fundo_de(cf, a['p'])) & set(_fundo_de(cf, b['p']))
+    fora = set(_fundo_de(cf, a['p'])) | set(_fundo_de(cf, b['p']))
     ds = []
     for e in cf['kv']['elementos']:
         if mod_solver.conteudo(e) and e['id'] not in fora:
             ca, cb = a['caixas'][e['id']], b['caixas'][e['id']]
             ds.append(math.hypot((ca[0] + ca[2] - cb[0] - cb[2]) / 2.0, (ca[1] + ca[3] - cb[1] - cb[3]) / 2.0) / diag)  # numero-neutro: centro
     return statistics.mean(ds) if ds else 0.0
+
+
+def _repete(cf, v, k, duplicada):
+    """True quando a candidata v repete a k (distancia abaixo de duplicada). A versao com a figura numa banda nunca
+    repete uma de fundo (n 202; n 217, 7): entre as duas com o texto quase igual, quem sai e a de fundo, seja qual
+    for a ordem em que chegam."""
+    return distancia(cf, v, k) < duplicada and not (_fundo_de(cf, k['p']) and not _fundo_de(cf, v['p']))
+
+
+def _distancia_max(cf, a, b):
+    """O maior deslocamento do centro de um elemento de conteudo entre duas saidas (_saida), sobre a diagonal: so para
+    a versao a mais (n 216, 3), que muda alguns blocos e deixa o resto no lugar. A media de distancia a tirava como
+    repetida quando so a chamada e o destaque andam."""
+    diag = math.hypot(cf['W'], cf['H'])
+    ca = {e['id']: e['caixa'] for e in a['elementos']}
+    cb = {e['id']: e['caixa'] for e in b['elementos']}
+    ds = [math.hypot((x[0] + x[2] - y[0] - y[2]) / 2.0, (x[1] + x[3] - y[1] - y[3]) / 2.0) / diag  # numero-neutro: centro
+          for e in cf['kv']['elementos'] if mod_solver.conteudo(e) and e['id'] in ca and e['id'] in cb
+          for x, y in ((ca[e['id']], cb[e['id']]),)]
+    return max(ds) if ds else 0.0
 
 
 # ------------------------------------------------------------------ saida
@@ -2192,6 +2976,8 @@ def _saida(cf, v, ordem):
                           # o id da figura que fica de fundo nesta versao (n 202), ou None: 'figura' None nao diz
                           # se a versao nao tem figura ou se a figura e o fundo
                           'figura_de_fundo': fundo[0] if fundo else None},
+            # n 216, 3: a versao a mais ('chamada_na_base' ou 'centralizado'), ou None na regular
+            'a_mais': SUFIXO_A_MAIS['base'] if p.get('base') else SUFIXO_A_MAIS['centro'] if p.get('centro') else None,
             'situacao': 'proposta' if not v['falha_solver'] else 'proposta_sem_solver',
             'escala_do_conteudo': round(v['s'], mod_nucleo.CASAS_ESCALA)}
 
@@ -2218,7 +3004,17 @@ def _parametros(cf, so_imagem_livre=False):
 
 
 def _id(p):
-    """O id da versao, feito dos parametros dela (parametros_do_id desfaz): a tela le a versao escolhida por ele."""
+    """O id da versao, feito dos parametros dela (parametros_do_id desfaz): a tela le a versao escolhida por ele. A
+    versao a mais (n 216, 3) e o id da regular de onde ela sai com '__chamada_na_base' ou '__centralizado' no fim; os
+    ids das regulares nao mudam."""
+    vid = _id_regular(p)
+    for chave, sufixo in SUFIXO_A_MAIS.items():
+        if p.get(chave):
+            vid += '__' + sufixo
+    return vid
+
+
+def _id_regular(p):
     partes = []
     if p['fig'] is not None:
         partes.append('figura_%s' % p['fig'][1])
@@ -2237,14 +3033,17 @@ def _id(p):
 
 def parametros_do_id(vid):
     """O inverso de _id: os parametros da versao (para variante_para_grupo refazer a mesma versao nos membros do
-    grupo). O pedaco que nao e desta galeria fica de fora."""
+    grupo). O pedaco que nao e desta galeria fica de fora. Os pedacos da versao a mais viram p['base'] e p['centro'],
+    falsos quando faltam (n 216, 3)."""
     partes = set(vid.split('__')) if vid != 'reorganizado' else set()
     fig = next(((('x' if x[7:] in ('esq', 'dir') else 'y'), x[7:]) for x in sorted(partes)
                 if x.startswith('figura_') and x[7:] in OPOSTO), None)
     arte = next((x[13:] for x in sorted(partes) if x.startswith('imagem_livre_') and x[13:] in ('inicio', 'fim')), None)
     faixa = next((x[6:] for x in sorted(partes) if x.startswith('faixa_') and x[6:] in ('inteira', 'conteudo')), None)
-    return {'fig': fig, 'arte': arte, 'faixa': faixa, 'serie': 'serie_girada' in partes,
-            'modo': 'outra' if 'outra_estrutura' in partes else 'melhor', 'espelhar': 'espelhado' in partes}
+    p = {'fig': fig, 'arte': arte, 'faixa': faixa, 'serie': 'serie_girada' in partes,
+         'modo': 'outra' if 'outra_estrutura' in partes else 'melhor', 'espelhar': 'espelhado' in partes}
+    p.update({chave: sufixo in partes for chave, sufixo in SUFIXO_A_MAIS.items()})
+    return p
 
 
 def figura_de_fundo(cf, p):
@@ -2313,14 +3112,16 @@ def _finais(cf, prontas, limite, minimo):
     frase. A versao com a figura de fundo (figura_de_fundo; decisoes-v1.md, n 202) e uma opcao a mais, nunca o lugar
     das versoes com a figura numa banda: em cada passada (as limpas, depois as com falha), a melhor sem a figura de
     fundo vem primeiro, e so derivacao.galeria_fundo_max versoes de fundo entram antes das outras com banda; as outras
-    de fundo, so na vaga que sobra."""
+    de fundo, so na vaga que sobra. A de fundo com o texto quase igual ao de uma versao com banda da mesma passada sai
+    para ela, tambem quando chegou antes e a passada ja estava cheia (n 217, 7): a com banda entra no fim."""
     duplicada = limites.valor('derivacao.galeria_duplicada_distancia_max')
     fundo_max = int(limites.valor('derivacao.galeria_fundo_max'))
     ordem = sorted(prontas, key=lambda x: (bool(x[1]['falhas_obrigatorias']), -x[0]['nota']))
     final = []
 
-    def repetida(v, out):
-        return any(out['descricao'] == o['descricao'] or distancia(cf, v, k) < duplicada for k, o in final)
+    def repetida(v, out, entre=None):
+        return any(out['descricao'] == o['descricao'] or distancia(cf, v, k) < duplicada
+                   for k, o in (final if entre is None else entre))
     for com_falha, teto in ((False, limite), (True, minimo)):
         da_vez = [x for x in ordem if bool(x[1]['falhas_obrigatorias']) == com_falha]
         # a melhor sem a figura de fundo abre a passada: a partida de quem nao escolheu versao fica como antes
@@ -2329,8 +3130,17 @@ def _finais(cf, prontas, limite, minimo):
             da_vez = [primeira] + [x for x in da_vez if x is not primeira]
         adiadas = []
         for v, out in da_vez:
+            if not _fundo_de(cf, v['p']):
+                # a de fundo desta passada que so repete esta versao com banda sai, e a com banda entra (n 217, 7;
+                # n 202): a regra da repetida nao depende da ordem
+                gemeas = [x for x in final if _fundo_de(cf, x[0]['p']) and
+                          bool(x[1]['falhas_obrigatorias']) == com_falha and distancia(cf, v, x[0]) < duplicada]
+                outras = [x for x in final if not any(x is g for g in gemeas)]
+                if gemeas and not repetida(v, out, outras):
+                    final[:] = outras
             if len(final) >= teto:
-                break
+                # cheia, a passada so segue para a com banda que ainda tira a gemea de fundo
+                continue
             if repetida(v, out):
                 continue
             if _fundo_de(cf, v['p']) and sum(1 for k, _o in final if _fundo_de(cf, k['p'])) >= fundo_max:
@@ -2346,15 +3156,123 @@ def _finais(cf, prontas, limite, minimo):
     return final
 
 
+def _com_a_de_fundo_de_volta(cf, final, a_mais, limite, prontas, minimo, saida, tiradas):
+    """(galeria, regulares que saem) com a versao a mais (a_mais), sem perder a versao de fundo que saiu para a gemea
+    com banda (_finais; n 218, 3): quando o teto tira essa gemea (_galeria_com), a de fundo so saiu por causa dela e
+    volta. As regulares sao refeitas por _finais sem a gemea tirada (a mesma regra de ordem, de repetida e do teto), e a
+    versao a mais entra nelas como antes. As regulares que saem (n 217, 2) sao as da galeria regular (final) que ficam
+    fora: a gemea e a que a de fundo tirou ao voltar. Sem de fundo que volte, fica a galeria de _galeria_com.
+    prontas: as candidatas depois do solver (variantes); minimo: o de _finais."""
+    duplicada = limites.valor('derivacao.galeria_duplicada_distancia_max')
+    fora, base, pelo_teto = [], final, list(tiradas)
+    saida_0, tiradas_0, mudou = saida, tiradas, False
+    for _volta in range(len(prontas)):
+        na_base = [x for x, _o in base]
+        gemeas = [k for k, ok in tiradas if not _fundo_de(cf, k['p']) and any(
+            _fundo_de(cf, f['p']) and bool(fo['falhas_obrigatorias']) == bool(ok['falhas_obrigatorias']) and
+            not any(f is x for x in na_base) and distancia(cf, k, f) < duplicada for f, fo in prontas)]
+        if not gemeas:
+            break
+        fora += gemeas
+        base = _finais(cf, [x for x in prontas if not any(x[0] is g for g in fora)], limite, minimo)
+        saida_n, tiradas = _galeria_com(base, a_mais, limite)
+        pelo_teto += tiradas
+        if not any(_fundo_de(cf, k['p']) and not any(k is x for x, _o in saida) for k, _o in saida_n):
+            break
+        saida, mudou = saida_n, True
+    novas = [o for k, o in saida if not any(k is x for x, _o in final) and k is not a_mais[0]]
+    if not mudou or any(_distancia_max(cf, a_mais[1], o) < duplicada for o in novas):
+        # sem de fundo que volte, ou com ela repetindo a versao a mais (a gemea que fica na galeria e a versao a
+        # mais): a galeria de _galeria_com
+        return saida_0, tiradas_0
+    ficam = [k for k, _o in saida]
+    # a regular com falha que so saiu por ja nao completar o minimo nao conta, como em _galeria_com
+    return saida, [x for x in final if not any(x[0] is k for k in ficam) and
+                   (not x[1]['falhas_obrigatorias'] or any(x[0] is k for k, _o in pelo_teto))]
+
+
+def _com_a_versao_a_mais(cf, final, limite, regulares=None, prontas=None, minimo=None):
+    """As versoes da galeria (final: [(candidata, saida)] das regulares, na ordem, ate limite) com a versao a mais do
+    formato (decisoes-v1.md, n 216, 3), quando ha: a 1a regular com uma mudanca so, a chamada (e o destaque ao lado
+    dela) na base no formato deitado ou quadrado (p['base']), ou o texto e a chamada centralizados na peca em pe
+    (p['centro'], so de uma regular em colunas, em que o centro move o texto). Sem a 1a, depois a 2a, a 3a e a 4a
+    regular: entra a primeira limpa (sem falha obrigatoria e sem a
+    figura de fundo) que nao repete nenhuma regular (_distancia_max) e cuja nota nao e menor que a da regular que ela
+    tira pelo teto (n 217, 2; sem regular que saia, nada a comparar). Nada entra quando a 1a regular tem falha (a versao a mais nunca vira
+    a partida de quem nao escolheu, proposta.versao_de_partida) nem com limite abaixo de dois. Ela fica logo depois da
+    1a, ou depois da 2a quando a 2a e a versao de fundo (n 202), e o limite e o teto total: sai a ultima regular, nunca
+    a versao a mais (n 216, 4). regulares: as regulares ate derivacao.galeria_variantes_max (sem limite, final): as
+    candidatas e a regra da repetida saem delas, e nao so das que cabem no limite, para o limite tirar a ultima regular
+    e nunca a versao a mais que sairia de uma regular depois dele. A regular com falha que so estava ali para chegar ao
+    minimo sai quando as limpas, com a versao a mais, ja chegam a ele. O id e o da regular com o sufixo (_id), e
+    variante_para_grupo a refaz por ele. prontas e minimo (os de _finais em variantes): a versao de fundo que saiu
+    para a gemea com banda volta quando o teto tira a gemea (_com_a_de_fundo_de_volta; n 218, 3)."""
+    if limite < 2 or not final or final[0][1]['falhas_obrigatorias']:  # numero-neutro: a 1a e a versao a mais
+        return final
+    regulares = final if regulares is None else regulares
+    chave = 'centro' if mod_escala.orientacao(cf['W'], cf['H']) == 'vertical' else 'base'
+    duplicada = limites.valor('derivacao.galeria_duplicada_distancia_max')
+    a_mais = None
+    for v, _out in regulares:
+        if chave == 'centro' and v['tipo'] != 'colunas':
+            # o centro so age nas colunas (colocar): a gemea de uma regular em linhas so mexeria no bloco da base
+            continue
+        p = dict(v['p'], **{chave: True})
+        nova = gerar(cf, p)
+        if nova is None or (chave == 'base' and not nova['base_is']):
+            continue
+        nova['id'] = _id(p)
+        r = _resolvida(cf, nova)
+        out = _saida(cf, r, 0)
+        if out['falhas_obrigatorias'] or out['estrutura']['figura_de_fundo'] or \
+                any(_distancia_max(cf, out, o) < duplicada for _k, o in regulares):
+            continue
+        r['nota'] = nota(cf, r, _falhas_na_nota(r, out))
+        saida, tiradas = _galeria_com(final, (r, out), limite)
+        if prontas is not None:
+            saida, tiradas = _com_a_de_fundo_de_volta(cf, final, (r, out), limite, prontas, minimo, saida,
+                                                      tiradas)
+        # n 217, 2: ela so entra se a nota dela nao for menor que a da regular que ela tira pelo teto (nas faixas
+        # muito alongadas, a linha da base come metade da altura e o texto fica pequeno)
+        if any(r['nota'] < k['nota'] - MESMA_NOTA for k, _o in tiradas):
+            continue
+        out['nota'] = round(r['nota'], 4)  # numero-neutro: casas da nota
+        a_mais = saida
+        break
+    return final if a_mais is None else a_mais
+
+
+def _galeria_com(final, a_mais, limite):
+    """(a galeria com a versao a mais, [as regulares que saem pelo teto]): a versao a mais logo depois da 1a, ou
+    depois da 2a quando a 2a e a versao de fundo (n 202); a regular com falha que ja nao completa o minimo sai; e o
+    limite e o teto total: sai a ultima regular, nunca a versao a mais (n 216, 4)."""
+    pos = 1  # numero-neutro: logo depois da primeira
+    if len(final) > 1 and final[1][1]['estrutura']['figura_de_fundo']:
+        pos = 2  # numero-neutro: logo depois da versao de fundo, a segunda
+    saida = final[:pos] + [a_mais] + final[pos:]
+    # a regular com falha so entra para chegar ao minimo (_finais): com a versao a mais, que e limpa, sai a que ja nao
+    # completa minimo nenhum
+    minimo = min(int(limites.valor('derivacao.galeria_variantes_min')), limite)
+    limpas = sum(1 for _v, o in saida if not o['falhas_obrigatorias'])
+    for x in [x for x in saida if x[1]['falhas_obrigatorias']][max(0, minimo - limpas):]:
+        saida.remove(x)
+    tiradas = []
+    while len(saida) > limite:
+        tiradas.append(saida.pop(max(n for n, x in enumerate(saida) if x is not a_mais)))
+    return saida, tiradas
+
+
 def variantes(ctx, kv, formato, limite=None, *, specs=None, arquivo_specs=None, params=None):
     """A galeria de um formato: [{'id', 'ordem', 'descricao', 'elementos', 'avisos', 'falhas_obrigatorias',
-    'estrutura', 'situacao', 'escala_do_conteudo', 'nota'}], de derivacao.galeria_variantes_min a limite
+    'estrutura', 'a_mais', 'situacao', 'escala_do_conteudo', 'nota'}], de derivacao.galeria_variantes_min a limite
     (derivacao.galeria_variantes_max) versoes diferentes (a quase igual a uma anterior, a menos de
-    derivacao.galeria_duplicada_distancia_max, sai), as limpas primeiro e da melhor nota para a pior. Todas as
-    candidatas ganham a nota antes do solver (com as falhas previstas); as derivacao.galeria_candidatas_ao_solver
-    melhores e diferentes vao ao solver e a conferencia, e mais vao enquanto faltar versao limpa para o minimo. ctx e
-    kv: o contexto da derivacao e a mestre do KV (derivacao.nucleo.contexto e mestre_do_kv); formato: o do briefing.
-    Sem specs, le as do job (ctx['pasta']). So previa: nao grava nada."""
+    derivacao.galeria_duplicada_distancia_max, sai). As regulares vem com as limpas primeiro e da melhor nota para a
+    pior. Todas as candidatas ganham a nota antes do solver (com as falhas previstas); as
+    derivacao.galeria_candidatas_ao_solver melhores e diferentes vao ao solver e a conferencia, e mais vao enquanto
+    faltar versao limpa para o minimo. Depois, a versao a mais do formato (_com_a_versao_a_mais; n 216, 3), quando ha:
+    em 2o lugar (3o depois da versao de fundo), e o limite continua o teto total (sai a ultima regular). ctx e kv: o
+    contexto da derivacao e a mestre do KV (derivacao.nucleo.contexto e mestre_do_kv); formato: o do briefing. Sem
+    specs, le as do job (ctx['pasta']). So previa: nao grava nada."""
     limite = int(limites.valor('derivacao.galeria_variantes_max') if limite is None else limite)
     minimo = min(int(limites.valor('derivacao.galeria_variantes_min')), limite)
     lote = int(limites.valor('derivacao.galeria_candidatas_ao_solver'))
@@ -2367,7 +3285,8 @@ def variantes(ctx, kv, formato, limite=None, *, specs=None, arquivo_specs=None, 
         if so_imagem_livre and (cf['_figura'] is None or any(v['p']['fig'] for v in cands)):
             break
         for p in _parametros(cf, so_imagem_livre):
-            v = gerar(cf, p)
+            # no formato deitado, a margem de antes (n 218, 5) so e tentada nas que vao ao solver
+            v = gerar(cf, p, margens=False)
             if v is None:
                 continue
             v['id'] = _id(p)
@@ -2378,7 +3297,18 @@ def variantes(ctx, kv, formato, limite=None, *, specs=None, arquivo_specs=None, 
     while True:
         novas = 0
         for v in fila:
-            if any(distancia(cf, v, k) < duplicada for k in enviadas):
+            if v.get('margem_pendente'):
+                # a mesma candidata que gerar(cf, p) da: a de nota melhor entre o respiro e a margem de antes. Antes
+                # da regra da repetida: no respiro, a versao pode repetir outra e, na margem de antes, nao
+                vid = v['id']
+                v = _melhor_das_margens(cf, v['p'], None, v)
+                if v.get('id') != vid:
+                    v['id'] = vid
+                    v['nota_previa'] = nota(cf, v, falhas_previstas(cf, v['caixas'], v['sangra'],
+                                                                     _fundo_de(cf, v['p'])))
+            # a versao com banda que so fica perto de uma de fundo ja enviada vai ao solver: em _finais, a de fundo
+            # sai para ela (n 217, 7)
+            if any(_repete(cf, v, k, duplicada) for k in enviadas):
                 continue
             enviadas.append(v)
             r = _resolvida(cf, v)
@@ -2396,6 +3326,11 @@ def variantes(ctx, kv, formato, limite=None, *, specs=None, arquivo_specs=None, 
         if sum(1 for v, out in final if not out['falhas_obrigatorias'] and not _fundo_de(cf, v['p'])) >= minimo \
                 or not novas:
             break
+    # as candidatas da versao a mais saem das regulares ate derivacao.galeria_variantes_max, tambem com limite menor
+    maximo = int(limites.valor('derivacao.galeria_variantes_max'))
+    regulares = final[:maximo] if limite >= maximo else \
+        _finais(cf, prontas, maximo, min(int(limites.valor('derivacao.galeria_variantes_min')), maximo))
+    final = _com_a_versao_a_mais(cf, final, limite, regulares, prontas, minimo)
     for n, (_v, out) in enumerate(final, 1):
         out['ordem'] = n
     return [out for _v, out in final]

@@ -273,9 +273,9 @@ def test_editor_de_mestre_de_ponta_a_ponta(job, modelo, medida_limpa):
     conteudo2 = te.montar(job)
     # 0.11.0: a lista das versoes da galeria depende da medida do conteudo, e a quebra aprovada pelo DA a troca na
     # familia editada; o resto da familia (a impressao, que conta so se ha galeria) fica igual, e a versao confirmada
-    # continua na galeria
+    # continua na galeria. A partida (n 216, 4: a 1a sem falha da lista) muda com a lista
     def sem_versoes(fams):
-        return {g: {k: v for k, v in x.items() if k != 'versoes'} for g, x in fams.items()}
+        return {g: {k: v for k, v in x.items() if k not in ('versoes', 'partida')} for g, x in fams.items()}
     assert sem_versoes(conteudo2['familias']) == sem_versoes(conteudo['familias'])
     assert all(conteudo2['familias'][g]['versoes'] == conteudo['familias'][g]['versoes']
                for g in conteudo['familias'] if g != gv)

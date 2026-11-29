@@ -258,7 +258,7 @@
           "confirmacao": {
             "oneOf": [
               {"type": "null"},
-              {"type": "object", "additionalProperties": false, "required": ["origem", "meio", "em"], "properties": {"origem": {"enum": ["da", "fixture_de_teste"]}, "meio": {"enum": ["tela", "medicao"]}, "em": {"type": "string"}}}
+              {"type": "object", "additionalProperties": false, "required": ["origem", "meio", "em"], "properties": {"origem": {"enum": ["da", "fixture_de_teste"]}, "meio": {"enum": ["tela", "medicao"]}, "em": {"type": "string"}, "galeria": {"type": "string", "description": "A versao da galeria em que o DA confirmou a familia (decisoes-v1.md, 218, 7; vapt.derivacao.galeria.GALERIA_VERSAO). Sem este campo, ou com outra versao, a familia vale como nao confirmada na derivacao, na tela e na entrega."}}}
             ]
           }
         }

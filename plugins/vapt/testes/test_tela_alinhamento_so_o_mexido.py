@@ -270,6 +270,7 @@ def test_edicao_de_texto_depois_do_encaixe_nao_devolve_alinhado():
 
 
 def test_familia_sem_edicao_vista_antes_da_185_continua_valendo():
+    from vapt.derivacao import galeria as mg
     from vapt.tela import rascunho
     formatos = {'f1': {'formato': {'composicao': 'c'}, 'situacao': 'derivado'}}
     agora = estado.impressao_das_pecas(['f1'], formatos, [])
@@ -279,8 +280,10 @@ def test_familia_sem_edicao_vista_antes_da_185_continua_valendo():
     # vez, tambem sem edicao. A regra de antes da 185 continua conferida na confirmacao que leva o arquivo de edicao
     velha = {'confirmada': True, 'edicoes': [], 'confirmacao': {'formatos': ['f1'], 'pecas': antes}}
     assert not rascunho.confirmada_para(velha, ['f1'], agora, sem_edicao=antes)
+    # n 218 (7): a confirmacao leva a versao da galeria de agora (sem ela, a familia nao vale como confirmada)
     sem = {'confirmada': True, 'edicoes': [],
-           'confirmacao': {'formatos': ['f1'], 'pecas': antes, 'arquivo_de_edicao': 'f1'}}
+           'confirmacao': {'formatos': ['f1'], 'pecas': antes, 'arquivo_de_edicao': 'f1',
+                           'galeria': mg.GALERIA_VERSAO}}
     assert rascunho.confirmada_para(sem, ['f1'], agora, sem_edicao=antes)
     assert rascunho.sem_confirmacao_velha({'familias': {'g': sem}}, {'g': ['f1']}, {'g': agora},
                                           {'g': antes})['familias']['g']['confirmada']
@@ -288,7 +291,8 @@ def test_familia_sem_edicao_vista_antes_da_185_continua_valendo():
     com = dict(sem, edicoes=[_mover('f', 1.0, 0.0)])
     assert not rascunho.confirmada_para(com, ['f1'], agora, sem_edicao=antes)
     assert rascunho.confirmada_para(dict(com, confirmacao={'formatos': ['f1'], 'pecas': agora,
-                                                           'arquivo_de_edicao': 'f1'}), ['f1'], agora,
+                                                           'arquivo_de_edicao': 'f1',
+                                                           'galeria': mg.GALERIA_VERSAO}), ['f1'], agora,
                                     sem_edicao=antes)
 
 

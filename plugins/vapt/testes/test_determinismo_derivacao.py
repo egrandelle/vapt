@@ -9,9 +9,10 @@ import subprocess
 from pathlib import Path
 
 import test_derivacao_apoio as ap
+from vapt.derivacao import galeria as mg
 from vapt.derivacao import nucleo as nd
 
-CONF = {'origem': 'fixture_de_teste', 'meio': 'medicao', 'em': '2026-11-06T10:00:00'}
+CONF = {'origem': 'fixture_de_teste', 'meio': 'medicao', 'em': '2026-11-06T10:00:00', 'galeria': mg.GALERIA_VERSAO}
 CAMINHOS = {'transform', 'solver', 'galeria'}
 
 

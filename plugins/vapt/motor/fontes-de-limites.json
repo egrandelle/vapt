@@ -1012,7 +1012,7 @@
    },
    "situacao": "a_calibrar",
    "efeito": "registra",
-   "nota": "Depois de cada edicao no palco, as bordas (esquerda, direita, topo, base) e os centros de dois elementos de conteudo que ficam a menos disto viram o mesmo valor (vapt.tela.edicao.normalizar); acima disto a diferenca e intencao do DA e fica. Origem: INFERENCIA sobre o exemplo do Duda (x=40 e x=43 ficam iguais; numa peca de 1920 a tolerancia e de 19,2 px, e 30 px de diferenca ficam), sem medicao."
+   "nota": "Depois de cada edicao no palco, as bordas (esquerda, direita, topo, base) e os centros de dois elementos de conteudo que ficam a menos disto viram o mesmo valor (vapt.tela.edicao.normalizar); acima disto a diferenca e intencao do DA e fica. Origem: INFERENCIA sobre o exemplo do Duda (x=40 e x=43 ficam iguais; numa peca de 1920 a tolerancia e de 19,2 px, e 30 px de diferenca ficam), sem medicao. Segundo uso (decisoes-v1.md, n 216, 2; 27/11): na galeria (vapt.derivacao.galeria._grupos_de_alinhamento), os blocos do KV que comecam, acabam ou tem o centro a menos disto um do outro atraves da trilha (sobre o lado maior do KV) formam um grupo e continuam alinhados em todas as versoes; a mesma tolerancia separou, nos dois KVs da calibracao, os blocos alinhados dos desalinhados. Terceiro uso (n 216, 3; 28/11): na versao com a chamada na base (vapt.derivacao.galeria._blocos_da_base), os blocos do KV com a base a menos disto da base mais baixa empatam, e fica o que tem a chamada (o logo poucos px abaixo dela, do outro lado, nao tira a versao). Quarto uso (n 217, 3; 28/11): na versao centralizada (vapt.derivacao.galeria._atraves), a marca com o centro a menos disto do centro de um atomo de texto da trilha (sobre o lado maior do KV) fica centrada, como o texto, mesmo fora de um grupo de mesmo centro; acima disto, ela vai ao comeco do texto que vem depois dela. Quinto uso (n 218, 1; 29/11): na mesma versao, a marca com o fim a menos disto do fim de um atomo de texto da trilha (ou no grupo que acaba junto com ele), e com o comeco a mais disto do comeco de todos eles, vai ao eixo central, com as outras caixas, e nao ao comeco do texto."
   },
   {
    "id": "tela.previa_latencia_alvo_ms",
@@ -1036,19 +1036,19 @@
    },
    "situacao": "a_calibrar",
    "efeito": "registra",
-   "nota": "Teto de variantes que a galeria mostra por formato (o Duda pediu de 3 a 4). Valor do prototipo da galeria de 05/11 (scratchpad/m7/galeria, revisado), sem medicao."
+   "nota": "Teto de variantes que a galeria mostra por formato (o Duda pediu de 3 a 4). Valor do prototipo da galeria de 05/11 (scratchpad/m7/galeria, revisado), sem medicao. Desde 27/11 (decisoes-v1.md, n 216, 3 e 4): o teto conta a versao a mais (quando ela entra, sai a ultima regular), e as candidatas da versao a mais e a regra da repetida dela saem das regulares ate este valor (vapt.derivacao.galeria.variantes, _com_a_versao_a_mais)."
   },
   {
    "id": "derivacao.galeria_duplicada_distancia_max",
    "valor": 0.03,
-   "unidade": "media, sobre o conteudo, do deslocamento do centro de cada elemento entre duas variantes, em fracao da diagonal do formato",
+   "unidade": "deslocamento do centro de cada elemento entre duas variantes, em fracao da diagonal do formato: a media sobre o conteudo (a variante regular; sem a figura de fundo quando uma das duas e a versao de fundo) ou o maior deslocamento de um bloco de conteudo (a versao a mais)",
    "fonte": {
     "arquivo": "decisoes-v1.md",
     "secao": "05/11, comentarios do Duda sobre a tela (sem regra fixa de rediagramacao; galeria de variantes) e a revisao da 164"
    },
    "situacao": "a_calibrar",
    "efeito": "registra",
-   "nota": "Variante a menos disto de uma anterior da galeria e quase igual a ela e sai. Valor do prototipo da galeria de 05/11 (scratchpad/m7/galeria, revisado), sem medicao."
+   "nota": "Variante a menos disto de uma anterior da galeria e quase igual a ela e sai. Valor do prototipo da galeria de 05/11 (scratchpad/m7/galeria, revisado), sem medicao. Segundo uso (decisoes-v1.md, n 216, 3; 27/11): o mesmo valor e o teto do maior deslocamento de um bloco de conteudo (vapt.derivacao.galeria._distancia_max), so para a versao a mais: ela sai quando nenhum bloco anda isto de uma regular. A media rejeitava a versao em que so a chamada e o destaque andam. Terceiro uso (decisoes-v1.md, n 217, 7; 28/11): na media de vapt.derivacao.galeria.distancia, a figura de fundo fica fora quando uma das duas versoes e de fundo (so a foto muda), e a versao de fundo a menos disto de uma versao com a figura numa banda sai para ela, tambem quando chega antes dela (galeria._repete e galeria._finais). Quem calibrar este valor muda os tres usos: entre a media com a foto, a media sem ela e o maior deslocamento, o mesmo numero pede coisas diferentes."
   },
   {
    "id": "derivacao.galeria_conteudo_fracao",
@@ -1228,7 +1228,7 @@
    },
    "situacao": "a_calibrar",
    "efeito": "registra",
-   "nota": "Margem minima do quadro das variantes; vale a da mestre quando ela e maior. Valor do fluxo B do prototipo aprender-referencias (04/11), herdado pela galeria de 05/11, sem medicao."
+   "nota": "Margem minima do quadro das variantes; vale a da mestre quando ela e maior. Valor do fluxo B do prototipo aprender-referencias (04/11), herdado pela galeria de 05/11, sem medicao. Outros usos (decisoes-v1.md, n 216, 1 e 3; 27/11): o piso do respiro do conteudo da peca em pe (margem_conteudo_rel, a mediana do respiro do KV, em vapt.derivacao.galeria.analisar) e o piso da distancia propria do bloco preso a base a ela (vapt.derivacao.galeria._base_y1)."
   },
   {
    "id": "derivacao.galeria_variantes_min",
@@ -1336,7 +1336,7 @@
    },
    "situacao": "a_calibrar",
    "efeito": "registra",
-   "nota": "Faixa de borda: o bloco que abre ou fecha a leitura a menos disto do topo ou da base do KV (e fino, derivacao.galeria_faixa_espessura_max, e largo, derivacao.galeria_faixa_largura_min) pode ficar preso a essa borda no formato. No cartaz de 19/11, o contato fica a 0,024 do topo. Valor com folga, a calibrar."
+   "nota": "Faixa de borda: o bloco que abre ou fecha a leitura a menos disto do topo ou da base do KV (e fino, derivacao.galeria_faixa_espessura_max, e largo, derivacao.galeria_faixa_largura_min) pode ficar preso a essa borda no formato. No cartaz de 19/11, o contato fica a 0,024 do topo. Valor com folga, a calibrar. Outros usos, na mesma unidade: o bloco que fecha a leitura a menos disto da base do KV fica preso a base da peca em pe, abaixo da arte do KV (vapt.derivacao.galeria._bloco_da_base; decisoes-v1.md, n 204), e a chamada a menos disto da base do KV esta colada a ela e da a versao a mais com a chamada na base (vapt.derivacao.galeria._blocos_da_base; n 216, 3)."
   },
   {
    "id": "derivacao.galeria_faixa_espessura_max",
@@ -1480,7 +1480,7 @@
    },
    "situacao": "a_calibrar",
    "efeito": "registra",
-   "nota": "Teto da margem do quadro das variantes, que vem da menor distancia de um item do KV a borda. Sem teto, o conteudo pequeno no meio do KV (um titulo so, centrado) virava margem de um terco do lado curto, o quadro do formato ficava do tamanho do conteudo e as versoes saiam iguais (menos que o minimo). Valor logo acima da maior margem dos KVs sinteticos da calibracao (0,11 do KV A do juiz), sem medicao."
+   "nota": "Teto da margem do quadro das variantes, que vem da menor distancia de um item do KV a borda. Sem teto, o conteudo pequeno no meio do KV (um titulo so, centrado) virava margem de um terco do lado curto, o quadro do formato ficava do tamanho do conteudo e as versoes saiam iguais (menos que o minimo). Valor logo acima da maior margem dos KVs sinteticos da calibracao (0,11 do KV A do juiz), sem medicao. Outro uso (decisoes-v1.md, n 216, 1; 27/11): o teto tambem do respiro do conteudo da peca em pe (margem_conteudo_rel, a mediana do respiro do KV, em vapt.derivacao.galeria.analisar). Desde 28/11 (n 217, 6): o teto tambem do respiro lateral do formato deitado (vapt.derivacao.galeria._contexto), ali em fracao da largura do KV, e nao do lado curto: a borda lateral mais perto da caixa do conteudo, vezes a largura do formato. Sem medicao propria: o mesmo valor so impede que o conteudo estreito no meio do KV aperte o fluxo do formato."
   },
   {
    "id": "derivacao.galeria_ordem_tolerancia",
@@ -1819,7 +1819,7 @@
    },
    "situacao": "a_calibrar",
    "efeito": "registra",
-   "nota": "Piso do passo F3 da escada do menor ajuste (vapt.derivacao.familia.ajustar_minimo): o bloco diminui em volta da ancora ate isto do tamanho copiado, e nunca abaixo do piso da 133 (derivacao.escala_conteudo_min_da_regra). Abaixo disto o arquivo pede ajuste com o valor. Origem: o caso do Duda de 18/11 (familia vertical 1080x1920 e 300x600): na ponta larga da faixa (1080x1600), a sonda do desenho 1 pedia 0,854 para a assinatura caber no branco, e a reducao que o Duda esperava no 300x600 era 46/53 = 0,87. Sem medicao em pecas humanas."
+   "nota": "Piso do passo F3 da escada do menor ajuste (vapt.derivacao.familia.ajustar_minimo): o bloco diminui em volta da ancora ate isto do tamanho copiado, e nunca abaixo do piso da 133 (derivacao.escala_conteudo_min_da_regra). Abaixo disto o arquivo pede ajuste com o valor. Origem: o caso do Duda de 18/11 (familia vertical 1080x1920 e 300x600): na ponta larga da faixa (1080x1600), a sonda do desenho 1 pedia 0,854 para a assinatura caber no branco, e a reducao que o Duda esperava no 300x600 era 46/53 = 0,87. Sem medicao em pecas humanas. Outros usos (decisoes-v1.md, n 216, 1 e 3; 27/11): na galeria, derivacao.escala_conteudo_min_da_regra dividido por este valor e o piso da guarda do A1 (vapt.derivacao.galeria.gerar: abaixo dele, a peca em pe e, desde 28/11 (n 217, 6), o formato deitado voltam a margem de antes) e o gatilho da escala da linha da base (vapt.derivacao.galeria._gerar): com o titulo abaixo dele com a linha na regra (e o titulo da regular abaixo da regra), a linha so desce da regra ate o ponto fixo de baixo quando isso tira o titulo do piso da 133 (n 217, 1; 28/11); senao, fica na regra. A descida e limitada pelo titulo e pelo piso da 133 dos blocos dela, e nao por este valor. Quem calibrar este valor muda tambem esses dois usos."
   },
   {
    "id": "derivacao.familia_crescimento_max",
