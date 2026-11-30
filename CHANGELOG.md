@@ -2,6 +2,65 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.19.5 (30/11/2026): o que você apagou vira oferta nas outras famílias
+
+Item 11 dos pedidos de 25/11, caminho C. Depois que você confirma uma família, o que você apagou nela aparece como oferta nas outras famílias. Nada muda sem o seu clique.
+
+O bloco:
+
+- Na galeria da família aberta, abaixo dos cartões, entra o bloco "Do que você já confirmou". Os cartões e a ordem deles ficam como antes.
+- Cada oferta tem uma miniatura do cartão que está no palco, já sem os elementos que sairiam. Ao lado, a frase "No 728x90, você apagou …", com o nome que o palco já mostra para cada elemento: o nome da camada, ou a função quando a camada não tem nome. Embaixo, "Saem de todos os arquivos desta família." e o botão "Apagar aqui também".
+- A oferta aparece no arquivo de edição da família. Nos outros arquivos dela, o bloco não aparece.
+
+O que viaja:
+
+- Só os apagados. O que você moveu, mudou de tamanho, alinhou ou reescreveu na outra família fica só nela.
+- Só texto e grafismo: título, texto de apoio, CTA e o ícone de CTA, destaque numérico, informação de evento, URL ou contato e grafismo. As outras funções nunca viajam, mesmo que você as tenha apagado na outra família: texto legal, logo principal, assinatura institucional, selo, logo de parceiro, imagem, sujeito, fundo, véu de legibilidade e o elemento com função indeterminada, entre outras.
+- Entra só o que o cartão do palco desta família ainda mostra. O grafismo que a galeria já tira sozinha não entra. Se nada sobra, não há oferta.
+
+Quem dá e quem recebe:
+
+- Dá a família que o Vapt conta como confirmada e onde você apagou alguma coisa. A confirmação que você acabou de dar já conta, sem abrir a tela de novo. Na família que recebeu a cópia de outra, os apagados que vieram com a cópia contam como seus.
+- Recebe a família com galeria, sem edição, sem quebra de linha, sem confirmação e sem a cópia de outra família. Só ter escolhido um cartão não conta como edição.
+- A família com o artboard que você desenhou, ou com um formato de spec ainda por confirmar, fica de fora, como quem dá e como quem recebe, como na cópia do layout.
+- Vale entre famílias de qualquer orientação.
+
+Mais de uma família confirmada:
+
+- Uma oferta por família de origem, sem mistura. Famílias que apagaram as mesmas coisas viram uma oferta só: "No 728x90 e no 970x90, você apagou …".
+- A ordem: primeiro a família da mesma orientação, depois a de proporção mais perto, depois a confirmada por último.
+
+O clique:
+
+- O clique vale como apagar à mão. Os elementos saem de todos os arquivos da família de uma vez, e a prévia é refeita.
+- O cartão do palco fica escolhido. Se você trocar de cartão depois, os elementos continuam fora.
+- O rodapé diz "Saíram …, como no 728x90. Desfazer traz de volta." Com um elemento só, "Saiu …".
+- O bloco some, porque a família passou a ter edição. O Desfazer devolve um elemento por clique, como sempre. Desfeitos todos, a oferta volta.
+- A família que clicou fica com uma foto. Se a família de origem mudar depois, ou perder a confirmação, nada muda na família que clicou.
+- Na família que não clicou, a oferta segue a origem de agora. Se a origem perde a confirmação, a oferta some.
+- Pelo teclado, depois do clique, o foco vai ao cartão escolhido da galeria.
+
+Quando a oferta não aparece:
+
+- Nenhuma família confirmada apagou um texto ou grafismo que o cartão desta família ainda mostra.
+- A família tem edição, quebra de linha, confirmação ou a cópia de outra família.
+- A família não tem galeria: o arquivo dela sai direto do KV, ou tem o artboard que você desenhou.
+- A família de origem tem o artboard que você desenhou.
+- A família de origem ou esta família tem um formato de spec ainda por confirmar.
+
+A troca de família:
+
+- Quando você abre outra família, o bloco some até a prévia dela chegar. Um clique numa oferta da família de antes, nesse meio-tempo, não grava nada.
+
+O que não muda:
+
+- A galeria, os cartões, os ids das versões e a versão da galeria ficam como na 0.19.4. Nenhum job pede confirmação de novo.
+- Os arquivos do job não mudam de formato. O clique grava apagados comuns, os mesmos que você faria à mão.
+
+O painel:
+
+- Quando a sua última escolha não salva antes do render ou da aprovação, o painel agora diz "Salve sua última escolha antes de pedir o trabalho.". Antes dizia "O trabalho não foi pedido porque a sua última escolha não foi salva.". A frase do selo da janela não muda.
+
 ## 0.19.4 (29/11/2026): versões melhores quando a proporção muda muito
 
 Quarta leva dos pedidos de 25/11 (item 11, caminho A). Nas trocas grandes de proporção, como um KV deitado numa peça em pé, as versões da galeria pareciam chutadas. A galeria agora segue mais o que o KV mostra e ganha uma versão a mais que depende do KV.

@@ -1411,6 +1411,12 @@ class Editor:
         return any(((self.derivados.get(f) or {}).get('devolucao') or {}).get('motivo') in nd.MOTIVOS_POR_CONFIRMAR
                    for f in self.familias.get(gid, ()))
 
+    def fora_da_copia(self, gid):
+        """_fora_da_copia com a trava do Editor (decisao 219): a familia que nao entra na oferta dos apagados de outra
+        familia, nem como origem nem como destino, pela mesma regra da copia (decisao 215)."""
+        with self._trava:
+            return self._fora_da_copia(gid)
+
     def origens_da_copia(self, gid, irmas):
         """As familias de onde a familia gid pode copiar o layout (decisao 215): [{'familia', 'arquivo' (o arquivo de
         edicao dela)}], em ordem pelo arquivo. irmas: os ids das familias da mesma orientacao. Ficam de fora a propria

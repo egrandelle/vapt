@@ -139,7 +139,8 @@
   const familiaCss = new Map();
   const previas = new Map();
   const previasSalvas = new Map();
-  const vista = { k: null, limpo: false, nomes: true, formato: null, modelo: null, variante: null, familia: null, grupo: null };
+  const vista = { k: null, limpo: false, nomes: true, formato: null, modelo: null, modeloDe: null, variante: null,
+    familia: null, grupo: null };
   const metaCsrf = document.querySelector('meta[name="dsd-csrf"]');
   const csrf = metaCsrf ? metaCsrf.content : '';
   const escrita = csrf !== '';
@@ -594,6 +595,7 @@
     estado.funcoes.palco_kv = e.funcoes.palco_kv;
     estado.lido = e.lido;
     estado.faltam = e.faltam;
+    estado.confirmadas = e.confirmadas;
     estado.briefing = e.briefing;
     estado.aviso_atualizacao = e.aviso_atualizacao;
     salvoNaTela = !!(e.briefing && e.briefing.salvo);
@@ -3600,6 +3602,225 @@
     const c = copiaDa(vista.familia);
     return c && !(ed.previa && ed.previa.copia_sem_efeito) ? c : null;
   }
+  /* ---------------------------------------------------------------- decisao 219 (caminho C)
+     Os apagados de uma familia confirmada viram oferta nas outras: um bloco abaixo dos cartoes, "Do que voce ja
+     confirmou", uma oferta por familia de origem, com a miniatura do cartao do palco sem os elementos, a frase com os
+     nomes do palco e o botao "Apagar aqui tambem". O clique grava apagados comuns, como se o DA tivesse apagado a mao;
+     a galeria, os ids das versoes e os arquivos do job nao mudam. Nada e automatico */
+  const FUNCOES_QUE_VIAJAM = ['titulo', 'texto_de_apoio', 'cta', 'icone_de_cta', 'destaque_numerico',
+    'informacao_de_evento', 'url_ou_contato', 'grafismo'];
+  const OFERTAS_TITULO = 'Do que você já confirmou';
+  const OFERTA_NOTA = 'Saem de todos os arquivos desta família.';
+  const OFERTA_BOTAO = 'Apagar aqui também';
+  // as familias que esta pagina confirmou pelo ato (o ato so rele o rascunho, e estado.confirmadas e da montagem)
+  const confirmadasNaPagina = new Set();
+  const ofertasNaTela = { chave: null };
+  function grupoDoEstado(gid) {
+    for (const o of ((estado && estado.orientacoes) || [])) {
+      for (const g of o.grupos) { if (g.id === gid) return { orientacao: o.id, grupo: g }; }
+    }
+    return null;
+  }
+  /* a familia fora da oferta, como origem e como destino (a regra da copia, Editor.fora_da_copia); sem o campo, fora */
+  function foraDoC(gid) {
+    const x = grupoDoEstado(gid);
+    return !x || x.grupo.fora_do_c !== false;
+  }
+  /* a proporcao do arquivo de edicao da familia, em pe como o publico ve (a composicao, nunca o giro da entrega) */
+  function proporcaoDa(gid) {
+    const x = grupoDoEstado(gid);
+    if (!x) return null;
+    const ref = arquivoDeEdicao(x.grupo);
+    const c = x.grupo.composicoes.find(function (y) { return y.formatos.some(function (f) { return f.id === ref; }); });
+    return c && c.largura && c.altura ? c.largura / c.altura : null;
+  }
+  /* a origem conta so confirmada no rascunho e pelo servidor (estado.confirmadas), ou confirmada nesta pagina pelo
+     ato; sincronizarConfirmacoes ja tira da pagina a confirmacao que o servidor tirou */
+  function origemConfirmada(gid) {
+    const f = rascunho.familias[gid];
+    if (!(f && f.confirmada)) return false;
+    return confirmadasNaPagina.has(gid) || ((estado && estado.confirmadas) || []).indexOf(gid) >= 0;
+  }
+  /* recebe a familia aberta no arquivo de edicao, com galeria, sem edicao, sem quebra, sem confirmacao e sem copia.
+     So escolher um cartao nao e edicao */
+  function recebeOferta(gid, vs) {
+    if (!escrita || !gid || gid !== vista.familia || !noArquivoDeEdicao() || !(vs && vs.length)) return false;
+    const f = rascunho.familias[gid] || {};
+    return !f.confirmada && !(f.edicoes || []).length && !(f.quebras || []).length && !copiaDa(gid) && !foraDoC(gid);
+  }
+  /* as ofertas para a familia gid sobre o palco do cartao (sem efeito colateral): [{origens: [{familia, arquivo}],
+     ids, nomes}], uma por conjunto de elementos, na ordem: a mesma orientacao, a proporcao mais perto, a confirmada
+     por ultimo. Entram so os apagar do DA que o palco ainda mostra (o palco da versao ja vem sem os tirados) e cujas
+     funcoes viajam */
+  function ofertasDeApagados(gid, palco) {
+    if (!palco) return [];
+    const noPalco = {};
+    (palco.elementos || []).forEach(function (e) { noPalco[e.id] = e; });
+    const xd = grupoDoEstado(gid);
+    const rd = proporcaoDa(gid);
+    const origens = [];
+    Object.keys(rascunho.familias).forEach(function (o) {
+      if (o === gid || !origemConfirmada(o) || foraDoC(o)) return;
+      const ids = [];
+      (rascunho.familias[o].edicoes || []).forEach(function (e) {
+        const x = e.acao === 'apagar' ? noPalco[e.elemento] : null;
+        if (x && ids.indexOf(x.id) < 0 && FUNCOES_QUE_VIAJAM.indexOf(x.funcao) >= 0) ids.push(x.id);
+      });
+      if (!ids.length) return;
+      const xo = grupoDoEstado(o);
+      const ro = proporcaoDa(o);
+      const em = Date.parse(((rascunho.familias[o].confirmacao) || {}).em || '') || 0;
+      origens.push({ familia: o, arquivo: arquivoDeEdicao(xo.grupo), ids: ids,
+        chave: [xd && xd.orientacao === xo.orientacao ? 0 : 1, rd && ro ? Math.abs(Math.log(rd / ro)) : Infinity, -em, o] });
+    });
+    origens.sort(function (a, b) {
+      for (let i = 0; i < a.chave.length; i++) {
+        if (a.chave[i] < b.chave[i]) return -1;
+        if (a.chave[i] > b.chave[i]) return 1;
+      }
+      return 0;
+    });
+    const porConjunto = {};
+    const saida = [];
+    origens.forEach(function (o) {
+      const k = o.ids.slice().sort().join(' ');
+      if (!porConjunto[k]) {
+        porConjunto[k] = { origens: [], ids: o.ids, nomes: o.ids.map(function (id) { return nomeCurto(noPalco[id]); }) };
+        saida.push(porConjunto[k]);
+      }
+      porConjunto[k].origens.push({ familia: o.familia, arquivo: o.arquivo });
+    });
+    return saida;
+  }
+  /* "a, b e c" */
+  function listaComE(xs) {
+    return xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' e ' + xs[xs.length - 1];
+  }
+  function ondeApagou(oferta) {
+    return listaComE(oferta.origens.map(function (o) { return 'no ' + nomeDoArquivo(o.arquivo); }));
+  }
+  function fraseDaOferta(oferta) {
+    const onde = ondeApagou(oferta);
+    return 'N' + onde.slice(1) + ', você apagou ' + listaComE(oferta.nomes) + '.';
+  }
+  function fraseDoAceite(oferta) {
+    return (oferta.ids.length === 1 ? 'Saiu ' : 'Saíram ') + listaComE(oferta.nomes) + ', como ' + ondeApagou(oferta) +
+      '. Desfazer traz de volta.';
+  }
+  function palcoSem(m, ids) {
+    return Object.assign({}, m, {
+      elementos: m.elementos.filter(function (e) { return ids.indexOf(e.id) < 0; }),
+      pecas: m.pecas.filter(function (p) { return ids.indexOf(p.elemento) < 0; })
+    });
+  }
+  /* o cartao que esta no palco: o escolhido, senao o primeiro sem falha, senao o primeiro (como mostrarFormato) */
+  function cartaoDoPalco(vs) {
+    return vs.find(function (x) { return x.id === vista.variante; }) ||
+      vs.find(function (x) { return !(x.falhas && x.falhas.length); }) || vs[0] || null;
+  }
+  function blocoDasOfertas() {
+    let no = document.getElementById('ofertas');
+    if (!no) {
+      no = el('section', null, 'ofertas');
+      no.id = 'ofertas';
+      no.setAttribute('aria-labelledby', 't-ofertas');
+      no.hidden = true;
+      document.getElementById('galeria').appendChild(no);
+    }
+    return no;
+  }
+  /* o bloco das ofertas da familia aberta, refeito so quando o que ele mostra muda. Ele vale so com a previa do arquivo
+     aberto (vista.modeloDe): na troca de familia, vista.formato muda na hora e vista.modelo so quando a previa nova
+     chega, e no meio o bloco some, para nao oferecer a galeria da familia de antes */
+  function montarOfertas() {
+    const no = blocoDasOfertas();
+    const vs = vista.modelo && vista.modeloDe === vista.formato && vista.formato === arquivoDeEdicao()
+      ? variantesDe(vista.modelo) : [];
+    const v = recebeOferta(vista.familia, vs) ? cartaoDoPalco(vs) : null;
+    const lista = v ? ofertasDeApagados(vista.familia, v.palco) : [];
+    const chave = JSON.stringify([vista.familia, v ? v.id : null, lista.map(function (o) {
+      return [o.origens, o.ids, o.nomes];
+    })]);
+    if (chave === ofertasNaTela.chave) return;
+    ofertasNaTela.chave = chave;
+    limpar(no);
+    no.hidden = !lista.length;
+    if (!lista.length) return;
+    no.appendChild(el('h3', OFERTAS_TITULO, 'ofertas-titulo')).id = 't-ofertas';
+    lista.forEach(function (oferta) {
+      // a familia e o cartao de onde a oferta saiu: o clique so vale neles (aceitarOferta)
+      oferta.familia = vista.familia;
+      oferta.formato = vista.formato;
+      oferta.cartao = v.id;
+      const item = el('div', null, 'oferta');
+      item.dataset.origens = oferta.origens.map(function (o) { return o.familia; }).join(' ');
+      item.dataset.elementos = oferta.ids.join(' ');
+      const quadro = el('div', null, 'var-quadro oferta-quadro');
+      const mini = el('div', null, 'mini-palco');
+      caixaMini(mini, v.palco.largura, v.palco.altura, MINI_VARIANTE.largura, MINI_VARIANTE.altura);
+      quadro.appendChild(mini);
+      item.appendChild(quadro);
+      const texto = el('div', null, 'oferta-texto');
+      texto.appendChild(el('p', fraseDaOferta(oferta), 'oferta-frase'));
+      texto.appendChild(el('p', OFERTA_NOTA, 'oferta-nota'));
+      const b = botao(OFERTA_BOTAO, 'botao botao-vista oferta-botao');
+      b.addEventListener('click', function () { aceitarOferta(oferta); });
+      texto.appendChild(b);
+      item.appendChild(texto);
+      no.appendChild(item);
+      desenharPalco(mini, palcoSem(v.palco, oferta.ids), { miniatura: true });
+    });
+  }
+  /* o clique: os apagar de uma vez, numa gravacao e numa previa so (como N apagar a mao, sem gravar N vezes). A versao
+     do palco fica gravada, tambem na familia que so olhou o cartao */
+  /* o bloco refeito tira do DOM o botao que tinha o foco: o teclado volta ao cartao escolhido da galeria (o tabindex
+     da lista), senao a linha da mensagem, para nao cair no inicio da pagina */
+  function devolverFocoDaOferta(tinha) {
+    if (!tinha || (document.activeElement && document.activeElement !== document.body &&
+      document.activeElement.isConnected)) return;
+    const cartao = document.querySelector('#variantes [role=tab][aria-selected=true]');
+    if (cartao && !document.getElementById('galeria').hidden) { cartao.focus({ preventScroll: true }); return; }
+    const msg = document.getElementById('ed-mensagem');
+    msg.tabIndex = -1;
+    msg.focus({ preventScroll: true });
+  }
+  function aceitarOferta(oferta) {
+    if (!editavel()) return null;
+    if (!noArquivoDeEdicao()) { mensagem(NAO_EDITA_AQUI, true); return null; }
+    const tinhaFoco = document.getElementById('ofertas').contains(document.activeElement);
+    // a oferta ainda vale na familia como ela esta agora (nada mudou desde o desenho do bloco): a mesma familia, o
+    // mesmo arquivo com a previa dele ja na tela e o mesmo cartao. Na troca de familia, o bloco da de antes pode
+    // continuar na tela ate a previa nova chegar; o clique nele nao grava nada
+    const atual = oferta.familia === vista.familia && oferta.formato === vista.formato &&
+      vista.modeloDe === vista.formato;
+    const vs = atual ? variantesDe(vista.modelo) : [];
+    const v = recebeOferta(vista.familia, vs) ? cartaoDoPalco(vs) : null;
+    const k = JSON.stringify(oferta.ids);
+    if (!v || v.id !== oferta.cartao ||
+      !ofertasDeApagados(vista.familia, v.palco).some(function (o) { return JSON.stringify(o.ids) === k; })) {
+      montarOfertas();
+      devolverFocoDaOferta(tinhaFoco);
+      return null;
+    }
+    const f = familiaAtual();
+    ed.selecionado = null;
+    ed.selecao = [];
+    fecharControle();
+    oferta.ids.forEach(function (id) {
+      f.edicoes.push({ elemento: id, acao: 'apagar' });
+      contarNoCronometro('edicoes');
+    });
+    if (temGaleria()) f.versao = versaoDaFamilia() || v.id;
+    f.confirmada = false;
+    delete f.confirmacao;
+    marcarBordaNoPalco();
+    mostrarBorda();
+    mensagem(fraseDoAceite(oferta));
+    mudouRascunho();
+    atualizarBotaoFamilia();
+    devolverFocoDaOferta(tinhaFoco);
+    return pedirPrevia();
+  }
   /* "Copiar layout de outra familia" (decisao 215), no molde do "Trocar arquivo de edicao": um botao por familia da
      mesma orientacao que o servidor oferece (copiar_de), pelo nome do arquivo de edicao dela, sem porcentagem. A janela
      do servidor diz o que acontece e quanto o conteudo muda */
@@ -3687,11 +3908,15 @@
     area.dataset.pronto = '';
     area.dataset.formato = fid;
     vista.formato = fid;
+    // decisao 219: ate a previa de fid chegar, vista.modelo ainda e o do arquivo de antes; o bloco das ofertas some
+    vista.modeloDe = null;
+    montarOfertas();
     vista.k = null;
     ed.kDaEdicao = null;
     return previa(fid).then(function (m) {
       if (vista.formato !== fid) return null;
       vista.modelo = m;
+      vista.modeloDe = fid;
       // revisao da 0.10.0: o nome do arquivo para o DA (a medida e o giro); o id fica so no data-atributo
       const nomePalco = document.getElementById('nome-palco');
       nomePalco.textContent = nomeDoArquivo(fid);
@@ -3786,6 +4011,8 @@
       desenharPalco(mini, v.palco, { miniatura: true });
     });
     travarGaleria();
+    // decisao 219: as ofertas dos apagados de outra familia, abaixo dos cartoes
+    montarOfertas();
   }
   /* decisao 215: a galeria travada enquanto a copia vale (os cartoes desligados, com a nota de por que); o Desfazer que
      tira a copia, ou a copia que ficou sem efeito, a destrava */
@@ -4882,6 +5109,8 @@
     });
   }
   function atualizarBotaoFamilia() {
+    // decisao 219: o bloco das ofertas segue a familia (edicao, Desfazer, confirmacao, cartao do palco)
+    montarOfertas();
     const b = document.getElementById('confirmar-familia');
     if (!editavel()) { b.disabled = true; return; }
     const conf = familiaConfirmada();
@@ -6481,7 +6710,9 @@
         if (resposta && resposta.mensagem) mensagem(resposta.mensagem);
       });
     };
-    depoisDoAto.familia = function () {
+    depoisDoAto.familia = function (dados) {
+      // decisao 219: a familia confirmada por este ato da oferta nas outras, sem o estado novo do servidor
+      if (dados && dados.familia) confirmadasNaPagina.add(dados.familia);
       return lerRascunho().then(function () {
         atualizarSelo(); atualizarBotaoFamilia(); atualizarSalvar(); mostrarBorda(); marcarBordaNoPalco();
         /* 0.9.6: a marca dos membros vira "Aprovado por você", sem cor de erro */
@@ -6555,7 +6786,7 @@
   const ERRO_PEDIDO = 'A tela não conseguiu pedir o trabalho. Tente de novo.';
   const ERRO_TAREFA = 'A tela perdeu o andamento do trabalho. Confira os formatos de novo.';
   // o rascunho que nao gravou antes do render ou da aprovacao: o pedido nao sai, e o rodape diz o motivo
-  const PAINEL_SEM_GRAVAR = 'O trabalho não foi pedido porque a sua última escolha não foi salva.';
+  const PAINEL_SEM_GRAVAR = 'Salve sua última escolha antes de pedir o trabalho.';
   const TEXTO_SENTIDO_UM = 'Este formato vai girado para o veículo. Escolha para que lado ele gira. O lado fica gravado junto com a aprovação.';
   const TEXTO_SENTIDO_VARIOS = 'Estes formatos vão girados para o veículo. Escolha para que lado cada um gira. O lado fica gravado junto com a aprovação.';
   const TOPO_DA_PECA = 'A barra mostra onde fica o topo da peça.';

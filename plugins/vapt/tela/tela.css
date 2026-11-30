@@ -1465,6 +1465,33 @@ main { flex: 1; min-height: 0; display: flex; }
 .variante[aria-disabled="true"]:hover { box-shadow: 0 0 0 1px var(--stroke); }
 .variante[aria-disabled="true"]:active { transform: none; }
 .var-quadro { display: grid; place-items: center; height: 84px; border-radius: 7px; background: var(--stage); overflow: hidden; }
+/* decisao 219: as ofertas dos apagados de outra familia, abaixo dos cartoes, no molde do cartao da versao */
+.ofertas {
+  flex: none;
+  max-height: 45%;
+  overflow: auto;
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--sep);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ofertas[hidden] { display: none; }
+.ofertas-titulo { font-size: var(--t-13); font-weight: 600; color: var(--text); padding: 0 4px; }
+.oferta {
+  display: grid;
+  grid-template-columns: 100px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 8px;
+  border-radius: var(--raio);
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--stroke);
+}
+.oferta-texto { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.oferta-frase { font-size: 12px; line-height: 1.4; color: var(--text); overflow-wrap: anywhere; }
+.oferta-nota { font-size: 12px; line-height: 1.4; color: var(--text3); }
+.oferta-botao { align-self: flex-start; margin-top: 2px; }
 .var-texto { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding-top: 1px; }
 .var-numero { color: var(--text); font-size: var(--t-13); font-weight: 600; font-variant-numeric: tabular-nums; }
 .var-descricao {

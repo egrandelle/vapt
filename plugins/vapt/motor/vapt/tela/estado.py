@@ -2749,7 +2749,11 @@ def montar(pasta, teto=None):
     orientacao_de = {g['id']: o['id'] for o in estado['orientacoes'] for g in o['grupos']}
     irmas = {g['id']: [x['id'] for x in o['grupos']] for o in estado['orientacoes'] for g in o['grupos']}
     copiar_de = {gid: editor.origens_da_copia(gid, irmas.get(gid) or []) if editor else [] for gid in familias}
-    estado['orientacoes'] = [dict(o, grupos=[dict(g, copiar_de=copiar_de.get(g['id']) or []) for g in o['grupos']])
+    # decisao 219: a familia fora da oferta dos apagados de outra familia (como origem e como destino), pela regra da
+    # copia (Editor.fora_da_copia); True na espera. Tambem so da estrutura e dos quadros: o recarregar nao a refaz
+    fora_do_c = {gid: editor.fora_da_copia(gid) if editor else True for gid in familias}
+    estado['orientacoes'] = [dict(o, grupos=[dict(g, copiar_de=copiar_de.get(g['id']) or [],
+                                                  fora_do_c=fora_do_c.get(g['id'], True)) for g in o['grupos']])
                              for o in estado['orientacoes']]
     pecas = {gid: impressao_das_pecas(fids, r['formatos'], versoes[gid], arquivo=arquivos.get(gid))
              for gid, fids in familias.items()}
@@ -2759,9 +2763,10 @@ def montar(pasta, teto=None):
                         'sem_texto': impressao_das_pecas(fids, r['formatos'], versoes[gid],
                                                          regra=REGRA_SEM_TEXTO_EDITADO)}
                   for gid, fids in familias.items()}
-    estado['faltam'] = faltam(lido_, r['formatos'], n_variantes, familias,
-                              familias_confirmadas(pasta, familias, por_confirmar(r['formatos']), pecas, sem_edicao),
-                              arquivos)
+    confirmadas = familias_confirmadas(pasta, familias, por_confirmar(r['formatos']), pecas, sem_edicao)
+    estado['faltam'] = faltam(lido_, r['formatos'], n_variantes, familias, confirmadas, arquivos)
+    # decisao 219: as familias que o servidor conta como confirmadas; so delas a pagina oferece os apagados
+    estado['confirmadas'] = sorted(confirmadas)
 
     def com_a_reconfirmacao(orientacoes):
         # decisao 199 (5): a familia confirmada antes da 0.10.0 cai uma vez, e a tela diz por que (reconfirmar), ate
@@ -2795,10 +2800,10 @@ def montar(pasta, teto=None):
         lidas_agora = {}
         painel, aprovacoes = _painel_e_aprovacoes(pasta, lidas_agora)
         com_os_layouts_salvos(lidas_agora)
+        confirmadas_agora = familias_confirmadas(pasta, familias, por_confirmar(r['formatos']), pecas, sem_edicao)
         return dict(estado, lido=novo_lido, orientacoes=com_os_avisos_de_agora(),
-                    faltam=faltam(novo_lido, r['formatos'], n_variantes, familias,
-                                  familias_confirmadas(pasta, familias, por_confirmar(r['formatos']), pecas, sem_edicao),
-                                  arquivos),
+                    faltam=faltam(novo_lido, r['formatos'], n_variantes, familias, confirmadas_agora, arquivos),
+                    confirmadas=sorted(confirmadas_agora),
                     briefing=dict(salvar.situacao_na_tela(pasta, familias, sugestoes=ler_sugestoes,
                                                           separado_de=separado_de),
                                   avisos=_avisos_do_job(pasta)),

@@ -29,7 +29,7 @@ pytestmark = pytest.mark.skipif(sys.platform != 'win32', reason='o isolador dos 
 MOTIVO_ATO = 'Pedido de teste: a rota do ato respondeu sem rodar nada.'
 MOTIVO_RASCUNHO = 'O PSD foi lido de novo com esta janela aberta.'
 CLIQUE_SEM_GRAVAR = 'O clique não foi registrado porque a sua última escolha não foi salva.'  # tela.js, pedirAto
-PAINEL_SEM_GRAVAR = 'O trabalho não foi pedido porque a sua última escolha não foi salva.'  # tela.js, PAINEL_SEM_GRAVAR
+PAINEL_SEM_GRAVAR = 'Salve sua última escolha antes de pedir o trabalho.'  # tela.js, PAINEL_SEM_GRAVAR
 ERRO_PEDIDO = 'A tela não conseguiu pedir o trabalho. Tente de novo.'  # tela.js, ERRO_PEDIDO
 MODO = '#lido-modo button[data-ato=modo_dados][data-modo=b]'
 ESPERA_MS = 1500  # numero-neutro: ms de folga, mais que a espera do rascunho (tela.rascunho_espera_ms)
