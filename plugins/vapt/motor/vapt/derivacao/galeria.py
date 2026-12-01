@@ -596,40 +596,71 @@ def _comprimentos(dims, kc, prec, g):
                 ini = offs[-1] + dims[j - 1][kc] + g
                 if prec is not None:
                     for q, m in enumerate(range(i, j)):
-                        ini = max(ini, offs[q] + dims[m][kc] + prec[m][j])
+                        x = offs[q] + dims[m][kc] + prec[m][j]
+                        if x > ini:  # max(ini, x), sem a chamada
+                            ini = x
             offs.append(ini)
-            fim = max(fim, ini + dims[j][kc])
+            x = ini + dims[j][kc]
+            if x > fim:  # max(fim, x)
+                fim = x
             compr[(i, j + 1)] = fim
     return compr
 
 
-def avaliar_particao(an, quadro, s_cap, tipo, part, prec=None, compr=None):
+def avaliar_particao(an, quadro, s_cap, tipo, part, prec=None, compr=None, memo=None):
     """(pontuacao, escala, escala que cabe, espessura de cada trilha). A pontuacao e a escala com uma penalidade pela
     distancia a estrutura da mestre (desempata para o que a mestre ja faz). prec: os vaos minimos da 135 (_precisa).
-    compr: os comprimentos dos trechos contiguos ja medidos (_comprimentos) no eixo da trilha, quando houver."""
-    dims, g = _dims(an), an['vao']
+    compr: os comprimentos dos trechos contiguos ja medidos (_comprimentos) no eixo da trilha, quando houver. memo: um
+    dict so deste an e deste prec (_efetivos), que guarda o que nao depende da area (as espessuras, a espessura total
+    das trilhas, o maior comprimento e a distancia a mestre): as mesmas contas, feitas uma vez por particao."""
     FW, FH = quadro[2] - quadro[0], quadro[3] - quadro[1]
-    ke, kc = (0, 1) if tipo == 'colunas' else (1, 0)
-    esp = [max(dims[i][ke] for i in t) for t in part]
-    comp = [compr[(t[0], t[-1] + 1)] if compr is not None else _offsets(dims, kc, prec, g, t)[1] for t in part]
+    chave = ('avaliar', tipo, tuple(tuple(t) for t in part), compr is None) if memo is not None else None
+    medidas = memo.get(chave) if memo is not None else None
+    if medidas is None:
+        dims, g = _dims(an), an['vao']
+        ke, kc = (0, 1) if tipo == 'colunas' else (1, 0)
+        esp = [max(dims[i][ke] for i in t) for t in part]
+        comp = [compr[(t[0], t[-1] + 1)] if compr is not None else _offsets(dims, kc, prec, g, t)[1] for t in part]
+        medidas = (esp, _trilhas(prec, part, esp, g)[1], max(comp), _dist_estrutura(an, tipo, part))
+        if memo is not None:
+            memo[chave] = medidas
+    esp, tot_t, maior_c, dist = medidas
     tot_e, tot_c = (FW, FH) if tipo == 'colunas' else (FH, FW)
-    s_fit = min(tot_e / _trilhas(prec, part, esp, g)[1], tot_c / max(comp))
+    s_fit = min(tot_e / tot_t, tot_c / maior_c)
     s = min(s_fit, s_cap)
-    dist = _dist_estrutura(an, tipo, part)
     return s * (1 - limites.valor('derivacao.galeria_penalidade_estrutura') * dist), s, s_fit, esp
 
 
-def melhor_particao(an, quadro, s_cap, tipos=('colunas', 'linhas'), excluir=(), prec=None):
+def melhor_particao(an, quadro, s_cap, tipos=('colunas', 'linhas'), excluir=(), prec=None, memo=None,
+                    guardado=None):
     """(pontuacao, escala, escala que cabe, tipo, particao, espessuras) de maior pontuacao, ou None. Percorre as
     particoes na ordem de particoes() e corta o ramo cuja cota de cima da pontuacao nao passa da melhor ate ali: devolve
     a mesma particao da busca em todas, com o mesmo desempate, sem o custo dobrar a cada atomo. A cota usa o vao
-    simples, que nunca passa do vao com a 135 (prec)."""
+    simples, que nunca passa do vao com a 135 (prec). memo: um dict onde guardar entre chamadas o que so depende das
+    medidas dos atomos, do vao e de prec (os comprimentos dos trechos e os vaos da 135 entre trechos), so lido depois.
+    guardado: um dict so deste an e deste prec (_efetivos), com o que nao depende da area em cada folha e o resultado
+    de cada busca (lados, teto, tipos, excluidas), so lidos depois."""
+    FW, FH = quadro[2] - quadro[0], quadro[3] - quadro[1]
+    chave_b = ('melhor', FW, FH, s_cap, tuple(tipos), frozenset(excluir))
+    if guardado is not None and chave_b in guardado:
+        # a mesma busca, nos mesmos atomos e nos mesmos lados
+        return guardado[chave_b]
     dims, g = _dims(an), an['vao']
     n = len(dims)
-    FW, FH = quadro[2] - quadro[0], quadro[3] - quadro[1]
     pen = limites.valor('derivacao.galeria_penalidade_estrutura')
     tipo_m, k_m = an['estrutura']
     melhor = None
+    if memo is None:
+        memo = {}
+    chave_prec = tuple(map(tuple, prec)) if prec is not None else None
+    # vao minimo da 135 entre dois trechos (a0, a1, b0, b1): o mesmo max de _trilhas, medido uma vez
+    tp = memo.setdefault(('tp', chave_prec), {})
+
+    def vao_135(a0, a1, b0, b1):
+        v = tp.get((a0, a1, b0, b1))
+        if v is None:
+            v = tp[(a0, a1, b0, b1)] = max([prec[x][y] for x in range(a0, a1) for y in range(b0, b1)] or [0.0])
+        return v
 
     def nao_passa(cota):
         return melhor is not None and cota * (1 + FOLGA_COTA) + FOLGA_COTA <= melhor[0] + DESEMPATE
@@ -638,7 +669,13 @@ def melhor_particao(an, quadro, s_cap, tipos=('colunas', 'linhas'), excluir=(), 
         ke, kc = (0, 1) if tipo == 'colunas' else (1, 0)
         tot_e, tot_c = (FW, FH) if tipo == 'colunas' else (FH, FW)
         esp_a, comp_a = [d[ke] for d in dims], [d[kc] for d in dims]
-        compr = _comprimentos(dims, kc, prec, g)
+        chave_c = ('compr', tuple(map(tuple, dims)), kc, chave_prec, g)
+        if chave_c not in memo:
+            # o resto a partir de cada atomo, com as mesmas contas (e os mesmos floats) que a cota fazia a cada no
+            memo[chave_c] = (_comprimentos(dims, kc, prec, g),
+                             [max(esp_a[i:]) for i in range(n)], [min(esp_a[i:]) for i in range(n)],
+                             [max(comp_a[i:]) for i in range(n)], [sum(comp_a[i:]) for i in range(n)])
+        compr, max_e, min_e, max_c, soma_c = memo[chave_c]
         for k in range(1, n + 1):
             fator = 1 - pen * (abs(k - k_m) + (0 if tipo == tipo_m else 1))
 
@@ -647,31 +684,77 @@ def melhor_particao(an, quadro, s_cap, tipos=('colunas', 'linhas'), excluir=(), 
                 espessuras e maior comprimento delas): o resto leva ao menos o atomo mais espesso numa trilha e o mais
                 fino em cada outra, e o maior comprimento nunca fica abaixo da media do que falta."""
                 r = k - j  # de 1 a k: a ultima trilha e sempre o resto
-                resto_e, resto_c = esp_a[i:], comp_a[i:]
-                e = soma_e + max(resto_e) + (r - 1) * min(resto_e)
-                c = max(maior_c, max(resto_c), (sum(resto_c) + g * (n - i - r)) / r)
+                e = soma_e + max_e[i] + (r - 1) * min_e[i]
+                c = max(maior_c, max_c[i], (soma_c[i] + g * (n - i - r)) / r)
                 den_e = e + g * (k - 1)
                 s_ub = min(tot_e / den_e if den_e > 0 else math.inf, tot_c / c if c > 0 else math.inf, s_cap)
                 return s_ub * fator if fator > 0 else 0.0
 
-            def descer(i, j, cortes, soma_e, maior_c):
+            def descer(i, j, cortes, esps, soma_e, maior_c):
+                """O ramo ja passou da cota (quem chama confere antes de descer, com a mesma melhor de entao)."""
                 nonlocal melhor
-                if nao_passa(cota(i, j, soma_e, maior_c)):
-                    return
                 if j == k - 1:
                     b = [0] + cortes + [n]
                     part = [list(range(b[x], b[x + 1])) for x in range(k)]
-                    if (tipo, tuple(len(t) for t in part)) in excluir:
+                    if excluir and (tipo, tuple(len(t) for t in part)) in excluir:
                         return
-                    score, s, s_fit, esp = avaliar_particao(an, quadro, s_cap, tipo, part, prec, compr)
+                    # a mesma folha volta em cada quadro que o fluxo tenta: so a escala muda com ele
+                    chave_f = ('folha', tipo, tuple(cortes))
+                    med = guardado.get(chave_f) if guardado is not None else None
+                    if med is None:
+                        # avaliar_particao com o que a descida ja mediu: as mesmas operacoes na mesma ordem
+                        esp = esps + [max(esp_a[i:])]  # deste an (max_e pode vir do memo, com 5 no lugar de 5.0)
+                        offs, fim_t = [], 0.0  # _trilhas: _offsets atraves das trilhas
+                        for p in range(k):
+                            ini = 0.0
+                            if p:
+                                ini = offs[-1] + esp[p - 1] + g
+                                if prec is not None:
+                                    for q in range(p):
+                                        v = tp.get((b[q], b[q + 1], b[p], b[p + 1]))
+                                        if v is None:
+                                            v = vao_135(b[q], b[q + 1], b[p], b[p + 1])
+                                        v = offs[q] + esp[q] + v
+                                        if v > ini:  # max(ini, v)
+                                            ini = v
+                            offs.append(ini)
+                            v = ini + esp[p]
+                            if v > fim_t:  # max(fim_t, v)
+                                fim_t = v
+                        med = (esp, fim_t, max([compr[(b[x], b[x + 1])] for x in range(k)]),
+                               _dist_estrutura(an, tipo, part))
+                        if guardado is not None:
+                            guardado[chave_f] = med
+                    esp, fim_t, maior_f, dist = med
+                    s_fit = min(tot_e / fim_t, tot_c / maior_f)
+                    s = min(s_fit, s_cap)
+                    score = s * (1 - pen * dist)
                     if melhor is None or score > melhor[0] + DESEMPATE:
                         melhor = (score, s, s_fit, tipo, part, esp)
                     return
+                e_t = None
+                r = k - j - 1  # as trilhas que faltam depois do filho (a cota dele)
                 for fim in range(i + 1, n - (k - 1 - j) + 1):
-                    e_t = max(esp_a[i:fim])
-                    descer(fim, j + 1, cortes + [fim], soma_e + e_t, max(maior_c, compr[(i, fim)]))
+                    x = esp_a[fim - 1]
+                    e_t = x if e_t is None or x > e_t else e_t  # max(esp_a[i:fim])
+                    soma, x = soma_e + e_t, compr[(i, fim)]
+                    maior = x if x > maior_c else maior_c
+                    # a cota do filho aqui, sem a chamada para o ramo cortado (sem melhor ainda, nada se corta):
+                    # as mesmas contas de cota(fim, j + 1, soma, maior) e nao_passa, na mesma ordem
+                    if melhor is not None:
+                        e = soma + max_e[fim] + (r - 1) * min_e[fim]
+                        c = max(maior, max_c[fim], (soma_c[fim] + g * (n - fim - r)) / r)
+                        den_e = e + g * (k - 1)
+                        s_ub = min(tot_e / den_e if den_e > 0 else math.inf, tot_c / c if c > 0 else math.inf, s_cap)
+                        c = s_ub * fator if fator > 0 else 0.0
+                        if c * (1 + FOLGA_COTA) + FOLGA_COTA <= melhor[0] + DESEMPATE:
+                            continue
+                    descer(fim, j + 1, cortes + [fim], esps + [e_t], soma, maior)
 
-            descer(0, 0, [], 0.0, 0.0)
+            if melhor is None or not nao_passa(cota(0, 0, 0.0, 0.0)):
+                descer(0, 0, [], [], 0.0, 0.0)
+    if guardado is not None:
+        guardado[chave_b] = melhor
     return melhor
 
 
@@ -1197,30 +1280,46 @@ def _particao(cf, an_base, idx, q, cap, modo, serie_girada, forcada):
     return cache[chave]
 
 
+def _efetivos(cf, an_base, idx, g, serie_girada):
+    """(an efetivo, prec, guardado) dos atomos idx com o peso g: guardado no contexto do formato, porque as candidatas,
+    as voltas da 135 e as margens pedem os mesmos atomos em areas de lados diferentes. guardado e o dict de
+    melhor_particao e avaliar_particao (o que nao depende da area). O an efetivo e so lido depois (colocar, descrever),
+    e por isso pode ser o mesmo objeto em varias candidatas."""
+    if an_base is not cf['an']:
+        an2 = _an_efetivo(an_base, atomos_efetivos(an_base, idx, g, serie_girada))
+        return an2, _precisa(cf, an2['atomos']), None
+    cache = cf.setdefault('_efetivos', {})
+    chave = (tuple(idx), g, serie_girada)
+    if chave not in cache:
+        an2 = _an_efetivo(an_base, atomos_efetivos(an_base, idx, g, serie_girada))
+        cache[chave] = (an2, _precisa(cf, an2['atomos']), {})
+    return cache[chave]
+
+
 def _particao_calc(cf, an_base, idx, q, cap, modo, serie_girada, forcada):
     r = cf['regra_ref']
+    memo = cf.setdefault('_trechos', {})  # comprimentos e vaos da 135 dos trechos, para todas as particoes do formato
     g, escolha, an2, prec = 1.0, None, None, None
     for _volta in range(VOLTAS_HIERARQUIA):
-        an2 = _an_efetivo(an_base, atomos_efetivos(an_base, idx, g, serie_girada))
-        prec = _precisa(cf, an2['atomos'])
+        an2, prec, guardado = _efetivos(cf, an_base, idx, g, serie_girada)
         if forcada is not None:
             tipo, tamanhos = forcada
             if sum(tamanhos) != len(an2['atomos']):
                 return an2, None, prec
             cortes = list(itertools.accumulate(tamanhos))
             part = [list(range(a, b)) for a, b in zip([0] + cortes[:-1], cortes)]
-            score, s, s_fit, esp = avaliar_particao(an2, q, cap, tipo, part, prec)
+            score, s, s_fit, esp = avaliar_particao(an2, q, cap, tipo, part, prec, memo=guardado)
             escolha = (score, s, s_fit, tipo, part, esp)
         else:
-            melhor = melhor_particao(an2, q, cap, prec=prec)
+            melhor = melhor_particao(an2, q, cap, prec=prec, memo=memo, guardado=guardado)
             if melhor is None:
                 return an2, None, prec
             escolha = melhor
             if modo != 'melhor':
                 outro = 'linhas' if melhor[3] == 'colunas' else 'colunas'
-                escolha = melhor_particao(an2, q, cap, tipos=(outro,), prec=prec)
+                escolha = melhor_particao(an2, q, cap, tipos=(outro,), prec=prec, memo=memo, guardado=guardado)
                 if escolha is not None and _mesma_geometria(melhor, escolha):
-                    escolha = melhor_particao(an2, q, cap, tipos=(outro,), prec=prec,
+                    escolha = melhor_particao(an2, q, cap, tipos=(outro,), prec=prec, memo=memo, guardado=guardado,
                                               excluir={(outro, tuple(len(t) for t in escolha[4]))})
                     if escolha is not None and _mesma_geometria(melhor, escolha):
                         escolha = None

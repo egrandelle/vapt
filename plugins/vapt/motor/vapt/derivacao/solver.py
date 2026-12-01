@@ -87,11 +87,11 @@ class Lin:
 
     def _mais(self, outro, sinal):
         if not isinstance(outro, Lin):
-            return Lin(self.termos, self.const + sinal * float(outro))
+            return _nova(dict(self.termos), self.const + sinal * float(outro))
         t = dict(self.termos)
         for k, v in outro.termos.items():
             t[k] = t.get(k, 0.0) + sinal * v
-        return Lin(t, self.const + sinal * outro.const)
+        return _nova(t, self.const + sinal * outro.const)
 
     def __add__(self, outro):
         return self._mais(outro, 1.0)
@@ -100,10 +100,20 @@ class Lin:
         return self._mais(outro, -1.0)
 
     def __mul__(self, k):
-        return Lin({i: v * float(k) for i, v in self.termos.items()}, self.const * float(k))
+        k = float(k)
+        return _nova({i: v * k for i, v in self.termos.items()}, self.const * k)
 
     def valor(self, v):
-        return sum(c * v[i] for i, c in self.termos.items()) + self.const
+        # lista em vez de gerador: a mesma soma, na mesma ordem, sem o custo do gerador
+        return sum([c * v[i] for i, c in self.termos.items()]) + self.const
+
+
+def _nova(termos, const):
+    """Lin com o dict ja novo e a constante ja float: o mesmo que Lin(termos, const), sem copiar o dict de novo (as
+    operacoes de Lin montam milhares delas por versao da galeria)."""
+    forma = Lin.__new__(Lin)
+    forma.termos, forma.const = termos, const
+    return forma
 
 
 def _disjuntas(a, b, tol):
@@ -143,18 +153,19 @@ def alinhamentos(elementos, tol):
 def _vertice(lineares, valores, n):
     """Refaz o vertice do otimo pelas restricoes ativas, sem o solver; None quando nao fecha."""
     import numpy as np
-    linhas, lados = [], []
+    ativas = []
     for forma, op, obrigatoria in lineares:
         r = forma.valor(valores)
         if (op == 'eq' or abs(r) <= ATIVA) and (obrigatoria or abs(r) <= ATIVA):
-            linha = np.zeros(n)
-            for i, c in forma.termos.items():
-                linha[i] = c
-            linhas.append(linha)
-            lados.append(-forma.const)
-    if not linhas:
+            ativas.append(forma)
+    if not ativas:
         return None
-    A, b = np.array(linhas), np.array(lados)
+    # a matriz preenchida no lugar (os mesmos valores de uma linha densa por restricao, sem um vetor por linha)
+    A = np.zeros((len(ativas), n))
+    for k, forma in enumerate(ativas):
+        for i, c in forma.termos.items():
+            A[k, i] = c
+    b = np.array([-forma.const for forma in ativas])
     if np.linalg.matrix_rank(A) < n:
         return None
     v = np.linalg.lstsq(A, b, rcond=None)[0]
@@ -186,22 +197,42 @@ def _matrizes(obrigatorias, n, extra=0):
     return A_ub, b_ub, A_eq, b_eq
 
 
+class _Linhas:
+    """Linhas ({coluna: coeficiente}, ou a sequencia densa) ja na forma CSR (dados, colunas, inicio de cada linha), sem
+    os zeros e com as colunas em ordem. O programa de cada forca e o anterior com uma linha a mais (o otimo preso):
+    guardadas assim, as linhas de antes nao sao refeitas a cada forca, e a matriz sai a mesma."""
+
+    def __init__(self, linhas=()):
+        self.dados, self.cols, self.ptr = [], [], [0]
+        self.mais(linhas)
+
+    def mais(self, linhas):
+        for linha in linhas:
+            termos = linha if isinstance(linha, dict) else {i: float(c) for i, c in enumerate(linha) if c}
+            # a linha inteira de uma vez (as mesmas colunas e valores, na mesma ordem): o append por termo custava
+            # mais que o resto
+            ks = sorted(termos)
+            self.cols += ks
+            self.dados += map(termos.__getitem__, ks)
+            self.ptr.append(len(self.cols))
+
+    def matriz(self, ncol):
+        import numpy as np
+        from scipy.sparse import csr_array
+        if len(self.ptr) == 1:
+            return None
+        return csr_array((np.asarray(self.dados, float), np.asarray(self.cols, np.int64),
+                          np.asarray(self.ptr, np.int64)), shape=(len(self.ptr) - 1, ncol))
+
+
 def _esparsa(linhas, ncol):
-    """A matriz CSR das linhas ({coluna: coeficiente}, ou a sequencia densa), sem os zeros, ou None sem linha: a mesma
-    que o scipy montaria da matriz densa."""
-    import numpy as np
-    from scipy.sparse import csr_array
+    """A matriz CSR das linhas ({coluna: coeficiente}, ou a sequencia densa, ou _Linhas), sem os zeros, ou None sem
+    linha: a mesma que o scipy montaria da matriz densa."""
+    if isinstance(linhas, _Linhas):
+        return linhas.matriz(ncol)
     if not linhas:
         return None
-    dados, cols, ptr = [], [], [0]
-    for linha in linhas:
-        termos = linha if isinstance(linha, dict) else {i: float(c) for i, c in enumerate(linha) if c}
-        for i in sorted(termos):
-            cols.append(i)
-            dados.append(termos[i])
-        ptr.append(len(cols))
-    return csr_array((np.asarray(dados, float), np.asarray(cols, np.int64), np.asarray(ptr, np.int64)),
-                     shape=(len(linhas), ncol))
+    return _Linhas(linhas).matriz(ncol)
 
 
 # O HiGHS (scipy 1.18.1, HiGHS 1.12.0, Windows) guarda um executor por fio do sistema que o chama, com 5 fios de
@@ -261,6 +292,8 @@ def _resolver_lp(obrigatorias, suaves, n):
     """O otimo da soma ponderada dos erros das nao obrigatorias, com as obrigatorias duras (a hierarquia de forcas do
     Cassowary), pelo HiGHS. Sem solucao, a obrigatoria que nao fecha com as anteriores (na ordem em que entraram) e
     achada por bissecao e volta em NaoFecha."""
+    # o teste das obrigatorias sozinhas fica antes do primeiro programa: no limite da tolerancia o HiGHS acha solucao
+    # no programa com as suaves e nao nas obrigatorias sozinhas, e a resposta que vale e a deste teste
     if not _cabe(obrigatorias, n):
         baixo, alto = 0, len(obrigatorias)
         while alto - baixo > 1:
@@ -286,6 +319,8 @@ def _resolver_lp(obrigatorias, suaves, n):
         A_eq.append(linha)
         b_eq.append(-forma.const)
     limites_vars = [(None, None)] * n + [(0, None)] * (2 * m)  # numero-neutro: idem
+    # as linhas ficam montadas entre as forcas: so o otimo preso entra a cada uma
+    A_ub, A_eq = _Linhas(A_ub), _Linhas(A_eq)
     r = None
     # ordem estrita: o otimo de cada forca fica preso antes da seguinte (forte, depois media, depois fraca)
     for forca in FORCAS:
@@ -302,7 +337,7 @@ def _resolver_lp(obrigatorias, suaves, n):
             # solucao da anterior (que cumpre todas as obrigatorias)
             break
         r = novo
-        A_ub.append({i: float(x) for i, x in enumerate(c) if x})
+        A_ub.mais([{i: float(x) for i, x in enumerate(c) if x}])
         b_ub.append(float(r.fun) + FOLGA_DO_OTIMO * (1.0 + abs(float(r.fun))))
     if r is None:
         r = _linprog([0.0] * (n + 2 * m), A_ub, b_ub, A_eq, b_eq, limites_vars)  # numero-neutro: idem
@@ -333,14 +368,25 @@ def resolver(elementos, mestre, formato, areas, regras, pisos=None, fundo=()):
     restricoes, lineares = [], []
     obrigatorias, suaves = [], []
 
+    formas_caixa = {}
+
     def caixa(i):
-        x, y, s = Lin({3 * i: 1.0}), Lin({3 * i + 1: 1.0}), Lin({3 * i + 2: 1.0})  # numero-neutro: posicoes das variaveis
-        c = elementos[i]['caixa']
-        w0, h0 = (c[2] - c[0]) / U, (c[3] - c[1]) / U
-        return x, y, x + s * w0, y + s * h0
+        # uma vez por elemento: as formas so dependem dele e de U, e nada altera uma Lin depois de criada (as operacoes
+        # devolvem outra); os pares de elementos pediam a mesma caixa centenas de vezes
+        if i not in formas_caixa:
+            x, y, s = Lin({3 * i: 1.0}), Lin({3 * i + 1: 1.0}), Lin({3 * i + 2: 1.0})  # numero-neutro: posicoes das variaveis
+            c = elementos[i]['caixa']
+            w0, h0 = (c[2] - c[0]) / U, (c[3] - c[1]) / U
+            formas_caixa[i] = (x, y, x + s * w0, y + s * h0)
+        return formas_caixa[i]
+
+    formas_escala = {}
 
     def escala(i):
-        return Lin({3 * i + 2: 1.0})  # numero-neutro: posicao da variavel s
+        # uma vez por elemento, como a caixa
+        if i not in formas_escala:
+            formas_escala[i] = Lin({3 * i + 2: 1.0})  # numero-neutro: posicao da variavel s
+        return formas_escala[i]
 
     def obrigatoria(nome, forma, op, fonte, elems):
         r = {'nome': nome, 'forca': 'obrigatoria', 'fonte': fonte, 'elementos': elems}

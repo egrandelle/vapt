@@ -2451,3 +2451,28 @@ Limites conhecidos:
 - A biblioteca só é território enquanto o `settings.json` diz que é.
 - `ROTA_DA_TELA` continua negando `localhost` e `127.0.0.1` de qualquer projeto em `/api`, `/render`, `/final` e `/controle`. Fica para uma versão próxima.
 - A revisão teve 5 rodadas: 3 no desenho regra por regra, abandonado porque cada exceção abria furo dentro do território, e 2 no desenho do filtro. Os 5 achados da última rodada eram falsos positivos e tempo, sem furo, e os consertos deles não foram revisados de novo.
+
+## 0.19.7, a prévia da galeria mais rápida
+
+Caso: no KV denso com a chamada na base, `mg.variantes` levava de 1,6 a 2,6 s por formato. Por isso `test_galeria_revisao.py::test_kv_denso_com_a_chamada_na_base_em_menos_de_2_s` falhava sob carga. A meta era ficar com folga abaixo de 2 s sem mudar nenhum resultado. A decisão é a nº221 (decisoes-v1.md).
+
+- Oráculo: `mg.variantes` de 9 KVs sintéticos (denso, denso com a chamada na base, `_kv_c`, três com sujeito, `_kv_a`, `_kv_h` e o cartaz) em 15 formatos, com float em `repr` e JSON ordenado. São 135 galerias, com sha256 igual ao da 0.19.6 (`d1d29277…a10a`). Um oráculo extra do solver também dá hash igual ao da 0.19.6. Ele cobre os casos de borda da revisão e fuzz de `_resolver_lp`, `resolver` e `galeria._resolver`, com 9413 casos.
+- `galeria.py`:
+  - `_efetivos(cf, an_base, idx, g, serie_girada)` guarda em `cf['_efetivos']` o an efetivo, o `prec` (`_precisa`) e um dict `guardado`. Só vale quando `an_base is cf['an']`. Nos outros casos calcula como antes, sem guardar.
+  - `melhor_particao(..., memo=None, guardado=None)` guarda o resultado de cada busca em `guardado`, com a chave `('melhor', FW, FH, s_cap, tipos, excluir)`. Em `memo` (`cf['_trechos']`) ficam os comprimentos dos trechos, os máximos, mínimos e somas do resto a partir de cada átomo, e os vãos da 135 entre trechos.
+  - Em `melhor_particao`, a cota do filho é conferida antes da chamada, e a folha é avaliada em linha. A folha guarda em `guardado` só o que não depende da área: as espessuras, a espessura total das trilhas, o maior comprimento e a distância à mestre. São as mesmas operações de `avaliar_particao` e `_trilhas`, na mesma ordem.
+  - `avaliar_particao(..., memo=None)` usa o mesmo cache no caminho `forcada`.
+  - Em `_comprimentos`, `max` vira `if`, que dá o mesmo valor e o mesmo desempate.
+- `solver.py`:
+  - `Lin` usa `_nova` sem copiar o dict de novo, e `valor` soma uma lista.
+  - `_vertice` monta a matriz no lugar.
+  - `_Linhas` monta a matriz CSR uma vez e acrescenta só o ótimo preso de cada força. `_esparsa` aceita `_Linhas`.
+  - Em `resolver`, `caixa` e `escala` ficam guardadas por elemento.
+  - O `_cabe` continua antes do primeiro programa.
+- Medida: no `b728x90`, o cProfile caiu de 4,05 M para 1,70 M chamadas. A descida passou de 67.821 para 14.908 nós, e `melhor_particao` de 1,13 para 0,28 s. Sem perfilador, cada formato leva de 0,83 a 1,04 s; na 0.19.6, na mesma máquina, levava de 1,3 a 1,8 s.
+
+Limites conhecidos:
+- Os caches vivem no `cf` de uma chamada de `variantes`, sem estado entre chamadas. Um `cf` copiado por `dict(cf, ...)` compartilha esses caches, como já compartilhava `_particoes` e `_viz`.
+- O an efetivo, as listas de espessuras e as tuplas de resultado passam a ser o mesmo objeto entre candidatas. Hoje ninguém altera esses objetos. Um código futuro que altere um deles precisa copiá-lo antes.
+- A conta da folha e da cota está escrita em dois lugares: em linha em `melhor_particao` e em `avaliar_particao`/`cota`. Quem mudar uma precisa mudar a outra. O teste de força bruta de `test_derivacao_galeria.py` pega divergência.
+- A revisão achou um corte que mudava o resultado e por isso não entrou: pular o `_cabe` quando o primeiro programa fecha. No limite da tolerância (de 1e-8 a 1e-5), o HiGHS acha solução no programa com as suaves e não acha nas obrigatórias sozinhas. Os scripts da revisão ficaram fora do repo.

@@ -2,6 +2,13 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.19.7 (01/12/2026): a galeria abre mais rápido
+
+As sugestões da galeria saem cerca de 40% mais rápido. No KV mais carregado dos testes, cada formato levava de 1,6 a 2,6 segundos e agora leva cerca de 1 segundo.
+
+- As sugestões são as mesmas de antes, na mesma ordem e com as mesmas medidas. Comparamos 135 galerias de 9 KVs diferentes, em 15 formatos, e o resultado ficou igual ao da 0.19.6 até a última casa decimal.
+- Nada muda na tela nem no que você faz.
+
 ## 0.19.6 (01/12/2026): o Vapt não atrapalha mais os seus outros projetos
 
 O Vapt tem uma trava que impede o Claude de ler o que é só seu no job e de fazer o que só você faz. Ela vale para toda ação do Claude, em qualquer pasta, e até a 0.19.5 também barrava trabalho comum em projetos sem relação com o Vapt. Agora a trava só nega o que toca o Vapt.
