@@ -434,14 +434,17 @@ def test_modo_de_teste_grava_fixture_e_nao_conta_como_decisao_do_da(sem_folha):
 # ------------------------------------------------------------------ gancho e humano
 @pytest.mark.parametrize('caminho', ['C:/jobs/kv/briefing/formatos-digitados.json',
                                      'briefing\\formatos-digitados.json', 'formatos-digitados.json'])
-def test_gancho_nega_escrever_o_arquivo(caminho):
+def test_gancho_nega_escrever_o_arquivo(caminho, tmp_path):
     g = tts._gancho()
     for ferramenta in ('Write', 'Edit'):
         assert g.decidir({'tool_name': ferramenta, 'tool_input': {'file_path': caminho}}) == 'deny'
-    # o nome sozinho, no terminal, com o cwd do evento na pasta briefing do job
+    # o nome sozinho, no terminal, com o cwd do evento na pasta briefing do job. 0.19.6 (decisao 220): o gancho so nega
+    # no territorio do Vapt, entao o job e de verdade, com estado.json
     evento = {'tool_name': 'Bash', 'tool_input': {'command': 'echo {} > %s' % caminho}}
     if '/' not in caminho and '\\' not in caminho:
-        evento['cwd'] = 'C:/jobs/kv/briefing'
+        (tmp_path / 'kv' / 'briefing').mkdir(parents=True)
+        (tmp_path / 'kv' / 'estado.json').write_text('{}', encoding='utf-8')
+        evento['cwd'] = str(tmp_path / 'kv' / 'briefing')
     assert g.decidir(evento) == 'deny'
 
 

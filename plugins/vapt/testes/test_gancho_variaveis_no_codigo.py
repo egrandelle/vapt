@@ -87,9 +87,12 @@ def test_codigo_que_grava_fora_do_job_passa(g, area, comando):
     "python -c \"import glob; p = glob.glob('*/miniatura?/1.png')[0]; open(p, 'wb')\"",
 ])
 def test_codigo_que_grava_por_caminho_incerto_e_negado(g, area, comando):
+    # revisao de 30/11/2026 (escopo do gancho): o nome incerto conta no territorio do Vapt, aqui com o cwd dentro do
+    # job e com o cwd que contem o job; numa pasta comum ele passa (test_gancho_falsos_positivos.py)
     cmd = comando.format(**area)
-    for ferramenta in ('Bash', 'PowerShell'):
-        assert _decisao(g, ferramenta, cmd, area['cwd']) == 'deny', (ferramenta, cmd)
+    for cwd in (area['j'], area['cwd'].parent):
+        for ferramenta in ('Bash', 'PowerShell'):
+            assert _decisao(g, ferramenta, cmd, cwd) == 'deny', (ferramenta, cmd, cwd)
 
 
 def test_colchete_do_codigo_na_pasta_sugestoes_continua_negado(g, area):

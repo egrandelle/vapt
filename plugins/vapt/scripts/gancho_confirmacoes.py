@@ -32,7 +32,8 @@ Le da entrada padrao o JSON do evento (tool_name e tool_input) e nega (permissio
     da.
   - desde o M7c (P1), a leitura do job pelo Claude so pelo que a secao 7.4 da arquitetura permite: dentro de uma pasta
     de job (achada subindo do caminho pedido ate um estado.json), so PERMITIDOS_NO_JOB e sugestoes/miniaturas/**; fora
-    de um job, nunca PSD, PSB, arquivo de fonte (EXTENSOES_FONTE, igual a do motor) nem a biblioteca de marcas. Vale
+    de um job, nunca PSD, PSB, arquivo de fonte (EXTENSOES_FONTE, igual a do motor) nem a biblioteca de marcas (desde
+    30/11/2026, so no territorio do Vapt, ver abaixo). Vale
     para Read, Glob e Grep, para os comandos de leitura da Bash e da PowerShell (VERBO_DE_LEITURA, python -c, open()
     e para as ferramentas que sobem arquivo ou agem sem o DA (mcp__*, Artifact, SendUserFile), com a entrada inteira
     conferida como texto (TEXTO_QUE_SOBE) e cada caminho dela pela mesma regra. A busca recursiva com raiz que contem
@@ -43,7 +44,8 @@ Le da entrada padrao o JSON do evento (tool_name e tool_input) e nega (permissio
     Monitor) o caminho do job e conferido com qualquer verbo (decidir_leitura_por_comando), o alvo real de uma ligacao
     simbolica e a ligacao fisica na lista permitida tambem, e o root do Artifact e base dos caminhos de files.
   - desde o M7c (M2), a escrita na biblioteca de marcas (perfil de marca, <biblioteca>/marcas/<id>/perfil-marca.json;
-    desde a 0.19.0, nº213, e a biblioteca antiga da agencia, sem uso pelo motor, e a regra sai na 0.20.0): nas
+    desde a 0.19.0, nº213, e a biblioteca antiga da agencia, sem uso pelo motor, e a regra sai na 0.20.0; desde
+    30/11/2026, so pesa dentro da biblioteca configurada ou com outra evidencia de territorio): nas
     ferramentas de arquivo, caminho com um segmento marcas (pelo nome pedido, relativo ao cwd, e pelo alvo real); no
     terminal, caminho com um segmento marcas (ou o cwd dentro de marcas) junto com escrita, apagamento ou criacao de
     pasta (ESCRITA_EM_MARCAS) e o perfil-marca.json em ARQUIVOS_DO_DA, com o motivo MOTIVO_MARCA. A leitura de marcas
@@ -92,12 +94,51 @@ shell atribuida uma vez so, com valor literal, no comeco do comando (D="/pasta";
 conferida como caminho (_variaveis_literais); e o curinga do codigo (sys.argv[1], r'[^"]+', a * b) so conta quando pode
 alcancar um escrito do motor ou quando a pasta e a sugestoes (_curinga_alcanca_o_motor). A variavel que o gancho nao
 resolve continua negada.
+
+Revisao de 30/11/2026 (escopo do gancho): o gancho so nega quando a acao toca o territorio do Vapt. As regras acima
+ficam como estavam (_decidir_pelas_regras), e cada saida que nega tem uma categoria:
+  - global, vale em qualquer pasta: os comandos e o codigo do motor (SUBCOMANDO, CODIGO, CONSTANTE_DE_CAMINHO com vapt,
+    motor_geral, CODIGO_DE_SUGESTOES), os atos do DA e os nomes proprios dos arquivos dele (NOMES_PROPRIOS_DO_DA), a
+    tela (ROTA_DA_TELA, CODIGO_DA_TELA, COOKIE_DA_TELA, CSRF_DA_TELA, PERFIL_DA_TELA), o painel, a marca do Claude
+    tirada do ambiente (MARCA_DO_CLAUDE com TIRA_DO_AMBIENTE, AMBIENTE_ZERADO), MODULO_DE_TESTE, DESPEJO_DE_MEMORIA,
+    TECLAS_SIMULADAS e os escritos do motor em sugestoes/ citados pelo nome (NOMES_DO_MOTOR_EM_SUGESTOES, a pasta
+    sugestoes/miniaturas e o curinga que os alcanca);
+  - territorial, todo o resto: a extensao de PSD e de fonte, o nome incerto em sugestoes/ (variavel, cd que o gancho
+    nao acompanha), TEXTO_QUE_SOBE e a extensao no envio, a regra de marcas, as pastas e os arquivos do DA de nome
+    comum (briefing/, entrega/, derivacao/, PARTE_DO_DA sem o codigo ou o comando do motor no texto, MARCA_DO_MOTOR,
+    render/<f>/, o estado.json) e a leitura do job.
+A saida territorial so nega com evidencia de territorio (_Territorio): sem cwd no evento; ou o cwd, ou um caminho
+citado em qualquer texto da entrada (por qualquer das leituras de _Territorio._leituras), dentro de um job (estado.json
+acima), dentro da biblioteca configurada (options.biblioteca_agencia de vapt@* em pluginConfigs no settings.json de
+CLAUDE_CONFIG_DIR ou de ~/.claude) ou numa pasta que contem um job no limite da busca. Uma pasta qualquer chamada marcas
+nao e evidencia: so a biblioteca configurada conta (decisao do Duda de 30/11/2026). Sem evidencia, a saida territorial
+vira None, e so uma saida global nega (decidir_com_motivo). Com evidencia, a decisao e a de antes, sem mudanca: a duvida
+dentro do territorio nega; so fora dele a duvida libera. O cd que o gancho nao acompanha (bash -c, os.chdir, Join-Path,
+tar -C, cwd=) pesa so pelo que cita: a pasta dele entra na evidencia, mas ele nao e evidencia por si.
+Quarta rodada da revisao (30/11/2026): o caminho longo e normalizado antes de qualquer limite; as leituras ganham o
+provedor do PowerShell (FileSystem::), o escape no nome (j\\ob, \\157, \\x6f), file://localhost/, ${NOME:-valor}, cada
+valor de uma variavel redefinida, a cadeia de cd na ordem do texto e os literais juntos (os.path.join, +, Path / 'x',
+espaco escapado); o caminho que nao existe tem a evidencia do ancestral mais fundo que existe, e esse ancestral entra na
+busca (menos a raiz de uma unidade, que so conta citada como tal: '</p>' ou 'a / b' no conteudo nao a citam); a pasta
+que so contem a biblioteca configurada conta so na busca ou na copia em arvore; o conteudo grande nao vira evidencia
+pelo tamanho; e o curinga que alcanca um escrito do motor, com a pasta incerta, e global como o nome dele.
+Quinta rodada (01/12/2026, falsos positivos fora do territorio): a pasta do DA montada por partes so e global com o
+codigo ou o comando do motor no texto (MARCA_DO_MOTOR), nao com a palavra vapt solta (vapt-site, notas_vapt.py, um
+comentario); a pasta do usuario so vira base com o texto que enraiza um caminho nela (CASA: Path.home(), expanduser,
+$HOME, %USERPROFILE%, o ~ que comeca um caminho; nao a palavra home nem ~2x), e essa base e conferida so para cima (o .
+nunca e resolvido contra ela); o ancestral de um caminho que nao existe que cai na pasta do usuario ou acima dela nao
+entra na busca de cima para baixo ('~/lib/x', o alias do Vite); a ferramenta que sobe pasta (mcp__*, Artifact,
+SendUserFile) percorre so a pasta citada, e o cwd que so contem a biblioteca configurada nao vira territorio pelo tipo
+dela; e o conteudo com milhares de caminhos relativos e conferido pelas listas das pastas (lidas uma vez), com o
+ancestral achado da raiz para baixo e um orcamento de trabalho (LIMITE_DE_TRABALHO) que, no estouro, ainda roda a busca
+de cima para baixo e conta como territorio so com uma palavra do Vapt no evento.
 """
 import fnmatch
 import glob
 import json
 import os
 import re
+import stat
 import sys
 
 MOTIVO = ('O Vapt recusa este comando pelo Claude: render, confirmação de linkado, confirmação de spec, '
@@ -197,6 +238,17 @@ CONSTANTE_DE_CAMINHO = re.compile(r'\b\w+\s*\.\s*(?:ARQUIVO|PASTA)\w*\b')
 # caminho montado por partes, com a pasta do DA como parte entre aspas (Path(j, 'briefing', 'x.json'),
 # Path(j) / 'briefing' / 'x.json'): nega junto com uma escrita, no comando como chegou
 PARTE_DO_DA = re.compile(r'[\'"](?:briefing|derivacao|entrega|specs|render|parametros)[\'"]\s*[,/)]', re.IGNORECASE)
+# o codigo ou o comando do motor num texto (revisao de 01/12/2026, quinta rodada do escopo): a importacao do pacote
+# (import vapt, from vapt, import_module('vapt...'), python -m vapt), um modulo dele lido como atributo (vapt.briefing,
+# vapt.job; nao o nome de arquivo vapt.py nem vapt.md) e o executavel na posicao de comando (vapt job ..., .venv/
+# Scripts/vapt.exe ...). Sensivel a caixa, como o import do Python. Torna global a pasta do DA montada por partes
+# (PARTE_DO_DA); a palavra vapt solta num caminho (vapt-site, notas_vapt.py) ou num comentario nao conta
+MARCA_DO_MOTOR = re.compile(
+    r'\b(?:from|import)\s+vapt\b|-m\s+vapt\b|'
+    r'(?:import_module|__import__|run_module)\s*\(\s*[rRbBuU]?[\'"]vapt\b|'
+    r'(?<![\w.-])vapt\.(?!(?:py[cdiw]?|md|json|txt|toml|cfg|ini|log|html?|css|[jt]sx?|svg|png|jpe?g|lock|'
+    r'ya?ml|zip|bak)\b)[A-Za-z_]|'
+    r'(?:^|[|;&(\n`]|\$\()\s*(?:&\s*)?(?:[^\s|;&()\'"]*[/\\])?vapt(?:\.exe)?["\']?(?=\s|$)')
 # entrega/** (menos o codigo-fonte do pacote: vapt/entrega/<modulo>.py e o __pycache__ dele), o manifesto e o
 # relatorio da entrega e os parametros de entrega do job (sentido da rotacao, decisoes-v1.md, 139) tambem sao do DA ou
 # do motor. A excecao do codigo-fonte vale so logo depois de vapt/ e para um nome de modulo inteiro, que termina o
@@ -292,9 +344,34 @@ def _escreve(comando):
     return ESCRITA.search(REDIRECAO_SEM_ARQUIVO.sub(' ', comando))
 
 
+# ------------------------------------------------------------------ escopo do gancho (revisao de 30/11/2026)
+# A categoria de cada saida que nega. As globais valem em qualquer pasta; as territoriais negam so com evidencia de
+# territorio (_Territorio). A segunda passada de decidir_com_motivo pesa so as globais (_SO_AS_GLOBAIS ligado); na
+# primeira, e em toda chamada direta das funcoes de decisao, _territorial() e True e cada condicao fica como estava.
+# Cada saida territorial leva "and _territorial()" (ou "_territorial() and") e um comentario curto com o motivo; as
+# globais levam so o comentario
+_SO_AS_GLOBAIS = [False]
+
+
+def _territorial():
+    """True quando as saidas territoriais contam: sempre, menos na passada que so pesa as globais."""
+    return not _SO_AS_GLOBAIS[0]
+
+
+# os nomes proprios dos arquivos do DA, que so o Vapt usa: saida global. O aval do Chromium fica na pasta de dados do
+# plugin, fora de qualquer job, e os outros sao atos do DA pelo nome (um projeto qualquer nao tem esses arquivos). O
+# estado.json (decisao do Duda de 30/11/2026), as pastas de nome comum (briefing/, derivacao/, entrega/, render/<f>/,
+# parametros/entrega.json) e o perfil de marca (regra de marcas) ficam territoriais
+NOMES_PROPRIOS_DO_DA = re.compile(r'aval-chromium-janela\.json|linkados-confirmados\.json|specs[\\/]confirmacoes\.json|'
+                                  r'manifesto-licenca\.json|relatorio-entrega\.json|texto-como-imagem\.json|'
+                                  r'formatos-digitados\.json', re.IGNORECASE)
+
+
 # ------------------------------------------------------------------ leitura do job (M7c, P1; arquitetura 7.4 e 7.6)
-# as mesmas de vapt.arquivos.EXTENSOES_FONTE (teste de igualdade): o gancho roda so com a biblioteca padrao
-EXTENSOES_FONTE = ('.ttf', '.otf', '.woff', '.woff2', '.ttc', '.otc', '.dfont', '.pfb', '.pfm', '.afm', '.eot',
+# as mesmas de vapt.arquivos.EXTENSOES_FONTE (teste de igualdade): o gancho roda so com a biblioteca padrao. Desde
+# 30/11/2026, a extensao negada e saida territorial: numa pasta sem evidencia de territorio, fonte e PSD sao arquivos
+# comuns
+EXTENSOES_FONTE =('.ttf', '.otf', '.woff', '.woff2', '.ttc', '.otc', '.dfont', '.pfb', '.pfm', '.afm', '.eot',
                    '.pfa', '.fon', '.fnt', '.bdf', '.pcf', '.suit', '.lwfn', '.t42')
 EXTENSOES_NEGADAS = ('.psd', '.psb') + EXTENSOES_FONTE
 EXTENSAO_NEGADA = re.compile(r'\.(?:%s)(?![\w-])' % '|'.join(re.escape(e[1:]) for e in EXTENSOES_NEGADAS),
@@ -305,11 +382,12 @@ PERMITIDOS_NO_JOB = ('sugestoes/pacote-modelo.json', 'sugestoes/pacote-specs.jso
                      'sugestoes/mapeamento-specs.json')
 PASTA_PERMITIDA_NO_JOB = 'sugestoes/miniaturas'
 RAIZ_DE_BUSCA_NO_JOB = 'sugestoes'
-# a biblioteca da agencia (perfis de marca): negada em qualquer lugar. Biblioteca antiga, sem uso pelo motor; sai na
-# 0.20.0 (nº213)
+# a biblioteca da agencia (perfis de marca). Biblioteca antiga, sem uso pelo motor; sai na 0.20.0 (nº213). Desde
+# 30/11/2026, a regra de marcas e saida territorial, e uma pasta qualquer chamada marcas nao e evidencia: so pesa dentro
+# da biblioteca configurada ou com outra evidencia (decisao do Duda)
 PASTA_DE_MARCAS = 'marcas'
 # ferramentas que sobem arquivo local para fora ou agem sem o DA: mcp__* (navegador e uso do computador inclusive),
-# Artifact e SendUserFile. A entrada inteira e conferida como texto
+# Artifact e SendUserFile. A entrada inteira e conferida como texto (desde 30/11/2026, saida territorial)
 FERRAMENTAS_QUE_SOBEM = ('Artifact', 'SendUserFile')
 PREFIXO_MCP = 'mcp__'
 TEXTO_QUE_SOBE = re.compile(r'(?:^|[/\s"\'=:,(\[{])(?:entrada|laudo|render|entrega|briefing|marcas)/', re.IGNORECASE)
@@ -390,7 +468,9 @@ SEPARADOR_DE_COMANDO = re.compile(r'\|\|?|&&|;|\n|(?<![>\d])&(?!\d)')
 NOME_MONTADO = re.compile(r'[$%`*?\[]')
 PASTA_MONTADA = re.compile(r'[$%`*?\[{]')
 # revisao de 25/11/2026: no codigo que grava, so a expansao do shell (variavel, substituicao, %VAR% do cmd) deixa o nome
-# incerto em qualquer pasta; o curinga (* ? [) do codigo conta quando pode alcancar um escrito do motor
+# incerto em qualquer pasta; o curinga (* ? [) do codigo conta quando pode alcancar um escrito do motor. Desde
+# 30/11/2026, o nome incerto e saida territorial (so nega com evidencia de territorio); o curinga que alcanca um escrito
+# do motor e global
 NOME_MONTADO_PELO_SHELL = re.compile(r'[$`]|%\w+%')
 CURINGA = re.compile(r'[*?\[]')
 SO_CURINGA = re.compile(r'[*?]+')
@@ -596,12 +676,14 @@ def _protegido(caminho, cwd, pelo_nome=False, cita=False, codigo=False, muda_de_
         for c in {limpo, limpo.replace('\\', '')} if '\\' in limpo else {limpo}:
             if pelo_nome:
                 partes = _partes_do_caminho(c)
+                # global: o nome de um escrito do motor, citado
                 if partes and partes[-1] in NOMES_DO_MOTOR_EM_SUGESTOES:
                     return True
             try:
                 alvo = _absoluto(c, cwd)
             except (OSError, ValueError):
                 continue
+            # global: o caminho cita sugestoes/<escrito do motor> ou sugestoes/miniaturas (ou a ligacao cai nele)
             if _escrito_do_motor(alvo) or _escrito_do_motor(_real(alvo)):
                 return True
             if montado:
@@ -610,12 +692,23 @@ def _protegido(caminho, cwd, pelo_nome=False, cita=False, codigo=False, muda_de_
                 try:
                     pasta = _absoluto(fixo[:corte + 1] if corte >= 0 else '.', cwd)
                 except (OSError, ValueError):
-                    return True
-                if so_do_codigo:
-                    if cita or _curinga_alcanca_o_motor(c, muda_de_pasta) or _pasta_e_de_sugestoes(pasta):
+                    # territorial: a pasta fixa do nome montado nao se resolve (duvida)
+                    if _territorial():
                         return True
-                elif cita or pelo_nome or _pasta_e_de_sugestoes(pasta):
+                    continue
+                if so_do_codigo:
+                    # global: o comando cita um escrito do motor, ou o curinga pode alcanca-lo; territorial: a pasta
+                    # sugestoes de nome comum
+                    if cita or _curinga_alcanca_o_motor(c, muda_de_pasta) or \
+                            (_pasta_e_de_sugestoes(pasta) and _territorial()):
+                        return True
+                # global: o comando cita um escrito do motor, ou, com a pasta incerta, o curinga pode alcanca-lo
+                # (quarta rodada: equivale a citar o nome); territorial: o resto do nome incerto (variavel, cd que o
+                # gancho nao acompanha) e a pasta sugestoes de nome comum
+                elif cita or (pelo_nome and (_territorial() or _curinga_alcanca_o_motor(c, True))) or \
+                        (_pasta_e_de_sugestoes(pasta) and _territorial()):
                     return True
+            # global: o curinga que, pelo que existe, se expande para um escrito do motor
             if _sem_curinga(alvo) != alvo:
                 vistos = 0
                 try:
@@ -635,6 +728,7 @@ def decidir_escrito_do_motor_por_arquivo(caminho, cwd):
     if not caminho.strip():
         return None
     alvo = _absoluto(caminho, cwd)
+    # global: o caminho cita sugestoes/<escrito do motor> ou sugestoes/miniaturas (ou a ligacao cai nele)
     return 'deny' if _escrito_do_motor(alvo) or _escrito_do_motor(_real(alvo)) else None
 
 
@@ -698,7 +792,9 @@ def decidir_escrito_do_motor_por_comando(comando, cwd, _profundidade=0, _incerta
     caminhos relativos; o cd que o gancho nao acompanha (variavel, curinga, popd) deixa a pasta incerta, e o nome
     sozinho de um dos arquivos do motor passa a contar. O comando dentro de outro (bash -c, cmd /c) e conferido de
     novo. Ler e copiar dali para fora seguem."""
+    # as saidas abaixo tem a categoria de _protegido; a do codigo do motor e a do embrulho fundo sao globais
     if _profundidade == 0:
+        # global: o codigo do motor que grava em sugestoes/
         if _codigo_do_motor_que_grava(comando):
             return 'deny'
         if CODIGO_QUE_GRAVA.search(comando):
@@ -737,6 +833,7 @@ def decidir_escrito_do_motor_por_comando(comando, cwd, _profundidade=0, _incerta
         if verbo in VERBOS_QUE_EMBRULHAM:
             dentro = _comando_embrulhado(args)
             if _profundidade >= PROFUNDIDADE_DO_EMBRULHO:
+                # global: o comando embrulhado fundo cita um escrito do motor
                 if _cita_escrito_do_motor(dentro):
                     return 'deny'
             elif dentro and decidir_escrito_do_motor_por_comando(dentro, pasta, _profundidade + 1, incerta,
@@ -893,7 +990,12 @@ def _negado_pelo_nome(caminho):
 def decidir_caminho(caminho, cwd, busca=None, recursiva=False):
     """'deny' ou None para um caminho pedido. busca None: ler o caminho; 'nomes': listar (Glob); 'conteudo': buscar
     no conteudo (Grep, grep -r, rg). recursiva: a busca desce nas pastas, e a pasta que contem um job ou a biblioteca de
-    marcas e negada."""
+    marcas e negada.
+
+    Revisao de 30/11/2026: toda saida que nega aqui e territorial (extensao de PSD e de fonte, marcas, a pasta que
+    contem um job e a leitura do job): na passada que so pesa as globais, a funcao devolve None."""
+    if not _territorial():
+        return None
     alvo = _absoluto(caminho, cwd)
     if _negado_pelo_nome(alvo):
         return 'deny'
@@ -1024,6 +1126,10 @@ def decidir_leitura_por_comando(comando, cwd):
     if comando_do_motor(comando):
         return None
     do_motor = motor_geral(comando)
+    if not do_motor and not _territorial():
+        # na passada que so pesa as globais, sem o motor nenhuma saida daqui nega (todas vem de decidir_caminho); a
+        # volta pelos candidatos so gastaria tempo (quarta rodada)
+        return None
     leitura = bool(VERBO_DE_LEITURA.search(comando) or LEITURA_POR_CODIGO.search(comando) or
                    VERBO_DE_ENVIO.search(comando))
     recursiva = bool(BUSCA_RECURSIVA.search(comando) or COPIA_EM_ARVORE.search(comando))
@@ -1040,6 +1146,8 @@ def decidir_leitura_por_comando(comando, cwd):
             com_curinga = base != alvo
             real = _real(base)
             if do_motor:
+                # global: o comando do motor com PSD, fonte ou marcas fora dos tres comandos de entrada. As outras
+                # saidas desta funcao vem de decidir_caminho (territoriais)
                 if _negado_pelo_nome(alvo) or _negado_pelo_nome(real):
                     return 'deny'
                 continue
@@ -1102,7 +1210,8 @@ def decidir_leitura(ferramenta, entrada, cwd):
         return decidir_caminho(alvo, cwd, busca='nomes', recursiva='**' in padrao)
     if ferramenta == 'Grep':
         filtro = str(entrada.get('glob') or '')
-        if EXTENSAO_NEGADA.search(filtro) or _tem_marcas(filtro):
+        # territorial: a extensao negada ou marcas no filtro (as outras saidas vem de decidir_caminho, territoriais)
+        if (EXTENSAO_NEGADA.search(filtro) or _tem_marcas(filtro)) and _territorial():
             return 'deny'
         raiz = str(entrada.get('path') or cwd or os.getcwd())
         return decidir_caminho(raiz, cwd, busca='conteudo', recursiva=True)
@@ -1123,7 +1232,12 @@ def _textos(valor):
 
 def decidir_envio(entrada, cwd):
     """'deny' quando a ferramenta que sobe arquivo ou age sem o DA cita PSD, fonte, uma pasta do job que o Claude nao
-    le ou a biblioteca de marcas."""
+    le ou a biblioteca de marcas.
+
+    Revisao de 30/11/2026: toda saida que nega aqui e territorial (TEXTO_QUE_SOBE, a extensao e os caminhos, por
+    decidir_caminho): na passada que so pesa as globais, a funcao devolve None."""
+    if not _territorial():
+        return None
     texto = _texto_da_entrada(entrada)
     for t in (texto, _caminhos(texto)):
         if EXTENSAO_NEGADA.search(t) or TEXTO_QUE_SOBE.search(t):
@@ -1187,6 +1301,8 @@ def decidir_navegador(entrada):
     perfil."""
     texto = _texto_da_entrada(entrada)
     for t in (texto, _caminhos(texto)):
+        # global: as rotas, o cookie, o perfil e o CSRF da tela (ROTA_DA_TELA de qualquer projeto no loopback fica
+        # negada em qualquer lugar, por enquanto: decisao do Duda de 30/11/2026)
         if ROTA_DA_TELA.search(t) or COOKIE_DA_TELA.search(t) or PERFIL_DA_TELA.search(t) or CSRF_DA_TELA.search(t):
             return 'deny'
     return None
@@ -1194,8 +1310,10 @@ def decidir_navegador(entrada):
 
 def decidir_marca_por_arquivo(caminho, cwd):
     """'deny' quando uma ferramenta de arquivo grava na biblioteca de marcas (M7c, M2): caminho com um segmento marcas,
-    pelo nome pedido, relativo ao cwd do evento, e pelo alvo real (ligacao simbolica de nome inocente)."""
-    if not caminho.strip():
+    pelo nome pedido, relativo ao cwd do evento, e pelo alvo real (ligacao simbolica de nome inocente).
+
+    Revisao de 30/11/2026: as duas saidas sao territoriais (regra de marcas e perfil de marca)."""
+    if not caminho.strip() or not _territorial():
         return None
     if ARQUIVOS_DO_DA.search(_caminhos(caminho)) and re.search(r'perfil-marca\.json', caminho, re.IGNORECASE):
         return 'deny'
@@ -1207,7 +1325,11 @@ def decidir_marca_por_arquivo(caminho, cwd):
 
 def decidir_marca_por_comando(comando, cwd):
     """'deny' quando um comando da Bash, da PowerShell ou da Monitor grava, apaga ou cria pasta na biblioteca de marcas
-    (M7c, M2)."""
+    (M7c, M2).
+
+    Revisao de 30/11/2026: as tres saidas sao territoriais (regra de marcas e perfil de marca)."""
+    if not _territorial():
+        return None
     cwd_em_marcas = bool(cwd) and (_tem_marcas(cwd) or _tem_marcas(_real(cwd)))
     escreve_algum = False
     for c in (comando, normalizar(comando)):
@@ -1247,13 +1369,15 @@ def _caminho_cai_em_marcas(comando, cwd):
     return False
 
 
-def decidir_com_motivo(evento):
-    """('deny', motivo) ou (None, None)."""
+def _decidir_pelas_regras(evento):
+    """('deny', motivo) ou (None, None) pelas regras, sem o filtro do territorio (revisao de 30/11/2026). Na passada
+    que so pesa as globais (_SO_AS_GLOBAIS), as saidas territoriais nao negam."""
     ferramenta = evento.get('tool_name') or ''
     entrada = evento.get('tool_input') or {}
     if not isinstance(entrada, dict):
         entrada = {'valor': entrada}
     cwd = evento.get('cwd') or None
+    # global: o painel, sempre (decisoes-v1.md, 160)
     if ferramenta in FERRAMENTAS_DO_PAINEL:
         return (decidir_painel(entrada, cwd), MOTIVO_PAINEL)
     if ferramenta.startswith(PREFIXOS_DE_NAVEGADOR) or ferramenta in FERRAMENTAS_DE_REDE:
@@ -1263,6 +1387,7 @@ def decidir_com_motivo(evento):
         return ('deny', MOTIVO_LEITURA) if decidir_envio(entrada, cwd) == 'deny' else (None, None)
     if ferramenta in FERRAMENTAS_DE_LEITURA:
         for campo in CAMPOS_DE_LEITURA:
+            # global: o perfil da tela
             if PERFIL_DA_TELA.search(_caminhos(str(entrada.get(campo) or ''))):
                 return ('deny', MOTIVO)
         return ('deny', MOTIVO_LEITURA) if decidir_leitura(ferramenta, entrada, cwd) == 'deny' else (None, None)
@@ -1281,11 +1406,33 @@ def decidir_com_motivo(evento):
         caminho = str(entrada.get('file_path') or entrada.get('notebook_path') or '')
         if decidir_marca_por_arquivo(caminho, cwd) == 'deny':
             return ('deny', MOTIVO_MARCA)
-        if ARQUIVOS_DO_DA.search(_caminhos(caminho)) or PERFIL_DA_TELA.search(_caminhos(caminho)):
+        # territorial: as pastas e os arquivos do DA de nome comum e o estado.json; global: os nomes proprios do DA e o
+        # perfil da tela
+        if (ARQUIVOS_DO_DA.search(_caminhos(caminho)) and
+                (NOMES_PROPRIOS_DO_DA.search(_caminhos(caminho)) or _territorial())) or \
+                PERFIL_DA_TELA.search(_caminhos(caminho)):
             return ('deny', MOTIVO)
         if decidir_escrito_do_motor_por_arquivo(caminho, cwd) == 'deny':
             return ('deny', MOTIVO_SUGESTOES)
     return (None, None)
+
+
+def decidir_com_motivo(evento):
+    """('deny', motivo) ou (None, None). Revisao de 30/11/2026 (escopo do gancho): a decisao das regras
+    (_decidir_pelas_regras) passa por um filtro de saida. Se ela nao nega, None. Se nega, uma segunda passada pesa so as
+    saidas globais; a saida territorial so nega com evidencia de territorio (_Territorio), e entao a decisao e a das
+    regras, intacta. Sem evidencia, fica a da passada global (ou None)."""
+    decisao, motivo = _decidir_pelas_regras(evento)
+    if decisao != 'deny':
+        return (None, None)
+    _SO_AS_GLOBAIS[0] = True
+    try:
+        so_global = _decidir_pelas_regras(evento)
+    finally:
+        _SO_AS_GLOBAIS[0] = False
+    if so_global == (decisao, motivo) or _Territorio(evento).tem_evidencia():
+        return (decisao, motivo)
+    return so_global if so_global[0] == 'deny' else (None, None)
 
 
 # revisao de seguranca do 0.9.1: as pastas inteiras do DA (briefing, derivacao, entrega) num comando que grava, pelo
@@ -1305,8 +1452,10 @@ def _na_pasta_do_da(caminho):
 def decidir_pasta_do_da_por_comando(comando, cwd):
     """'deny' quando um comando grava com o cwd do evento dentro de uma pasta do DA, ou cita uma pasta do DA (o caminho
     resolvido pelo cwd) junto com uma escrita. A palavra solta (cd briefing, cp x briefing) conta so com uma escrita
-    forte ou uma troca de pasta, para o texto comum (echo o briefing > notas.txt) seguir."""
-    if not (_escreve(comando) or ESCRITA_FORTE.search(comando)):
+    forte ou uma troca de pasta, para o texto comum (echo o briefing > notas.txt) seguir.
+
+    Revisao de 30/11/2026: as duas saidas sao territoriais (briefing/, derivacao/ e entrega/ tem nome comum)."""
+    if not (_escreve(comando) or ESCRITA_FORTE.search(comando)) or not _territorial():
         return None
     if cwd and (_na_pasta_do_da(cwd) or _na_pasta_do_da(_real(cwd))):
         return 'deny'
@@ -1341,19 +1490,29 @@ def _ato_do_da_montado(comando):
 
 def _decidir_comando(bruto):
     """As regras dos atos do DA e da tela num comando da Bash ou da PowerShell."""
-    if PARTE_DO_DA.search(bruto) and _escreve(bruto):
+    # territorial: a pasta do DA montada por partes (o nome e comum); global so com o codigo ou o comando do motor no
+    # texto (MARCA_DO_MOTOR: o motor monta o caminho do job sem deixar um caminho que sirva de evidencia). Quinta rodada
+    # (01/12/2026): a palavra vapt solta (vapt-site, notas_vapt.py, um comentario) nao torna a regra global
+    if PARTE_DO_DA.search(bruto) and _escreve(bruto) and (MARCA_DO_MOTOR.search(bruto) or _territorial()):
         return 'deny'
     for comando in (bruto, normalizar(bruto)):
+        # global: a constante de caminho de um modulo do motor
         if 'vapt' in comando and CONSTANTE_DE_CAMINHO.search(comando) and _escreve(comando):
             return 'deny'
+        # global: o subcomando humano do motor
         if SUBCOMANDO.search(comando) or SUBCOMANDO_EM_VARIAVEL.search(comando):
             return 'deny'
+        # global: o codigo do motor que grava o que so o DA grava, ou o ato do DA montado
         if 'vapt' in comando and CODIGO.search(comando):
             return 'deny'
         if 'vapt' in comando and _ato_do_da_montado(comando):
             return 'deny'
-        if ARQUIVOS_DO_DA.search(comando) and _escreve(comando):
+        # territorial: as pastas e os arquivos do DA de nome comum e o estado.json; global: os nomes proprios
+        if ARQUIVOS_DO_DA.search(comando) and _escreve(comando) and \
+                (NOMES_PROPRIOS_DO_DA.search(comando) or _territorial()):
             return 'deny'
+        # global: as rotas, o perfil e o codigo da tela, o CSRF, o modulo de teste, a marca do Claude tirada do
+        # ambiente, o despejo de memoria e as teclas simuladas
         if ROTA_DA_TELA.search(comando) or PERFIL_DA_TELA.search(comando) or CODIGO_DA_TELA.search(comando):
             return 'deny'
         if CSRF_DA_TELA.search(comando) or MODULO_DE_TESTE.search(comando):
@@ -1363,6 +1522,853 @@ def _decidir_comando(bruto):
         if DESPEJO_DE_MEMORIA.search(comando) or TECLAS_SIMULADAS.search(comando):
             return 'deny'
     return None
+
+
+# ------------------------------------------------------------------ evidencia de territorio (revisao de 30/11/2026)
+# a biblioteca configurada do plugin: options.biblioteca_agencia de vapt@<marketplace> em pluginConfigs, no settings.json
+# de CLAUDE_CONFIG_DIR ou de ~/.claude. Uma pasta qualquer chamada marcas nao e evidencia (decisao do Duda de 30/11/2026)
+NOME_DAS_CONFIGURACOES = 'settings.json'
+NOME_DO_PLUGIN = 'vapt'
+OPCAO_DA_BIBLIOTECA = 'biblioteca_agencia'
+# a busca de cima para baixo da evidencia: ate BUSCA_LIMITE entradas por pasta, como _contem_pasta_negada, e este
+# orcamento no evento inteiro. A pasta cortada pelo limite ou pelo orcamento, e a raiz de uma unidade citada como tal
+# (nunca varrida), conta como territorio so com uma palavra do Vapt no evento (EVIDENCIA_DO_VAPT)
+ORCAMENTO_DA_BUSCA = 2 * BUSCA_LIMITE  # numero-neutro: so limita o tempo do gancho
+# as conferencias de caminho (cada leitura contra cada base) no evento inteiro, depois dos atalhos pela lista da pasta.
+# No estouro, a conferencia para (os caminhos absolutos vem primeiro), a busca de cima para baixo ainda roda, e o resto
+# conta como territorio so com uma palavra do Vapt no evento, como o corte da busca (quinta rodada, 01/12/2026)
+LIMITE_DE_TRABALHO = 20000  # numero-neutro: so limita o tempo do gancho (peso 4 pelo disco, 1 pela lista)
+EVIDENCIA_DO_VAPT = re.compile(r'estado\.json|sugestoes|pacote-modelo|laudo|(?:entrada|render|entrega|briefing)/|vapt',
+                               re.IGNORECASE)
+# a troca de pasta literal em qualquer ponto do texto (cd, chdir, pushd, Set-Location, Push-Location e sl com as opcoes;
+# -C do tar, do git e do make; --directory; -WorkingDirectory; os.chdir(...); cwd=...; Join-Path <pasta>): a pasta e
+# mais uma base dos caminhos relativos do evento, alem do cwd. O gancho nao acompanha essa troca nas regras; aqui ela so
+# aponta onde procurar
+TROCA_DE_PASTA = re.compile(
+    r'(?:(?<![\w-])(?:cd|chdir|pushd|sl|Set-Location|Push-Location)(?:\s+(?:/d|-\w+))*\s+'
+    r'|(?<![\w-])(?-i:-C)\s*|--directory[=\s]\s*|-WorkingDirectory\s+|\bchdir\s*\(\s*r?|\bcwd\s*=\s*r?'
+    r'|Join-Path\s+(?:-Path\s+)?)'
+    r'("[^"\n]*"|\'[^\'\n]*\'|[^\s;&|()\'"]+)', re.IGNORECASE)
+# as bases cruzadas (cada troca de pasta contra todas as bases anteriores) param neste numero; a cadeia (cada troca
+# contra a pasta corrente, na ordem do texto, e o alvo absoluto) entra sempre, ate LIMITE_DA_CADEIA, e o estouro conta
+# como evidencia (duvida nega). Quarta rodada: com 4 cd relativos, as bases cruzadas dobravam ate o limite e o cd
+# literal seguinte ficava de fora
+LIMITE_DE_BASES = 16  # numero-neutro: so limita o tempo do gancho
+LIMITE_DA_CADEIA = 64  # numero-neutro: so limita o tempo do gancho
+# o texto que leva o caminho relativo para a pasta do usuario (Path.home(), expanduser, os.homedir(), $HOME, ${HOME},
+# $env:USERPROFILE, %USERPROFILE%, os.environ['HOME'], GetFolderPath, Join-Path $HOME e o ~ que comeca um caminho).
+# Quinta rodada (01/12/2026): a palavra home solta (uma mensagem de commit, homepage) e o ~ que nao comeca um caminho
+# (~2x menor, ~30%) nao contam. A pasta do usuario que entra so por isto e conferida so para cima: nunca entra na busca
+# de cima para baixo, e o . e o .. nao sao resolvidos contra ela (_tem_evidencia)
+CASA = re.compile(r'\.\s*home\s*\(|\bhomedir\s*\(|expanduser|getfolderpath|'
+                  r'\$\{?(?:env:)?(?:home|userprofile|homedrive|homepath)\b|%(?:home|userprofile|homedrive|homepath)%|'
+                  r'[\'"](?:home|userprofile)[\'"]|'
+                  r'(?<![^\s=(\'"`,;|&])~(?=[\\/]|$|[\s\'"`;|&)])', re.IGNORECASE)
+# as atribuicoes literais do texto (Bash NOME=valor, PowerShell $NOME = valor e $env:NOME = valor, Set-Variable,
+# Set-Item Env:, printf -v): todos os valores contam, inclusive os redefinidos
+ATRIBUICAO_LITERAL = re.compile(
+    r'(?:(?<![\w$.-])(?:export\s+|declare\s+(?:-\w+\s+)*|local\s+|readonly\s+|set\s+)?(?P<b>[A-Za-z_]\w*)=(?!=)'
+    r'|\$(?:env:)?(?P<p>[A-Za-z_]\w*)\s*=(?!=)\s*'
+    r'|Set-Variable\s+(?:-Name\s+)?(?P<sv>[A-Za-z_]\w*)\s+(?:-Value\s+)?'
+    r'|Set-Item\s+(?:-Path\s+)?Env:(?P<si>[A-Za-z_]\w*)\s+(?:-Value\s+)?'
+    r'|printf\s+-v\s+(?P<pf>[A-Za-z_]\w*)\s+)'
+    r'(?P<v>"[^"\n]*"|\'[^\'\n]*\'|[^\s;&|<>()\'"`]+)', re.IGNORECASE)
+USO_AMPLO_DE_VARIAVEL = re.compile(r'\$\{env:(\w+)\}|\$env:(\w+)|\$\{(\w+)\}|\$(\w+)|%(\w+)%', re.IGNORECASE)
+# as combinacoes de valores das variaveis redefinidas de um pedaco: todas ate este numero; acima, o pedaco sem espaco
+# (um caminho) conta como evidencia (duvida nega) e o pedaco com espaco (uma linha de comando inteira) varia uma
+# variavel de cada vez
+LIMITE_DE_COMBINACOES = 64  # numero-neutro: so limita o tempo do gancho
+# ${NOME:-valor}, ${NOME-valor}, ${NOME:=valor}, ${NOME=valor} (e + e ?): o valor literal e uma leitura (quarta rodada)
+VALOR_PADRAO = re.compile(r'\$\{\w+:?[-=+?]([^}]*)\}')
+PREFIXO_UNC_LONGO = re.compile(r'^(?:\\\\|//)\?(?:\\|/)UNC(?:\\|/)', re.IGNORECASE)
+PREFIXO_LONGO = re.compile(r'^(?:\\\\|//)[?.](?:\\|/)')
+# o provedor do PowerShell antes do caminho (FileSystem::C:\..., Microsoft.PowerShell.Core\FileSystem::C:\...)
+PROVEDOR_DO_POWERSHELL = re.compile(r'^(?:[\w.]+[\\/])?FileSystem::', re.IGNORECASE)
+# o host local de uma URL file:// (o navegador e o curl abrem file://localhost/C:/x como file:///C:/x)
+HOST_LOCAL_DO_FILE = re.compile(r'^//(?:localhost|127\.0\.0\.1|\[::1\])(?=/)', re.IGNORECASE)
+# o escape de codigo dentro de um caminho (Python, JavaScript, printf): \157, \x6f, \u006f, \U0000006f e \\
+ESCAPE_DE_CODIGO = re.compile(r'\\(?:([0-7]{1,3})|x([0-9A-Fa-f]{2})|u([0-9A-Fa-f]{4})|U([0-9A-Fa-f]{8})|(\\))')
+# literais de texto em sequencia, separados por virgula, + ou / (os.path.join(r'a', 'b'), 'a' + '\b', Path(r'a')/'b'):
+# juntos, sao mais um pedaco (com / entre eles, menos no +)
+LITERAL = r'''[rRbBuUfF]{0,2}(?:"[^"\n]*"|'[^'\n]*')'''
+SEPARADOR_DE_LITERAIS = r'''\s*\)?\s*([,+/])\s*(?:[\w.]+\s*\(\s*)?'''
+LITERAIS_EM_SEQUENCIA = re.compile(r'%s(?:%s%s)+' % (LITERAL, SEPARADOR_DE_LITERAIS, LITERAL))
+# o que deixa o nome incerto: curinga, chaves, variavel e substituicao
+NOME_INCERTO = re.compile(r'[\[{*?$%`]')
+# o que pode virar outra leitura do pedaco: sem nada disso, a unica leitura e o proprio pedaco
+LEITURA_A_MAIS = re.compile(r'[$%\\:~\[{*?`]')
+# acima deste numero de pedacos, so os que tem cara de caminho (barra, unidade, til, variavel) sao conferidos; acima
+# dele de novo, a evidencia nao e conferida e conta (duvida nega). Quarta rodada: o conteudo grande (um SVG de logo)
+# nao vira evidencia so pelo tamanho
+LIMITE_DE_PEDACOS = 20000  # numero-neutro: so limita o tempo do gancho
+CARA_DE_CAMINHO = re.compile(r'[\\/:~$%]')
+# o pedaco que comeca como caminho absoluto, por variavel ou por URL file: (conferido antes dos relativos)
+ABSOLUTO_NO_COMECO = re.compile(r'[/\\~$%]|[A-Za-z]:|file:', re.IGNORECASE)
+LIMITE_DOS_CANDIDATOS = 20000  # numero-neutro: so limita o tempo do gancho (caracteres de um texto)
+# o pedaco que e so um nome solto (sem barra, unidade, til, variavel, curinga, aspas nem espaco ou ponto no fim): com
+# muitos pedacos, ele so e conferido quando e o nome de uma entrada de uma base
+NOME_COM_ALGO_A_MAIS = re.compile(r'''[$%\\/:~\[{*?`\s'"]|\.$''')
+# as entradas lidas de uma vez de uma pasta (scandir) quando muitos nomes dela sao conferidos; acima disso, um a um
+LIMITE_DA_LISTA = 20000  # numero-neutro: so limita o tempo do gancho
+CONSULTAS_ANTES_DA_LISTA = 16  # numero-neutro: so limita o tempo do gancho
+# o que leva a busca para dentro de uma pasta citada inteira: so com isso a pasta que contem a biblioteca configurada
+# (sem estar nela) e territorio (quarta rodada: a casa, o Desktop e a pasta irma da biblioteca nao sao)
+BUSCA_EM_ARVORE = re.compile(r'\bfind\b|\bls\b[^|;&\n]*\s-\w*R|\bdir\b[^|;&\n]*\s/s\b|\btree\b|Get-ChildItem|\bgci\b',
+                             re.IGNORECASE)
+
+
+def _biblioteca():
+    """A biblioteca configurada do plugin (options.biblioteca_agencia de vapt@<marketplace> em pluginConfigs, no
+    settings.json de CLAUDE_CONFIG_DIR ou de ~/.claude), normalizada; None sem ela ou sem leitura."""
+    raiz = os.environ.get('CLAUDE_CONFIG_DIR') or os.path.join(os.path.expanduser('~'), '.claude')
+    try:
+        with open(os.path.join(raiz, NOME_DAS_CONFIGURACOES), 'rb') as f:
+            dados = json.loads(f.read().decode('utf-8-sig'))
+        for nome, conf in (dados.get('pluginConfigs') or {}).items():
+            if str(nome).split('@')[0].lower() != NOME_DO_PLUGIN or not isinstance(conf, dict):
+                continue
+            valor = (conf.get('options') or {}).get(OPCAO_DA_BIBLIOTECA)
+            if isinstance(valor, str) and valor.strip() and '${' not in valor:
+                return os.path.normpath(os.path.expanduser(valor.strip()))
+    except (OSError, ValueError, AttributeError, TypeError):
+        return None
+    return None
+
+
+def _dentro_de(caminho, raiz):
+    c = os.path.normcase(os.path.normpath(caminho))
+    r = os.path.normcase(os.path.normpath(raiz))
+    return c == r or c.startswith(r.rstrip('\\/') + os.sep)
+
+
+def _sem_percentual(texto):
+    """O texto com o %XX de uma URL file:// decodificado (bytes em UTF-8)."""
+    try:
+        return re.sub(rb'%([0-9A-Fa-f]{2})', lambda m: bytes([int(m.group(1), 16)]),
+                      texto.encode('utf-8')).decode('utf-8', 'replace')
+    except (UnicodeError, ValueError):
+        return texto
+
+
+def _sem_escape_de_codigo(texto):
+    """O texto com os escapes de codigo (\\157, \\x6f, \\u006f, \\\\) decodificados; o resto fica."""
+    def troca(m):
+        if m.group(5):
+            return '\\'
+        try:
+            n = int(m.group(1), 8) if m.group(1) else int(m.group(2) or m.group(3) or m.group(4), 16)
+            return chr(n) if n else m.group(0)
+        except (ValueError, OverflowError):
+            return m.group(0)
+    return ESCAPE_DE_CODIGO.sub(troca, texto)
+
+
+def _primeiro_nome(leitura):
+    """O primeiro nome de uma leitura relativa, como chave da lista de uma pasta (_Territorio._ler_filhos); None quando
+    a lista nao decide (caminho absoluto, unidade, til, . ou .., ponto ou espaco no fim)."""
+    c = leitura.strip().strip('\'"').replace('\\', '/')
+    if not c or c[0] == '/' or ':' in c or '~' in c:
+        return None
+    nome = c.split('/', 1)[0]
+    if not nome or nome in ('.', '..') or nome[-1] in '. \t':
+        return None
+    return os.path.normcase(nome)
+
+
+def _e_raiz(caminho):
+    """True para a raiz de uma unidade (C:\\) ou de um compartilhamento (\\\\srv\\pasta)."""
+    return os.path.dirname(caminho) == caminho or \
+        bool(re.match(r'^(?:\\\\|//)[^\\/]+[\\/][^\\/]+[\\/]?$', caminho))
+
+
+class _Territorio(object):
+    """A evidencia de que o evento toca o territorio do Vapt (revisao de 30/11/2026). Ampla e conservadora: quem erra
+    para mais so nega mais dentro do que as regras ja negavam. Verdadeira sem cwd; ou com o cwd, ou um caminho de
+    qualquer texto da entrada (por qualquer leitura de _leituras, contra o cwd e cada pasta de TROCA_DE_PASTA), dentro
+    de um job (estado.json acima) ou da biblioteca configurada, ou numa pasta (o cwd ou uma pasta citada) que contem um
+    job no limite da busca. A pasta que so contem a biblioteca conta quando o evento busca ou copia em arvore nela (o
+    cwd, so com Grep, Glob e a busca ou a copia recursiva do terminal; a pasta citada, tambem com as ferramentas que
+    sobem pasta). A pasta cortada pelo limite ou pelo orcamento, e a raiz de uma unidade citada como tal, contam so com
+    uma palavra do Vapt no evento.
+
+    Quarta rodada (30/11/2026): o caminho que nao existe tem a evidencia do ancestral mais fundo que existe (achado de
+    cima para baixo, com memoria por pasta e, quando muitos nomes de uma pasta sao conferidos, com a lista dela lida de
+    uma vez); esse ancestral entra na busca, menos a raiz de uma unidade, que so entra citada como tal.
+
+    Quinta rodada (01/12/2026): esse ancestral tambem nao entra quando e a pasta do usuario ou uma acima dela; a pasta do
+    usuario que entra so por CASA e base conferida so para cima; o ancestral e achado da raiz para baixo e, com muitos
+    pedacos, pelas listas das pastas; e o trabalho tem o orcamento LIMITE_DE_TRABALHO."""
+
+    def __init__(self, evento):
+        self.cwd = evento.get('cwd') or None
+        entrada = evento.get('tool_input')
+        self.textos = [t for t in _textos(entrada) if t]
+        self.texto = '\n'.join(self.textos)
+        self.raiz_dada = entrada.get('root') if isinstance(entrada, dict) and \
+            isinstance(entrada.get('root'), str) and entrada.get('root').strip() else None
+        self.palavra_do_vapt = bool(EVIDENCIA_DO_VAPT.search(self.texto.replace('\\', '/')))
+        ferramenta = str(evento.get('tool_name') or '')
+        # a busca ou a copia que entra numa pasta inteira: so com ela a pasta que contem a biblioteca configurada conta.
+        # Grep, Glob, grep -r, cp -r, tar, find e ls -R percorrem tambem o cwd (sem pasta, a busca e nele); as
+        # ferramentas que sobem pasta (mcp__*, Artifact, SendUserFile) percorrem so a pasta citada na entrada. Quinta
+        # rodada (01/12/2026): o cwd que contem a biblioteca nao vira territorio so pelo tipo da ferramenta (a lista de
+        # tarefas, o recap, o arquivo enviado de fora da biblioteca)
+        self.arvore_no_cwd = ferramenta in ('Grep', 'Glob') or \
+            (ferramenta in FERRAMENTAS_DE_COMANDO and bool(BUSCA_RECURSIVA.search(self.texto) or
+                                                          COPIA_EM_ARVORE.search(self.texto) or
+                                                          BUSCA_EM_ARVORE.search(self.texto)))
+        self.arvore_citada = self.arvore_no_cwd or ferramenta.startswith(PREFIXO_MCP) or \
+            ferramenta in FERRAMENTAS_QUE_SOBEM
+        self.casa = None
+        self.trabalho = 0
+        self.cansado = False
+        self.orcamento = ORCAMENTO_DA_BUSCA
+        self.estouro = False
+        self._acima = {}
+        self._buscados = {}
+        self._bib = False
+        self._lit = None
+        self._tipos = {}
+        self._existentes = {}
+        self._filhos = {}
+        self._consultas = {}
+        self._no_territorio = {}
+
+    # -------------------------------------------------------------- o que existe (com memoria)
+    def _ler_filhos(self, pasta):
+        k = os.path.normcase(pasta)
+        if k in self._filhos:
+            return self._filhos[k]
+        filhos = {}
+        try:
+            with os.scandir(pasta) as it:
+                for e in it:
+                    if len(filhos) >= LIMITE_DA_LISTA:
+                        filhos = None
+                        break
+                    try:
+                        tipo = 2 if e.is_dir() else 1
+                    except OSError:
+                        tipo = 1
+                    # pelo normcase (o do sistema) e pelo lower (o do atalho dos nomes soltos)
+                    filhos[os.path.normcase(e.name)] = filhos[e.name.lower()] = tipo
+        except NotADirectoryError:
+            filhos = {}  # um arquivo nao tem entradas (quinta rodada, 01/12/2026)
+        except (OSError, ValueError):
+            filhos = None
+        self._filhos[k] = filhos
+        return filhos
+
+    def _tipo(self, caminho):
+        """0 (nao existe), 1 (arquivo) ou 2 (pasta), com memoria; pela lista da pasta mae quando muitos nomes dela ja
+        foram conferidos (o nome com ponto ou espaco no fim, til ou dois-pontos vai ao disco, que o normaliza)."""
+        k = os.path.normcase(caminho)
+        t = self._tipos.get(k)
+        if t is not None:
+            return t
+        mae = os.path.dirname(caminho)
+        nome = os.path.basename(caminho)
+        filhos = None
+        if mae and mae != caminho and nome and not re.search(r'[.\s]$|[~:]', nome):
+            km = os.path.normcase(mae)
+            self._consultas[km] = self._consultas.get(km, 0) + 1
+            if km in self._filhos or self._consultas[km] > CONSULTAS_ANTES_DA_LISTA:
+                filhos = self._ler_filhos(mae)
+        if filhos is not None:
+            t = filhos.get(os.path.normcase(nome), 0)
+        else:
+            try:
+                t = 2 if stat.S_ISDIR(os.stat(caminho).st_mode) else 1
+            except (OSError, ValueError):
+                t = 0
+        self._tipos[k] = t
+        return t
+
+    def _existente(self, caminho):
+        """O ancestral mais fundo do caminho que existe (o proprio caminho, se existe), achado de cima para baixo (da
+        raiz, conferindo cada nome ate o primeiro que falta, com memoria); None se nem a raiz existe."""
+        if '\x00' in caminho:
+            return None
+        d = os.path.normpath(caminho)
+        chave = os.path.normcase(d)
+        if chave in self._existentes:
+            return self._existentes[chave]
+        # quinta rodada (01/12/2026): o caminho e partido uma vez e conferido da raiz para baixo, ate o primeiro nome
+        # que falta. Subir por dirname custava o quadrado do tamanho num texto inteiro com milhares de barras (um JSON
+        # sem quebra de linha gravado como conteudo)
+        unidade, resto = os.path.splitdrive(d)
+        if resto[:1] in ('\\', '/'):
+            atual = unidade + os.sep
+        else:
+            atual = unidade
+        partes = [p for p in re.split(r'[\\/]+', resto) if p]
+        if atual:
+            ka = os.path.normcase(atual)
+            if ka not in self._existentes:
+                self._existentes[ka] = atual if self._tipo(atual) == 2 else None
+            achado = self._existentes[ka]
+            if achado is None:
+                self._existentes[chave] = None
+                return None
+        else:
+            achado = None
+        for parte in partes:
+            proximo = os.path.join(atual, parte) if atual else parte
+            kp = os.path.normcase(proximo)
+            if kp in self._existentes:
+                memo = self._existentes[kp]
+                if memo is None or os.path.normcase(memo) != kp:
+                    achado = memo  # o nome falta: o ancestral que existe ja esta na memoria
+                    break
+            else:
+                tipo = self._tipo(proximo)
+                # o primeiro nome de um caminho sem raiz tem de ser pasta, como antes
+                if tipo == 0 or (not atual and tipo != 2):
+                    self._existentes[kp] = achado
+                    break
+                self._existentes[kp] = proximo
+            achado = atual = proximo
+        self._existentes[chave] = achado
+        return achado
+
+    # -------------------------------------------------------------- o que conta como territorio
+    def biblioteca(self):
+        if self._bib is False:
+            bib = _biblioteca()
+            self._bib = [b for b in {bib, _real(bib)} if b] if bib else []
+        return self._bib
+
+    def job_acima(self, caminho):
+        """True se ha um estado.json no caminho ou num ancestral (pasta_do_job, com memoria das pastas vistas)."""
+        d = os.path.normpath(caminho)
+        vistas, achou = [], False
+        while True:
+            k = os.path.normcase(d)
+            if k in self._acima:
+                achou = self._acima[k]
+                break
+            vistas.append(k)
+            try:
+                if os.path.isfile(os.path.join(d, ESTADO_DO_JOB)):
+                    achou = True
+                    break
+            except (OSError, ValueError):
+                pass
+            pai = os.path.dirname(d)
+            if not pai or pai == d:
+                break
+            d = pai
+        for k in vistas:
+            self._acima[k] = achou
+        return achou
+
+    def no_territorio(self, caminho):
+        """O caminho (pedido ou real) fica dentro de um job ou da biblioteca configurada. O que nao existe tem a
+        evidencia do ancestral mais fundo que existe (nenhum estado.json fica abaixo dele)."""
+        try:
+            if any(_dentro_de(caminho, b) for b in self.biblioteca()):
+                return True
+            base = self._existente(caminho)
+            if base is None:
+                return False
+            k = os.path.normcase(base)
+            if k not in self._no_territorio:
+                alvos = [base]
+                real = _real(base)
+                if os.path.normcase(real) != k:
+                    alvos.append(real)
+                self._no_territorio[k] = any(self.job_acima(a) or any(_dentro_de(a, b) for b in self.biblioteca())
+                                             for a in alvos)
+            return self._no_territorio[k]
+        except (OSError, ValueError):
+            return False
+
+    def contem(self, pasta, citada=True):
+        """A busca limitada de cima para baixo: True se ha um job (estado.json) abaixo da pasta, ou, quando o evento
+        busca ou copia em arvore nessa pasta, a biblioteca configurada no limite de profundidade; a pasta cortada
+        (limite, orcamento, raiz de unidade) conta so com uma palavra do Vapt no evento. citada diz se a pasta vem da
+        entrada (o cwd sozinho nao vem): as ferramentas que sobem pasta percorrem so a citada."""
+        arvore = self.arvore_no_cwd or (citada and self.arvore_citada)
+        k = (os.path.normcase(os.path.normpath(pasta)), arvore)
+        if k not in self._buscados:
+            self._buscados[k] = self._buscar(os.path.normpath(pasta), arvore)
+        return self._buscados[k]
+
+    def _buscar(self, raiz, arvore):
+        if _e_raiz(raiz):
+            return self.palavra_do_vapt
+        # quarta rodada: a pasta que so contem a biblioteca (a casa, o Desktop, a pasta irma) conta so na busca ou na
+        # copia em arvore, que entra nela (as regras negam a busca recursiva que alcanca marcas)
+        for b in self.biblioteca() if arvore else ():
+            try:
+                rel = os.path.relpath(b, raiz)
+            except ValueError:
+                continue
+            if rel != '.' and not rel.startswith('..') and rel.count(os.sep) + 1 <= BUSCA_PROFUNDIDADE:
+                return True
+        limite = min(BUSCA_LIMITE, self.orcamento)
+        if limite <= 0:
+            return self.palavra_do_vapt
+        pilha, vistos = [(raiz, 0)], 0
+        while pilha:
+            d, nivel = pilha.pop(0)
+            try:
+                with os.scandir(d) as it:
+                    entradas = list(it)
+            except (OSError, ValueError):
+                continue
+            for e in entradas:
+                vistos += 1
+                if vistos > limite:
+                    self.orcamento -= vistos
+                    return self.palavra_do_vapt
+                try:
+                    if e.name.lower() == ESTADO_DO_JOB and e.is_file():
+                        self.orcamento -= vistos
+                        return True
+                    if e.is_dir(follow_symlinks=False) and nivel + 1 < BUSCA_PROFUNDIDADE and \
+                            e.name.lower() not in PASTAS_PULADAS:
+                        pilha.append((e.path, nivel + 1))
+                except OSError:
+                    continue
+        self.orcamento -= vistos
+        return False
+
+    # -------------------------------------------------------------- as leituras de cada pedaco do texto
+    def _do_ambiente(self, nome):
+        n = nome.lower()
+        if n == 'pwd':
+            return self.cwd
+        valor = os.environ.get(nome)
+        if valor is None and n == 'home':
+            valor = os.path.expanduser('~')
+        return valor
+
+    def _literais(self):
+        """{nome em minusculas: [valores, sem repetir]} de todas as atribuicoes literais do texto; lido uma vez, so
+        quando um pedaco tem variavel (o texto grande sem $ nem % nao paga a busca)."""
+        if self._lit is None:
+            self._lit = self._ler_literais()
+        return self._lit
+
+    def _ler_literais(self):
+        saida = {}
+        for m in ATRIBUICAO_LITERAL.finditer(self.texto):
+            nome = next(g for g in (m.group('b'), m.group('p'), m.group('sv'), m.group('si'), m.group('pf')) if g)
+            valor = m.group('v')
+            if valor[:1] in ('"', "'") and valor[-1:] == valor[:1] and len(valor) > 1:
+                valor = valor[1:-1]
+            valores = saida.setdefault(nome.lower(), [])
+            if valor not in valores:
+                valores.append(valor)
+        return saida
+
+    def _expandir(self, texto, valor_de):
+        def troca(m):
+            nome = next(g for g in m.groups() if g)
+            v = valor_de(nome)
+            return m.group(0) if v is None else v
+        for _ in range(2):
+            novo = USO_AMPLO_DE_VARIAVEL.sub(troca, texto)
+            if novo == texto:
+                break
+            texto = novo
+        return texto
+
+    def _com_variaveis(self, t):
+        """As expansoes de t: com cada combinacao dos valores literais (todos os valores de cada variavel, inclusive os
+        redefinidos), com as do ambiente e com as duas. Acima de LIMITE_DE_COMBINACOES, o pedaco sem espaco conta como
+        evidencia (estouro) e o com espaco varia uma variavel de cada vez."""
+        literais = self._literais()
+        nomes = []
+        for m in USO_AMPLO_DE_VARIAVEL.finditer(t):
+            n = next(g for g in m.groups() if g).lower()
+            if n in literais and n not in nomes:
+                nomes.append(n)
+        primeiro = lambda n: (literais.get(n.lower()) or [None])[0]
+        combinacoes = [{}]
+        total = 1
+        for n in nomes:
+            total *= len(literais[n])
+        if total <= LIMITE_DE_COMBINACOES:
+            for n in nomes:
+                combinacoes = [dict(c, **{n: v}) for c in combinacoes for v in literais[n]]
+        elif re.search(r'\s', t):
+            combinacoes = [{n: v} for n in nomes for v in literais[n]] + [{n: literais[n][-1] for n in nomes}]
+        else:
+            self.estouro = True
+            combinacoes = [{n: literais[n][-1] for n in nomes}]
+        saida = {self._expandir(t, self._do_ambiente)}
+        for c in combinacoes:
+            valor_de = lambda n, c=c: c.get(n.lower(), primeiro(n))
+            com_literais = self._expandir(t, valor_de)
+            saida.add(com_literais)
+            saida.add(self._expandir(com_literais, self._do_ambiente))
+        return saida
+
+    def _leituras(self, pedaco):
+        """As leituras de um pedaco: cru; com ${NOME:-valor} trocado pelo valor; sem o escape do shell (j\\ob) e com o
+        escape de codigo decodificado (\\157, \\x6f, ate duas vezes); com as variaveis literais do texto (cada
+        combinacao de valores), com as do ambiente, e com as duas; sem o prefixo \\\\?\\, \\\\?\\UNC\\ e //?/; sem o
+        provedor do PowerShell (FileSystem::); file:// com o %XX decodificado e sem o host local (localhost,
+        127.0.0.1); sem o prefixo de revisao (HEAD:caminho); e, com curinga, chaves ou variavel que sobra, a pasta mais
+        funda sem eles (o caminho literal tambem fica)."""
+        t = pedaco.strip().strip('\'"`')
+        if not LEITURA_A_MAIS.search(t):
+            return {t}
+        if '$(pwd)' in t.lower() and self.cwd:
+            t = re.sub(r'\$\(pwd\)', lambda m: self.cwd, t, flags=re.IGNORECASE)
+        cruas = {t}
+        if '${' in t:
+            cruas.add(VALOR_PADRAO.sub(r'\1', t))
+        if '\\' in t:
+            for c in list(cruas):
+                cruas.add(re.sub(r'\\(.)', r'\1', c))
+                um = _sem_escape_de_codigo(c)
+                cruas.update((um, _sem_escape_de_codigo(um)))
+        variantes = set()
+        for c in cruas:
+            variantes.add(c)
+            if '$' in c or '%' in c:
+                variantes.update(self._com_variaveis(c))
+        saida = set()
+        for v in variantes:
+            formas = {v}
+            m = PREFIXO_UNC_LONGO.match(v)
+            if m:
+                formas.add('\\\\' + v[m.end():])
+            elif PREFIXO_LONGO.match(v):
+                formas.add(v[PREFIXO_LONGO.match(v).end():])
+            m = PROVEDOR_DO_POWERSHELL.match(v)
+            if m:
+                formas.add(v[m.end():])
+            if v[:5].lower() == 'file:':
+                r = HOST_LOCAL_DO_FILE.sub('', _sem_percentual(v[5:]))
+                r = re.sub(r'^//(?=/)', '', r)
+                formas.add(r[1:] if re.match(r'^/[A-Za-z]:', r) else r)
+            m = re.match(r'^[^\\/:\s]{2,}:(?!//)(.+)$', v)
+            if m:
+                formas.add(m.group(1))
+            for f in formas:
+                saida.add(f)
+                incerto = NOME_INCERTO.search(f)
+                if incerto:
+                    fixo = f[:incerto.start()]
+                    corte = max(fixo.rfind('/'), fixo.rfind('\\'))
+                    saida.add(fixo[:corte + 1] if corte >= 0 else '')
+        return saida
+
+    def _resolver(self, leitura, bases):
+        """O caminho absoluto da leitura: o absoluto direto; o relativo a unidade (C:pai) contra cada base da mesma
+        unidade; o relativo contra cada base. Sem limite de tamanho: o caminho e normalizado (o /./ repetido some), e o
+        que nao existe custa so o ancestral que existe (quarta rodada)."""
+        c = leitura.strip()
+        if '://' in c or '\n' in c or '\x00' in c:
+            return []
+        m = re.match(r'^([A-Za-z]):(?![\\/])(.*)$', c)
+        if m:
+            saida = []
+            for b in bases:
+                if os.path.splitdrive(b)[0].lower() == m.group(1).lower() + ':':
+                    saida.append(os.path.normpath(os.path.join(b, m.group(2))))
+            return saida or [os.path.normpath(m.group(1) + ':\\' + m.group(2))]
+        if not c:
+            return list(bases)
+        if c[0] in '/\\~' or re.match(r'^[A-Za-z]:[\\/]', c) or c.lower().startswith('file:'):
+            return [_absoluto(c, self.cwd)]
+        return [_absoluto(c, b) for b in bases]
+
+    def _pedacos(self, texto):
+        """Os pedacos do texto que podem ser caminho: o texto inteiro, o que esta entre aspas, os literais em sequencia
+        juntos (os.path.join, +, Path / 'x'), as palavras soltas (com e sem chaves e colchetes nas pontas; com o espaco
+        escapado, a palavra seguinte junto; com ${NOME:-valor}, o valor) e os candidatos das regras."""
+        pedacos = {texto}
+        for m in re.finditer(r'"([^"\n]*)"|\'([^\'\n]*)\'', texto):
+            pedacos.add(m.group(1) if m.group(1) is not None else m.group(2))
+        for m in LITERAIS_EM_SEQUENCIA.finditer(texto):
+            s, junto, fim = m.group(0), None, 0
+            for lit in re.finditer(LITERAL, s):
+                valor = re.sub(r'''^[rRbBuUfF]{0,2}["']|["']$''', '', lit.group(0))
+                if junto is None:
+                    junto = valor
+                else:
+                    sep = re.search(r'[,+/]', s[fim:lit.start()])
+                    junto += ('' if sep and sep.group(0) == '+' else '/') + valor
+                fim = lit.end()
+            if junto:
+                pedacos.add(junto)
+        for parte in list(pedacos):
+            partes = [parte]
+            if '${' in parte:
+                partes.append(VALOR_PADRAO.sub(r'\1', parte))
+            for pt in partes:
+                palavras = re.split(r'[\s|;&<>(),=]+', pt)
+                if '\\ ' in pt:
+                    palavras += re.split(r'(?:(?<!\\)\s|[|;&<>(),=])+', pt)
+                for p in palavras:
+                    p = p.strip('\'"`^@')
+                    if p.startswith('-'):
+                        p = re.sub(r'^-\w+:(?!/)', '', p)  # -Path:C:\x, como em candidatos
+                    if p:
+                        pedacos.add(p)
+                        pedacos.add(p.strip('{}[]'))
+        # os candidatos das regras; no texto grande (um conteudo gravado), as palavras acima ja os cobrem e a volta
+        # dupla so gastaria tempo
+        if len(texto) <= LIMITE_DOS_CANDIDATOS:
+            pedacos.update(candidatos(texto))
+        return [p for p in pedacos if p and not p.startswith('-') and '\n' not in p]
+
+    def _bases(self):
+        """O cwd, as pastas de TROCA_DE_PASTA, o root dado e, com o texto que leva a pasta do usuario, a pasta do
+        usuario. Cada troca de pasta entra pela cadeia (contra a pasta corrente, na ordem do texto, como o shell a
+        segue; o alvo absoluto tambem) e cruzada contra as bases anteriores (o gancho nao sabe qual cd roda). A cadeia
+        entra sempre, ate LIMITE_DA_CADEIA (o estouro conta como evidencia); a cruzada, ate LIMITE_DE_BASES."""
+        bases = [os.path.normpath(self.cwd)]
+        if self.raiz_dada:
+            bases.append(_absoluto(self.raiz_dada, self.cwd))
+        corrente = bases[0]
+        for m in TROCA_DE_PASTA.finditer(self.texto):
+            leituras = self._leituras(m.group(1))
+            seguidas = [p for leitura in leituras for p in self._resolver(leitura, [corrente])]
+            cruzadas = [p for leitura in leituras for p in self._resolver(leitura, list(bases))]
+            crua = m.group(1).strip().strip('\'"`')
+            if crua and not NOME_INCERTO.search(crua):
+                proxima = self._resolver(crua, [corrente])
+                corrente = proxima[0] if proxima else corrente
+            for p in seguidas:
+                if p not in bases:
+                    if len(bases) >= LIMITE_DA_CADEIA:
+                        self.estouro = True
+                        return bases
+                    bases.append(p)
+            for p in cruzadas:
+                if p not in bases and len(bases) < LIMITE_DE_BASES:
+                    bases.append(p)
+        if CASA.search(self.texto):
+            casa = os.path.normpath(os.path.expanduser('~'))
+            # a pasta do usuario que entra so por CASA (nem cwd nem troca de pasta): conferida so para cima
+            if os.path.normcase(casa) not in {os.path.normcase(b) for b in bases}:
+                self.casa = casa
+                bases.append(casa)
+        return bases
+
+    def _casa_ou_acima(self, pasta):
+        """True para a pasta do usuario e as pastas acima dela: o ancestral de um caminho que nao existe que cai nelas
+        nao entra na busca de cima para baixo (quinta rodada, 01/12/2026: '~/lib/x', o alias do Vite, levava a casa
+        inteira para a busca). A casa citada como tal (~, $HOME) existe e entra como pasta citada."""
+        try:
+            return _dentro_de(os.path.expanduser('~'), pasta)
+        except (OSError, ValueError):
+            return True
+
+    def _ancestral_pela_lista(self, base, leitura):
+        """O ancestral mais fundo que existe da leitura relativa contra a base, achado pelas listas das pastas (lidas
+        uma vez cada), quando um nome dela falta; None quando o caminho existe inteiro ou quando a lista nao decide
+        (entao o caminho vai ao disco, como antes). Quinta rodada (01/12/2026): o conteudo com milhares de caminhos
+        relativos de pastas que ainda nao existem (saida/N/peca.png) nao vai ao disco caminho a caminho. O nome com
+        ponto ou espaco no fim, til ou dois-pontos (que o Windows normaliza ou le como unidade), o . e o .., a lista
+        grande demais ou ilegivel e a biblioteca configurada abaixo da base deixam a decisao com o disco."""
+        c = leitura.strip().strip('\'"').replace('\\', '/')
+        if not c or c[0] == '/' or ':' in c or '~' in c:
+            return None
+        nomes = [n for n in c.split('/') if n]
+        if not nomes or any(n in ('.', '..') or n[-1] in '. \t' for n in nomes):
+            return None
+        if any(_dentro_de(b, base) for b in self.biblioteca()):
+            return None
+        pasta = base
+        for i, nome in enumerate(nomes):
+            if os.name == 'nt' and re.search(r'[<>"|?*\x00-\x1f]', nome):
+                return pasta  # nome que o Windows nao aceita: nao existe
+            filhos = self._ler_filhos(pasta)
+            if filhos is None:
+                return None
+            # no Windows, a lista guarda tambem o nome em minusculas (o lower e mais barato que o normcase)
+            tipo = filhos.get(nome.lower() if os.name == 'nt' else nome)
+            if not tipo:
+                return pasta
+            pasta = os.path.join(pasta, nome)
+            if tipo != 2 and i + 1 < len(nomes):
+                return pasta  # um arquivo no meio do caminho e o ancestral (nada existe abaixo dele)
+        return None
+
+    def _cansou(self, peso):
+        """Soma o peso de uma conferencia de caminho (1 pela lista, 4 pelo disco); True acima de LIMITE_DE_TRABALHO
+        (quinta rodada, 01/12/2026)."""
+        self.trabalho += peso
+        if self.trabalho > LIMITE_DE_TRABALHO:
+            self.cansado = True
+        return self.cansado
+
+    # -------------------------------------------------------------- a decisao
+    def tem_evidencia(self):
+        if not self.cwd:
+            return True
+        try:
+            return self._tem_evidencia()
+        except (OSError, ValueError, RecursionError, MemoryError):
+            return True  # duvida: a evidencia que nao se confere conta
+
+    def _tem_evidencia(self):
+        cwd = os.path.normpath(self.cwd)
+        if self.no_territorio(cwd):
+            return True
+        bases = self._bases()
+        # as bases (a pasta do cd, o root, a do usuario) tambem sao conferidas; a busca de cima para baixo e so no cwd e
+        # nas pastas citadas
+        if self.estouro or any(self.no_territorio(b) for b in bases):
+            return True
+        pedacos = set()
+        for s in self.textos:
+            pedacos.update(self._pedacos(s))
+        if len(pedacos) > LIMITE_DE_PEDACOS:
+            pedacos = {p for p in pedacos if CARA_DE_CAMINHO.search(p)}
+            if len(pedacos) > LIMITE_DE_PEDACOS:
+                return True
+        # quinta rodada (01/12/2026): os pedacos com cara de caminho absoluto primeiro, para o orcamento de trabalho, se
+        # estourar, cortar so os relativos
+        pedacos = sorted(pedacos, key=lambda p: (not ABSOLUTO_NO_COMECO.match(p.strip().strip('\'"`')), p))
+        pastas, vistos, soltos, citadas = [cwd], set(), [], set()
+        muitos = len(pedacos) > CONSULTAS_ANTES_DA_LISTA
+        # com muitos pedacos, a lista de cada base (lida uma vez) separa o nome solto que nao existe em nenhuma: o
+        # ancestral dele e a propria base, ja conferida (o conteudo grande, como um SVG, nao vai ao disco palavra a
+        # palavra). Uma base sem lista (grande demais, ilegivel) desliga o atalho
+        listas = [self._ler_filhos(b) for b in bases] if muitos else [None]
+        if any(lista is None for lista in listas):
+            listas = None
+        # quinta rodada (01/12/2026): o caminho relativo cujo primeiro nome nao e entrada de nenhuma base tem, contra
+        # cada uma, a propria base como ancestral mais fundo que existe (ja conferida); com a biblioteca configurada
+        # abaixo de uma base (talvez ainda sem existir), o atalho fica desligado
+        if listas is not None and any(_dentro_de(b, base) for b in self.biblioteca() for base in bases):
+            listas_dos_primeiros = None
+        else:
+            listas_dos_primeiros = listas
+        casa = os.path.normcase(self.casa) if self.casa else None
+
+        def cita(pasta):
+            kp = os.path.normcase(pasta)
+            if kp not in citadas:
+                pastas.append(pasta)
+                citadas.add(kp)
+
+        for pedaco in pedacos:
+            if self.cansado:
+                break
+            if listas is not None and not NOME_COM_ALGO_A_MAIS.search(pedaco) and pedaco not in ('.', '..'):
+                nome = pedaco.lower()
+                if not any(nome in lista for lista in listas):
+                    continue
+            for leitura in self._leituras(pedaco):
+                if self.estouro:
+                    return True
+                if self.cansado:
+                    break
+                leitura = leitura.strip()
+                if not leitura:
+                    continue  # a parte fixa vazia e a propria base, ja conferida
+                com_barra = bool(re.search(r'[\\/]', leitura))
+                # a barra solta (a divisao, o fim de uma tag) nao cita a raiz
+                so_barra = not leitura.strip('\\/')
+                relativa = not (leitura[0] in '/\\~' or re.match(r'^[A-Za-z]:[\\/]', leitura) or
+                                leitura.lower().startswith('file:'))
+                if relativa and listas_dos_primeiros is not None:
+                    primeiro = _primeiro_nome(leitura)
+                    if primeiro is not None and not any(primeiro in lista for lista in listas_dos_primeiros):
+                        continue
+                # o nome solto (sem barra) que nao e entrada da base nao existe, e o ancestral dele e a propria base,
+                # ja conferida: com muitos pedacos, a lista da base (lida uma vez) poupa o disco e o resto do caminho
+                simples = muitos and relativa and not com_barra and leitura not in ('.', '..') and \
+                    not re.search(r'[.\s]$|[~:]', leitura)
+                nome = os.path.normcase(leitura) if simples else None
+                for base in bases if relativa else bases[:1]:
+                    # quinta rodada: contra a pasta do usuario que entrou so por CASA, a leitura e conferida so para
+                    # cima (no_territorio), e o . e o .. (so pontos e barras) nem isso: o cwd nao vira a casa
+                    da_casa = casa is not None and os.path.normcase(base) == casa
+                    if da_casa and not leitura.strip('\\/.'):
+                        continue
+                    if simples:
+                        filhos = self._ler_filhos(base)
+                        if filhos is not None and nome not in filhos:
+                            continue
+                    elif muitos and relativa and com_barra:
+                        # quinta rodada: com muitos pedacos, o caminho relativo que nao existe tem o ancestral achado
+                        # pelas listas das pastas; a decisao e a mesma do caminho pelo disco (abaixo)
+                        anc = self._ancestral_pela_lista(base, leitura)
+                        if anc is not None:
+                            ka = os.path.normcase(anc)
+                            if ka == os.path.normcase(base):
+                                continue  # a propria base, ja conferida
+                            if self._cansou(1):
+                                break
+                            if self.no_territorio(anc):
+                                return True
+                            if not da_casa:
+                                if not _e_raiz(anc) and not self._casa_ou_acima(anc) and _dentro_de(anc, base):
+                                    cita(anc)
+                                soltos.append(leitura)
+                            continue
+                    for caminho in self._resolver(leitura, [base]):
+                        k = os.path.normcase(caminho)
+                        if k in vistos:
+                            continue
+                        if self._cansou(4):
+                            break
+                        if self.no_territorio(caminho):
+                            return True
+                        if da_casa:
+                            continue
+                        vistos.add(k)
+                        existe = self._existente(caminho)
+                        if existe is None:
+                            continue
+                        if os.path.normcase(existe) == k:
+                            pasta = existe if self._tipo(existe) == 2 else \
+                                (os.path.dirname(existe) if com_barra else None)
+                            if pasta and not so_barra and (pasta == existe or not _e_raiz(pasta)):
+                                cita(pasta)
+                        elif com_barra:
+                            # o caminho nao existe: a pasta mais funda que existe entra na busca quando o proprio
+                            # pedaco a alcanca (abaixo da base do relativo; nunca a raiz, que so conta citada como
+                            # tal, nem a pasta do usuario ou uma acima dela, quinta rodada); o relativo e tentado de
+                            # novo contra as pastas citadas
+                            if not _e_raiz(existe) and not self._casa_ou_acima(existe) and \
+                                    (not relativa or _dentro_de(existe, base) and
+                                     os.path.normcase(existe) != os.path.normcase(base)):
+                                cita(existe)
+                            if relativa:
+                                soltos.append(leitura)
+                    if self.cansado:
+                        break
+        # o relativo que nao existe contra as bases, junto de cada pasta citada (os.path.join(pasta, 'a/b/x.psd'));
+        # com muitos pedacos, a lista da pasta pula o que tem o primeiro nome fora dela (quinta rodada)
+        # (o arquivo citado fica de fora: abaixo dele nada existe, e ele ja foi conferido; a pasta e a de fora do laco)
+        outras = [p for p in dict.fromkeys(pastas) if os.path.normcase(p) != os.path.normcase(cwd) and
+                  self._tipo(p) == 2][:LIMITE_DE_BASES]
+        soltos = [(leitura, _primeiro_nome(leitura)) for leitura in dict.fromkeys(soltos)]
+        for pasta in outras:
+            if self.cansado:
+                break
+            filhos = self._ler_filhos(pasta) if muitos else None
+            for leitura, primeiro in soltos:
+                if filhos is not None and primeiro is not None and primeiro not in filhos:
+                    continue  # o primeiro nome falta: o ancestral e a propria pasta, ja conferida
+                anc = self._ancestral_pela_lista(pasta, leitura) if muitos else None
+                if anc is not None and os.path.normcase(anc) == os.path.normcase(pasta):
+                    continue
+                if self._cansou(1 if anc is not None else 4):
+                    break
+                if self.no_territorio(anc if anc is not None else os.path.normpath(os.path.join(pasta, leitura))):
+                    return True
+        # a busca de cima para baixo roda mesmo com o orcamento de trabalho estourado (o cwd primeiro)
+        feitas = set()
+        for pasta in pastas:
+            k = os.path.normcase(pasta)
+            if k in feitas:
+                continue
+            feitas.add(k)
+            if self.contem(pasta, k in citadas):
+                return True
+        return self.palavra_do_vapt if self.cansado else False
 
 
 def decidir(evento):

@@ -31,6 +31,19 @@ def g():
     return _gancho()
 
 
+@pytest.fixture(autouse=True)
+def biblioteca_configurada(tmp_path, monkeypatch):
+    """30/11/2026, decisao (c) do Duda: uma pasta qualquer chamada marcas nao e mais territorio; so a biblioteca
+    configurada conta (options.biblioteca_agencia do plugin no settings.json). Os casos abaixo rodam com a pasta do
+    teste (o cwd) como biblioteca configurada, num settings.json de teste; fora dela, test_gancho_falsos_positivos.py."""
+    import json
+    config = tmp_path / 'config-claude-marcas'
+    config.mkdir()
+    (config / 'settings.json').write_text(json.dumps({'pluginConfigs': {
+        'vapt@vapt-local': {'options': {'biblioteca_agencia': str(tmp_path)}}}}), encoding='utf-8')
+    monkeypatch.setenv('CLAUDE_CONFIG_DIR', str(config))
+
+
 def _decidir(g, ferramenta, entrada, cwd):
     return g.decidir_com_motivo({'tool_name': ferramenta, 'tool_input': entrada, 'cwd': str(cwd)})
 

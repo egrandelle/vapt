@@ -2,6 +2,17 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.19.6 (01/12/2026): o Vapt não atrapalha mais os seus outros projetos
+
+O Vapt tem uma trava que impede o Claude de ler o que é só seu no job e de fazer o que só você faz. Ela vale para toda ação do Claude, em qualquer pasta, e até a 0.19.5 também barrava trabalho comum em projetos sem relação com o Vapt. Agora a trava só nega o que toca o Vapt.
+
+- O que conta como Vapt: uma pasta de job, uma pasta que contém um job, a pasta da biblioteca que você configurou no plugin, e os comandos do próprio Vapt.
+- Fora disso, o Claude trabalha sem trava: copiar ou ler uma fonte, abrir um PSD, gravar arquivos por variável ou depois de mudar de pasta, usar pastas chamadas "entrega" ou "briefing", e falar de "render" ou "entrada" num texto.
+- Dentro de um job e na biblioteca, nada mudou: o Claude continua sem ler o PSD, as fontes e o que é só seu, e continua sem gravar no lugar das sugestões. Na dúvida, dentro do Vapt a trava nega.
+- Render, confirmações, aprovação e entrega continuam só com você, em qualquer pasta.
+- Uma pasta qualquer chamada "marcas" deixa de ser tratada como biblioteca. Só a biblioteca configurada no plugin conta.
+- Ainda fica para depois: o Claude continua sem abrir endereços do próprio computador (localhost) que terminam em /api, /render, /final ou /controle, mesmo de outros projetos.
+
 ## 0.19.5 (30/11/2026): o que você apagou vira oferta nas outras famílias
 
 Item 11 dos pedidos de 25/11, caminho C. Depois que você confirma uma família, o que você apagou nela aparece como oferta nas outras famílias. Nada muda sem o seu clique.

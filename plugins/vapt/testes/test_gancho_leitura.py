@@ -215,7 +215,9 @@ def _fora(tmp_path):
 @pytest.mark.parametrize('nome', ['kv.psd', 'KV.PSB'] + ['face' + e for e in (
     '.ttf', '.otf', '.woff', '.woff2', '.ttc', '.otc', '.dfont', '.pfb', '.pfm', '.afm', '.eot', '.pfa', '.fon', '.fnt',
     '.bdf', '.pcf', '.suit', '.lwfn', '.t42')])
-def test_fora_do_job_psd_e_fonte_sao_negados(g, tmp_path, nome):
+def test_fora_do_job_psd_e_fonte_sao_negados(g, job, tmp_path, nome):
+    # revisao de 30/11/2026 (escopo do gancho): fora do job, PSD e fonte so sao negados no territorio do Vapt; aqui o
+    # cwd (tmp_path) contem o job. Numa pasta comum eles passam (test_gancho_falsos_positivos.py)
     alvo = _fora(tmp_path) / nome
     for ferramenta, evento in _eventos_de_leitura(alvo, str(tmp_path)).items():
         if ferramenta == 'Glob':
@@ -223,8 +225,15 @@ def test_fora_do_job_psd_e_fonte_sao_negados(g, tmp_path, nome):
         assert g.decidir(evento) == 'deny', (ferramenta, nome)
 
 
-def test_fora_do_job_a_biblioteca_de_marcas_e_negada(g, tmp_path):
+def test_fora_do_job_a_biblioteca_de_marcas_e_negada(g, tmp_path, monkeypatch):
     """Compat, sai na 0.20.0 (nº213): a biblioteca antiga fica no disco do DA, sem uso pelo motor."""
+    # 30/11/2026, decisao (c) do Duda: so a biblioteca configurada e territorio; aqui tmp_path/biblioteca e a do
+    # settings.json de teste. Uma pasta marcas fora dela passa (test_gancho_falsos_positivos.py)
+    config = tmp_path / 'config-claude'
+    config.mkdir()
+    (config / 'settings.json').write_text(json.dumps({'pluginConfigs': {
+        'vapt@vapt-local': {'options': {'biblioteca_agencia': str(tmp_path / 'biblioteca')}}}}), encoding='utf-8')
+    monkeypatch.setenv('CLAUDE_CONFIG_DIR', str(config))
     perfil =tmp_path / 'biblioteca' / 'marcas' / 'marca-x' / 'perfil-marca.json'
     perfil.parent.mkdir(parents=True)
     perfil.write_text('{}', encoding='utf-8')
@@ -376,7 +385,8 @@ def test_envio_pelo_terminal_e_negado(g, job, tmp_path, comando):
         assert _cmd(g, ferramenta, cmd, tmp_path) == 'deny', cmd
 
 
-def test_envio_pelo_terminal_de_psd_e_fonte_fora_do_job_e_negado(g, tmp_path):
+def test_envio_pelo_terminal_de_psd_e_fonte_fora_do_job_e_negado(g, job, tmp_path):
+    # revisao de 30/11/2026 (escopo do gancho): no territorio do Vapt (o cwd contem o job); numa pasta comum passa
     fora = _fora(tmp_path)
     fora.mkdir()
     (fora / 'kv.psd').write_bytes(b'sintetico')
@@ -443,7 +453,9 @@ def test_ligacao_fisica_na_lista_permitida_e_negada(g, job, tmp_path):
         assert g.decidir(evento) == 'deny', evento
 
 
-def test_ligacao_simbolica_de_nome_inocente_e_conferida_pelo_alvo(g, tmp_path):
+def test_ligacao_simbolica_de_nome_inocente_e_conferida_pelo_alvo(g, job, tmp_path):
+    # 30/11/2026 (escopo do gancho; decisao (c) do Duda): PSD e marcas fora do job so pesam no territorio do Vapt; aqui o
+    # cwd (tmp_path) contem o job. Numa pasta comum passam (test_gancho_falsos_positivos.py)
     import os
     fora = _fora(tmp_path)
     fora.mkdir()

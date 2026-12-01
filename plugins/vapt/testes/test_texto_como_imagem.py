@@ -620,26 +620,38 @@ def test_face_nao_declarada_na_camada_declarada_continua_faltando(job_base):
     assert sit == {PS: 'texto_como_imagem', g: 'ausente'}
 
 
+# 0.19.6 (decisao 220, aval do Duda em 30/11/2026): o gancho so nega no territorio do Vapt, entao as pastas kv-x e
+# output-vapt sao jobs de verdade (estado.json) em tmp_path; {W} e a raiz no Windows e {P} a mesma raiz no Git Bash
 @pytest.mark.parametrize('ferramenta,cwd,comando', [
-    ('PowerShell', 'C:\\jobs\\kv-x\\briefing', "Set-Content -Path texto-como-imagem.json -Value '{}'"),
-    ('Bash', 'C:\\jobs\\kv-x\\briefing', "echo '{}' > texto-como-imagem.json"),
-    ('Bash', 'C:\\jobs\\kv-x\\briefing', "echo '{}' > outro.json"),
-    ('PowerShell', None, "Set-Location C:\\jobs\\kv-x\\briefing; Set-Content -Path texto-como-imagem.json -Value '{}'"),
-    ('Bash', None, "cd /c/jobs/kv-x/briefing && echo '{}' > texto-como-imagem.json"),
-    ('Bash', None, 'cp /c/tmp/texto-como-imagem.json /c/jobs/kv-x/briefing'),
-    ('Bash', None, 'cp /c/tmp/x.json /c/jobs/kv-x/briefing'),
-    ('PowerShell', None, 'Copy-Item C:\\tmp\\texto-como-imagem.json -Destination C:\\jobs\\kv-x\\briefing'),
-    ('PowerShell', None, 'Copy-Item C:\\tmp\\x.json -Destination C:\\jobs\\kv-x\\derivacao'),
-    ('Bash', 'C:\\jobs\\kv-x', 'cp /c/tmp/x.json briefing'),
+    ('PowerShell', '{W}\\jobs\\kv-x\\briefing', "Set-Content -Path texto-como-imagem.json -Value '{}'"),
+    ('Bash', '{W}\\jobs\\kv-x\\briefing', "echo '{}' > texto-como-imagem.json"),
+    ('Bash', '{W}\\jobs\\kv-x\\briefing', "echo '{}' > outro.json"),
+    ('PowerShell', None, "Set-Location {W}\\jobs\\kv-x\\briefing; Set-Content -Path texto-como-imagem.json -Value '{}'"),
+    ('Bash', None, "cd {P}/jobs/kv-x/briefing && echo '{}' > texto-como-imagem.json"),
+    ('Bash', None, 'cp /c/tmp/texto-como-imagem.json {P}/jobs/kv-x/briefing'),
+    ('Bash', None, 'cp /c/tmp/x.json {P}/jobs/kv-x/briefing'),
+    ('PowerShell', None, 'Copy-Item C:\\tmp\\texto-como-imagem.json -Destination {W}\\jobs\\kv-x\\briefing'),
+    ('PowerShell', None, 'Copy-Item C:\\tmp\\x.json -Destination {W}\\jobs\\kv-x\\derivacao'),
+    ('Bash', '{W}\\jobs\\kv-x', 'cp /c/tmp/x.json briefing'),
     # 0.18.0: a pasta do job padrao, output-vapt, termina em "vapt" e continua protegida
-    ('Bash', 'C:\\trabalho\\output-vapt\\briefing', "echo '{}' > novo.json"),
-    ('Bash', None, 'cp /c/tmp/x.json /c/trabalho/output-vapt/entrega'),
-    ('PowerShell', None, 'Copy-Item C:\\tmp\\x.json -Destination C:\\trabalho\\output-vapt\\derivacao'),
+    ('Bash', '{W}\\trabalho\\output-vapt\\briefing', "echo '{}' > novo.json"),
+    ('Bash', None, 'cp /c/tmp/x.json {P}/trabalho/output-vapt/entrega'),
+    ('PowerShell', None, 'Copy-Item C:\\tmp\\x.json -Destination {W}\\trabalho\\output-vapt\\derivacao'),
 ])
-def test_gancho_nega_a_declaracao_pelo_cwd_e_pela_pasta_sem_barra(ferramenta, cwd, comando):
+def test_gancho_nega_a_declaracao_pelo_cwd_e_pela_pasta_sem_barra(ferramenta, cwd, comando, tmp_path):
     """Seguranca D1: o gancho olha o cwd do evento e a pasta do DA sem a barra do fim."""
+    for job in (tmp_path / 'jobs' / 'kv-x', tmp_path / 'trabalho' / 'output-vapt'):
+        for pasta in ('briefing', 'derivacao', 'entrega'):
+            (job / pasta).mkdir(parents=True)
+        (job / 'estado.json').write_text('{}', encoding='utf-8')
+    raiz = str(tmp_path)
+    posix = '/' + raiz[0].lower() + raiz[2:].replace('\\', '/')
+
+    def montar(t):
+        return t.replace('{W}', raiz).replace('{P}', posix)
     g = tts._gancho()
-    assert g.decidir({'tool_name': ferramenta, 'cwd': cwd, 'tool_input': {'command': comando}}) == 'deny'
+    evento = {'tool_name': ferramenta, 'cwd': cwd and montar(cwd), 'tool_input': {'command': montar(comando)}}
+    assert g.decidir(evento) == 'deny'
 
 
 _PACOTE = Path(__file__).resolve().parents[1] / 'motor' / 'vapt'
