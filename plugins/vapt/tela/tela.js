@@ -2989,9 +2989,6 @@
     const k = v.funcao === 'indeterminado' ? String(v.raiz) : v.funcao;
     const d = alvo[k] || { regra: null, x: null, y: null };
     if (campo === 'ancora') { d.x = valor[0]; d.y = valor[1]; } else d.regra = valor;
-    // nº213, compat da 0.19.x: o rascunho antigo pode trazer a origem do padrao da marca; qualquer clique do DA a tira,
-    // e o valor fica como escolha dele. Sai na 0.20.0
-    if (d.origem) delete d.origem;
     alvo[k] = d;
     p2idx.design = v.chave;
     mudouDesign();
@@ -3077,8 +3074,6 @@
       const d = alvo[k] || { regra: null, x: null, y: null };
       d.x = a.x;
       d.y = a.y;
-      // nº213, compat da 0.19.x: a origem antiga do padrao da marca sai com o clique do DA. Sai na 0.20.0
-      if (d.origem) delete d.origem;
       alvo[k] = d;
     });
     mudouDesign();

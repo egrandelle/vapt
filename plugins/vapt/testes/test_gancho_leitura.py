@@ -4,8 +4,8 @@
 Dentro de uma pasta de job (a pasta com estado.json, achada subindo a partir do caminho pedido), o Claude le so a lista
 permitida de sugestoes/; todo o resto do job e negado pelas ferramentas Read, Glob e Grep, pelos comandos de leitura
 da Bash e da PowerShell e pelas ferramentas que sobem arquivo para fora (mcp__*, Artifact, SendUserFile). Fora de um
-job, PSD, PSB, arquivo de fonte e a biblioteca de marcas sao negados (a biblioteca antiga, sem uso pelo motor desde a
-0.19.0; compat, sai na 0.20.0, nº213). Busca recursiva com raiz que contem pasta negada e negada, menos na raiz
+job, PSD, PSB e arquivo de fonte sao negados no territorio do Vapt (a regra da biblioteca antiga de marcas saiu na
+0.20.1, nº213 e nº223). Busca recursiva com raiz que contem pasta negada e negada, menos na raiz
 sugestoes/. O codigo-fonte do motor continua legivel, e os tres comandos do motor que recebem
 PSD ou fonte no argumento passam pelo interpretador do interpretador.json (medicao da secao 7.6).
 
@@ -225,22 +225,24 @@ def test_fora_do_job_psd_e_fonte_sao_negados(g, job, tmp_path, nome):
         assert g.decidir(evento) == 'deny', (ferramenta, nome)
 
 
-def test_fora_do_job_a_biblioteca_de_marcas_e_negada(g, tmp_path, monkeypatch):
-    """Compat, sai na 0.20.0 (nº213): a biblioteca antiga fica no disco do DA, sem uso pelo motor."""
-    # 30/11/2026, decisao (c) do Duda: so a biblioteca configurada e territorio; aqui tmp_path/biblioteca e a do
-    # settings.json de teste. Uma pasta marcas fora dela passa (test_gancho_falsos_positivos.py)
+def test_fora_do_job_a_biblioteca_antiga_de_marcas_passa(g, tmp_path, monkeypatch):
+    """0.20.1 (nº213, 3; nº223): a regra de marcas e a biblioteca configurada como territorio sairam. Com a biblioteca
+    antiga ainda no settings.json e no disco, e sem job, a leitura do perfil e a busca nela passam."""
     config = tmp_path / 'config-claude'
     config.mkdir()
     (config / 'settings.json').write_text(json.dumps({'pluginConfigs': {
         'vapt@vapt-local': {'options': {'biblioteca_agencia': str(tmp_path / 'biblioteca')}}}}), encoding='utf-8')
     monkeypatch.setenv('CLAUDE_CONFIG_DIR', str(config))
-    perfil =tmp_path / 'biblioteca' / 'marcas' / 'marca-x' / 'perfil-marca.json'
+    perfil = tmp_path / 'biblioteca' / 'marcas' / 'marca-x' / 'perfil-marca.json'
     perfil.parent.mkdir(parents=True)
     perfil.write_text('{}', encoding='utf-8')
     for ferramenta, evento in _eventos_de_leitura(perfil, str(tmp_path)).items():
-        assert g.decidir(evento) == 'deny', ferramenta
+        assert g.decidir(evento) is None, ferramenta
     assert g.decidir({'tool_name': 'Glob', 'tool_input': {'pattern': '**/*', 'path': str(tmp_path / 'biblioteca')},
-                      'cwd': str(tmp_path)}) == 'deny'
+                      'cwd': str(tmp_path)}) is None
+    # sem cwd (a duvida conta como territorio), o envio de um caminho com marcas/ deixa de ser negado pelo texto
+    assert g.decidir({'tool_name': 'SendUserFile', 'tool_input': {'path': 'C:/agencia/marcas/m1/perfil-marca.json'}}) \
+        is None
 
 
 def test_codigo_do_motor_continua_legivel(g):
@@ -292,8 +294,6 @@ def test_comando_do_motor_encadeado_com_leitura_e_negado(g, job, tmp_path, inter
     {'files': ['C:/x/render/f1/master.png']},
     {'path': 'C:\\x\\entrega\\aprovados\\f1.jpg'},
     {'text': 'anexo C:/x/briefing/briefing.json'},
-    # a biblioteca antiga de marcas: compat, sai na 0.20.0 (nº213)
-    {'path': 'C:/agencia/marcas/m1/perfil-marca.json'},
     {'arquivo': 'D:/qualquer/face.woff2'},
     {'url': 'file:///C:/x/kv.PSD'},
     {'arquivo': 'D:/qualquer/kv.psb'},
@@ -454,13 +454,13 @@ def test_ligacao_fisica_na_lista_permitida_e_negada(g, job, tmp_path):
 
 
 def test_ligacao_simbolica_de_nome_inocente_e_conferida_pelo_alvo(g, job, tmp_path):
-    # 30/11/2026 (escopo do gancho; decisao (c) do Duda): PSD e marcas fora do job so pesam no territorio do Vapt; aqui o
-    # cwd (tmp_path) contem o job. Numa pasta comum passam (test_gancho_falsos_positivos.py)
+    # 30/11/2026 (escopo do gancho; decisao (c) do Duda): PSD fora do job so pesa no territorio do Vapt; aqui o cwd
+    # (tmp_path) contem o job. Numa pasta comum passa (test_gancho_falsos_positivos.py)
     import os
     fora = _fora(tmp_path)
     fora.mkdir()
     (fora / 'kv.psd').write_bytes(b'sintetico')
-    # o perfil da biblioteca antiga de marcas: compat, sai na 0.20.0 (nº213)
+    # o perfil da biblioteca antiga de marcas: a regra de marcas saiu na 0.20.1 (nº223), e a ligacao para ele passa
     marcas = tmp_path / 'biblioteca' / 'marcas' / 'm1'
     marcas.mkdir(parents=True)
     (marcas / 'perfil-marca.json').write_text('{}', encoding='utf-8')
@@ -469,12 +469,12 @@ def test_ligacao_simbolica_de_nome_inocente_e_conferida_pelo_alvo(g, job, tmp_pa
         os.symlink(marcas / 'perfil-marca.json', fora / 'perfil.txt')
     except (OSError, NotImplementedError):
         pytest.skip('ligacao simbolica indisponivel nesta maquina')
-    for nome in ('inocente.txt', 'perfil.txt'):
+    for nome, esperado in (('inocente.txt', 'deny'), ('perfil.txt', None)):
         for evento in ({'tool_name': 'Read', 'tool_input': {'file_path': str(fora / nome)}},
                        {'tool_name': 'Bash', 'tool_input': {'command': 'cat %s' % (fora / nome).as_posix()}},
                        {'tool_name': 'Artifact', 'tool_input': {'file_path': str(fora / nome)}}):
             evento['cwd'] = str(tmp_path)
-            assert g.decidir(evento) == 'deny', evento
+            assert g.decidir(evento) == esperado, evento
 
 
 def test_job_em_pasta_oculta_e_visto_na_busca_recursiva(g, tmp_path):
@@ -523,9 +523,6 @@ def test_o_que_nao_toca_o_job_continua_passando(g, job, tmp_path):
     py = 'C:/Users/da/.venv/Scripts/python.exe'
     for cmd, cwd in (
             ('"%s" -m vapt --envelope --teto-modo-dados c job proxima "%s"' % (py, j), tmp_path),
-            # a linha antiga com --biblioteca (aceita e ignorada pelo motor): compat, sai na 0.20.0 (nº213)
-            ('& "%s" -m vapt --envelope --teto-modo-dados c --biblioteca "%s" tela abrir --job "%s"'
-             % (py, tmp_path.as_posix(), j), tmp_path),
             ('python -m vapt --envelope --teto-modo-dados c doctor', tmp_path),
             ('git status', RAIZ_PLUGIN), ('git diff -- "*.psd"', RAIZ_PLUGIN), ('ls -la', RAIZ_PLUGIN),
             ('python -m pytest -p no:cacheprovider testes/test_gancho_leitura.py -q', RAIZ_PLUGIN),

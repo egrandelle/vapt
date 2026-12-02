@@ -1138,9 +1138,9 @@ def test_salvar_e_seguir_no_chromium(job, modelo):
 
 
 # ------------------------------------------------------------------ 0.19.0: a biblioteca de marca saiu (nº213)
-# Compat do job aberto antes da 0.19.0, so na 0.19.x (sai na 0.20.0): briefing/marca.json fica orfao (nada le nem
-# apaga), a origem padrao_marca do rascunho (design[f].origem) e tolerada pelo esquema e ignorada, e o briefing ja
-# gravado com padrao_marca continua valido pelo enum do briefing/1. Ref e id de marca sinteticos.
+# briefing/marca.json de um job aberto antes da 0.19.0 fica orfao (nada le nem apaga; nº213, 2 e 4). A compat da
+# origem padrao_marca (no rascunho e no briefing) saiu na 0.20.1 (nº213, 3; nº223): o briefing gravado com ela deixa
+# de seguir o briefing/1. Ref e id de marca sinteticos.
 ORIGEM_ANTIGA = {'tipo': 'padrao_marca', 'ref': 'marca:%s@v2#job:%s' % ('a' * 32, 'b' * 16)}
 
 
@@ -1149,16 +1149,6 @@ def _marca_orfa(job):
     arq = job / 'briefing' / 'marca.json'
     arq.write_text(json.dumps({'esquema': 'marca-job/1', 'escolha': 'marca', 'marca_id': 'a' * 32}), encoding='utf-8')
     return arq
-
-
-def _passo_2_com_origem_antiga(modelo):
-    """O passo 2 com o Design system como o "Usar o padrao" da 0.18 o deixava no rascunho: a regra e a ancora do titulo
-    e a ancora do logo com a origem padrao_marca."""
-    p2 = _passo_2(modelo['funcoes'])
-    p2['design']['titulo'] = dict(p2['design']['titulo'],
-                                  origem={'regra': dict(ORIGEM_ANTIGA), 'ancora': dict(ORIGEM_ANTIGA)})
-    p2['design']['logo_principal'] = dict(p2['design']['logo_principal'], origem={'ancora': dict(ORIGEM_ANTIGA)})
-    return p2
 
 
 def _com_origem_antiga(b):
@@ -1178,9 +1168,9 @@ def _com_origem_antiga(b):
     return b
 
 
-def test_compat_job_com_marca_orfa_e_origem_antiga_no_rascunho_salva_como_escolha_do_da(job, modelo):
-    # compat, sai na 0.20.0: a tela abre sem bloco de marca, o rascunho com a origem antiga grava, nada fica pendente
-    # e o briefing sai com a origem do Disparo (no modo de teste, fixture_de_teste) e o valor mantido
+def test_job_com_marca_orfa_salva_sem_tocar_o_arquivo(job, modelo):
+    # nº213 (2) e (4): a tela abre sem bloco de marca, nada fica pendente, o briefing sai com a origem do Disparo (no
+    # modo de teste, fixture_de_teste) e o arquivo orfao fica como estava
     orfa = _marca_orfa(job)
     antes = orfa.read_bytes()
     conteudo = te.montar(job)
@@ -1194,12 +1184,9 @@ def test_compat_job_com_marca_orfa_e_origem_antiga_no_rascunho_salva_como_escolh
     try:
         biscoito = tts._entrar(s)
         escolhas = _escolhas(conteudo)
-        assert _gravar_rascunho(s, biscoito, escolhas, _passo_2_com_origem_antiga(modelo)) == 200
+        assert _gravar_rascunho(s, biscoito, escolhas, _passo_2(modelo['funcoes'])) == 200
         assert _ato(s, biscoito, 'modo_dados', {'modo': 'c'})[1] == 200
         _confirmar_todas(s, biscoito, escolhas)
-        # o rascunho guarda a origem antiga, tolerada no esquema rascunho-tela/1
-        dados = contratos.ler(job / tr.ARQUIVO, tr.ESQUEMA)
-        assert dados['design']['titulo']['origem']['regra'] == ORIGEM_ANTIGA
         assert bs.pendencias(job, conteudo) == []
         assert _salvar(s, biscoito, job)[1] == 200
     finally:
@@ -1218,56 +1205,28 @@ def test_compat_job_com_marca_orfa_e_origem_antiga_no_rascunho_salva_como_escolh
     assert orfa.read_bytes() == antes
 
 
-def test_compat_briefing_antigo_com_origem_padrao_marca_valida_e_passa_na_entrega(job):
-    # compat, sai na 0.20.0: o briefing gravado pela 0.18 com a origem padrao_marca continua briefing/1 valido e passa
-    # na conferencia da entrega; o valor fica no enum da origem so para a leitura
+def test_briefing_antigo_com_origem_padrao_marca_e_recusado(job):
+    # nº213 (3), nº223 (0.20.1): o briefing gravado pela 0.18 com "Usar o padrao" (origem padrao_marca) deixa de seguir
+    # o briefing/1. A tela nao abre (recusa briefing_invalido, a mesma de todo briefing fora do contrato), a entrega
+    # recusa, e nenhum traceback chega ao DA
+    from vapt import tela
+    assert 'padrao_marca' not in contratos.carregar_esquema(mb.ESQUEMA)['$defs']['origem']['properties']['tipo']['enum']
     b = _com_origem_antiga(contratos.ler(job / mb.ARQUIVO, 'briefing/1'))
-    _briefing_do_da(job, regras_escala=b['regras_escala'], ancoras=b['ancoras'])
-    gravado = contratos.ler(job / mb.ARQUIVO, 'briefing/1')
-    assert {r['regra']['origem']['tipo'] for r in gravado['regras_escala'] if r.get('funcao')} == {'padrao_marca'}
-    assert mb.conferir_para_entrega(job) == (True, None)
-    assert 'padrao_marca' in contratos.carregar_esquema(mb.ESQUEMA)['$defs']['origem']['properties']['tipo']['enum']
-
-
-def test_compat_salvar_de_novo_o_briefing_antigo_nao_refaz_formato(job, modelo):
-    # compat, sai na 0.20.0: o job salvo pela 0.18 com "Usar o padrao" aparece nao salvo uma vez (a origem mudou), sem
-    # layout a refazer; o "Salvar e seguir" a mais troca so a origem: nenhum formato e refeito (afetados vazio) e a
-    # derivacao e a impressao de cada formato ficam, entao a aprovacao dele (que guarda a impressao) fica
-    from vapt.briefing import historico as bh
-    from vapt.render import derivado
-    conteudo = te.montar(job)
-    familias = _familias(conteudo)
-    s = _servidor(job, conteudo)
-    try:
-        biscoito = tts._entrar(s)
-        escolhas = _escolhas(conteudo)
-        assert _gravar_rascunho(s, biscoito, escolhas, _passo_2_com_origem_antiga(modelo)) == 200
-        assert _ato(s, biscoito, 'modo_dados', {'modo': 'c'})[1] == 200
-        _confirmar_todas(s, biscoito, escolhas)
-        assert _salvar(s, biscoito, job)[1] == 200
-        # a origem antiga do rascunho nao deixa o job nao salvo
-        assert bs.situacao_na_tela(job, familias)['salvo'] is True
-        # o briefing como a 0.18 o gravava (briefing de teste: grava sem disparo, com o historico)
-        mb.gravar_com_historico(job, _com_origem_antiga(mb.ler(job)))
-        antes = _shas_da_derivacao(job)
-        situacao = bs.situacao_na_tela(job, familias)
-        assert situacao['salvo'] is False and 'refazer_layout' not in situacao
-        for fid, _w, _h in FORMATOS:
-            d = _deriv(job, fid)
-            assert nd.impressao_de_agora(job, d) == d['impressao_formato'], fid
-        assert _salvar(s, biscoito, job)[1] == 200
-    finally:
-        s.parar()
-    assert _shas_da_derivacao(job) == antes
-    assert bh.ler(job)['entradas'][-1]['formatos_afetados'] == []
-    assert _eventos(job, 'briefing_confirmado')[-1]['afetados'] == []
-    assert bh.conferir(job) == []
-    assert 'padrao_marca' not in (job / mb.ARQUIVO).read_text(encoding='utf-8')
-    assert bs.situacao_na_tela(job, familias)['salvo'] is True
-    for fid, _w, _h in FORMATOS:
-        d = _deriv(job, fid)
-        assert nd.impressao_de_agora(job, d) == d['impressao_formato'], fid
-        assert derivado.montar(job, fid)[1] == [], fid
+    (job / mb.ARQUIVO).write_text(json.dumps(b, ensure_ascii=False), encoding='utf-8')
+    with pytest.raises(contratos.ErroContrato):
+        mb.ler(job)
+    assert mb.conferir_para_entrega(job) == (False, 'briefing_invalido')
+    with pytest.raises(te.ErroTela) as erro:
+        te.montar(job)
+    assert erro.value.motivo == 'briefing_invalido'
+    # o DA le a saida: job novo com o mesmo PSD, sem jargao de contrato
+    o_que_fazer = tela.O_QUE_FAZER_RECUSA['briefing_invalido']
+    assert 'versão antiga' in o_que_fazer and 'job novo com o mesmo PSD' in o_que_fazer
+    assert 'contrato' not in o_que_fazer and 'briefing/1' not in o_que_fazer
+    from vapt import derivacao
+    from vapt.entrega import parametros
+    for frase in (derivacao.O_QUE_FAZER_ERRO['briefing_invalido'], parametros.DESCRICOES['briefing_invalido']):
+        assert 'job novo com o mesmo PSD' in frase
 
 
 def test_compat_envelope_do_job_estado_sem_marca_escolhida(job, capsys):

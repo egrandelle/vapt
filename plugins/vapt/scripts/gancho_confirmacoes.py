@@ -32,8 +32,8 @@ Le da entrada padrao o JSON do evento (tool_name e tool_input) e nega (permissio
     da.
   - desde o M7c (P1), a leitura do job pelo Claude so pelo que a secao 7.4 da arquitetura permite: dentro de uma pasta
     de job (achada subindo do caminho pedido ate um estado.json), so PERMITIDOS_NO_JOB e sugestoes/miniaturas/**; fora
-    de um job, nunca PSD, PSB, arquivo de fonte (EXTENSOES_FONTE, igual a do motor) nem a biblioteca de marcas (desde
-    30/11/2026, so no territorio do Vapt, ver abaixo). Vale
+    de um job, nunca PSD, PSB nem arquivo de fonte (EXTENSOES_FONTE, igual a do motor; desde 30/11/2026, so no
+    territorio do Vapt, ver abaixo). Vale
     para Read, Glob e Grep, para os comandos de leitura da Bash e da PowerShell (VERBO_DE_LEITURA, python -c, open()
     e para as ferramentas que sobem arquivo ou agem sem o DA (mcp__*, Artifact, SendUserFile), com a entrada inteira
     conferida como texto (TEXTO_QUE_SOBE) e cada caminho dela pela mesma regra. A busca recursiva com raiz que contem
@@ -43,14 +43,8 @@ Le da entrada padrao o JSON do evento (tool_name e tool_input) e nega (permissio
     com outro caminho continua de fora (risco declarado na 7.6). Desde a revisao do P1, no terminal (Bash, PowerShell e
     Monitor) o caminho do job e conferido com qualquer verbo (decidir_leitura_por_comando), o alvo real de uma ligacao
     simbolica e a ligacao fisica na lista permitida tambem, e o root do Artifact e base dos caminhos de files.
-  - desde o M7c (M2), a escrita na biblioteca de marcas (perfil de marca, <biblioteca>/marcas/<id>/perfil-marca.json;
-    desde a 0.19.0, nº213, e a biblioteca antiga da agencia, sem uso pelo motor, e a regra sai na 0.20.0; desde
-    30/11/2026, so pesa dentro da biblioteca configurada ou com outra evidencia de territorio): nas
-    ferramentas de arquivo, caminho com um segmento marcas (pelo nome pedido, relativo ao cwd, e pelo alvo real); no
-    terminal, caminho com um segmento marcas (ou o cwd dentro de marcas) junto com escrita, apagamento ou criacao de
-    pasta (ESCRITA_EM_MARCAS) e o perfil-marca.json em ARQUIVOS_DO_DA, com o motivo MOTIVO_MARCA. A leitura de marcas
-    ja era negada desde o P1. Revisao do M2: o segmento marcas. (o Windows tira o ponto), o nome marcas sozinho com
-    verbo que apaga ou grava por codigo, e o curinga ou a ligacao que cai na biblioteca.
+  - a regra de marcas (M7c, M2: a escrita e a leitura numa pasta marcas, a biblioteca antiga da agencia) saiu na
+    0.20.1 (nº213, 3; nº223), junto com a biblioteca configurada como evidencia de territorio.
   - desde o M7c (S3), a escrita do Claude no que so o motor grava em sugestoes/ (sugestoes/miniaturas/**,
     pacote-modelo.json, pacote-specs.json e sugestoes-validadas.json), com o motivo MOTIVO_SUGESTOES: nas ferramentas
     de arquivo pelo caminho pedido e pelo alvo real; no terminal pelo alvo de redirecao, pelo destino de copia,
@@ -104,14 +98,13 @@ ficam como estavam (_decidir_pelas_regras), e cada saida que nega tem uma catego
     TECLAS_SIMULADAS e os escritos do motor em sugestoes/ citados pelo nome (NOMES_DO_MOTOR_EM_SUGESTOES, a pasta
     sugestoes/miniaturas e o curinga que os alcanca);
   - territorial, todo o resto: a extensao de PSD e de fonte, o nome incerto em sugestoes/ (variavel, cd que o gancho
-    nao acompanha), TEXTO_QUE_SOBE e a extensao no envio, a regra de marcas, as pastas e os arquivos do DA de nome
+    nao acompanha), TEXTO_QUE_SOBE e a extensao no envio, as pastas e os arquivos do DA de nome
     comum (briefing/, entrega/, derivacao/, PARTE_DO_DA sem o codigo ou o comando do motor no texto, MARCA_DO_MOTOR,
     render/<f>/, o estado.json) e a leitura do job.
 A saida territorial so nega com evidencia de territorio (_Territorio): sem cwd no evento; ou o cwd, ou um caminho
 citado em qualquer texto da entrada (por qualquer das leituras de _Territorio._leituras), dentro de um job (estado.json
-acima), dentro da biblioteca configurada (options.biblioteca_agencia de vapt@* em pluginConfigs no settings.json de
-CLAUDE_CONFIG_DIR ou de ~/.claude) ou numa pasta que contem um job no limite da busca. Uma pasta qualquer chamada marcas
-nao e evidencia: so a biblioteca configurada conta (decisao do Duda de 30/11/2026). Sem evidencia, a saida territorial
+acima) ou numa pasta que contem um job no limite da busca (a biblioteca configurada deixou de ser evidencia na
+0.20.1, nº223). Sem evidencia, a saida territorial
 vira None, e so uma saida global nega (decidir_com_motivo). Com evidencia, a decisao e a de antes, sem mudanca: a duvida
 dentro do territorio nega; so fora dele a duvida libera. O cd que o gancho nao acompanha (bash -c, os.chdir, Join-Path,
 tar -C, cwd=) pesa so pelo que cita: a pasta dele entra na evidencia, mas ele nao e evidencia por si.
@@ -119,8 +112,8 @@ Quarta rodada da revisao (30/11/2026): o caminho longo e normalizado antes de qu
 provedor do PowerShell (FileSystem::), o escape no nome (j\\ob, \\157, \\x6f), file://localhost/, ${NOME:-valor}, cada
 valor de uma variavel redefinida, a cadeia de cd na ordem do texto e os literais juntos (os.path.join, +, Path / 'x',
 espaco escapado); o caminho que nao existe tem a evidencia do ancestral mais fundo que existe, e esse ancestral entra na
-busca (menos a raiz de uma unidade, que so conta citada como tal: '</p>' ou 'a / b' no conteudo nao a citam); a pasta
-que so contem a biblioteca configurada conta so na busca ou na copia em arvore; o conteudo grande nao vira evidencia
+busca (menos a raiz de uma unidade, que so conta citada como tal: '</p>' ou 'a / b' no conteudo nao a citam); o
+conteudo grande nao vira evidencia
 pelo tamanho; e o curinga que alcanca um escrito do motor, com a pasta incerta, e global como o nome dele.
 Quinta rodada (01/12/2026, falsos positivos fora do territorio): a pasta do DA montada por partes so e global com o
 codigo ou o comando do motor no texto (MARCA_DO_MOTOR), nao com a palavra vapt solta (vapt-site, notas_vapt.py, um
@@ -128,10 +121,9 @@ comentario); a pasta do usuario so vira base com o texto que enraiza um caminho 
 $HOME, %USERPROFILE%, o ~ que comeca um caminho; nao a palavra home nem ~2x), e essa base e conferida so para cima (o .
 nunca e resolvido contra ela); o ancestral de um caminho que nao existe que cai na pasta do usuario ou acima dela nao
 entra na busca de cima para baixo ('~/lib/x', o alias do Vite); a ferramenta que sobe pasta (mcp__*, Artifact,
-SendUserFile) percorre so a pasta citada, e o cwd que so contem a biblioteca configurada nao vira territorio pelo tipo
-dela; e o conteudo com milhares de caminhos relativos e conferido pelas listas das pastas (lidas uma vez), com o
-ancestral achado da raiz para baixo e um orcamento de trabalho (LIMITE_DE_TRABALHO) que, no estouro, ainda roda a busca
-de cima para baixo e conta como territorio so com uma palavra do Vapt no evento.
+SendUserFile) percorre so a pasta citada; e o conteudo com milhares de caminhos relativos e conferido pelas listas das
+pastas (lidas uma vez), com o ancestral achado da raiz para baixo e um orcamento de trabalho (LIMITE_DE_TRABALHO)
+que, no estouro, ainda roda a busca de cima para baixo e conta como territorio so com uma palavra do Vapt no evento.
 """
 import fnmatch
 import glob
@@ -148,13 +140,9 @@ MOTIVO = ('O Vapt recusa este comando pelo Claude: render, confirmação de link
 # M7c, P1: a leitura do job pelo Claude so pelo que a secao 7.4 da arquitetura permite
 MOTIVO_LEITURA = ('O Vapt recusa esta leitura pelo Claude. Dentro da pasta de um job, o Claude lê só o pacote para '
                   'o modelo e as sugestões, na pasta sugestoes/; o PSD, os arquivos de fonte, o laudo, o briefing, o '
-                  'render, a entrega e a biblioteca de marcas não chegam ao Claude nem à API. O que o DA precisa ver '
+                  'render e a entrega não chegam ao Claude nem à API. O que o DA precisa ver '
                   'está na tela do Vapt. Não tente outro caminho para o mesmo efeito.')
-# M7c, M2; nº213: a pasta marcas e a biblioteca antiga da agencia, sem uso pelo motor desde a 0.19.0; o Claude nao
-# grava nem apaga nela (a regra sai na 0.20.0)
-MOTIVO_MARCA = ('O Vapt recusa esta gravação pelo Claude: a pasta marcas é a biblioteca antiga da agência, e o Vapt '
-                'não a usa mais. O Claude não grava nem apaga nela; o que fazer com essa pasta, quem decide é o DA. '
-                'Não tente outro caminho para o mesmo efeito.')
+# a regra de marcas (M7c, M2; MOTIVO_MARCA) saiu na 0.20.1 (nº213, 3; nº223)
 # M7c, S3: o pacote para o modelo, as miniaturas e as sugestoes conferidas so o motor grava
 MOTIVO_SUGESTOES = ('O Vapt recusa esta gravação pelo Claude: o pacote para o modelo, o pacote das specs, as '
                     'miniaturas e as sugestões conferidas só o motor grava. O Claude escreve só sugestoes/sugestoes.json '
@@ -266,30 +254,15 @@ ARQUIVOS_DO_DA = re.compile(r'(^|[\\/])((?<!skills[\\/])(?:(?<!vapt[\\/])briefin
                             # a declaracao do texto como imagem (0.9.1) tambem so pelo nome, com o cwd em briefing
                             r'texto-como-imagem\.json\b|'
                             # os formatos digitados pelo DA na tela (0.9.2), tambem so pelo nome
-                            r'formatos-digitados\.json\b|'
-                            # o perfil de marca (M7c, M2): marcas/<id>/perfil-marca.json, ou so o nome, com o cwd na
-                            # pasta da marca. Biblioteca antiga, sem uso pelo motor; sai na 0.20.0 (nº213)
-                            r'(?:marcas[\\/][^\\/]+[\\/])?perfil-marca\.json\b)' % {'f': FONTE_DO_PACOTE},
+                            r'formatos-digitados\.json\b)' % {'f': FONTE_DO_PACOTE},
                             re.IGNORECASE)
-# a biblioteca de marcas no texto de um comando: o segmento marcas de um caminho (M7c, M2). Um arquivo chamado
-# marcas.md fica de fora
-# Revisao do M2: o segmento marcas. ou "marcas. " tambem conta, porque o Windows tira o ponto e o espaco do fim do
-# segmento ao abrir o caminho (o arquivo marcas.md continua de fora)
-SEGMENTO_MARCAS = re.compile(r'(?<![\w.-])marcas[.\s]*[\\/]|[\\/]marcas(?![\w.-])|[\\/]marcas\.+(?![.\w-])',
-                             re.IGNORECASE)
-# revisao do M2: o nome marcas sozinho (um argumento de codigo como os.path.join(b, 'marcas'), ou rm -rf marcas depois
-# de um cd), negado so com um verbo que apaga, move, copia ou grava por codigo. O > sozinho nao conta, para o texto
-# comum (echo as marcas > notas.txt) seguir
-NOME_MARCAS = re.compile(r'(?<![\w.-])marcas\.*(?![\w.-])', re.IGNORECASE)
+# o perfil de marca (perfil-marca.json), SEGMENTO_MARCAS e NOME_MARCAS sairam com a regra de marcas na 0.20.1 (nº223)
+# o verbo que grava, move, copia ou cria pasta, sem o > sozinho (a pasta do DA de nome comum citada sozinha)
 ESCRITA_FORTE = re.compile(r'\b(?:cp|mv|ren|rename)\b|copy|move|New-Item|Set-Content|Out-File|Add-Content|'
                            r'\bsed\s+-i|write_text|write_bytes|open\s*\(|os\s*\.\s*(?:replace|rename|link|symlink)|'
                            r'shutil\s*\.|Rename-Item|Move-Item|Copy-Item|--saida|mkdir|unlink|rmdir', re.IGNORECASE)
 # curinga num caminho de comando que grava: no maximo tantos nomes conferidos pelo que existe
 LIMITE_DO_CURINGA = 2000  # numero-neutro: so limita o tempo do gancho num curinga largo
-# o que grava, apaga, cria pasta ou liga no terminal, alem de ESCRITA (M7c, M2): o perfil nunca e apagado
-ESCRITA_EM_MARCAS = re.compile(r'(?<![\w-])(?:rm|rmdir|rd|del|erase|mkdir|md|touch|truncate|unlink|ln|mklink|ri|ni|'
-                               r'Remove-Item|Clear-Content|rmtree|makedirs|remove|removedirs|chmod|attrib|icacls)'
-                               r'(?![\w-])', re.IGNORECASE)
 # tela de briefing (M7a2; decisoes-v1.md, 159; proposta do M7, 160c): o Claude abre a tela ("vapt tela abrir"
 # passa), mas nao pede as rotas do servidor dela no loopback (a entrada, a api, a fonte, os assets e o controle), nao
 # chama o processo de fundo nem o servidor pelo codigo e nao toca no perfil temporario do navegador da tela (pastas
@@ -361,7 +334,7 @@ def _territorial():
 # os nomes proprios dos arquivos do DA, que so o Vapt usa: saida global. O aval do Chromium fica na pasta de dados do
 # plugin, fora de qualquer job, e os outros sao atos do DA pelo nome (um projeto qualquer nao tem esses arquivos). O
 # estado.json (decisao do Duda de 30/11/2026), as pastas de nome comum (briefing/, derivacao/, entrega/, render/<f>/,
-# parametros/entrega.json) e o perfil de marca (regra de marcas) ficam territoriais
+# parametros/entrega.json) ficam territoriais
 NOMES_PROPRIOS_DO_DA = re.compile(r'aval-chromium-janela\.json|linkados-confirmados\.json|specs[\\/]confirmacoes\.json|'
                                   r'manifesto-licenca\.json|relatorio-entrega\.json|texto-como-imagem\.json|'
                                   r'formatos-digitados\.json', re.IGNORECASE)
@@ -382,15 +355,11 @@ PERMITIDOS_NO_JOB = ('sugestoes/pacote-modelo.json', 'sugestoes/pacote-specs.jso
                      'sugestoes/mapeamento-specs.json')
 PASTA_PERMITIDA_NO_JOB = 'sugestoes/miniaturas'
 RAIZ_DE_BUSCA_NO_JOB = 'sugestoes'
-# a biblioteca da agencia (perfis de marca). Biblioteca antiga, sem uso pelo motor; sai na 0.20.0 (nº213). Desde
-# 30/11/2026, a regra de marcas e saida territorial, e uma pasta qualquer chamada marcas nao e evidencia: so pesa dentro
-# da biblioteca configurada ou com outra evidencia (decisao do Duda)
-PASTA_DE_MARCAS = 'marcas'
 # ferramentas que sobem arquivo local para fora ou agem sem o DA: mcp__* (navegador e uso do computador inclusive),
 # Artifact e SendUserFile. A entrada inteira e conferida como texto (desde 30/11/2026, saida territorial)
 FERRAMENTAS_QUE_SOBEM = ('Artifact', 'SendUserFile')
 PREFIXO_MCP = 'mcp__'
-TEXTO_QUE_SOBE = re.compile(r'(?:^|[/\s"\'=:,(\[{])(?:entrada|laudo|render|entrega|briefing|marcas)/', re.IGNORECASE)
+TEXTO_QUE_SOBE = re.compile(r'(?:^|[/\s"\'=:,(\[{])(?:entrada|laudo|render|entrega|briefing)/', re.IGNORECASE)
 # comandos de leitura pela Bash e pela PowerShell, na posicao de comando (inicio, depois de |, ;, &, (, $( ou xargs)
 VERBO_DE_LEITURA = re.compile(
     r'(?:^|[|;&({\n]|\$\(|\bxargs\s)\s*(?:&\s*)?(?:sudo\s+)?(?:[\w.:-]*[/\\])?'
@@ -402,7 +371,7 @@ BUSCA_RECURSIVA = re.compile(r'\b[ef]?grep\b[^|;&\n]*\s-(?:[A-Za-z]*[rR][A-Za-z]
                              r'(?:^|[|;&(\s])rg(?:\.exe)?(?![\w-])|\bfindstr\b[^|;&\n]*\s/s\b|-Recurse\b|'
                              r'\b(?:cp|copy-item|cpi)\b[^|;&\n]*\s-(?:[A-Za-z]*[rR][A-Za-z]*)\b', re.IGNORECASE)
 # revisao do P1: o que leva uma pasta inteira (copia em arvore, pacote, envio de pasta, find com -exec, xargs). Com a
-# busca recursiva, a pasta citada que contem um job ou a biblioteca de marcas e negada
+# busca recursiva, a pasta citada que contem um job e negada
 COPIA_EM_ARVORE = re.compile(r'(?<![\w-])(?:tar|zip|7z|7za|robocopy|xcopy|rsync|scp|rclone|gsutil|compress-archive)'
                              r'(?:\.exe)?(?![\w-])|\bfind\b[^|;&\n]*\s-(?:exec|execdir|ok)\b|\bxargs\b', re.IGNORECASE)
 # revisao do P1: comandos que sobem arquivo para fora. Contam como leitura: o caminho citado e conferido mesmo que ainda
@@ -423,7 +392,7 @@ COMANDO_DO_MOTOR = re.compile(r'^\s*(?:&\s*)?(?P<py>"[^"]+"|\'[^\']+\'|[^\s"\']+
                               r'(?:\s+--?[\w-]+(?:[ =](?!job\b)[^\s|;&<>]+)?)*\s+job\s+'
                               r'(?:criar|trocar-entrada|remover-entrada)(?=\s|$)', re.IGNORECASE)
 NOME_INTERPRETADOR = 'interpretador.json'
-# a busca de cima para baixo por um job ou pela biblioteca: limitada, para o gancho responder rapido
+# a busca de cima para baixo por um job: limitada, para o gancho responder rapido
 BUSCA_PROFUNDIDADE = 4
 BUSCA_LIMITE = 4000
 # as pastas ocultas entram (revisao do P1: um job em .cache/ escapava do grep -r); a busca e em largura, o raso primeiro
@@ -929,13 +898,8 @@ def _rel_permitido(rel):
     return r in PERMITIDOS_NO_JOB or r.startswith(PASTA_PERMITIDA_NO_JOB + '/')
 
 
-def _tem_marcas(caminho):
-    # revisao do M2: sem o ponto e o espaco do fim do segmento, que o Windows tira ao abrir (marcas. e marcas)
-    return any(p.rstrip(' .').lower() == PASTA_DE_MARCAS for p in re.split(r'[\\/]', caminho))
-
-
 def _contem_pasta_negada(raiz):
-    """Busca limitada de cima para baixo: True se ha um job (estado.json) ou a biblioteca de marcas abaixo da raiz."""
+    """Busca limitada de cima para baixo: True se ha um job (estado.json) abaixo da raiz."""
     pilha, vistos = [(raiz, 0)], 0
     while pilha:
         d, nivel = pilha.pop(0)
@@ -953,8 +917,6 @@ def _contem_pasta_negada(raiz):
                 if nome == ESTADO_DO_JOB and e.is_file():
                     return True
                 if e.is_dir(follow_symlinks=False):
-                    if nome == PASTA_DE_MARCAS:
-                        return True
                     if nivel + 1 < BUSCA_PROFUNDIDADE and nome not in PASTAS_PULADAS:
                         pilha.append((e.path, nivel + 1))
             except OSError:
@@ -984,15 +946,14 @@ def _ligado(caminho):
 
 def _negado_pelo_nome(caminho):
     ultimo = re.split(r'[\\/]', caminho)[-1]
-    return bool(EXTENSAO_NEGADA.search(ultimo)) or _tem_marcas(caminho)
+    return bool(EXTENSAO_NEGADA.search(ultimo))
 
 
 def decidir_caminho(caminho, cwd, busca=None, recursiva=False):
     """'deny' ou None para um caminho pedido. busca None: ler o caminho; 'nomes': listar (Glob); 'conteudo': buscar
-    no conteudo (Grep, grep -r, rg). recursiva: a busca desce nas pastas, e a pasta que contem um job ou a biblioteca de
-    marcas e negada.
+    no conteudo (Grep, grep -r, rg). recursiva: a busca desce nas pastas, e a pasta que contem um job e negada.
 
-    Revisao de 30/11/2026: toda saida que nega aqui e territorial (extensao de PSD e de fonte, marcas, a pasta que
+    Revisao de 30/11/2026: toda saida que nega aqui e territorial (extensao de PSD e de fonte, a pasta que
     contem um job e a leitura do job): na passada que so pesa as globais, a funcao devolve None."""
     if not _territorial():
         return None
@@ -1119,8 +1080,8 @@ def decidir_leitura_por_comando(comando, cwd):
     Desde a revisao do P1, com qualquer verbo: o gancho nao conhece todos os jeitos de ler (env cat, find -exec, jq,
     [IO.File]::ReadAllText, node -e), de copiar ou ligar (robocopy, mv, tar, ln, New-Item HardLink) nem de subir
     (curl -F @, Invoke-WebRequest -InFile). Todo caminho dentro de um job fora da lista permitida e negado. Fora de um
-    job, PSD, fonte e marcas sao negados quando o arquivo existe, ou sempre com um verbo de leitura ou de envio. Com
-    copia em arvore ou busca recursiva, a pasta que contem um job ou a biblioteca de marcas e negada. A chamada do
+    job, PSD e fonte sao negados quando o arquivo existe, ou sempre com um verbo de leitura ou de envio. Com
+    copia em arvore ou busca recursiva, a pasta que contem um job e negada. A chamada do
     motor sozinha passa pela regra do job (o motor decide o que sai, 7.6); PSD e fonte no argumento dela so nos tres
     comandos de entrada pelo interpretador do interpretador.json."""
     if comando_do_motor(comando):
@@ -1146,7 +1107,7 @@ def decidir_leitura_por_comando(comando, cwd):
             com_curinga = base != alvo
             real = _real(base)
             if do_motor:
-                # global: o comando do motor com PSD, fonte ou marcas fora dos tres comandos de entrada. As outras
+                # global: o comando do motor com PSD ou fonte fora dos tres comandos de entrada. As outras
                 # saidas desta funcao vem de decidir_caminho (territoriais)
                 if _negado_pelo_nome(alvo) or _negado_pelo_nome(real):
                     return 'deny'
@@ -1210,8 +1171,8 @@ def decidir_leitura(ferramenta, entrada, cwd):
         return decidir_caminho(alvo, cwd, busca='nomes', recursiva='**' in padrao)
     if ferramenta == 'Grep':
         filtro = str(entrada.get('glob') or '')
-        # territorial: a extensao negada ou marcas no filtro (as outras saidas vem de decidir_caminho, territoriais)
-        if (EXTENSAO_NEGADA.search(filtro) or _tem_marcas(filtro)) and _territorial():
+        # territorial: a extensao negada no filtro (as outras saidas vem de decidir_caminho, territoriais)
+        if EXTENSAO_NEGADA.search(filtro) and _territorial():
             return 'deny'
         raiz = str(entrada.get('path') or cwd or os.getcwd())
         return decidir_caminho(raiz, cwd, busca='conteudo', recursiva=True)
@@ -1231,8 +1192,8 @@ def _textos(valor):
 
 
 def decidir_envio(entrada, cwd):
-    """'deny' quando a ferramenta que sobe arquivo ou age sem o DA cita PSD, fonte, uma pasta do job que o Claude nao
-    le ou a biblioteca de marcas.
+    """'deny' quando a ferramenta que sobe arquivo ou age sem o DA cita PSD, fonte ou uma pasta do job que o Claude nao
+    le.
 
     Revisao de 30/11/2026: toda saida que nega aqui e territorial (TEXTO_QUE_SOBE, a extensao e os caminhos, por
     decidir_caminho): na passada que so pesa as globais, a funcao devolve None."""
@@ -1308,65 +1269,8 @@ def decidir_navegador(entrada):
     return None
 
 
-def decidir_marca_por_arquivo(caminho, cwd):
-    """'deny' quando uma ferramenta de arquivo grava na biblioteca de marcas (M7c, M2): caminho com um segmento marcas,
-    pelo nome pedido, relativo ao cwd do evento, e pelo alvo real (ligacao simbolica de nome inocente).
-
-    Revisao de 30/11/2026: as duas saidas sao territoriais (regra de marcas e perfil de marca)."""
-    if not caminho.strip() or not _territorial():
-        return None
-    if ARQUIVOS_DO_DA.search(_caminhos(caminho)) and re.search(r'perfil-marca\.json', caminho, re.IGNORECASE):
-        return 'deny'
-    alvo = _absoluto(caminho, cwd)
-    if _tem_marcas(alvo) or _tem_marcas(_real(alvo)):
-        return 'deny'
-    return None
-
-
-def decidir_marca_por_comando(comando, cwd):
-    """'deny' quando um comando da Bash, da PowerShell ou da Monitor grava, apaga ou cria pasta na biblioteca de marcas
-    (M7c, M2).
-
-    Revisao de 30/11/2026: as tres saidas sao territoriais (regra de marcas e perfil de marca)."""
-    if not _territorial():
-        return None
-    cwd_em_marcas = bool(cwd) and (_tem_marcas(cwd) or _tem_marcas(_real(cwd)))
-    escreve_algum = False
-    for c in (comando, normalizar(comando)):
-        escreve = _escreve(c) or ESCRITA_EM_MARCAS.search(c)
-        escreve_algum = escreve_algum or bool(escreve)
-        if escreve and (SEGMENTO_MARCAS.search(c) or cwd_em_marcas or re.search(r'perfil-marca\.json\b', c, re.I)):
-            return 'deny'
-        if (ESCRITA_EM_MARCAS.search(c) or ESCRITA_FORTE.search(c)) and NOME_MARCAS.search(c):
-            return 'deny'
-    if escreve_algum and _caminho_cai_em_marcas(comando, cwd):
-        return 'deny'
-    return None
-
-
-def _caminho_cai_em_marcas(comando, cwd):
-    """Revisao do M2: um caminho do comando que, pelo que existe, cai na biblioteca de marcas (o curinga que a expande,
-    rm -rf <bib>/marc*, e a ligacao de nome inocente que aponta para ela)."""
-    vistos = 0
-    for c in candidatos(comando)[:LIMITE_DE_CANDIDATOS]:
-        if not _parece_caminho(c, cwd):
-            continue
-        alvo = _absoluto(c, cwd)
-        if _tem_marcas(alvo) or _tem_marcas(_real(alvo)):
-            return True
-        if _sem_curinga(alvo) == alvo:
-            continue
-        try:
-            achados = glob.iglob(alvo)
-            for achado in achados:
-                vistos += 1
-                if vistos > LIMITE_DO_CURINGA:
-                    return False
-                if _tem_marcas(achado) or _tem_marcas(_real(achado)):
-                    return True
-        except (OSError, ValueError, re.error):
-            continue
-    return False
+# decidir_marca_por_arquivo, decidir_marca_por_comando e _caminho_cai_em_marcas sairam com a regra de marcas na 0.20.1
+# (nº213, 3; nº223)
 
 
 def _decidir_pelas_regras(evento):
@@ -1393,8 +1297,6 @@ def _decidir_pelas_regras(evento):
         return ('deny', MOTIVO_LEITURA) if decidir_leitura(ferramenta, entrada, cwd) == 'deny' else (None, None)
     if ferramenta in FERRAMENTAS_DE_COMANDO:
         bruto = str(entrada.get('command') or '')
-        if decidir_marca_por_comando(bruto, cwd) == 'deny':
-            return ('deny', MOTIVO_MARCA)
         if _decidir_comando(bruto) == 'deny' or decidir_pasta_do_da_por_comando(bruto, cwd) == 'deny':
             return ('deny', MOTIVO)
         if decidir_leitura_por_comando(bruto, cwd) == 'deny':
@@ -1404,8 +1306,6 @@ def _decidir_pelas_regras(evento):
         return (None, None)
     if ferramenta in FERRAMENTAS_DE_ARQUIVO:
         caminho = str(entrada.get('file_path') or entrada.get('notebook_path') or '')
-        if decidir_marca_por_arquivo(caminho, cwd) == 'deny':
-            return ('deny', MOTIVO_MARCA)
         # territorial: as pastas e os arquivos do DA de nome comum e o estado.json; global: os nomes proprios do DA e o
         # perfil da tela
         if (ARQUIVOS_DO_DA.search(_caminhos(caminho)) and
@@ -1525,11 +1425,8 @@ def _decidir_comando(bruto):
 
 
 # ------------------------------------------------------------------ evidencia de territorio (revisao de 30/11/2026)
-# a biblioteca configurada do plugin: options.biblioteca_agencia de vapt@<marketplace> em pluginConfigs, no settings.json
-# de CLAUDE_CONFIG_DIR ou de ~/.claude. Uma pasta qualquer chamada marcas nao e evidencia (decisao do Duda de 30/11/2026)
-NOME_DAS_CONFIGURACOES = 'settings.json'
-NOME_DO_PLUGIN = 'vapt'
-OPCAO_DA_BIBLIOTECA = 'biblioteca_agencia'
+# a biblioteca configurada do plugin (options.biblioteca_agencia no settings.json) deixou de ser evidencia na 0.20.1
+# (nº213, 3; nº223): so o job conta
 # a busca de cima para baixo da evidencia: ate BUSCA_LIMITE entradas por pasta, como _contem_pasta_negada, e este
 # orcamento no evento inteiro. A pasta cortada pelo limite ou pelo orcamento, e a raiz de uma unidade citada como tal
 # (nunca varrida), conta como territorio so com uma palavra do Vapt no evento (EVIDENCIA_DO_VAPT)
@@ -1611,28 +1508,6 @@ NOME_COM_ALGO_A_MAIS = re.compile(r'''[$%\\/:~\[{*?`\s'"]|\.$''')
 # as entradas lidas de uma vez de uma pasta (scandir) quando muitos nomes dela sao conferidos; acima disso, um a um
 LIMITE_DA_LISTA = 20000  # numero-neutro: so limita o tempo do gancho
 CONSULTAS_ANTES_DA_LISTA = 16  # numero-neutro: so limita o tempo do gancho
-# o que leva a busca para dentro de uma pasta citada inteira: so com isso a pasta que contem a biblioteca configurada
-# (sem estar nela) e territorio (quarta rodada: a casa, o Desktop e a pasta irma da biblioteca nao sao)
-BUSCA_EM_ARVORE = re.compile(r'\bfind\b|\bls\b[^|;&\n]*\s-\w*R|\bdir\b[^|;&\n]*\s/s\b|\btree\b|Get-ChildItem|\bgci\b',
-                             re.IGNORECASE)
-
-
-def _biblioteca():
-    """A biblioteca configurada do plugin (options.biblioteca_agencia de vapt@<marketplace> em pluginConfigs, no
-    settings.json de CLAUDE_CONFIG_DIR ou de ~/.claude), normalizada; None sem ela ou sem leitura."""
-    raiz = os.environ.get('CLAUDE_CONFIG_DIR') or os.path.join(os.path.expanduser('~'), '.claude')
-    try:
-        with open(os.path.join(raiz, NOME_DAS_CONFIGURACOES), 'rb') as f:
-            dados = json.loads(f.read().decode('utf-8-sig'))
-        for nome, conf in (dados.get('pluginConfigs') or {}).items():
-            if str(nome).split('@')[0].lower() != NOME_DO_PLUGIN or not isinstance(conf, dict):
-                continue
-            valor = (conf.get('options') or {}).get(OPCAO_DA_BIBLIOTECA)
-            if isinstance(valor, str) and valor.strip() and '${' not in valor:
-                return os.path.normpath(os.path.expanduser(valor.strip()))
-    except (OSError, ValueError, AttributeError, TypeError):
-        return None
-    return None
 
 
 def _dentro_de(caminho, raiz):
@@ -1685,11 +1560,9 @@ class _Territorio(object):
     """A evidencia de que o evento toca o territorio do Vapt (revisao de 30/11/2026). Ampla e conservadora: quem erra
     para mais so nega mais dentro do que as regras ja negavam. Verdadeira sem cwd; ou com o cwd, ou um caminho de
     qualquer texto da entrada (por qualquer leitura de _leituras, contra o cwd e cada pasta de TROCA_DE_PASTA), dentro
-    de um job (estado.json acima) ou da biblioteca configurada, ou numa pasta (o cwd ou uma pasta citada) que contem um
-    job no limite da busca. A pasta que so contem a biblioteca conta quando o evento busca ou copia em arvore nela (o
-    cwd, so com Grep, Glob e a busca ou a copia recursiva do terminal; a pasta citada, tambem com as ferramentas que
-    sobem pasta). A pasta cortada pelo limite ou pelo orcamento, e a raiz de uma unidade citada como tal, contam so com
-    uma palavra do Vapt no evento.
+    de um job (estado.json acima), ou numa pasta (o cwd ou uma pasta citada) que contem um job no limite da busca. A
+    biblioteca configurada deixou de ser evidencia na 0.20.1 (nº223). A pasta cortada pelo limite ou pelo orcamento,
+    e a raiz de uma unidade citada como tal, contam so com uma palavra do Vapt no evento.
 
     Quarta rodada (30/11/2026): o caminho que nao existe tem a evidencia do ancestral mais fundo que existe (achado de
     cima para baixo, com memoria por pasta e, quando muitos nomes de uma pasta sao conferidos, com a lista dela lida de
@@ -1707,18 +1580,6 @@ class _Territorio(object):
         self.raiz_dada = entrada.get('root') if isinstance(entrada, dict) and \
             isinstance(entrada.get('root'), str) and entrada.get('root').strip() else None
         self.palavra_do_vapt = bool(EVIDENCIA_DO_VAPT.search(self.texto.replace('\\', '/')))
-        ferramenta = str(evento.get('tool_name') or '')
-        # a busca ou a copia que entra numa pasta inteira: so com ela a pasta que contem a biblioteca configurada conta.
-        # Grep, Glob, grep -r, cp -r, tar, find e ls -R percorrem tambem o cwd (sem pasta, a busca e nele); as
-        # ferramentas que sobem pasta (mcp__*, Artifact, SendUserFile) percorrem so a pasta citada na entrada. Quinta
-        # rodada (01/12/2026): o cwd que contem a biblioteca nao vira territorio so pelo tipo da ferramenta (a lista de
-        # tarefas, o recap, o arquivo enviado de fora da biblioteca)
-        self.arvore_no_cwd = ferramenta in ('Grep', 'Glob') or \
-            (ferramenta in FERRAMENTAS_DE_COMANDO and bool(BUSCA_RECURSIVA.search(self.texto) or
-                                                          COPIA_EM_ARVORE.search(self.texto) or
-                                                          BUSCA_EM_ARVORE.search(self.texto)))
-        self.arvore_citada = self.arvore_no_cwd or ferramenta.startswith(PREFIXO_MCP) or \
-            ferramenta in FERRAMENTAS_QUE_SOBEM
         self.casa = None
         self.trabalho = 0
         self.cansado = False
@@ -1726,7 +1587,6 @@ class _Territorio(object):
         self.estouro = False
         self._acima = {}
         self._buscados = {}
-        self._bib = False
         self._lit = None
         self._tipos = {}
         self._existentes = {}
@@ -1832,12 +1692,6 @@ class _Territorio(object):
         return achado
 
     # -------------------------------------------------------------- o que conta como territorio
-    def biblioteca(self):
-        if self._bib is False:
-            bib = _biblioteca()
-            self._bib = [b for b in {bib, _real(bib)} if b] if bib else []
-        return self._bib
-
     def job_acima(self, caminho):
         """True se ha um estado.json no caminho ou num ancestral (pasta_do_job, com memoria das pastas vistas)."""
         d = os.path.normpath(caminho)
@@ -1863,11 +1717,9 @@ class _Territorio(object):
         return achou
 
     def no_territorio(self, caminho):
-        """O caminho (pedido ou real) fica dentro de um job ou da biblioteca configurada. O que nao existe tem a
-        evidencia do ancestral mais fundo que existe (nenhum estado.json fica abaixo dele)."""
+        """O caminho (pedido ou real) fica dentro de um job. O que nao existe tem a evidencia do ancestral mais fundo
+        que existe (nenhum estado.json fica abaixo dele)."""
         try:
-            if any(_dentro_de(caminho, b) for b in self.biblioteca()):
-                return True
             base = self._existente(caminho)
             if base is None:
                 return False
@@ -1877,35 +1729,22 @@ class _Territorio(object):
                 real = _real(base)
                 if os.path.normcase(real) != k:
                     alvos.append(real)
-                self._no_territorio[k] = any(self.job_acima(a) or any(_dentro_de(a, b) for b in self.biblioteca())
-                                             for a in alvos)
+                self._no_territorio[k] = any(self.job_acima(a) for a in alvos)
             return self._no_territorio[k]
         except (OSError, ValueError):
             return False
 
-    def contem(self, pasta, citada=True):
-        """A busca limitada de cima para baixo: True se ha um job (estado.json) abaixo da pasta, ou, quando o evento
-        busca ou copia em arvore nessa pasta, a biblioteca configurada no limite de profundidade; a pasta cortada
-        (limite, orcamento, raiz de unidade) conta so com uma palavra do Vapt no evento. citada diz se a pasta vem da
-        entrada (o cwd sozinho nao vem): as ferramentas que sobem pasta percorrem so a citada."""
-        arvore = self.arvore_no_cwd or (citada and self.arvore_citada)
-        k = (os.path.normcase(os.path.normpath(pasta)), arvore)
+    def contem(self, pasta):
+        """A busca limitada de cima para baixo: True se ha um job (estado.json) abaixo da pasta; a pasta cortada
+        (limite, orcamento, raiz de unidade) conta so com uma palavra do Vapt no evento."""
+        k = os.path.normcase(os.path.normpath(pasta))
         if k not in self._buscados:
-            self._buscados[k] = self._buscar(os.path.normpath(pasta), arvore)
+            self._buscados[k] = self._buscar(os.path.normpath(pasta))
         return self._buscados[k]
 
-    def _buscar(self, raiz, arvore):
+    def _buscar(self, raiz):
         if _e_raiz(raiz):
             return self.palavra_do_vapt
-        # quarta rodada: a pasta que so contem a biblioteca (a casa, o Desktop, a pasta irma) conta so na busca ou na
-        # copia em arvore, que entra nela (as regras negam a busca recursiva que alcanca marcas)
-        for b in self.biblioteca() if arvore else ():
-            try:
-                rel = os.path.relpath(b, raiz)
-            except ValueError:
-                continue
-            if rel != '.' and not rel.startswith('..') and rel.count(os.sep) + 1 <= BUSCA_PROFUNDIDADE:
-                return True
         limite = min(BUSCA_LIMITE, self.orcamento)
         if limite <= 0:
             return self.palavra_do_vapt
@@ -2167,14 +2006,12 @@ class _Territorio(object):
         (entao o caminho vai ao disco, como antes). Quinta rodada (01/12/2026): o conteudo com milhares de caminhos
         relativos de pastas que ainda nao existem (saida/N/peca.png) nao vai ao disco caminho a caminho. O nome com
         ponto ou espaco no fim, til ou dois-pontos (que o Windows normaliza ou le como unidade), o . e o .., a lista
-        grande demais ou ilegivel e a biblioteca configurada abaixo da base deixam a decisao com o disco."""
+        grande demais ou ilegivel deixam a decisao com o disco."""
         c = leitura.strip().strip('\'"').replace('\\', '/')
         if not c or c[0] == '/' or ':' in c or '~' in c:
             return None
         nomes = [n for n in c.split('/') if n]
         if not nomes or any(n in ('.', '..') or n[-1] in '. \t' for n in nomes):
-            return None
-        if any(_dentro_de(b, base) for b in self.biblioteca()):
             return None
         pasta = base
         for i, nome in enumerate(nomes):
@@ -2237,12 +2074,8 @@ class _Territorio(object):
         if any(lista is None for lista in listas):
             listas = None
         # quinta rodada (01/12/2026): o caminho relativo cujo primeiro nome nao e entrada de nenhuma base tem, contra
-        # cada uma, a propria base como ancestral mais fundo que existe (ja conferida); com a biblioteca configurada
-        # abaixo de uma base (talvez ainda sem existir), o atalho fica desligado
-        if listas is not None and any(_dentro_de(b, base) for b in self.biblioteca() for base in bases):
-            listas_dos_primeiros = None
-        else:
-            listas_dos_primeiros = listas
+        # cada uma, a propria base como ancestral mais fundo que existe (ja conferida)
+        listas_dos_primeiros = listas
         casa = os.path.normcase(self.casa) if self.casa else None
 
         def cita(pasta):
@@ -2366,7 +2199,7 @@ class _Territorio(object):
             if k in feitas:
                 continue
             feitas.add(k)
-            if self.contem(pasta, k in citadas):
+            if self.contem(pasta):
                 return True
         return self.palavra_do_vapt if self.cansado else False
 

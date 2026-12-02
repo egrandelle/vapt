@@ -839,10 +839,9 @@ def test_ref_das_sugestoes_segue_o_teto_da_tela(job_salvar, modelo):  # noqa: F8
     assert bs.montar(job, sem_teto, {'familias': {}}, **kw)['sugestoes_ref'] == _sha_validadas(job)
 
 
-# ------------------------------------------------------------------ 0.19.0: a origem antiga do padrao da marca
-# nº213: a biblioteca de marca saiu. O rascunho de um job aberto antes da 0.19.0 pode ter design[f].origem com o tipo
-# padrao_marca (o clique em "Usar o padrao"): o esquema a tolera e o motor a ignora, e o valor vira escolha do DA.
-# Compat, sai na 0.20.0. Ref sintetico.
+# ------------------------------------------------------------------ 0.20.1: a origem antiga do padrao da marca saiu
+# nº213 (3), nº223: a compat da 0.19.x saiu. O rascunho de um job aberto antes da 0.19.0 com design[f].origem (o
+# clique em "Usar o padrao", tipo padrao_marca) deixa de seguir o esquema rascunho-tela/1. Ref sintetico.
 JOB_P1 = 'a1' * 16
 
 
@@ -851,45 +850,27 @@ def _rascunho_minimo():
             'atualizado_em': '2026-11-13T10:00:00-03:00', 'familias': {}}
 
 
-def test_briefing_parcial_da_a_origem_do_da_ao_valor_com_a_origem_antiga():
-    # compat, sai na 0.20.0
-    ref = 'marca:%s@v2#job:%s' % ('a' * 32, JOB_P1)
-    antiga = {'tipo': 'padrao_marca', 'ref': ref}
-    dados = {'funcoes': {'10': _f('titulo')},
-             'design': {'titulo': {'regra': 'raiz_area', 'x': 'esquerda', 'y': 'topo',
-                                   'origem': {'regra': dict(antiga), 'ancora': dict(antiga)}},
-                        'fundo': {'regra': 'cover', 'x': 'centro', 'y': 'meio', 'origem': {'ancora': dict(antiga)}}}}
-    contratos.validar(dict(_rascunho_minimo(), **dados), tr.ESQUEMA)
-    parcial = tf.briefing_parcial(dados)
-    regras = {r['funcao']: r['regra'] for r in parcial['regras_escala']}
-    ancoras = {a['funcao']: a for a in parcial['ancoras'] if a.get('funcao')}
-    assert regras['titulo'] == {'valor': 'raiz_area', 'situacao': 'confirmado', 'origem': tf.ORIGEM}
-    assert regras['fundo']['origem'] == tf.ORIGEM
-    for f, (x, y) in (('titulo', ('esquerda', 'topo')), ('fundo', ('centro', 'meio'))):
-        assert (ancoras[f]['x']['valor'], ancoras[f]['y']['valor']) == (x, y), f
-        assert ancoras[f]['x']['origem'] == ancoras[f]['y']['origem'] == tf.ORIGEM, f
-    assert 'padrao_marca' not in json.dumps(parcial) and 'marca:' not in json.dumps(parcial)
-    # a origem antiga nao conta como valor: sem a regra e a ancora, o Design system continua pedindo as duas
-    laudo = laudo_pequeno()
-    sem_valor = {'funcoes': {'10': _f('titulo')},
-                 'design': {'titulo': {'regra': None, 'x': None, 'y': None, 'origem': {'regra': dict(antiga)}}}}
-    pend = tf.pendencias(laudo, sem_valor)
-    assert {'tipo': 'regra', 'funcao': 'titulo'} in pend and {'tipo': 'ancora', 'funcao': 'titulo'} in pend
-
-
-# compat, sai na 0.20.0 junto com $defs.origem_padrao do rascunho-tela-1.json
-def test_esquema_do_rascunho_aceita_a_origem_do_padrao_so_no_formato_do_ref():
-    base = _rascunho_minimo()
+def _design_com_origem_antiga():
     ref = 'marca:%s@v3#job:%s' % ('a' * 32, JOB_P1)
-    ok = {'titulo': {'regra': 'largura', 'x': None, 'y': None,
-                     'origem': {'regra': {'tipo': 'padrao_marca', 'ref': ref}}}}
-    contratos.validar(dict(base, design=ok), tr.ESQUEMA)
-    for ruim in ({'regra': {'tipo': 'da', 'ref': ref}}, {'regra': {'tipo': 'padrao_marca', 'ref': 'marca:abc'}},
-                 {'regra': {'tipo': 'padrao_marca', 'ref': 'marca:%s@v0#job:%s' % ('a' * 32, JOB_P1)}},
-                 {'cor': {'tipo': 'padrao_marca', 'ref': ref}},
-                 {'regra': {'tipo': 'padrao_marca', 'ref': ref, 'nome': 'x'}}):
-        with pytest.raises(contratos.ErroContrato):
-            contratos.validar(dict(base, design={'titulo': dict(ok['titulo'], origem=ruim)}), tr.ESQUEMA)
-    # o elemento indeterminado nao tem padrao da marca (a regra dele e por camada, no job)
+    return {'titulo': {'regra': 'largura', 'x': None, 'y': None,
+                       'origem': {'regra': {'tipo': 'padrao_marca', 'ref': ref}}}}
+
+
+def test_esquema_do_rascunho_recusa_a_origem_do_padrao_da_marca():
+    base = _rascunho_minimo()
+    contratos.validar(dict(base, design={'titulo': {'regra': 'largura', 'x': None, 'y': None}}), tr.ESQUEMA)
     with pytest.raises(contratos.ErroContrato):
-        contratos.validar(dict(base, design_camadas={'20': dict(ok['titulo'])}), tr.ESQUEMA)
+        contratos.validar(dict(base, design=_design_com_origem_antiga()), tr.ESQUEMA)
+    with pytest.raises(contratos.ErroContrato):
+        contratos.validar(dict(base, design={'titulo': {'regra': 'largura', 'x': None, 'y': None, 'origem': {}}}),
+                          tr.ESQUEMA)
+    assert 'padrao_marca' not in (contratos.PASTA_ESQUEMAS / 'rascunho-tela-1.json').read_text(encoding='utf-8')
+
+
+def test_rascunho_com_a_origem_antiga_nao_volta_a_tela(tmp_path):
+    # o caminho do rascunho que nao segue o esquema: a tela abre sem ele e avisa que as escolhas antigas ficaram de fora
+    dados = dict(_rascunho_minimo(), design=_design_com_origem_antiga())
+    arq = tmp_path / tr.ARQUIVO
+    arq.parent.mkdir(parents=True, exist_ok=True)
+    arq.write_text(json.dumps(dados), encoding='utf-8')
+    assert tr.ler(tmp_path, dados['laudo_sha256']) == (None, True)

@@ -9,8 +9,7 @@ tela grava (o rascunho, os atos que o DA confirma na janela e o cronometro da me
 processo de fundo, pelo servidor da tela (vapt.tela.servidor), nunca este comando. Ele:
   - confere a pasta do job e o Chromium com janela fixado (doctor.chromium.verificar_chromium_janela);
   - solta o processo de fundo (vapt.tela.processo), sem segredo na linha de comando, sem console visivel e fora
-    do grupo de processos de quem chamou, com o teto na linha de comando quando veio (a opcao global --biblioteca,
-    legado, e aceita e ignorada pelo CLI e nunca passa ao fundo; nº213, sai na 0.20.0);
+    do grupo de processos de quem chamou, com o teto na linha de comando quando veio;
   - espera a linha de aviso do fundo ("pronto" ou "recusado <motivo>") por no maximo tela.partida_max_s e volta. A
     janela fica aberta com o DA; o fundo sai sozinho quando ele a fecha, e o perfil temporario e apagado.
 
@@ -50,7 +49,10 @@ O_QUE_FAZER_RECUSA = {
     'briefing_desatualizado': ('O briefing é de outra versão do laudo, das specs, do design system ou das fontes. '
                                + _SEGUIR_E_REABRIR),
     'briefing_com_problema': 'O briefing tem decisão pendente ou incompleta. ' + _SEGUIR_E_REABRIR,
-    'briefing_invalido': 'O briefing não segue o contrato briefing/1.',
+    # nº223 (0.20.1): o job salvo por uma versao antiga (origem padrao_marca da 0.18) cai aqui; o DA precisa da saida
+    'briefing_invalido': ('O briefing deste job está num formato que esta versão do Vapt não lê mais (por exemplo, um '
+                          'job salvo numa versão antiga) ou está danificado, e a tela não o abre. Peça ao Claude para '
+                          'começar um job novo com o mesmo PSD.'),
     'fases_desatualizadas': 'Uma fase do job está desatualizada. ' + _SEGUIR_E_REABRIR,
     'entrada_alterada_fora_do_motor': 'Uma entrada congelada do job mudou fora do Vapt.',
     'sem_chromium_com_janela': ('O navegador com janela do Vapt não está instalado. ' + _DOCTOR

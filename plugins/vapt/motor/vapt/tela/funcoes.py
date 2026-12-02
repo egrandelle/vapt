@@ -93,9 +93,7 @@ def _decisao(valor, origem=None):
 
 def briefing_parcial(dados, quadro=None):
     """O rascunho do passo 2 e do Design system na forma do briefing/1 (so os campos de funcao, cobertas, regras e
-    ancoras), para a heranca e a conferencia do motor. nº213 (0.19.0): toda regra e ancora leva a origem do DA; a
-    origem padrao_marca de um rascunho antigo (design[f].origem, tolerada no esquema ate a 0.20.0) e ignorada, e o valor
-    fica como escolha do DA."""
+    ancoras), para a heranca e a conferencia do motor. Toda regra e ancora leva a origem do DA."""
     dados = dados or {}
     funcoes = [{'layer_id': int(k), 'funcao': _decisao(v['funcao']), 'observacao': v.get('observacao')}
                for k, v in sorted((dados.get('funcoes') or {}).items(), key=lambda kv: int(kv[0]))]

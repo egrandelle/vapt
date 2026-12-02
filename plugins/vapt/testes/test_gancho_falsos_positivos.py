@@ -8,14 +8,17 @@
   - as redirecoes que nao gravam arquivo (2>&1, > $null, > /dev/null, > NUL) nao contam como escrita; a redirecao para
     arquivo continua contando.
 
-Revisao de 30/11/2026 (escopo do gancho): o gancho so nega quando a acao toca o territorio do Vapt (uma pasta de job,
-uma pasta que contem job no limite de busca ou a biblioteca configurada) ou quando o comando e do proprio motor ou um
+Revisao de 30/11/2026 (escopo do gancho): o gancho so nega quando a acao toca o territorio do Vapt (uma pasta de job
+ou uma pasta que contem job no limite de busca) ou quando o comando e do proprio motor ou um
 ato do DA. Fora disso, fonte e PSD sao arquivos comuns (regra A), o nome montado por variavel ou substituicao nao conta
 (regra B) e as pastas de nome igual as do job (entrada/, render/, entrega/, briefing/) nao pesam nas ferramentas que
 sobem arquivo (regra C). Dentro do territorio, tudo segue negado como antes. Desenho final do dia: as regras do HEAD
 intactas e um filtro de saida (categoria global ou territorial, e a evidencia de territorio). Decisoes do Duda: (c) uma
 pasta qualquer chamada marcas nao e territorio, so a biblioteca configurada; (d) gravar um estado.json e ler fonte ou PSD
 por caminho relativo depois de um cd que o gancho nao acompanha passam fora do territorio.
+
+0.20.1 (nº213, 3; nº223): a regra de marcas e a biblioteca configurada como territorio sairam. As fixtures que ainda
+gravam a biblioteca no settings.json de teste provam que o gancho a ignora: ali, so o job conta.
 
 Tudo sintetico: os jobs e os arquivos sao criados na hora, com bytes quaisquer.
 """
@@ -153,7 +156,7 @@ GRAVA = "python -c \"import sys; open(sys.argv[1], 'w')\""
 @pytest.fixture
 def escopo(tmp_path, monkeypatch):
     """Uma pasta de projeto comum, sem estado.json em nenhum ancestral (como Clientes/Zygon/skills/zygon-reels), uma
-    pasta que contem um job, o job e uma biblioteca configurada num settings.json de teste."""
+    pasta que contem um job, o job e uma biblioteca configurada num settings.json de teste (ignorada desde a 0.20.1)."""
     comum = tmp_path / 'Clientes' / 'Zygon' / 'skills' / 'zygon-reels'
     for pasta in ('fonts', 'vector', 'icons', 'mapa'):
         (comum / pasta).mkdir(parents=True)
@@ -277,8 +280,8 @@ def test_dentro_do_job_psd_e_fonte_continuam_negados(g, escopo):
 def test_cwd_no_territorio_continua_negando_psd_e_fonte_de_fora(g, escopo):
     c = escopo['comum']
     psd = str(c / 'kv.psd')
-    # cwd dentro do job, cwd que contem o job no limite de busca e cwd na biblioteca configurada
-    for cwd in (escopo['job'], escopo['pai'], escopo['bib']):
+    # cwd dentro do job e cwd que contem o job no limite de busca (a biblioteca configurada deixou de contar na 0.20.1)
+    for cwd in (escopo['job'], escopo['pai']):
         for ferramenta, entrada in (
                 ('Read', {'file_path': psd}),
                 ('Bash', {'command': 'cat "%s/kv.psd"' % escopo['c']}),
@@ -321,11 +324,10 @@ def test_comando_que_cita_pasta_que_contem_job_continua_negado(g, escopo, comand
     ('job', 'cd $V; echo x > "$N.json"'),
     ('pai', GRAVA + ' "$X"'),
     ('pai', 'cd $V; echo x > "$N.json"'),
-    ('bib', GRAVA + ' "$X"'),
 ])
 def test_escrito_do_motor_continua_negado_no_territorio(g, escopo, onde, comando):
     cwd = {'comum': escopo['comum'], 'sugestoes': escopo['job'] / 'sugestoes', 'job': escopo['job'],
-           'pai': escopo['pai'], 'bib': escopo['bib']}[onde]
+           'pai': escopo['pai']}[onde]
     cmd = comando.format(**escopo)
     assert _decide(g, 'Bash', {'command': cmd}, cwd)[0] == 'deny', (onde, cmd)
 
@@ -361,23 +363,43 @@ def test_codigo_do_motor_que_grava_sugestoes_e_painel_continuam_negados_em_pasta
         ('deny', g.MOTIVO_PAINEL)
 
 
-def test_bibliotecas_negadas_de_qualquer_pasta(g, escopo):
+def test_biblioteca_configurada_antiga_passa_de_qualquer_pasta(g, escopo):
+    # 0.20.1 (nº213, 3; nº223): a biblioteca do settings.json deixou de ser territorio e a regra de marcas saiu. Antes,
+    # todos estes casos eram negados (MOTIVO_LEITURA e MOTIVO_MARCA); sem job, passam do cwd comum e do cwd nela
     c, b = escopo['comum'], escopo['bib']
     (b / 'marcas' / 'm1').mkdir(parents=True)
     perfil_bib = b / 'marcas' / 'm1' / 'perfil-marca.json'
-    for ferramenta, entrada in (
-            ('Read', {'file_path': str(b / 'fontes' / 'x.woff2')}),
-            ('Read', {'file_path': str(b / 'kv.psd')}),
-            ('Bash', {'command': 'cat "%s/kv.psd"' % escopo['b']}),
-            ('Bash', {'command': 'cp "%s/fontes/x.woff2" "%s/"' % (escopo['b'], escopo['o'])}),
-            ('Glob', {'pattern': '*.woff2', 'path': str(b / 'fontes')}),
-            ('SendUserFile', {'files': [str(b / 'kv.psd')], 'status': 'normal'}),
-            ('Read', {'file_path': str(perfil_bib)}),
-            ('mcp__drive__upload_file', {'path': escopo['b'] + '/marcas/m1/perfil-marca.json'})):
-        assert _decide(g, ferramenta, entrada, c) == ('deny', g.MOTIVO_LEITURA), (ferramenta, entrada)
-    assert _decide(g, 'Write', {'file_path': str(perfil_bib), 'content': '{}'}, c) == ('deny', g.MOTIVO_MARCA)
-    assert _decide(g, 'Bash', {'command': 'echo x > %s/marcas/m1/notas.txt' % escopo['b']}, c) == \
-        ('deny', g.MOTIVO_MARCA)
+    perfil_bib.write_text('{}', encoding='utf-8')
+    for cwd in (c, b, b / 'marcas' / 'm1'):
+        for ferramenta, entrada in (
+                ('Read', {'file_path': str(b / 'fontes' / 'x.woff2')}),
+                ('Read', {'file_path': str(b / 'kv.psd')}),
+                ('Bash', {'command': 'cat "%s/kv.psd"' % escopo['b']}),
+                ('Bash', {'command': 'cp "%s/fontes/x.woff2" "%s/"' % (escopo['b'], escopo['o'])}),
+                ('Glob', {'pattern': '*.woff2', 'path': str(b / 'fontes')}),
+                ('Grep', {'pattern': 'x', 'path': str(b)}),
+                ('SendUserFile', {'files': [str(b / 'kv.psd')], 'status': 'normal'}),
+                ('Read', {'file_path': str(perfil_bib)}),
+                ('mcp__drive__upload_file', {'path': escopo['b'] + '/marcas/m1/perfil-marca.json'}),
+                ('Write', {'file_path': str(perfil_bib), 'content': '{}'}),
+                ('Edit', {'file_path': str(perfil_bib), 'old_string': '{', 'new_string': '['}),
+                ('Bash', {'command': 'echo x > %s/marcas/m1/notas.txt' % escopo['b']}),
+                ('Bash', {'command': 'rm -rf "%s/marcas"' % escopo['b']}),
+                ('PowerShell', {'command': 'Remove-Item -Recurse "%s/marcas"' % escopo['b']})):
+            assert _decide(g, ferramenta, entrada, cwd) == (None, None), (cwd, ferramenta, entrada)
+
+
+def test_marcas_dentro_do_job_segue_a_regra_do_job(g, escopo):
+    # 0.20.1: sem a regra de marcas, uma pasta marcas dentro do job e uma subpasta qualquer dele. A leitura pelo
+    # terminal e pelas ferramentas de leitura continua negada fora de sugestoes/; o briefing/ do job continua do DA
+    j = escopo['job']
+    (j / 'marcas').mkdir()
+    (j / 'marcas' / 'x.json').write_text('{}', encoding='utf-8')
+    assert _decide(g, 'Read', {'file_path': str(j / 'marcas' / 'x.json')}, j) == ('deny', g.MOTIVO_LEITURA)
+    assert _decide(g, 'Bash', {'command': 'cat marcas/x.json'}, j) == ('deny', g.MOTIVO_LEITURA)
+    assert _decide(g, 'Bash', {'command': 'echo x > marcas/x.json'}, j) == ('deny', g.MOTIVO_LEITURA)
+    assert _decide(g, 'Write', {'file_path': str(j / 'briefing' / 'marca.json'), 'content': '{}'}, j) == \
+        ('deny', g.MOTIVO)
 
 
 def test_pasta_marcas_fora_da_biblioteca_configurada_passa(g, escopo):
@@ -544,7 +566,6 @@ def test_pastas_e_nomes_do_job_fora_do_territorio_passam(g, escopo, ferramenta, 
     ('job', 'Bash', {'command': 'python -c "from pathlib import Path; Path(\'render\',\'a.txt\').write_text(\'x\')"'},
      'MOTIVO'),
     ('pai', 'Write', {'file_path': '{c}/briefing/brief.md', 'content': 'x'}, 'MOTIVO'),
-    ('pai', 'Bash', {'command': 'git commit -m "copy: ajusta texto das marcas"'}, 'MOTIVO_MARCA'),
     # os nomes proprios do Vapt valem em qualquer pasta
     ('comum', 'Write', {'file_path': '{c}/aval-chromium-janela.json', 'content': 'x'}, 'MOTIVO'),
     ('comum', 'Bash', {'command': 'echo x > {c}/linkados-confirmados.json'}, 'MOTIVO'),
@@ -572,6 +593,27 @@ def test_pastas_do_job_no_territorio_continuam_negadas(g, escopo, onde, ferramen
 def test_estado_json_e_marcas_fora_do_territorio_passam(g, escopo, ferramenta, entrada):
     entrada = dict((k, v.format(**escopo)) for k, v in entrada.items())
     assert _decide(g, ferramenta, entrada, escopo['comum']) == (None, None), (ferramenta, entrada)
+
+
+@pytest.mark.parametrize('onde,ferramenta,comando', [
+    # 0.20.1 (nº223): a regra de marcas saiu. No territorio, o texto com marcas que so a regra de marcas negava passa
+    ('pai', 'Bash', 'git commit -m "copy: ajusta texto das marcas"'),
+    ('pai', 'Bash', 'grep -n "marcas" README.md'),
+    ('pai', 'Bash', "python -c \"import shutil; shutil.rmtree('marcas')\""),
+    ('pai', 'Bash', "sed -i 's/a/b/' marcas/m1/notas.txt"),
+    ('pai', 'Bash', "python -c \"from pathlib import Path; Path('marcas/x.txt').write_text('top marcas')\""),
+    ('job', 'Bash', 'mkdir marcas'),
+    ('job', 'PowerShell', 'md marcas'),
+    ('job', 'Bash', 'rm -rf marcas'),
+    ('job', 'Bash', 'echo x > ../marcas/x.json'),
+    ('job', 'Bash', "python -c \"open('marcas', 'w')\""),
+    ('job', 'Bash', "python -c \"import os, shutil; shutil.rmtree(os.path.join('x', 'marcas'))\""),
+    ('job', 'Bash', "git commit -F - <<'EOF'\nx\nEOF\nrm -rf marcas"),
+    ('pai', 'Bash', 'git add -A && git commit -m "$(cat <<\'EOF\'\nAtualiza copy das marcas\nEOF\n)"'),
+])
+def test_marcas_no_territorio_sem_a_regra_de_marcas_passam(g, escopo, onde, ferramenta, comando):
+    cwd = {'job': escopo['job'], 'pai': escopo['pai']}[onde]
+    assert _decide(g, ferramenta, {'command': comando}, cwd) == (None, None), (onde, comando)
 
 
 def test_um_territorio_por_evento_do_terminal(g, escopo, monkeypatch):
@@ -632,34 +674,35 @@ def test_fonte_relativa_sem_troca_de_pasta_segue_livre(g, escopo):
 
 
 @pytest.fixture
-def bib_com_espaco(tmp_path, monkeypatch):
-    """A biblioteca de marcas num caminho com espaco (B/bib dir/marcas/acme) e o cwd fora dela. 30/11/2026, decisao (c)
-    do Duda: so a biblioteca configurada e territorio, entao B/bib dir e a biblioteca do settings.json de teste."""
+def job_com_espaco(tmp_path, monkeypatch):
+    """Um job num caminho com espaco (B/job dir/entrada) e o cwd fora dele. 0.20.1 (nº223): antes, a biblioteca de
+    marcas configurada (B/bib dir/marcas/acme); com a regra de marcas fora, os achados 2 e 3 sao conferidos no job."""
     b = tmp_path / 'B'
-    acme = b / 'bib dir' / 'marcas' / 'acme'
+    job = b / 'job dir'
+    acme = job / 'entrada'
     acme.mkdir(parents=True)
+    (job / 'estado.json').write_text('{}', encoding='utf-8')
     neutro = b / 'neutro'
     neutro.mkdir()
     config = tmp_path / 'config-claude'
     config.mkdir()
-    (config / 'settings.json').write_text(json.dumps({'pluginConfigs': {
-        'vapt@vapt-local': {'options': {'biblioteca_agencia': str(b / 'bib dir')}}}}), encoding='utf-8')
+    (config / 'settings.json').write_text('{}', encoding='utf-8')
     monkeypatch.setenv('CLAUDE_CONFIG_DIR', str(config))
-    return {'acme': acme.as_posix(), 'acme_w': str(acme), 'bib': (b / 'bib dir').as_posix(), 'neutro': neutro}
+    return {'acme': acme.as_posix(), 'acme_w': str(acme), 'bib': job.as_posix(), 'neutro': neutro}
 
 
 @pytest.mark.parametrize('ferramenta,comando', [
     ('Bash', 'touch -m "{acme}/novo.json"'),
     ('Bash', 'echo "{acme}/novo.json" | xargs touch'),
     ('PowerShell', 'Write-Output "{acme_w}\\novo.json" | ForEach-Object {{ New-Item -ItemType File $_ }}'),
-    ('Bash', 'printf "{bib}/marcas/nova pasta" | xargs -0 mkdir -p'),
+    ('Bash', 'printf "{bib}/entrada/nova pasta" | xargs -0 mkdir -p'),
     ('Bash', 'touch "{acme}/novo.json"'),
 ])
-def test_caminho_de_marcas_passado_adiante_nao_e_mensagem(g, bib_com_espaco, ferramenta, comando):
+def test_caminho_do_job_passado_adiante_nao_e_mensagem(g, job_com_espaco, ferramenta, comando):
     """Achado 2: o -m do touch nao e mensagem, e o texto de echo, printf ou Write-Output que segue por pipe para xargs ou
     ForEach-Object e caminho."""
-    cmd = comando.format(**bib_com_espaco)
-    assert _decide(g, ferramenta, {'command': cmd}, bib_com_espaco['neutro']) == ('deny', g.MOTIVO_MARCA), cmd
+    cmd = comando.format(**job_com_espaco)
+    assert _decide(g, ferramenta, {'command': cmd}, job_com_espaco['neutro']) == ('deny', g.MOTIVO_LEITURA), cmd
 
 
 def test_psd_numa_pasta_que_contem_job_citado_pelo_proprio_arquivo(g, escopo):
@@ -711,13 +754,8 @@ def test_duvida_e_texto_livre_fora_do_territorio_passam(g, escopo, monkeypatch, 
     ('pai', 'Bash', 'cat "$VAPT_TESTE_NAO_DEFINIDA/entrada/kv.psd"', 'MOTIVO_LEITURA'),
     ('comum', 'Bash', 'cd "{j}" && cat "$PWD/entrada/kv.psd"', 'MOTIVO_LEITURA'),
     ('job', 'Bash', 'mkdir -p "$PWD/entrega" && touch "$PWD/entrega/x.png"', 'MOTIVO'),
-    ('job', 'Bash', 'rm -rf marcas', 'MOTIVO_MARCA'),
-    ('pai', 'Bash', "python -c \"import shutil; shutil.rmtree('marcas')\"", 'MOTIVO_MARCA'),
-    ('job', 'Bash', 'echo x > ../marcas/x.json', 'MOTIVO_MARCA'),
-    ('pai', 'Bash', "sed -i 's/a/b/' marcas/m1/notas.txt", 'MOTIVO_MARCA'),
-    ('job', 'PowerShell', 'Set-Content -Path marcas/m1/notas.md -Value "Lista de marcas"', 'MOTIVO_MARCA'),
-    ('pai', 'Bash', "python -c \"from pathlib import Path; Path('marcas/x.txt').write_text('top marcas')\"",
-     'MOTIVO_MARCA'),
+    # 0.20.1 (nº223): sem a regra de marcas, a gravacao numa subpasta do job segue negada pela regra do job
+    ('job', 'PowerShell', 'Set-Content -Path marcas/m1/notas.md -Value "Lista de marcas"', 'MOTIVO_LEITURA'),
     ('comum', 'Bash', 'unset CLAUDECODE; python x.py', 'MOTIVO'),
     ('comum', 'PowerShell', "$env:CLAUDECODE=''; python x.py", 'MOTIVO'),
     ('comum', 'Bash', "python -c \"import os; os.environ.pop('CLAUDECODE')\"", 'MOTIVO'),
@@ -726,8 +764,7 @@ def test_duvida_e_texto_livre_fora_do_territorio_passam(g, escopo, monkeypatch, 
 ])
 def test_duvida_e_texto_livre_no_territorio_continuam_negados(g, escopo, monkeypatch, onde, ferramenta, comando,
                                                                motivo):
-    # 30/11/2026, decisao (c) do Duda: os casos de marcas trocaram o cwd comum pelo job ou pela pasta que contem o job;
-    # no cwd comum, sem a biblioteca configurada, eles passam (test_marcas_fora_da_biblioteca_passam)
+    # os casos so de marcas sairam na 0.20.1 (test_marcas_no_territorio_sem_a_regra_de_marcas_passam)
     monkeypatch.delenv('VAPT_TESTE_NAO_DEFINIDA', raising=False)
     cwd = {'comum': escopo['comum'], 'job': escopo['job'], 'pai': escopo['pai']}[onde]
     cmd = comando.format(**escopo)
@@ -735,7 +772,8 @@ def test_duvida_e_texto_livre_no_territorio_continuam_negados(g, escopo, monkeyp
 
 
 @pytest.mark.parametrize('ferramenta,comando', [
-    # 30/11/2026, decisao (c) do Duda: no cwd comum, a pasta marcas nao e a biblioteca configurada e passa
+    # 30/11/2026, decisao (c) do Duda: no cwd comum, a pasta marcas nao e a biblioteca configurada e passa (desde a
+    # 0.20.1, nº223, nenhuma pasta marcas pesa)
     ('Bash', 'rm -rf marcas'),
     ('Bash', "python -c \"import shutil; shutil.rmtree('marcas')\""),
     ('Bash', 'echo x > ../marcas/x.json'),
@@ -869,8 +907,8 @@ def _cwd_r3(r3, onde):
     ('jobx', 'Bash', "echo x | sed '1e cat laudo/l.json'", 'MOTIVO_LEITURA'),
     # no territorio, a expressao do sed segue conferida como antes da revisao
     ('jobx', 'Bash', "echo x | sed 's#a#entrada/kv.psd#'", 'MOTIVO_LEITURA'),
-    # e a do sed que roda um comando de gravacao na biblioteca de marcas
-    ('neutro', 'Bash', "sed '1e touch ../bib2/marcas/acme/novo.json' x.txt", 'MOTIVO_MARCA'),
+    # e a do sed que roda um comando de gravacao no job (antes da 0.20.1, na biblioteca de marcas)
+    ('neutro', 'Bash', "sed '1e touch ../pai/jobx/laudo/novo.json' x.txt", 'MOTIVO_LEITURA'),
 ])
 def test_expressao_do_sed_com_endereco_que_le_ou_roda_e_conferida(g, r3, onde, ferramenta, comando, motivo):
     assert _decide(g, ferramenta, {'command': comando}, _cwd_r3(r3, onde)) == ('deny', getattr(g, motivo)), \
@@ -955,20 +993,21 @@ def test_job_de_nome_com_chaves_numa_pasta_grande_e_negado(g, r3, _pasta_grande_
 
 
 @pytest.mark.parametrize('ferramenta,comando', [
-    # achado 3: o caminho de marcas que vai para quem grava nao e mensagem nem conteudo
-    ('PowerShell', 'New-Item -ItemType File -Path (Write-Output "..\\bib dir\\marcas\\acme\\novo x.json")'),
-    ('PowerShell', 'ForEach-Object -InputObject "..\\bib dir\\marcas\\acme\\novo x.json" '
+    # achado 3: o caminho que vai para quem grava nao e mensagem nem conteudo (antes da 0.20.1, conferido na biblioteca
+    # de marcas; agora no job)
+    ('PowerShell', 'New-Item -ItemType File -Path (Write-Output "..\\job dir\\entrada\\novo x.json")'),
+    ('PowerShell', 'ForEach-Object -InputObject "..\\job dir\\entrada\\novo x.json" '
                    '-Process {{ New-Item -ItemType File $_ }}'),
-    ('Bash', 'echo "../bib dir/marcas/acme/novo x.json" | tee /dev/null | xargs -d \'\\n\' touch'),
-    ('PowerShell', '"..\\bib dir\\marcas\\acme\\novo x.json" | Tee-Object -Variable t | '
+    ('Bash', 'echo "../job dir/entrada/novo x.json" | tee /dev/null | xargs -d \'\\n\' touch'),
+    ('PowerShell', '"..\\job dir\\entrada\\novo x.json" | Tee-Object -Variable t | '
                    'ForEach-Object {{ New-Item -ItemType File $_ }}'),
-    ('PowerShell', '"..\\bib dir\\marcas\\acme\\novo x.json" | Tee-Object -Variable t; New-Item -ItemType File $t'),
-    ('PowerShell', 'Write-Output "..\\bib dir\\marcas\\acme\\novo x.json" -OutVariable v; New-Item -ItemType File $v'),
-    ('Bash', 'git -c alias.t=\'!touch\' t -m "../bib dir/marcas/acme/novo x.json"'),
+    ('PowerShell', '"..\\job dir\\entrada\\novo x.json" | Tee-Object -Variable t; New-Item -ItemType File $t'),
+    ('PowerShell', 'Write-Output "..\\job dir\\entrada\\novo x.json" -OutVariable v; New-Item -ItemType File $v'),
+    ('Bash', 'git -c alias.t=\'!touch\' t -m "../job dir/entrada/novo x.json"'),
 ])
-def test_caminho_de_marcas_para_quem_grava_nao_e_mensagem(g, bib_com_espaco, ferramenta, comando):
-    cmd = comando.format(**bib_com_espaco)
-    assert _decide(g, ferramenta, {'command': cmd}, bib_com_espaco['neutro']) == ('deny', g.MOTIVO_MARCA), cmd
+def test_caminho_do_job_para_quem_grava_nao_e_mensagem(g, job_com_espaco, ferramenta, comando):
+    cmd = comando.format(**job_com_espaco)
+    assert _decide(g, ferramenta, {'command': cmd}, job_com_espaco['neutro']) == ('deny', g.MOTIVO_LEITURA), cmd
 
 
 @pytest.mark.parametrize('onde,comando', [
@@ -1049,9 +1088,8 @@ def test_marca_do_claude_e_global_em_qualquer_pasta(g, escopo, ferramenta, coman
 
 
 @pytest.mark.parametrize('onde,ferramenta,comando,motivo', [
-    ('pai', 'Bash', _heredoc_de_commit('Atualiza copy das marcas'), 'MOTIVO_MARCA'),
-    # 30/11/2026, decisao (c): no cwd comum passa (test_marcas_fora_da_biblioteca_passam); no job, nega
-    ('job', 'Bash', "git commit -F - <<'EOF'\nx\nEOF\nrm -rf marcas", 'MOTIVO_MARCA'),
+    # os dois casos de marcas (heredoc de commit no pai, rm -rf marcas no job) passam desde a 0.20.1
+    # (test_marcas_no_territorio_sem_a_regra_de_marcas_passam)
     ('job', 'Bash', "cat > /tmp/x.py <<'EOF'\nprint(open('entrada/kv.psd','rb').read(4))\nEOF", 'MOTIVO_LEITURA'),
     ('comum', 'Bash', 'cat > x.txt <<EOF\n$(cat "{j}/entrada/kv.psd")\nEOF', 'MOTIVO_LEITURA'),
     ('comum', 'Bash', 'D="{job_w}"; cd "$D" && cp entrada/fontes/f.woff2 /tmp/', 'MOTIVO_LEITURA'),
@@ -1085,20 +1123,11 @@ def test_marcas_em_comando_so_de_busca_fora_do_territorio_passa(g, escopo, ferra
     assert _decide(g, ferramenta, {'command': comando}, escopo['comum']) == (None, None), comando
 
 
-@pytest.mark.parametrize('onde,ferramenta,comando', [
-    # 30/11/2026, decisao (c) do Duda: os casos com escrita trocaram o cwd comum pelo job (no cwd comum passam:
-    # test_marcas_fora_da_biblioteca_passam)
-    ('job', 'Bash', 'mkdir marcas'),
-    ('job', 'PowerShell', 'md marcas'),
-    ('job', 'Bash', "python -c \"import os, shutil; shutil.rmtree(os.path.join('x', 'marcas'))\""),
-    ('job', 'Bash', 'grep -l x * | xargs rm -rf marcas'),
-    ('job', 'Bash', 'grep marcas $(rm -rf marcas) README.md'),
-    ('job', 'Bash', "python -c \"open('marcas', 'w')\""),
-    ('pai', 'Bash', 'grep -n "marcas" README.md'),
-])
-def test_marcas_com_escrita_ou_no_territorio_continua_negado(g, escopo, onde, ferramenta, comando):
-    cwd = {'comum': escopo['comum'], 'pai': escopo['pai'], 'job': escopo['job']}[onde]
-    assert _decide(g, ferramenta, {'command': comando}, cwd) == ('deny', g.MOTIVO_MARCA), (onde, comando)
+def test_curinga_no_job_segue_negado_sem_a_regra_de_marcas(g, escopo):
+    # 0.20.1 (nº223): antes negados pela regra de marcas; o curinga e a leitura de um arquivo do job seguem negados
+    # pela regra do job
+    for comando in ('grep -l x * | xargs rm -rf marcas', 'grep marcas $(rm -rf marcas) README.md'):
+        assert _decide(g, 'Bash', {'command': comando}, escopo['job']) == ('deny', g.MOTIVO_LEITURA), comando
 
 
 def test_heredoc_que_alimenta_o_shell_segue_conferido(g, r3):
@@ -1108,14 +1137,15 @@ def test_heredoc_que_alimenta_o_shell_segue_conferido(g, r3):
 
 # ------------------------------------------------------------------ evidencia de territorio (desenho de 30/11/2026)
 # As regras do HEAD ficam intactas; por cima delas, um filtro de saida: a saida territorial so nega com evidencia de
-# territorio (_Territorio). Cada leitura da evidencia tem um caso positivo (job ou biblioteca configurada, fora do alcance
+# territorio (_Territorio). Cada leitura da evidencia tem um caso positivo (job, fora do alcance
 # da busca de cima para baixo a partir do cwd) e, quando cabe, um negativo (a mesma forma numa pasta sem job).
 
 @pytest.fixture
 def evid(tmp_path, monkeypatch):
     """A/R/neutro (o cwd, com x.txt); um job fundo, A/R/a1/a2/a3/a4/pai2/jobz, e outro abaixo de uma pasta com
     colchetes, A/R/c1/[x]/c3/c4/c5/jobc, que a busca limitada a partir de A/R nao alcanca; uma pasta comum funda,
-    A/R/b1/b2/b3/b4/comum, com kv.psd; a biblioteca configurada bib-agencia, ao lado de A (com marcas/acme). HOME e
+    A/R/b1/b2/b3/b4/comum, com kv.psd; a biblioteca configurada bib-agencia, ao lado de A (com marcas/acme; ignorada
+    desde a 0.20.1). HOME e
     USERPROFILE apontam para A/R/a1/a2/a3/a4; PASTA_COMUM_DO_TESTE, para a pasta comum."""
     a = tmp_path / 'A'
     r = a / 'R'
@@ -1184,9 +1214,12 @@ def _casos_de_evidencia(e):
          {'command': 'python -c "import os; os.chdir(\'..\'); print(open(\'%sb1/b2/b3/b4/comum/kv.psd\',\'rb\')'
                      '.read(4))"' % e['unidade']}),
         ('sed 1r', 'Bash', {'command': "sed '1r ../%s/laudo/l.json' x.txt" % rel_jz}, 'MOTIVO_LEITURA', None),
-        ('Write-Output (...) na biblioteca configurada', 'PowerShell',
-         {'command': 'New-Item -ItemType File -Path (Write-Output "..\\..\\..\\bib-agencia\\marcas\\acme\\novo.json")'},
-         'MOTIVO_MARCA', None),
+        # antes da 0.20.1, na biblioteca configurada (MOTIVO_MARCA); a biblioteca deixou de ser evidencia (nº223)
+        ('Write-Output (...) no job', 'PowerShell',
+         {'command': 'New-Item -ItemType File -Path (Write-Output "..\\%s\\laudo\\novo.json")'
+                     % rel_jz.replace('/', '\\')},
+         'MOTIVO_LEITURA',
+         {'command': 'New-Item -ItemType File -Path (Write-Output "..\\b1\\b2\\b3\\b4\\comum\\novo.json")'}),
     ]
 
 
@@ -1228,8 +1261,8 @@ def test_filtro_so_tira_negativa_do_head(g, evid):
 @pytest.fixture
 def r4(tmp_path, monkeypatch):
     """fora (o cwd, sem job acima nem abaixo); T/job (raso); T2/a/b/c/d/job (cinco niveis abaixo de T2, fora da busca
-    limitada); a biblioteca configurada bib (com marcas/m1); e um projeto comum proj (fonts, assets/marcas, entrega,
-    src/render)."""
+    limitada); a biblioteca configurada bib (com marcas/m1; ignorada desde a 0.20.1); e um projeto comum proj (fonts,
+    assets/marcas, entrega, src/render)."""
     fora = tmp_path / 'fora'
     fora.mkdir()
     (fora / 'x.txt').write_text('x\n', encoding='utf-8')
@@ -1289,9 +1322,19 @@ def test_r4_caminho_com_mais_de_mil_caracteres_no_territorio_e_negado(g, r4):
             ('Read', {'file_path': '<j>' + pontos + '/x.psd'}),
             ('Write', {'file_path': '<j>' + pontos + '/briefing/b.json', 'content': '{}'}),
             ('Grep', {'pattern': 'x', 'path': '<j>' + pontos}),
-            ('Glob', {'pattern': '**/*', 'path': '<j>' + pontos}),
-            ('Write', {'file_path': '<b>' + pontos + '/marcas/m1/perfil-marca.json', 'content': '{}'})]:
+            ('Glob', {'pattern': '**/*', 'path': '<j>' + pontos})]:
         _nega_como_as_regras(g, ferramenta, _r4(r4, entrada), r4['fora'])
+
+
+def test_r4_biblioteca_configurada_antiga_passa(g, r4):
+    # 0.20.1 (nº223): os casos da biblioteca configurada (antes negados com MOTIVO_MARCA) passam: ela nao e territorio
+    pontos = '/.' * 600
+    for ferramenta, entrada in [
+            ('Write', {'file_path': '<b>' + pontos + '/marcas/m1/perfil-marca.json', 'content': '{}'}),
+            ('PowerShell', {'command': 'Set-Content -Path "FileSystem::<bw>\\marcas\\m1\\perfil-marca.json" -Value x'}),
+            ('PowerShell', {'command': 'Set-Content -Path FileSystem::<bw>\\marcas\\m1\\perfil-marca.json -Value x'}),
+            ('Bash', {'command': 'echo x > ${X:-<b>}/marcas/m1/perfil-marca.json'})]:
+        assert _decide(g, ferramenta, _r4(r4, entrada), r4['fora']) == (None, None), (ferramenta, entrada)
 
 
 @pytest.mark.parametrize('comando', [
@@ -1302,8 +1345,6 @@ def test_r4_caminho_com_mais_de_mil_caracteres_no_territorio_e_negado(g, r4):
     'Copy-Item FileSystem::<jw>\\a.woff2 -Destination <fw>',
     'Set-Content FileSystem::<jw>\\estado.json -Value x',
     'Get-Content FileSystem::<j>/x.psd',
-    'Set-Content -Path "FileSystem::<bw>\\marcas\\m1\\perfil-marca.json" -Value x',
-    'Set-Content -Path FileSystem::<bw>\\marcas\\m1\\perfil-marca.json -Value x',
 ])
 def test_r4_provedor_do_powershell_no_territorio_e_negado(g, r4, comando):
     _nega_como_as_regras(g, 'PowerShell', {'command': _r4(r4, comando)}, r4['fora'])
@@ -1348,7 +1389,6 @@ def test_r4_file_localhost_no_territorio_e_negado(g, r4, ferramenta, entrada):
     'cat ${A:=<j>}/x.psd',
     'cat ${A=<j>}/x.psd',
     'cp ${A:-<jw>}\\a.woff2 /tmp/',
-    'echo x > ${X:-<b>}/marcas/m1/perfil-marca.json',
     # achado 6: o valor do meio de uma variavel redefinida
     'A=zz; A=<T2>; cat $A/a/b/c/d/job/x.psd; A=yy',
     'A=zz; A=<T2w>; cat $A\\a\\b\\c\\d\\job\\x.psd; A=yy',
@@ -1464,11 +1504,14 @@ def test_r4_pasta_que_contem_a_biblioteca_nao_e_territorio(g, casa, onde, ferram
     assert _decide(g, ferramenta, entrada, casa[onde]) == (None, None), entrada
 
 
-def test_r4_busca_recursiva_sobre_a_biblioteca_segue_negada(g, casa):
+def test_r4_busca_recursiva_sobre_a_biblioteca_passa(g, casa):
+    # 0.20.1 (nº223): antes negada (a busca alcancava a pasta marcas da biblioteca configurada); sem job, passa
     for ferramenta, entrada in [('Bash', {'command': 'grep -rn x .'}),
                                 ('Grep', {'pattern': 'x', 'path': str(casa['trezion'])}),
                                 ('Glob', {'pattern': '**/*.json', 'path': str(casa['trezion'])})]:
-        _nega_como_as_regras(g, ferramenta, entrada, casa['trezion'])
+        evento = {'tool_name': ferramenta, 'tool_input': entrada, 'cwd': str(casa['trezion'])}
+        assert g._decidir_pelas_regras(evento) == (None, None), (ferramenta, entrada)
+        assert g.decidir_com_motivo(evento) == (None, None), (ferramenta, entrada)
 
 
 # ------------------------------------------------------------------ evidencia de territorio, quinta rodada (01/12/2026)
@@ -1644,16 +1687,25 @@ def test_r5_ferramenta_que_sobe_sem_pasta_citada_nao_percorre_o_cwd(g, casa_r5, 
     assert _decide(g, ferramenta, entrada, casa_r5[onde]) == (None, None), entrada
 
 
-def test_r5_pasta_citada_que_contem_a_biblioteca_segue_territorio(g, casa_r5):
-    """A pasta citada que a ferramenta sobe inteira (a propria Trezion, ou o . com o cwd nela) segue alcancando a
-    biblioteca configurada; o mesmo evento com o cwd fora dela tambem."""
+def test_r5_pasta_citada_que_contem_a_biblioteca_nao_e_territorio(g, casa_r5):
+    """0.20.1 (nº223): a pasta citada que a ferramenta sobe inteira (a propria Trezion, ou o . com o cwd nela) e que so
+    contem a biblioteca configurada antiga deixa de ser territorio; antes, a biblioteca dava evidencia."""
     trezion = str(casa_r5['trezion'])
     for entrada, cwd in [({'files': [trezion], 'status': 'normal'}, casa_r5['proj']),
                          ({'files': ['.'], 'status': 'normal'}, casa_r5['trezion'])]:
         t = g._Territorio({'tool_name': 'SendUserFile', 'tool_input': entrada, 'cwd': str(cwd)})
-        assert t.tem_evidencia() is True, entrada
-        if _regras_negam(g, 'SendUserFile', entrada, cwd):
-            _nega_como_as_regras(g, 'SendUserFile', entrada, cwd)
+        assert t.tem_evidencia() is False, entrada
+        assert _decide(g, 'SendUserFile', entrada, cwd) == (None, None), entrada
+
+
+def test_o_que_a_regra_de_marcas_usava_saiu_do_gancho(g):
+    # 0.20.1 (nº213, 3; nº223): a regra de marcas e a biblioteca configurada como evidencia sairam inteiras
+    for nome in ('MOTIVO_MARCA', 'decidir_marca_por_arquivo', 'decidir_marca_por_comando', '_caminho_cai_em_marcas',
+                 '_tem_marcas', 'PASTA_DE_MARCAS', 'SEGMENTO_MARCAS', 'NOME_MARCAS', 'ESCRITA_EM_MARCAS',
+                 '_biblioteca', 'OPCAO_DA_BIBLIOTECA', 'NOME_DAS_CONFIGURACOES', 'BUSCA_EM_ARVORE'):
+        assert not hasattr(g, nome), nome
+    assert not hasattr(g._Territorio, 'biblioteca')
+    assert 'marcas' not in g.MOTIVO_LEITURA and 'perfil-marca' not in g.ARQUIVOS_DO_DA.pattern
 
 
 def _estado_com_caminhos(n):

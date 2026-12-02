@@ -23,7 +23,8 @@ O_QUE_FAZER_ERRO = {
                               'Confirme o briefing de novo (ou importe o de teste de novo).',
     'briefing_com_problema': 'O briefing tem decisão pendente ou incompleta. As contagens das funções mostram o que '
                              'falta; o DA corrige o briefing na tela.',
-    'briefing_invalido': 'O briefing não segue o contrato briefing/1.',
+    'briefing_invalido': ('O briefing não segue o contrato briefing/1 (um job salvo numa versão antiga do Vapt cai '
+                          'aqui). Peça ao Claude para começar um job novo com o mesmo PSD.'),
     'briefing_rascunho': 'O briefing gravado é um rascunho, sem as decisões do DA. O briefing confirmado sai da tela, '
                          'no "Salvar e seguir" do DA (nos testes, do briefing de teste importado).',
     'fases_desatualizadas': 'Uma fase do job está desatualizada. Peça ao Claude para seguir o job '

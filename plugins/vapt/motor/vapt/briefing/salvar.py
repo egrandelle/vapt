@@ -79,8 +79,7 @@ def sugestoes_ref(pasta, conteudo=None):
 
 
 def _com_origem(itens, tipo):
-    """As decisoes do rascunho com a origem do Disparo (da ou fixture_de_teste). nº213 (0.19.0): toda decisao leva
-    essa origem; a origem padrao_marca de um rascunho antigo nao passa ao briefing (o valor fica como escolha do DA)."""
+    """As decisoes do rascunho com a origem do Disparo (da ou fixture_de_teste)."""
     saida = copy.deepcopy(itens)
     for item in saida:
         for v in item.values():

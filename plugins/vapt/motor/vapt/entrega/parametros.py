@@ -40,7 +40,8 @@ COR = re.compile(r'^#[0-9a-f]{6}$')
 
 DESCRICOES = {
     'sem_briefing': 'O job não tem briefing confirmado: os parâmetros de entrega são por formato do briefing.',
-    'briefing_invalido': 'O briefing do job não segue o contrato briefing/1.',
+    'briefing_invalido': ('O briefing do job não segue o contrato briefing/1 (um job salvo numa versão antiga do Vapt '
+                          'cai aqui). Peça ao Claude para começar um job novo com o mesmo PSD.'),
     'formato_inexistente': 'O briefing não tem este formato.',
     'rotacao_nao_decidida': 'A rotação do formato não foi decidida no briefing: o sentido do giro só vale com 90 ou 270 '
                             'graus.',

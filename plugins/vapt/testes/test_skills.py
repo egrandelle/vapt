@@ -706,17 +706,18 @@ def test_linha_da_skill_passa_pelo_gancho(tmp_path, monkeypatch, linha, ferramen
     assert _gancho().decidir_com_motivo(ev) == (None, None), comando
 
 
-# a linha da tela das skills ate a 0.18.0, com a opcao da biblioteca da agencia
+# a linha da tela das skills ate a 0.18.0, com a opcao da biblioteca da agencia (recusada pelo motor desde a 0.20.1)
 LINHA_ANTIGA_DA_TELA = ('"PY" -I -B -m vapt --envelope --teto-modo-dados TETO --biblioteca "BIBLIOTECA" tela abrir '
                         '--job "PASTA"')
 
 
 @pytest.mark.parametrize('ferramenta,prefixo', [('Bash', ''), ('PowerShell', ''), ('PowerShell', '& ')])
 @pytest.mark.parametrize('com_pasta', [False, True])
-def test_linha_antiga_com_biblioteca_passa_no_analisador_e_no_gancho(tmp_path, monkeypatch, ferramenta, prefixo,
-                                                                    com_pasta):
-    """Compat da 0.19.x, sai na 0.20.0 (nº213): uma conversa com a skill antiga em cache ainda manda --biblioteca,
-    vazia ou com a pasta. O analisador do motor aceita e ignora a opcao, e o gancho deixa a linha passar."""
+def test_linha_antiga_com_biblioteca_e_recusada_pelo_analisador_e_passa_no_gancho(tmp_path, monkeypatch, ferramenta,
+                                                                                 prefixo, com_pasta):
+    """A compat da 0.19.x saiu na 0.20.1 (nº213, 3; nº223): a linha da skill antiga em cache com --biblioteca, vazia
+    ou com a pasta, da erro de uso no analisador do motor. O gancho continua deixando a linha passar (quem recusa e o
+    motor)."""
     bib = tmp_path / 'bib'
     if com_pasta:
         bib.mkdir()
@@ -725,8 +726,10 @@ def test_linha_antiga_com_biblioteca_passa_no_analisador_e_no_gancho(tmp_path, m
                    LINHA_ANTIGA_DA_TELA)
     partes = shlex.split(linha, posix=True)
     assert partes[:5] == [sys.executable, '-I', '-B', '-m', 'vapt'], partes
-    args = cli.montar_analisador().parse_args(partes[5:])
-    assert args.envelope is True and args.teto_modo_dados == 'a'
+    # fora do modo envelope (o principal liga o modo na classe), o erro de uso do argparse
+    monkeypatch.setattr(cli._Analisador, 'modo_envelope', False)
+    with pytest.raises(SystemExit):
+        cli.montar_analisador().parse_args(partes[5:])
     dados = tmp_path / 'dados'
     dados.mkdir()
     (dados / 'interpretador.json').write_text(json.dumps({'python': sys.executable}), encoding='utf-8')

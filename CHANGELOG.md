@@ -2,6 +2,17 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.20.1 (02/12/2026): a trava esquece a biblioteca de marca
+
+A biblioteca de marca saiu na 0.19.0. O que ainda restava dela para os jobs antigos sai agora.
+
+- A trava do Claude deixa de proteger pastas chamadas "marcas" e a pasta da biblioteca que estava configurada no plugin. O Claude pode ler, gravar e buscar nelas como em qualquer pasta. Isso tira negações que atrapalhavam trabalho comum, como um commit ou uma busca com a palavra "marcas".
+- A pasta antiga da biblioteca continua no seu computador. O Vapt não a lê nem a apaga.
+- Dentro de um job, nada muda: o Claude continua sem ler o PSD, as fontes e o que é só seu. Render, confirmações, aprovação e entrega continuam só com você.
+- Uma conversa que ainda usa a skill antiga, com a opção da biblioteca, recebe um erro de comando. Feche a conversa e abra outra.
+- Job gravado com a 0.18 ou antes que usou "Usar o padrão" e não foi salvo de novo depois: a tela não abre mais. O aviso diz que o job foi salvo num formato que esta versão não lê mais e pede para começar um job novo com o mesmo PSD.
+- Se esse job tinha escolhas na tela ainda não salvas, a tela abre sem elas e avisa que as escolhas antigas ficaram de fora.
+
 ## 0.20.0 (01/12/2026): achatar e esticar imagens e grafismos
 
 Item 7 dos pedidos de 25/11. Agora dá para achatar ou esticar um elemento, e não só mudar o tamanho por igual.
