@@ -451,11 +451,17 @@ def test_gancho_nega_escrever_o_arquivo(caminho, tmp_path):
 @pytest.mark.parametrize('comando', [
     'python -c "from vapt.specs import digitados; digitados.gravar(1, 2, disparo=None)"',
     'python -c "import vapt.specs.digitados as d"',
-    'python -c "from vapt.specs.digitados import gravar"',
 ])
 def test_gancho_nega_o_codigo_do_ato(comando):
     g = tts._gancho()
     assert g.decidir({'tool_name': 'Bash', 'tool_input': {'command': comando}}) == 'deny'
+
+
+def test_gancho_deixa_o_python_c_que_so_importa_o_ato():
+    # 0.20.2 (decisao 224), classe 3: o python -c que so importa (sem "as" e sem chamar) nao grava e passa
+    g = tts._gancho()
+    comando = 'python -c "from vapt.specs.digitados import gravar"'
+    assert g.decidir({'tool_name': 'Bash', 'tool_input': {'command': comando}}) is None
 
 
 def test_ato_da_tela_registrado_no_humano():

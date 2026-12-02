@@ -536,8 +536,6 @@ def test_gancho_nega_escrever_pelo_terminal_e_as_rotas_de_escrita(ferramenta, co
     'python -c "from vapt.tela import rascunho as r; r.gravar(j, d, job_id=1, laudo_atual=2, origem=3)"',
     'python -c "from vapt import contratos; import vapt.tela.rascunho as r; contratos.gravar(p, d, r.ESQUEMA)"',
     'python -c "from vapt.job import modo_dados as m; from vapt import contratos; contratos.gravar(p, d, m.ESQUEMA)"',
-    'python -c "import vapt.job.modo_dados"',
-    'python -c "from vapt.tela import atos"',
     # revisao do M7a: os gravadores do motor por baixo (contratos.gravar, arquivos.gravar_*), as constantes de caminho
     # dos modulos e o caminho montado por partes
     'python -c "from vapt import contratos; from vapt.briefing import modelo as mb; '
@@ -547,7 +545,6 @@ def test_gancho_nega_escrever_pelo_terminal_e_as_rotas_de_escrita(ferramenta, co
     'python -c "from vapt import arquivos; from vapt.briefing import modelo as mb; '
     'arquivos.gravar_bytes_atomico(Path(j)/mb.ARQUIVO, x)"',
     'python -c "from vapt import arquivos; arquivos.gravar_json_atomico(p, d)"',
-    'python -c "from vapt import job; print(job.modo_dados.ARQUIVO)"',
     'python -c "from vapt.render import contrato as mc; import vapt; open(Path(j)/mc.ARQUIVO_LINKADOS, \'w\')"',
     'python -c "import vapt; p = Path(j, \'briefing\', \'x.json\'); p.write_text(t)"',
     # revisao do M7a: a fase gravada em dia no proprio processo (o ato de spec da tela) e o estado.json pelo codigo,
@@ -557,6 +554,17 @@ def test_gancho_nega_escrever_pelo_terminal_e_as_rotas_de_escrita(ferramenta, co
 ])
 def test_gancho_nega_os_gravadores_do_m7_pelo_codigo(ferramenta, comando):
     assert tts._gancho().decidir({'tool_name': ferramenta, 'tool_input': {'command': comando}}) == 'deny', comando
+
+
+@pytest.mark.parametrize('ferramenta', ['Bash', 'PowerShell'])
+@pytest.mark.parametrize('comando', [
+    # 0.20.2 (decisao 224), classe 3: o python -c que so importa e imprime nao grava e passa
+    'python -c "import vapt.job.modo_dados"',
+    'python -c "from vapt.tela import atos"',
+    'python -c "from vapt import job; print(job.modo_dados.ARQUIVO)"',
+])
+def test_gancho_deixa_o_python_c_que_so_importa(ferramenta, comando):
+    assert tts._gancho().decidir({'tool_name': ferramenta, 'tool_input': {'command': comando}}) is None, comando
 
 
 @pytest.mark.parametrize('ferramenta', ['Bash', 'PowerShell'])
