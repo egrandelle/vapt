@@ -2563,15 +2563,34 @@ def _frase_a_mais(cf, v):
     return ', com %s na base' % _juntar(rotulos) if rotulos else ''
 
 # ------------------------------------------------------------------ conferencia
-def _escalas(kv, caixas):
+def _eixos(c, m):
+    """(sx, sy) da caixa c sobre a caixa m na mestre (decisao 222); o lado zero usa o outro eixo, e sem os dois vale
+    (1, 1)."""
+    return mod_validacao.eixos_da_caixa(c, m)
+
+
+def _escalas(kv, caixas, esticados=()):
+    """{id: escala} de cada elemento: a largura sobre a largura na mestre (a altura so com a largura zero). Decisao
+    222: o elemento esticado pelo DA (esticados) e medido pelo menor eixo (_eixos)."""
+    est = set(esticados)
     saida = {}
     for e in kv['elementos']:
         c, m = caixas[e['id']], e['caixa']
-        if m[2] > m[0]:
+        if e['id'] in est:
+            saida[e['id']] = min(_eixos(c, m))
+        elif m[2] > m[0]:
             saida[e['id']] = (c[2] - c[0]) / (m[2] - m[0])
         else:
             saida[e['id']] = (c[3] - c[1]) / (m[3] - m[1]) if m[3] > m[1] else 1.0
     return saida
+
+
+def _escalas_xy(kv, caixas, esticados=()):
+    """{id: (sx, sy)} (decisao 222): _eixos nos esticados; (s, s) com o s de _escalas nos outros (o mesmo float)."""
+    est = set(esticados)
+    esc = _escalas(kv, caixas)
+    return {e['id']: _eixos(caixas[e['id']], e['caixa']) if e['id'] in est else (esc[e['id']], esc[e['id']])
+            for e in kv['elementos']}
 
 
 def _item(codigo, texto, elementos, **medidas):
@@ -2598,13 +2617,14 @@ def contexto_do_formato(ctx, kv, formato, *, specs=None, arquivo_specs=None, par
     return cf
 
 
-def conferir_edicao(cf, caixas, sangra, apagados=(), geometria=None, fundo=()):
+def conferir_edicao(cf, caixas, sangra, apagados=(), geometria=None, fundo=(), esticados=()):
     """(falhas, avisos, validacoes reprovadas) do layout editado pelo DA, contra a mestre verdadeira; o elemento
     apagado sai da conta e o inventario o registra. geometria (0.9.6): as caixas que dao a escala de cada elemento,
     quando caixas leva a caixa visivel do texto editado (as linhas do DA, decisao 196). Sem ela, as proprias caixas.
-    fundo: os ids da figura de fundo da versao de partida neste formato (fundo_da_versao; n 202)."""
+    fundo: os ids da figura de fundo da versao de partida neste formato (fundo_da_versao; n 202). esticados (decisao
+    222): os ids dos elementos esticados pelo DA, medidos por eixo."""
     return _conferir(sem_elementos(cf, apagados), caixas, sangra, apagados=apagados, com_validacoes=True,
-                     geometria=geometria, fundo=fundo)
+                     geometria=geometria, fundo=fundo, **({'esticados': esticados} if esticados else {}))
 
 
 def decisoes_do_da(cf, falhas, do_da, da_partida=()):
@@ -2637,10 +2657,11 @@ def decisoes_do_da(cf, falhas, do_da, da_partida=()):
         nomes = [_rotulo(por_id[k]) if k in por_id else ROTULO_GERAL for k in f['elementos']]
         if f['codigo'] == 'abaixo_do_piso_da_regra':
             piso = m.get('minimo_da_regra', limites.valor('derivacao.escala_conteudo_min_da_regra'))
-            texto = '%s fica com %d%% da escala prevista. O mínimo é %d%%.' % (
+            # decisao 222: no elemento esticado, a frase diz o eixo (o menor)
+            texto = '%s fica com %d%% da escala prevista%s. O mínimo é %d%%.' % (
                 # a falha so existe abaixo do piso, e a medida dela e arredondada
                 _maiuscula(nomes[0]), _porcento_da_regra(min(m['fracao_da_regra'], piso - FOLGA_PISO), piso),
-                round(piso * 100))  # numero-neutro: porcentagem
+                ' na %s' % m['eixo'] if m.get('eixo') else '', round(piso * 100))  # numero-neutro: porcentagem
         else:
             texto = '%s ficam a %s px um do outro. O KV pede pelo menos %s px.' % (
                 _maiuscula(_juntar(nomes)), _numero(m['distancia_px']), _numero(m['minimo_px']))
@@ -2686,9 +2707,11 @@ def fora_da_peca(cf, falhas, ids):
     return ficam
 
 
-def elementos_do_layout(cf, caixas, sangra, apagados=()):
-    """Os elementos do layout editado, na forma dos elementos de derivacao/<formato>.json."""
-    return _elementos(sem_elementos(cf, apagados), {'caixas': caixas, 'sangra': sangra})
+def elementos_do_layout(cf, caixas, sangra, apagados=(), esticados=()):
+    """Os elementos do layout editado, na forma dos elementos de derivacao/<formato>.json. esticados (decisao 222): os
+    ids dos elementos esticados pelo DA, com a transformacao por eixo (sx, sy)."""
+    return _elementos(sem_elementos(cf, apagados), {'caixas': caixas, 'sangra': sangra},
+                      **({'esticados': esticados} if esticados else {}))
 
 
 def _tinta_da_base(cf, e):
@@ -2743,13 +2766,16 @@ def _relacoes_de_fundo(cf, caixas, cont, tol):
     return quebradas, pela_caixa
 
 
-def _conferir(cf, caixas, sangra, apagados=(), com_validacoes=False, geometria=None, fundo=()):
+def _conferir(cf, caixas, sangra, apagados=(), com_validacoes=False, geometria=None, fundo=(), esticados=()):
     """Falhas obrigatorias contra a mestre verdadeira e avisos de elemento. Devolve (falhas, avisos); com_validacoes,
     (falhas, avisos, nomes das validacoes do motor que reprovam). geometria: as caixas que dao a escala (0.9.6; sem
     ela, caixas); a posicao, a sobreposicao e o enquadramento usam caixas, a caixa que o DA ve. fundo: os ids da figura
     de fundo da versao (figura_de_fundo; decisoes-v1.md, n 202): o conteudo sobre ela nao e sobreposicao nova, e ela
-    nao entra na distancia da 135; o quadro, a area segura e o piso dela continuam conferidos."""
+    nao entra na distancia da 135; o quadro, a area segura e o piso dela continuam conferidos. esticados (decisao
+    222): os ids dos elementos esticados pelo DA. O piso da 133 mede o menor eixo e diz qual (medidas['eixo']); a
+    distancia da 135 usa a escala do eixo dela; as validacoes e os avisos vao por eixo. Sem eles, a conta de antes."""
     fundo = set(fundo)
+    est = set(esticados)
     kv, W, H, areas = cf['kv'], cf['W'], cf['H'], cf['areas']
     els = kv['elementos']
     tol = limites.valor('derivacao.enquadramento_tolerancia_px')
@@ -2757,7 +2783,11 @@ def _conferir(cf, caixas, sangra, apagados=(), com_validacoes=False, geometria=N
     seg = (areas.get('area_segura') or {}).get('caixa')
     piso = limites.valor('derivacao.escala_conteudo_min_da_regra')
     piso_d = limites.valor('derivacao.distancia_entre_linhas_min')
-    esc, regra = _escalas(kv, caixas if geometria is None else geometria), cf['regras']
+    geo = caixas if geometria is None else geometria
+    esc, regra = _escalas(kv, geo, est), cf['regras']
+    # decisao 222: (sx, sy) de cada elemento; fora dos esticados, (s, s) com o s de antes
+    xy = _escalas_xy(kv, geo, est) if est else {k: (v, v) for k, v in esc.items()}
+    eixos = {k: xy[k] for k in est if k in xy}
     cont = [e for e in els if mod_solver.conteudo(e)]
     fora, fora_seg, abaixo, sobre, perto = [], [], [], [], []
     for e in cont:
@@ -2793,7 +2823,7 @@ def _conferir(cf, caixas, sangra, apagados=(), com_validacoes=False, geometria=N
         if a['id'] in colados:
             continue
         ca = a['caixa']
-        for (k0, k1), (o0, o1) in (((0, 2), (1, 3)), ((1, 3), (0, 2))):
+        for i, ((k0, k1), (o0, o1)) in enumerate((((0, 2), (1, 3)), ((1, 3), (0, 2)))):
             melhor = None
             for b in cont:
                 cb = b['caixa']
@@ -2807,16 +2837,25 @@ def _conferir(cf, caixas, sangra, apagados=(), com_validacoes=False, geometria=N
             gap, b = melhor
             va, vb = caixas[a['id']], caixas[b['id']]
             sep = max(vb[0] - va[2], va[0] - vb[2], vb[1] - va[3], va[1] - vb[3])
-            minimo = piso_d * gap * (esc[a['id']] + esc[b['id']]) / 2.0  # numero-neutro: media das duas escalas
+            # decisao 222: a escala do eixo da distancia (i: 0 na largura, 1 na altura); sem esticar, (s, s)
+            minimo = piso_d * gap * (xy[a['id']][i] + xy[b['id']][i]) / 2.0  # numero-neutro: media das duas escalas
             if sep < minimo - tol:
                 perto.append((a, b, sep, minimo))
-    val = _validacoes(cf, caixas, sangra, esc, apagados, fundo)
+    val = _validacoes(cf, caixas, sangra, esc, apagados, fundo, **({'eixos': eixos} if eixos else {}))
     falhas = []
     for e in fora:
         falhas.append(_item('fora_do_quadro', '%s sai do formato.' % _maiuscula(_rotulo(e)), [e['id']]))
     for e in fora_seg:
         falhas.append(_item('fora_da_area_segura', '%s passa da área segura.' % _maiuscula(_rotulo(e)), [e['id']]))
     for e, fr in abaixo:
+        if e['id'] in est:
+            # decisao 222: o esticado e medido pelo menor eixo, e a frase diz qual (no empate, a largura)
+            eixo = 'largura' if xy[e['id']][0] <= xy[e['id']][1] else 'altura'
+            falhas.append(_item('abaixo_do_piso_da_regra', '%s fica com %d%% da escala prevista na %s, abaixo do '
+                                'mínimo de %d%%.' % (_maiuscula(_rotulo(e)), _porcento_da_regra(fr, piso), eixo,
+                                                      round(piso * 100)), [e['id']],  # numero-neutro: porcentagem
+                                fracao_da_regra=round(fr, 4), minimo_da_regra=piso, eixo=eixo))  # numero-neutro: casas da medida
+            continue
         falhas.append(_item('abaixo_do_piso_da_regra', '%s fica com %d%% da escala prevista, abaixo do mínimo de %d%%.'
                              % (_maiuscula(_rotulo(e)), _porcento_da_regra(fr, piso), round(piso * 100)), [e['id']],  # numero-neutro: porcentagem
                              fracao_da_regra=round(fr, 4), minimo_da_regra=piso))  # numero-neutro: casas da medida
@@ -2851,7 +2890,7 @@ def _conferir(cf, caixas, sangra, apagados=(), com_validacoes=False, geometria=N
             continue
         falhas.append(_item('validacao_reprova', 'A conferência do motor reprova esta versão.', v['elementos'],
                              validacao=v['nome']))
-    avisos = _avisos_de_elemento(cf, caixas, sangra, esc)
+    avisos = _avisos_de_elemento(cf, caixas, sangra, esc, **({'eixos': eixos} if eixos else {}))
     for b in pela_caixa:
         base = _rotulo(b)
         avisos.append(_item(mod_silhueta.AVISO_CAIXA, 'O Vapt conferiu %s pela caixa, porque não tem o desenho %s.'
@@ -2861,12 +2900,13 @@ def _conferir(cf, caixas, sangra, apagados=(), com_validacoes=False, geometria=N
     return falhas, avisos
 
 
-def _validacoes(cf, caixas, sangra, esc, apagados=(), fundo=()):
+def _validacoes(cf, caixas, sangra, esc, apagados=(), fundo=(), eixos=None):
     """As validacoes do motor (vapt.derivacao.validacao) do layout, contra a mestre verdadeira; o elemento apagado
     pelo DA sai da conta do inventario. A origem da colisao e a do motor: os elementos do KV, tambem quando a mestre
     tem a caixa medida da quebra de linha (elementos_de_origem, vapt.derivacao.nucleo._com_quebras). Assim a previa
     mostra a colisao que o "Salvar e seguir" acha (previa igual ao Salvar, M7b). fundo: os ids da figura de fundo da
-    versao (n 202), na validacao do motor."""
+    versao (n 202), na validacao do motor. eixos (decisao 222): {id: (sx, sy)} so dos esticados pelo DA, levado a
+    validacao do motor so quando nao esta vazio."""
     kv, W, H, areas = cf['kv'], cf['W'], cf['H'], cf['areas']
     els, regra = kv['elementos'], cf['regras']
     aplicados = mod_nucleo._aplicados(kv, [regra[e['id']] for e in els])
@@ -2878,16 +2918,21 @@ def _validacoes(cf, caixas, sangra, esc, apagados=(), fundo=()):
     inteiro = cf.get('kv_inteiro') or kv
     origem = {e['id']: e for e in inteiro.get('elementos_de_origem') or inteiro['elementos']}
     return mod_validacao.validar((W, H), areas, aplicados, [caixas[e['id']] for e in els], [esc[e['id']] for e in els],
-                                 origem, cf['esperado'], apagados=apagados, fundo=fundo)
+                                 origem, cf['esperado'], apagados=apagados, fundo=fundo,
+                                 **({'eixos': eixos} if eixos else {}))
 
 
-def validacoes_do_layout(cf, caixas, sangra, apagados=(), geometria=None, fundo=()):
+def validacoes_do_layout(cf, caixas, sangra, apagados=(), geometria=None, fundo=(), esticados=()):
     """As validacoes do motor do layout editado pelo DA, na forma de derivacao/<formato>.json (para a derivacao gravar
     a proposta confirmada; vapt.derivacao.proposta). geometria: as caixas que dao a escala (0.9.6), como em
-    conferir_edicao. fundo: os ids da figura de fundo (n 202), como em conferir_edicao."""
+    conferir_edicao. fundo: os ids da figura de fundo (n 202), como em conferir_edicao. esticados (decisao 222): como
+    em conferir_edicao."""
     cf = sem_elementos(cf, apagados)
-    return _validacoes(cf, caixas, sangra, _escalas(cf['kv'], caixas if geometria is None else geometria), apagados,
-                       fundo)
+    geo = caixas if geometria is None else geometria
+    est = set(esticados)
+    eixos = {k: v for k, v in _escalas_xy(cf['kv'], geo, est).items() if k in est} if est else None
+    return _validacoes(cf, caixas, sangra, _escalas(cf['kv'], geo, est), apagados, fundo,
+                       **({'eixos': eixos} if eixos else {}))
 
 
 def _fundo_sem_desenho(cf, e):
@@ -2906,7 +2951,10 @@ def _fundo_sem_desenho(cf, e):
     return bool(ids) and all(tipos.get(lid) in mod_elementos.TIPOS_DE_COR for lid in ids)
 
 
-def _avisos_de_elemento(cf, caixas, sangra, esc):
+def _avisos_de_elemento(cf, caixas, sangra, esc, eixos=None):
+    """Os avisos de elemento do layout. eixos (decisao 222): {id: (sx, sy)} dos esticados; neles o grafismo acima da
+    regra usa o maior eixo (o aviso e de grande demais)."""
+    eixos = eixos or {}
     kv, W, H, regra = cf['kv'], cf['W'], cf['H'], cf['regras']
     corpo_min = limites.valor('derivacao.corpo_minimo_legal_px')
     vis_min = limites.valor('derivacao.galeria_fundo_visivel_min')
@@ -2924,8 +2972,9 @@ def _avisos_de_elemento(cf, caixas, sangra, esc):
         vis = max(0.0, min(c[2], W) - max(c[0], 0.0)) * max(0.0, min(c[3], H) - max(c[1], 0.0))
         if e['funcao'] == 'fundo' and area and vis / area < vis_min and not _fundo_sem_desenho(cf, e):
             fundos.append((vis / area, e))
-        if e['funcao'] == 'grafismo' and regra[e['id']] and esc[e['id']] / regra[e['id']] > graf_max:
-            grafismos.append((esc[e['id']] / regra[e['id']], e))
+        g = max(eixos[e['id']]) if e['id'] in eixos else esc[e['id']]
+        if e['funcao'] == 'grafismo' and regra[e['id']] and g / regra[e['id']] > graf_max:
+            grafismos.append((g / regra[e['id']], e))
     avisos = []
     if pequenos:
         corpo, e = min(pequenos, key=lambda x: x[0])
@@ -3011,14 +3060,26 @@ def _distancia_max(cf, a, b):
 
 
 # ------------------------------------------------------------------ saida
-def _elementos(cf, v):
-    """Os elementos no formato, na forma dos elementos de derivacao/<formato>.json (caixa, escala, transformacao)."""
+def _elementos(cf, v, esticados=()):
+    """Os elementos no formato, na forma dos elementos de derivacao/<formato>.json (caixa, escala, transformacao).
+    esticados (decisao 222): os ids dos elementos esticados pelo DA. Neles a transformacao leva sx e sy (a largura e a
+    altura sobre as da mestre, cada uma vezes escala_na_mestre, arredondadas), e s = escala = min(sx, sy); nos outros,
+    so s, a conta de antes."""
     ctx, q, casas_e = cf['ctx'], mod_nucleo.CASAS_PX, mod_nucleo.CASAS_ESCALA
+    est = set(esticados)
     esc = _escalas(cf['kv'], v['caixas'])
     saida = []
     for e in cf['kv']['elementos']:
         c = [mod_nucleo._q(x, q) for x in v['caixas'][e['id']]]
-        s = mod_nucleo._q(esc[e['id']] * float(e.get('escala_na_mestre') or 1.0), casas_e)
+        esm = float(e.get('escala_na_mestre') or 1.0)
+        por_eixo = {}
+        if e['id'] in est:
+            ex, ey = _eixos(v['caixas'][e['id']], e['caixa'])
+            sx, sy = mod_nucleo._q(ex * esm, casas_e), mod_nucleo._q(ey * esm, casas_e)
+            s = min(sx, sy)
+            por_eixo = {'sx': sx, 'sy': sy}
+        else:
+            s = mod_nucleo._q(esc[e['id']] * esm, casas_e)
         doc = e['caixa_doc']
         r = cf['regras'][e['id']]
         origem = next((ctx['resolvidas'][x]['por'] for x in e['layer_ids']
@@ -3028,9 +3089,9 @@ def _elementos(cf, v):
                       'layer_ids': e['layer_ids'], 'texto': e['texto'], 'regra': e['regra'],
                       'escala_regra': None if r is None else round(r, casas_e), 'ancora': list(e['ancora']),
                       'caixa_mestre': [mod_nucleo._q(x, q) for x in e['caixa']], 'caixa': c, 'escala': s,
-                      'transformacao': {'s': s, 'origem_doc': [doc[0], doc[1]], 'destino': c[:2],
-                                        'recorte_doc': e.get('caixa_asset_doc') or doc,
-                                        'sangra': dict(v['sangra'].get(e['id'], e['sangra']))},
+                      'transformacao': dict({'s': s}, **por_eixo, origem_doc=[doc[0], doc[1]], destino=c[:2],
+                                            recorte_doc=e.get('caixa_asset_doc') or doc,
+                                            sangra=dict(v['sangra'].get(e['id'], e['sangra']))),
                       'corpo_px': None if e.get('corpo_px') is None else round(e['corpo_px'] * s, 4),  # numero-neutro: casas do corpo
                       'quebras': e.get('quebras') or ('congeladas_da_mestre' if e['texto'] else None),
                       'origem_funcao': origem})

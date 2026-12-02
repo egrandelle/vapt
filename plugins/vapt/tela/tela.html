@@ -169,6 +169,9 @@
           <div id="barra-edicao" class="barra-edicao" role="toolbar" aria-label="Edição do elemento escolhido" hidden>
             <div class="linha-escolhido">
               <p id="elemento-escolhido" class="elemento-escolhido">Clique num elemento do palco para mexer nele.</p>
+              <!-- decisao 222: a largura e a altura do escolhido esticado, na linha do nome; sempre no DOM, vazia sem
+                   esticar (visibility), para nada mudar de lugar -->
+              <span id="ed-tamanho-eixos" class="tamanho-eixos vazia"><span class="eixos-texto"></span><button type="button" id="ed-proporcao" class="botao-link" hidden disabled>Voltar à proporção</button></span>
               <button type="button" id="ed-ajuda" class="botao-ajuda" aria-expanded="false" aria-controls="ed-ajuda-painel">Como editar</button>
             </div>
             <div id="ed-ajuda-painel" class="ajuda-painel" role="dialog" aria-labelledby="t-ajuda" hidden>
@@ -184,6 +187,8 @@
                 <li>Pelo teclado, as setas movem, + e - mudam o tamanho, F2 abre o texto escolhido e Delete apaga.</li>
                 <li>Ctrl+Z ou Desfazer volta a última edição. Esc tira a escolha.</li>
                 <li>Você edita este arquivo. Os outros arquivos da família seguem o layout dele.</li>
+                <li>Puxe a barrinha no meio de uma borda para achatar ou esticar imagem, grafismo ou fundo. Texto, marca e ícone de CTA não têm barrinha; o elemento sem função ganha a dele quando você escolhe a função no passo 2. Num elemento pequeno, aproxime o palco.</li>
+                <li>Voltar à proporção, na linha do Escolhido, desfaz o achatado. Na família que recebeu uma cópia de layout, o tamanho copiado é o novo 100%.</li>
               </ul>
               <button type="button" id="ed-ajuda-fechar" class="botao-vista">Fechar</button>
             </div>
@@ -205,7 +210,7 @@
                 <div class="campo-tamanho">
                   <label id="t-tamanho" for="ed-tamanho" class="barra-rotulo">Tamanho</label>
                   <span class="tamanho-caixa">
-                    <input type="text" id="ed-tamanho" inputmode="decimal" autocomplete="off" spellcheck="false" maxlength="8" aria-describedby="ed-mensagem" title="Digite o tamanho em porcentagem e aperte Enter ou Aplicar. 100% é o tamanho antes das suas edições." disabled>
+                    <input type="text" id="ed-tamanho" inputmode="decimal" autocomplete="off" spellcheck="false" maxlength="8" aria-describedby="ed-mensagem ed-tamanho-eixos" title="Digite o tamanho em porcentagem e aperte Enter ou Aplicar. 100% é o tamanho antes das suas edições." disabled>
                     <span class="tamanho-unidade" aria-hidden="true">%</span>
                   </span>
                   <button type="button" id="ed-tamanho-aplicar" class="botao-vista" disabled>Aplicar</button>

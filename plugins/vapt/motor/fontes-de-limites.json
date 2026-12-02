@@ -540,26 +540,26 @@
   {
    "id": "tela.escala_min",
    "valor": 0.25,
-   "unidade": "fator do tamanho do elemento sobre o tamanho antes das edicoes do DA (a conta dos fatores de escalar)",
+   "unidade": "fator de cada eixo (largura e altura) do elemento sobre o tamanho antes das edicoes do DA (a conta dos fatores de escalar e de esticar)",
    "fonte": {
     "arquivo": "arquitetura-v1.md",
     "secao": "9.8, Editor de mestre; plano do M7b, passo D3 (escala por numero, fator livre entre 0,25 e 4)"
    },
    "situacao": "a_calibrar",
    "efeito": "registra",
-   "nota": "O menor tamanho que o DA da a um elemento no palco: o campo Tamanho recusa menos de 25%, Diminuir e o canto param nele, e a previa e o rascunho recusam a edicao que passa dele (vapt.tela.edicao.escala_fora, com a folga do arredondamento das fracoes). Origem: o fator 0,25 do plano do M7b (INFERENCIA, sem medicao de quanto o DA reduz um elemento)."
+   "nota": "O menor tamanho que o DA da a um elemento no palco: o campo Tamanho recusa menos de 25%, Diminuir e o canto param nele, e a previa e o rascunho recusam a edicao que passa dele (vapt.tela.edicao.escala_fora, com a folga do arredondamento das fracoes). Origem: o fator 0,25 do plano do M7b (INFERENCIA, sem medicao de quanto o DA reduz um elemento). 222: vale para a largura e para a altura separadas; achatar ou esticar um lado para no mesmo limite."
   },
   {
    "id": "tela.escala_max",
    "valor": 10,
-   "unidade": "fator do tamanho do elemento sobre o tamanho antes das edicoes do DA (a conta dos fatores de escalar)",
+   "unidade": "fator de cada eixo (largura e altura) do elemento sobre o tamanho antes das edicoes do DA (a conta dos fatores de escalar e de esticar)",
    "fonte": {
     "arquivo": "arquitetura-v1.md",
     "secao": "9.8, Editor de mestre; plano do M7b, passo D3 (escala por numero, fator livre entre 0,25 e 4), revisto pela decisao do Duda em 17/11 (0.9.5)"
    },
    "situacao": "a_calibrar",
    "efeito": "registra",
-   "nota": "O maior tamanho que o DA da a um elemento no palco: o campo Tamanho recusa mais de 1000%, Aumentar e o canto param nele, e a previa e o rascunho recusam a edicao que passa dele (vapt.tela.edicao.escala_fora). Origem: decisao do Duda em 17/11, depois do teste do KV A na 0.9.4: o teto de 400% sobre o tamanho da versao chegou cedo no titulo do 970x250; o teto fica so como protecao contra numero digitado errado. Antes, o fator 4 do plano do M7b (INFERENCIA)."
+   "nota": "O maior tamanho que o DA da a um elemento no palco: o campo Tamanho recusa mais de 1000%, Aumentar e o canto param nele, e a previa e o rascunho recusam a edicao que passa dele (vapt.tela.edicao.escala_fora). Origem: decisao do Duda em 17/11, depois do teste do KV A na 0.9.4: o teto de 400% sobre o tamanho da versao chegou cedo no titulo do 970x250; o teto fica so como protecao contra numero digitado errado. Antes, o fator 4 do plano do M7b (INFERENCIA). 222: vale para a largura e para a altura separadas; achatar ou esticar um lado para no mesmo limite."
   },
   {
    "id": "leitor.filhos_paralelos",

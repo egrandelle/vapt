@@ -2,7 +2,8 @@
 """Contrato da composicao (composicao/1) de um formato derivado (M5), a partir de derivacao/<formato>.json.
 
 O contrato da origem (vapt.render.contrato) da as entradas de baixo para cima; aqui cada entrada recebe a
-transformacao do elemento a que a camada pertence (escala uniforme e deslocamento, arquitetura-v1.md, 4.10):
+transformacao do elemento a que a camada pertence (escala por eixo, sx e sy, e deslocamento; s nos dois eixos sem
+eles, arquitetura-v1.md, 4.10; decisao 222):
   - pilha: as camadas da pilha da origem sao separadas pelo elemento de cada uma (as vizinhas do mesmo elemento ficam
     juntas) e cada pedaco vira uma pilha com a transformacao do elemento e o recorte da caixa da mestre (o asset sai do
     canvas da mestre e acaba na borda dele);
@@ -57,6 +58,12 @@ DESCRICOES = {
     'mesclagem_sem_o_fundo_de_outro_elemento': 'Há camada com mesclagem diferente da normal. No formato derivado, cada '
                                                'elemento é composto sozinho: a mesclagem não pega os elementos de '
                                                'baixo. É decisão do DA aceitar.',
+    # decisao 222: defesas do elemento esticado (so com derivacao forjada ou com erro do motor)
+    'texto_esticado': 'Um texto ficou achatado ou esticado na derivação, e texto só muda de tamanho por igual. O '
+                      '"Salvar e seguir" do DA, na tela, deriva de novo; mande o caso para a Trezion.',
+    'caixa_fora_da_escala': 'A caixa de um elemento achatado ou esticado não bate com a escala de cada lado dele na '
+                            'derivação. O "Salvar e seguir" do DA, na tela, deriva de novo; mande o caso para a '
+                            'Trezion.',
 }
 
 
@@ -69,8 +76,31 @@ def _sha_texto(dados):
 
 
 def _ponto(tr, x, y):
-    s = tr['s']
-    return s * (x - tr['origem_doc'][0]) + tr['destino'][0], s * (y - tr['origem_doc'][1]) + tr['destino'][1]
+    # decisao 222: sx em x e sy em y no elemento esticado; sem eles, s nos dois (o mesmo float)
+    sx, sy = tr.get('sx', tr['s']), tr.get('sy', tr['s'])
+    return sx * (x - tr['origem_doc'][0]) + tr['destino'][0], sy * (y - tr['origem_doc'][1]) + tr['destino'][1]
+
+
+TOL_CAIXA_ESTICADA = 1.0  # numero-neutro: um pixel do formato
+
+
+def _caixas_conferem(d):
+    """Os ids dos elementos esticados (com sx ou sy na transformacao; decisao 222) cuja caixa no formato nao bate com
+    a caixa na mestre e a razao sy/sx: a altura difere de largura x (altura/largura na mestre) x (sy/sx) por mais de
+    TOL_CAIXA_ESTICADA. O elemento sem sx e sy nao e conferido."""
+    saida = []
+    for e in d['elementos']:
+        tr = e.get('transformacao') or {}
+        if 'sx' not in tr and 'sy' not in tr:
+            continue
+        sx, sy = float(tr.get('sx', tr['s'])), float(tr.get('sy', tr['s']))
+        c, m = [float(v) for v in e['caixa']], [float(v) for v in e['caixa_mestre']]
+        cw, ch, mw, mh = c[2] - c[0], c[3] - c[1], m[2] - m[0], m[3] - m[1]
+        if mw <= 0 or mh <= 0 or sx <= 0:
+            continue
+        if abs(ch - cw * (mh / mw) * (sy / sx)) > TOL_CAIXA_ESTICADA:
+            saida.append(e['id'])
+    return saida
 
 
 def _caixa(tr, c):
@@ -386,6 +416,10 @@ def montar(pasta_job, formato):
         bloqueios.append(_bloqueio('derivacao_desatualizada'))
     if bloqueios:
         return None, bloqueios, confirmar
+    # decisao 222: a defesa da caixa do elemento esticado (so ele; o elemento sem sx e sy nunca ganha bloqueio novo)
+    fora_da_escala = _caixas_conferem(d)
+    if fora_da_escala:
+        return None, [_bloqueio('caixa_fora_da_escala', elementos=fora_da_escala)], confirmar
     laudo = contratos.ler(pasta / mb.ARQUIVO_LAUDO, 'laudo/1')
     camadas_laudo = mb.camadas_do_laudo(laudo)
     resolvidas, _e, _i = mb.resolver(laudo, briefing)
@@ -451,6 +485,10 @@ def montar(pasta_job, formato):
             if el is None:
                 continue
             tr = el['transformacao']
+            if 'sx' in tr or 'sy' in tr:
+                # decisao 222: texto nunca e esticado (o filtro da familia tira o esticar dele); so a derivacao forjada
+                # chega aqui
+                return None, [_bloqueio('texto_esticado', elementos=[el['id']])], []
             s = float(tr['s'])
             xx, xy, yx, yy, tx, ty = e['texto']['matriz']
             nx, ny = _ponto(tr, tx, ty)

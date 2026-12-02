@@ -221,11 +221,14 @@ def pendencias(pasta, conteudo, origem=None, detalhes=None):
             # sem versao (a pagina a pede assim, Editor.conferir), e parte da partida da galeria com as quebras gravadas
             r = edicao.previa_gravada(editar, gid, dict(f, versao=None) if fora else f)
             layouts = (f.get('confirmacao') or {}).get('layouts')
+            # decisao 222: o esticar recusado nao trava o Salvar. A derivacao o tira do mesmo jeito
+            # (proposta.layout_da_familia), e o layout que mudou com isso cai em layout_diferente_do_confirmado
+            recusas = [x for x in (r or {}).get('recusas') or [] if x.get('acao') != 'esticar']
             if r is None:
                 saida.append({'codigo': 'edicao_invalida', 'familia': gid})
-            elif r['recusas']:
+            elif recusas:
                 # 0.12.0: o alinhamento recusado (a recusa leva a acao) tem a frase propria; a do texto vence
-                so_alinhar = all(x.get('acao') == 'alinhar_texto' for x in r['recusas'])
+                so_alinhar = all(x.get('acao') == 'alinhar_texto' for x in recusas)
                 saida.append({'codigo': 'alinhamento_recusado' if so_alinhar else 'texto_sem_caractere',
                               'familia': gid})
             elif layouts is not None and edicao.hash_dos_layouts(r) != layouts:

@@ -270,10 +270,11 @@ def colocar_transformada(canvas, img, caixa_asset, tr):
     """Pilha de formato derivado (M5): o asset (recortado na caixa de tinta caixa_asset, no espaco do documento) e
     cortado no recorte da mestre, escalado por s e posto no destino (p' = s . (p - origem) + destino). A reducao e a
     ampliacao sao feitas em alfa pre-multiplicado (RGBa) com LANCZOS, pela caixa de origem que corresponde ao destino
-    em pixels inteiros (sem deslocamento de meio pixel)."""
+    em pixels inteiros (sem deslocamento de meio pixel). Decisao 222: no elemento esticado, sx em x e sy em y (o
+    LANCZOS do resize ja vai por eixo); sem eles, s nos dois."""
     import numpy as np
     from PIL import Image
-    s = float(tr['s'])
+    sx, sy = float(tr.get('sx', tr['s'])), float(tr.get('sy', tr['s']))
     ox, oy = (float(v) for v in tr['origem_doc'])
     dx, dy = (float(v) for v in tr['destino'])
     r = tr['recorte_doc']
@@ -282,7 +283,7 @@ def colocar_transformada(canvas, img, caixa_asset, tr):
     if sx1 <= sx0 or sy1 <= sy0:
         return 0
     recorte = img.crop((sx0 - caixa_asset[0], sy0 - caixa_asset[1], sx1 - caixa_asset[0], sy1 - caixa_asset[1]))
-    folga = int(math.ceil(PIXELS_DE_FOLGA / min(s, 1.0)))
+    folga = int(math.ceil(PIXELS_DE_FOLGA / min(sx, sy, 1.0)))
     # a folga e transparente, salvo no lado que sangra (o corte na borda do canvas da mestre): ali a borda se repete,
     # para o filtro nao abrir uma franja transparente onde o elemento continua alem do canvas
     arr = np.pad(np.asarray(recorte), ((folga, folga), (folga, folga), (0, 0)), mode='edge')
@@ -296,15 +297,15 @@ def colocar_transformada(canvas, img, caixa_asset, tr):
     if not sangra.get('dir'):
         arr[:, arr.shape[1] - folga:] = 0
     base = Image.fromarray(np.ascontiguousarray(arr), 'RGBA')
-    X0, Y0 = s * (sx0 - ox) + dx, s * (sy0 - oy) + dy
-    X1, Y1 = s * (sx1 - ox) + dx, s * (sy1 - oy) + dy
+    X0, Y0 = sx * (sx0 - ox) + dx, sy * (sy0 - oy) + dy
+    X1, Y1 = sx * (sx1 - ox) + dx, sy * (sy1 - oy) + dy
     cx0, cy0 = max(int(math.floor(X0)), 0), max(int(math.floor(Y0)), 0)
     cx1, cy1 = min(int(math.ceil(X1)), canvas.w), min(int(math.ceil(Y1)), canvas.h)
     if cx1 <= cx0 or cy1 <= cy0:
         return 0
     # a caixa da fonte (no recorte com folga) que vai para [cx0, cx1] x [cy0, cy1]
-    caixa = ((cx0 - dx) / s + ox - sx0 + folga, (cy0 - dy) / s + oy - sy0 + folga,
-             (cx1 - dx) / s + ox - sx0 + folga, (cy1 - dy) / s + oy - sy0 + folga)
+    caixa = ((cx0 - dx) / sx + ox - sx0 + folga, (cy0 - dy) / sy + oy - sy0 + folga,
+             (cx1 - dx) / sx + ox - sx0 + folga, (cy1 - dy) / sy + oy - sy0 + folga)
     caixa = (max(caixa[0], 0.0), max(caixa[1], 0.0), min(caixa[2], float(base.width)), min(caixa[3], float(base.height)))
     feito = base.convert('RGBa').resize((cx1 - cx0, cy1 - cy0), Image.Resampling.LANCZOS, box=caixa).convert('RGBA')
     return canvas.sobre(np.asarray(feito), cx0, cy0)

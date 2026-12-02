@@ -563,10 +563,12 @@ def _arred(v):
 
 
 def _mapear(caixa, tr):
-    """Caixa do documento para a composicao: destino + (caixa - origem) * s."""
-    s, (ox, oy), (dx, dy) = float(tr['s']), tr['origem_doc'], tr['destino']
-    return [_arred(dx + (caixa[0] - ox) * s), _arred(dy + (caixa[1] - oy) * s), _arred(dx + (caixa[2] - ox) * s),
-            _arred(dy + (caixa[3] - oy) * s)]
+    """Caixa do documento para a composicao: destino + (caixa - origem) * s. Decisao 222: no elemento esticado pelo
+    DA, sx na largura e sy na altura (sem eles, s nos dois, o mesmo float de antes)."""
+    (ox, oy), (dx, dy) = tr['origem_doc'], tr['destino']
+    sx, sy = float(tr.get('sx', tr['s'])), float(tr.get('sy', tr['s']))
+    return [_arred(dx + (caixa[0] - ox) * sx), _arred(dy + (caixa[1] - oy) * sy), _arred(dx + (caixa[2] - ox) * sx),
+            _arred(dy + (caixa[3] - oy) * sy)]
 
 
 def _linhas(texto, face_de, juntar=(), inserir=(), com_just=False):
@@ -672,7 +674,8 @@ def justificacoes_no_formato(peca, el):
 def _peca_no_formato(peca, tr, el, W, H):
     """A peca no formato: caixa e recorte pela transformacao do elemento. O texto leva as quebras do elemento no
     formato e o recorte e a regiao da pagina do texto no render (a caixa validada com folga), nunca o recorte do
-    elemento: o render nao corta o texto ali."""
+    elemento: o render nao corta o texto ali. Decisao 222: a caixa e o recorte vao por eixo (_mapear); as linhas do
+    texto ficam com s, porque texto nunca estica."""
     from vapt.render import derivado as rd
     s = float(tr['s'])
     p = {k: v for k, v in peca.items() if k not in ('caixa', 'caixa_tinta', 'linhas') and not k.startswith('_')}
@@ -702,6 +705,20 @@ def escala_pura(kv, W, H):
     s = min(W / Wm, H / Hm)
     return {'s': s, 'origem_doc': [x0, y0], 'destino': [(W - Wm * s) / 2.0, (H - Hm * s) / 2.0],  # numero-neutro: centro
             'recorte_doc': [x0, y0, x1, y1]}
+
+
+def esticar_na_tela(elementos):
+    """Decisao 222: {'pode': [ids que o DA pode achatar ou esticar, na ordem do KV], 'frases': {id: a frase de por que
+    nao pode}} dos elementos da mestre (vapt.tela.edicao.recusa_do_esticar, a mesma regra da previa e da derivacao)."""
+    from vapt.tela import edicao
+    pode, frases = [], {}
+    for el in elementos:
+        frase = edicao.recusa_do_esticar(el)
+        if frase is None:
+            pode.append(el['id'])
+        else:
+            frases[el['id']] = frase
+    return {'pode': pode, 'frases': frases}
 
 
 def _identidade(kv):
@@ -2700,7 +2717,10 @@ def montar(pasta, teto=None):
               # a tolerancia da intencao de alinhamento e os limites do tamanho no palco (M7b, D3)
               'edicao': {'tolerancia_alinhamento': limites.valor('derivacao.alinhamento_intencao_tolerancia'),
                          'escala_min': limites.valor('tela.escala_min'),
-                         'escala_max': limites.valor('tela.escala_max')}}
+                         'escala_max': limites.valor('tela.escala_max'),
+                         # decisao 222: quem pode achatar ou esticar, e a frase de quem nao pode (fora do palco: o
+                         # hash dos layouts nao muda)
+                         'esticar': esticar_na_tela((r['kv'] or {}).get('elementos') or [])}}
     familias = {g['id']: [x['id'] for co in g['composicoes'] for x in co['formatos']]
                 for o in estado['orientacoes'] for g in o['grupos']}
     # o nome de cada arquivo para o DA nas frases (revisao da 0.10.0)

@@ -1756,6 +1756,13 @@ img.peca { user-select: none; pointer-events: none; }
 .rotulo.selecionado .etiqueta { background: var(--acao); color: var(--on-acao); box-shadow: none; }
 .alca { position: absolute; background: var(--papel); border: 1px solid var(--accent); border-radius: 2px; cursor: nwse-resize; }
 .alca[data-canto="ne"], .alca[data-canto="sw"] { cursor: nesw-resize; }
+/* decisao 222: a barrinha do meio de cada borda achata ou estica um lado so. A forma alongada (o tamanho vem do
+   tela.js) e o cursor de um eixo a separam do quadrado do canto, que mantem a proporcao */
+.alca[data-canto="n"], .alca[data-canto="s"] { cursor: ns-resize; }
+.alca[data-canto="e"], .alca[data-canto="w"] { cursor: ew-resize; }
+/* a barrinha fica no meio da borda, onde a etiqueta de um elemento de dentro (o copo dentro do circulo) pode cair: as
+   alcas do escolhido ficam por cima das etiquetas dos outros */
+.rotulo.selecionado .alca { z-index: 2; }
 /* o grupo (M7b, D1): cada escolhido com a borda do acento e a etiqueta clara; uma caixa so em volta de todos, com os
    cantos para mudar o tamanho juntos. O retangulo de selecao e so desenho */
 .rotulo.no-grupo { border-style: solid; }
@@ -1823,7 +1830,8 @@ img.peca { user-select: none; pointer-events: none; }
   right: 16px;
   bottom: calc(100% + 8px);
   z-index: 3;
-  width: min(440px, calc(100% - 32px));
+  /* 0.20.0: 520 px (antes 440), para os tres gestos novos da decisao 222 caberem acima da barra na tela baixa */
+  width: min(520px, calc(100% - 32px));
   box-sizing: border-box;
   padding: 14px 16px 12px;
   background: var(--card);
@@ -1862,6 +1870,35 @@ img.peca { user-select: none; pointer-events: none; }
    t4 o que some sao os blocos inteiros que nao sao os de Desfazer e Escolher vários */
 .barra-edicao.sem-escolha .barra-grupo > .barra-bloco:not(:has(#ed-varios)):not(:has(#ed-desfazer)), .barra-edicao.sem-escolha .barra-alinhar { visibility: hidden; }
 .barra-edicao.sem-escolha .elemento-escolhido { color: var(--text); font-weight: 500; }
+/* decisao 222: a largura e a altura do escolhido esticado, na linha do nome (antes de Como editar). Sempre no DOM; vazia,
+   so some da vista (visibility), e a linha nunca muda de altura. O nome encolhe primeiro (reticencias) */
+.tamanho-eixos {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 18px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text2);
+  white-space: nowrap;
+}
+.tamanho-eixos.vazia { visibility: hidden; }
+.botao-link {
+  height: 18px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 12px var(--fonte);
+  line-height: 18px;
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.botao-link[hidden] { display: none; }
+.botao-link:hover { color: var(--accent); }
+.botao-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
 .botao-apagar:not(:disabled) { color: var(--bad); }
 .botao-apagar:not(:disabled):hover { border-color: var(--bad); }
 /* o tamanho por numero (M7b, D3): o rotulo, o campo com o % colado e o Aplicar, juntos depois de Aumentar no bloco

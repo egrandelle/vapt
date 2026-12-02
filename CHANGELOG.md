@@ -2,6 +2,24 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.20.0 (01/12/2026): achatar e esticar imagens e grafismos
+
+Item 7 dos pedidos de 25/11. Agora dá para achatar ou esticar um elemento, e não só mudar o tamanho por igual.
+
+- Escolha uma imagem, um grafismo, um fundo ou uma foto. No meio de cada borda aparece uma barrinha. Puxe uma delas para achatar ou esticar só aquele lado. A borda do outro lado fica parada.
+- Os cantos continuam como antes: mudam o tamanho por igual.
+- O campo Tamanho continua um só e muda os dois lados por igual, mantendo o que você esticou. Na linha que mostra o elemento escolhido aparece, por exemplo, "Largura 120% · Altura 100%".
+- Para desfazer só o achatado, clique em Voltar à proporção, ao lado dessa linha. No arraste, a barrinha também para sozinha no ponto em que a largura e a altura ficam iguais.
+- Cada lado vai de 25% a 1000%, como o Tamanho.
+- Texto, marca (logo, assinatura, selo, logo de parceiro) e ícone de CTA só mudam de tamanho por igual, para não deformar. Neles as barrinhas não aparecem.
+- O elemento que ainda não tem função também fica sem barrinhas. Escolha a função dele no passo 2.
+- Num elemento pequeno, as barrinhas só aparecem com o palco aproximado.
+- Achatar ou esticar vale para um elemento por vez. Com vários escolhidos, só o tamanho por igual.
+- Os outros arquivos da família seguem o elemento esticado, e a cópia do layout para outra família leva o esticado junto.
+- Se um lado ficar abaixo do mínimo da escala prevista, o Vapt avisa e diz qual lado. Fica como decisão sua, e nada trava.
+- As famílias que você já confirmou continuam confirmadas. Nada muda nelas.
+- Atenção: depois de achatar ou esticar um elemento num job, não volte a uma versão anterior do Vapt. A versão anterior não entende o elemento esticado, e as escolhas das Famílias desse job se perdem.
+
 ## 0.19.7 (01/12/2026): a galeria abre mais rápido
 
 As sugestões da galeria saem cerca de 40% mais rápido. No KV mais carregado dos testes, cada formato levava de 1,6 a 2,6 segundos e agora leva cerca de 1 segundo.

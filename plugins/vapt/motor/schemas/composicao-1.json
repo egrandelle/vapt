@@ -79,8 +79,10 @@
           "colocacao": {"type": ["array", "null"], "items": {"type": "number"}}, "caixa": {"type": ["array", "null"]},
           "elemento": {"type": "string", "pattern": "^el[0-9]+$", "description": "Formato derivado (M5): o elemento da derivacao"},
           "transformacao": {"type": "object", "required": ["s", "origem_doc", "destino", "recorte_doc"],
-                            "description": "Formato derivado (M5): p' = s . (p - origem_doc) + destino; a pilha e cortada em recorte_doc (o canvas da mestre) antes",
+                            "description": "Formato derivado (M5): p'x = sx . (px - origem_doc x) + destino x e p'y = sy . (py - origem_doc y) + destino y, com sx = sy = s sem sx e sy (222); a pilha e cortada em recorte_doc (o canvas da mestre) antes",
                             "properties": {"s": {"type": "number", "exclusiveMinimum": 0},
+                                           "sx": {"type": "number", "exclusiveMinimum": 0, "description": "222, aditivo: so no elemento esticado pelo DA; p'x = sx.(px - ox) + dx e p'y = sy.(py - oy) + dy; sem eles, sx = sy = s"},
+                                           "sy": {"type": "number", "exclusiveMinimum": 0, "description": "222, aditivo: so no elemento esticado pelo DA; p'x = sx.(px - ox) + dx e p'y = sy.(py - oy) + dy; sem eles, sx = sy = s"},
                                            "origem_doc": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
                                            "destino": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
                                            "recorte_doc": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4}}}

@@ -22,9 +22,11 @@
    briefing, mandadas pelo motor, e a funcao do briefing de teste nunca aparece como escolha. A heranca e a lista do que
    falta seguem a do motor (resolver e pendencias). Indeterminado so vai ao rascunho com a observacao escrita.
    M7a, fatia 4: a composicao e editada por familia, nunca peca a peca (decisoes 167 a 171). No palco, cada elemento
-   e um botao: arrastar move, os cantos escalam, as setas movem 1 px (Shift, 10 px), mais e menos escalam, Delete
-   apaga; a barra embaixo do palco tem Diminuir, Aumentar, o campo Tamanho (M7b, D3: a porcentagem sobre o tamanho
-   antes das edicoes), Editar texto, Apagar e Desfazer. Durante o arraste so o no
+   e um botao: arrastar move, os cantos escalam por igual, a barrinha do meio de cada borda achata ou estica um lado
+   so (0.20.0, decisao 222: so imagem, grafismo, fundo e foto, um elemento por vez), as setas movem 1 px (Shift,
+   10 px), mais e menos escalam, Delete apaga; a barra embaixo do palco tem Diminuir, Aumentar, o campo Tamanho (M7b,
+   D3: a porcentagem sobre o tamanho antes das edicoes; com o elemento esticado, a linha do escolhido diz a largura e a
+   altura e tem "Voltar a proporcao"), Editar texto, Apagar e Desfazer. Durante o arraste so o no
    arrastado muda (transform), com uma linha discreta quando uma borda ou um centro encosta no de outro elemento; ao
    soltar, a edicao vai ao motor (/api/familia/previa), que a leva a cada arquivo da familia e alinha o mexido; o que o
    DA nao mexeu fica parado (0.9.5). O palco e as miniaturas de cada arquivo voltam desenhados. As edicoes e a versao ficam no
@@ -237,6 +239,17 @@
   const JUNTAR_TECLAS_MS = 800;
   const ESCALA_MIN = 0.05;
   const ALCA = 10; // lado da alca do canto, em px da tela
+  /* decisao 222: a alca do meio de cada borda (a barrinha) achata ou estica um lado so do elemento escolhido. O eixo de
+     cada uma (0 largura, 1 altura), o comprimento e a espessura dela em px da tela, e o tamanho minimo do elemento na
+     tela para ela aparecer: ao longo da borda ela cabe entre os dois cantos, e atraves as barrinhas das duas bordas
+     nunca cobrem o miolo (o clique no meio continua movendo) */
+  const LATERAIS = { n: 1, s: 1, e: 0, w: 0 };
+  const ALCA_LATERAL = [16, 6];
+  const LATERAL_AO_LONGO = 3 * ALCA;
+  const LATERAL_ATRAVES = 2 * ALCA;
+  const ENCAIXE_PROPORCAO_PX = 6; // px da tela: o arraste da barrinha encaixa na proporcao a menos disto
+  const APROXIME_PARA_ESTICAR = 'Aproxime o palco para ver as barrinhas.';
+  const NA_PROPORCAO = 'Na proporção';
   const MEIO_PX = 0.5; // arraste menor que isto e so um clique
   /* 0.9.4: o arraste so comeca depois desta distancia, em px da tela. Com o palco em 30%, 1 px de tremor na tela vira
      3 px na peca: sem a folga, o clique tremido (e o segundo clique do duplo clique) gravava um mover */
@@ -4218,6 +4231,10 @@
       }
       // 0.9.4: o campo do texto no palco segue o zoom e o tamanho da janela
       if (area.id === 'palco' && ed.noPalco) posicionarCampoNoPalco();
+      // decisao 222: o zoom, o Ajustar e a janela que muda refazem as alcas do escolhido com a escala nova (o tamanho
+      // dos cantos na tela e quais barrinhas cabem); nunca no meio de um arraste
+      if (area.id === 'palco' && !ed.arraste && ed.selecao.length && mundos.get(area) &&
+          mundos.get(area).mundo === mundo) marcarSelecao();
     }
     /* revisao 0.9.4: o texto editado cresce alem da caixa do KV (Linhas do DA). O rotulo (moldura, alcas, area de
        clique e etiqueta) cobre a uniao da caixa do elemento com a tinta medida (medirTexto, dataset.caixaTinta): o
@@ -5190,7 +5207,9 @@
      de tamanho sem sair dela, e o corte que ele tinha no KV nunca aparece. undefined: o meio nos dois eixos.
      Revisao da 0.9.5: quando a ultima edicao dos escolhidos foi uma de tamanho deles (o Tamanho, Diminuir, Aumentar,
      + e - ou o canto), o ponto fixo continua o dela. Cada passo escala em volta do mesmo ponto da peca, e ir a 1000% e
-     voltar a 100% devolve a caixa de partida, mesmo quando o elemento passou das bordas no caminho */
+     voltar a 100% devolve a caixa de partida, mesmo quando o elemento passou das bordas no caminho.
+     Decisao 222: o esticar nao e escalar, entao o + e o Aumentar depois da barrinha nao herdam o ponto fixo dela (o DA
+     puxou uma borda; crescer preso a borda oposta seria uma surpresa) e voltam ao meio, ou a borda da peca */
   function fixoAnterior(ids) {
     const lista = [].concat(ids);
     const chave = lista.join(' ');
@@ -5201,7 +5220,7 @@
       if (!deles.some(function (k) { return lista.indexOf(k) >= 0; })) continue;
       // o texto novo e o alinhamento das linhas (0.12.0) nao mudam o lugar
       if (e.acao === 'texto' || e.acao === 'alinhar_texto') continue;
-      if (e.acao !== 'escalar' || deles.join(' ') !== chave) return null;
+      if (e.acao !== 'escalar' || deles.join(' ') !== chave) return null; // o esticar (222) tambem cai aqui
       return [e.fx === undefined ? 0.5 : e.fx, e.fy === undefined ? 0.5 : e.fy];
     }
     return null;
@@ -5231,7 +5250,7 @@
     const f = Math.min(faixa[1], Math.max(faixa[0], fator));
     if (Math.abs(f - 1) <= FATOR_IGUAL) {
       ed.focar = false;
-      mensagem(fraseDoLimite(fator > 1));
+      mensagem(fraseDoLimiteDoTamanho([].concat(ids), fator > 1));
       atualizarBarra();
       return null;
     }
@@ -5240,11 +5259,64 @@
     if (fx !== undefined) { e.fx = fx; e.fy = fy; }
     return novaEdicao(e, false);
   }
+  /* decisao 222: achatar ou esticar um elemento so, cada eixo pelo seu fator (1 nao muda), em volta do ponto fixo
+     fx, fy da caixa dele. Cada eixo para no limite do tamanho; sem espaco para mexer, nada e gravado e a tela diz por
+     que. O esticar nunca junta com a edicao anterior, como o escalar */
+  function esticarPor(id, kx, ky, fx, fy) {
+    const fxs = faixaDoEixo(id, 0);
+    const fys = faixaDoEixo(id, 1);
+    const x = Math.min(fxs[1], Math.max(fxs[0], kx));
+    const y = Math.min(fys[1], Math.max(fys[0], ky));
+    if (Math.abs(x - 1) <= FATOR_IGUAL && Math.abs(y - 1) <= FATOR_IGUAL) {
+      const eixo = Math.abs(kx - 1) > FATOR_IGUAL ? 0 : 1;
+      ed.focar = false;
+      mensagem(fraseDoLimiteDoEixo(eixo, (eixo ? ky : kx) > 1));
+      atualizarBarra();
+      return null;
+    }
+    const e = { elemento: id, acao: 'esticar', fator_x: fracao(x), fator_y: fracao(y) };
+    if (fx !== undefined) { e.fx = fx; e.fy = fy; }
+    return novaEdicao(e, false);
+  }
+  /* o ultimo esticar que vale no elemento (o apagar e a caixa copiada voltam ao tamanho de partida) */
+  function ultimoEsticar(id) {
+    let ult = null;
+    edicoesDa().forEach(function (e) {
+      if (e.elemento !== id) return;
+      if (e.acao === 'apagar' || e.acao === 'caixa') ult = null;
+      else if (e.acao === 'esticar') ult = e;
+    });
+    return ult;
+  }
+  /* "Voltar a proporcao" (decisao 222): um esticar leva o eixo mexido pelo ultimo esticar ao valor do outro (os dois
+     mexidos: a largura vai ao da altura), com o mesmo ponto fixo dele (a borda que o DA deixou parada continua
+     parada). O valor do outro eixo ja esta dentro do limite, entao nunca bate nele */
+  function voltarAProporcao() {
+    const ids = escolhidos();
+    if (ids.length !== 1) return null;
+    const id = ids[0];
+    const ult = ultimoEsticar(id);
+    if (!ult) return null;
+    const xy = tamanhoXY(id);
+    const eixo = Math.abs(ult.fator_x - 1) > FATOR_IGUAL || Math.abs(ult.fator_y - 1) <= FATOR_IGUAL ? 0 : 1;
+    const k = xy[1 - eixo] / xy[eixo];
+    const e = { elemento: id, acao: 'esticar', fator_x: fracao(eixo ? 1 : k), fator_y: fracao(eixo ? k : 1) };
+    if (ult.fx !== undefined) { e.fx = ult.fx; e.fy = ult.fy; }
+    ed.focar = true;
+    const feito = novaEdicao(e, false);
+    if (feito) {
+      ed.fraseTamanho = 'A largura e a altura ficaram iguais, em ' + porcento(tamanhoXY(id)[0] * POR_CENTO) +
+        '%, em todos os arquivos desta família. 100% é o tamanho antes das suas edições.';
+    }
+    return feito;
+  }
   /* ------------------------------------------------ o tamanho por numero (M7b, D3)
      O tamanho de cada elemento e a conta dos fatores das edicoes de escalar que o levam, sozinho ou no grupo, como o
      Vapt faz (vapt.tela.edicao.escalas): 100% e o tamanho antes das edicoes do DA. O campo Tamanho mostra o
      tamanho do escolhido, ou do grupo quando todos tem o mesmo; o numero digitado vira um escalar so, o que leva do
-     tamanho de agora ao digitado. No grupo com tamanhos diferentes, o numero muda o tamanho de agora de cada um. */
+     tamanho de agora ao digitado. No grupo com tamanhos diferentes, o numero muda o tamanho de agora de cada um.
+     Decisao 222: o campo continua mostrando esse tamanho por igual (tamanhoDe, a conta dos escalar); o esticar vai por
+     eixo (tamanhoXY, espelho de vapt.tela.edicao.escalas_xy), e o limite vale para cada eixo (faixaDoFator). */
   function limitesEscala() {
     const e = estado.edicao || {};
     return [typeof e.escala_min === 'number' ? e.escala_min : ESCALA_PADRAO[0],
@@ -5259,6 +5331,67 @@
       else if (e.acao === 'escalar' && membrosDa(e).indexOf(id) >= 0) s *= e.fator;
     });
     return s;
+  }
+  /* decisao 222: [largura, altura] do elemento sobre o tamanho antes das edicoes do DA (vapt.tela.edicao.escalas_xy):
+     apagar e caixa voltam a [1, 1], o escalar multiplica os dois eixos e o esticar cada um pelo seu. Sem esticar, os
+     dois sao o mesmo produto de tamanhoDe, na mesma ordem */
+  function tamanhoXY(id) {
+    let sx = 1;
+    let sy = 1;
+    edicoesDa().forEach(function (e) {
+      if ((e.acao === 'apagar' || e.acao === 'caixa') && e.elemento === id) { sx = 1; sy = 1; }
+      else if (e.acao === 'escalar' && membrosDa(e).indexOf(id) >= 0) { sx *= e.fator; sy *= e.fator; }
+      else if (e.acao === 'esticar' && e.elemento === id) { sx *= e.fator_x; sy *= e.fator_y; }
+    });
+    return [sx, sy];
+  }
+  /* o esticar vale: a largura ou a altura difere do tamanho por igual (mesmo que as duas tenham ficado iguais entre si,
+     a linha dos eixos aparece para o numero do campo nunca mentir) */
+  function temEsticar(id) {
+    const t = tamanhoDe(id);
+    const xy = tamanhoXY(id);
+    return Math.abs(xy[0] - t) > t * FOLGA_ESCALA || Math.abs(xy[1] - t) > t * FOLGA_ESCALA;
+  }
+  /* decisao 222: quem pode achatar ou esticar vem do Vapt (estado.edicao.esticar, a mesma regra da previa); sem o
+     campo (Vapt antigo), ninguem */
+  function esticavel(id) {
+    const e = estado.edicao && estado.edicao.esticar;
+    return !!(e && e.pode && e.pode.indexOf(id) >= 0);
+  }
+  /* [menor, maior] fator do eixo (0 largura, 1 altura) que deixa ele dentro dos limites do tamanho */
+  function faixaDoEixo(id, eixo) {
+    const t = tamanhoXY(id)[eixo];
+    const lim = limitesEscala();
+    return [lim[0] / t, lim[1] / t];
+  }
+  const NOME_DO_EIXO = ['largura', 'altura'];
+  function maiuscula(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+  /* o eixo que limita o tamanho por igual do elemento esticado: o maior para crescer, o menor para diminuir */
+  function eixoQueLimita(id, maior) {
+    const xy = tamanhoXY(id);
+    return maior ? (xy[1] > xy[0] ? 1 : 0) : (xy[1] < xy[0] ? 1 : 0);
+  }
+  /* a barrinha (ou o Voltar a proporcao) no limite do eixo */
+  function fraseDoLimiteDoEixo(eixo, maior) {
+    const lim = limitesEscala();
+    return 'A ' + NOME_DO_EIXO[eixo] + ' chegou a ' + porcento((maior ? lim[1] : lim[0]) * POR_CENTO) + '%, o ' +
+      (maior ? 'máximo.' : 'mínimo.');
+  }
+  /* Diminuir, Aumentar, + e - e o canto no limite: no elemento esticado, a frase diz o eixo que limita e ate onde o
+     Tamanho vai; nos outros, a de antes */
+  function fraseDoLimiteDoTamanho(ids, maior) {
+    if (ids.length !== 1 || !temEsticar(ids[0])) return fraseDoLimite(maior);
+    const id = ids[0];
+    const lim = limitesEscala();
+    const eixo = eixoQueLimita(id, maior);
+    const f = faixaDoFator(ids)[maior ? 1 : 0];
+    const borda = porcento((maior ? lim[1] : lim[0]) * POR_CENTO) + '%';
+    if (Math.abs(f - 1) <= FATOR_IGUAL) {
+      return 'A ' + NOME_DO_EIXO[eixo] + ' já está em ' + borda + ', o ' + (maior ? 'máximo' : 'mínimo') +
+        ' de cada lado. O Tamanho não ' + (maior ? 'sobe' : 'desce') + ' mais.';
+    }
+    return 'A ' + NOME_DO_EIXO[eixo] + ' está em ' + porcento(tamanhoXY(id)[eixo] * POR_CENTO) + '%, e cada lado vai até ' +
+      borda + '. Aqui o Tamanho vai até ' + porcento(tamanhoDe(id) * f * POR_CENTO) + '%.';
   }
   /* o tamanho comum dos escolhidos, ou null quando eles tem tamanhos diferentes */
   function tamanhoDaSelecao(ids) {
@@ -5286,15 +5419,16 @@
     baseDoGrupo(ids);
     return 1;
   }
-  /* [menor, maior] fator que deixa cada escolhido dentro dos limites do tamanho */
+  /* [menor, maior] fator que deixa cada escolhido dentro dos limites do tamanho, em cada eixo (decisao 222; sem
+     esticar, os dois eixos sao o tamanho de antes e a faixa e a mesma) */
   function faixaDoFator(ids) {
     const lim = limitesEscala();
     let fmin = 0;
     let fmax = Infinity;
     ids.forEach(function (i) {
-      const s = tamanhoDe(i);
-      fmin = Math.max(fmin, lim[0] / s);
-      fmax = Math.min(fmax, lim[1] / s);
+      const xy = tamanhoXY(i);
+      fmin = Math.max(fmin, lim[0] / xy[0], lim[0] / xy[1]);
+      fmax = Math.min(fmax, lim[1] / xy[0], lim[1] / xy[1]);
     });
     return [fmin, fmax];
   }
@@ -5329,18 +5463,47 @@
     if (v === null) { errarTamanho('Digite o tamanho em número, por exemplo 155. ' + fraseDaFaixa()); return null; }
     const alvo = v / POR_CENTO;
     const atual = tamanhoDaSelecao(ids);
+    // decisao 222: no elemento esticado, o limite vale para cada eixo (a conta do Vapt), e o numero que o campo mostra
+    // e sempre aceito de volta (o arredondamento de uma casa nao vira um fator fora da faixa)
+    const esticado = ids.length === 1 && temEsticar(ids[0]);
+    if (esticado) {
+      if (porcento(v) === porcento(atual * POR_CENTO)) {
+        campo.removeAttribute('aria-invalid');
+        delete campo.dataset.sujo;
+        mostrarTamanho(ids);
+        mensagem('O tamanho já é este.');
+        return null;
+      }
+      const faixa = faixaDoFator(ids);
+      const f = alvo / atual;
+      if (f < faixa[0] * (1 - FOLGA_ESCALA) || f > faixa[1] * (1 + FOLGA_ESCALA)) {
+        const maior = f > faixa[1];
+        errarTamanho('Com esse número, a ' + NOME_DO_EIXO[eixoQueLimita(ids[0], maior)] +
+          (maior ? ' passaria de ' + porcento(lim[1] * POR_CENTO) : ' ficaria abaixo de ' + porcento(lim[0] * POR_CENTO)) +
+          '%. Aqui o Tamanho vai de ' + porcento(atual * faixa[0] * POR_CENTO) + '% a ' +
+          porcento(atual * faixa[1] * POR_CENTO) + '%.');
+        return null;
+      }
+    }
+    // decisao 222: no grupo com um membro esticado, o limite vale para cada eixo de cada um (escala_fora por eixo),
+    // mesmo com o tamanho por igual comum: a conta e a da faixa, mais abaixo
+    const grupoEsticado = !esticado && atual !== null && ids.some(temEsticar);
     // o limite vale para o tamanho de cada elemento: no grupo de tamanhos diferentes, o numero e relativo ao grupo e
     // a conta e a de cada um, mais abaixo (revisao 2 da fase D)
-    if (atual !== null && (alvo < lim[0] * (1 - FOLGA_ESCALA) || alvo > lim[1] * (1 + FOLGA_ESCALA))) {
+    if (!esticado && !grupoEsticado && atual !== null &&
+        (alvo < lim[0] * (1 - FOLGA_ESCALA) || alvo > lim[1] * (1 + FOLGA_ESCALA))) {
       errarTamanho(fraseDaFaixa() + ' Digite um número nesse intervalo.');
       return null;
     }
     const fator = alvo / (atual === null ? tamanhoDoGrupo(ids) : atual);
-    if (atual === null) {
+    if (atual === null || grupoEsticado) {
       // tamanhos diferentes: o numero e o tamanho do grupo desde que ele foi escolhido, e nenhum pode passar do limite
       const faixa = faixaDoFator(ids);
       if (fator < faixa[0] * (1 - FOLGA_ESCALA) || fator > faixa[1] * (1 + FOLGA_ESCALA)) {
-        errarTamanho('Com esse número, um dos elementos escolhidos passaria do limite. ' + fraseDaFaixa());
+        // com o tamanho comum, a faixa do Tamanho aqui (a generica diria 25% a 1000% para um numero dentro dela)
+        errarTamanho('Com esse número, um dos elementos escolhidos passaria do limite. ' + (atual === null ?
+          fraseDaFaixa() : 'Aqui o Tamanho vai de ' + porcento(atual * faixa[0] * POR_CENTO) + '% a ' +
+            porcento(atual * faixa[1] * POR_CENTO) + '%.'));
         return null;
       }
     }
@@ -5622,7 +5785,11 @@
     if (i >= 0) ids.splice(i, 1); else ids.push(id);
     escolherVarios(ids);
   }
-  function alcas(no, lado) {
+  /* os quatro cantos (o quadrado, que mantem a proporcao) e as barrinhas do meio das bordas da lista (decisao 222, a
+     que deforma), com o tamanho em px do mundo para ficarem com o mesmo tamanho na tela (k: a escala do palco) */
+  const POS_LATERAL = { n: [0.5, 0], s: [0.5, 1], e: [1, 0.5], w: [0, 0.5] };
+  function alcas(no, k, laterais) {
+    const lado = ALCA / k;
     [['nw', 0, 0], ['ne', 1, 0], ['sw', 0, 1], ['se', 1, 1]].forEach(function (c) {
       const a = el('span', null, 'alca');
       a.dataset.canto = c[0];
@@ -5634,6 +5801,61 @@
       a.style.margin = (-lado / 2) + 'px 0 0 ' + (-lado / 2) + 'px';
       no.appendChild(a);
     });
+    (laterais || []).forEach(function (canto) {
+      const a = el('span', null, 'alca alca-lateral');
+      const p = POS_LATERAL[canto];
+      const w = (LATERAIS[canto] ? ALCA_LATERAL[0] : ALCA_LATERAL[1]) / k;
+      const h = (LATERAIS[canto] ? ALCA_LATERAL[1] : ALCA_LATERAL[0]) / k;
+      a.dataset.canto = canto;
+      a.setAttribute('aria-hidden', 'true');
+      a.style.width = w + 'px';
+      a.style.height = h + 'px';
+      a.style.left = (p[0] * 100) + '%';
+      a.style.top = (p[1] * 100) + '%';
+      a.style.margin = (-h / 2) + 'px 0 0 ' + (-w / 2) + 'px';
+      no.appendChild(a);
+    });
+  }
+  /* as barrinhas que cabem no elemento esticavel com o palco de agora: n e s so com a caixa larga o bastante para
+     elas caberem entre os cantos e alta o bastante para as duas nao cobrirem o miolo; e e w, o mesmo no outro eixo.
+     Num fio fino nenhuma aparece, e o clique no meio dele continua movendo */
+  function lateraisDe(id) {
+    const g = mundos.get(document.getElementById('palco'));
+    const e = elementoDoPalco(id);
+    if (!g || !e || !esticavel(id)) return [];
+    const k = g.k();
+    const w = (e.caixa[2] - e.caixa[0]) * k;
+    const h = (e.caixa[3] - e.caixa[1]) * k;
+    const lista = [];
+    if (w >= LATERAL_AO_LONGO && h >= LATERAL_ATRAVES) lista.push('n', 's');
+    if (h >= LATERAL_AO_LONGO && w >= LATERAL_ATRAVES) lista.push('e', 'w');
+    return lista;
+  }
+  /* decisao 222: a linha dos eixos, na linha do escolhido. Com o esticar valendo, a largura e a altura (e "Voltar a
+     proporcao" quando elas diferem); no elemento esticavel em que falta barrinha, o pedido de aproximar o palco; nos
+     outros casos vazia (visibility, sem mudar nada de lugar). vivo: o arraste da barrinha, com os numeros que vao
+     ficar ou "Na proporcao" no encaixe */
+  function mostrarEixos(ids, vivo) {
+    const no = document.getElementById('ed-tamanho-eixos');
+    if (!no) return;
+    const texto = no.querySelector('.eixos-texto');
+    const botao = document.getElementById('ed-proporcao');
+    let t = '';
+    let comBotao = false;
+    if (ids.length === 1) {
+      const id = ids[0];
+      const xy = vivo ? vivo.xy : tamanhoXY(id);
+      const valor = 'Largura ' + porcento(xy[0] * POR_CENTO) + '% · Altura ' + porcento(xy[1] * POR_CENTO) + '%';
+      if (vivo) t = vivo.naProporcao ? NA_PROPORCAO : valor;
+      else if (temEsticar(id)) {
+        t = valor;
+        comBotao = Math.abs(xy[0] - xy[1]) > Math.max(xy[0], xy[1]) * FOLGA_ESCALA;
+      } else if (esticavel(id) && lateraisDe(id).length < Object.keys(LATERAIS).length) t = APROXIME_PARA_ESTICAR;
+    }
+    texto.textContent = t;
+    botao.hidden = !comBotao;
+    botao.disabled = !comBotao || !editavel();
+    no.classList.toggle('vazia', !t);
   }
   function marcarSelecao() {
     const area = document.getElementById('palco');
@@ -5645,15 +5867,17 @@
       r.classList.toggle('selecionado', sim);
       r.classList.toggle('no-grupo', sim && ids.length > 1);
       r.setAttribute('aria-pressed', sim ? 'true' : 'false');
-      if (sim && g && ids.length === 1) alcas(r, ALCA / g.k());
+      // decisao 222: as barrinhas so no elemento so, esticavel e grande o bastante na tela
+      if (sim && g && ids.length === 1) alcas(r, g.k(), lateraisDe(r.dataset.elemento));
     });
+    mostrarEixos(ids);
     // o grupo: uma caixa so em volta dos escolhidos, com os cantos para mudar o tamanho de todos juntos
     if (g && ids.length > 1) {
       const caixa = el('div', null, 'caixa-grupo');
       caixa.setAttribute('aria-hidden', 'true');
       caixa.style.setProperty('--k', String(1 / (g.k() || 1))); // a linha fica com a mesma espessura na tela
       g.pos(caixa, caixaDoGrupo(ids));
-      alcas(caixa, ALCA / g.k());
+      alcas(caixa, g.k()); // o grupo so tem os cantos (decisao 222: achatar e esticar, um elemento por vez)
       g.mundo.appendChild(caixa);
     }
   }
@@ -5687,9 +5911,18 @@
     }
     // Diminuir e Aumentar desligam no limite do tamanho; o campo Tamanho mostra o tamanho dos escolhidos (M7b, D3)
     const faixa = faixaDoFator(ids);
-    document.getElementById('ed-diminuir').disabled = !ids.length || faixa[0] >= 1 - FATOR_IGUAL;
-    document.getElementById('ed-aumentar').disabled = !ids.length || faixa[1] <= 1 + FATOR_IGUAL;
+    const diminuir = document.getElementById('ed-diminuir');
+    const aumentar = document.getElementById('ed-aumentar');
+    diminuir.disabled = !ids.length || faixa[0] >= 1 - FATOR_IGUAL;
+    aumentar.disabled = !ids.length || faixa[1] <= 1 + FATOR_IGUAL;
+    // decisao 222: no elemento esticado, o botao desligado diz o lado que chegou ao limite
+    const esticado = ids.length === 1 && temEsticar(ids[0]);
+    [[diminuir, false], [aumentar, true]].forEach(function (par) {
+      if (esticado && par[0].disabled) par[0].title = fraseDoLimiteDoTamanho(ids, par[1]);
+      else par[0].removeAttribute('title');
+    });
     mostrarTamanho(ids);
+    mostrarEixos(ids);
     // apagar, texto e quebra sao de um elemento so
     const botaoApagar = document.getElementById('ed-apagar');
     botaoApagar.disabled = !e;
@@ -5764,7 +5997,8 @@
       g.mundo.appendChild(h);
     }
   }
-  const FIXO = { nw: [1, 1], ne: [0, 1], sw: [1, 0], se: [0, 0] };
+  // o ponto fixo de cada alca, em fracao da caixa: o canto oposto, ou o meio da borda oposta na barrinha (222)
+  const FIXO = { nw: [1, 1], ne: [0, 1], sw: [1, 0], se: [0, 0], n: [0.5, 1], s: [0.5, 0], w: [1, 0.5], e: [0, 0.5] };
   /* o ponto da tela no mundo do palco (px da peca) */
   function noMundo(g, ev) {
     const r = g.mundo.getBoundingClientRect();
@@ -5826,6 +6060,8 @@
       const alca = ev.target.closest('.alca');
       canto = alca ? alca.dataset.canto : null;
       ids = escolhidos().length > 1 ? escolhidos() : [id];
+      // a barrinha so existe no elemento so e esticavel (decisao 222); por defesa, fora disso ela nao faz nada
+      if (LATERAIS[canto] !== undefined && (ids.length > 1 || !esticavel(id))) return;
     }
     // a caixa que junta o grupo (a do elemento, quando ele esta so) da o ponto fixo do canto
     const c = caixaDoGrupo(ids);
@@ -5838,6 +6074,16 @@
       movel: fx ? [c[0] + (1 - fx[0]) * (c[2] - c[0]), c[1] + (1 - fx[1]) * (c[3] - c[1])] : null,
       caixa: c, nos: nos, dx: 0, dy: 0, f: 1, faixa: faixaDoFator(ids),
       clicado: alcaDoGrupo || canto ? null : r.dataset.elemento, tirar: canto ? null : tirar, passou: false };
+    if (canto && LATERAIS[canto] !== undefined) {
+      // decisao 222: a barrinha mexe um eixo so, preso ao limite dele; proporcao e o fator que deixa este eixo igual ao
+      // outro (o encaixe na proporcao)
+      const a = ed.arraste;
+      const xy = tamanhoXY(ids[0]);
+      a.eixo = LATERAIS[canto];
+      a.faixa = faixaDoEixo(ids[0], a.eixo);
+      a.xy = xy;
+      a.proporcao = xy[1 - a.eixo] / xy[a.eixo];
+    }
     const alvo = alcaDoGrupo || r;
     if (alvo.setPointerCapture) alvo.setPointerCapture(ev.pointerId);
     nos.forEach(function (n) { if (n.classList.contains('rotulo')) n.classList.add('arrastando'); });
@@ -5896,6 +6142,7 @@
       a.nos.forEach(function (n) { n.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; });
       return;
     }
+    if (a.eixo !== undefined) { esticarAoVivo(a, dx, dy); return; }
     const v = [a.movel[0] - a.fixo[0], a.movel[1] - a.fixo[1]];
     const p = [v[0] + dx, v[1] + dy];
     // o canto para no limite do tamanho de cada escolhido (M7b, D3)
@@ -5907,6 +6154,34 @@
       n.style.transform = 'scale(' + a.f + ')';
     });
   }
+  /* decisao 222: o arraste da barrinha. A borda que anda segue o ponteiro no eixo dela e para no limite do eixo; a
+     menos de ENCAIXE_PROPORCAO_PX da tela do ponto em que largura e altura ficam iguais, ela encaixa nele. A peca
+     estica ao vivo (scale de dois valores no recorte); o rotulo muda de caixa sem transform, para a etiqueta e as alcas
+     nao deformarem. A linha dos eixos mostra os numeros que vao ficar */
+  function esticarAoVivo(a, dx, dy) {
+    const i = a.eixo;
+    const v = a.movel[i] - a.fixo[i];
+    const bruto = (v + (i ? dy : dx)) / (v || 1);
+    const piso = Math.max(ESCALA_MIN, a.faixa[0]);
+    let f = Math.min(a.faixa[1], Math.max(piso, bruto));
+    a.naProporcao = Math.abs((f - a.proporcao) * v) * a.k <= ENCAIXE_PROPORCAO_PX;
+    a.limite = a.naProporcao ? 0 : (bruto > a.faixa[1] ? 1 : (bruto < piso ? -1 : 0));
+    if (a.naProporcao) f = a.proporcao;
+    a.f = f;
+    const kx = i ? 1 : f;
+    const ky = i ? f : 1;
+    const c = a.caixa;
+    const caixa = [a.fixo[0] + (c[0] - a.fixo[0]) * kx, a.fixo[1] + (c[1] - a.fixo[1]) * ky,
+      a.fixo[0] + (c[2] - a.fixo[0]) * kx, a.fixo[1] + (c[3] - a.fixo[1]) * ky];
+    a.nos.forEach(function (n) {
+      if (n.classList.contains('rotulo')) { a.g.pos(n, [Math.min(caixa[0], caixa[2]), Math.min(caixa[1], caixa[3]),
+        Math.max(caixa[0], caixa[2]), Math.max(caixa[1], caixa[3])]); return; }
+      n.style.transformOrigin = (a.fixo[0] - a.g.x0 - parseFloat(n.style.left)) + 'px ' +
+        (a.fixo[1] - a.g.y0 - parseFloat(n.style.top)) + 'px';
+      n.style.transform = 'scale(' + kx + ',' + ky + ')';
+    });
+    mostrarEixos([a.id], { xy: [a.xy[0] * kx, a.xy[1] * ky], naProporcao: a.naProporcao });
+  }
   function aoSoltar(ev) {
     const a = ed.arraste;
     if (!a) return;
@@ -5916,6 +6191,29 @@
     // depois da previa, o foco volta ao escolhido: as setas seguem mexendo no mesmo elemento ou grupo
     ed.focar = true;
     if (a.passou && !a.canto && Math.abs(a.dx) + Math.abs(a.dy) >= MEIO_PX) { moverPor(a.ids, a.dx, a.dy, false); return; }
+    if (a.passou && a.eixo !== undefined) {
+      // decisao 222: a barrinha grava um esticar do eixo dela, preso ao meio da borda oposta; a tela diz a largura e
+      // a altura que ficaram (ou o limite, quando a borda parou nele)
+      const i = a.eixo;
+      const feito = Math.abs(a.f - 1) > FATOR_IGUAL ?
+        esticarPor(a.id, i ? 1 : a.f, i ? a.f : 1, FIXO[a.canto][0], FIXO[a.canto][1]) : null;
+      if (feito) {
+        const xy = tamanhoXY(a.id);
+        ed.fraseTamanho = a.limite ? fraseDoLimiteDoEixo(i, a.limite > 0) :
+          'A largura ficou em ' + porcento(xy[0] * POR_CENTO) + '% e a altura em ' + porcento(xy[1] * POR_CENTO) +
+          '% em todos os arquivos desta família. 100% é o tamanho antes das suas edições.';
+        return;
+      }
+      if (a.limite) mensagem(fraseDoLimiteDoEixo(i, a.limite > 0));
+      ed.focar = false;
+      a.nos.forEach(function (n) {
+        if (n.classList.contains('rotulo')) a.g.pos(n, a.caixa);
+        n.style.transform = '';
+        n.classList.remove('arrastando');
+      });
+      mostrarEixos(escolhidos());
+      return;
+    }
     if (a.passou && a.canto && Math.abs(a.f - 1) > FATOR_IGUAL) {
       const feito = escalarPor(a.ids, a.f, FIXO[a.canto][0], FIXO[a.canto][1]);
       // revisao da 0.9.5: o canto diz o tamanho final, como o Tamanho digitado (a previa ainda esta a caminho)
@@ -6572,6 +6870,8 @@
       mostrarTamanho(escolhidos());
     });
     document.getElementById('ed-tamanho-aplicar').addEventListener('click', aplicarTamanho);
+    // decisao 222: "Voltar a proporcao", na linha dos eixos, desfaz so o achatado do escolhido
+    document.getElementById('ed-proporcao').addEventListener('click', voltarAProporcao);
     // "Escolher vários": com o botao ligado, cada clique num elemento poe ou tira ele do grupo, como Shift+clique
     document.getElementById('ed-varios').addEventListener('click', function () {
       ed.varios = !ed.varios;

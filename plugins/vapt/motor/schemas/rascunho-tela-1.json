@@ -541,7 +541,7 @@
           "$ref": "#/$defs/id"
         },
         "acao": {
-          "description": "0.15.0: devolver traz de volta o grafismo que a versao da galeria tirou (decisoes-v1.md, 204). 215: caixa e a posicao e o tamanho copiados do layout de outra familia; so o servidor a grava.",
+          "description": "0.15.0: devolver traz de volta o grafismo que a versao da galeria tirou (decisoes-v1.md, 204). 215: caixa e a posicao e o tamanho copiados do layout de outra familia; so o servidor a grava. 222: esticar achata ou estica um elemento so, em cada eixo (fator_x, fator_y), em volta do ponto fixo fx, fy; so imagem, grafismo, forma, fundo e sujeito.",
           "enum": [
             "mover",
             "escalar",
@@ -550,7 +550,8 @@
             "alinhar",
             "alinhar_texto",
             "devolver",
-            "caixa"
+            "caixa",
+            "esticar"
           ]
         },
         "caixa": {
@@ -637,6 +638,10 @@
           "description": "215: o elemento e a figura de fundo (n 202) do layout copiado. So em caixa.",
           "const": true
         },
+        "esticado": {
+          "description": "222: o elemento copiado estava esticado na familia de origem; a escala vai por eixo. So em caixa.",
+          "const": true
+        },
         "alinhamento": {
           "description": "0.12.0: o alinhamento das linhas do texto escolhido pelo DA (todas as linhas do elemento; a linha mais larga fica no lugar). So em alinhar_texto.",
           "enum": [
@@ -655,19 +660,29 @@
           "type": "number",
           "exclusiveMinimum": 0
         },
+        "fator_x": {
+          "description": "222: o fator da largura no esticar (1 nao muda). So em esticar.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "fator_y": {
+          "description": "222: o fator da altura no esticar (1 nao muda). So em esticar.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
         "texto": {
           "type": "string",
           "maxLength": 2000,
           "description": "O texto novo do elemento (decisoes-v1.md, 169 e 171), valido na familia onde foi editado; a copia de outra familia (215) o grava como edicao desta; a quebra de linha do DA e \n."
         },
         "fx": {
-          "description": "Ponto fixo do escalar, em fracao da largura da caixa (0 e a esquerda); sem ele, o meio.",
+          "description": "Ponto fixo do escalar e do esticar, em fracao da largura da caixa (0 e a esquerda); sem ele, o meio.",
           "type": "number",
           "minimum": 0,
           "maximum": 1
         },
         "fy": {
-          "description": "Ponto fixo do escalar, em fracao da altura da caixa (0 e o topo); sem ele, o meio.",
+          "description": "Ponto fixo do escalar e do esticar, em fracao da altura da caixa (0 e o topo); sem ele, o meio.",
           "type": "number",
           "minimum": 0,
           "maximum": 1
@@ -787,6 +802,56 @@
                 {
                   "required": [
                     "fundo"
+                  ]
+                },
+                {
+                  "required": [
+                    "esticado"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "acao": {
+                "const": "esticar"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "fator_x",
+              "fator_y"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "fator"
+                  ]
+                },
+                {
+                  "required": [
+                    "elementos"
+                  ]
+                }
+              ]
+            }
+          },
+          "else": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "fator_x"
+                  ]
+                },
+                {
+                  "required": [
+                    "fator_y"
                   ]
                 }
               ]

@@ -91,8 +91,24 @@ from vapt import limites
 # layout da familia (vapt.derivacao.proposta.edicoes_efetivas), que a troca pelos apagar dos tirados que ficam fora
 # decisao 215: caixa e a posicao e o tamanho copiados do layout de outra familia (caixa_copiada). So o servidor a
 # grava (vapt.derivacao.proposta.edicoes_da_copia)
-ACOES = ('mover', 'escalar', 'texto', 'apagar', 'alinhar', 'alinhar_texto', 'devolver', 'caixa')
+# decisao 222: esticar achata ou estica um elemento so, em cada eixo (fator_x, fator_y), em volta do ponto fixo fx, fy
+ACOES = ('mover', 'escalar', 'texto', 'apagar', 'alinhar', 'alinhar_texto', 'devolver', 'caixa', 'esticar')
 ACOES_DO_GRUPO = ('mover', 'escalar', 'alinhar')  # M7b, D1 e D2: as acoes que levam a lista do grupo
+# decisao 222: quem pode achatar ou esticar (recusa_do_esticar). A marca da decisao 1 do Duda; o icone de CTA tambem
+# nao estica (emenda do Duda), com a frase dele
+FUNCOES_DA_MARCA = ('logo_principal', 'assinatura_institucional', 'selo', 'logo_de_parceiro')
+FUNCOES_DO_ICONE = ('icone_de_cta',)
+CLASSES_QUE_ESTICAM = ('base',)
+CLASSES_SEM_DESENHO = ('global', 'fora')  # ajuste_global e estrutura entram como membro de bloco e nao contam
+TEXTO_ESTICAR_TEXTO = ('Texto não achata nem estica, para a letra não deformar. Para mudar o tamanho, puxe um canto '
+                       'ou use o Tamanho.')
+TEXTO_ESTICAR_MARCA = ('A marca não achata nem estica, para não deformar. Para mudar o tamanho, puxe um canto ou use '
+                       'o Tamanho.')
+TEXTO_ESTICAR_ICONE = ('O ícone não achata nem estica, para não deformar. Para mudar o tamanho, puxe um canto ou use '
+                       'o Tamanho.')
+TEXTO_ESTICAR_SEM_FUNCAO = ('Este elemento ainda não tem função. Escolha a função dele no passo 2 para poder achatar '
+                            'ou esticar.')
+TEXTO_ESTICAR_OUTRO = 'Este elemento não achata nem estica. Para mudar o tamanho, puxe um canto ou use o Tamanho.'
 # M7b, D2: o alinhamento no quadro do membro. alvo: (eixo, linha da caixa que encosta na mesma linha do quadro)
 ALVOS = {'margem_esquerda': ('x', 'esquerda'), 'centro_horizontal': ('x', 'centro'), 'margem_direita': ('x', 'direita'),
          'topo': ('y', 'topo'), 'centro_vertical': ('y', 'meio'), 'base': ('y', 'base')}
@@ -161,6 +177,35 @@ def membros(ed):
     return [ed['elemento']]
 
 
+def recusa_do_esticar(el):
+    """None quando o elemento do KV (vapt.derivacao.elementos) pode ser achatado ou esticado (decisao 222); senao a
+    frase de por que nao pode. Esticam imagem, grafismo, forma, fundo e sujeito (a classe base). Texto (vivo, editado
+    ou como imagem), marca e icone de CTA so mudam de tamanho por igual; no bloco rigido, basta um membro deles. O
+    indeterminado espera a funcao do passo 2."""
+    from vapt.briefing import modelo as mb
+    funcoes = set((el.get('membros_funcoes') or {}).values()) or {el.get('funcao')}
+    # a camada de ajuste (ajuste_global) entra como membro do bloco da cena que ela cobre e nao desenha por si: nao
+    # decide nada aqui. fora_da_peca, por defesa, tambem nao
+    funcoes = {f for f in funcoes if mb.CLASSES.get(f) not in CLASSES_SEM_DESENHO}
+    classes = {mb.CLASSES.get(f) for f in funcoes}
+    if funcoes & set(FUNCOES_DA_MARCA):
+        return TEXTO_ESTICAR_MARCA
+    if funcoes & set(FUNCOES_DO_ICONE):
+        return TEXTO_ESTICAR_ICONE
+    if el.get('texto') or el.get('texto_como_imagem') or 'texto' in classes:
+        return TEXTO_ESTICAR_TEXTO
+    if mb.FUNCAO_INDETERMINADO in funcoes:
+        return TEXTO_ESTICAR_SEM_FUNCAO
+    if not funcoes or not all(mb.CLASSES.get(f) in CLASSES_QUE_ESTICAM for f in funcoes):
+        return TEXTO_ESTICAR_OUTRO
+    return None
+
+
+def pode_esticar(el):
+    """True quando o elemento do KV pode ser achatado ou esticado (decisao 222; recusa_do_esticar)."""
+    return recusa_do_esticar(el) is None
+
+
 def grupos(edicoes):
     """Os grupos que ficam depois das edicoes (M7b, D1): os elementos que andaram juntos na ultima edicao de mover ou
     escalar de cada um, na ordem da lista dela. O elemento mexido sozinho depois sai do grupo, o apagado tambem, e o
@@ -214,6 +259,60 @@ def _passos(edicoes):
     return passos
 
 
+def escalas_xy(edicoes):
+    """{id: (sx, sy)}: o tamanho de cada eixo (largura, altura) do elemento sobre o tamanho antes das edicoes (decisao
+    222). escalar multiplica os dois eixos pelo fator, esticar cada um pelo seu; apagar e caixa (215) voltam a (1, 1)
+    e tiram o elemento. So os elementos com escalar ou esticar. Sem esticar, sx e sy sao o mesmo produto de escalas,
+    na mesma ordem."""
+    tamanho = {}
+    for ed in edicoes:
+        if ed['acao'] in ('apagar', 'caixa'):
+            tamanho.pop(ed['elemento'], None)
+        elif ed['acao'] == 'escalar':
+            f = float(ed['fator'])
+            for eid in membros(ed):
+                sx, sy = tamanho.get(eid, (1.0, 1.0))
+                tamanho[eid] = (sx * f, sy * f)
+        elif ed['acao'] == 'esticar':
+            sx, sy = tamanho.get(ed['elemento'], (1.0, 1.0))
+            tamanho[ed['elemento']] = (sx * float(ed['fator_x']), sy * float(ed['fator_y']))
+    return tamanho
+
+
+def _passos_xy(edicoes):
+    """{id: [(sx, sy) depois de cada escalar ou esticar que o leva]} (escalas_xy, passo a passo); o apagado e o da
+    caixa copiada (215) recomecam."""
+    passos, tamanho = {}, {}
+    for ed in edicoes:
+        if ed['acao'] in ('apagar', 'caixa'):
+            tamanho.pop(ed['elemento'], None)
+        elif ed['acao'] in ('escalar', 'esticar'):
+            for eid in membros(ed):
+                sx, sy = tamanho.get(eid, (1.0, 1.0))
+                if ed['acao'] == 'escalar':
+                    f = float(ed['fator'])
+                    tamanho[eid] = (sx * f, sy * f)
+                else:
+                    tamanho[eid] = (sx * float(ed['fator_x']), sy * float(ed['fator_y']))
+                passos.setdefault(eid, []).append(tamanho[eid])
+    return passos
+
+
+def esticados(edicoes):
+    """Os ids, em ordem, cujo tamanho vai por eixo (decisao 222): os elementos em que a ultima edicao de esticar,
+    caixa ou apagar e um esticar ou uma caixa com esticado. escalar nao muda nada; apagar e caixa sem esticado tiram."""
+    vale = {}
+    for ed in edicoes:
+        acao = ed['acao']
+        if acao == 'esticar':
+            vale[ed['elemento']] = True
+        elif acao == 'caixa':
+            vale[ed['elemento']] = bool(ed.get('esticado'))
+        elif acao == 'apagar':
+            vale[ed['elemento']] = False
+    return sorted(k for k, v in vale.items() if v)
+
+
 def escala_fora(edicoes, antes=None):
     """Os elementos, ordenados pelo id, cujo tamanho depois das edicoes passa dos limites da escala (M7b, D3), com a
     folga do arredondamento (FOLGA_ESCALA). antes: as edicoes gravadas da mesma familia (revisao 1 da fase D). O
@@ -222,24 +321,31 @@ def escala_fora(edicoes, antes=None):
     tamanho final, para o conserto que sai de fora dos limites passar. Revisao 2 da fase D: em nenhum passo o tamanho
     sai do teto, os limites esticados pela razao entre eles (de escala_min ao quadrado sobre escala_max a escala_max ao
     quadrado sobre escala_min), nem com o rascunho gravado: o par forjado que se cancela no fim (1e308 e 1e-308) levaria
-    a caixa a infinito ou a um ponto, e a previa e a derivacao quebrariam."""
+    a caixa a infinito ou a um ponto, e a previa e a derivacao quebrariam. Decisao 222: cada eixo (largura e altura,
+    escalas_xy) e conferido pela mesma regra; o elemento entra uma vez so quando qualquer eixo falha. Sem esticar, os
+    dois eixos sao o tamanho de antes, e o resultado e o mesmo."""
     menor, maior = limites_da_escala()
     baixo, alto = menor * (1 - FOLGA_ESCALA), maior * (1 + FOLGA_ESCALA)
     piso, teto = baixo * menor / maior, alto * maior / menor
-    velho = escalas(antes or [])
-    passos = _passos(edicoes)
-    fora = []
-    for eid, s in escalas(edicoes).items():
-        if not all(math.isfinite(p) and piso <= p <= teto for p in passos.get(eid, ())):
-            fora.append(eid)
-            continue
+    velho = escalas_xy(antes or [])
+    passos = _passos_xy(edicoes)
+
+    def eixo_fora(eid, i, s):
+        if not all(math.isfinite(p[i]) and piso <= p[i] <= teto for p in passos.get(eid, ())):
+            return True
         if baixo <= s <= alto:
-            continue
+            return False
         v = velho.get(eid)
+        v = None if v is None else v[i]
         if v is not None and ((s < baixo and v < baixo and s >= v * (1 - FOLGA_ESCALA)) or
                               (s > alto and v > alto and s <= v * (1 + FOLGA_ESCALA))):
-            continue  # ja estava gravado fora do limite, e nao foi para mais longe
-        fora.append(eid)
+            return False  # ja estava gravado fora do limite, e nao foi para mais longe
+        return True
+
+    fora = []
+    for eid, par in escalas_xy(edicoes).items():
+        if any(eixo_fora(eid, i, s) for i, s in enumerate(par)):
+            fora.append(eid)
     return sorted(fora)
 
 
@@ -289,6 +395,11 @@ def intencoes(edicoes):
             for eid in membros(ed):
                 for eixo in ('x', 'y'):
                     tirar(eid, eixo)
+        elif acao == 'esticar':
+            # decisao 222: so o eixo que mudou sai; no outro a caixa nao andou, e o alinhamento no quadro fica
+            for eixo, f in (('x', ed['fator_x']), ('y', ed['fator_y'])):
+                if abs(float(f) - 1) > IGUAL:
+                    tirar(ed['elemento'], eixo)
     por_edicao = {}
     for (eid, _eixo), n in vale.items():
         por_edicao.setdefault(n, set()).add(eid)
@@ -384,7 +495,9 @@ def caixa_copiada(ed, W, H, mestre_caixa=None):
     transformacao do elemento (a escala s pela regra de galeria._escalas e o ponto do documento no canto). Com a
     mestre de agora (mestre_caixa) diferente da doc (a quebra de linha mudou a caixa do texto), a caixa vai a ela pela
     mesma transformacao: o mesmo s e o mesmo ponto do documento, entao o texto fica do mesmo corpo e no mesmo lugar, e
-    a caixa cresce ou encolhe com as linhas. Sem mestre_caixa, ou com a mesma, a propria caixa."""
+    a caixa cresce ou encolhe com as linhas. Sem mestre_caixa, ou com a mesma, a propria caixa. Decisao 222: com
+    esticado (o elemento estava esticado na familia de origem), a ida a mestre de agora vai por eixo, sx na largura e
+    sy na altura (_eixos_da_caixa)."""
     W, H = float(W), float(H)
     f = [float(v) for v in ed['caixa']]
     c = [f[0] * W, f[1] * H, f[2] * W, f[3] * H]
@@ -393,11 +506,25 @@ def caixa_copiada(ed, W, H, mestre_caixa=None):
     d, m = [float(v) for v in ed['doc']], [float(v) for v in mestre_caixa]
     if all(abs(a - b) <= IGUAL for a, b in zip(m, d)):
         return c
+    if ed.get('esticado'):
+        sx, sy = _eixos_da_caixa(c, d)
+        return [c[0] + sx * (m[0] - d[0]), c[1] + sy * (m[1] - d[1]), c[0] + sx * (m[2] - d[0]),
+                c[1] + sy * (m[3] - d[1])]
     if d[2] > d[0]:
         s = (c[2] - c[0]) / (d[2] - d[0])
     else:
         s = (c[3] - c[1]) / (d[3] - d[1]) if d[3] > d[1] else 1.0
     return [c[0] + s * (m[0] - d[0]), c[1] + s * (m[1] - d[1]), c[0] + s * (m[2] - d[0]), c[1] + s * (m[3] - d[1])]
+
+
+def _eixos_da_caixa(c, m):
+    """(sx, sy) da caixa c sobre a caixa m (decisao 222): a largura sobre a largura e a altura sobre a altura. O lado
+    zero usa o outro eixo, e sem os dois vale (1, 1)."""
+    sx = (c[2] - c[0]) / (m[2] - m[0]) if m[2] > m[0] else None
+    sy = (c[3] - c[1]) / (m[3] - m[1]) if m[3] > m[1] else None
+    if sx is None and sy is None:
+        return 1.0, 1.0
+    return (sy if sx is None else sx), (sx if sy is None else sy)
 
 
 def caixas_de(edicoes):
@@ -476,7 +603,18 @@ def aplicar(caixas, edicoes, W, H, quadros=None, borda=(), visivel=None, editado
             eixo, d, _v = no_quadro(caixa_da_linha(vis, ids, ed['alvo'], W, H, borda), ed['alvo'], q)
             for k in ids:
                 caixas[k] = _deslocar(caixas[k], eixo, d)
-        else:
+        elif acao == 'esticar':
+            # decisao 222: um elemento so, cada eixo pelo seu fator, em volta do ponto fixo (fx=0 deixa a borda
+            # esquerda parada; sem fx, fy, o meio), na caixa que o DA ve
+            kx, ky = float(ed['fator_x']), float(ed['fator_y'])
+            vis = vistas(caixas, visivel, editados)
+            u = vis[ids[0]]
+            px = u[0] + float(ed.get('fx', METADE)) * (u[2] - u[0])
+            py = u[1] + float(ed.get('fy', METADE)) * (u[3] - u[1])
+            c = caixas[ids[0]]
+            caixas[ids[0]] = [px + (c[0] - px) * kx, py + (c[1] - py) * ky, px + (c[2] - px) * kx,
+                              py + (c[3] - py) * ky]
+        elif acao == 'escalar':
             f = float(ed['fator'])
             vis = vistas(caixas, visivel, editados)
             u = _uniao([vis[k] for k in ids])
@@ -485,6 +623,8 @@ def aplicar(caixas, edicoes, W, H, quadros=None, borda=(), visivel=None, editado
             for k in ids:
                 c = caixas[k]
                 caixas[k] = [px + (c[0] - px) * f, py + (c[1] - py) * f, px + (c[2] - px) * f, py + (c[3] - py) * f]
+        else:
+            raise ValueError(acao)
         for k in ids:
             if k in mexidos:
                 mexidos.remove(k)
@@ -678,7 +818,9 @@ def editar(caixas, edicoes, W, H, quadros=None, borda=(), conteudo=None, kv_caix
                 mexidos.remove(k)
             mexidos.append(k)
         alinhados = []
-        if not mx:
+        if not mx or uma['acao'] == 'esticar':
+            # decisao 222: o esticar nao encaixa. O encaixe so desloca a caixa inteira, e moveria a borda que o DA
+            # deixou parada; a borda que anda solta onde o DA a soltou
             continue
         ate_aqui = edicoes[:n + 1]
         gs = grupos(ate_aqui)
@@ -1355,6 +1497,13 @@ class Editor:
                     if recusa is not None:
                         recusas.append({'elemento': e['elemento'], 'acao': 'alinhar_texto', 'texto': recusa})
                         continue
+                elif e['acao'] == 'esticar':
+                    # decisao 222: o elemento que nao achata nem estica (texto, marca, icone de CTA, indeterminado)
+                    # recusa, com a frase; a pagina tira a edicao e mostra a frase
+                    recusa = recusa_do_esticar(self.kv_por_id[e['elemento']])
+                    if recusa is not None:
+                        recusas.append({'elemento': e['elemento'], 'acao': 'esticar', 'texto': recusa})
+                        continue
                 aceitas.append(e)
             # a quebra de linha do rascunho diferente da do briefing: os membros partem da derivacao com ela (M7b,
             # C3). O pedido sem o campo e o rascunho sem quebra na familia: a previa nunca volta a quebra do briefing
@@ -1645,21 +1794,30 @@ def previa_gravada(editar, gid, f):
     return editar(dados, antes=list(f.get('edicoes') or []))
 
 
-def _transformacao(cf, caixas, k):
-    """(s, origem no documento, destino) do elemento k no layout (a conta de galeria._elementos, sem arredondar)."""
+def _transformacao(cf, caixas, k, esticado=False):
+    """(sx, sy, origem no documento, destino, caixa no documento) do elemento k no layout (a conta de
+    galeria._elementos, sem arredondar). Sem esticado, sx = sy = s, o mesmo float da regra de antes; no esticado
+    (decisao 222), a largura sobre a largura e a altura sobre a altura (_eixos_da_caixa)."""
     e = next(x for x in cf['kv']['elementos'] if x['id'] == k)
     c, m = [float(v) for v in caixas[k]], [float(v) for v in e['caixa']]
-    if m[2] > m[0]:
-        s = (c[2] - c[0]) / (m[2] - m[0])
+    esm = float(e.get('escala_na_mestre') or 1.0)
+    if esticado:
+        ex, ey = _eixos_da_caixa(c, m)
+        sx, sy = ex * esm, ey * esm
     else:
-        s = (c[3] - c[1]) / (m[3] - m[1]) if m[3] > m[1] else 1.0
-    s *= float(e.get('escala_na_mestre') or 1.0)
-    return s, [float(v) for v in e['caixa_doc'][:2]], c[:2], [float(v) for v in e['caixa_doc']]
+        if m[2] > m[0]:
+            s = (c[2] - c[0]) / (m[2] - m[0])
+        else:
+            s = (c[3] - c[1]) / (m[3] - m[1]) if m[3] > m[1] else 1.0
+        s *= esm
+        sx = sy = s
+    return sx, sy, [float(v) for v in e['caixa_doc'][:2]], c[:2], [float(v) for v in e['caixa_doc']]
 
 
 def _levar(t, b):
-    s, o, d = t[0], t[1], t[2]
-    return [s * (b[0] - o[0]) + d[0], s * (b[1] - o[1]) + d[1], s * (b[2] - o[0]) + d[0], s * (b[3] - o[1]) + d[1]]
+    sx, sy, o, d = t[0], t[1], t[2], t[3]
+    return [sx * (b[0] - o[0]) + d[0], sy * (b[1] - o[1]) + d[1], sx * (b[2] - o[0]) + d[0],
+            sy * (b[3] - o[1]) + d[1]]
 
 
 def conferir_copia(lay_t, lay_d, tol=TOL_COPIA):
@@ -1668,16 +1826,19 @@ def conferir_copia(lay_t, lay_d, tol=TOL_COPIA):
     proposta.copia_entre_familias). Cada elemento com a mesma transformacao (a mesma escala e o mesmo ponto do
     documento: as caixas das duas mestres levadas pelas duas transformacoes ficam a menos de tol px), a mesma caixa
     visivel, os mesmos apagados, a mesma sangra, a mesma figura de fundo, os mesmos textos e alinhamentos, e todas as
-    caixas copiadas valendo. Devolve a lista do que nao bate (vazia quando bate)."""
+    caixas copiadas valendo. Devolve a lista do que nao bate (vazia quando bate). Decisao 222: o elemento esticado em
+    algum dos dois layouts (lay['esticados']) vai por eixo, e a altura dele tambem e conferida."""
     detalhe = []
     cf_t, cf_d = lay_t['cf'], lay_d['cf']
     kv_d = {e['id']: e for e in cf_d['kv']['elementos']}
     if sorted(lay_t['caixas']) != sorted(lay_d['caixas']):
         detalhe.append('elementos: %s != %s' % (sorted(lay_t['caixas']), sorted(lay_d['caixas'])))
         return detalhe
+    est = set(lay_t.get('esticados') or ()) | set(lay_d.get('esticados') or ())
     for k in sorted(lay_t['caixas']):
-        tt, td = _transformacao(cf_t, lay_t['caixas'], k), _transformacao(cf_d, lay_d['caixas'], k)
-        for b in (tt[3], td[3]):
+        tt = _transformacao(cf_t, lay_t['caixas'], k, esticado=k in est)
+        td = _transformacao(cf_d, lay_d['caixas'], k, esticado=k in est)
+        for b in (tt[4], td[4]):
             a, c = _levar(tt, b), _levar(td, b)
             if any(abs(x - y) > tol for x, y in zip(a, c)):
                 detalhe.append('transformacao %s: %s != %s' % (k, a, c))

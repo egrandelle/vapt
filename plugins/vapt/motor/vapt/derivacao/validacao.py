@@ -37,15 +37,30 @@ def _inter(a, b):
     return _area([max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3])])
 
 
-def membros_no_formato(e, c):
-    """[(raiz, classe, caixa no formato)] dos membros que tem de ficar inteiros, pela caixa do elemento no formato."""
+def eixos_da_caixa(c, m):
+    """(sx, sy) da caixa c sobre a caixa m (decisao 222): a largura sobre a largura e a altura sobre a altura. O lado
+    zero usa o outro eixo, e sem os dois vale (1, 1)."""
+    sx = (c[2] - c[0]) / (m[2] - m[0]) if m[2] > m[0] else None
+    sy = (c[3] - c[1]) / (m[3] - m[1]) if m[3] > m[1] else None
+    if sx is None and sy is None:
+        return 1.0, 1.0
+    return (sy if sx is None else sx), (sx if sy is None else sy)
+
+
+def membros_no_formato(e, c, por_eixo=False):
+    """[(raiz, classe, caixa no formato)] dos membros que tem de ficar inteiros, pela caixa do elemento no formato.
+    por_eixo (decisao 222, o elemento esticado): a largura do membro vai pela largura da caixa e a altura pela altura
+    (eixos_da_caixa); sem ele, a conta de antes (a largura nos dois eixos)."""
     ckv = e.get('caixa_kv') or e.get('caixa')
     saida = []
     for m in e.get('membros_caixas') or []:
-        k = (c[2] - c[0]) / (ckv[2] - ckv[0]) if ckv[2] > ckv[0] else 1.0
+        if por_eixo:
+            kx, ky = eixos_da_caixa(c, ckv)
+        else:
+            kx = ky = (c[2] - c[0]) / (ckv[2] - ckv[0]) if ckv[2] > ckv[0] else 1.0
         mc = m['caixa']
-        saida.append((m['raiz'], m['classe'], [c[0] + k * (mc[0] - ckv[0]), c[1] + k * (mc[1] - ckv[1]),
-                                               c[0] + k * (mc[2] - ckv[0]), c[1] + k * (mc[3] - ckv[1])]))
+        saida.append((m['raiz'], m['classe'], [c[0] + kx * (mc[0] - ckv[0]), c[1] + ky * (mc[1] - ckv[1]),
+                                               c[0] + kx * (mc[2] - ckv[0]), c[1] + ky * (mc[3] - ckv[1])]))
     return saida
 
 
@@ -60,15 +75,19 @@ def _sobrepoe(a, b, tol):
     return min(a[2], b[2]) - max(a[0], b[0]) > tol and min(a[3], b[3]) - max(a[1], b[1]) > tol
 
 
-def validar(formato, areas, elementos, caixas, escalas, kv_elementos, esperado, apagados=(), fundo=()):
+def validar(formato, areas, elementos, caixas, escalas, kv_elementos, esperado, apagados=(), fundo=(), eixos=None):
     """Lista de validacoes. formato: (largura, altura) da composicao; areas: de formatos.areas; elementos: os do
     layout (com funcao, regra e classe aplicadas); caixas e escalas: do layout; kv_elementos: os da mestre do KV
     (caixa na mestre do KV), por id; esperado: {id do elemento: (funcao resolvida, regra do briefing)} relido do
     briefing; apagados: ids dos elementos que o DA tirou da familia no palco (decisoes-v1.md, 169): saem da conta do
     inventario, que os registra. fundo: ids da figura de fundo da versao da galeria (decisoes-v1.md, n 202): o
     conteudo pode ficar sobre ela, entao ela sai da colisao nova e da cena que cobre conteudo; no lugar, a figura de
-    fundo acima de um conteudo na pilha que passa a se sobrepor a ele reprova (o render a pintaria por cima dele)."""
+    fundo acima de um conteudo na pilha que passa a se sobrepor a ele reprova (o render a pintaria por cima dele).
+    eixos (decisao 222): {id: (sx, sy)} so dos elementos esticados pelo DA, sem escala_na_mestre, como escalas. Neles,
+    a borda do asset e os membros vao por eixo, e a folga de resolucao usa o maior eixo; o residuo da regra continua
+    com a escala (o menor eixo). Sem eles, a conta de antes."""
     fundo = set(fundo)
+    eixos = eixos or {}
     W, H = (float(v) for v in formato)
     tol = limites.valor('derivacao.enquadramento_tolerancia_px')
     tol_col = limites.valor('derivacao.colisao_tolerancia_px')
@@ -80,11 +99,13 @@ def validar(formato, areas, elementos, caixas, escalas, kv_elementos, esperado, 
     for e, c, s in zip(elementos, caixas, escalas):
         sg = e['sangra']
         fora = []
+        # decisao 222: o esticado vai por eixo; os outros, s nos dois (o mesmo float)
+        ex, ey = eixos.get(e['id'], (s, s))
         # a borda do asset no formato (alem da caixa visivel quando a camada passa da prancheta)
         cm = e.get('caixa')
         am = e.get('caixa_asset') or cm
-        a = list(c) if cm is None else [c[0] + s * (am[0] - cm[0]), c[1] + s * (am[1] - cm[1]),
-                                         c[2] + s * (am[2] - cm[2]), c[3] + s * (am[3] - cm[3])]
+        a = list(c) if cm is None else [c[0] + ex * (am[0] - cm[0]), c[1] + ey * (am[1] - cm[1]),
+                                         c[2] + ex * (am[2] - cm[2]), c[3] + ey * (am[3] - cm[3])]
         for lado, dentro, corte in (('esq', c[0] >= -tol, a[0] <= tol), ('topo', c[1] >= -tol, a[1] <= tol),
                                     ('dir', c[2] <= W + tol, a[2] >= W - tol), ('base', c[3] <= H + tol, a[3] >= H - tol)):
             if (not sg[lado] and not dentro) or (sg[lado] and not corte):
@@ -102,7 +123,7 @@ def validar(formato, areas, elementos, caixas, escalas, kv_elementos, esperado, 
                       if not sg[lado] and not ok]
             saida.append(_item('area_segura', 'reprova' if fora_s else 'ok', segura['fonte'], [e['id']], lados=fora_s))
         if e.get('membros_caixas'):
-            membros = membros_no_formato(e, c)
+            membros = membros_no_formato(e, c, por_eixo=e['id'] in eixos)
             for nome, caixa_lim, fonte_lim, so in (('membro_dentro_do_canvas', [0.0, 0.0, W, H], FONTE_MESTRE, None),
                                                    ('membro_dentro_da_area_util', util, fonte_util, None),
                                                    ('membro_dentro_da_area_segura', (segura or {}).get('caixa'),
@@ -149,7 +170,8 @@ def validar(formato, areas, elementos, caixas, escalas, kv_elementos, esperado, 
                                    {'tipo': 'limite', 'ref': 'derivacao.residuo_regra_aviso'}, [e['id']],
                                    residuo=round(res, 6)))
         folga = e.get('folga_resolucao')
-        ampl = s * float(e.get('escala_na_mestre') or 1.0)
+        # decisao 222: no esticado, a ampliacao do maior eixo (como ds.tokens._folga_resolucao)
+        ampl = max(ex, ey) * float(e.get('escala_na_mestre') or 1.0)
         if folga is not None and ampl > folga:
             saida.append(_item('folga_de_resolucao', 'avisa', {'tipo': 'limite', 'ref': 'ds.ampliacao_raster_max'},
                                [e['id']], ampliacao=round(ampl, 6), folga=round(folga, 6)))
