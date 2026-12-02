@@ -16,7 +16,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Bash|PowerShell|Monitor|Write|Edit|MultiEdit|NotebookEdit|Read|Glob|Grep|WebFetch|Artifact|SendUserFile|mcp__.*",
+        "matcher": "Bash|PowerShell|Monitor|Write|Edit|MultiEdit|NotebookEdit|Read|Glob|Grep|WebFetch|Artifact|ArtifactData|ArtifactComments|DesignSync|SendUserFile|mcp__.*",
         "hooks": [
           {
             "type": "command",

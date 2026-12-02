@@ -2,6 +2,31 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.20.2 (02/12/2026): a trava atrapalha menos e protege o mesmo
+
+A trava do Claude tinha negado 46 ações no desenvolvimento do Vapt. Na maior parte, era trabalho que não tocava nenhum job. Esta versão tira essas negações. Dentro de um job, nada afrouxa.
+
+O que deixa de travar:
+
+- A pergunta do fim, o plano e o capítulo que o Claude mostra no app não travam mais. Antes, bastava um "?" na pergunta. Essas três caixas só mostram texto na tela, então ficam fora da trava sempre, também dentro de um job.
+- Um script que o Claude grava pelo terminal é tratado igual ao gravado pela ferramenta de arquivo. O texto do script não é mais lido à procura dos nomes do motor.
+- Buscar um nome do motor ou da tela num arquivo (por exemplo, com grep) não trava mais. Conferir se um módulo do motor importa, sem rodar nada, também não.
+- A palavra "briefing", "entrega" ou "derivacao" numa mensagem de commit ou de pull request não é mais lida como pasta.
+- Um script que grava um arquivo comum não é mais confundido com a gravação do pacote das sugestões.
+- Uma listagem simples de pasta, ao lado de uma busca em outra pasta, não herda mais a busca.
+- Quando a trava nega a leitura de um job, a mensagem agora diz que um arquivo fora da pasta do job pode ser lido à parte. Assim o Claude não repete o mesmo comando.
+
+O que continua protegido:
+
+- Dentro de um job, tudo como antes. O Claude só abre a pasta sugestoes/ e não vê nem os nomes dos outros arquivos do job.
+- Render, confirmações, aprovação e entrega continuam só com você, por um clique na tela, em qualquer pasta.
+- Rodar o motor por um script continua negado, também quando o script é gravado e rodado no mesmo comando.
+- O lugar onde o script é gravado continua conferido: as pastas que são só suas, o que só o motor grava e a pasta do job.
+
+A trava também ficou mais firme em pontos que já deixavam passar. Uma busca em todas as subpastas escrita de outro jeito, um curinga que alcançava um arquivo do job e um caminho escrito com aspas ou escape no meio agora são negados. As ferramentas de artifact (banco e comentários) e a de sincronizar design passam a ser conferidas também.
+
+Fica para depois: as pastas de teste antigas que imitam um job, na pasta temporária da sessão, continuam lá. Enquanto existirem, uma busca nessa pasta segue travando.
+
 ## 0.20.1 (02/12/2026): a trava esquece a biblioteca de marca
 
 A biblioteca de marca saiu na 0.19.0. O que ainda restava dela para os jobs antigos sai agora.

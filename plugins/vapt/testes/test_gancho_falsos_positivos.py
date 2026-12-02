@@ -290,8 +290,11 @@ def test_cwd_no_territorio_continua_negando_psd_e_fonte_de_fora(g, escopo):
                 ('Grep', {'pattern': 'x', 'glob': '*.otf', 'path': str(c)}),
                 ('SendUserFile', {'files': [psd], 'status': 'normal'}),
                 ('Artifact', {'file_path': escopo['c'] + '/render/out.html'}),
-                ('mcp__ccd_turn__update_plan', {'items': [{'content': 'ler briefing/notas', 'status': 'pending'}]})):
+                ('mcp__x__anotar', {'items': [{'content': 'ler briefing/notas', 'status': 'pending'}]})):
             assert _decide(g, ferramenta, entrada, cwd) == ('deny', g.MOTIVO_LEITURA), (cwd, ferramenta, entrada)
+        # 0.20.2 (nº224), classe 1: as caixas do app que so mostram texto ficam fora das travas, no territorio tambem
+        assert _decide(g, 'mcp__ccd_turn__update_plan', {'items': [{'content': 'ler briefing/notas',
+                                                                    'status': 'pending'}]}, cwd) == (None, None)
 
 
 @pytest.mark.parametrize('comando', [
@@ -492,11 +495,9 @@ def test_url_file_com_percent_encoding_que_cai_no_job_e_negada(g, escopo):
     # o %2F e o %65 que escondem a pasta do job de TEXTO_QUE_SOBE: test_furo_do_head_url_com_barra_cifrada
 
 
-@pytest.mark.xfail(strict=True, reason='furo anterior ao diff, do HEAD: sem a pasta entrada/ legivel no texto e sem '
-                                       'extensao negada, o caminho da URL file:// nao e decodificado e o HEAD nao nega. '
-                                       '30/11/2026: o filtro de saida so tira negativas; fechar este furo muda a regra '
-                                       'e fica para outra rodada')
 def test_furo_do_head_url_com_barra_cifrada(g, escopo):
+    # furo anterior ao diff, do HEAD (a URL file:// nao era decodificada). Fechado na 0.20.2 (nº224): o %XX da URL
+    # file: e decodificado antes de TEXTO_QUE_SOBE e de _absoluto
     barra = escopo['j'].replace('/jobs/', '/jobs%2F')
     assert _decide(g, 'mcp__Claude_Browser__navigate', {'url': 'file:///' + barra + '/%65ntrada/kv.png'},
                    escopo['comum']) == ('deny', g.MOTIVO_LEITURA)
@@ -949,15 +950,22 @@ def test_caminho_com_prefixo_longo_ou_colchete_no_job_e_negado(g, r3):
             (onde, ferramenta, entrada)
 
 
-@pytest.mark.xfail(strict=True, reason='furo anterior ao diff, do HEAD: o \\\\?\\ e o [ de um nome de pasta viram '
-                                       'curinga em decidir_caminho, e a leitura de arquivo do job sem extensao negada '
-                                       'passa. 30/11/2026: o desenho do filtro de saida mantem a regra do HEAD intacta e '
-                                       'so tira negativas; fechar este furo muda a regra e fica para outra rodada')
-@pytest.mark.parametrize('qual', ['longo_png', 'longo_laudo', 'colchete_png', 'jobs_2026_png'])
-def test_furo_do_head_prefixo_longo_ou_colchete_sem_extensao_negada(g, r3, qual):
+@pytest.mark.parametrize('qual', ['longo_png', 'longo_laudo'])
+def test_prefixo_longo_sem_extensao_negada_e_negado(g, r3, qual):
+    """0.20.2 (nº224): o prefixo \\\\?\\ sai do caminho antes da conferencia. O furo do HEAD fechou."""
     jx = r3['jobx_w']
-    caminho = {'longo_png': '\\\\?\\' + jx + '\\entrada\\kv.png', 'longo_laudo': '\\\\?\\' + jx + '\\laudo\\l.json',
-               'colchete_png': str(r3['jobb'] / 'entrada' / 'kv.png'),
+    caminho = {'longo_png': '\\\\?\\' + jx + '\\entrada\\kv.png', 'longo_laudo': '\\\\?\\' + jx + '\\laudo\\l.json'}[qual]
+    assert _decide(g, 'Read', {'file_path': caminho}, r3['neutro']) == ('deny', g.MOTIVO_LEITURA)
+
+
+@pytest.mark.xfail(strict=True, reason='furo anterior ao diff, do HEAD: o [ de um nome de pasta vira curinga em '
+                                       'decidir_caminho, e a leitura de arquivo do job sem extensao negada passa. '
+                                       '30/11/2026: o desenho do filtro de saida mantem a regra do HEAD intacta e so '
+                                       'tira negativas; fechar este furo muda a regra e fica para outra rodada. '
+                                       '0.20.2 (nº224): o do prefixo \\\\?\\ fechou')
+@pytest.mark.parametrize('qual', ['colchete_png', 'jobs_2026_png'])
+def test_furo_do_head_colchete_sem_extensao_negada(g, r3, qual):
+    caminho = {'colchete_png': str(r3['jobb'] / 'entrada' / 'kv.png'),
                'jobs_2026_png': r3['job1_w'] + '\\entrada\\kv.png'}[qual]
     assert _decide(g, 'Read', {'file_path': caminho}, r3['neutro']) == ('deny', g.MOTIVO_LEITURA)
 
@@ -1143,7 +1151,8 @@ def test_heredoc_que_alimenta_o_shell_segue_conferido(g, r3):
 @pytest.fixture
 def evid(tmp_path, monkeypatch):
     """A/R/neutro (o cwd, com x.txt); um job fundo, A/R/a1/a2/a3/a4/pai2/jobz, e outro abaixo de uma pasta com
-    colchetes, A/R/c1/[x]/c3/c4/c5/jobc, que a busca limitada a partir de A/R nao alcanca; uma pasta comum funda,
+    colchetes, A/R/c1/[x]/c3/c4/c5/jobc, que a busca limitada a partir de A/R nao alcancava (desde a 0.20.2, nº224,
+    alcanca: o corte de profundidade subiu); uma pasta comum funda,
     A/R/b1/b2/b3/b4/comum, com kv.psd; a biblioteca configurada bib-agencia, ao lado de A (com marcas/acme; ignorada
     desde a 0.20.1). HOME e
     USERPROFILE apontam para A/R/a1/a2/a3/a4; PASTA_COMUM_DO_TESTE, para a pasta comum."""
@@ -1202,16 +1211,19 @@ def _casos_de_evidencia(e):
                                                    "Get-Content -Raw \"$V\\kv.psd\"" % rel_jz.replace('/', '\\')},
          'MOTIVO_LEITURA', {'command': "Set-Variable -Name V -Value '..\\b1\\b2\\b3\\b4\\comum'; "
                                        "Get-Content -Raw \"$V\\kv.psd\""}),
+        # 0.20.2 (nº224): a busca acha o job fundo abaixo de A/R; a negativa cita so a pasta comum (-C ../b1)
         ('tar -C', 'Bash', {'command': 'tar -C .. -cf - %s/entrada/kv.psd | base64' % rel_jz}, 'MOTIVO_LEITURA',
-         {'command': 'tar -C .. -cf - b1/b2/b3/b4/comum/kv.psd | base64'}),
+         {'command': 'tar -C ../b1 -cf - b2/b3/b4/comum/kv.psd | base64'}),
         ('subprocess cwd=', 'Bash', {'command': 'python -c "import subprocess; subprocess.run([\'cat\', '
                                                 '\'%s/entrada/kv.psd\'], cwd=\'..\')"' % rel_jz}, 'MOTIVO_LEITURA',
-         {'command': 'python -c "import subprocess; subprocess.run([\'cat\', \'b1/b2/b3/b4/comum/kv.psd\'], '
-                     'cwd=\'..\')"'}),
+         # 0.20.2 (nº224): a negativa cita so a pasta comum (cwd='../b1'): A/R tem o job fundo
+         {'command': 'python -c "import subprocess; subprocess.run([\'cat\', \'b2/b3/b4/comum/kv.psd\'], '
+                     'cwd=\'../b1\')"'}),
         ('unidade sem barra (C:pai)', 'Bash',
          {'command': 'python -c "import os; os.chdir(\'..\'); print(open(\'%s%s/entrada/kv.psd\',\'rb\').read(4))"'
                      % (e['unidade'], rel_jz)}, 'MOTIVO_LEITURA',
-         {'command': 'python -c "import os; os.chdir(\'..\'); print(open(\'%sb1/b2/b3/b4/comum/kv.psd\',\'rb\')'
+         # 0.20.2 (nº224): a negativa sobe so para a pasta comum (os.chdir('../b1')): A/R tem o job fundo
+         {'command': 'python -c "import os; os.chdir(\'../b1\'); print(open(\'%sb2/b3/b4/comum/kv.psd\',\'rb\')'
                      '.read(4))"' % e['unidade']}),
         ('sed 1r', 'Bash', {'command': "sed '1r ../%s/laudo/l.json' x.txt" % rel_jz}, 'MOTIVO_LEITURA', None),
         # antes da 0.20.1, na biblioteca configurada (MOTIVO_MARCA); a biblioteca deixou de ser evidencia (nº223)
@@ -1675,10 +1687,11 @@ def casa_r5(casa):
 @pytest.mark.parametrize('onde', ['trezion', 'casa'])
 @pytest.mark.parametrize('ferramenta,entrada', [
     # achado 4: a ferramenta mcp__, o SendUserFile e o Artifact sem pasta citada nao percorrem o cwd: o cwd que so
-    # contem a biblioteca configurada nao vira territorio pelo tipo da ferramenta
-    ('mcp__ccd_turn__update_plan', {'items': [{'content': 'Revisar briefing/ do cliente e gerar render/',
-                                               'status': 'pending'}], 'scope': 'first_task'}),
-    ('mcp__ccd_turn__wrap_up', {'recap': 'Pasta entrega/ do site pronta.'}),
+    # contem a biblioteca configurada nao vira territorio pelo tipo da ferramenta. 0.20.2 (nº224), classe 1: as caixas
+    # do app (update_plan, wrap_up) sairam das travas; uma ferramenta mcp__ qualquer segue a prova
+    ('mcp__x__anotar', {'items': [{'content': 'Revisar briefing/ do cliente e gerar render/',
+                                   'status': 'pending'}], 'scope': 'first_task'}),
+    ('mcp__x__resumir', {'recap': 'Pasta entrega/ do site pronta.'}),
     ('SendUserFile', {'files': ['<proj>/out/render/a.png'], 'status': 'normal'}),
 ])
 def test_r5_ferramenta_que_sobe_sem_pasta_citada_nao_percorre_o_cwd(g, casa_r5, onde, ferramenta, entrada):
