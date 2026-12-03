@@ -43,6 +43,8 @@ ARQUIVO_PILHAS = Path('render') / 'pilhas.json'
 PASTA_ASSETS = Path('render') / 'assets'
 PASTA_TRABALHO = Path('render') / '.trabalho'
 PASTA_ENTRADA = 'entrada/'
+# 03/12: o formato de familia sem confirmacao fica sem arte (sem_familia_confirmada)
+MOTIVO_SEM_FAMILIA = 'familia_sem_confirmacao'
 CODIGOS_FILHO = {CodigoFilho.ARGUMENTOS: 'argumentos', CodigoFilho.RECUSADO: 'recusado', CodigoFilho.MEMORIA: 'memoria',
                  CodigoFilho.AUDITORIA: 'auditoria', CodigoFilho.BUG: 'bug'}
 
@@ -346,6 +348,37 @@ def motivo_da_tinta_fora(fora_da_caixa, editados):
     return 'tinta_fora_da_caixa_validada'
 
 
+_LER = object()  # sem_familia_confirmada le o arquivo do job
+
+
+def sem_familia_confirmada(pasta, formato, *, briefing=_LER, derivacao=_LER):
+    """True quando o formato derivado nao esta numa familia confirmada no briefing, ou sai de uma proposta da galeria
+    (ou da copia da familia) sem a confirmacao do DA: o render nao faz a arte dele (03/12, decisao do Duda; a mesma
+    regra da entrega, vapt.entrega.portao.familia_sem_confirmacao e proposta_sem_confirmacao, com as excecoes do
+    render: o modo de teste e o briefing sem as familias da tela). A origem nunca cai aqui. briefing e derivacao: o
+    briefing e a derivacao/<formato>.json ja lidos (None quando ilegiveis), para quem le uma vez e pergunta por muitos
+    formatos (o painel da tela, vapt.tela.estado); sem eles, a funcao le os arquivos."""
+    if formato == mod_contrato.FORMATO_ORIGEM:
+        return False
+    from vapt.briefing import modelo as mb
+    from vapt.entrega import portao
+    b = briefing
+    if b is _LER:
+        try:
+            b = mb.ler(pasta)
+        except contratos.ErroContrato:
+            b = None  # o briefing ilegivel o render ja recusa (montar_contrato)
+    # o formato fora do briefing nao tem familia: segue para montar_contrato, que tem o bloqueio proprio
+    # (formato_sem_derivacao); a derivacao velha dele, se for proposta sem confirmacao, ainda fica sem arte
+    fora_do_briefing = b is not None and formato not in {f.get('id') for f in b.get('formatos') or ()
+                                                         if isinstance(f, dict)}
+    if b is not None and not fora_do_briefing and portao.familia_sem_confirmacao(b, formato, so_do_da=False):
+        return True
+    if derivacao is _LER:
+        return portao.proposta_sem_confirmacao(pasta, formato)
+    return portao.derivacao_sem_confirmacao(derivacao)
+
+
 def montar_contrato(pasta, formato=mod_contrato.FORMATO_ORIGEM, funcoes=None):
     """(contrato, bloqueios, pede_confirmacao) do formato: o da origem (M4) ou o de um formato derivado (M5)."""
     if formato == mod_contrato.FORMATO_ORIGEM:
@@ -409,6 +442,11 @@ def _renderizar(pasta_job, *, disparo, aceites=(), plat=None, funcoes=None, guar
     except humano.ErroHumano:
         raise ErroRender('O render só parte de um ato do DA, um clique dele na tela.', 'disparo_sem_conferencia',
                          o_que_fazer=humano.O_QUE_FAZER) from None
+    # 03/12: a arte so sai da familia confirmada; quem pede o render (a tela e o comando) pula o formato antes, e esta
+    # e a ultima trava
+    if sem_familia_confirmada(pasta_job, formato):
+        raise ErroRender('O formato está numa família que o DA não confirmou.', MOTIVO_SEM_FAMILIA,
+                         o_que_fazer='Confirme a família na tela, clique em Salvar e seguir e peça o render de novo.')
 
     def etapa(nome):
         if parar is not None and parar():

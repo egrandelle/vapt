@@ -13,7 +13,8 @@ O DA marca os formatos que quer aprovar e clica em Aprovar, com uma confirmacao 
     revisao). O sentido pedido para formato que nao gira, que ja tem sentido gravado em
     dia ou que o briefing recusa (parametros.conferir) tambem para (sentido_recusado). Senao, o portao do aprovar
     roda em cada formato (vapt.entrega.nucleo_aprovar.conferir, com o arquivo final ja girado no sentido pedido);
-    formato com falha para o preparo (formato_com_falha), sem dialogo. Com todos certos, a previa vai para
+    formato com falha para o preparo (formato_com_falha), sem dialogo; o de familia sem confirmacao entre eles, com a
+    frase do painel (n 225, vapt.tela.tarefas.TEXTOS_DA_FALHA_DO_APROVAR). Com todos certos, a previa vai para
     entrega/previa/, o servidor mostra o arquivo final de cada formato na janela (/final/<formato>) e o texto da
     confirmacao diz os formatos e o lado de cada giro. O que o DA viu (nucleo_aprovar.vista) fica so no pedido
     pendente;

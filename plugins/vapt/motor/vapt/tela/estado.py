@@ -2130,6 +2130,9 @@ ROTULOS_DA_SITUACAO = {
     'renderizado': 'Renderizado',
     'aprovado': 'Aprovado',
     'aprovacao_caida': 'Aprovação caiu',
+    # decisoes-v1.md, n 225 (resposta 7 do Duda, 03/12): o formato de familia sem confirmacao tem rotulo proprio, no
+    # lugar de "Layout pronto", "Render desatualizado", "Renderizado" ou "Aprovado"
+    'familia_sem_confirmacao': 'Falta confirmar a família',
 }
 # o motivo de cada situacao numa frase simples para o DA
 MOTIVOS_DO_PAINEL = {
@@ -2140,6 +2143,9 @@ MOTIVOS_DO_PAINEL = {
     'renderizado': 'O render está em dia. Confira o arquivo final e aprove.',
     'aprovado': 'O arquivo final está aprovado.',
     'aprovacao_caida': 'A aprovação deste formato caiu.',
+    # 03/12 (n 225): o render pula o formato, e o aprovar e a entrega o recusam. A familia confirmada so chega a
+    # derivacao no "Salvar e seguir"
+    'familia_sem_confirmacao': 'Falta confirmar a família. Depois, clique em Salvar e seguir.',
 }
 # 0.9.6: o formato sem layout cuja familia o DA ja confirmou, com o motivo real
 SEM_LAYOUT_GRAVADO = ('A família deste formato está confirmada, mas o layout dele não foi gravado. Clique em Salvar e '
@@ -2176,6 +2182,9 @@ FRASES_DA_VALIDACAO = {
 }
 AVISO_TEXTO_CORTADO = 'O texto que você editou sai cortado na borda do formato.'
 PEDE_RENDER_DEPOIS_DA_QUEDA = 'Ele pede render antes de uma nova aprovação.'
+# 03/12 (decisao do Duda): o formato de familia sem confirmacao, que o render pula, nao pede render no painel nem
+# pode ser aprovado (n 225, resposta 6)
+FALTA_CONFIRMAR_A_FAMILIA = MOTIVOS_DO_PAINEL['familia_sem_confirmacao']
 APROVE_DE_NOVO = 'Confira o arquivo final e aprove de novo.'
 RENDER_PAROU_POR_PROBLEMA = 'O último render deste formato parou por um problema. Ele pede render de novo.'
 SEM_AFETADOS_REGISTRADOS = 'Esta versão não registrou os formatos afetados.'
@@ -2443,11 +2452,21 @@ def avisos_aceitos(d):
     return saida
 
 
-def _situacao_do_formato(derivado, aprov, em_dia, tem_render, parada, sem_layout=None):
+def _situacao_do_formato(derivado, aprov, em_dia, tem_render, parada, sem_layout=None, sem_familia=False):
     """(situacao, pede_render, motivo) de um formato (a ordem da decisao: sem layout, aprovacao, render). sem_layout:
-    a frase do formato sem layout (motivo_sem_layout); sem ela, a de sempre."""
+    a frase do formato sem layout (motivo_sem_layout); sem ela, a de sempre. sem_familia: o formato esta numa familia
+    sem confirmacao (vapt.render.execucao.sem_familia_confirmada); o render o pula, o aprovar e a entrega o recusam
+    (03/12), e o formato com layout fica em familia_sem_confirmacao, que nao pede render nem deixa aprovar."""
     if not derivado:
         return 'sem_derivacao', False, sem_layout or MOTIVOS_DO_PAINEL['sem_derivacao']
+    if sem_familia:
+        # n 225 (respostas 6 e 7 do Duda, 03/12): o painel segue a regra do render, antes da aprovacao e do render
+        # em dia. A aprovacao gravada fica suspensa (o registro nao sai) e so vale de novo com a familia confirmada;
+        # a que caiu diz a queda antes da frase
+        if aprov.get('situacao') == 'caiu':
+            motivos = ' '.join(aprov.get('motivos') or [MOTIVOS_DO_PAINEL['aprovacao_caida']])
+            return 'familia_sem_confirmacao', False, '%s %s' % (motivos, FALTA_CONFIRMAR_A_FAMILIA)
+        return 'familia_sem_confirmacao', False, FALTA_CONFIRMAR_A_FAMILIA
     if aprov.get('situacao') == 'aprovado':
         return 'aprovado', False, MOTIVOS_DO_PAINEL['aprovado']
     if aprov.get('situacao') == 'caiu':
@@ -2501,6 +2520,7 @@ def _painel_e_aprovacoes(pasta, lidas=None):
     from vapt.derivacao import galeria as mg
     from vapt.derivacao import nucleo as nd
     from vapt.entrega import nucleo_aprovar, portao
+    from vapt.render import execucao
     from vapt.tela import servidor
     pasta = Path(pasta).resolve()
     aceita_teste = not servidor._job_do_da(pasta)
@@ -2549,13 +2569,18 @@ def _painel_e_aprovacoes(pasta, lidas=None):
         aprov = aprovacoes.get(fid) or {}
         em_dia, tem_render, parada = _render_do_formato(pasta, fid, job_id, atual['impressao_formato'], atual)
         derivado = d is not None and d.get('situacao') == 'derivado'
+        # 03/12: a regra do render, com o briefing e a derivacao ja lidos nesta montagem (nada e lido de novo)
+        sem_familia = derivado and execucao.sem_familia_confirmada(pasta, fid, briefing=b, derivacao=d)
         situacao, pede, motivo = _situacao_do_formato(derivado, aprov, em_dia, tem_render, parada,
-                                                      sem_layout=motivo_sem_layout(d, fid in confirmados))
+                                                      sem_layout=motivo_sem_layout(d, fid in confirmados),
+                                                      sem_familia=sem_familia)
         comp = ((d or {}).get('formato') or {}).get('composicao')
         if not (isinstance(comp, list) and len(comp) == 2):  # numero-neutro: [largura, altura]
             comp = [f.get('largura'), f.get('altura')]
         mudou = mudancas.get(fid)
-        if mudou is not None and situacao == 'aprovado':
+        # a aprovacao suspensa pela familia sem confirmacao (n 225) tambem foi dada depois da mudanca
+        if mudou is not None and aprov.get('situacao') == 'aprovado' and \
+                situacao in ('aprovado', 'familia_sem_confirmacao'):
             mudou = None  # o DA aprovou o formato depois da mudanca
         elif mudou is not None and aprov.get('quando'):
             # a aprovacao que caiu por outro motivo depois da versao: a mudanca ja tinha sido vista e aprovada
@@ -2585,13 +2610,16 @@ def painel_dos_formatos(pasta):
 
     formatos: uma linha por formato do briefing confirmado, na ordem dele: id, nome (a medida), largura, altura,
     composicao (o tamanho do master, antes do giro), giro e sentido gravado, situacao (sem_derivacao, derivado,
-    pede_render, desatualizado, renderizado, aprovado ou aprovacao_caida), rotulo e motivo para o DA, pede_render,
-    pode_aprovar, render_em_dia (o master em /render/<id> e o desta versao) e mudou (a lista "o que mudou" da versao
-    mais nova do historico que mexeu no formato, com as caixas de antes e de depois; None quando o formato foi aprovado
-    depois dela). A situacao sai dos hashes de agora, sem refazer contrato nem arquivo final: o portao confere tudo de
+    pede_render, desatualizado, renderizado, aprovado, aprovacao_caida ou familia_sem_confirmacao, n 225), rotulo e
+    motivo para o DA, pede_render, pode_aprovar, render_em_dia (o master em /render/<id> e o desta versao) e mudou (a
+    lista "o que mudou" da versao mais nova do historico que mexeu no formato, com as caixas de antes e de depois; None
+    quando o formato foi aprovado depois dela). A situacao sai dos hashes de agora, sem refazer contrato nem arquivo final: o portao confere tudo de
     novo quando o DA aprova. historico: as versoes do briefing, so para leitura (Q12). afetados: os formatos que pedem
-    render (o botao "Renderizar todos", antes "Renderizar os afetados"; o render nunca parte sozinho, Q3). Sem
-    briefing confirmado, tudo vazio."""
+    render (o botao "Renderizar todos", antes "Renderizar os afetados"; o render nunca parte sozinho, Q3). O formato de
+    familia sem confirmacao (vapt.render.execucao.sem_familia_confirmada, 03/12) nao pede render nem entra nos
+    afetados: o render o pula, e o motivo manda confirmar a familia (FALTA_CONFIRMAR_A_FAMILIA). Com render em dia
+    ou ja aprovado, ele tambem nao pode ser aprovado: a situacao e familia_sem_confirmacao, com rotulo proprio, e a
+    aprovacao gravada fica suspensa ate a confirmacao (n 225, respostas 6 e 7). Sem briefing confirmado, tudo vazio."""
     return _painel_e_aprovacoes(pasta)[0]
 
 

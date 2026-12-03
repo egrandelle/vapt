@@ -99,6 +99,9 @@ TEXTOS_POR_MOTIVO = {
     # revisao 0.9.4: a familia salva antes (a derivacao gravada nao e a de agora) pede "Salvar e seguir" de novo
     'derivacao_velha': 'A família de um formato precisa ser salva de novo. Clique em Salvar e seguir e peça o render '
                        'de novo. Nada mudou no job.',
+    # 03/12: todos os formatos pedidos estao em familia sem confirmacao; o preparo para sem dialogo
+    'familia_sem_confirmacao': 'Os formatos pedidos não estão numa família confirmada. Confirme a família, clique em '
+                               'Salvar e seguir e peça o render de novo. Nada foi renderizado.',
     'texto_editado_cortado': 'O render de um formato parou porque um texto passou da borda dele. Volte à família, '
                              'ajuste o texto e peça o render de novo. Os formatos prontos ficaram renderizados.',
     'tinta_fora_da_caixa_validada': 'O render de um formato parou porque um texto saiu do lugar que a família mostra. '
@@ -124,6 +127,30 @@ TEXTOS_POR_MOTIVO_COM_FORMATO = {
         'O render dos formatos {formatos} parou porque um texto saiu do lugar que a família mostra. Volte à família, '
         'confira o texto e peça o render de novo. Os formatos prontos ficaram renderizados.'),
 }
+# 03/12 (decisao do Duda): o render pula o formato de familia sem confirmacao (vapt.render.execucao.
+# sem_familia_confirmada) e diz quais ficam sem arte e por que, na janela antes do render e no fim dele. A familia
+# confirmada so chega a derivacao no "Salvar e seguir" (o "Confirmar família" grava so o rascunho), e a frase diz isso
+SEM_ARTE = ('O formato {formatos} fica sem arte porque a família dele não está confirmada. Confirme a família, '
+            'clique em Salvar e seguir e peça o render de novo.',
+            'Os formatos {formatos} ficam sem arte porque não estão numa família confirmada. Confirme as famílias '
+            'deles, clique em Salvar e seguir e peça o render de novo.')
+NADA_RENDERIZADO = 'Nada foi renderizado.'
+# todos os formatos pedidos cairam: o preparo para sem dialogo, com os formatos na resposta
+TEXTOS_POR_MOTIVO_COM_FORMATO['familia_sem_confirmacao'] = tuple('%s %s' % (x, NADA_RENDERIZADO) for x in SEM_ARTE)
+
+
+def texto_sem_arte(nomes):
+    """A frase dos formatos que ficam sem arte por estarem em familia sem confirmacao, ou None sem formato."""
+    nomes = [str(n) for n in nomes or []]
+    if not nomes:
+        return None
+    return SEM_ARTE[0 if len(nomes) == 1 else 1].format(formatos=_lista_de_nomes(nomes))
+
+
+def _nomes_sem_arte(resposta):
+    r = resposta if isinstance(resposta, dict) else {}
+    lista = r.get('sem_familia') if isinstance(r.get('sem_familia'), list) else []
+    return [x.get('nome') or x.get('id') for x in lista if isinstance(x, dict)]
 
 
 def _lista_de_nomes(nomes):
@@ -155,7 +182,14 @@ TEXTOS_DA_FALHA_DO_APROVAR = {
         'do fundo para ele.',
         'Os formatos {formatos} têm partes transparentes, e o arquivo final não leva transparência. Falta dizer a cor '
         'do fundo para eles.'),
+    # decisoes-v1.md, n 225 (resposta 6 do Duda, 03/12): a frase do painel (vapt.tela.estado.FALTA_CONFIRMAR_A_FAMILIA),
+    # com os formatos. Ela vem antes das outras do mesmo formato (PRIMEIRA_FALHA_DO_APROVAR): o render novo nao sai
+    # antes da confirmacao
+    'familia_sem_confirmacao': (
+        'Falta confirmar a família do formato {formatos}. Depois, clique em Salvar e seguir.',
+        'Falta confirmar a família dos formatos {formatos}. Depois, clique em Salvar e seguir.'),
 }
+PRIMEIRA_FALHA_DO_APROVAR = 'familia_sem_confirmacao'
 FALHA_DO_APROVAR = (
     'O formato {formatos} ainda não pode ser aprovado. Ele precisa de um render novo ou de um ajuste antes.',
     'Os formatos {formatos} ainda não podem ser aprovados. Eles precisam de um render novo ou de um ajuste antes.')
@@ -171,6 +205,8 @@ def texto_da_falha_do_aprovar(com_falha):
         if not isinstance(x, dict):
             continue
         codigos = [c for c in x.get('codigos') or [] if c in TEXTOS_DA_FALHA_DO_APROVAR]
+        if PRIMEIRA_FALHA_DO_APROVAR in codigos:
+            codigos = [PRIMEIRA_FALHA_DO_APROVAR]  # n 225: a familia sem confirmacao vem antes do render
         chave = codigos[0] if codigos else None
         grupos.setdefault(chave, []).append(str(x.get('nome') or x.get('id')))
     if not grupos:
@@ -280,11 +316,20 @@ class Tarefa:
         with self._trava:
             decorrido = self._decorrido if self._decorrido is not None else time.monotonic() - self._inicio
             texto = texto_do_motivo(self.motivo, self.resposta) if self.situacao == 'parou' else None
+            texto = texto or textos[self.situacao]
+            # 03/12: os formatos que o render pulou por familia sem confirmacao, numa frase. Na parada, a frase vem
+            # antes, porque a pagina poe o nome dos formatos do motivo no fim do texto
+            sem_arte = texto_sem_arte(_nomes_sem_arte(self.resposta))
+            if sem_arte and self.situacao == 'feita' and not self.feitos:
+                # todos os formatos cairam no lote: o render nao fez nada e diz isso, como o pedido (03/12)
+                texto = '%s %s' % (sem_arte, NADA_RENDERIZADO)
+            elif sem_arte:
+                texto = '%s %s' % ((sem_arte, texto) if self.situacao == 'parou' else (texto, sem_arte))
             return {'id': self.id, 'nome': self.nome, 'situacao': self.situacao, 'etapa': self.etapa,
                     'etapa_texto': ETAPAS.get(self.etapa) if self.situacao == 'rodando' else None,
                     'formato': self.formato, 'formatos': list(self.formatos), 'feitos': list(self.feitos),
                     'faltam': [f for f in self.formatos if f not in self.feitos],
-                    'decorrido_s': round(decorrido, 1), 'texto': texto or textos[self.situacao],
+                    'decorrido_s': round(decorrido, 1), 'texto': texto,
                     'motivo': self.motivo, 'resposta': self.resposta if isinstance(self.resposta, dict) else None}
 
 

@@ -74,7 +74,14 @@ galeria (o KV horizontal de test_derivacao_galeria e os KVs A e B de test_galeri
     antes (a de nota melhor das duas); a versao a mais fica no respiro. Os testes da geometria da linha da base em que
     a margem de antes mudaria o caso a tiram (so_no_respiro);
   - n 218, 6 (29/11): na versao com a chamada na base, a linha da base segue o alinhamento do KV (alinhada a direita
-    quando o titulo, o destaque e a chamada terminam juntos a direita)."""
+    quando o titulo, o destaque e a chamada terminam juntos a direita);
+  - n 225 (03/12): na versao centralizada, o logo sem alinhamento com texto guarda o lado do KV:
+    na metade do comeco do conteudo, no comeco do texto vizinho; na do fim, no fim dele (no eixo, quando e mais largo
+    que o texto); a menos da tolerancia do meio, no eixo. O logo que o KV alinhava ao fim de um texto (e nao ao
+    comeco) vai ao fim desse texto, com o mesmo piso no eixo, e nao mais ao eixo (n 218, 1);
+  - n 225 (03/12): no deitado, a versao com a chamada na base tambem fica com a melhor das duas
+    margens (n 218, 5), comparada com ela mesma e nunca com a margem da regular; a n 217, 2 vale depois da escolha. Na
+    margem de antes, so com a linha da base no alinhamento do KV (n 218, 6), tambem com a estrutura forcada."""
 import math
 import re
 
@@ -499,8 +506,9 @@ def test_blocos_de_mesmo_centro_no_kv_continuam_centrados():
 
 # ------------------------------------------------------------------ 3. a versao centralizada
 def test_versao_centralizada_na_peca_em_pe():
-    """KV horizontal em 1080 x 1920: a 2a versao e a 1a com o texto e a chamada centralizados na coluna, e a marca
-    comeca no x do texto (o que vem depois dela, ou o anterior quando ela fecha a coluna). No 970 x 250 e no
+    """KV horizontal em 1080 x 1920: a 2a versao e a 1a com o texto e a chamada centralizados na coluna. A marca, no
+    canto direito do KV, guarda o lado (03/12): acaba no x do texto (o que vem depois dela, ou o anterior quando ela
+    fecha a coluna) ou, mais larga que ele, fica no eixo; nunca na metade da esquerda. No 970 x 250 e no
     1080 x 1080 nao ha versao centralizada. Este KV nao tem chamada: a frase diz so "com o texto centralizado"."""
     ctx, r, fs = _kv_horizontal([('alto', 1080, 1920), ('q', 1080, 1080), ('w', 970, 250)])
     kv = r['kv']
@@ -523,7 +531,10 @@ def test_versao_centralizada_na_peca_em_pe():
                 continue
             viz = [j for j in seq[n + 1:] if j in texto] or [j for j in seq[:n][::-1] if j in texto]
             vistos += 1
-            assert abs(_caixa_do_atomo(v, at[i])[0] - _caixa_do_atomo(v, at[viz[0]])[0]) <= TOL_PX
+            cm, ct = _caixa_do_atomo(v, at[i]), _caixa_do_atomo(v, at[viz[0]])
+            meio, eixo = (cm[0] + cm[2]) / 2.0, (ct[0] + ct[2]) / 2.0
+            assert abs(cm[2] - ct[2]) <= TOL_PX or abs(meio - eixo) <= TOL_PX, (cm, ct)
+            assert meio >= eixo - TOL_PX, (cm, ct)
     assert vistos
     for fid in ('q', 'w'):
         assert not [v for v in mg.variantes(ctx, kv, fs[fid], **KW) if v['a_mais'] == 'centralizado'], fid
@@ -2196,11 +2207,12 @@ CAMADAS_MARCAS_CENTRADAS_ENTRE_SI = [(1, 'pixel', [0, 0, 1080, 1920], None), (2,
                                      (8, 'pixel', [760, 1700, 920, 1820], None)]
 
 
-def test_versao_centralizada_leva_ao_comeco_do_texto_as_marcas_centradas_so_uma_na_outra():
+def test_versao_centralizada_leva_ao_fim_do_texto_as_marcas_centradas_so_uma_na_outra():
     """n 217, 3: so a marca que o KV centrava no texto continua centrada; o grupo de mesmo centro (n 216, 2) so conta
     quando tem um bloco que nao e marca. No KV com o logo e o selo centrados um no outro, longe do texto alinhado a
-    esquerda, as duas marcas da gemea centralizada de cada candidata em colunas vao ao comeco do texto seguinte, e nao
-    ao eixo. Sem a regra, elas ficavam no eixo, e a versao centralizada entrava em 2o lugar no 1080 x 1920."""
+    esquerda, as duas marcas da gemea centralizada de cada candidata em colunas ficam fora do eixo. Sem a regra, elas
+    ficavam no eixo, e a versao centralizada entrava em 2o lugar no 1080 x 1920. As duas estao na metade da direita do
+    conteudo do KV, entao guardam o lado (03/12): acabam com o texto vizinho; antes, iam ao comeco dele."""
     ctx, r, fs = _job(_laudo(1080, 1920, CAMADAS_MARCAS_CENTRADAS_ENTRE_SI), FUNCOES_SELO_PELO_LOGO,
                       [('v1080x1920', 1080, 1920), ('v300x600', 300, 600), ('v1080x1350', 1080, 1350)],
                       regras=dict(REGRAS, selo='altura'), ancoras=dict(ANCORAS, selo=('centro', 'base')))
@@ -2211,8 +2223,8 @@ def test_versao_centralizada_leva_ao_comeco_do_texto_as_marcas_centradas_so_uma_
         for p in mg._parametros(cf):
             for marca, texto, eixo in _marcas_da_centralizada(cf, p) or []:
                 vistos += 1
-                assert abs(marca[0] - texto[0]) <= TOL_PX, (fid, mg._id(p), marca, texto)
-                assert abs((marca[0] + marca[2]) / 2.0 - eixo) > TOL_PX, (fid, mg._id(p), marca, eixo)
+                assert abs(marca[2] - texto[2]) <= TOL_PX, (fid, mg._id(p), marca, texto)
+                assert (marca[0] + marca[2]) / 2.0 - eixo > TOL_PX, (fid, mg._id(p), marca, eixo)
     assert vistos
 
 
@@ -2297,35 +2309,92 @@ def test_versao_com_a_chamada_na_base_na_familia_de_dois_membros_e_a_da_galeria_
 
 
 # ------------------------------------------------------------------ n 218, 1
-def test_versao_centralizada_leva_ao_eixo_a_marca_que_o_kv_alinhava_ao_fim_do_texto():
-    """n 218, 1: na versao centralizada da peca em pe, o logo que o KV alinhava ao fim do texto (o logo, o titulo, o
-    apoio e a chamada acabando no mesmo x) vai ao eixo central com as outras caixas, e nao troca de lado. Na gemea
-    centralizada de cada candidata em colunas, a marca fica no eixo do texto; a versao centralizada entra em 2o lugar
-    com o logo no eixo do titulo, e a 1a guarda o logo no fim do texto. Antes, o logo ia para o comeco do titulo, no
-    lado oposto ao do KV."""
+def test_versao_centralizada_leva_ao_fim_do_texto_a_marca_que_o_kv_alinhava_ao_fim_do_texto():
+    """n 218, 1 e n 225: na versao centralizada da peca em pe, o logo que o KV alinhava ao fim do texto (o logo, o
+    titulo, o apoio e a chamada acabando no mesmo x) vai ao fim do texto a que ele se alinhava (o titulo, o seguinte
+    na coluna), como o logo solto da metade do fim, e nao troca de lado. Mais largo que o texto, ele fica no eixo, e
+    nunca na metade do comeco. Na gemea centralizada de cada candidata em colunas, a marca acaba com o texto; a versao
+    centralizada da galeria tambem, e a 1a guarda o logo no fim do texto. Antes da n 225, o logo ia ao eixo central (n
+    218, 1); antes da n 218, 1, ao comeco do titulo, no lado oposto ao do KV."""
     ctx, r, fs = _job(_laudo(1080, 1920, CAMADAS_FIM), FUNCOES_CENTRO,
                       [('v1080x1920', 1080, 1920), ('v300x600', 300, 600), ('v300x1050', 300, 1050),
                        ('s160x600', 160, 600)])
     kv = r['kv']
     logo, titulo = _do_elemento(kv, 2), _do_elemento(kv, 3)
-    vistos = 0
+    no_fim = 0
     for fid, f in fs.items():
         cf = mg._contexto_da_galeria(ctx, kv, f, **KW)
         for p in mg._parametros(cf):
-            for marca, _texto, eixo in _marcas_da_centralizada(cf, p) or []:
-                vistos += 1
-                assert abs((marca[0] + marca[2]) / 2.0 - eixo) <= TOL_PX, (fid, mg._id(p), marca, eixo)
+            for marca, texto, eixo in _marcas_da_centralizada(cf, p) or []:
+                meio = (marca[0] + marca[2]) / 2.0
+                assert meio >= eixo - TOL_PX, (fid, mg._id(p), marca, eixo)  # nunca na metade do comeco
+                if marca[2] - marca[0] < texto[2] - texto[0] - TOL_PX:
+                    no_fim += 1
+                    assert abs(marca[2] - texto[2]) <= TOL_PX, (fid, mg._id(p), marca, texto)
+                    assert meio - eixo > TOL_PX, (fid, mg._id(p), marca, eixo)  # o caso: o fim fica longe do eixo
+                else:
+                    assert abs(meio - eixo) <= TOL_PX, (fid, mg._id(p), marca, eixo)
         vs = mg.variantes(ctx, kv, f, **KW)
-        extra = _a_mais(vs)
-        assert [(v['id'], v['ordem'], v['a_mais']) for v in extra] == \
-            [(vs[0]['id'] + '__centralizado', 2, 'centralizado')], (fid, [v['id'] for v in vs])
-        cx = {e['id']: e['caixa'] for e in extra[0]['elementos']}
-        eixo = (cx[titulo][0] + cx[titulo][2]) / 2.0
-        assert abs((cx[logo][0] + cx[logo][2]) / 2.0 - eixo) <= TOL_PX, (fid, cx[logo], cx[titulo])
         c1 = {e['id']: e['caixa'] for e in vs[0]['elementos']}
         # o caso: na 1a, o logo acaba com o titulo, longe do comeco dele
         assert abs(c1[logo][2] - c1[titulo][2]) <= TOL_PX < abs(c1[logo][0] - c1[titulo][0]), (fid, c1[logo],
                                                                                                 c1[titulo])
+        extra = _a_mais(vs)
+        assert [(v['id'], v['ordem'], v['a_mais']) for v in extra] == \
+            [(vs[0]['id'] + '__centralizado', 2, 'centralizado')], (fid, [v['id'] for v in vs])
+        cx = {e['id']: e['caixa'] for e in extra[0]['elementos']}
+        assert abs(cx[logo][2] - cx[titulo][2]) <= TOL_PX, (fid, cx[logo], cx[titulo])
+    assert no_fim
+
+
+# n 225: os KVs em pe com o logo acabando so com a chamada (980), e nao com o titulo nem com o apoio, que vem antes
+# dela na coluna; o logo comeca e centra longe de todo texto. No primeiro, o logo e mais estreito que a chamada; no
+# segundo, mais largo
+CAMADAS_LOGO_NO_FIM_DA_CHAMADA = [(1, 'pixel', [0, 0, 1080, 1920], None), (2, 'pixel', [700, 100, 980, 200], None),
+                                  (3, 'texto', [100, 300, 800, 700], 150), (4, 'texto', [100, 760, 600, 880], 44),
+                                  (5, 'texto', [600, 1620, 980, 1720], 50)]
+CAMADAS_LOGO_LARGO_NO_FIM_DA_CHAMADA = [(1, 'pixel', [0, 0, 1080, 1920], None),
+                                        (2, 'pixel', [500, 100, 980, 200], None),
+                                        (3, 'texto', [100, 300, 800, 700], 150), (4, 'texto', [100, 760, 600, 880], 44),
+                                        (5, 'texto', [600, 1620, 980, 1720], 50)]
+
+
+@pytest.mark.parametrize('camadas, mais_largo', [(CAMADAS_LOGO_NO_FIM_DA_CHAMADA, False),
+                                                 (CAMADAS_LOGO_LARGO_NO_FIM_DA_CHAMADA, True)],
+                         ids=['estreito', 'largo'])
+def test_versao_centralizada_leva_a_marca_ao_fim_do_texto_a_que_o_kv_a_alinhava(camadas, mais_largo):
+    """n 225: a marca que o KV alinhava ao fim de um texto vai ao fim desse texto (a chamada), e nao ao do texto
+    seguinte na coluna (o titulo), quando os dois estao na coluna dela. Mais larga que ele, fica no eixo (o piso), e
+    nunca na metade do comeco. Antes, a marca ia ao eixo central nos dois KVs (n 218, 1)."""
+    ctx, r, fs = _job(_laudo(1080, 1920, camadas), FUNCOES_CENTRO, FORMATOS_EM_PE)
+    kv = r['kv']
+    k = {e['id']: e['caixa'] for e in kv['elementos']}
+    logo, cta = _do_elemento(kv, 2), _do_elemento(kv, 5)
+    tol = limites.valor('derivacao.alinhamento_intencao_tolerancia') * 1920
+    # o caso: o logo acaba so com a chamada, e nao comeca nem centra com texto nenhum
+    for n in (3, 4, 5):
+        t = k[_do_elemento(kv, n)]
+        assert (abs(k[logo][2] - t[2]) <= tol) == (n == 5), (n, k[logo], t)
+        assert abs(k[logo][0] - t[0]) > tol and abs(k[logo][0] + k[logo][2] - t[0] - t[2]) / 2.0 > tol, (n, k[logo])
+    vistos = 0
+    for fid, f in fs.items():
+        cf = mg._contexto_da_galeria(ctx, kv, f, **KW)
+        for p in mg._parametros(cf):
+            v = mg.gerar(cf, dict(p, centro=True))
+            if v is None or v['tipo'] != 'colunas':
+                continue
+            at = v['an2']['atomos']
+            for seq in v['part']:
+                ids = {el['id'] for i in seq for el in at[i]['els']}
+                if not {logo, cta} <= ids:
+                    continue
+                vistos += 1
+                m, c = v['caixas'][logo], v['caixas'][cta]
+                eixo = (c[0] + c[2]) / 2.0
+                if mais_largo:
+                    assert abs((m[0] + m[2]) / 2.0 - eixo) <= TOL_PX, (fid, mg._id(p), m, c)
+                else:
+                    assert abs(m[2] - c[2]) <= TOL_PX, (fid, mg._id(p), m, c)
     assert vistos
 
 
@@ -2353,6 +2422,385 @@ def test_versao_centralizada_guarda_no_comeco_do_texto_a_marca_que_o_kv_tambem_a
                 assert abs(marca[0] - texto[0]) <= TOL_PX, (fid, mg._id(p), marca, texto)
                 # o caso: o comeco do texto fica longe do eixo
                 assert abs((marca[0] + marca[2]) / 2.0 - eixo) > TOL_PX, (fid, mg._id(p), marca, eixo)
+    assert vistos
+
+
+# ------------------------------------------------------------------ 03/12: o logo de canto guarda o lado do KV
+# os KVs em pe com o texto alinhado a esquerda (comecos em 100, fins diferentes) e o logo sem alinhamento com texto
+# nenhum (nem comeco, nem fim, nem centro, a mais da tolerancia da n 168, 19,2 px): no canto direito (o centro dele a
+# direita do meio da caixa do conteudo, 540), no esquerdo, e no meio da caixa do conteudo sem estar no centro de texto
+# nenhum (a chamada a direita leva o fim da caixa a 980)
+CAMADAS_LOGO_NO_CANTO_DIREITO = [(1, 'pixel', [0, 0, 1080, 1920], None), (2, 'pixel', [780, 100, 980, 200], None),
+                                 (3, 'texto', [100, 300, 800, 700], 150), (4, 'texto', [100, 760, 600, 880], 44),
+                                 (5, 'texto', [100, 1620, 500, 1720], 50)]
+CAMADAS_LOGO_NO_CANTO_ESQUERDO = [(1, 'pixel', [0, 0, 1080, 1920], None), (2, 'pixel', [150, 100, 350, 200], None),
+                                  (3, 'texto', [100, 300, 980, 700], 150), (4, 'texto', [100, 760, 800, 880], 44),
+                                  (5, 'texto', [100, 1620, 600, 1720], 50)]
+CAMADAS_LOGO_NO_MEIO_DO_CONTEUDO = [(1, 'pixel', [0, 0, 1080, 1920], None), (2, 'pixel', [440, 100, 640, 200], None),
+                                    (3, 'texto', [100, 300, 700, 700], 150), (4, 'texto', [100, 760, 500, 880], 44),
+                                    (5, 'texto', [600, 1620, 980, 1720], 50)]
+FORMATOS_EM_PE = [('v1080x1920', 1080, 1920), ('v1080x1350', 1080, 1350), ('v300x600', 300, 600)]
+
+
+def _marcas_soltas(camadas):
+    """[(fid, id da candidata, caixa da marca, caixa do texto vizinho, eixo)] das gemeas centralizadas das candidatas
+    em colunas dos FORMATOS_EM_PE, no KV em pe das camadas, e o caso: o logo sem alinhamento com texto nenhum no KV."""
+    ctx, r, fs = _job(_laudo(1080, 1920, camadas), FUNCOES_CENTRO, FORMATOS_EM_PE)
+    kv = r['kv']
+    k = {e['id']: e['caixa'] for e in kv['elementos']}
+    logo, textos = _do_elemento(kv, 2), [_do_elemento(kv, n) for n in (3, 4, 5)]
+    tol = limites.valor('derivacao.alinhamento_intencao_tolerancia') * 1920
+    for t in textos:
+        for ponto in (lambda c: c[0], lambda c: c[2], lambda c: (c[0] + c[2]) / 2.0):
+            assert abs(ponto(k[logo]) - ponto(k[t])) > tol, (k[logo], k[t])
+    saida = []
+    for fid, f in fs.items():
+        cf = mg._contexto_da_galeria(ctx, kv, f, **KW)
+        for p in mg._parametros(cf):
+            saida += [(fid, mg._id(p), m, t, e) for m, t, e in _marcas_da_centralizada(cf, p) or []]
+    assert saida
+    return saida
+
+
+def test_versao_centralizada_leva_ao_fim_do_texto_o_logo_do_canto_direito():
+    """n 225: na versao centralizada da peca em pe, o logo que o KV nao alinhava com texto
+    nenhum e que ficava na metade da direita do conteudo vai ao fim do texto vizinho, e nao troca de lado. Mais largo
+    que o texto, ele fica no eixo, e nunca na metade da esquerda. Antes, ele ia ao comeco do texto, a esquerda."""
+    no_fim = 0
+    for fid, pid, marca, texto, eixo in _marcas_soltas(CAMADAS_LOGO_NO_CANTO_DIREITO):
+        meio = (marca[0] + marca[2]) / 2.0
+        if marca[2] - marca[0] < texto[2] - texto[0] - TOL_PX:
+            no_fim += 1
+            assert abs(marca[2] - texto[2]) <= TOL_PX, (fid, pid, marca, texto)
+            assert meio - eixo > TOL_PX, (fid, pid, marca, eixo)  # o caso: o fim do texto fica longe do eixo
+        else:
+            assert abs(meio - eixo) <= TOL_PX, (fid, pid, marca, eixo)
+    assert no_fim
+
+
+def test_versao_centralizada_guarda_no_comeco_do_texto_o_logo_do_canto_esquerdo():
+    """03/12, o outro lado: o logo que o KV nao alinhava com texto nenhum e que ficava na metade da esquerda do conteudo
+    continua no comeco do texto vizinho, como antes."""
+    for fid, pid, marca, texto, eixo in _marcas_soltas(CAMADAS_LOGO_NO_CANTO_ESQUERDO):
+        assert abs(marca[0] - texto[0]) <= TOL_PX, (fid, pid, marca, texto)
+        assert eixo - (marca[0] + marca[2]) / 2.0 > TOL_PX, (fid, pid, marca, eixo)  # o caso: longe do eixo
+
+
+def test_versao_centralizada_leva_ao_eixo_o_logo_do_meio_do_conteudo():
+    """03/12, o meio: o logo que o KV nao alinhava com texto nenhum, mas com o centro a menos da tolerancia da n 168 do
+    meio da caixa do conteudo, fica no eixo central. Antes, ele ia ao comeco do texto, fora do eixo."""
+    for fid, pid, marca, texto, eixo in _marcas_soltas(CAMADAS_LOGO_NO_MEIO_DO_CONTEUDO):
+        assert abs((marca[0] + marca[2]) / 2.0 - eixo) <= TOL_PX, (fid, pid, marca, eixo)
+        assert abs(marca[0] - texto[0]) > TOL_PX, (fid, pid, marca, texto)  # o caso: o comeco do texto, fora do eixo
+
+
+# o KV em pe com o logo comecando junto com o apoio (600), na metade da direita da caixa do conteudo (100 a 980)
+CAMADAS_LOGO_NO_COMECO_DO_APOIO = [(1, 'pixel', [0, 0, 1080, 1920], None), (2, 'pixel', [600, 100, 800, 200], None),
+                                   (3, 'texto', [100, 300, 980, 700], 150), (4, 'texto', [600, 760, 980, 880], 44),
+                                   (5, 'texto', [100, 1620, 500, 1720], 50)]
+
+
+@pytest.mark.parametrize('camadas', [CAMADAS_LOGO_NO_COMECO_DO_APOIO, CAMADAS_LOGO_LARGO])
+def test_versao_centralizada_guarda_no_comeco_do_texto_a_marca_alinhada_ao_comeco_fora_da_metade_do_comeco(
+        monkeypatch, camadas):
+    """03/12, o limite da regra: o lado do KV so vale para o logo sem alinhamento com texto nenhum. A marca que o KV
+    alinhava ao comeco de um texto continua no comeco, mesmo com o centro dela na metade do fim da caixa do conteudo (o
+    logo no comeco do apoio) ou no meio dela (o logo largo, que comeca com o texto). n 225 (2a leva de 03/12): no
+    comeco do texto com que ela comecava no KV (o apoio), e nao no do texto seguinte da coluna (o titulo); mais larga
+    que esse texto, no eixo, sem passar para a metade do fim. Antes, ela ia ao comeco do titulo, e o logo largo
+    passava do eixo para a metade do fim."""
+    ctx, r, fs = _job(_laudo(1080, 1920, camadas), FUNCOES_CENTRO, FORMATOS_EM_PE + [('v720x1280', 720, 1280)])
+    kv = r['kv']
+    k = {e['id']: e['caixa'] for e in kv['elementos']}
+    logo, textos = _do_elemento(kv, 2), [_do_elemento(kv, n) for n in (3, 4, 5)]
+    tol = limites.valor('derivacao.alinhamento_intencao_tolerancia') * 1920
+    # o caso: o logo comeca junto com um texto, nao acaba nem centra com texto nenhum, e nao fica na metade do comeco
+    # da caixa do conteudo
+    assert any(abs(k[logo][0] - k[t][0]) <= tol for t in textos), k[logo]
+    assert all(abs(k[logo][2] - k[t][2]) > tol and abs(k[logo][0] + k[logo][2] - k[t][0] - k[t][2]) / 2.0 > tol
+               for t in textos), k[logo]
+    caixa = [min(k[e][0] for e in [logo] + textos), max(k[e][2] for e in [logo] + textos)]
+    assert (k[logo][0] + k[logo][2]) / 2.0 >= (caixa[0] + caixa[1]) / 2.0 - tol, (k[logo], caixa)
+    vistos, original = [], mg._atraves
+
+    def _espia(at, seq, grupo, dims, s, kc, trilha, bb, tol_, centro, folga=0.0):
+        out = original(at, seq, grupo, dims, s, kc, trilha, bb, tol_, centro, folga)
+        if centro:
+            marca = {i for i in seq if all(el['classe'] == 'marca' for el in at[i]['els'])}
+            for n, i in enumerate(seq):
+                comeca = [j for j in seq if j not in marca and
+                          abs(at[j]['caixa_kv'][kc] - at[i]['caixa_kv'][kc]) <= tol_]
+                if i in marca and comeca:
+                    t = next(j for j in seq[n + 1:] + seq[:n][::-1] if j in comeca)
+                    viz = next(j for j in seq[n + 1:] + seq[:n][::-1] if j not in marca)
+                    vistos.append((out[i], dims[i][kc] * s, out[t], dims[t][kc] * s, t != viz, out[viz], trilha))
+        return out
+    monkeypatch.setattr(mg, '_atraves', _espia)
+    conferidas, outro_texto, mais_larga = 0, 0, 0
+    for fid, f in fs.items():
+        cf = mg._contexto_da_galeria(ctx, kv, f, **KW)
+        for p in mg._parametros(cf):
+            del vistos[:]
+            mg.gerar(cf, dict(p, centro=True))
+            for x, a, xt, at_, outro, xv, trilha in vistos:
+                conferidas += 1
+                caso = (fid, mg._id(p), x, a, xt, at_, trilha)
+                if a <= at_ + TOL_PX:
+                    assert abs(x - xt) <= TOL_PX, caso  # no comeco do texto com que comecava no KV
+                    if outro and abs(xv - xt) > TOL_PX:
+                        outro_texto += 1  # o caso: o comeco do texto seguinte da coluna fica em outro lugar
+                else:
+                    mais_larga += 1
+                    assert abs(x + a / 2.0 - trilha / 2.0) <= TOL_PX, caso  # no eixo, nunca na metade do fim
+    assert conferidas
+    if camadas is CAMADAS_LOGO_NO_COMECO_DO_APOIO:
+        assert outro_texto, conferidas
+    else:
+        assert mais_larga, conferidas
+
+
+# ------------------------------------------------------------------ n 225, 2a leva de 03/12
+# os KVs em pe com o texto a esquerda e o logo largo na metade do comeco, depois da chamada estreita: solto (sem
+# alinhamento com texto nenhum) e comecando junto com a chamada; e o logo da metade do fim que acaba com o titulo e
+# comeca com o apoio, mais estreito que ele (os casos E e B da revisao de 03/12)
+CAMADAS_LOGO_LARGO_SOLTO_NO_COMECO = [(1, 'pixel', [0, 0, 1080, 1920], None), (3, 'texto', [100, 100, 980, 500], 150),
+                                      (4, 'texto', [100, 560, 900, 680], 44), (5, 'texto', [160, 1500, 420, 1600], 50),
+                                      (2, 'pixel', [130, 1700, 530, 1800], None)]
+CAMADAS_LOGO_LARGO_NO_COMECO_DA_CHAMADA = [(1, 'pixel', [0, 0, 1080, 1920], None),
+                                           (3, 'texto', [100, 100, 980, 500], 150),
+                                           (4, 'texto', [100, 560, 900, 680], 44),
+                                           (5, 'texto', [160, 1500, 420, 1600], 50),
+                                           (2, 'pixel', [160, 1700, 560, 1800], None)]
+CAMADAS_LOGO_NO_FIM_DO_TITULO_E_COMECO_DO_APOIO = [(1, 'pixel', [0, 0, 1080, 1920], None),
+                                                   (2, 'pixel', [600, 100, 800, 200], None),
+                                                   (3, 'texto', [100, 300, 800, 700], 150),
+                                                   (4, 'texto', [600, 760, 980, 880], 44),
+                                                   (5, 'texto', [100, 1620, 500, 1720], 50)]
+
+
+@pytest.mark.parametrize('camadas', [CAMADAS_LOGO_LARGO_SOLTO_NO_COMECO, CAMADAS_LOGO_LARGO_NO_COMECO_DA_CHAMADA],
+                         ids=['solto', 'no_comeco_da_chamada'])
+def test_versao_centralizada_guarda_no_eixo_o_logo_da_metade_do_comeco_mais_largo_que_o_texto(camadas):
+    """n 225, 2a leva de 03/12: o logo da metade do comeco mais largo que o texto vizinho ganha o mesmo piso do lado do
+    fim: fica no eixo e nunca passa para a metade do fim. Vale para o logo solto e para o que o KV alinhava ao comeco
+    do texto. Antes, ele ia ao comeco da chamada estreita, e o centro dele passava ate 68 px do eixo para a metade do
+    fim."""
+    ctx, r, fs = _job(_laudo(1080, 1920, camadas), FUNCOES_CENTRO, FORMATOS_EM_PE)
+    kv = r['kv']
+    logo, cta = _do_elemento(kv, 2), _do_elemento(kv, 5)
+    mais_largo = 0
+    for fid, f in fs.items():
+        cf = mg._contexto_da_galeria(ctx, kv, f, **KW)
+        for p in mg._parametros(cf):
+            for marca, texto, eixo in _marcas_da_centralizada(cf, p) or []:
+                meio = (marca[0] + marca[2]) / 2.0
+                assert meio <= eixo + TOL_PX, (fid, mg._id(p), marca, eixo)  # nunca na metade do fim
+                if marca[2] - marca[0] > texto[2] - texto[0] + TOL_PX:
+                    mais_largo += 1
+                    assert abs(meio - eixo) <= TOL_PX, (fid, mg._id(p), marca, texto, eixo)
+                else:
+                    assert abs(marca[0] - texto[0]) <= TOL_PX, (fid, mg._id(p), marca, texto)
+        vs = mg.variantes(ctx, kv, f, **KW)
+        for v in _a_mais(vs):
+            if v['a_mais'] == 'centralizado':
+                cx = {e['id']: e['caixa'] for e in v['elementos']}
+                assert (cx[logo][0] + cx[logo][2]) / 2.0 <= (cx[cta][0] + cx[cta][2]) / 2.0 + TOL_PX, (fid, v['id'])
+    assert mais_largo  # o caso: o logo mais largo que o texto vizinho
+
+
+def test_versao_centralizada_leva_ao_comeco_do_texto_com_que_comecava_o_logo_que_acaba_com_outro():
+    """n 225, 2a leva de 03/12: o logo da metade do fim que no KV acaba com o titulo (o texto seguinte da coluna) e
+    comeca com o apoio vai ao comeco do apoio, o texto com que ele comecava, e nao ao comeco do titulo. A ressalva da
+    n 218, 1 (o logo alinhado ao comeco e ao fim fica no comeco) segue valendo, do texto com que ele comecava. Antes,
+    ele ia ao comeco do titulo, centenas de px a esquerda do eixo."""
+    ctx, r, fs = _job(_laudo(1080, 1920, CAMADAS_LOGO_NO_FIM_DO_TITULO_E_COMECO_DO_APOIO), FUNCOES_CENTRO,
+                      FORMATOS_EM_PE)
+    kv = r['kv']
+    logo, titulo, apoio = (_do_elemento(kv, n) for n in (2, 3, 4))
+    vistos = 0
+    for fid, f in fs.items():
+        cf = mg._contexto_da_galeria(ctx, kv, f, **KW)
+        for p in mg._parametros(cf):
+            v = mg.gerar(cf, dict(p, centro=True))
+            if v is None or v['tipo'] != 'colunas':
+                continue
+            at = v['an2']['atomos']
+            for seq in v['part']:
+                ids = {el['id'] for i in seq for el in at[i]['els']}
+                if not {logo, titulo, apoio} <= ids:
+                    continue
+                vistos += 1
+                m, t, ap = v['caixas'][logo], v['caixas'][titulo], v['caixas'][apoio]
+                assert abs(m[0] - ap[0]) <= TOL_PX, (fid, mg._id(p), m, ap)
+                assert abs(m[0] - t[0]) > TOL_PX, (fid, mg._id(p), m, t)  # o caso: o comeco do titulo e outro
+    assert vistos
+
+
+# os KVs em pe com o texto a esquerda e a fileira de tres logos de parceiro lado a lado embaixo (_lado_a_lado os
+# junta), sem alinhamento com texto nenhum: a uniao no meio da caixa do conteudo (a revisao de 03/12), na metade do
+# fim e na metade do comeco. Nas duas ultimas, o primeiro e o ultimo logo ficam em metades diferentes
+FUNCOES_FILEIRA = {1: 'fundo', 3: 'titulo', 4: 'texto_de_apoio', 5: 'cta', 21: 'logo_de_parceiro',
+                   22: 'logo_de_parceiro', 23: 'logo_de_parceiro'}
+TEXTO_DA_FILEIRA = [(1, 'pixel', [0, 0, 1080, 1920], None), (3, 'texto', [100, 200, 900, 600], 150),
+                    (4, 'texto', [100, 660, 800, 780], 44), (5, 'texto', [100, 1400, 600, 1500], 50)]
+FILEIRAS = {'eixo': [(21, 'pixel', [130, 1700, 250, 1800], None), (22, 'pixel', [560, 1700, 700, 1800], None),
+                     (23, 'pixel', [820, 1700, 960, 1800], None)],
+            'fim': [(21, 'pixel', [260, 1700, 380, 1800], None), (22, 'pixel', [560, 1700, 700, 1800], None),
+                    (23, 'pixel', [820, 1700, 960, 1800], None)],
+            'inicio': [(21, 'pixel', [130, 1700, 250, 1800], None), (22, 'pixel', [500, 1700, 560, 1800], None),
+                       (23, 'pixel', [620, 1700, 680, 1800], None)]}
+
+
+@pytest.mark.parametrize('lado', ['eixo', 'fim', 'inicio'])
+def test_versao_centralizada_leva_a_fileira_de_logos_junta(lado):
+    """n 225, 2a leva de 03/12: na versao centralizada, a fileira de logos de parceiro que _lado_a_lado junta decide o
+    lado uma vez, pela caixa da uniao dela no KV, e todos os logos vao juntos a mesma referencia: no eixo, centrados;
+    no fim, acabando juntos; no comeco, comecando juntos. Antes da 0.20.3, a fileira toda ia ao comeco do texto; na
+    0.20.3, cada logo ia pelo proprio centro, e a fileira virava escada."""
+    ctx, r, fs = _job(_laudo(1080, 1920, TEXTO_DA_FILEIRA + FILEIRAS[lado]), FUNCOES_FILEIRA, FORMATOS_EM_PE,
+                      regras=dict(REGRAS, logo_de_parceiro='altura'),
+                      ancoras=dict(ANCORAS, logo_de_parceiro=('centro', 'base')))
+    kv = r['kv']
+    k = {e['id']: e['caixa'] for e in kv['elementos']}
+    parceiros = {_do_elemento(kv, n) for n in (21, 22, 23)}
+    textos = [_do_elemento(kv, n) for n in (3, 4, 5)]
+    tol = limites.valor('derivacao.alinhamento_intencao_tolerancia') * 1920
+    uniao = mg._uniao([k[e] for e in parceiros])
+    for t in textos:  # o caso: nem a fileira nem um logo dela alinhados com texto nenhum
+        for c in [uniao] + [k[e] for e in parceiros]:
+            for ponto in (lambda x: x[0], lambda x: x[2], lambda x: (x[0] + x[2]) / 2.0):
+                assert abs(ponto(c) - ponto(k[t])) > tol, (c, k[t])
+    vistos = 0
+    for fid, f in fs.items():
+        cf = mg._contexto_da_galeria(ctx, kv, f, **KW)
+        for p in mg._parametros(cf):
+            v = mg.gerar(cf, dict(p, centro=True))
+            if v is None or v['tipo'] != 'colunas':
+                continue
+            at = v['an2']['atomos']
+            for seq in v['part']:
+                grupo = mg._lado_a_lado(at, seq, 1)
+                fileira = [i for i in seq if grupo[i] is not None and {el['id'] for el in at[i]['els']} <= parceiros]
+                texto = [_caixa_do_atomo(v, at[i]) for i in seq if i not in fileira]
+                if len(fileira) < 2 or not texto:  # sem texto na coluna, a fileira comeca junta, como antes
+                    continue
+                vistos += 1
+                cx = [_caixa_do_atomo(v, at[i]) for i in fileira]
+                eixo = (texto[0][0] + texto[0][2]) / 2.0
+                caso = (fid, mg._id(p), cx, eixo)
+                if lado == 'eixo':
+                    assert all(abs((c[0] + c[2]) / 2.0 - eixo) <= TOL_PX for c in cx), caso
+                elif lado == 'fim':
+                    assert max(c[2] for c in cx) - min(c[2] for c in cx) <= TOL_PX, caso
+                    assert min((c[0] + c[2]) / 2.0 for c in cx) >= eixo - TOL_PX, caso
+                else:
+                    assert max(c[0] for c in cx) - min(c[0] for c in cx) <= TOL_PX, caso
+                    assert max((c[0] + c[2]) / 2.0 for c in cx) <= eixo + TOL_PX, caso
+    assert vistos
+
+
+# os KVs em pe com dois logos de parceiro lado a lado (_lado_a_lado os junta) em que um logo segue uma borda do texto
+# diferente da que a fileira segue: 'centro', o grande centrado no titulo e o pequeno acabando com ele (a uniao acaba
+# com o titulo); 'fim', o pequeno comecando com o titulo e a chamada e o grande acabando com o apoio (a uniao comeca
+# com o titulo e a chamada)
+TEXTO_DA_FILEIRA_MISTA = [(1, 'pixel', [0, 0, 1080, 1920], None), (3, 'texto', [100, 200, 980, 600], 150),
+                          (4, 'texto', [300, 660, 800, 780], 44), (5, 'texto', [100, 1400, 600, 1500], 50)]
+FILEIRAS_MISTAS = {'centro': [(21, 'pixel', [390, 1700, 690, 1800], None), (22, 'pixel', [900, 1700, 980, 1780], None)],
+                   'fim': [(22, 'pixel', [100, 1700, 180, 1780], None), (21, 'pixel', [540, 1700, 800, 1800], None)]}
+
+
+@pytest.mark.parametrize('borda', ['centro', 'fim'])
+def test_versao_centralizada_tira_da_fileira_o_logo_de_outra_borda_do_texto(borda):
+    """n 225, 3a leva de 03/12: na versao centralizada, o logo da fileira que o KV centrava no texto (n 217, 3), ou
+    alinhava a uma borda do texto diferente da que a fileira segue, sai do bloco e segue a regra dele; o outro segue a
+    fileira. 'centro': o grande fica no eixo e o pequeno acaba com o titulo. Com a fileira mandando sempre (2a leva), o
+    grande ia junto ao fim do titulo, 284,1 px do eixo no 1080x1920 e 80,6 px no 300x600. 'fim': o grande acaba com o
+    apoio e o pequeno comeca com a chamada (o texto mais perto dele com que a fileira comecava); antes, o grande ia
+    ao comeco da chamada com a fileira."""
+    ctx, r, fs = _job(_laudo(1080, 1920, TEXTO_DA_FILEIRA_MISTA + FILEIRAS_MISTAS[borda]), FUNCOES_FILEIRA,
+                      FORMATOS_EM_PE, regras=dict(REGRAS, logo_de_parceiro='altura'),
+                      ancoras=dict(ANCORAS, logo_de_parceiro=('centro', 'base')))
+    kv = r['kv']
+    titulo, apoio, cta, grande, pequeno = (_do_elemento(kv, n) for n in (3, 4, 5, 21, 22))
+    vistos = 0
+    for fid, f in fs.items():
+        cf = mg._contexto_da_galeria(ctx, kv, f, **KW)
+        for p in mg._parametros(cf):
+            v = mg.gerar(cf, dict(p, centro=True))
+            if v is None or v['tipo'] != 'colunas':
+                continue
+            at = v['an2']['atomos']
+            for seq in v['part']:
+                ids = {el['id']: i for i in seq for el in at[i]['els']}
+                if not {titulo, apoio, cta, grande, pequeno} <= set(ids):
+                    continue
+                assert mg._lado_a_lado(at, seq, 1)[ids[grande]] is not None  # o caso: os dois logos sao uma fileira
+                vistos += 1
+                c = v['caixas']
+                g, pq, t, ap, ch = c[grande], c[pequeno], c[titulo], c[apoio], c[cta]
+                caso = (fid, mg._id(p), g, pq, t, ap, ch)
+                if borda == 'centro':
+                    assert abs((g[0] + g[2]) / 2.0 - (t[0] + t[2]) / 2.0) <= TOL_PX, caso
+                    assert abs(pq[2] - t[2]) <= TOL_PX, caso
+                else:
+                    assert abs(g[2] - ap[2]) <= TOL_PX, caso
+                    assert abs(pq[0] - ch[0]) <= TOL_PX, caso
+    assert vistos
+
+
+# os KVs em pe com a chamada na metade do fim (centro 740) e logos de parceiro lado a lado (_lado_a_lado os junta,
+# vaos de 162 px ou mais para nao virarem um atomo so). 'sai': o solto da metade do comeco e o centrado na chamada que
+# acaba com o apoio (a uniao acaba com o apoio, e o centrado sai). 'refeito': o solto da metade do comeco, o centrado
+# no titulo e o que acaba com a chamada (a uniao e centrada no apoio, e o ultimo sai; sem ele, a uniao do que ficou e
+# solta na metade do comeco, e o centrado sai tambem)
+TEXTO_DA_FILEIRA_QUE_FICA = [(1, 'pixel', [0, 0, 1080, 1920], None), (3, 'texto', [100, 200, 980, 600], 150),
+                             (4, 'texto', [300, 660, 800, 780], 44), (5, 'texto', [500, 1400, 980, 1500], 50)]
+FILEIRAS_QUE_FICAM = {'sai': [(21, 'pixel', [160, 1700, 240, 1780], None),
+                              (22, 'pixel', [690, 1700, 790, 1780], None)],
+                      'refeito': [(21, 'pixel', [150, 1700, 290, 1780], None),
+                                  (22, 'pixel', [470, 1700, 610, 1780], None),
+                                  (23, 'pixel', [840, 1700, 980, 1780], None)]}
+
+
+@pytest.mark.parametrize('caso', ['sai', 'refeito'])
+def test_versao_centralizada_o_que_fica_na_fileira_decide_pela_uniao_dele(caso):
+    """n 225, 3a leva de 03/12 (revisao): o que fica na fileira decide pela uniao do que ficou, e nao pela da fileira
+    inteira; o filtro de saida e refeito ate estabilizar. 'sai': o centrado na chamada fica no eixo e o solto fica na
+    metade do comeco, antes dele, como no KV; com a uniao da fileira inteira (que acaba com o apoio), o solto ia ao fim
+    do apoio, passava para a metade do fim e para depois do centrado, e a versao centralizada saia da galeria no
+    1080x1920. 'refeito': o centrado no titulo fica no eixo, o ultimo acaba com a chamada e o solto fica na metade do
+    comeco; sem refazer o filtro, o centrado ia com o solto ao comeco do texto, 143 px do eixo no 1080x1920."""
+    ctx, r, fs = _job(_laudo(1080, 1920, TEXTO_DA_FILEIRA_QUE_FICA + FILEIRAS_QUE_FICAM[caso]), FUNCOES_FILEIRA,
+                      FORMATOS_EM_PE, regras=dict(REGRAS, logo_de_parceiro='altura'),
+                      ancoras=dict(ANCORAS, logo_de_parceiro=('centro', 'base')))
+    kv = r['kv']
+    titulo, apoio, cta, solto, centrado = (_do_elemento(kv, n) for n in (3, 4, 5, 21, 22))
+    ultimo = _do_elemento(kv, 23) if caso == 'refeito' else None
+    vistos = 0
+    for fid, f in fs.items():
+        cf = mg._contexto_da_galeria(ctx, kv, f, **KW)
+        if fid == 'v1080x1920':
+            assert any('centralizado' in x['id'] for x in mg.variantes(ctx, kv, f, **KW)), fid
+        for p in mg._parametros(cf):
+            v = mg.gerar(cf, dict(p, centro=True))
+            if v is None or v['tipo'] != 'colunas':
+                continue
+            at = v['an2']['atomos']
+            for seq in v['part']:
+                ids = {el['id']: i for i in seq for el in at[i]['els']}
+                if not {titulo, apoio, cta, solto, centrado} <= set(ids) or \
+                        mg._lado_a_lado(at, seq, 1)[ids[solto]] is None:  # o caso: os logos sao uma fileira
+                    continue
+                vistos += 1
+                c = v['caixas']
+                s, ce, t, ch = c[solto], c[centrado], c[titulo], c[cta]
+                eixo = (t[0] + t[2]) / 2.0
+                caso_ = (fid, mg._id(p), s, ce, t, ch)
+                assert abs((ce[0] + ce[2]) / 2.0 - eixo) <= TOL_PX, caso_
+                assert (s[0] + s[2]) / 2.0 < eixo - TOL_PX, caso_
+                assert s[2] <= ce[0] + TOL_PX, caso_
+                if ultimo is not None:
+                    assert abs(c[ultimo][2] - ch[2]) <= TOL_PX, caso_
     assert vistos
 
 
@@ -2508,9 +2956,425 @@ def test_linha_da_base_segue_o_kv_centrado():
     """n 218, 6: no KV com o titulo, o destaque e a chamada de mesmo centro, a linha da base da versao com a chamada na
     base fica centrada no titulo que o fluxo pos, e nao no conteudo nem no inicio dele: o fluxo nem sempre centra o
     titulo no conteudo (no 1280 x 720, o centro da linha ficava 138 px fora do centro do titulo). Confere a saida da
-    galeria (depois do solver) e a de gerar."""
+    galeria (depois do solver) e a de gerar. n 225: no 1200 x 628 e no 300 x 150, a versao fica no respiro, onde a
+    linha segue o centro do titulo: na margem de antes (de nota melhor), o titulo acaba no fim do quadro, e a linha,
+    mais larga que ele, para no fim do quadro, 34,6 px (8,7 px no 300 x 150) fora do centro dele. No 480 x 160, a versao
+    da galeria vai a margem de antes, onde a linha continua centrada no titulo."""
     for fid, linha, titulo, q in _linha_e_titulo(CAMADAS_CENTRADAS, ANCORAS_CENTRADAS,
                                                  [('w1280x720', 1280, 720), ('w970x250', 970, 250),
-                                                  ('h1200x628', 1200, 628)], 'centro'):
+                                                  ('h1200x628', 1200, 628), ('s300x150', 300, 150),
+                                                  ('w480x160', 480, 160)], 'centro'):
         assert abs((linha[0] + linha[2]) / 2 - (titulo[0] + titulo[2]) / 2) <= TOL_PX, (fid, linha, titulo, q)
         assert linha[0] > q[0] + TOL_PX, (fid, linha, q)
+
+
+# ------------------------------------------------------------------ 03/12: a chamada na base testa a margem de antes
+def _margens_da_versao(cf, p):
+    """(no respiro, na margem de antes) da candidata p, antes do solver."""
+    return (mg._gerar_no_quadro(cf, p, None, cf['quadro_do_fluxo']), mg._gerar_no_quadro(cf, p, None, cf['quadro']))
+
+
+def _nota_previa(cf, v):
+    return mg.nota(cf, v, mg.falhas_previstas(cf, v['caixas'], v['sangra'], mg._fundo_de(cf, v['p'])))
+
+
+def _x_do_fluxo(kv, v):
+    """(comeco, fim) em x do conteudo do fluxo de uma versao da galeria (depois do solver)."""
+    fluxo = [e['caixa'] for e in v['elementos'] if ms.conteudo(e) and
+             mg.em_fluxo(next(x for x in kv['elementos'] if x['id'] == e['id']))]
+    return min(c[0] for c in fluxo), max(c[2] for c in fluxo)
+
+
+def _desvio_da_linha(cf, v):
+    """A distancia em x entre o centro da linha da base e o do titulo da candidata v (antes do solver), e a tolerancia
+    da n 168 no formato (derivacao.alinhamento_intencao_tolerancia sobre o lado maior dele)."""
+    at = cf['an']['atomos']
+    linha = [el['id'] for i in v['base_is'] for el in at[i]['els']]
+    titulo = [el['id'] for k, a in enumerate(at) if k not in v['base_is'] for el in a['els']
+              if el['funcao'] == 'titulo']
+    u, t = mg._uniao([v['caixas'][i] for i in linha]), mg._uniao([v['caixas'][i] for i in titulo])
+    return abs(u[0] + u[2] - t[0] - t[2]) / 2.0, limites.valor('derivacao.alinhamento_intencao_tolerancia') * \
+        max(cf['W'], cf['H'])
+
+
+def test_versao_com_a_chamada_na_base_fica_na_margem_de_antes_quando_a_dela_e_melhor():
+    """n 225: no formato deitado, a versao com a chamada na base tambem passa pela melhor das duas margens (n 218, 5),
+    comparada com ela mesma. KV deitado CAMADAS_CENTRADAS no 480 x 160, a versao da imagem livre no fim com a chamada na
+    base: no respiro, a linha da base troca a divisao do texto e a nota cai; na margem de antes, a nota e melhor e a
+    linha continua centrada no titulo (n 218, 6), e ela fica la. A n 217, 2 continua valendo depois da escolha: a nota
+    dela nao e menor que a da regular que ela tira."""
+    ctx, r, fs = _job(_laudo(1920, 1080, CAMADAS_CENTRADAS), FUNCOES_BASE, [('w480x160', 480, 160)],
+                      ancoras=ANCORAS_CENTRADAS)
+    kv, f = r['kv'], fs['w480x160']
+    cf = mg._contexto_da_galeria(ctx, kv, f, **KW)
+    qm, qf = cf['quadro'], cf['quadro_do_fluxo']
+    assert qf[0] > qm[0] + TOL_PX, (qf, qm)  # o caso: o respiro e mais estreito que a margem de antes
+    vid = 'imagem_livre_fim__chamada_na_base'
+    base = mg.parametros_do_id(vid)
+    com, antes = _margens_da_versao(cf, base)
+    # o caso: o respiro troca a divisao do texto e a nota cai; na margem de antes, a linha segue o centro do titulo
+    assert mg._divisao(com) != mg._divisao(antes), (mg._divisao(com), mg._divisao(antes))
+    assert _nota_previa(cf, antes) > _nota_previa(cf, com) + mg.MESMA_NOTA
+    desvio, tol = _desvio_da_linha(cf, antes)
+    assert desvio <= tol, (desvio, tol)
+    assert mg.gerar(cf, base)['caixas'] == antes['caixas']
+    vs = mg.variantes(ctx, kv, f, **KW)
+    extra = _a_mais(vs)
+    assert [v['id'] for v in extra] == [vid], [v['id'] for v in vs]
+    # na galeria (depois do solver), o fluxo da versao a mais sai do respiro e fica na margem de antes
+    x0, x1 = _x_do_fluxo(kv, extra[0])
+    assert x0 < qf[0] - TOL_PX or x1 > qf[2] + TOL_PX, (x0, x1, qf)
+    assert x0 >= qm[0] - TOL_PX and x1 <= qm[2] + TOL_PX, (x0, x1, qm)
+    # n 217, 2 depois da escolha: a regular que ela tira pelo teto (a ultima da galeria sem ela) nao tem nota maior
+    regs = _sem_a_versao_a_mais(ctx, kv, f)
+    assert len(regs) == len(vs), [v['id'] for v in regs]
+    assert extra[0]['nota'] >= regs[-1]['nota'], (extra[0]['nota'], regs[-1]['id'], regs[-1]['nota'])
+
+
+@pytest.mark.parametrize('fid, w, h', [('h1200x628', 1200, 628), ('s300x150', 300, 150)])
+def test_versao_com_a_chamada_na_base_fica_no_respiro_quando_a_linha_sai_do_alinhamento_na_margem_de_antes(fid, w, h):
+    """n 225 (o ponto c): a versao com a chamada na base so fica na margem de antes quando a linha da base continua no
+    alinhamento do KV (n 218, 6). KV deitado CAMADAS_CENTRADAS no 1200 x 628 e no 300 x 150, a versao reorganizada com
+    a chamada na base: na margem de antes, a divisao e outra e a nota e melhor, mas o titulo acaba no fim do quadro e a
+    linha, mais larga que ele, sai do centro dele mais que a tolerancia da n 168 (34,6 px no 1200 x 628, 8,7 px no 300 x
+    150). Ela fica no respiro, onde a linha segue o centro do titulo, e entra na galeria no respiro. Antes, ela ia a
+    margem de antes."""
+    ctx, r, fs = _job(_laudo(1920, 1080, CAMADAS_CENTRADAS), FUNCOES_BASE, [(fid, w, h)], ancoras=ANCORAS_CENTRADAS)
+    kv, f = r['kv'], fs[fid]
+    cf = mg._contexto_da_galeria(ctx, kv, f, **KW)
+    qm, qf = cf['quadro'], cf['quadro_do_fluxo']
+    assert qf[0] > qm[0] + TOL_PX, (qf, qm)
+    vid = 'reorganizado__chamada_na_base'
+    base = mg.parametros_do_id(vid)
+    com, antes = _margens_da_versao(cf, base)
+    # o caso: a margem de antes tem outra divisao e nota melhor, com a linha fora do centro do titulo
+    assert mg._divisao(com) != mg._divisao(antes), (mg._divisao(com), mg._divisao(antes))
+    assert _nota_previa(cf, antes) > _nota_previa(cf, com) + mg.MESMA_NOTA
+    desvio, tol = _desvio_da_linha(cf, antes)
+    assert desvio > tol, (desvio, tol)
+    desvio, tol = _desvio_da_linha(cf, com)
+    assert desvio <= tol, (desvio, tol)
+    assert mg.gerar(cf, base)['caixas'] == com['caixas']
+    vs = mg.variantes(ctx, kv, f, **KW)
+    extra = _a_mais(vs)
+    assert [v['id'] for v in extra] == [vid], [v['id'] for v in vs]
+    x0, x1 = _x_do_fluxo(kv, extra[0])
+    assert x0 >= qf[0] - TOL_PX and x1 <= qf[2] + TOL_PX, (x0, x1, qf)
+
+
+def test_versao_com_a_chamada_na_base_com_a_estrutura_forcada_segue_a_linha_do_kv():
+    """n 225, na familia (variante_para_grupo, a estrutura forcada): a regra da linha da base vale igual. KV deitado
+    CAMADAS_CENTRADAS no 1200 x 628, a versao reorganizada com a chamada na base, com a estrutura que ela tem na margem
+    de antes (onde a linha sai do centro do titulo): ela sai no respiro, com a linha centrada no titulo, e nao na margem
+    de antes. Antes, a estrutura forcada igual a da versao livre na margem de antes levava a essa margem."""
+    ctx, r, fs = _job(_laudo(1920, 1080, CAMADAS_CENTRADAS), FUNCOES_BASE, [('h1200x628', 1200, 628)],
+                      ancoras=ANCORAS_CENTRADAS)
+    cf = mg._contexto_da_galeria(ctx, r['kv'], fs['h1200x628'], **KW)
+    p = mg.parametros_do_id('reorganizado__chamada_na_base')
+    _com, antes = _margens_da_versao(cf, p)
+    forcada = mg._divisao(antes)
+    assert _desvio_da_linha(cf, antes)[0] > _desvio_da_linha(cf, antes)[1]  # o caso
+    v = mg.gerar(cf, p, forcada=forcada)
+    assert v['caixas'] != antes['caixas']
+    assert v['caixas'] == mg._gerar_no_quadro(cf, p, forcada, cf['quadro_do_fluxo'])['caixas']
+    desvio, tol = _desvio_da_linha(cf, v)
+    assert desvio <= tol, (desvio, tol)
+
+
+def test_versao_com_a_chamada_na_base_fica_no_respiro_quando_so_a_regular_ganha_na_margem_de_antes():
+    """n 225, o outro lado: a versao com a chamada na base nunca segue a margem da regular. KV deitado
+    CAMADAS_A_DIREITA no 970 x 250: a regular de onde ela sai vai a margem de antes (o respiro troca a divisao dela e a
+    nota cai); a versao a mais, comparada com ela mesma, fica no respiro, e entra na galeria no respiro."""
+    ctx, r, fs = _job(_laudo(1920, 1080, CAMADAS_A_DIREITA), FUNCOES_BASE, [('w970x250', 970, 250)],
+                      ancoras=ANCORAS_A_DIREITA)
+    kv, f = r['kv'], fs['w970x250']
+    cf = mg._contexto_da_galeria(ctx, kv, f, **KW)
+    qm, qf = cf['quadro'], cf['quadro_do_fluxo']
+    assert qf[0] > qm[0] + TOL_PX, (qf, qm)
+    regular = mg.parametros_do_id('reorganizado')
+    base = mg.parametros_do_id('reorganizado__chamada_na_base')
+    # o caso: a regular fica na margem de antes
+    com_r, antes_r = _margens_da_versao(cf, regular)
+    assert com_r['caixas'] != antes_r['caixas']
+    assert mg.gerar(cf, regular)['caixas'] == antes_r['caixas']
+    com, antes = _margens_da_versao(cf, base)
+    assert antes is not None and com['caixas'] != antes['caixas']
+    assert mg.gerar(cf, base)['caixas'] == com['caixas']
+    vs = mg.variantes(ctx, kv, f, **KW)
+    extra = _a_mais(vs)
+    assert [v['id'] for v in extra] == ['reorganizado__chamada_na_base'], [v['id'] for v in vs]
+    x0, x1 = _x_do_fluxo(kv, extra[0])
+    assert x0 >= qf[0] - TOL_PX and x1 <= qf[2] + TOL_PX, (x0, x1, qf)
+
+
+def test_versao_com_a_chamada_na_base_com_a_estrutura_de_outro_membro_fica_no_respiro():
+    """n 225, na familia (variante_para_grupo): a versao com a chamada na base com a estrutura de outro
+    membro compara as duas margens dela mesma, e com a mesma divisao fica no respiro (n 218, 5). KV deitado
+    CAMADAS_CENTRADAS na familia 480 x 160 e 1280 x 720, a versao da imagem livre no fim com a chamada na base: no 480 x
+    160, a versao livre vai a margem de antes com as colunas (1, 1); a estrutura do 1280 x 720, as colunas (2,), tem
+    nota melhor no respiro. Antes, ela seguia a margem da versao livre e ia a margem de antes, com nota pior. O outro
+    lado: com a estrutura da propria versao livre, sai a versao livre, na margem de antes. (Ate a n 225 o caso era o
+    1200 x 628, onde a versao livre agora fica no respiro: na margem de antes, a linha da base sai do centro do
+    titulo.)"""
+    fmts = [('w480x160', 480, 160), ('w1280x720', 1280, 720)]
+    ctx, r, fs = _job(_laudo(1920, 1080, CAMADAS_CENTRADAS), FUNCOES_BASE, fmts, ancoras=ANCORAS_CENTRADAS)
+    formatos = [fs[fid] for fid, _w, _h in fmts]
+    kv = proposta.mestre_da_galeria(ctx, r['kv'], formatos)[0]
+    vid = 'imagem_livre_fim__chamada_na_base'
+    p = mg.parametros_do_id(vid)
+    cf = mg._contexto_da_galeria(ctx, kv, fs['w480x160'], **KW)
+    livre, (com, antes) = mg.gerar(cf, p), _margens_da_versao(cf, p)
+    # o caso: a versao livre vai a margem de antes, com outra divisao
+    assert livre['caixas'] == antes['caixas'] and mg._divisao(livre) == ('colunas', (1, 1)), mg._divisao(livre)
+    outra = ('colunas', (2,))
+    no_respiro = mg._gerar_no_quadro(cf, p, outra, cf['quadro_do_fluxo'])
+    na_de_antes = mg._gerar_no_quadro(cf, p, outra, cf['quadro'])
+    assert mg._divisao(no_respiro) == mg._divisao(na_de_antes) == outra
+    assert _nota_previa(cf, no_respiro) > _nota_previa(cf, na_de_antes) + mg.MESMA_NOTA
+    assert mg.gerar(cf, p, forcada=outra)['caixas'] == no_respiro['caixas']
+    # com a estrutura da propria versao livre, sai ela mesma
+    assert mg.gerar(cf, p, forcada=mg._divisao(livre))['caixas'] == livre['caixas']
+    grupo = mg.variante_para_grupo(ctx, kv, formatos, vid, **KW)
+    assert grupo['estrutura']['trilhas'] == [2], grupo['candidatas']
+    esperado = mg._saida(cf, mg._resolvida(cf, dict(no_respiro, id=vid)), 1)
+    caixas = {e['id']: e['caixa'] for e in esperado['elementos']}
+    for e in grupo['membros']['w480x160']['elementos']:
+        assert all(abs(x - y) <= TOL_PX for x, y in zip(e['caixa'], caixas[e['id']])), (e['id'], e['caixa'],
+                                                                                       caixas[e['id']])
+
+
+def test_versao_com_a_chamada_na_base_na_margem_de_antes_refeita_pelo_grupo_e_igual_a_da_galeria():
+    """n 225 e o contrato de _com_a_versao_a_mais (variante_para_grupo refaz a versao a mais pelo id): a
+    versao com a chamada na base que vai a margem de antes, refeita com a estrutura dela, sai igual a da galeria. KV
+    deitado CAMADAS_CENTRADAS no 480 x 160, a versao da imagem livre no fim com a chamada na base (a do inicio, o caso
+    ate a n 225, agora fica no respiro: na margem de antes, a linha sai do centro do titulo). Antes, a refeita com a
+    estrutura forcada na margem de antes saia 1,15 px longe da galeria depois do solver."""
+    ctx, r, fs = _job(_laudo(1920, 1080, CAMADAS_CENTRADAS), FUNCOES_BASE, [('w480x160', 480, 160)],
+                      ancoras=ANCORAS_CENTRADAS)
+    kv, f = r['kv'], fs['w480x160']
+    cf = mg._contexto_da_galeria(ctx, kv, f, **KW)
+    vid = 'imagem_livre_fim__chamada_na_base'
+    p = mg.parametros_do_id(vid)
+    livre, (com, antes) = mg.gerar(cf, p), _margens_da_versao(cf, p)
+    assert livre['caixas'] == antes['caixas'] != com['caixas']  # o caso: ela fica na margem de antes
+    assert mg.gerar(cf, p, forcada=mg._divisao(livre))['caixas'] == livre['caixas']
+    vs = mg.variantes(ctx, kv, f, **KW)
+    na_galeria = next(v for v in vs if v['id'] == vid)
+    assert na_galeria['a_mais'] == 'chamada_na_base'
+    caixas = {e['id']: e['caixa'] for e in na_galeria['elementos']}
+    for e in mg.variante_para_grupo(ctx, kv, [f], vid, **KW)['membros']['w480x160']['elementos']:
+        assert all(abs(x - y) <= TOL_PX for x, y in zip(e['caixa'], caixas[e['id']])), (e['id'], e['caixa'],
+                                                                                       caixas[e['id']])
+
+
+def test_versao_centralizada_da_peca_em_pe_continua_no_respiro():
+    """n 225, o que nao muda: na peca em pe, a versao centralizada fica no respiro do conteudo (n 216, 1),
+    sem a margem de antes, quando o respiro nao deixa bloco pequeno demais. KV horizontal no 1080 x 1920."""
+    ctx, r, fs = _kv_horizontal([('alto', 1080, 1920)])
+    cf = mg._contexto(ctx, r['kv'], fs['alto'], **KW)
+    assert cf['quadro_do_fluxo'] != cf['quadro']
+    piso = limites.valor('derivacao.escala_conteudo_min_da_regra') / limites.valor('derivacao.familia_ajuste_escala_min')
+    vistos = 0
+    for p in mg._parametros(cf):
+        pc = dict(p, centro=True)
+        com, antes = _margens_da_versao(cf, pc)
+        if com is None or antes is None or mg._menor_sobre_a_regra(cf, com) < piso:
+            continue
+        assert mg.gerar(cf, pc)['caixas'] == com['caixas'], mg._id(pc)
+        vistos += com['caixas'] != antes['caixas']
+    assert vistos
+
+
+# ------------------------------------------------------------------ n 225, 2a leva de 03/12: as margens do deitado
+def _fim_da_linha_fora(cf, kv, v):
+    """A distancia em x entre o fim da linha da base e o do titulo da candidata v (antes do solver), e a tolerancia da
+    n 168 no formato: a conta da n 218, 6 no KV alinhado ao fim, sem os ajudantes do motor."""
+    linha = [el['id'] for i in v['base_is'] for el in cf['an']['atomos'][i]['els']]
+    u, t = mg._uniao([v['caixas'][i] for i in linha]), v['caixas'][_do_elemento(kv, 3)]
+    return abs(u[2] - t[2]), limites.valor('derivacao.alinhamento_intencao_tolerancia') * max(cf['W'], cf['H'])
+
+
+@pytest.mark.parametrize('fid, w, h, vid', [
+    ('h1280x720', 1280, 720, 'imagem_livre_fim__outra_estrutura__chamada_na_base'),
+    ('g1200x628', 1200, 628, 'imagem_livre_inicio__outra_estrutura__espelhado__chamada_na_base')])
+def test_versao_com_a_chamada_na_base_com_a_linha_fora_nas_duas_margens_fica_na_de_menor_desvio(fid, w, h, vid):
+    """n 225 (2a leva de 03/12, resposta 4 do Duda): quando a linha da base sai do alinhamento do KV nas duas margens,
+    a versao com a chamada na base fica na margem em que ela sai menos. KV deitado CAMADAS_A_DIREITA (o titulo, o
+    destaque e a chamada terminam juntos a direita): no 1280 x 720, o fim da linha fica a 154,7 px do fim do titulo no
+    respiro e a 101,9 px na margem de antes (tolerancia 12,8 px); no 1200 x 628, a 287,7 px e a 250,2 px. Ela fica na
+    margem de antes. Antes, a linha fora na margem de antes deixava o respiro, onde ela saia mais. Na familia, com a
+    estrutura da margem de antes forcada, sai a mesma."""
+    ctx, r, fs = _job(_laudo(1920, 1080, CAMADAS_A_DIREITA), FUNCOES_BASE, [(fid, w, h)], ancoras=ANCORAS_A_DIREITA)
+    kv = r['kv']
+    cf = mg._contexto_da_galeria(ctx, kv, fs[fid], **KW)
+    p = mg.parametros_do_id(vid)
+    com, antes = _margens_da_versao(cf, p)
+    # o caso: outra divisao nas duas margens, a linha fora do alinhamento nas duas, e menos fora na margem de antes
+    assert mg._divisao(com) != mg._divisao(antes), (mg._divisao(com), mg._divisao(antes))
+    (d_com, tol), (d_antes, _tol) = _fim_da_linha_fora(cf, kv, com), _fim_da_linha_fora(cf, kv, antes)
+    assert tol < d_antes < d_com, (d_antes, d_com, tol)
+    livre = mg.gerar(cf, p)
+    assert livre['caixas'] == antes['caixas']
+    assert mg.gerar(cf, p, forcada=mg._divisao(antes))['caixas'] == livre['caixas']
+
+
+@pytest.mark.parametrize('fid, w, h, vid', [
+    ('i300x150', 300, 150, 'outra_estrutura__espelhado__chamada_na_base'),
+    ('m1000x300', 1000, 300, 'imagem_livre_inicio__outra_estrutura__espelhado__chamada_na_base')])
+def test_versao_com_a_chamada_na_base_fica_na_unica_margem_com_a_linha_no_alinhamento(fid, w, h, vid):
+    """n 225 (2a leva de 03/12, resposta 4 do Duda): quando so uma margem tem a linha da base no alinhamento do KV, a
+    versao com a chamada na base fica nessa, sem olhar a nota. KV deitado CAMADAS_CENTRADAS: no 300 x 150, o centro da
+    linha fica a 6,8 px do centro do titulo no respiro (tolerancia 3 px) e centrado nele na margem de antes; no 1000 x
+    300, a 13,6 px (tolerancia 10 px) e centrado. O respiro tem nota melhor; ela fica na margem de antes. Antes, com a
+    linha no alinhamento na margem de antes, decidia a nota, e ela ficava no respiro com a linha fora."""
+    ctx, r, fs = _job(_laudo(1920, 1080, CAMADAS_CENTRADAS), FUNCOES_BASE, [(fid, w, h)], ancoras=ANCORAS_CENTRADAS)
+    cf = mg._contexto_da_galeria(ctx, r['kv'], fs[fid], **KW)
+    p = mg.parametros_do_id(vid)
+    com, antes = _margens_da_versao(cf, p)
+    # o caso: outra divisao, a linha fora so no respiro, e a nota do respiro melhor
+    assert mg._divisao(com) != mg._divisao(antes), (mg._divisao(com), mg._divisao(antes))
+    d_com, tol = _desvio_da_linha(cf, com)
+    d_antes, _tol = _desvio_da_linha(cf, antes)
+    assert d_antes <= tol < d_com, (d_antes, d_com, tol)
+    assert _nota_previa(cf, com) > _nota_previa(cf, antes) + mg.MESMA_NOTA
+    assert mg.gerar(cf, p)['caixas'] == antes['caixas']
+
+
+def test_versao_com_a_chamada_na_base_com_a_mesma_divisao_segue_a_linha_da_base():
+    """n 225 (3a leva de 03/12): a regra da linha da base vale tambem quando o respiro e a margem de antes dividem o
+    texto do mesmo jeito. KV deitado CAMADAS_CENTRADAS no 1024 x 768, a versao reorganizada com a chamada na base: as
+    duas margens tem as colunas (2,); no respiro, o centro da linha fica a 31,76 px do centro do titulo (tolerancia
+    10,24 px), e na margem de antes, centrado nele. Ela fica na margem de antes, e entra na galeria la. Antes, a mesma
+    divisao deixava o respiro, com a linha fora. Na familia, com a estrutura de outro membro (as linhas (1, 1)), a
+    regra vale igual: ela vai a margem de antes, onde a linha fica centrada."""
+    ctx, r, fs = _job(_laudo(1920, 1080, CAMADAS_CENTRADAS), FUNCOES_BASE, [('a1024x768', 1024, 768)],
+                      ancoras=ANCORAS_CENTRADAS)
+    kv, f = r['kv'], fs['a1024x768']
+    cf = mg._contexto_da_galeria(ctx, kv, f, **KW)
+    qm, qf = cf['quadro'], cf['quadro_do_fluxo']
+    vid = 'reorganizado__chamada_na_base'
+    p = mg.parametros_do_id(vid)
+    com, antes = _margens_da_versao(cf, p)
+    # o caso: a mesma divisao, a linha fora so no respiro
+    assert mg._divisao(com) == mg._divisao(antes) == ('colunas', (2,)), (mg._divisao(com), mg._divisao(antes))
+    d_com, tol = _desvio_da_linha(cf, com)
+    d_antes, _tol = _desvio_da_linha(cf, antes)
+    assert d_antes <= tol < d_com, (d_antes, d_com, tol)
+    assert mg.gerar(cf, p)['caixas'] == antes['caixas']
+    extra = _a_mais(mg.variantes(ctx, kv, f, **KW))
+    assert [v['id'] for v in extra] == [vid], [v['id'] for v in extra]
+    x0, x1 = _x_do_fluxo(kv, extra[0])
+    assert x0 < qf[0] - TOL_PX or x1 > qf[2] + TOL_PX, (x0, x1, qf)
+    assert x0 >= qm[0] - TOL_PX and x1 <= qm[2] + TOL_PX, (x0, x1, qm)
+    # na familia, com a estrutura de outro membro
+    outra = ('linhas', (1, 1))
+    no_respiro = mg._gerar_no_quadro(cf, p, outra, qf)
+    na_de_antes = mg._gerar_no_quadro(cf, p, outra, qm)
+    assert mg._divisao(no_respiro) == mg._divisao(na_de_antes) == outra
+    assert _desvio_da_linha(cf, na_de_antes)[0] <= tol < _desvio_da_linha(cf, no_respiro)[0]
+    assert mg.gerar(cf, p, forcada=outra)['caixas'] == na_de_antes['caixas']
+
+
+@pytest.mark.parametrize('fid, w, h', [('h1200x628', 1200, 628), ('s300x150', 300, 150)])
+def test_versao_com_a_chamada_na_base_com_a_mesma_divisao_e_a_linha_no_alinhamento_fica_no_respiro(fid, w, h):
+    """n 225 (3a leva de 03/12), o que nao muda: com a mesma divisao e a linha da base no alinhamento do KV nas duas
+    margens, a versao com a chamada na base fica no respiro (n 217, 6), mesmo com a nota melhor na margem de antes. KV
+    deitado CAMADAS_CENTRADAS no 1200 x 628 e no 300 x 150, a versao da imagem livre no fim com outra estrutura e a
+    chamada na base: as linhas (2,) nas duas margens, a linha centrada no titulo nas duas."""
+    ctx, r, fs = _job(_laudo(1920, 1080, CAMADAS_CENTRADAS), FUNCOES_BASE, [(fid, w, h)], ancoras=ANCORAS_CENTRADAS)
+    cf = mg._contexto_da_galeria(ctx, r['kv'], fs[fid], **KW)
+    p = mg.parametros_do_id('imagem_livre_fim__outra_estrutura__chamada_na_base')
+    com, antes = _margens_da_versao(cf, p)
+    # o caso: a mesma divisao, a linha no alinhamento nas duas, a nota melhor na margem de antes
+    assert mg._divisao(com) == mg._divisao(antes) and com['caixas'] != antes['caixas']
+    d_com, tol = _desvio_da_linha(cf, com)
+    assert max(d_com, _desvio_da_linha(cf, antes)[0]) <= tol, (d_com, tol)
+    assert _nota_previa(cf, antes) > _nota_previa(cf, com) + mg.MESMA_NOTA
+    assert mg.gerar(cf, p)['caixas'] == com['caixas']
+
+
+@pytest.mark.parametrize('camadas, fid, w, h, vid', [(CAMADAS_DIVISAO, 'w', 970, 250, 'figura_dir'),
+                                                    (CAMADAS_ARTE_A_DIREITA, 'w', 2560, 160, 'imagem_livre_fim')],
+                         ids=['divisao_970x250', 'arte_a_direita_2560x160'])
+def test_regular_com_a_propria_estrutura_forcada_repete_a_margem_da_galeria(camadas, fid, w, h, vid):
+    """n 225 (2a leva de 03/12, resposta 5 do Duda): no formato deitado, a regular refeita na familia com a propria
+    estrutura (variante_para_grupo, a estrutura forcada igual a da versao livre) repete a margem que a galeria do
+    formato sozinho escolheu, como a versao com a chamada na base ja fazia. No 970 x 250 do KV CAMADAS_DIVISAO e no
+    2560 x 160 do KV CAMADAS_ARTE_A_DIREITA, a versao livre vai a margem de antes (n 218, 5). Antes, a refeita com a
+    estrutura dela ficava no respiro, 21,9 px e 152 px longe da galeria."""
+    divisao = camadas is CAMADAS_DIVISAO
+    ctx, r, fs = _job(_laudo(1920, 1080, camadas), FUNCOES_DIVISAO if divisao else FUNCOES_BASE, [(fid, w, h)],
+                      regras=dict(REGRAS, sujeito='altura') if divisao else REGRAS,
+                      ancoras=dict(ANCORAS, sujeito=('direita', 'base')) if divisao else ANCORAS)
+    cf = mg._contexto_da_galeria(ctx, r['kv'], fs[fid], **KW)
+    p = mg.parametros_do_id(vid)
+    livre, (com, antes) = mg.gerar(cf, p), _margens_da_versao(cf, p)
+    assert livre['caixas'] == antes['caixas'] != com['caixas']  # o caso: ela fica na margem de antes
+    assert mg.gerar(cf, p, forcada=mg._divisao(livre))['caixas'] == livre['caixas']
+
+
+def test_regular_na_familia_sai_igual_a_da_galeria_do_formato_sozinho():
+    """n 225 (2a leva de 03/12, resposta 5 do Duda), na familia: KV deitado CAMADAS_DIVISAO na familia 970 x 250 e
+    1940 x 500, a versao com a foto a direita (a 1a da galeria do 970 x 250, na margem de antes pela n 218, 5). O
+    cartao do 970 x 250 na familia, com a estrutura dele, sai igual ao da galeria dele sozinho. Antes, saia 21,9 px
+    longe, no respiro."""
+    fmts = [('w', 970, 250), ('w2', 1940, 500)]
+    ctx, r, fs = _job(_laudo(1920, 1080, CAMADAS_DIVISAO), FUNCOES_DIVISAO, fmts, regras=dict(REGRAS, sujeito='altura'),
+                      ancoras=dict(ANCORAS, sujeito=('direita', 'base')))
+    formatos = [fs[fid] for fid, _w, _h in fmts]
+    mestre = proposta.mestre_da_galeria(ctx, r['kv'], formatos)[0]
+    vid = 'figura_dir'
+    cf = mg._contexto_da_galeria(ctx, mestre, fs['w'], **KW)
+    p = mg.parametros_do_id(vid)
+    livre, (com, antes) = mg.gerar(cf, p), _margens_da_versao(cf, p)
+    assert livre['caixas'] == antes['caixas'] != com['caixas']  # o caso: ela fica na margem de antes
+    grupo = mg.variante_para_grupo(ctx, mestre, formatos, vid, **KW)
+    assert (grupo['estrutura']['tipo'], tuple(grupo['estrutura']['trilhas'])) == mg._divisao(livre), grupo['candidatas']
+    sozinha = next(v for v in mg.variantes(ctx, mestre, fs['w'], **KW) if v['id'] == vid)
+    caixas = {e['id']: e['caixa'] for e in sozinha['elementos']}
+    for e in grupo['membros']['w']['elementos']:
+        assert all(abs(x - y) <= TOL_PX for x, y in zip(e['caixa'], caixas[e['id']])), (e['id'], e['caixa'],
+                                                                                       caixas[e['id']])
+
+
+def test_regular_na_familia_com_a_versao_livre_no_respiro_sai_igual_a_da_galeria_do_formato_sozinho():
+    """n 225 (2a leva de 03/12, resposta 5 do Duda), o outro lado: a versao livre que fica no respiro. KV deitado
+    CAMADAS_CHAMADA_COM_LOGO na familia 1920 x 192 e 1980 x 198, a versao com outra estrutura (linhas (3,) nos dois
+    membros, a mesma de cada formato sozinho, no respiro). O cartao de cada membro na familia sai igual ao da galeria
+    dele sozinho. Antes, a refeita com a estrutura forcada no respiro saia com outra escala do fluxo (0,4517 contra
+    0,387), 114,6 px longe no 1920 x 192 e 118,1 px no 1980 x 198."""
+    fmts = [('k1920x192', 1920, 192), ('k1980x198', 1980, 198)]
+    ctx, r, fs = _job(_laudo(1920, 1080, CAMADAS_CHAMADA_COM_LOGO), FUNCOES_CHAMADA_COM_LOGO, fmts, ancoras=ANCORAS)
+    formatos = [fs[fid] for fid, _w, _h in fmts]
+    mestre = proposta.mestre_da_galeria(ctx, r['kv'], formatos)[0]
+    vid = 'outra_estrutura'
+    p = mg.parametros_do_id(vid)
+    for fid, _w, _h in fmts:
+        cf = mg._contexto_da_galeria(ctx, mestre, fs[fid], **KW)
+        livre, (com, _antes) = mg.gerar(cf, p), _margens_da_versao(cf, p)
+        assert livre['caixas'] == com['caixas'], fid  # o caso: ela fica no respiro
+        assert mg.gerar(cf, p, forcada=mg._divisao(livre))['caixas'] == livre['caixas'], fid
+    grupo = mg.variante_para_grupo(ctx, mestre, formatos, vid, **KW)
+    for fid, _w, _h in fmts:
+        sozinha = next(v for v in mg.variantes(ctx, mestre, fs[fid], **KW) if v['id'] == vid)
+        assert (sozinha['estrutura']['tipo'], sozinha['estrutura']['trilhas']) == \
+            (grupo['membros'][fid]['estrutura']['tipo'], grupo['membros'][fid]['estrutura']['trilhas'])
+        caixas = {e['id']: e['caixa'] for e in sozinha['elementos']}
+        for e in grupo['membros'][fid]['elementos']:
+            assert all(abs(x - y) <= TOL_PX for x, y in zip(e['caixa'], caixas[e['id']])), (fid, e['id'], e['caixa'],
+                                                                                           caixas[e['id']])
+
+
+def test_regular_com_a_estrutura_de_outro_membro_fica_no_respiro():
+    """n 225 (2a leva de 03/12), o que nao muda: a regular com a estrutura de outro membro tem a mesma divisao nas duas
+    margens e fica no respiro (n 218, 5), mesmo quando a versao livre vai a margem de antes. KV deitado CAMADAS_DIVISAO
+    no 970 x 250, a versao com a foto a direita, com a estrutura que ela tem no respiro."""
+    ctx, r, fs = _job(_laudo(1920, 1080, CAMADAS_DIVISAO), FUNCOES_DIVISAO, [('w', 970, 250)],
+                      regras=dict(REGRAS, sujeito='altura'), ancoras=dict(ANCORAS, sujeito=('direita', 'base')))
+    cf = mg._contexto_da_galeria(ctx, r['kv'], fs['w'], **KW)
+    p = mg.parametros_do_id('figura_dir')
+    livre, (com, antes) = mg.gerar(cf, p), _margens_da_versao(cf, p)
+    outra = mg._divisao(com)
+    assert livre['caixas'] == antes['caixas'] and mg._divisao(livre) != outra  # o caso
+    no_respiro = mg._gerar_no_quadro(cf, p, outra, cf['quadro_do_fluxo'])
+    assert mg.gerar(cf, p, forcada=outra)['caixas'] == no_respiro['caixas']

@@ -43,8 +43,9 @@ pytestmark = pytest.mark.skipif(sys.platform != 'win32', reason='o isolador dos 
 
 IDS = taa_t.IDS
 NOMES = taa_t.NOMES
+# familia_sem_confirmacao: o formato que o render pula e o aprovar recusa (decisoes-v1.md, n 225, resposta 7)
 SITUACOES = ('sem_derivacao', 'derivado', 'pede_render', 'desatualizado', 'renderizado', 'aprovado',
-             'aprovacao_caida')
+             'aprovacao_caida', 'familia_sem_confirmacao')
 TRACO = re.compile('[–—]')
 
 
@@ -418,6 +419,33 @@ def test_tela_so_para_ver_mostra_o_painel_sem_botao_ligado(job):
             assert pg.evaluate('() => document.querySelectorAll("#formato-detalhe .ad-imagem").length') == 0
         finally:
             nav.close()
+
+
+def test_familia_sem_confirmacao_o_aprovar_desligado_manda_confirmar_a_familia(job):
+    """Depois da subida da galeria (n 225), todo formato espera a confirmacao da familia e nada pede render: o title
+    do "Aprovar" e do "Marcar todos" desligados manda confirmar a familia, nao renderizar (o render esta travado)."""
+    from playwright.sync_api import sync_playwright
+
+    from vapt.chromium import navegador
+    b = contratos.ler(job / mb.ARQUIVO, 'briefing/1')
+    for c in b['composicoes']:
+        c['confirmacao']['galeria'] = '0.19.4'  # a confirmacao de antes da subida
+    contratos.gravar(job / mb.ARQUIVO, b, 'briefing/1')
+    assert {f['situacao'] for f in _painel(job).values()} == {'familia_sem_confirmacao'}
+    navegador.apontar_playwright()
+    s = tar._servidor(job).iniciar()
+    try:
+        with sync_playwright() as pw:
+            nav, pg = _abrir_painel(pw, s)
+            try:
+                botoes = pg.evaluate('''() => ["renderizar-afetados", "aprovar-marcados", "aprovar-todos"].map(i => {
+                    const b = document.getElementById(i); return [b.disabled, b.title]; })''')
+                assert [x[0] for x in botoes] == [True, True, True]
+                assert botoes[1][1] == botoes[2][1] == te.FALTA_CONFIRMAR_A_FAMILIA
+            finally:
+                nav.close()
+    finally:
+        s.parar()
 
 
 def test_textos_do_painel_para_o_da():

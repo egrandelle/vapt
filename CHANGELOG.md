@@ -2,6 +2,60 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.20.3 (03/12/2026): três pontos que ficaram abertos na 0.19.4
+
+Três regras da 0.19.4 ficaram em aberto. O Duda fechou as três em 03/12 e, no mesmo dia, decidiu mais sete pontos que a revisão achou e, depois, mais dois. A versão da galeria subiu, e toda família confirmada pede a confirmação de novo uma vez: veja o que fazer no fim desta entrada.
+
+O logo na versão centralizada:
+
+- Na peça em pé, a versão "…, com o texto e a chamada centralizados" leva o texto ao eixo da coluna. O logo que não se alinhava com nenhum texto no KV ia sempre ao começo do texto vizinho. Por isso um logo no canto direito do KV aparecia à esquerda.
+- Agora esse logo guarda o lado do KV. Se ele estava na metade direita do conteúdo, vai ao fim do texto vizinho. Se estava perto do meio, vai ao eixo. Se estava na metade esquerda, fica como antes, no começo do texto vizinho.
+- O logo que o KV alinhava ao fim de um texto agora vai ao fim desse texto. Antes, ele ia ao eixo.
+- O logo que o KV alinhava ao começo de um texto vai ao começo desse texto. Antes, ele ia ao começo do texto vizinho, que podia ser outro. Por exemplo, um logo que no KV acabava com o título e começava com o apoio ia ao começo do título e trocava de lado. Agora ele vai ao começo do apoio, mesmo que fique um pouco fora do eixo.
+- Dos dois lados, o logo mais largo que o texto fica no eixo. Assim ele não passa para o outro lado.
+- A fileira de logos lado a lado, como os logos de parceiro, vai junta. Ela decide o lado uma vez só, pela fileira inteira no KV, e todos os logos dela vão ao mesmo lugar: ao eixo, ao fim do texto ou ao começo do texto. Assim a fileira não vira escada. Na fileira que vai ao eixo, cada logo fica centrado no eixo.
+- O logo centrado no texto no KV continua centrado, também quando está numa fileira. Ele sai da fileira e fica no eixo. Por exemplo, numa fileira com um logo centrado no título e outro acabando junto com o título, o primeiro fica no eixo e o segundo acaba com o título. Antes, a fileira ia junta ao fim do título, e o logo centrado saía do centro.
+- O mesmo vale para o logo da fileira que no KV seguia outra borda do texto, diferente da borda da fileira. Ele sai da fileira e segue a regra dele. Os logos que seguem a mesma borda continuam juntos.
+- Os logos que ficam na fileira decidem o lado só pela posição deles no KV. Se com isso mais algum logo passa a seguir outra borda, ele também sai.
+
+O render e o painel esperam a família confirmada:
+
+- Antes, o render fazia a arte de um formato cuja família ainda não estava confirmada. Só a entrega recusava esse formato.
+- Agora o render pula esse formato. Na janela do render, logo depois da lista dos formatos que vão, aparece: "O formato 300x250 fica sem arte porque a família dele não está confirmada. Confirme a família, clique em Salvar e seguir e peça o render de novo." Com mais de um formato, a frase cita todos.
+- A mesma frase aparece no fim do render. Os formatos de família confirmada renderizam como antes.
+- Se nenhum formato pedido tem a família confirmada, o render não faz nada. A tela diz quais formatos ficaram sem arte e termina com "Nada foi renderizado.".
+- O painel segue a mesma regra. A linha desse formato ganha o rótulo "Falta confirmar a família" e diz "Falta confirmar a família. Depois, clique em Salvar e seguir.". Ela não pede render, e o botão "Renderizar todos" não conta mais esse formato.
+- O formato que já tinha a arte final em dia também ganha esse aviso. O Aprovar fica desligado nele até você confirmar a família. Se a aprovação for pedida mesmo assim, o Vapt recusa com a mesma frase.
+- O formato já aprovado fica com a aprovação suspensa. Ela não se perde. Depois que você confirma a família e clica em "Salvar e seguir", ele volta a "Aprovado" sem clique novo, se nada mais mudou nele.
+- Quando todos os formatos esperam a família, os botões "Aprovar" e "Marcar todos" ficam desligados, e a dica deles manda confirmar a família, não renderizar.
+- A regra é a mesma da entrega. A família confirmada no modo de teste continua renderizando, e a entrega continua recusando.
+
+A versão com a chamada na base no formato deitado:
+
+- No formato deitado, a versão regular já era feita no respiro e na margem de antes, e ficava a de nota melhor. A versão "…, com a chamada na base" ficava só no respiro.
+- Agora ela também é feita nas duas margens. Ela é comparada só com ela mesma e não segue a margem da regular.
+- Quem escolhe primeiro é a linha da base, que tem de seguir o alinhamento do KV. No KV centrado, a linha fica centrada no título. No KV alinhado à direita, a linha acaba junto com o título.
+- Se a linha fica no alinhamento só numa margem, fica essa, mesmo com a nota menor. Se sai do alinhamento nas duas, fica a margem em que ela sai menos.
+- Se a linha fica no alinhamento nas duas margens, decide o texto. Quando ele se divide de jeitos diferentes, fica a margem de nota melhor. Quando se divide do mesmo jeito, a versão fica no respiro, como a regular.
+- A linha manda também quando o texto se divide do mesmo jeito nas duas margens. Antes, nesse caso, a versão ficava no respiro mesmo com a linha fora do centro do título, por exemplo, no 1024x768 do KV centrado. Agora ela vai à margem de antes, onde a linha fica centrada.
+- Ela continua entrando só quando a nota dela não é menor que a da regular que ela tira.
+- Nos KVs de teste, ela vai à margem de antes, por exemplo, no 480x160. A divisão do texto pode mudar junto. No 1200x628 do KV centrado, ela fica no respiro, porque na margem de antes a linha sairia do centro do título.
+- A versão centralizada da peça em pé continua no respiro.
+- A galeria continua dentro do tempo da prévia ao vivo, também no KV com muito texto.
+
+O cartão da família no formato deitado:
+
+- Antes, a versão regular refeita na família ficava sempre no respiro, e podia sair em outro tamanho. Por isso o cartão de um formato na família podia ser diferente do cartão do mesmo formato sozinho, até 152 px no 2560x160.
+- Agora, quando a família usa a mesma divisão do texto que o formato sozinho escolheu, o cartão da família sai igual ao do formato sozinho, na mesma margem. Vale para a versão regular e para a versão com a chamada na base.
+- Quando a divisão do texto vem de outro formato da família, a versão regular fica no respiro, como antes. A versão com a chamada na base segue a regra da linha, como no formato sozinho.
+
+As famílias que você já confirmou:
+
+- A versão da galeria subiu para 0.20.3. Toda família confirmada pede a confirmação de novo uma vez, mexida ou não, como na 0.19.4.
+- Até você confirmar, o render deixa os formatos dela sem arte, o painel desliga o Aprovar e a entrega os recusa. A aprovação que você já deu fica suspensa, sem se perder.
+- O que fazer, em cada job: abra a tela e vá a Famílias. Em cada família, confira a galeria e clique em "Confirmar família". Depois, clique em "Salvar e seguir". Por fim, peça o render de novo dos formatos que o painel mostrar pedindo render.
+- No "Salvar e seguir", a família com o layout igual não refaz arquivo nenhum: a aprovação e a arte final ficam. A família com o layout mexido refaz os arquivos dela, e a aprovação deles cai, como em qualquer mudança.
+
 ## 0.20.2 (02/12/2026): a trava atrapalha menos e protege o mesmo
 
 A trava do Claude tinha negado 46 ações no desenvolvimento do Vapt. Na maior parte, era trabalho que não tocava nenhum job. Esta versão tira essas negações. Dentro de um job, nada afrouxa.
@@ -143,7 +197,7 @@ Aviso para os jobs gravados antes da 0.19.4: toda família confirmada pede a con
 - Ao abrir a tela, cada família confirmada aparece pedindo a confirmação, com o botão "Confirmar família" e o rodapé "Falta confirmar N famílias para salvar." de sempre. Não há frase nova. Abrir a tela não grava nada. A família cuja versão saiu da galeria aparece na versão de partida, a 1ª sem falha; as outras ficam na versão que você escolheu.
 - Basta um clique por família. Se o motor mexeu nos blocos, você confirma o layout novo, o que está vendo.
 - No "Salvar e seguir", a família com o layout igual não refaz arquivo nenhum: a aprovação e a arte final ficam. A família com o layout mexido refaz os arquivos dela, e a aprovação deles cai, como em qualquer mudança. O mesmo vale quando o Claude refez a derivação do job antes da sua confirmação.
-- Até você confirmar, a entrega recusa esses formatos e o render pede a derivação de novo. Depois de refeita a derivação, o render faz a arte, mas a entrega continua recusando até a confirmação.
+- Até você confirmar, a entrega recusa esses formatos e o render pede a derivação de novo. Depois de refeita a derivação, o render faz a arte, mas a entrega continua recusando até a confirmação. Desde a 0.20.3, o render também espera a confirmação.
 
 O respiro e a margem:
 
@@ -160,7 +214,7 @@ O alinhamento:
 A versão a mais:
 
 - Cada formato pode ganhar uma versão a mais. Ela é a sua 1ª versão com uma mudança só; quando essa não serve, ela sai da 2ª, da 3ª ou da 4ª. Ela entra em 2º lugar, ou em 3º quando a 2ª é a versão de fundo. Ela nunca é a 1ª.
-- Na peça em pé, "…, com o texto e a chamada centralizados" ("…, com o texto centralizado" quando o KV não tem chamada): título, apoio e chamada vão ao eixo da coluna. Só as caixas mudam; as linhas de cada parágrafo mantêm o alinhamento do KV. O logo que o KV alinhava ao fim do texto vai ao eixo com as outras caixas. O logo que o KV já centrava no texto continua no centro. O logo que o KV alinhava ao começo do texto, ou que não se alinha com texto nenhum, vai ao começo do texto vizinho. Neste último caso, o logo do canto pode trocar de lado; a regra está em aberto com o Duda.
+- Na peça em pé, "…, com o texto e a chamada centralizados" ("…, com o texto centralizado" quando o KV não tem chamada): título, apoio e chamada vão ao eixo da coluna. Só as caixas mudam; as linhas de cada parágrafo mantêm o alinhamento do KV. O logo que o KV alinhava ao fim do texto vai ao eixo com as outras caixas. O logo que o KV já centrava no texto continua no centro. O logo que o KV alinhava ao começo do texto, ou que não se alinha com texto nenhum, vai ao começo do texto vizinho. Neste último caso, o logo do canto pode trocar de lado. Na 0.20.3, esse logo passa a guardar o lado do KV, o logo alinhado ao fim do texto passa a ir ao fim dele, e o alinhado ao começo de um texto vai ao começo desse texto.
 - No formato deitado ou quadrado, quando o KV tem a chamada colada à base, "…, com o destaque e a chamada na base". O bloco ao lado da chamada entra na frase pelo nome dele; sem bloco ao lado, "…, com a chamada na base". A chamada fica na distância própria dela à base, como no KV. O destaque ao lado se alinha pela base com ela e não desce mais que ela. Se título, destaque e chamada terminam juntos à direita no KV, ou têm o mesmo centro, a linha da base acompanha o título. O destaque que não cabe na linha volta ao texto, e só a chamada desce. A linha pode passar por cima da arte livre do KV, mas não passa por cima da figura nem dos legais colados.
 - Na versão com a chamada na base, quando o título da versão regular está acima do tamanho do KV, a chamada nunca passa do título. Quando ele já está abaixo do tamanho do KV, a chamada fica do tamanho do KV, mesmo maior que o título, e só diminui se isso tirar o título do piso.
 - A versão a mais só entra quando a 1ª não tem falha, quando ela mesma não tem falha nem figura de fundo, quando ela não repete outra versão e quando a nota dela não é menor que a da regular que ela tira. Nas faixas muito alongadas, ela tende a não entrar.

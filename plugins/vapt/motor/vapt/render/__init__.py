@@ -91,6 +91,13 @@ def _render(args):
         return Resultado(comando='render', codigo=int(Codigo.USO), situacao='erro', pasta_job=pasta,
                          o_que_fazer='O render só funciona numa pasta de job do Vapt.',
                          linhas_humanas=['A pasta não é um job do Vapt.'])
+    if execucao.sem_familia_confirmada(pasta, args.formato):
+        # 03/12: a arte so sai da familia confirmada (a mesma regra da entrega); o render nao faz nada e diz por que
+        from vapt.tela import tarefas
+        frase = '%s %s' % (tarefas.texto_sem_arte([args.formato]), tarefas.NADA_RENDERIZADO)
+        nucleo.registrar_evento(pasta, 'render_parou', formato=args.formato, motivo=execucao.MOTIVO_SEM_FAMILIA)
+        return Resultado(comando='render', codigo=int(Codigo.RECUSADO), situacao='bloqueado', fase='render',
+                         pasta_job=pasta, o_que_fazer=frase, contagens={'sem_familia': 1}, linhas_humanas=[frase])
     try:
         _contrato, bloqueios, confirmar = execucao.montar_contrato(pasta, args.formato)
         if bloqueios:

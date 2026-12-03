@@ -81,7 +81,7 @@ from vapt.derivacao import validacao as mod_validacao
 # partida (proposta.versao_de_partida) ou a copia do layout aos outros arquivos (proposta.layout_da_familia). Nao sobe
 # com conserto da tela, do salvar, do render ou da entrega, nem com refatoracao de saida igual. O teste-guarda
 # (test_confirmacao_da_galeria) guarda o sha da galeria dos KVs sinteticos de cada valor
-GALERIA_VERSAO = '0.19.4'
+GALERIA_VERSAO = '0.20.3'
 
 
 def confirmacao_da_galeria_de_agora(conf):
@@ -857,14 +857,21 @@ def _atraves(at, seq, grupo, dims, s, kc, trilha, bb, tol, centro, folga=0.0):
     titulo da coluna do conteudo) levava o grupo todo para o comeco dela, e o recuo do KV sumia. centro (a versao
     centralizada da peca em pe, n 216, 3; so nas colunas): os atomos
     que nao sao marca centrados na trilha, e a marca no comeco do proximo atomo da trilha que nao e marca (do anterior,
-    quando nao ha proximo), sem passar da trilha; a marca que o KV ja centrava no texto (no grupo de mesmo centro com
+    quando nao ha proximo) quando o centro dela ficava na metade do comeco da caixa do conteudo do KV; na metade do
+    fim, no fim dele; a menos da tolerancia do meio, no eixo (n 225: o logo guarda o lado do KV). Dos dois lados, a
+    marca mais larga que o texto fica no eixo, e nunca passa para a outra metade nem do fim da trilha (n 225). A marca
+    que o KV alinhava ao comeco de um texto (com ou sem o fim) vai sempre ao comeco desse texto, com o mesmo piso (n
+    225); a fileira de marcas de _lado_a_lado decide uma vez, pela uniao dela no KV, e vai junta (n 225), salvo a
+    marca dela que o KV centrava no texto ou alinhava a outra borda dele, que segue a regra dela, e o que fica decide
+    pela uniao do que ficou (n 225, 3a leva);
+    a marca que o KV ja centrava no texto (no grupo de mesmo centro com
     um atomo que nao e marca, ou com o centro a menos da tolerancia do de um atomo de texto da trilha; n 217, 3) fica
-    centrada na trilha, como o texto, e a marca que o KV alinhava ao fim do texto, e nao ao comeco dele, vai ao eixo
-    central com as outras caixas, sem trocar de lado (n 218, 1). O atomo e marca so quando todos os elementos dele
-    sao de classe marca: o atomo misto (a chamada que divide o atomo com o logo ao lado dela, qualquer que seja o tamanho do logo)
-    fica centralizado como um bloco so, como o bloco da base (_na_base). O atomo mais largo que a trilha (o fluxo no piso da
-    133) fica centrado nela tambem, com a sobra dividida pelos dois lados, e nao encostado no comeco: senao ele saia do
-    eixo dos outros. So as caixas: as linhas do paragrafo mantem o alinhamento do KV."""
+    centrada na trilha, como o texto, e a marca que o KV alinhava ao fim do texto, e nao ao comeco dele, vai ao fim
+    desse texto, sem passar do eixo para a metade do comeco e sem trocar de lado (n 218, 1 e n 225). O atomo e marca
+    so quando todos os elementos dele sao de classe marca: o atomo misto (a chamada que divide o atomo com o logo ao
+    lado dela, qualquer que seja o tamanho do logo) fica centralizado como um bloco so, como o bloco da base
+    (_na_base). O atomo mais largo que a trilha (o fluxo no piso da 133) fica centrado nela tambem, com a sobra
+    dividida pelos dois lados, e nao encostado no comeco: senao ele saia do eixo dos outros. So as caixas: as linhas do paragrafo mantem o alinhamento do KV."""
     a = {i: dims[i][kc] * s for i in seq}
     out = {}
     for i in seq:
@@ -894,34 +901,109 @@ def _atraves(at, seq, grupo, dims, s, kc, trilha, bb, tol, centro, folga=0.0):
         for i in seq:
             if i not in marca:
                 out[i] = (trilha - a[i]) / 2.0  # numero-neutro: centro
-        def _meio_kv(j):
-            return (at[j]['caixa_kv'][kc] + at[j]['caixa_kv'][kc + 2]) / 2.0  # numero-neutro: centro
 
-        def _junto_ao_texto(i, modo, membros, lado):
-            # a marca alinhada no KV a um atomo de texto da trilha pelo lado (inicio, fim ou centro): no grupo de
-            # alinhamento (n 216, 2) com um atomo que nao e marca, ou a menos da tolerancia da n 168 de um deles,
-            # mesmo quando o texto entrou num grupo de outro criterio
-            ponto = {'inicio': lambda j: at[j]['caixa_kv'][kc], 'fim': lambda j: at[j]['caixa_kv'][kc + 2],
-                     'centro': _meio_kv}[lado]
-            return (modo == lado and any(j not in marca for j in membros)) or \
-                any(abs(ponto(j) - ponto(i)) <= tol for j in seq if j not in marca)
+        def _junto_ao_texto(c, modo, membros, lado):
+            # os atomos de texto da trilha a que a marca (a caixa c dela no KV) se alinhava no KV pelo lado (inicio,
+            # fim ou centro; vazio quando nenhum): no grupo de alinhamento (n 216, 2) com ela, ou a menos da
+            # tolerancia da n 168 dela, mesmo quando o texto entrou num grupo de outro criterio
+            ponto = {'inicio': lambda x: x[kc], 'fim': lambda x: x[kc + 2],
+                     'centro': lambda x: (x[kc] + x[kc + 2]) / 2.0}[lado]  # numero-neutro: centro
+            return [j for j in seq if j not in marca and
+                    ((modo == lado and j in membros) or abs(ponto(at[j]['caixa_kv']) - ponto(c)) <= tol)]
+
+        def _borda(c, solta):
+            # a borda do texto que a caixa c do KV segue, na ordem dos ramos abaixo ('centro', 'fim' ou 'inicio');
+            # sem alinhamento com texto, None, ou o lado dela na caixa do conteudo do KV quando solta (o ramo do viz)
+            if _junto_ao_texto(c, None, (), 'centro'):
+                return 'centro'
+            inicio = _junto_ao_texto(c, None, (), 'inicio')
+            if _junto_ao_texto(c, None, (), 'fim') and not inicio:
+                return 'fim'
+            if inicio or not solta:
+                return 'inicio' if inicio else None
+            lado = (c[kc] + c[kc + 2]) / 2.0 - (b0 + b1) / 2.0  # numero-neutro: centro
+            return 'centro' if abs(lado) <= tol else 'fim' if lado > 0 else 'inicio'
+        # n 225 (3a leva): a marca da fileira que o KV centrava no texto (n 217, 3), ou alinhava a uma borda do texto
+        # diferente da que a fileira segue, sai do bloco e segue a regra dela; as da mesma borda continuam juntas. Com
+        # a fileira mandando sempre, o logo centrado no titulo ao lado de um que acabava com ele ia 284 px do eixo
+        fileira = dict(grupo)
+
+        def _do_bloco(i):
+            # a caixa no KV do que ficou na fileira de i: a uniao dos que nao sairam. As marcas que sairam nao decidem
+            # o lado nem a borda das que ficaram: pela uniao da fileira inteira, o logo solto da metade do comeco ia ao
+            # fim do apoio com a fileira, depois de sair dela o logo que acabava com o apoio, e a ordem do KV virava
+            return _uniao([at[j]['caixa_kv'] for j in seq if fileira[j] == fileira[i]])
+        while True:
+            # refeito ate estabilizar: sem uma marca que saiu, a uniao do que ficou pode seguir outra borda, e a marca
+            # que seguia a borda de antes sai tambem (a centrada no titulo ia ao comeco do texto com o logo solto)
+            saem = [i for i in seq if i in marca and fileira[i] is not None and
+                    _borda(at[i]['caixa_kv'], False) not in (None, _borda(_do_bloco(i), True))]
+            if not saem:
+                break
+            for i in saem:
+                fileira[i] = None
+        feitas = set()
         for n, i in enumerate(seq):
-            if i in marca:
+            if i in marca and i not in feitas:
+                # n 225: a fileira de marcas que _lado_a_lado junta (os logos de parceiro lado a lado no KV) decide
+                # uma vez, pela caixa da uniao dela no KV, e todas vao juntas a mesma referencia (o comeco do texto, o
+                # eixo ou o fim do texto, com o mesmo piso, o do maior). Cada uma pelo proprio centro, a fileira virava
+                # escada. A marca sozinha (ou que saiu da fileira) e o bloco de uma
+                bloco = [i] if fileira[i] is None else [j for j in seq if j in marca and fileira[j] == fileira[i]]
+                feitas.update(bloco)
+                c = at[i]['caixa_kv'] if fileira[i] is None else _do_bloco(i)
+                maior = max(a[j] for j in bloco)
                 viz = [j for j in seq[n + 1:] if j not in marca] or [j for j in seq[:n][::-1] if j not in marca]
                 modo, _ref, membros = alinhados.get(i, (None, None, ()))
-                if _junto_ao_texto(i, modo, membros, 'centro'):
+                inicio = _junto_ao_texto(c, modo, membros, 'inicio')
+                if _junto_ao_texto(c, modo, membros, 'centro'):
                     # n 217, 3: a marca que o KV ja centrava no texto (o grupo de mesmo centro da n 216, 2, ou o
                     # centro dela a menos da tolerancia da n 168 do de um atomo de texto da trilha, mesmo quando o
                     # texto entrou no grupo que comeca ou acaba junto) continua centrada, como o texto
-                    out[i] = (trilha - a[i]) / 2.0  # numero-neutro: centro
-                elif _junto_ao_texto(i, modo, membros, 'fim') and not _junto_ao_texto(i, modo, membros, 'inicio'):
-                    # n 218, 1: a marca que o KV alinhava ao fim do texto (e nao ao comeco dele) vai ao eixo central,
-                    # com as outras caixas; no comeco do texto, ela trocava de lado
-                    out[i] = (trilha - a[i]) / 2.0  # numero-neutro: centro
+                    for j in bloco:
+                        out[j] = (trilha - a[j]) / 2.0  # numero-neutro: centro
+                elif _junto_ao_texto(c, modo, membros, 'fim') and not inicio:
+                    # n 218, 1 e n 225: a marca que o KV alinhava ao fim do texto (e nao ao comeco dele) vai ao fim
+                    # do texto a que ela se alinhava (o primeiro depois dela na trilha; sem ele, o ultimo antes), como a
+                    # marca solta da metade do fim, com o mesmo piso no eixo: mais larga que o texto, ela fica no
+                    # eixo, e nunca passa para a metade do comeco. No comeco do texto, ela trocava de lado
+                    fim = set(_junto_ao_texto(c, modo, membros, 'fim'))
+                    t = next(j for j in seq[n + 1:] + seq[:n][::-1] if j in fim)
+                    ref = max(out[t] + a[t], (trilha + maior) / 2.0)  # numero-neutro: centro
+                    for j in bloco:
+                        out[j] = ref - a[j]
+                elif inicio:
+                    # n 225: a marca que o KV alinhava ao comeco de um texto (com ou sem o fim, n 218, 1) vai ao
+                    # comeco desse texto (o primeiro depois dela na trilha; sem ele, o ultimo antes), e nao ao do
+                    # texto vizinho, qualquer que seja o lado dela no KV: no comeco do vizinho, o logo da metade do
+                    # fim que acabava com o titulo e comecava com o apoio ia 250 px para a metade do comeco
+                    ini = set(inicio)
+                    t = next(j for j in seq[n + 1:] + seq[:n][::-1] if j in ini)
+                    for j in bloco:
+                        out[j] = min(out[t], (trilha - maior) / 2.0)  # numero-neutro: centro
                 elif viz:
-                    # no comeco do texto (que pode comecar antes da trilha, quando e mais largo que ela), sem passar
-                    # do fim da trilha; a marca mais larga que a trilha fica centrada nela, como o texto
-                    out[i] = min(out[viz[0]], max(trilha - a[i], (trilha - a[i]) / 2.0))  # numero-neutro: centro
+                    # n 225: a marca sem alinhamento com o texto guarda o lado do KV. Pelo centro dela na
+                    # caixa do conteudo do KV: a menos da tolerancia do meio, no eixo central; na metade do fim, no
+                    # fim do texto (o espelho do comeco); na metade do comeco, no comeco do texto, como antes
+                    lado = (c[kc] + c[kc + 2]) / 2.0 - (b0 + b1) / 2.0  # numero-neutro: centro
+                    if abs(lado) <= tol:
+                        for j in bloco:
+                            out[j] = (trilha - a[j]) / 2.0  # numero-neutro: centro
+                    elif lado > 0:
+                        # no fim do texto (que pode acabar depois da trilha, quando e mais largo que ela), sem passar
+                        # do eixo para o outro lado: a marca mais larga que o texto (ou que a trilha) fica no eixo. No
+                        # fim do texto mais estreito que ela, o centro dela ia para a metade do comeco, e a ordem do KV
+                        # virava (o logo do canto ao lado do legal estreito: a versao centralizada saia da galeria)
+                        ref = max(out[viz[0]] + a[viz[0]], (trilha + maior) / 2.0)  # numero-neutro: centro
+                        for j in bloco:
+                            out[j] = ref - a[j]
+                    else:
+                        # no comeco do texto (que pode comecar antes da trilha, quando e mais largo que ela), com o
+                        # mesmo piso no eixo do lado do fim (n 225): a marca mais larga que o texto (ou que a trilha)
+                        # fica no eixo, e nunca passa para a metade do fim (no comeco da chamada estreita, o logo
+                        # largo passava ate 68 px do eixo); assim ela tambem nao passa do fim da trilha
+                        for j in bloco:
+                            out[j] = min(out[viz[0]], (trilha - maior) / 2.0)  # numero-neutro: centro
     return out
 
 
@@ -1503,9 +1585,12 @@ def gerar(cf, p, forcada=None, margens=True):
     estreito deixa a faixa de borda, a figura em banda ou a linha da base abaixo do piso) tambem sai no quadro de
     antes: o bloco pequeno demais volta a margem de antes nessa versao, e a versao nao some da galeria (n 216, 1).
     No formato deitado, a regular que sai no respiro sai tambem na margem de antes, e fica a de nota melhor
-    (_melhor_das_margens; n 218, 5); a versao a mais fica no respiro. margens False: a regular sai so no respiro, com
-    'margem_pendente', e quem a usa chama _melhor_das_margens depois (variantes: so nas que vao ao solver, pelo tempo
-    da previa)."""
+    (_melhor_das_margens; n 218, 5). A versao com a chamada na base (p['base']) tambem, comparada com ela mesma nas
+    duas margens, nunca com a margem da regular: com a linha da base no alinhamento do KV nas duas, decide a nota; so
+    numa, fica essa; fora nas duas, fica a de menor desvio (n 225), tambem com a mesma divisao do texto nas duas
+    (n 225, 3a leva); a centralizada (p['centro'], so na peca em pe)
+    fica no respiro. margens False: a regular sai so no respiro, com 'margem_pendente', e quem a usa chama
+    _melhor_das_margens depois (variantes: so nas que vao ao solver, pelo tempo da previa)."""
     quadro = cf.get('quadro_do_fluxo') or cf['quadro']
     v = _gerar_no_quadro(cf, p, forcada, quadro)
     if quadro == cf['quadro']:
@@ -1515,11 +1600,12 @@ def gerar(cf, p, forcada=None, margens=True):
     piso = limites.valor('derivacao.escala_conteudo_min_da_regra') / limites.valor('derivacao.familia_ajuste_escala_min')
     menor = _menor_sobre_a_regra(cf, v)
     if menor >= piso:
-        if mod_escala.orientacao(cf['W'], cf['H']) != 'horizontal' or any(p.get(k) for k in SUFIXO_A_MAIS):
-            # a versao a mais fica no respiro: a linha da base refaz o fluxo varias vezes, e a margem de antes dobrava
-            # o tempo dela (a previa do KV denso do teste de tempo chegava perto do teto); seguir a margem da regular a
-            # tirava da galeria quando a regular so ganhava um fio na margem de antes
+        if mod_escala.orientacao(cf['W'], cf['H']) != 'horizontal' or p.get('centro'):
             return v
+        # n 225: a versao com a chamada na base tambem passa pela melhor das duas margens, comparada com ela mesma
+        # no respiro e na margem de antes (_melhor_das_margens). Ela nunca segue a margem da regular:
+        # isso a tirava da galeria quando a regular so ganhava um fio na margem de antes. A n 217, 2 (a nota dela
+        # contra a da regular que ela tira) vale depois da escolha (_com_a_versao_a_mais)
         return dict(v, margem_pendente=True) if not margens else _melhor_das_margens(cf, p, forcada, v)
     v2 = _gerar_no_quadro(cf, p, forcada, cf['quadro'])
     # no empate (as duas presas no piso da 133, com a mesma menor escala), fica a margem de antes: o quadro do fluxo e
@@ -1531,15 +1617,96 @@ def _melhor_das_margens(cf, p, forcada, v):
     """No formato deitado, a candidata v (no respiro do conteudo, n 217, 6) ou a mesma versao na margem de antes, a de
     nota melhor (n 218, 5): quando o respiro troca a divisao do texto (o tipo ou as trilhas da particao) e a nota antes
     do solver cai, fica a margem de antes. Com a mesma divisao, fica o respiro (a troca que o Duda escolheu na n 217,
-    6: o texto so encolhe um pouco)."""
+    6: o texto so encolhe um pouco). Na versao com a chamada na base (p['base'], n 225), a nota so decide quando as
+    duas margens tem a linha da base no alinhamento do KV (_linha_no_alinhamento; n 218, 6). Quando so uma tem, fica
+    essa; quando a linha sai do alinhamento nas duas, fica a margem em que ela sai menos (_desvio_da_linha; n 225, 2a
+    leva de 03/12). Essa regra da linha vale tambem com a mesma divisao nas duas margens (n 225, 3a leva de 03/12):
+    com a linha no alinhamento nas duas, fica o respiro. Com a estrutura forcada igual a da versao livre (na margem de
+    antes ou no respiro), sai a propria versao livre, na regular e na chamada na base (n 225); com outra estrutura, as
+    duas margens tem a mesma divisao e ela fica no respiro, salvo a chamada na base, que segue a regra da linha."""
     v = {k: x for k, x in v.items() if k != 'margem_pendente'}
+    if forcada is not None:
+        # com a estrutura forcada (variante_para_grupo), as duas margens tem a mesma divisao e a versao ficava sempre no
+        # respiro. Quando a estrutura e a da versao livre que foi a margem de antes, sai a propria versao livre: a
+        # refeita com a estrutura forcada na margem de antes saia ate 1,2 px longe da galeria (revisao 11 de 29/11).
+        # Com a estrutura de outro membro, fica no respiro, como a regra da mesma divisao manda: seguir a margem da
+        # livre levava a margem de antes uma estrutura que la tinha nota pior (revisao do ponto c de 03/12).
+        # n 225 (2a leva de 03/12): vale tambem na regular, que na familia saia no respiro ate 152 px longe da galeria
+        # do formato sozinho (2560 x 160; 22 px no 970 x 250). Vale tambem com a versao livre no respiro: a refeita
+        # com a estrutura forcada no respiro, com a mesma particao, saia com outra escala do fluxo, ate 149 px longe da
+        # galeria do formato sozinho (KV CHAMADA_COM_LOGO no 3000 x 250; 114,6 px no 1920 x 192)
+        livre = _gerar_no_quadro(cf, p, None, cf['quadro_do_fluxo'])
+        escolhida = None if livre is None else _melhor_das_margens(cf, p, None, livre)
+        if escolhida is not None and _divisao(escolhida) == (forcada[0], tuple(forcada[1])):
+            return escolhida
+        if not p.get('base'):
+            return v
+        # n 225 (3a leva de 03/12): com a estrutura de outro membro, a chamada na base segue a regra da linha como com
+        # a mesma divisao no formato sozinho, abaixo
+        v2 = _gerar_no_quadro(cf, p, forcada, cf['quadro'])
+        return v if v2 is None else _pela_linha(cf, v, v2) or v
     v2 = _gerar_no_quadro(cf, p, forcada, cf['quadro'])
-    if v2 is None or _divisao(v2) == _divisao(v):
+    if v2 is None:
+        return v
+    if p.get('base'):
+        # n 225 (2a leva de 03/12): so uma margem com a linha da base no alinhamento do KV, fica essa; nenhuma, fica a
+        # de menor desvio (no empate, o respiro); as duas, decide a nota, abaixo. Antes, a linha fora na margem de
+        # antes deixava o respiro, mesmo com a linha mais fora la (KV CAMADAS_A_DIREITA no 1280 x 720: 154,7 px no
+        # respiro, 101,9 px na margem de antes). n 225 (3a leva de 03/12): vale tambem com a mesma divisao nas duas
+        # margens, antes da regra da mesma divisao; com a linha no alinhamento nas duas, fica o respiro (n 217, 6).
+        # Antes, a mesma divisao deixava o respiro com a linha fora (KV CAMADAS_CENTRADAS no 1024 x 768: 31,76 px no
+        # respiro, tolerancia 10,24 px, contra 0 px na margem de antes)
+        pela_linha = _pela_linha(cf, v, v2)
+        if pela_linha is not None:
+            return pela_linha
+    if _divisao(v2) == _divisao(v):
         return v
     fundo = _fundo_de(cf, p)
     n1 = nota(cf, v, falhas_previstas(cf, v['caixas'], v['sangra'], fundo))
     n2 = nota(cf, v2, falhas_previstas(cf, v2['caixas'], v2['sangra'], fundo))
     return v2 if n2 > n1 + MESMA_NOTA else v
+
+
+def _pela_linha(cf, v, v2):
+    """A regra da linha da base entre a candidata v (no respiro) e v2 (na margem de antes), na versao com a chamada na
+    base (n 225): None com a linha no alinhamento do KV nas duas (decide o resto de _melhor_das_margens); senao, a de
+    menor desvio da linha (so uma no alinhamento, fica essa; no empate, o respiro)."""
+    if _linha_no_alinhamento(cf, v) and _linha_no_alinhamento(cf, v2):
+        return None
+    return v2 if _desvio_da_linha(cf, v2) < _desvio_da_linha(cf, v) else v
+
+
+def _linha_no_alinhamento(cf, v):
+    """A candidata v tem a linha da base, e ela continua no alinhamento do KV (n 225; n 218, 6): no modo 'fim', o fim
+    da linha a menos da tolerancia da n 168 (derivacao.alinhamento_intencao_tolerancia sobre o lado maior do formato)
+    do fim do titulo que o fluxo pos; no 'centro', o centro dela do centro dele. No modo 'inicio', ou sem titulo no
+    fluxo, nada a conferir. Na margem de antes do formato deitado, o titulo pode acabar no fim do quadro, e a linha,
+    mais larga que ele, para ali, fora do centro dele (o KV centrado no 1200 x 628, 34,6 px; no 300 x 150, 8,7 px)."""
+    return _desvio_da_linha(cf, v) <= _tolerancia_da_linha(cf)
+
+
+def _tolerancia_da_linha(cf):
+    """A tolerancia da n 168 no formato: derivacao.alinhamento_intencao_tolerancia sobre o lado maior dele."""
+    return limites.valor('derivacao.alinhamento_intencao_tolerancia') * max(cf['W'], cf['H'])
+
+
+def _desvio_da_linha(cf, v):
+    """Quanto a linha da base da candidata v sai do alinhamento do KV, em px (_linha_no_alinhamento; n 225): no modo
+    'fim', a distancia do fim dela ao fim do titulo; no 'centro', a do centro dela ao centro dele. inf sem a linha da
+    base; 0 no modo 'inicio' ou sem titulo no fluxo (nada a conferir)."""
+    if not v['base_is']:
+        return math.inf
+    at = cf['an']['atomos']
+    modo = _alinhamento_da_linha(cf['an'], v['base_is'])
+    linha = [el['id'] for i in v['base_is'] for el in at[i]['els'] if el['id'] in v['caixas']]
+    ids_t = [el['id'] for k, a in enumerate(at) if k not in v['base_is']
+             and any(e['funcao'] == 'titulo' for e in a['els']) for el in a['els'] if el['id'] in v['caixas']]
+    if modo not in ('fim', 'centro') or not ids_t or not linha:
+        return 0.0
+    t, u = _uniao([v['caixas'][i] for i in ids_t]), _uniao([v['caixas'][i] for i in linha])
+    if modo == 'fim':
+        return abs(u[2] - t[2])
+    return abs(u[0] + u[2] - t[0] - t[2]) / 2.0  # numero-neutro: centro
 
 
 def _divisao(v):

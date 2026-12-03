@@ -14,7 +14,9 @@ conferir() devolve, por formato do briefing, as falhas que impedem entregar (ou 
     tambem e refeita), e tem de sair sem bloqueio, igual ao gravado e com as mesmas decisoes que o DA aceitou;
   - familia e proposta (so o entregar; decisoes-v1.md, 167): no briefing com as familias da tela (composicoes), o
     formato fora de uma familia confirmada recusa; a proposta da galeria (derivacao/<formato>.json com o caminho
-    galeria) sem a confirmacao da familia recusa;
+    galeria) sem a confirmacao da familia recusa. No aprovar vale a regra do render
+    (vapt.render.execucao.sem_familia_confirmada, que aceita a confirmacao do modo de teste; n 225), com o mesmo
+    codigo familia_sem_confirmacao;
   - aprovacao (so o entregar, nº 138): o registro do formato em briefing/aprovacao.json, com os hashes de agora e o
     arquivo final que o encoder da agora. A aprovacao do modo de teste da tela (meio medicao ou origem
     fixture_de_teste; M7b, B4) e recusada (aprovacao_de_teste), com o meio e a origem gravados nas medidas; o sentido
@@ -106,29 +108,56 @@ def conferir_familia(pasta, briefing, formato):
     da galeria gravada tem de ser de familia confirmada. O gravador do briefing (vapt.briefing.salvar, da tela e do
     terminal) sempre grava as composicoes: briefing sem elas nao passou pela confirmacao das familias e o formato
     falha (revisao do M7a)."""
-    from vapt.derivacao import galeria as mg
-    from vapt.derivacao import nucleo as nd
     falhas = []
+    if familia_sem_confirmacao(briefing, formato):
+        falhas.append(_falha('familia_sem_confirmacao'))
+    if proposta_sem_confirmacao(pasta, formato):
+        falhas.append(_falha('proposta_sem_confirmacao'))
+    return falhas
+
+
+def familia_sem_confirmacao(briefing, formato, *, so_do_da=True):
+    """True quando o formato nao esta numa familia confirmada nas composicoes do briefing (a metade do briefing de
+    conferir_familia). so_do_da falso e o render (03/12, decisao do Duda: o render nao faz arte de familia nao
+    confirmada), com as excecoes dele: a confirmacao do modo de teste vale, e o briefing sem as familias da tela
+    (sem composicoes) nao tem familia a confirmar."""
+    from vapt.derivacao import galeria as mg
     comps = briefing.get('composicoes')
     if comps is None:
-        falhas.append(_falha('familia_sem_confirmacao'))
-    else:
-        comp = next((c for c in comps if formato in c['formatos']), None)
-        # so a confirmacao do DA na janela da tela vale (a do modo de teste, fixture_de_teste e medicao, nao), e so a
-        # dada na galeria de agora (decisoes-v1.md, n 218, 7: a do job gravado antes da 0.19.4 pede outra)
-        conf = (comp or {}).get('confirmacao') or {}
-        if comp is None or not comp['confirmada'] or conf.get('origem') != 'da' or conf.get('meio') != 'tela' or \
-                not mg.confirmacao_da_galeria_de_agora(conf):
-            falhas.append(_falha('familia_sem_confirmacao'))
+        return so_do_da
+    comp = next((c for c in comps if formato in c['formatos']), None)
+    # so a dada na galeria de agora (decisoes-v1.md, n 218, 7: a do job gravado antes da 0.19.4 pede outra)
+    conf = (comp or {}).get('confirmacao') or {}
+    if comp is None or not comp['confirmada'] or not mg.confirmacao_da_galeria_de_agora(conf):
+        return True
+    # para a entrega, so a confirmacao do DA na janela da tela vale (a do modo de teste, fixture_de_teste e medicao,
+    # nao)
+    return so_do_da and (conf.get('origem') != 'da' or conf.get('meio') != 'tela')
+
+
+def proposta_sem_confirmacao(pasta, formato):
+    """True quando derivacao/<formato>.json e a versao da galeria ou a copia do arquivo de edicao (decisao 199) de uma
+    familia sem confirmacao (proposta.confirmada falso). A entrega (conferir_familia) e o render (vapt.render.execucao
+    e vapt.tela.ato_render; 03/12, o render nao faz arte de familia nao confirmada) usam a mesma regra, com a de
+    familia_sem_confirmacao. Sem derivacao
+    legivel, ou na derivacao que nao e proposta (o briefing sem as familias da tela), False. A confirmacao do modo de
+    teste conta aqui (a proposta a leva): a entrega a recusa a parte, pela origem gravada no briefing."""
+    from vapt.derivacao import nucleo as nd
     arq = Path(pasta) / nd.PASTA / ('%s.json' % formato)
     try:
         d = contratos.ler(arq, nd.ESQUEMA) if arq.is_file() else None
     except contratos.ErroContrato:
         d = None
+    return derivacao_sem_confirmacao(d)
+
+
+def derivacao_sem_confirmacao(d):
+    """A regra de proposta_sem_confirmacao sobre a derivacao ja lida (d: o conteudo de derivacao/<formato>.json, ou
+    None sem derivacao legivel). O painel da tela (vapt.tela.estado) le a derivacao uma vez por montagem e passa por
+    aqui, sem ler o arquivo de novo."""
     # a versao da galeria e a copia do arquivo de edicao (decisao 199) so saem com a familia confirmada pelo DA
-    if d is not None and d.get('caminho') in ('galeria', 'familia') and not (d.get('proposta') or {}).get('confirmada'):
-        falhas.append(_falha('proposta_sem_confirmacao'))
-    return falhas
+    return d is not None and d.get('caminho') in ('galeria', 'familia') and \
+        not (d.get('proposta') or {}).get('confirmada')
 
 
 def confirmacao_de_teste(pasta):
@@ -251,6 +280,7 @@ def conferir(pasta, formatos=None, *, origem=True, aprovacao=True, final=True, s
     formato, como a cor de achatamento) nao e falha: fica em recusa_do_encoder, sem aprovacao a conferir, e a entrega
     manda o formato para reprovados com a regra e a sugestao. No aprovar, e falha (nao ha arquivo para aprovar)."""
     from vapt.entrega import validar
+    from vapt.render import execucao
     pasta = Path(pasta).resolve()
     saida = {'briefing': None, 'formatos': {}}
     try:
@@ -293,6 +323,10 @@ def conferir(pasta, formatos=None, *, origem=True, aprovacao=True, final=True, s
         falhas += conferir_rotacao(do_briefing[fid], params_f)
         if origem:
             falhas += conferir_familia(pasta, b, fid)
+        elif execucao.sem_familia_confirmada(pasta, fid, briefing=b):
+            # decisoes-v1.md, n 225 (resposta 6 do Duda, 03/12): o aprovar segue a regra do render (com as excecoes
+            # dele) e recusa o formato de familia sem confirmacao, como o painel diz antes do clique
+            falhas.append(_falha('familia_sem_confirmacao'))
         atual, _rel, f_render = _render_do_formato(pasta, fid, job_id, kv, impressao_do_formato(pasta, b, fid))
         falhas += f_render
         arq_final, recusa = None, None

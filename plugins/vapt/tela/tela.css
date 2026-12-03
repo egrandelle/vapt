@@ -2409,7 +2409,9 @@ button.membro:active { transform: scale(0.98); }
 /* a situacao de cada formato: azul no render em dia, verde no aprovado, atencao no que pede render, vermelho no que caiu */
 .chip-renderizado { background: var(--tip-bg); color: var(--link); }
 .chip-aprovado { background: var(--ok-bg); color: var(--ok); }
-.chip-desatualizado, .chip-pede_render { background: var(--warn-bg); color: var(--warn); }
+/* n 225: a familia sem confirmacao (o render pula, o aprovar recusa) pede atencao como o render que falta */
+.chip-desatualizado, .chip-pede_render,
+.chip-familia_sem_confirmacao { background: var(--warn-bg); color: var(--warn); }
 .chip-aprovacao_caida { background: var(--bad-bg); color: var(--bad); }
 .chip-sem_derivacao { color: var(--text2); }
 .etiqueta-painel { font-size: var(--t-12); color: var(--text2); white-space: nowrap; }

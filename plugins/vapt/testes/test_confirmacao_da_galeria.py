@@ -278,6 +278,7 @@ def _galeria_movida(escolhida):
 # (ids, ordem ou caixas das versoes de algum KV) pede GALERIA_VERSAO nova e o sha dela aqui (n 218, 7)
 SHAS_DA_GALERIA = {
     '0.19.4': '8c90d1c7a95a27e815872323d72fd83e21044e311e78ec9124b4c13e0a3e992b',
+    '0.20.3': '02021c69bd6d5950ffe28f5bb7c22234fb706bf65fe9fd3aaec65d99300c116b',
 }
 ARREDONDA = 2  # numero-neutro: casas decimais da caixa, em px (0,01 px)
 # os KVs inventados da guarda, copiados de test_galeria_versao_a_mais (o KV deitado com a chamada colada a base e o
@@ -291,10 +292,68 @@ CAMADAS_CENTRO = [(1, 'pixel', [0, 0, 1080, 1920], None), (2, 'pixel', [400, 100
                   (3, 'texto', [100, 300, 980, 700], 150), (4, 'texto', [150, 760, 946, 880], 44),
                   (5, 'texto', [296, 1620, 776, 1720], 50)]
 FUNCOES_CENTRO = {1: 'fundo', 2: 'logo_principal', 3: 'titulo', 4: 'texto_de_apoio', 5: 'cta'}
+# o KV em pe com o logo, o titulo, o apoio e a chamada acabando no mesmo x (980), de comecos diferentes (copiado de
+# test_galeria_versao_a_mais): o logo que o KV alinhava ao fim do texto. No 1080 x 1920 e no 300 x 600, a versao
+# centralizada entra na galeria com o logo no fim do titulo (n 225; antes, no eixo, n 218, 1)
+CAMADAS_FIM = [(1, 'pixel', [0, 0, 1080, 1920], None), (2, 'pixel', [700, 100, 980, 200], None),
+               (3, 'texto', [100, 300, 980, 700], 150), (4, 'texto', [300, 760, 980, 880], 44),
+               (5, 'texto', [500, 1620, 980, 1720], 50)]
 REGRAS = {'fundo': 'raiz_area', 'sujeito': 'altura', 'titulo': 'altura', 'texto_de_apoio': 'altura', 'cta': 'altura',
           'grafismo': 'altura', 'logo_principal': 'altura', 'texto_legal': 'altura', 'destaque_numerico': 'altura'}
 ANCORAS = {'fundo': ('centro', 'meio'), 'titulo': ('esquerda', 'topo'), 'destaque_numerico': ('esquerda', 'meio'),
            'texto_de_apoio': ('esquerda', 'meio'), 'cta': ('esquerda', 'base'), 'logo_principal': ('direita', 'topo')}
+# o KV deitado com o titulo, o destaque e a chamada de mesmo centro: no 1200 x 628, a versao com a chamada na base tem
+# nota melhor na margem de antes, mas la a linha da base sai do centro do titulo, e ela fica no respiro (n 225); na
+# familia com o 1280 x 720 tambem
+CAMADAS_CENTRADAS = [(1, 'pixel', [0, 0, 1920, 1080], None), (3, 'texto', [470, 140, 1450, 400], 120),
+                     (5, 'texto', [700, 720, 980, 780], 40), (4, 'texto', [1040, 700, 1220, 800], 100),
+                     (6, 'texto', [740, 900, 1180, 1030], 60), (7, 'pixel', [810, 20, 1110, 120], None)]
+ANCORAS_CENTRADAS = dict(ANCORAS, titulo=('centro', 'topo'), destaque_numerico=('centro', 'meio'),
+                         texto_de_apoio=('centro', 'meio'), cta=('centro', 'base'), logo_principal=('centro', 'topo'))
+# o KV em pe com o texto a esquerda e a fileira de tres logos de parceiro lado a lado embaixo, sem alinhamento com texto
+# nenhum, com a uniao no meio da caixa do conteudo (copiado de test_galeria_versao_a_mais, FILEIRAS['eixo']; o caso da
+# revisao de 03/12): no 1080 x 1920, no 300 x 600 e na familia dos dois, a versao centralizada entra na galeria com a
+# fileira junta no eixo (n 225, 2a leva de 03/12). Cada logo pelo proprio centro, a fileira virava escada; antes da
+# 0.20.3, ia toda ao comeco do texto
+CAMADAS_FILEIRA = [(1, 'pixel', [0, 0, 1080, 1920], None), (3, 'texto', [100, 200, 900, 600], 150),
+                   (4, 'texto', [100, 660, 800, 780], 44), (5, 'texto', [100, 1400, 600, 1500], 50),
+                   (21, 'pixel', [130, 1700, 250, 1800], None), (22, 'pixel', [560, 1700, 700, 1800], None),
+                   (23, 'pixel', [820, 1700, 960, 1800], None)]
+FUNCOES_FILEIRA = {1: 'fundo', 3: 'titulo', 4: 'texto_de_apoio', 5: 'cta', 21: 'logo_de_parceiro',
+                   22: 'logo_de_parceiro', 23: 'logo_de_parceiro'}
+REGRAS_FILEIRA = dict(REGRAS, logo_de_parceiro='altura')
+ANCORAS_FILEIRA = dict(ANCORAS, logo_de_parceiro=('centro', 'base'))
+# n 225 (2a e 3a leva de 03/12), os KVs em pe da versao centralizada no 1080 x 1920, copiados de
+# test_galeria_versao_a_mais. O logo largo da metade do comeco, depois da chamada estreita, solto e comecando com a
+# chamada: fica no eixo (o piso do lado do comeco; antes, ia ao comeco da chamada, ate 68 px na metade do fim)
+CAMADAS_LOGO_LARGO_SOLTO = [(1, 'pixel', [0, 0, 1080, 1920], None), (3, 'texto', [100, 100, 980, 500], 150),
+                            (4, 'texto', [100, 560, 900, 680], 44), (5, 'texto', [160, 1500, 420, 1600], 50),
+                            (2, 'pixel', [130, 1700, 530, 1800], None)]
+CAMADAS_LOGO_LARGO_NA_CHAMADA = [(1, 'pixel', [0, 0, 1080, 1920], None), (3, 'texto', [100, 100, 980, 500], 150),
+                                 (4, 'texto', [100, 560, 900, 680], 44), (5, 'texto', [160, 1500, 420, 1600], 50),
+                                 (2, 'pixel', [160, 1700, 560, 1800], None)]
+# o logo da metade do fim que acaba com o titulo e comeca com o apoio: vai ao comeco do apoio, o texto com que comecava
+# (antes, ao comeco do titulo, o texto vizinho)
+CAMADAS_LOGO_NO_COMECO_DO_APOIO = [(1, 'pixel', [0, 0, 1080, 1920], None), (2, 'pixel', [600, 100, 800, 200], None),
+                                   (3, 'texto', [100, 300, 800, 700], 150), (4, 'texto', [600, 760, 980, 880], 44),
+                                   (5, 'texto', [100, 1620, 500, 1720], 50)]
+# a fileira de dois logos de parceiro, o grande centrado no titulo e o pequeno acabando com ele: o grande sai da
+# fileira e fica no eixo, o pequeno acaba com o titulo (3a leva, item A; com a fileira mandando sempre, o grande ia ao
+# fim do titulo, 284,1 px do eixo)
+CAMADAS_FILEIRA_COM_CENTRADO = [(1, 'pixel', [0, 0, 1080, 1920], None), (3, 'texto', [100, 200, 980, 600], 150),
+                                (4, 'texto', [300, 660, 800, 780], 44), (5, 'texto', [100, 1400, 600, 1500], 50),
+                                (21, 'pixel', [390, 1700, 690, 1800], None),
+                                (22, 'pixel', [900, 1700, 980, 1780], None)]
+# o KV deitado com o titulo, o destaque e a chamada acabando juntos a direita (copiado de test_galeria_versao_a_mais),
+# no 300 x 250 sozinho e na familia com o 1080 x 1080, nas duas ordens: a versao com a chamada na base segue a linha da
+# base com a mesma divisao nas duas margens (3a leva, item B), tambem com a estrutura de outro membro na familia, e,
+# com a linha fora nas duas margens, fica na de menor desvio (2a leva, item 4; antes, no respiro)
+CAMADAS_A_DIREITA = [(1, 'pixel', [0, 0, 1920, 1080], None), (3, 'texto', [820, 120, 1800, 380], 120),
+                     (5, 'texto', [1320, 720, 1600, 780], 40), (4, 'texto', [1620, 700, 1800, 800], 100),
+                     (6, 'texto', [1360, 900, 1800, 1030], 60), (7, 'pixel', [120, 80, 420, 200], None)]
+ANCORAS_A_DIREITA = dict(ANCORAS, titulo=('direita', 'topo'), destaque_numerico=('direita', 'meio'),
+                         texto_de_apoio=('direita', 'meio'), cta=('direita', 'base'),
+                         logo_principal=('esquerda', 'topo'))
 
 
 def _laudo(largura, altura, camadas):
@@ -310,13 +369,19 @@ def _resumo(vs):
 def _galeria_dos_sinteticos():
     """As galerias que a tela mostra antes de o DA editar, nos KVs inventados dos testes da galeria: de cada formato
     sozinho (galeria.variantes) e da familia com dois formatos em pe (proposta.galeria_da_familia, que usa
-    variante_para_grupo)."""
+    variante_para_grupo). Entre eles, o KV em pe com o logo alinhado ao fim do texto (CAMADAS_FIM). E o KV deitado de
+    mesmo centro, no 1200 x 628 sozinho e na familia com o 1280 x 720. E o KV em pe com a fileira de logos de
+    parceiro (CAMADAS_FILEIRA), no 1080 x 1920 e no 300 x 600 sozinhos e na familia dos dois. E os KVs em pe do logo
+    largo da metade do comeco, do logo que comeca com o apoio e da fileira com um logo centrado no titulo, no 1080 x
+    1920. E o KV deitado alinhado a direita (CAMADAS_A_DIREITA), no 300 x 250 sozinho e na familia com o 1080 x 1080,
+    nas duas ordens (o primeiro formato da a lista das versoes)."""
     kw = {'specs': {}, 'arquivo_specs': None, 'params': None}
     saida = []
     laudo, funcoes = tg._kv_horizontal()
     casos = [('horizontal', laudo, funcoes, None),
              ('base', _laudo(1920, 1080, CAMADAS_BASE), FUNCOES_BASE, REGRAS),
-             ('centro', _laudo(1080, 1920, CAMADAS_CENTRO), FUNCOES_CENTRO, REGRAS)]
+             ('centro', _laudo(1080, 1920, CAMADAS_CENTRO), FUNCOES_CENTRO, REGRAS),
+             ('fim', _laudo(1080, 1920, CAMADAS_FIM), FUNCOES_CENTRO, REGRAS)]
     formatos = [('alto', 1080, 1920), ('alto2', 300, 600), ('largo', 970, 250), ('quadrado', 1080, 1080)]
     for nome, laudo, funcoes, regras in casos:
         b = ap.briefing(funcoes=funcoes, regras=regras, ancoras=None if regras is None else ANCORAS,
@@ -329,6 +394,44 @@ def _galeria_dos_sinteticos():
         fam = pr.galeria_da_familia(ctx, r['kv'], [fs['alto'], fs['alto2']], **kw)
         saida.append([nome, 'familia', {fid: [[n, _resumo([v])[0]] for n, v in pares]
                                         for fid, pares in sorted(fam.items())}])
+    b = ap.briefing(funcoes=FUNCOES_BASE, regras=REGRAS, ancoras=ANCORAS_CENTRADAS,
+                    formatos=[ap.formato(i, w, h) for i, w, h in [('deitado', 1200, 628), ('deitado2', 1280, 720)]])
+    ctx = nd.contexto(_laudo(1920, 1080, CAMADAS_CENTRADAS), b)
+    r = nd.derivar_em_memoria(ctx, specs={})
+    fs = {f['id']: f for f in b['formatos']}
+    saida.append(['centradas', 'deitado', _resumo(mg.variantes(ctx, r['kv'], fs['deitado'], **kw))])
+    fam = pr.galeria_da_familia(ctx, r['kv'], [fs['deitado'], fs['deitado2']], **kw)
+    saida.append(['centradas', 'familia', {fid: [[n, _resumo([v])[0]] for n, v in pares]
+                                           for fid, pares in sorted(fam.items())}])
+    b = ap.briefing(funcoes=FUNCOES_FILEIRA, regras=REGRAS_FILEIRA, ancoras=ANCORAS_FILEIRA,
+                    formatos=[ap.formato(i, w, h) for i, w, h in [('alto', 1080, 1920), ('alto2', 300, 600)]])
+    ctx = nd.contexto(_laudo(1080, 1920, CAMADAS_FILEIRA), b)
+    r = nd.derivar_em_memoria(ctx, specs={})
+    fs = {f['id']: f for f in b['formatos']}
+    for fid in ('alto', 'alto2'):
+        saida.append(['fileira', fid, _resumo(mg.variantes(ctx, r['kv'], fs[fid], **kw))])
+    fam = pr.galeria_da_familia(ctx, r['kv'], [fs['alto'], fs['alto2']], **kw)
+    saida.append(['fileira', 'familia', {fid: [[n, _resumo([v])[0]] for n, v in pares]
+                                         for fid, pares in sorted(fam.items())}])
+    for nome, camadas, funcoes, regras, ancoras in [
+            ('largo_solto', CAMADAS_LOGO_LARGO_SOLTO, FUNCOES_CENTRO, REGRAS, ANCORAS),
+            ('largo_na_chamada', CAMADAS_LOGO_LARGO_NA_CHAMADA, FUNCOES_CENTRO, REGRAS, ANCORAS),
+            ('comeco_do_apoio', CAMADAS_LOGO_NO_COMECO_DO_APOIO, FUNCOES_CENTRO, REGRAS, ANCORAS),
+            ('fileira_com_centrado', CAMADAS_FILEIRA_COM_CENTRADO, FUNCOES_FILEIRA, REGRAS_FILEIRA, ANCORAS_FILEIRA)]:
+        b = ap.briefing(funcoes=funcoes, regras=regras, ancoras=ancoras, formatos=[ap.formato('alto', 1080, 1920)])
+        ctx = nd.contexto(_laudo(1080, 1920, camadas), b)
+        r = nd.derivar_em_memoria(ctx, specs={})
+        saida.append([nome, 'alto', _resumo(mg.variantes(ctx, r['kv'], b['formatos'][0], **kw))])
+    b = ap.briefing(funcoes=FUNCOES_BASE, regras=REGRAS, ancoras=ANCORAS_A_DIREITA,
+                    formatos=[ap.formato(i, w, h) for i, w, h in [('medio', 300, 250), ('quadrado', 1080, 1080)]])
+    ctx = nd.contexto(_laudo(1920, 1080, CAMADAS_A_DIREITA), b)
+    r = nd.derivar_em_memoria(ctx, specs={})
+    fs = {f['id']: f for f in b['formatos']}
+    saida.append(['a_direita', 'medio', _resumo(mg.variantes(ctx, r['kv'], fs['medio'], **kw))])
+    for ordem in (['medio', 'quadrado'], ['quadrado', 'medio']):
+        fam = pr.galeria_da_familia(ctx, r['kv'], [fs[fid] for fid in ordem], **kw)
+        saida.append(['a_direita', 'familia_' + ordem[0], {fid: [[n, _resumo([v])[0]] for n, v in pares]
+                                                            for fid, pares in sorted(fam.items())}])
     return hashlib.sha256(json.dumps(saida, sort_keys=True).encode('utf-8')).hexdigest()
 
 

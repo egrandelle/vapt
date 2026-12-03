@@ -7213,6 +7213,9 @@
   const PAINEL_MARQUE = 'Marque na lista os formatos que você quer aprovar.';
   const PAINEL_NADA_A_APROVAR = 'Nenhum formato está pronto para aprovar. Renderize os formatos primeiro.';
   const PAINEL_FORMATO_SEM_APROVAR = 'Este formato ainda não pode ser aprovado. Veja o motivo ao lado.';
+  // 03/12 (n 225): a frase do motor para o formato de familia sem confirmacao (vapt.tela.estado.FALTA_CONFIRMAR_A_FAMILIA).
+  // Com o render desligado, "Renderize os formatos primeiro" mandaria o DA a um botao travado
+  const PAINEL_FALTA_FAMILIA = 'Falta confirmar a família. Depois, clique em Salvar e seguir.';
   function atualizarBotoesDoPainel() {
     const fs = formatosDoPainel();
     const ocupado = pn.ocupado || tarefaViva(estado && estado.tarefa);
@@ -7244,13 +7247,16 @@
     t.disabled = !escrita || ocupado || !podem.length;
     // revisao do 0.9.2: o botao desligado diz por que, no title (o mesmo texto vale para o leitor de tela)
     const algumAprova = podem.length > 0;
+    // nada pede render e algum formato espera a confirmacao da familia: o title manda confirmar, nao renderizar
+    const nadaAprova = !afetados.length && fs.some(function (f) { return f.situacao === 'familia_sem_confirmacao'; }) ?
+      PAINEL_FALTA_FAMILIA : PAINEL_NADA_A_APROVAR;
     // ligado, o title diz o que "todos" quer dizer: os que pedem render; o renderizado e o aprovado ficam como estao
     r.title = !r.disabled ? 'Renderiza ' + (afetados.length === 1 ? 'o formato que pede' : 'os ' + afetados.length +
       ' formatos que pedem') + ' render. Os já renderizados e os aprovados ficam como estão.' :
       (!escrita ? PAINEL_SO_VER : (ocupado ? PAINEL_OCUPADO : PAINEL_SEM_AFETADOS));
     a.title = !a.disabled ? '' : (!escrita ? PAINEL_SO_VER : (ocupado ? PAINEL_OCUPADO :
-      (algumAprova ? PAINEL_MARQUE : PAINEL_NADA_A_APROVAR)));
-    t.title = !t.disabled ? '' : (!escrita ? PAINEL_SO_VER : (ocupado ? PAINEL_OCUPADO : PAINEL_NADA_A_APROVAR));
+      (algumAprova ? PAINEL_MARQUE : nadaAprova)));
+    t.title = !t.disabled ? '' : (!escrita ? PAINEL_SO_VER : (ocupado ? PAINEL_OCUPADO : nadaAprova));
     document.querySelectorAll('#lista-formatos .linha-marca').forEach(function (c) {
       const f = formatoDoPainel(c.closest('.linha-formato').dataset.formato);
       c.disabled = !escrita || ocupado || !(f && f.pode_aprovar);

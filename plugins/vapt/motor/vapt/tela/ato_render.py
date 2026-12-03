@@ -8,7 +8,9 @@ Um clique do DA pede o render dos formatos que a pagina mostra como afetados, co
     escrita): monta o contrato de cada formato como o render monta (vapt.render.execucao.montar_contrato). Formato
     com bloqueio para o preparo (formato_bloqueado), sem dialogo. Senao, o texto da confirmacao diz os formatos e cada
     decisao que o contrato pede ao DA (pede_confirmacao), em portugues para o DA; a impressao de cada contrato e os
-    aceites ficam so no pedido pendente do servidor;
+    aceites ficam so no pedido pendente do servidor. O formato de familia sem confirmacao (03/12, decisao do Duda; a
+    regra da entrega, vapt.entrega.portao.proposta_sem_confirmacao) fica fora do render, e o texto diz quais ficam
+    sem arte e por que; com todos fora, o preparo para sem dialogo (familia_sem_confirmacao);
   - executar (o Confirmar: Ato.longo com selo_por_formato): a confirmacao do DA emite um Disparo por formato, preso a
     ele (humano.exigir_tela com alvo). Na tarefa, com a trava do job, o contrato de cada formato e montado de novo e
     comparado com o confirmado: o que mudou (o contrato ou as decisoes) nao vai para o render, e o selo dele e gasto.
@@ -32,6 +34,8 @@ SIM = 'Confirmar'
 NAO = 'Cancelar'
 MOTIVO_BLOQUEADO = 'formato_bloqueado'
 MOTIVO_MUDOU = 'contrato_mudou'
+# 03/12: todos os formatos pedidos estao em familia sem confirmacao (vapt.render.execucao.MOTIVO_SEM_FAMILIA)
+MOTIVO_SEM_FAMILIA = 'familia_sem_confirmacao'
 # 0.9.6 (aprovacao soberana): o texto editado que passa da borda nao bloqueia mais o contrato; ele sai cortado na
 # borda, com o registro texto_editado_cortado_pelo_da (vapt.render.derivado.montar). O preparo nao tem mais o
 # motivo texto_passa_da_borda
@@ -74,14 +78,18 @@ def _lista(nomes):
     return nomes[0] if len(nomes) == 1 else '%s e %s' % (', '.join(nomes[:-1]), nomes[-1])
 
 
-def texto_da_confirmacao(itens):
+def texto_da_confirmacao(itens, sem_familia=()):
     """O texto do dialogo: os formatos, o tempo e cada decisao pedida, agrupada pelos formatos que a pedem.
-    itens: [{'id', 'nome', 'decisoes': [codigos]}], na ordem do pedido."""
+    itens: [{'id', 'nome', 'decisoes': [codigos]}], na ordem do pedido. sem_familia: os nomes dos formatos pedidos que
+    ficam fora do render por estarem em familia sem confirmacao (03/12), ditos logo depois dos que vao."""
     nomes = [i['nome'] for i in itens]
     if len(nomes) == 1:
         partes = ['O formato %s vai para o render.' % nomes[0]]
     else:
         partes = ['Os formatos %s vão para o render.' % _lista(nomes)]
+    sem_arte = tarefas.texto_sem_arte(sem_familia)
+    if sem_arte:
+        partes.append(sem_arte)
     partes.append(AVISO_TEMPO)
     grupos = {}
     for i in itens:
@@ -127,13 +135,17 @@ def ato_de_render(pasta):
     def preparar(d, tarefa):
         from vapt.render import execucao
         nomes = _formatos_do_briefing(pasta)
-        itens, bloqueados, guardado, velhos = [], [], {}, []
+        itens, bloqueados, guardado, velhos, sem_familia = [], [], {}, [], []
         for f in d['formatos']:
             if tarefa.parar():
                 raise ErroAtoRender('O preparo foi parado.', tarefas.MOTIVO_PARADO)
             tarefa.progresso('contrato')
-            contrato, bloqueios, confirmar = execucao.montar_contrato(pasta, f)
             nome = nomes.get(f, f)
+            if execucao.sem_familia_confirmada(pasta, f):
+                # 03/12: a arte so sai da familia confirmada; o formato fica fora do render, e a janela diz por que
+                sem_familia.append({'id': f, 'nome': nome})
+                continue
+            contrato, bloqueios, confirmar = execucao.montar_contrato(pasta, f)
             if bloqueios and all(b.get('codigo') in BLOQUEIOS_VELHOS for b in bloqueios):
                 # a derivacao gravada e de antes: o "Salvar e seguir" da familia deriva de novo
                 velhos.append({'id': f, 'nome': nome})
@@ -148,6 +160,10 @@ def ato_de_render(pasta):
             raise ErroAtoRender('A derivação de um formato é de antes.', MOTIVO_VELHO, resposta={'formatos': velhos})
         if bloqueados:
             raise ErroAtoRender('Um formato tem bloqueio.', MOTIVO_BLOQUEADO, resposta={'bloqueados': bloqueados})
+        if not itens:
+            # todos os formatos pedidos estao em familia sem confirmacao: o render nao faz nada e diz isso
+            raise ErroAtoRender('Nenhum formato tem a família confirmada.', MOTIVO_SEM_FAMILIA,
+                                resposta={'formatos': sem_familia})
         decisoes = {}
         for i in itens:
             for codigo in i['decisoes']:
@@ -155,19 +171,30 @@ def ato_de_render(pasta):
         vista = {'formatos': [{'id': i['id'], 'nome': i['nome']} for i in itens],
                  'decisoes': [{'codigo': c, 'formatos': fs, 'texto': DECISOES.get(c, DECISAO_SEM_TEXTO)}
                               for c, fs in decisoes.items()]}
-        return {'texto': texto_da_confirmacao(itens), 'vista': vista, 'guardado': guardado}
+        if sem_familia:
+            vista['sem_familia'] = sem_familia
+        return {'texto': texto_da_confirmacao(itens, [x['nome'] for x in sem_familia]), 'vista': vista,
+                'guardado': guardado}
 
     def executar(disparos, d, tarefa, preparado):
         from vapt import humano
         from vapt.job import nucleo
         from vapt.render import execucao
-        feitos, mudaram, pararam, tempos = [], [], {}, {}
+        feitos, mudaram, pararam, tempos, sem_familia = [], [], {}, {}, []
         cortou = False  # o Cancelar (ou o fechar da janela) cortou o lote antes do fim
         for f in d['formatos']:
             if tarefa.parar():
                 cortou = True
                 break
-            disparo, esperado = disparos[f], preparado[f]
+            disparo, esperado = disparos[f], preparado.get(f)
+            # 03/12: o formato que o preparo deixou fora (familia sem confirmacao), ou cuja familia deixou de estar
+            # confirmada depois do pedido, nao vai ao render; o selo dele e gasto
+            if esperado is None or execucao.sem_familia_confirmada(pasta, f):
+                humano.gastar(disparo)
+                sem_familia.append(f)
+                nucleo.registrar_evento(pasta, 'render_parou', formato=f, motivo=MOTIVO_SEM_FAMILIA,
+                                        meio=disparo.meio)
+                continue
             tarefa.progresso('contrato', f)
             # o contrato de agora, com a trava do job: o DA confirmou o que o preparo mostrou, e so isso vai ao render
             contrato, bloqueios, confirmar = execucao.montar_contrato(pasta, f)
@@ -186,6 +213,9 @@ def ato_de_render(pasta):
                 if e.motivo == tarefas.MOTIVO_PARADO and tarefa.parar():
                     cortou = True
                     break  # o DA cancelou: o formato cortado pede render de novo, e os prontos ficam
+                if e.motivo == execucao.MOTIVO_SEM_FAMILIA:
+                    sem_familia.append(f)  # a ultima trava do render: o formato fica sem arte, como os de cima
+                    continue
                 pararam[f] = e.motivo
                 continue
             tarefa.feito(f)
@@ -195,6 +225,10 @@ def ato_de_render(pasta):
                                     n_textos=rel['textos']['camadas'], n_paginas_pdf=rel['textos']['paginas_pdf'],
                                     meio=disparo.meio)
         resposta = {'feitos': feitos, 'mudaram': mudaram, 'pararam': pararam, 'tempos_s': tempos}
+        if sem_familia:
+            # a frase dos formatos sem arte vai no texto da tarefa (tarefas.Tarefa.vista), com o nome de cada um
+            nomes = _formatos_do_briefing(pasta)
+            resposta['sem_familia'] = [{'id': f, 'nome': nomes.get(f, f)} for f in sem_familia]
         if pararam:
             # o nome de cada formato parado, para a tela dizer o motivo por formato (tarefas.Tarefa.vista)
             nomes = _formatos_do_briefing(pasta)
