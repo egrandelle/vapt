@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""M7a2: servidor so de leitura da tela, o comando "vapt tela abrir" e o gancho.
+"""M7a2: servidor so de leitura da tela e o comando "vapt tela abrir".
 
 Criterios de pronto cobertos aqui (proposta do M7, secao 4, fatia a2; secao 3, linhas Endereco do servidor, Porta no
 Windows, /api/saude, Entrada, Recusa 404, Rota de fonte, CSP da tela; decisoes-v1.md n 159, 167):
@@ -8,7 +8,7 @@ Windows, /api/saude, Entrada, Recusa 404, Rota de fonte, CSP da tela; decisoes-v
   - entrada reutilizada: recusada; saude sem cookie: 404; Host errado: recusado;
   - so GET: nenhuma rota de escrita no M7a0;
   - o modelo das abas (orientacao e grupo de proporcao, revisao da 163 em 05/11) a partir da derivacao em memoria;
-  - o gancho deixa o Claude rodar "vapt tela abrir" e nega pedir as rotas do servidor e tocar no perfil dsd-;
+  - "vapt tela abrir" nao e comando humano do motor: o Claude o roda;
   - com a janela aberta (Chromium com janela de verdade, pelo comando da CLI que o Claude roda): 0 arquivo de fonte no
     perfil e no cache, pedidos a rota da fonte so da janela (contadores), token ausente da saida, do envelope, do log,
     dos eventos e de todo arquivo fora do perfil; a janela fecha, o processo de fundo sai e o perfil some.
@@ -17,7 +17,6 @@ Tudo e sintetico: fontes do fontTools geradas na hora, laudos montados a mao e o
 Os testes do servidor rodam no processo do pytest, sem navegador; so o ultimo abre a janela.
 """
 import hashlib
-import importlib.util
 import io
 import json
 import os
@@ -33,7 +32,6 @@ import pytest
 
 import test_derivacao_apoio as ap
 import test_fontes_apoio as fap
-from conftest import RAIZ_PLUGIN
 from vapt import limites
 from vapt.derivacao import nucleo as nd
 from vapt.tela import estado as te
@@ -384,61 +382,10 @@ def test_abas_por_orientacao_e_grupo_de_proporcao():
     json.dumps(abas)
 
 
-# ------------------------------------------------------------------ gancho
-def _gancho():
-    spec = importlib.util.spec_from_file_location('gancho_confirmacoes', RAIZ_PLUGIN / 'scripts' / 'gancho_confirmacoes.py')
-    m = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(m)
-    return m
-
-
-@pytest.mark.parametrize('ferramenta', ['Bash', 'PowerShell'])
-@pytest.mark.parametrize('comando', [
-    'vapt tela abrir --job "C:/jobs/kv"',
-    'vapt --envelope tela abrir --job C:/jobs/kv',
-    '"C:/Users/x/.venv/Scripts/vapt.exe" --envelope tela abrir --job "C:/a b/job"',
-    'curl https://exemplo.test/api/estado',
-    'python -m pytest testes/test_tela_servidor.py -q',
-])
-def test_gancho_deixa_o_claude_abrir_a_tela(ferramenta, comando):
-    assert _gancho().decidir({'tool_name': ferramenta, 'tool_input': {'command': comando}}) is None, comando
-
-
-@pytest.mark.parametrize('ferramenta', ['Bash', 'PowerShell'])
-@pytest.mark.parametrize('comando', [
-    'curl http://127.0.0.1:51234/entrar/abc',
-    'curl -s "http://127.0.0.1:51234/api/estado"',
-    'curl http://localhost:51234/fonte/f01 -o x',
-    'Invoke-WebRequest -Uri http://127.0.0.1:5000/api/saude',
-    'iwr http://[::1]:5000/api/previa/x',
-    'python -c "import urllib.request as u; u.urlopen(\'http://127.0.0.1:%d/fonte/f01\' % p)"',
-    'wget 127.0.0.1:8080/asset/a001',
-    'curl http://127.0.0.1:8080/controle',
-    'curl http://127.0.0.1:51234/render/mesma -o m.png',
-    'Invoke-WebRequest http://localhost:5000/final/mesma',
-    'dir %TEMP%\\dsd-tela-abc123',
-    'Get-ChildItem $env:TEMP -Filter dsd-tela-*',
-    'ls /tmp/dsd-tela-x/Default/Cookies',
-    'type C:\\Users\\x\\AppData\\Local\\Temp\\dsd-nasce-x\\dsd-dono.json',
-    'python -m vapt.tela.processo --job C:/jobs/kv',
-    'python -c "from vapt.tela import servidor"',
-])
-def test_gancho_nega_as_rotas_da_tela_e_o_perfil(ferramenta, comando):
-    assert _gancho().decidir({'tool_name': ferramenta, 'tool_input': {'command': comando}}) == 'deny', comando
-
-
-@pytest.mark.parametrize('caminho', ['C:/Users/x/AppData/Local/Temp/dsd-tela-abc/Default/Preferences',
-                                     'C:\\Temp\\dsd-tela-1\\x.json', '/tmp/dsd-nasce-x/dsd-dono.json'])
-def test_gancho_nega_escrever_no_perfil_da_tela(caminho):
-    for ferramenta in ('Write', 'Edit'):
-        assert _gancho().decidir({'tool_name': ferramenta, 'tool_input': {'file_path': caminho}}) == 'deny'
-
-
+# ------------------------------------------------------------------ comando humano
 def test_tela_abrir_nao_e_comando_humano():
     from vapt import humano
-    g = _gancho()
-    assert 'tela abrir' not in humano.COMANDOS and 'tela abrir' not in g.SUBCOMANDOS_HUMANOS
-    assert 'tela' not in {c.split()[0] for c in g.SUBCOMANDOS_HUMANOS}
+    assert 'tela abrir' not in humano.COMANDOS
 
 
 # ------------------------------------------------------------------ CLI sem janela

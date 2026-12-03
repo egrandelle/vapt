@@ -3,8 +3,8 @@
 bloco de parametros do M6: cor de achatamento e borda de 1 px so quando o DA declara).
 
 Criterios cobertos aqui:
-  - so parte do DA, como o aprovar: sem console ou com --envelope recusa e nao grava; o gancho PreToolUse nega o
-    comando pelo Claude e continua negando a escrita do arquivo;
+  - so parte do DA, como o aprovar: sem console ou com --envelope o motor recusa e nao grava; a skill instrui o
+    Claude a nao rodar o comando nem escrever o arquivo;
   - mostra o antes e o depois de cada campo e pede o sim digitado; cancelado, nada e gravado;
   - grava segundo o contrato parametros-entrega/1, com confirmado_por do Disparo (meio terminal);
   - sentido do giro so nos formatos de 90 e 270 graus; condicao so entre as da folha confirmada, quando a folha diz;
@@ -14,7 +14,6 @@ Criterios cobertos aqui:
 
 Todo material e sintetico (briefing simulado, master gerado na hora).
 """
-import importlib.util
 import io
 import json
 
@@ -36,13 +35,6 @@ FORMATOS = [
     {'id': 'meia', 'chave': 'teste|meia', 'largura': 20, 'altura': 10, 'rotacao': {'graus': 180, 'sentido': None}},
     {'id': 'sem-rot', 'chave': 'teste|sem-rot', 'largura': 20, 'altura': 10, 'rotacao': None},
 ]
-
-
-def _gancho():
-    spec = importlib.util.spec_from_file_location('gancho_confirmacoes', RAIZ_PLUGIN / 'scripts' / 'gancho_confirmacoes.py')
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 
 @pytest.fixture
@@ -76,10 +68,8 @@ def _specs(pasta, campos_por_chave):
 
 
 # ------------------------------------------------------------------ so o DA
-def test_comandos_do_gancho_sao_os_do_motor_com_o_parametros_entrega():
-    g = _gancho()
+def test_parametros_entrega_e_comando_humano_do_motor():
     assert 'parametros-entrega' in humano.COMANDOS
-    assert set(g.SUBCOMANDOS_HUMANOS) == set(humano.COMANDOS)
 
 
 def test_sem_console_recusa_e_nao_grava(job, monkeypatch):
@@ -97,34 +87,6 @@ def test_com_envelope_recusa_e_nao_grava(job, monkeypatch):
                          '--rotacao-sentido', 'horario'])
     assert cod == int(Codigo.RECUSADO)
     assert not (job / portao.ARQUIVO_PARAMETROS).exists()
-
-
-def test_gancho_nega_o_comando_pelo_claude_e_a_escrita_do_arquivo():
-    g = _gancho()
-
-    def decidir(ferramenta, entrada):
-        return g.decidir({'tool_name': ferramenta, 'tool_input': entrada}) or 'segue'
-    negar = ['vapt parametros-entrega --job C:/j --formato a --rotacao-sentido horario',
-             'python -m vapt parametros-entrega --job "C:/j" --formato a --condicao hospedado',
-             '"C:/x/python.exe" -I -B -m vapt --envelope parametros-entrega --job j --formato a --borda-1px sim',
-             'vapt "parametros-entrega" --job j --formato a --limpar condicao',
-             'vapt parametros-entre^ga --job j --formato a --cor-de-achatamento #ffffff',
-             'python -c "from vapt.entrega import parametros as p; p.gravar(j, f, v, disparo=d)"',
-             'python -c "import vapt.entrega.parametros as p; p.gravar(j, f, v, disparo=d)"',
-             'python -c "from vapt import entrega; entrega._parametros_entrega(n)"',
-             'echo {} > C:/j/parametros/entrega.json']
-    for c in negar:
-        assert decidir('Bash', {'command': c}) == 'deny', c
-        assert decidir('PowerShell', {'command': c}) == 'deny', c
-    for arq in ('C:/j/parametros/entrega.json', 'C:\\j\\parametros\\entrega.json', 'C:/j/parametros/./entrega.json'):
-        assert decidir('Write', {'file_path': arq}) == 'deny', arq
-    # o codigo-fonte do modulo novo e o teste continuam editaveis; ler o arquivo segue
-    for arq in ('C:/repo/plugins/vapt/motor/vapt/entrega/parametros.py',
-                'C:/repo/plugins/vapt/testes/test_entrega_parametros.py'):
-        assert decidir('Edit', {'file_path': arq}) == 'segue', arq
-    for c in ['cat C:/j/parametros/entrega.json', 'python -m vapt conferir-entrega --job j',
-              'python -m pytest plugins/vapt/testes/test_entrega_parametros.py -q']:
-        assert decidir('Bash', {'command': c}) == 'segue', c
 
 
 def test_sugestoes_dizem_que_a_decisao_e_do_da_sem_comando():

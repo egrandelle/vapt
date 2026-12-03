@@ -4,7 +4,7 @@
     vapt tela abrir --job <pasta>
 
 Quem roda e o Claude, pela skill (decisoes-v1.md, n 159: o DA nunca roda nada num terminal). Por isso este comando
-nao e humano (fica fora de vapt.humano.COMANDOS e do gancho) e nao grava nada do job alem dos eventos. O que a
+nao e humano (fica fora de vapt.humano.COMANDOS) e nao grava nada do job alem dos eventos. O que a
 tela grava (o rascunho, os atos que o DA confirma na janela e o cronometro da mestre em medicoes/tela.json) grava o
 processo de fundo, pelo servidor da tela (vapt.tela.servidor), nunca este comando. Ele:
   - confere a pasta do job e o Chromium com janela fixado (doctor.chromium.verificar_chromium_janela);

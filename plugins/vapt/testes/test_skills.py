@@ -20,10 +20,9 @@ As regras (plano do M7c, passo K6; arquitetura-v1.md, 3.5; decisoes-v1.md, 159, 
   - sugerir-funcoes com disable-model-invocation: false;
   - nenhuma palavra de VAPT_PALAVRAS_PROIBIDAS (a lista mora fora do repositorio; sem a variavel, pula);
   - cada skill da tabela 3.5 existe.
-E, pelo conserto do gancho na leva 4 (MOTOR_GERAL aceita -I -B), toda linha do motor de toda skill passa pelo gancho
-(decidir_com_motivo) num job sintetico, pela Bash e pela PowerShell, e e aceita pelo analisador do motor.
+E toda linha do motor de toda skill e aceita pelo analisador do motor. Os atos do DA ficam protegidos pela recusa do
+motor sem o console do DA e pela instrucao das skills.
 """
-import importlib.util
 import json
 import re
 import shlex
@@ -39,7 +38,6 @@ from test_pacote import compilar_palavras, palavras_de_cliente, palavras_do_ambi
 
 RAIZ_PLUGIN = Path(__file__).resolve().parents[1]
 SKILLS = RAIZ_PLUGIN / 'skills'
-GANCHO = RAIZ_PLUGIN / 'scripts' / 'gancho_confirmacoes.py'
 # arquitetura-v1.md, 3.5 (tabela das skills)
 SKILLS_DA_TABELA = ('novo-job', 'continuar', 'doctor', 'sugerir-funcoes', 'ler-spec')
 MARCADOR_TETO = '${user_config.teto_modo_dados}'
@@ -610,7 +608,7 @@ def test_autoverificacao_palavras_proibidas_inventadas():
     assert palavras_de_cliente(_ler(SKILLS / 'doctor' / 'SKILL.md'), padroes) == []
 
 
-# ------------------------------------------------------------------ as linhas do motor: analisador e gancho
+# ------------------------------------------------------------------ as linhas do motor: analisador
 def linhas_por_skill(raiz=SKILLS):
     """{skill: [linha do motor, ...]}: a contagem por skill sai daqui, nunca do id do pytest (os nomes das skills tem
     hifen)."""
@@ -632,7 +630,7 @@ LINHAS_DO_MOTOR = _linhas_do_motor()
 
 def skills_sem_linha_do_motor(raiz=SKILLS):
     # novo-job, continuar, doctor, sugerir-funcoes e ler-spec chamam o motor (3.5): cada uma tem de ter linha na
-    # varredura, ou o gancho e o analisador passam sem testar nada dela
+    # varredura, ou o analisador passa sem testar nada dela
     por_skill = linhas_por_skill(raiz)
     return [s for s in SKILLS_DA_TABELA if not por_skill.get(s)]
 
@@ -684,40 +682,15 @@ def test_linha_da_skill_e_aceita_pelo_analisador_do_motor(tmp_path, linha, teto)
     assert args.envelope is True and args.teto_modo_dados == teto
 
 
-def _gancho():
-    spec = importlib.util.spec_from_file_location('gancho_confirmacoes_k6', GANCHO)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
-@pytest.mark.parametrize('linha', LINHAS_DO_MOTOR)
-@pytest.mark.parametrize('ferramenta,prefixo', [('Bash', ''), ('PowerShell', ''), ('PowerShell', '& ')])
-def test_linha_da_skill_passa_pelo_gancho(tmp_path, monkeypatch, linha, ferramenta, prefixo):
-    # modelado no test_skill_sugerir_funcoes.py::test_linhas_da_skill_passam_pelo_gancho, agora para toda linha de
-    # toda skill: o gancho reconhece a chamada do motor ("PY" -I -B -m vapt, MOTOR_GERAL da leva 4) e deixa passar
-    valores = _valores(tmp_path)
-    dados = tmp_path / 'dados'
-    dados.mkdir()
-    (dados / 'interpretador.json').write_text(json.dumps({'python': sys.executable}), encoding='utf-8')
-    monkeypatch.setenv('CLAUDE_PLUGIN_DATA', str(dados))
-    comando = prefixo + _trocar(linha.lstrip('& ').strip(), valores)
-    ev = {'tool_name': ferramenta, 'tool_input': {'command': comando}, 'cwd': str(tmp_path)}
-    assert _gancho().decidir_com_motivo(ev) == (None, None), comando
-
-
 # a linha da tela das skills ate a 0.18.0, com a opcao da biblioteca da agencia (recusada pelo motor desde a 0.20.1)
 LINHA_ANTIGA_DA_TELA = ('"PY" -I -B -m vapt --envelope --teto-modo-dados TETO --biblioteca "BIBLIOTECA" tela abrir '
                         '--job "PASTA"')
 
 
-@pytest.mark.parametrize('ferramenta,prefixo', [('Bash', ''), ('PowerShell', ''), ('PowerShell', '& ')])
 @pytest.mark.parametrize('com_pasta', [False, True])
-def test_linha_antiga_com_biblioteca_e_recusada_pelo_analisador_e_passa_no_gancho(tmp_path, monkeypatch, ferramenta,
-                                                                                 prefixo, com_pasta):
+def test_linha_antiga_com_biblioteca_e_recusada_pelo_analisador(tmp_path, monkeypatch, com_pasta):
     """A compat da 0.19.x saiu na 0.20.1 (nº213, 3; nº223): a linha da skill antiga em cache com --biblioteca, vazia
-    ou com a pasta, da erro de uso no analisador do motor. O gancho continua deixando a linha passar (quem recusa e o
-    motor)."""
+    ou com a pasta, da erro de uso no analisador do motor."""
     bib = tmp_path / 'bib'
     if com_pasta:
         bib.mkdir()
@@ -730,9 +703,3 @@ def test_linha_antiga_com_biblioteca_e_recusada_pelo_analisador_e_passa_no_ganch
     monkeypatch.setattr(cli._Analisador, 'modo_envelope', False)
     with pytest.raises(SystemExit):
         cli.montar_analisador().parse_args(partes[5:])
-    dados = tmp_path / 'dados'
-    dados.mkdir()
-    (dados / 'interpretador.json').write_text(json.dumps({'python': sys.executable}), encoding='utf-8')
-    monkeypatch.setenv('CLAUDE_PLUGIN_DATA', str(dados))
-    ev = {'tool_name': ferramenta, 'tool_input': {'command': prefixo + linha}, 'cwd': str(tmp_path)}
-    assert _gancho().decidir_com_motivo(ev) == (None, None), linha

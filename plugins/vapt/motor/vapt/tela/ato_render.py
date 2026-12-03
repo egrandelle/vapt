@@ -18,7 +18,7 @@ Um clique do DA pede o render dos formatos que a pagina mostra como afetados, co
     Cancelar corta o formato em andamento entre etapas, e os prontos ficam renderizados. O formato que mudou, parou ou
     foi cortado pede render de novo.
 O render nunca parte sozinho depois de uma correcao (Q3): so este ato, com a confirmacao do DA na janela, o dispara.
-O ato usa o comando 'render' de humano.COMANDOS (a critica do plano: nada novo em ATOS_DA_TELA nem no gancho).
+O ato usa o comando 'render' de humano.COMANDOS (a critica do plano: nada novo em ATOS_DA_TELA).
 Os textos sao do motor, sem comando, sem nome de arquivo e sem codigo; o formato aparece pela medida dele.
 """
 import hashlib

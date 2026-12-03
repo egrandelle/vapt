@@ -8,7 +8,7 @@ Estas regras valem durante toda a skill `/vapt:novo-job`. Elas protegem o materi
 - Os arquivos da pasta do job: o laudo, a conferência das fontes, o design system, as specs, o briefing, os renders e o estado do job. Tudo o que você sabe do job vem do envelope que o motor imprime.
 - `${CLAUDE_PLUGIN_DATA}/interpretador.json` é o único arquivo do plugin que você lê nesta skill, para achar o Python do Vapt. As referências desta skill ficam em `${CLAUDE_PLUGIN_ROOT}/skills/novo-job/references/`.
 
-O gancho do plugin nega a leitura desses arquivos. Não procure outro caminho para chegar a eles (outro comando, um script, uma cópia).
+Não procure outro caminho para chegar a eles (outro comando, um script, uma cópia).
 
 ## O que você nunca faz
 

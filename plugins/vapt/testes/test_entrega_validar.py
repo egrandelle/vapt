@@ -14,7 +14,7 @@ Criterios de pronto cobertos aqui (arquitetura-v1.md, 9.7):
   - mutacoes detectadas em 100%: borda removida, texto 1 px na area segura, 1 byte acima do teto, dimensao e MIME
     errados, arquivo trocado em entrega/ depois da entrega, perfil ligado, intent trocado, arquivo de outro master;
   - nova entrega move a anterior para entrega/anteriores/<carimbo>/ e a troca volta inteira quando um passo falha;
-  - conferir-entrega so le (nenhum arquivo do job muda) e roda sem o console do DA (nao e protegido pelo gancho).
+  - conferir-entrega so le (nenhum arquivo do job muda) e roda sem o console do DA (nao e ato do DA).
 
 A gravacao da entrega so parte de uma pessoa: o console e simulado pelo fixture pessoa (o caminho do Disparo e o de
 verdade).

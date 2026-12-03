@@ -2,6 +2,16 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.21.0 (03/12/2026): o gancho de confirmações sai
+
+O Vapt tinha um gancho que conferia cada ação do Claude, em qualquer pasta da máquina, para impedir que ele lesse arquivos do job ou disparasse um ato do DA. Na prática, ele classificava pastas erradas como job e travava trabalho em outros projetos e no próprio desenvolvimento do Vapt. O Duda decidiu tirá-lo (decisão 226).
+
+- O Claude não é mais conferido a cada ação. Nada do Vapt trava trabalho fora dos jobs.
+- Cada ação do Claude ficava uns 250 ms mais lenta, em qualquer projeto. Essa espera acabou.
+- O render, as confirmações, o aprovar e a entrega continuam do DA. O motor recusa esses comandos quando não vêm do DA, e as skills mandam o Claude não dispará-los.
+- Risco que fica declarado: o Claude consegue, tecnicamente, gravar uma aprovação ou um briefing no lugar do DA. Só a instrução das skills impede isso.
+- O preparo do ambiente Python, que roda quando a sessão abre, continua como estava. Ele muda numa próxima versão.
+
 ## 0.20.3 (03/12/2026): três pontos que ficaram abertos na 0.19.4
 
 Três regras da 0.19.4 ficaram em aberto. O Duda fechou as três em 03/12 e, no mesmo dia, decidiu mais sete pontos que a revisão achou e, depois, mais dois. A versão da galeria subiu, e toda família confirmada pede a confirmação de novo uma vez: veja o que fazer no fim desta entrada.

@@ -9,13 +9,10 @@
   - excecao fora do previsto na montagem vira erro_interno, com evento;
   - o "tela abrir" que mata o fundo sem resposta tira a trava do job que o fundo morto deixou (so a dele);
   - o doctor so avisa quando o Chromium com janela opcional falta;
-  - o gancho: o painel sempre negado (decisoes-v1.md, 160), o aval do download protegido, ferramentas de arquivo e de
-    navegador fora do perfil e das rotas da tela, despejo de memoria e teclas simuladas negados;
   - a pagina: escala pura sem aba de outra composicao, identificadores do motor traduzidos, "Falta 1" e o passo
     Design system (decisoes-v1.md, 161).
 Tudo sintetico: processos filhos de python -c, perfis em pasta temporaria e tabelas de processo montadas a mao.
 """
-import importlib.util
 import json
 import os
 import re
@@ -27,13 +24,6 @@ import pytest
 
 from conftest import RAIZ_PLUGIN
 from vapt.resultado import Codigo
-
-
-def _gancho():
-    spec = importlib.util.spec_from_file_location('gancho_confirmacoes', RAIZ_PLUGIN / 'scripts' / 'gancho_confirmacoes.py')
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 
 def _job(pasta):
@@ -262,71 +252,6 @@ def test_doctor_so_avisa_quando_o_chromium_com_janela_falta(tmp_path):
     from vapt.doctor import chromium as vc
     v = vc.verificar_chromium_janela(tmp_path / 'ms-playwright', ttj._browsers_falso(tmp_path))
     assert v.situacao == 'aviso' and 'aval' in v.o_que_fazer
-
-
-# ------------------------------------------------------------------ gancho
-@pytest.mark.parametrize('entrada', [{'command': 'npm run dev'}, {'command': 'git status', 'cwd': 'C:/repo'},
-                                     {'command': "$p='des'+'dobra'; & $p ren''der --job ..\\kv",
-                                      'cwd': 'C:/Users/u/Desktop'},
-                                     {'command': 'powershell -File C:/x/a.ps1'}, {}])
-def test_gancho_nega_sempre_o_painel(entrada):
-    # decisoes-v1.md, 160: "o gancho nega sempre a ferramenta que roda comando no painel"
-    assert _gancho().decidir({'tool_name': 'mcp__terminal__run_in_terminal', 'tool_input': entrada}) == 'deny'
-
-
-@pytest.mark.parametrize('evento', [
-    {'tool_name': 'Write', 'tool_input': {'file_path': 'C:/Users/u/.claude/plugins/data/vapt-vapt/'
-                                                      'aval-chromium-janela.json', 'content': '{}'}},
-    {'tool_name': 'Bash', 'tool_input': {'command': 'echo {} > C:/d/aval-chromium-janela.json'}},
-    {'tool_name': 'PowerShell', 'tool_input': {'command': "Set-Content $env:DATA\\aval-chromium-janela.json '{}'"}},
-])
-def test_gancho_protege_o_aval_do_download(evento):
-    assert _gancho().decidir(evento) == 'deny'
-
-
-@pytest.mark.parametrize('evento', [
-    {'tool_name': 'Read', 'tool_input': {'file_path': 'C:/Users/u/AppData/Local/Temp/dsd-tela-abc/Default/Cookies'}},
-    {'tool_name': 'Glob', 'tool_input': {'pattern': 'dsd-t*/**', 'path': 'C:/Users/u/AppData/Local/Temp'}},
-    {'tool_name': 'Grep', 'tool_input': {'pattern': 'x', 'path': 'C:/Temp/dsd-nasce-1/dsd-dono.json'}},
-    {'tool_name': 'PowerShell', 'tool_input': {'command': 'Get-ChildItem $env:TEMP\\dsd-t*'}},
-    {'tool_name': 'Bash', 'tool_input': {'command': 'ls /tmp/dsd-*'}},
-    {'tool_name': 'mcp__claude-in-chrome__navigate', 'tool_input': {'url': 'http://127.0.0.1:5000/fonte/f01'}},
-    {'tool_name': 'mcp__Claude_Browser__navigate', 'tool_input': {'url': 'http://127.0.0.1:5000/api/estado'}},
-    {'tool_name': 'mcp__Claude_Browser__javascript_tool',
-     'tool_input': {'action': 'javascript_exec', 'text': "document.cookie = 'dsd_tela=abc'"}},
-    {'tool_name': 'WebFetch', 'tool_input': {'url': 'http://127.0.0.1:5000/entrar/abc', 'prompt': 'x'}},
-    {'tool_name': 'PowerShell',
-     'tool_input': {'command': 'rundll32 C:\\Windows\\System32\\comsvcs.dll, MiniDump 123 C:\\x\\d.dmp full'}},
-    {'tool_name': 'Bash', 'tool_input': {'command': 'procdump -ma 123 C:/x/d.dmp'}},
-    {'tool_name': 'PowerShell',
-     'tool_input': {'command': "Add-Type -A System.Windows.Forms; [System.Windows.Forms.SendKeys]::SendWait('{F12}')"}},
-    {'tool_name': 'PowerShell', 'tool_input': {'command': "$w = New-Object -ComObject WScript.Shell; $w.AppActivate('x')"}},
-])
-def test_gancho_nega_o_caminho_ate_o_perfil_as_rotas_e_a_memoria_da_tela(evento):
-    assert _gancho().decidir(evento) == 'deny', evento
-
-
-@pytest.mark.parametrize('evento', [
-    {'tool_name': 'Read', 'tool_input': {'file_path': 'C:/repo/plugins/vapt/motor/vapt/tela/servidor.py'}},
-    {'tool_name': 'Glob', 'tool_input': {'pattern': '**/*.py', 'path': 'C:/repo'}},
-    {'tool_name': 'Grep', 'tool_input': {'pattern': 'def principal', 'path': 'C:/repo'}},
-    {'tool_name': 'mcp__claude-in-chrome__navigate', 'tool_input': {'url': 'https://example.com/fonte/f01'}},
-    {'tool_name': 'mcp__Claude_Browser__navigate', 'tool_input': {'url': 'http://localhost:3000/'}},
-    {'tool_name': 'WebFetch', 'tool_input': {'url': 'https://docs.python.org/3/', 'prompt': 'x'}},
-    {'tool_name': 'Bash', 'tool_input': {'command': 'git diff --stat'}},
-])
-def test_gancho_deixa_o_que_nao_e_da_tela(evento):
-    assert _gancho().decidir(evento) is None, evento
-
-
-def test_hooks_json_casa_as_ferramentas_de_arquivo_e_de_navegador():
-    dados = json.loads((RAIZ_PLUGIN / 'hooks' / 'hooks.json').read_text(encoding='utf-8'))
-    gancho = [g for g in dados['hooks']['PreToolUse']
-              if any('gancho_confirmacoes.py' in ' '.join(h.get('args', [])) for h in g['hooks'])]
-    for nome in ('Read', 'Glob', 'Grep', 'WebFetch', 'mcp__claude-in-chrome__navigate',
-                 'mcp__claude-in-chrome__javascript_tool', 'mcp__Claude_Browser__navigate',
-                 'mcp__Claude_Browser__javascript_tool', 'mcp__terminal__run_in_terminal', 'Bash', 'Write'):
-        assert any(re.fullmatch(g['matcher'], nome) for g in gancho), nome
 
 
 # ------------------------------------------------------------------ pagina

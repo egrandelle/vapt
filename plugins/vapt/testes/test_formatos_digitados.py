@@ -10,7 +10,7 @@ nao tem formato, e o passo 3 nunca monta familia. Criterios cobertos aqui:
     briefing/formatos-digitados.json guarda cada formato com quem e quando, e o rascunho das specs ganha o formato com
     a dimensao confirmada (origem digitado_pelo_da_na_tela, meio tela); a fase specs fica em dia;
   - do job sem folha ao primeiro briefing salvo so por cliques: o passo 3 mostra as familias dos formatos digitados;
-  - o Claude nao digita formatos: o motor recusa sem o Disparo da tela, e o gancho nega a escrita e o codigo;
+  - o Claude nao digita formatos: o motor recusa sem o Disparo da tela, e a skill instrui a nao escrever o arquivo;
   - a folha que traz a mesma medida vale, e o formato digitado volta quando a folha sai;
   - nenhuma proposta do Claude alcanca o formato digitado, e o pacote das specs nao o oferece.
 Tudo sintetico: o PSD de test_tela_palco, a fonte de autoteste do motor e as fichas HTML de test_specs_apoio.
@@ -431,39 +431,7 @@ def test_modo_de_teste_grava_fixture_e_nao_conta_como_decisao_do_da(sem_folha):
     assert ts._job_do_da(job)  # o arquivo que nao se le conta como do DA
 
 
-# ------------------------------------------------------------------ gancho e humano
-@pytest.mark.parametrize('caminho', ['C:/jobs/kv/briefing/formatos-digitados.json',
-                                     'briefing\\formatos-digitados.json', 'formatos-digitados.json'])
-def test_gancho_nega_escrever_o_arquivo(caminho, tmp_path):
-    g = tts._gancho()
-    for ferramenta in ('Write', 'Edit'):
-        assert g.decidir({'tool_name': ferramenta, 'tool_input': {'file_path': caminho}}) == 'deny'
-    # o nome sozinho, no terminal, com o cwd do evento na pasta briefing do job. 0.19.6 (decisao 220): o gancho so nega
-    # no territorio do Vapt, entao o job e de verdade, com estado.json
-    evento = {'tool_name': 'Bash', 'tool_input': {'command': 'echo {} > %s' % caminho}}
-    if '/' not in caminho and '\\' not in caminho:
-        (tmp_path / 'kv' / 'briefing').mkdir(parents=True)
-        (tmp_path / 'kv' / 'estado.json').write_text('{}', encoding='utf-8')
-        evento['cwd'] = str(tmp_path / 'kv' / 'briefing')
-    assert g.decidir(evento) == 'deny'
-
-
-@pytest.mark.parametrize('comando', [
-    'python -c "from vapt.specs import digitados; digitados.gravar(1, 2, disparo=None)"',
-    'python -c "import vapt.specs.digitados as d"',
-])
-def test_gancho_nega_o_codigo_do_ato(comando):
-    g = tts._gancho()
-    assert g.decidir({'tool_name': 'Bash', 'tool_input': {'command': comando}}) == 'deny'
-
-
-def test_gancho_deixa_o_python_c_que_so_importa_o_ato():
-    # 0.20.2 (decisao 224), classe 3: o python -c que so importa (sem "as" e sem chamar) nao grava e passa
-    g = tts._gancho()
-    comando = 'python -c "from vapt.specs.digitados import gravar"'
-    assert g.decidir({'tool_name': 'Bash', 'tool_input': {'command': comando}}) is None
-
-
+# ------------------------------------------------------------------ humano
 def test_ato_da_tela_registrado_no_humano():
     assert dg.COMANDO in humano.ATOS_DA_TELA and dg.COMANDO not in humano.COMANDOS
     with pytest.raises(ValueError):
@@ -659,11 +627,3 @@ def test_revisao_folha_do_veiculador_digitado_nao_vira_formato_digitado(tmp_path
     e = te.montar(job)['estado']
     assert e['lido']['specs']['formatos'] and not any(f['digitado'] for f in e['lido']['specs']['formatos'])
     assert sm.VEICULADOR_DIGITADO not in {v['id'] for v in _rascunho(job)['veiculadores']}
-
-
-def test_revisao_gancho_nega_o_modulo_montado_em_partes():
-    """D7: o nome do modulo montado em partes com importacao dinamica tambem e negado, como em sugestoes/."""
-    g = tts._gancho()
-    comando = ('python -c "import vapt.specs as s, importlib; importlib.import_module(s.__name__ + '
-               '\'.digitados\')"')
-    assert g.decidir({'tool_name': 'Bash', 'tool_input': {'command': comando}, 'cwd': 'C:/jobs/kv'}) == 'deny'

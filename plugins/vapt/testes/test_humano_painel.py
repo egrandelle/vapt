@@ -3,11 +3,10 @@
 
 A medicao do shell do painel (04/11) achou: nenhuma variavel CLAUDECODE/CLAUDE_CODE_*, mas TERM_PROGRAM=claude-desktop,
 CLAUDE_AGENT_SDK_VERSION presente e a cadeia de pais powershell.exe -> claude.exe -> claude.exe -> sihost.exe. O motor
-recusa cada marca sozinha; o gancho nega sempre a ferramenta que roda comando no painel. Tudo sintetico: ambiente,
-cadeia de processos e console sao simulados.
+recusa cada marca sozinha, e o comando humano que vem do painel nao grava nada. Tudo sintetico: ambiente, cadeia de
+processos e console sao simulados.
 """
 import ctypes
-import importlib.util
 import json
 import os
 import subprocess
@@ -20,7 +19,6 @@ from conftest import RAIZ_PLUGIN
 from vapt import cli, humano, plataforma
 from vapt.resultado import Codigo
 
-PAINEL = 'mcp__terminal__run_in_terminal'
 # a cadeia medida no shell do painel (scratchpad/m7/painel-medicao.json), pid: (nome, pai)
 CADEIA_MEDIDA = {30324: ('powershell.exe', 22360), 22360: ('claude.exe', 30064), 30064: ('claude.exe', 7284),
                  7284: ('sihost.exe', 2344), 2344: ('svchost.exe', 1308), 1308: ('services.exe', 1184),
@@ -215,79 +213,3 @@ def test_cadeia_real_do_windows_ve_o_python_pai(tmp_path):
     nomes = json.loads(saida.read_text())
     assert nomes and nomes[0].lower() == os.path.basename(sys.executable).lower()
     assert all(isinstance(n, str) for n in nomes)
-
-
-# ------------------------------------------------------------------ gancho
-def _gancho():
-    spec = importlib.util.spec_from_file_location('gancho_confirmacoes', RAIZ_PLUGIN / 'scripts' / 'gancho_confirmacoes.py')
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
-NEGAR_NO_PAINEL = [
-    {'command': 'vapt render --job C:/j'},
-    {'command': 'python -m vapt aprovar --job C:/j --formato a'},
-    {'command': 'python -m vapt doctor'},  # qualquer chamada do Vapt pelo painel
-    {'command': 'C:/x/.venv/Scripts/python.exe -m VAPT entregar --job C:/j'},
-    {'command': '& "C:\\p\\vapt.exe" render --job j'},
-    {'command': 'cat C:/j/estado.json'},
-    {'command': 'type C:\\j\\briefing\\aprovacao.json'},
-    {'command': 'python x.py', 'cwd': 'C:/Users/u/plugins/vapt/motor'},
-    {'command': 'python -c "import os; os.system(chr(100))"', 'cwd': 'C:\\Users\\u\\Vapt'},
-    {'command': 'echo 1 > C:/j/parametros/entrega.json'},
-    {'command': 'rmdir C:/Users/u/AppData/Local/Temp/dsd-tela-abc'},
-]
-
-
-@pytest.mark.parametrize('entrada', NEGAR_NO_PAINEL)
-def test_gancho_nega_o_painel_quando_fala_do_vapt_ou_do_job(entrada):
-    assert _gancho().decidir({'tool_name': PAINEL, 'tool_input': entrada}) == 'deny', entrada
-
-
-def test_gancho_nega_o_painel_com_cwd_numa_pasta_de_job(tmp_path):
-    job = tmp_path / 'campanha'
-    (job / 'origem').mkdir(parents=True)
-    (job / 'estado.json').write_text('{}', encoding='utf-8')
-    g = _gancho()
-    for cwd in (job, job / 'origem'):
-        assert g.decidir({'tool_name': PAINEL, 'tool_input': {'command': 'python a.py', 'cwd': str(cwd)}}) == 'deny'
-    # o comando que cita a pasta do job pelo caminho tambem
-    assert g.decidir({'tool_name': PAINEL, 'tool_input': {'command': 'python a.py "%s"' % job}}) == 'deny'
-
-
-@pytest.mark.parametrize('entrada', [{'command': 'npm run dev'}, {'command': 'git status', 'cwd': 'C:/repo'},
-                                     {'command': 'python -m http.server 8000'}, {},
-                                     {'command': 'dir C:/Duda/desdobramento-de-midia/pesquisa'}])
-def test_gancho_nega_o_painel_mesmo_fora_do_vapt(entrada, tmp_path):
-    # decisoes-v1.md, 160: o gancho nega sempre a ferramenta que roda comando no painel (revisao do M7a0)
-    entrada = dict(entrada)
-    if entrada and 'cwd' not in entrada:
-        entrada['cwd'] = str(tmp_path)  # pasta sem estado.json
-    assert _gancho().decidir({'tool_name': PAINEL, 'tool_input': entrada}) == 'deny'
-
-
-def test_gancho_nao_mexe_no_open_terminal_tab_que_nao_roda_comando():
-    assert _gancho().decidir({'tool_name': 'mcp__terminal__open_terminal_tab', 'tool_input': {'cwd': 'C:/x'}}) is None
-
-
-def test_gancho_pelo_processo_devolve_o_motivo_do_painel():
-    script = RAIZ_PLUGIN / 'scripts' / 'gancho_confirmacoes.py'
-    r = subprocess.run([sys.executable, '-I', '-B', str(script)], input=json.dumps(
-        {'hook_event_name': 'PreToolUse', 'tool_name': PAINEL,
-         'tool_input': {'command': 'vapt entregar --job C:/j'}}).encode(), capture_output=True, timeout=60)
-    assert r.returncode == 0
-    saida = json.loads(r.stdout.decode('utf-8'))['hookSpecificOutput']
-    assert saida['permissionDecision'] == 'deny'
-    assert 'painel de terminal' in saida['permissionDecisionReason']
-
-
-def test_hooks_json_casa_a_ferramenta_do_painel():
-    import re
-    dados = json.loads((RAIZ_PLUGIN / 'hooks' / 'hooks.json').read_text(encoding='utf-8'))
-    grupos = dados['hooks']['PreToolUse']
-    gancho = [g for g in grupos if any('gancho_confirmacoes.py' in ' '.join(h.get('args', [])) for h in g['hooks'])]
-    assert gancho
-    for nome in ('Bash', 'PowerShell', 'Write', 'Edit', 'MultiEdit', 'NotebookEdit', PAINEL):
-        assert any(re.fullmatch(g['matcher'], nome) for g in gancho), nome
-    assert PAINEL in _gancho().FERRAMENTAS_DO_PAINEL

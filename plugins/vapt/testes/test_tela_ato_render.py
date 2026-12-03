@@ -12,7 +12,7 @@ Criterios de pronto cobertos aqui:
   - cancelar no meio do lote corta o formato em andamento; os prontos ficam renderizados;
   - o pedido que nao serve (formato fora do briefing, lista vazia ou repetida, formato bloqueado) nao abre dialogo;
   - a tarefa do pedido nao deixa marcador de render nem parada.json quando a janela fecha no meio;
-  - o ato usa o comando 'render' de humano.COMANDOS: nada novo em ATOS_DA_TELA nem no gancho.
+  - o ato usa o comando 'render' de humano.COMANDOS: nada novo em ATOS_DA_TELA.
 Tudo sintetico: o PSD de duas linhas de test_tela_palco, a fonte de autoteste do motor e o meio de teste da tela.
 """
 import dataclasses

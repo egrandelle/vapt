@@ -8,8 +8,9 @@ e 142).
     vapt parametros-entrega --job <pasta> --formato <id> [--rotacao-sentido ...] [--condicao ...]
         [--cor-de-achatamento #rrggbb] [--borda-1px sim|nao] [--limpar <campo> ...]
 
-aprovar, entregar e parametros-entrega so partem do DA, num terminal interativo (vapt.humano; o gancho PreToolUse
-nega os tres pelo Claude). conferir-entrega so le e qualquer um roda, o Claude inclusive.
+aprovar, entregar e parametros-entrega so partem do DA, num terminal interativo (vapt.humano recusa os tres sem
+console do DA; as skills instruem o Claude a nunca roda-los, decisao n 226, 03/12/2026: o gancho PreToolUse saiu).
+conferir-entrega so le e qualquer um roda, o Claude inclusive.
 
 "parametros-entrega" grava as decisoes do DA por formato em parametros/entrega.json (vapt.entrega.parametros): o
 sentido do giro (nº 139), a condicao do teto (nº 137), a cor de achatamento e a borda de 1 px. Mostra o antes e o

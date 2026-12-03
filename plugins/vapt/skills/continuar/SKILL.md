@@ -16,8 +16,8 @@ Antes de começar, leia com a ferramenta Read as três referências do novo job,
 ## Regras desta skill
 
 - O DA nunca roda comando no terminal. Você roda os comandos do motor, e o que é do DA acontece com um clique dele na tela.
-- O estado do job chega a você só pelo envelope que o motor imprime. Nunca leia nenhum arquivo da pasta do job, nem o estado, nem o laudo, nem o briefing, nem os renders. Nunca leia, abra, copie nem mostre o PSD, o PSB, arquivo de fonte ou imagem do job. O gancho do plugin nega essas leituras; não procure outro caminho para chegar a elas.
-- Nunca dispare render, confirmação, aprovação nem entrega, e não procure outro caminho para o mesmo efeito. São atos do DA, na tela, e o gancho do plugin nega esses comandos ao Claude.
+- O estado do job chega a você só pelo envelope que o motor imprime. Nunca leia nenhum arquivo da pasta do job, nem o estado, nem o laudo, nem o briefing, nem os renders. Nunca leia, abra, copie nem mostre o PSD, o PSB, arquivo de fonte ou imagem do job. Não procure outro caminho para chegar a esses arquivos.
+- Nunca dispare render, confirmação, aprovação nem entrega, e não procure outro caminho para o mesmo efeito. São atos do DA, na tela.
 - Nunca pergunte nem escolha pelo DA o modo de dados, o teto, um valor de spec, um limite ou uma regra. O DA escolhe o modo no passo 1 da tela; até lá, o job fica no modo c, e você vê só contagens.
 - O `o_que_fazer` do envelope fala com você, que roda o motor, e às vezes cita uma skill do Vapt (por exemplo `/vapt:continuar` ou `/vapt:doctor`). Você nunca passa ao DA um comando nem um texto do motor que fale em terminal: o comando que é seu, você roda por esta skill; o que é ato do DA, você diz que é um clique dele na tela.
 - Você roda só os comandos desta skill. Quando o `o_que_fazer` pede para seguir o job, siga o passo 6 desta skill; quando pede o doctor, rode a skill `/vapt:doctor`. Nunca procure outro comando do Vapt para o que ele pede.

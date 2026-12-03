@@ -54,7 +54,7 @@ from test_sugestao_apoio import segredos_falsos
 PLAT = plataforma.obter()
 VARIAVEL_MEDICAO = 'VAPT_MEDICAO_SUGESTAO_MODOS'
 NOME_SEGREDO = 'logo-mini %s'
-# o que o gancho deixa o Claude ler dentro do job (plano do M7c, P1)
+# o que a skill deixa o Claude ler dentro do job (plano do M7c, P1)
 LEGIVEIS = ('sugestoes/pacote-modelo.json', 'sugestoes/pacote-specs.json', 'sugestoes/sugestoes.json',
             'sugestoes/mapeamento-specs.json')
 ESCRITOS_DO_CLAUDE = ('sugestoes/sugestoes.json', 'sugestoes/sugestoes-validadas.json')
@@ -176,7 +176,7 @@ def _ler(job, rel):
 
 
 def _legivel_pelo_claude(job):
-    """Tudo o que o gancho deixa o Claude ler no job, como texto (as miniaturas pelo indice e pelos bytes)."""
+    """Tudo o que a skill deixa o Claude ler no job, como texto (as miniaturas pelo indice e pelos bytes)."""
     partes = [_ler(job, rel) for rel in LEGIVEIS]
     pasta = job / 'sugestoes' / 'miniaturas'
     if pasta.exists():

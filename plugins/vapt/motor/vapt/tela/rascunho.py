@@ -5,8 +5,8 @@
 O que o DA escolhe e edita na tela (a versao da galeria e as edicoes de cada familia; no passo 2 e no Design system, a
 funcao de cada grupo ou camada, a decisao das cobertas e a regra e a ancora de cada funcao, vapt.tela.funcoes)
 fica salvo sozinho, a cada mudanca, neste arquivo. Regras:
-  - so o servidor da tela grava (vapt.tela.servidor, rota POST /api/rascunho); o gancho nega ao Claude escrever
-    em briefing/** (scripts/gancho_confirmacoes.py);
+  - so o servidor da tela grava (vapt.tela.servidor, rota POST /api/rascunho); escrever em briefing/** so a
+    instrucao das skills proibe ao Claude (decisao n 226, 03/12/2026: o gancho PreToolUse saiu; risco declarado);
   - o rascunho nunca e o briefing confirmado: o preparar da derivacao e o portao de entrega leem so
     briefing/briefing-confirmado.json (vapt.briefing.modelo.ARQUIVO). "Salvar e seguir" grava o confirmado;
   - a chave e o hash do laudo: o rascunho gravado com outro laudo (o PSD relido muda os ids das camadas) nunca volta

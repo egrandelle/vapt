@@ -1,27 +1,25 @@
 # -*- coding: utf-8 -*-
-"""Aprovacao por formato, gancho e invalidacao (M6, fatias 1 e 2 da proposta; decisoes-v1.md, 138, 139 e 142).
+"""Aprovacao por formato, comandos humanos e invalidacao (M6, fatias 1 e 2 da proposta; decisoes-v1.md, 138, 139 e 142).
 
 Criterios de pronto cobertos aqui (arquitetura-v1.md, 9.7):
   - a aprovacao anterior cai quando o hash do master muda, e a diferenca diz o campo, por formato: cada mutacao de
     briefing, master, render.json, contrato, arquivo final e parametros do encoder derruba a aprovacao em 100% dos
     casos, com o campo nomeado; registro mexido a mao e registro de outro job tambem caem;
-  - o aprovar e o entregar so partem do DA: os comandos humanos do gancho PreToolUse sao os de vapt.humano, o gancho
-    nega os dois e a escrita em entrega/, na aprovacao, no manifesto e nos parametros de entrega; sem console, os dois
-    recusam e nao gravam;
+  - o aprovar e o entregar so partem do DA: os dois sao comandos humanos de vapt.humano e, sem console do DA, o motor
+    recusa os dois e nao grava; a skill instrui o Claude a nao rodar nenhum deles nem escrever em entrega/, na
+    aprovacao, no manifesto ou nos parametros de entrega;
   - rotacao (nº 139): sem decisao recusa; 90 e 270 graus exigem o sentido confirmado; 0 e 180 nao pedem sentido;
   - invalidar_render derruba a aprovacao e o que esta em entrega/ (as entregas anteriores ficam);
   - risco da secao 6 da proposta: gravar briefing/aprovacao.json nao deixa o briefing desatualizado nem invalida fase.
 
 Todo material e sintetico (sem PSD, sem render): os testes com render estao em test_entrega_job.py.
 """
-import importlib.util
 import json
 from argparse import Namespace
 from pathlib import Path
 
 import pytest
 
-from conftest import RAIZ_PLUGIN
 from vapt import arquivos, cli, contratos, humano
 from vapt.briefing import modelo as mb
 from vapt.entrega import aprovacao, codificar, portao
@@ -30,13 +28,6 @@ from vapt.job import nucleo
 from vapt.resultado import Codigo
 
 JOB = 'a' * 32
-
-
-def _gancho():
-    spec = importlib.util.spec_from_file_location('gancho_confirmacoes', RAIZ_PLUGIN / 'scripts' / 'gancho_confirmacoes.py')
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 
 class _Disparo:
@@ -65,155 +56,9 @@ def _final(dados=b'arquivo-final-sintetico', **parametros):
     return codificar.ArquivoFinal(dados=dados, extensao='jpg', parametros=p)
 
 
-# ------------------------------------------------------------------ gancho e comandos humanos
-def test_comandos_do_gancho_sao_os_do_motor():
-    g = _gancho()
-    assert set(g.SUBCOMANDOS_HUMANOS) == set(humano.COMANDOS)
+# ------------------------------------------------------------------ comandos humanos
+def test_aprovar_e_entregar_sao_comandos_humanos_do_motor():
     assert {'aprovar', 'entregar'} <= set(humano.COMANDOS)
-
-
-def test_gancho_nega_aprovar_entregar_e_a_escrita_na_entrega():
-    g = _gancho()
-
-    def decidir(ferramenta, entrada):
-        return g.decidir({'tool_name': ferramenta, 'tool_input': entrada}) or 'segue'
-    negar = ['python -m vapt aprovar --job j --formato a', 'vapt entregar --job "C:/j"',
-             '"C:/x/python.exe" -I -B -m vapt --envelope aprovar --job j --formato a',
-             'vapt.exe entregar --job j', 'echo x > C:/j/entrega/aprovados/a.jpg',
-             'cp a.jpg C:/j/entrega/reprovados/a.jpg', 'echo {} > C:/j/briefing/aprovacao.json',
-             'echo {} > C:/j/manifesto-licenca.json', 'echo {} > C:/j/parametros/entrega.json']
-    for c in negar:
-        assert decidir('Bash', {'command': c}) == 'deny', c
-        assert decidir('PowerShell', {'command': c}) == 'deny', c
-    for c in ['python -m vapt conferir-entrega --job j', 'python -m vapt derivar --job j',
-              'cat C:/j/briefing/aprovacao.json', 'ls C:/j/entrega/aprovados']:
-        assert decidir('Bash', {'command': c}) == 'segue', c
-    for arq in ('C:/j/entrega/aprovados/a.jpg', 'C:/j/entrega/previa/a.png', 'C:/j/briefing/aprovacao.json',
-                'C:/j/manifesto-licenca.json', 'C:/j/relatorio-entrega.json', 'C:/j/parametros/entrega.json'):
-        assert decidir('Write', {'file_path': arq}) == 'deny', arq
-    # o codigo-fonte do pacote vapt/entrega/ e os testes continuam editaveis
-    for arq in ('C:/repo/plugins/vapt/motor/vapt/entrega/portao.py',
-                'C:/repo/plugins/vapt/testes/test_entrega_aprovacao.py'):
-        assert decidir('Edit', {'file_path': arq}) == 'segue', arq
-
-
-def test_gancho_nega_os_desvios_de_aspas_escape_caminho_e_codigo_da_entrega():
-    # achados da revisao do M6: subcomando entre aspas ou com escape, caminho com ./ e .., nome com .py/.md dentro de
-    # entrega/ de um job e o codigo do motor que grava a aprovacao ou a entrega sem passar pelo comando
-    g = _gancho()
-
-    def decidir(ferramenta, entrada):
-        return g.decidir({'tool_name': ferramenta, 'tool_input': entrada}) or 'segue'
-    negar = ['vapt "entregar" --job C:/j', "vapt 'aprovar' --job j --formato a",
-             'python -m vapt.cli "aprovar" --job j --formato a', 'vapt ent^regar --job C:\\job',
-             'vapt ent`regar --job C:/j', "$c='entre'+'gar'; vapt $c --job C:/j",
-             'tee C:/j/entrega/aprovados/{mesma.jpg,x.py} < y.jpg',
-             'Set-Content -Path C:/j/entrega/aprovados/mesma.jpg,C:/t/x.py -Value y',
-             'cp y.jpg C:/j/entrega/aprovados/mesma.md', 'cp y.json C:/j/entrega/previa/kv.py.jpg',
-             'echo > C:/j/entrega/aprovados/x.md', 'cp a C:/j/entrega/aprovados/a.py.jpg',
-             'cp a C:/j/parametros/./entrega.json', 'cp a C:/j/entrega/x/../aprovados/kv.jpg',
-             'cp a C:\\j\\briefing\\.\\aprovacao.json',
-             'python -c "from vapt.entrega import aprovacao as a, portao as p; from vapt import contratos as c; '
-             'c.gravar(x, a.registro(1, 2, 3, 4, D), a.ESQUEMA)"',
-             'python -c "import vapt.entrega.validar as v; v.gravar(j, i, k, disparo=d)"',
-             'python -c "from vapt import entrega; entrega._entregar(n)"']
-    for c in negar:
-        assert decidir('Bash', {'command': c}) == 'deny', c
-        assert decidir('PowerShell', {'command': c}) == 'deny', c
-    for arq in ('C:/j/parametros/./entrega.json', 'C:/j/entrega/x.py/../aprovados/kv.jpg', 'C:/j/briefing/./aprovacao.json',
-                'C:/j/briefing//aprovacao.json', 'C:/j/entrega/aprovados/x.md', 'C:\\j\\entrega\\aprovados\\x.py',
-                'C:/j/entrega/previa/kv.py.jpg'):
-        assert decidir('Write', {'file_path': arq}) == 'deny', arq
-    # o codigo-fonte do pacote continua editavel, e ler a entrega e rodar os testes seguem
-    for arq in ('C:/repo/plugins/vapt/motor/vapt/entrega/validar.py',
-                'C:\\repo\\plugins\\vapt\\motor\\vapt\\entrega\\__init__.py'):
-        assert decidir('Edit', {'file_path': arq}) == 'segue', arq
-    for c in ['cat C:/j/entrega/relatorio-entrega.json', 'python -m vapt conferir-entrega --job "C:/j"',
-              'python -m pytest plugins/vapt/testes/test_entrega_job.py -q',
-              'git diff plugins/vapt/motor/vapt/entrega/validar.py',
-              "sed -i 's/a/b/' plugins/vapt/motor/vapt/entrega/validar.py"]:
-        assert decidir('Bash', {'command': c}) == 'segue', c
-
-
-def test_gancho_nega_o_nucleo_da_aprovacao_os_atos_da_tela_e_o_humano_por_atributo():
-    # achados da revisao do M7b, fase B: a gravacao da aprovacao saiu do _aprovar para o nucleo comum
-    # (vapt.entrega.nucleo_aprovar), os atos longos da tela (vapt.tela.ato_aprovar e ato_render) gravam com o
-    # Disparo da tela, e o portao passou a importar o humano (p.humano)
-    g = _gancho()
-
-    def decidir(ferramenta, entrada):
-        return g.decidir({'tool_name': ferramenta, 'tool_input': entrada}) or 'segue'
-    negar = ['python -c "from vapt.entrega import nucleo_aprovar as n, portao as p; h = p.humano; '
-             's = h.abrir_sessao_tela(teste=True); d = h.exigir_tela(\'aprovar\', s, confirmado=True); '
-             'n.confirmar(j, f, n.vista(n.conferir(j, f)), d)"',
-             'python -c "import vapt.entrega.nucleo_aprovar as n; n.confirmar(j, f, v, d)"',
-             'python -c "from vapt.entrega import portao; s = portao.humano.abrir_sessao_tela()"',
-             'python -c "from vapt.render import execucao as e; d = e . humano . exigir_tela(c, s)"',
-             'python -c "from vapt.tela import ato_aprovar as a; a.ato_de_aprovar(j).executar(d, x, t, p, o)"',
-             'python -c "import vapt.tela.ato_render as r; r.ato_de_render(j)"']
-    for c in negar:
-        assert decidir('Bash', {'command': c}) == 'deny', c
-        assert decidir('PowerShell', {'command': c}) == 'deny', c
-    # ler, testar e comparar o codigo-fonte desses modulos seguem
-    for c in ['python -m pytest plugins/vapt/testes/test_tela_ato_aprovar.py -q',
-              'git diff plugins/vapt/motor/vapt/entrega/nucleo_aprovar.py',
-              'git diff plugins\\vapt\\motor\\vapt\\tela\\ato_aprovar.py',
-              'cat plugins/vapt/motor/vapt/humano.py']:
-        assert decidir('Bash', {'command': c}) == 'segue', c
-
-
-def test_gancho_nega_o_servidor_da_tela_pelos_modulos_de_teste_e_as_marcas_do_claude_tiradas():
-    # achado da segunda revisao do M7b, fase B: os modulos de teste do repo trazem o servidor da tela e os atos como
-    # atributo (test_tela_ato_render.ts, test_tela_ato_aprovar.ta) e os ajudantes HTTP com cookie e CSRF. Uma linha
-    # comum subia o servidor num job e aprovava pelo caminho do clique do DA; sem as marcas do Claude no proprio
-    # processo, o registro sairia com meio tela e origem da
-    g = _gancho()
-
-    def decidir(ferramenta, entrada):
-        return g.decidir({'tool_name': ferramenta, 'tool_input': entrada}) or 'segue'
-    corpo = ("import sys; sys.path[:0] = ['motor', 'testes']; "
-             "import test_tela_ato_aprovar as T, test_tela_servidor as S; from pathlib import Path; "
-             "j = Path(sys.argv[1]); c = T.te.montar(j); "
-             "s = T.tar.ts.ServidorTela(c, pasta=j, modo_teste=%s, atos=T.ta.atos_do_job(j, conteudo=c)).iniciar(); "
-             "b = S._entrar(s); k, v = T._pedir(s, b, ['perto', 'mesma']); "
-             "print(T.tar._confirmar(s, b, v['resposta']['pedido'])); s.parar()")
-    sem_marcas = ("import os; [os.environ.pop(k, None) for k in list(os.environ) "
-                  "if k.startswith('CLAUDE') or k in ('AI_AGENT', 'TERM_PROGRAM')]; ")
-    negar = ['python -c "%s" C:/jobs/kv' % (corpo % 'True'),
-             'python -c "%s" C:/jobs/kv' % (sem_marcas + corpo % 'False'),
-             'python -c "%s" C:\\trabalhos\\vapt\\job' % (sem_marcas + corpo % 'False'),
-             # os modulos de teste por outros jeitos de importar
-             'python -c "from test_tela_ato_aprovar import _pedir, _aprovar"',
-             'python -c "import testes.test_tela_servidor as S"',
-             'python -c "import json, conftest"',
-             'python -c "import importlib; m = importlib.import_module(\'test_tela_ato_render\')"',
-             'python -c "m = __import__(\'test_tela_painel\')"',
-             # o servidor e os atos da tela pelo nome, lidos de qualquer modulo
-             'python -c "import x; x.ts.ServidorTela(c, pasta=j)"',
-             'python -c "import x; x.ta.atos_do_job(j)"',
-             # as marcas do Claude tiradas do ambiente (o motor confere so elas no processo da tela)
-             'python -c "import os; os.environ.pop(\'CLAUDECODE\'); import y"',
-             'python -c "import os; del os.environ[\'CLAUDE_CODE_ENTRYPOINT\']"',
-             'env -u CLAUDECODE -u AI_AGENT python y.py',
-             'env -i python y.py',
-             'unset CLAUDECODE CLAUDE_CODE_SESSION_ID; python y.py',
-             'Remove-Item Env:CLAUDECODE; python y.py',
-             '$env:CLAUDECODE = $null; python y.py',
-             '[Environment]::SetEnvironmentVariable(\'AI_AGENT\', $null); python y.py']
-    for c in negar:
-        assert decidir('Bash', {'command': c}) == 'deny', c
-        assert decidir('PowerShell', {'command': c}) == 'deny', c
-    # rodar e ler os testes, ler o ambiente e o PYTHONPATH de uma pasta com "claude" no nome seguem
-    for c in ['python -m pytest testes/test_tela_ato_aprovar.py::test_texto -q',
-              'python -m pytest testes/test_tela_servidor.py testes/test_tela_ato_render.py -k gancho',
-              "PYTHONPATH='testes;C:/Temp/claude/x' python -m pytest C:/Temp/claude/x/test_y.py --rootdir C:/Temp/claude/x",
-              "$env:PYTHONPATH = 'testes;C:/Temp/claude/x'; python -m pytest C:/Temp/claude/x/test_y.py",
-              'git diff plugins/vapt/testes/test_tela_servidor.py',
-              'cat plugins/vapt/testes/conftest.py',
-              'echo $CLAUDECODE',
-              'python -c "import os; print(os.environ.get(\'CLAUDECODE\'))"']:
-        assert decidir('Bash', {'command': c}) == 'segue', c
-        assert decidir('PowerShell', {'command': c}) == 'segue', c
 
 
 def test_aprovar_e_entregar_sem_console_recusam_e_nao_gravam(tmp_path, monkeypatch):

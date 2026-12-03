@@ -16,7 +16,6 @@ O teste de comportamento roda as linhas exatas da skill num job sintetico (laudo
 fonte ou imagem de cliente).
 """
 import hashlib
-import importlib.util
 import json
 import re
 import shlex
@@ -24,7 +23,6 @@ import subprocess
 import sys
 from pathlib import Path
 
-import pytest
 
 from conftest import escolher_modo_do_da
 from vapt import contratos
@@ -34,8 +32,10 @@ from test_sugestao_apoio import camada, laudo
 RAIZ_PLUGIN = Path(__file__).resolve().parents[1]
 SKILL = RAIZ_PLUGIN / 'skills' / 'sugerir-funcoes'
 ARQ = SKILL / 'SKILL.md'
+# a lista de leitura da skill dentro do job (arquitetura 7.4), a mesma de e2e/test_sugestao_modos.py
+LEGIVEIS_NO_JOB = ('sugestoes/pacote-modelo.json', 'sugestoes/pacote-specs.json', 'sugestoes/sugestoes.json',
+                   'sugestoes/mapeamento-specs.json')
 TAXONOMIA = SKILL / 'references' / 'taxonomia-funcoes.md'
-GANCHO = RAIZ_PLUGIN / 'scripts' / 'gancho_confirmacoes.py'
 MARCADOR_TETO = '${user_config.teto_modo_dados}'
 SUBCOMANDOS_PERMITIDOS = ('sugestao pacote', 'sugestao importar', 'tela abrir')
 ATOS_DO_DA = ('render', 'aprovar', 'entregar', 'confirmar', 'parametros-entrega', 'registrar', 'escolher')
@@ -71,13 +71,6 @@ def _posicao(texto, padrao):
     m = re.search(padrao, texto)
     assert m, padrao
     return m.start()
-
-
-def _gancho():
-    spec = importlib.util.spec_from_file_location('gancho_confirmacoes_k3', GANCHO)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 
 def _funcoes():
@@ -179,26 +172,15 @@ def test_sugestao_sem_numero_e_sem_texto_livre_e_exemplo_valido():
     assert 'references/taxonomia-funcoes.md' in texto
 
 
-def test_le_e_escreve_so_o_que_o_gancho_permite(tmp_path):
+def test_le_e_escreve_so_o_que_a_skill_permite():
     texto = _texto()
-    g = _gancho()
     citados = set(re.findall(r'sugestoes/[\w./-]+\.json', texto))
     assert {'sugestoes/pacote-modelo.json', 'sugestoes/sugestoes.json'} <= citados
-    assert citados - {'sugestoes/sugestoes-validadas.json'} <= set(g.PERMITIDOS_NO_JOB)
+    assert citados - {'sugestoes/sugestoes-validadas.json'} <= set(LEGIVEIS_NO_JOB)
     # o validado e do motor: a skill nunca o escreve nem o le
     for linha in texto.splitlines():
         if 'sugestoes-validadas.json' in linha:
             assert re.search(r'[Nn]unca|não', linha), linha
-    job = tmp_path / 'job'
-    (job / 'sugestoes' / 'miniaturas').mkdir(parents=True)
-    (job / 'estado.json').write_text('{}', encoding='utf-8')
-    for rel in ('sugestoes/pacote-modelo.json', 'sugestoes/miniaturas/13.png'):
-        (job / rel).write_bytes(b'sintetico')
-        ev = {'tool_name': 'Read', 'tool_input': {'file_path': str(job / rel)}, 'cwd': str(tmp_path)}
-        assert g.decidir_com_motivo(ev) == (None, None), rel
-    ev = {'tool_name': 'Write', 'tool_input': {'file_path': str(job / 'sugestoes' / 'sugestoes.json'),
-                                               'content': '{}'}, 'cwd': str(tmp_path)}
-    assert g.decidir_com_motivo(ev) == (None, None)
     for proibido in ('laudo/', 'estado.json', 'segredos-bloqueados', 'briefing/'):
         for linha in texto.splitlines():
             if proibido in linha:
@@ -379,20 +361,3 @@ def test_teto_c_da_agencia_fecha_o_modo_a_escolhido(tmp_path):
     env = _rodar(_linha('sugestao pacote'), 'c', job)
     assert env['codigo'] == 0 and env['modo_dados'] == 'c', env
     assert not (job / 'sugestoes' / 'miniaturas').exists()
-
-
-@pytest.mark.parametrize('ferramenta', ['Bash', 'PowerShell'])
-@pytest.mark.parametrize('trecho', SUBCOMANDOS_PERMITIDOS)
-def test_linhas_da_skill_passam_pelo_gancho(tmp_path, monkeypatch, ferramenta, trecho):
-    # revisao do K3: a linha exata da skill ("PY" -I -B -m vapt ..., forma fixada no m1-interfaces.md) roda pela
-    # Bash ou pela PowerShell num job; o gancho tem de reconhecer a chamada do motor e deixar passar
-    job = _job(tmp_path, 'a')
-    dados = tmp_path / 'dados'
-    dados.mkdir()
-    (dados / 'interpretador.json').write_text(json.dumps({'python': sys.executable}), encoding='utf-8')
-    monkeypatch.setenv('CLAUDE_PLUGIN_DATA', str(dados))
-    g = _gancho()
-    linha = (_linha(trecho).replace('PY', sys.executable).replace('TETO', 'a')
-             .replace('PASTA', job.as_posix()))
-    ev = {'tool_name': ferramenta, 'tool_input': {'command': linha}, 'cwd': str(tmp_path)}
-    assert g.decidir_com_motivo(ev)[0] is None, (linha, g.decidir_com_motivo(ev))

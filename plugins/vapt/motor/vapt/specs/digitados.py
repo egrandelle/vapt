@@ -4,7 +4,8 @@
 Sem folha de spec, o job nao tem formato, e o passo 4 da tela (Familias) nunca monta familia. O DA escreve a largura e
 a altura de cada formato em pixels no passo 1, em "Valores de spec" (ato formatos_digitados de vapt.tela.atos;
 comando COMANDO em humano.ATOS_DA_TELA, so pelo Disparo da tela, com a confirmacao na propria janela). A lista fica em
-briefing/formatos-digitados.json (formatos-digitados/1), que o gancho do plugin nega ao Claude, como todo briefing/**.
+briefing/formatos-digitados.json (formatos-digitados/1), que so a instrucao das skills proibe ao Claude, como todo
+briefing/** (decisao n 226, 03/12/2026: o gancho PreToolUse saiu; risco declarado).
 
 Regras:
   - o arquivo e entrada da fase specs: a importacao (vapt.specs.importar.montar) poe cada formato no rascunho

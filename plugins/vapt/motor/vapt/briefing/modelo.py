@@ -548,9 +548,9 @@ def conferir_para_entrega(pasta):
     rascunho, sem briefing, com briefing desatualizado ou com briefing que nao passa na conferencia (pendente
     obrigatorio, camada sem funcao e o resto de conferir). O arquivo nao carrega prova de quem o gravou (o cabecalho e
     dado sem segredo): o portao confere origem, hashes e conteudo, e a familia so vale com a confirmacao do DA na
-    janela (vapt.entrega.portao.conferir_familia). O que impede o Claude de gravar o arquivo e o gancho
-    (scripts/gancho_confirmacoes.py); o arquivo escrito a mao por outro caminho e risco residual declarado (revisao do
-    M7a)."""
+    janela (vapt.entrega.portao.conferir_familia). O que impede o Claude de gravar o arquivo e so a instrucao das
+    skills (decisao n 226, 03/12/2026: o gancho PreToolUse saiu; risco declarado); o arquivo escrito a mao por outro
+    caminho e risco residual declarado (revisao do M7a)."""
     try:
         b = ler(pasta)
     except contratos.ErroContrato:

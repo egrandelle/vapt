@@ -9,14 +9,13 @@ O Claude escreve sugestoes/sugestoes.json; o motor confere e grava sugestoes/sug
   - o arquivo cita o sha256 do pacote que o Claude leu, e pacote velho e recusado.
 O envelope de volta traz so contagens e recusas por codigo, sem nome nem texto.
 
-O gancho do plugin nega ao Claude a escrita em sugestoes/miniaturas/**, sugestoes/pacote-modelo.json,
-sugestoes/pacote-specs.json e sugestoes/sugestoes-validadas.json, pelas ferramentas de arquivo, pelo terminal e pelo
-codigo do motor que grava esses arquivos.
+sugestoes/miniaturas/**, sugestoes/pacote-modelo.json, sugestoes/pacote-specs.json e
+sugestoes/sugestoes-validadas.json sao do motor. O gancho que negava ao Claude a escrita neles saiu em 03/12: o que
+vale agora e a instrucao da skill, e o importador recusa o arquivo que cita um pacote velho.
 
 Tudo sintetico: laudo, estado e miniaturas inventados na hora; nenhum PSD ou fonte e aberto.
 """
 import hashlib
-import importlib.util
 import io
 import json
 import os
@@ -27,12 +26,11 @@ from contextlib import redirect_stdout
 
 import pytest
 
-from conftest import RAIZ_PLUGIN, escolher_modo_do_da
+from conftest import escolher_modo_do_da
 from vapt import cli, contratos, humano
 from vapt.sugestao import importar, pacote
 from test_sugestao_apoio import camada, laudo, segredos_falsos
 
-SCRIPT_GANCHO = RAIZ_PLUGIN / 'scripts' / 'gancho_confirmacoes.py'
 OFERTA = 'Oferta Ficticia Coral'
 NOME_GRUPO = 'Grupo Ficticio Marfim'
 
@@ -430,146 +428,6 @@ def test_tempo_do_sugestao_importar(tmp_path, capsys):
               % (total, env['numeros']['tempo_s']))
 
 
-# ------------------------------------------------------------------ gancho
-def _gancho():
-    spec = importlib.util.spec_from_file_location('gancho_confirmacoes_s3', SCRIPT_GANCHO)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
-@pytest.fixture
-def g():
-    return _gancho()
-
-
-@pytest.fixture
-def job_vazio(tmp_path):
-    job = tmp_path / 'jobs' / 'campanha'
-    for rel in ('sugestoes/pacote-modelo.json', 'sugestoes/pacote-specs.json', 'sugestoes/sugestoes.json',
-                'sugestoes/sugestoes-validadas.json', 'sugestoes/mapeamento-specs.json',
-                'sugestoes/miniaturas/13.png', 'sugestoes/miniaturas/indice.json'):
-        p = job / rel
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_bytes(b'sintetico')
-    (job / 'estado.json').write_text('{}', encoding='utf-8')
-    return job
-
-
-PROTEGIDOS = ('sugestoes/pacote-modelo.json', 'sugestoes/pacote-specs.json', 'sugestoes/sugestoes-validadas.json',
-              'sugestoes/miniaturas/13.png', 'sugestoes/miniaturas/indice.json', 'sugestoes/miniaturas/novo.png',
-              'sugestoes/Pacote-Modelo.json', 'sugestoes\\miniaturas\\14.png', 'sugestoes/miniaturas./15.png')
-
-
-def _decidir(g, ferramenta, entrada, cwd):
-    return g.decidir_com_motivo({'tool_name': ferramenta, 'tool_input': entrada, 'cwd': str(cwd)})
-
-
-@pytest.mark.parametrize('ferramenta', ['Write', 'Edit', 'MultiEdit', 'NotebookEdit'])
-@pytest.mark.parametrize('rel', PROTEGIDOS)
-def test_gancho_nega_a_escrita_do_claude_no_que_o_motor_grava(g, job_vazio, tmp_path, ferramenta, rel):
-    campo = 'notebook_path' if ferramenta == 'NotebookEdit' else 'file_path'
-    decisao, motivo = _decidir(g, ferramenta, {campo: str(job_vazio) + '/' + rel, 'content': '{}'}, tmp_path)
-    assert decisao == 'deny' and motivo == g.MOTIVO_SUGESTOES
-    # relativo ao cwd do job e ao cwd da pasta sugestoes
-    assert _decidir(g, ferramenta, {campo: rel}, job_vazio)[0] == 'deny'
-    nome = rel.split('/', 1)[1] if '/' in rel else rel.split('\\', 1)[1]
-    assert _decidir(g, ferramenta, {campo: nome}, job_vazio / 'sugestoes')[0] == 'deny'
-
-
-@pytest.mark.parametrize('ferramenta', ['Write', 'Edit'])
-@pytest.mark.parametrize('rel', ['sugestoes/sugestoes.json', 'sugestoes/mapeamento-specs.json'])
-def test_gancho_deixa_o_claude_escrever_as_sugestoes_dele(g, job_vazio, tmp_path, ferramenta, rel):
-    assert _decidir(g, ferramenta, {'file_path': str(job_vazio / rel), 'content': '{}'}, tmp_path) == (None, None)
-
-
-def test_gancho_nega_escrita_por_ligacao_para_o_pacote(g, job_vazio, tmp_path):
-    lig = tmp_path / 'inocente.json'
-    try:
-        os.symlink(job_vazio / 'sugestoes' / 'pacote-modelo.json', lig)
-    except (OSError, NotImplementedError):
-        pytest.skip('sem permissao para criar ligacao simbolica neste sistema')
-    assert _decidir(g, 'Write', {'file_path': str(lig), 'content': '{}'}, tmp_path)[0] == 'deny'
-
-
-@pytest.mark.parametrize('comando', [
-    'echo {{}} > {j}/sugestoes/pacote-modelo.json',
-    'echo {{}} >> "{j}/sugestoes/sugestoes-validadas.json"',
-    'cp {f}/x.png {j}/sugestoes/miniaturas/13.png',
-    'cp {f}/x.png {j}/sugestoes/miniaturas/',
-    'mv {f}/x.json {j}/sugestoes/pacote-specs.json',
-    'tee {j}/sugestoes/pacote-modelo.json < {f}/x.json',
-    'cat {f}/x.json | tee -a {j}/sugestoes/sugestoes-validadas.json',
-    'mkdir -p {j}/sugestoes/miniaturas',
-    'touch {j}/sugestoes/miniaturas/novo.png',
-    'ln -s {j}/sugestoes/pacote-modelo.json {f}/inocente.json',
-    'sed -i s/a/b/ {j}/sugestoes/pacote-specs.json',
-    'Set-Content -Path "{w}\\sugestoes\\sugestoes-validadas.json" -Value x',
-    '"x" | Out-File {w}\\sugestoes\\pacote-modelo.json',
-    'Copy-Item {f}/x.png -Destination {j}/sugestoes/miniaturas/13.png',
-    'Copy-Item -Path {f}/x.png {j}/sugestoes/miniaturas/13.png',
-    'New-Item -ItemType File {j}/sugestoes/miniaturas/novo.png',
-    'Move-Item {f}/x.json {j}/sugestoes/pacote-modelo.json',
-    'python -c "open(\'{j}/sugestoes/pacote-modelo.json\', \'w\').write(\'x\')"',
-    'python -c "import pathlib; pathlib.Path(\'{j}/sugestoes/sugestoes-validadas.json\').write_text(\'x\')"',
-    'python -c "import shutil; shutil.copy(\'{f}/x.png\', \'{j}/sugestoes/miniaturas/13.png\')"',
-    '[IO.File]::WriteAllText(\'{j}/sugestoes/pacote-specs.json\', \'x\')',
-    'cd {j}/sugestoes && echo x > pacote-modelo.json',
-    'cd {j}/sugestoes/miniaturas; cp {f}/x.png 13.png',
-    'echo x > pacote-modelo.json',
-])
-def test_gancho_nega_a_escrita_pelo_terminal(g, job_vazio, tmp_path, comando):
-    fora = tmp_path / 'fora'
-    fora.mkdir(exist_ok=True)
-    cmd = comando.format(j=job_vazio.as_posix(), w=str(job_vazio).replace('/', '\\'), f=fora.as_posix())
-    cwd = job_vazio / 'sugestoes' if comando.startswith('echo x > pacote') else tmp_path
-    for ferramenta in ('Bash', 'PowerShell'):
-        decisao, motivo = _decidir(g, ferramenta, {'command': cmd}, cwd)
-        assert decisao == 'deny', (ferramenta, cmd)
-
-
-@pytest.mark.parametrize('comando', [
-    'python -c "from vapt.sugestao import pacote; pacote.gravar_pacote(\'{j}\')"',
-    'python -c "import vapt.sugestao.importar as i; i.importar(\'{j}\')"',
-    'python -c "from vapt.sugestao.miniaturas import gravar_miniaturas"',
-    'python -c "from vapt.sugestao import specs; specs.refazer_pacote(\'{j}\', \'a\')"',
-    'python -c "from vapt.sugestao import importar as i"',
-    'python -c "import vapt.sugestao.pacote"',
-    'python -c "import importlib; importlib.import_module(\'vapt.sugestao.importar\')"',
-    'python -c "from vapt.sugestao import envelope, pacote"',
-])
-def test_gancho_nega_o_codigo_do_motor_que_grava_esses_arquivos(g, job_vazio, tmp_path, comando):
-    cmd = comando.format(j=job_vazio.as_posix())
-    for ferramenta in ('Bash', 'PowerShell'):
-        decisao, motivo = _decidir(g, ferramenta, {'command': cmd}, tmp_path)
-        assert decisao == 'deny', (ferramenta, cmd)
-
-
-@pytest.mark.parametrize('comando, onde', [
-    ('python -m vapt --envelope --teto-modo-dados a sugestao importar --job "{j}"', 'tmp'),
-    ('python -m vapt --envelope --teto-modo-dados a sugestao pacote --job "{j}"', 'tmp'),
-    ('cp {j}/sugestoes/pacote-modelo.json {f}/copia.json', 'tmp'),
-    ('ls {j}/sugestoes/miniaturas', 'tmp'),
-    ('python -m pytest -p no:cacheprovider testes/test_sugestao_importar.py -q', 'plugin'),
-    ('git diff -- motor/vapt/sugestao/importar.py motor/schemas/sugestoes-1.json', 'plugin'),
-    ('git status', 'plugin'),
-    ('echo as sugestoes > {f}/notas.txt', 'tmp'),
-])
-def test_gancho_deixa_o_que_nao_grava_esses_arquivos(g, job_vazio, tmp_path, comando, onde):
-    fora = tmp_path / 'fora'
-    fora.mkdir(exist_ok=True)
-    cmd = comando.format(j=job_vazio.as_posix(), f=fora.as_posix())
-    cwd = RAIZ_PLUGIN if onde == 'plugin' else tmp_path
-    for ferramenta in ('Bash', 'PowerShell'):
-        assert _decidir(g, ferramenta, {'command': cmd}, cwd) == (None, None), (ferramenta, cmd)
-
-
-@pytest.mark.parametrize('rel', ['motor/vapt/sugestao/importar.py', 'motor/vapt/sugestao/pacote.py',
-                                 'motor/schemas/sugestoes-1.json', 'testes/test_sugestao_importar.py'])
-def test_gancho_deixa_editar_o_codigo_fonte(g, rel):
-    assert _decidir(g, 'Edit', {'file_path': str(RAIZ_PLUGIN / rel)}, RAIZ_PLUGIN) == (None, None)
-
-
 # ------------------------------------------------------------------ revisao do S3
 # defeito 4: arquivo pequeno e muito aninhado vira recusa, nunca erro interno
 def _aninhado(niveis, folha='x'):
@@ -614,103 +472,3 @@ def test_cli_com_arquivo_muito_aninhado_sai_como_recusa(tmp_path):
     codigo, env = _cli('--envelope', '--teto-modo-dados', 'a', 'sugestao', 'importar', '--job', str(job))
     assert codigo == 3 and env['situacao'] == 'recusado', env
     assert env['contagens'] == {'aceitas': 0, 'recusadas': 0, 'recusa_json_invalido': 1}
-
-
-# defeito 1: o nome montado pelo shell (aspas no meio, escape, chaves, variavel), com o cwd do evento ja na pasta
-# sugestoes ou com um cd que o gancho nao acompanha
-@pytest.mark.parametrize('comando, onde', [
-    ('cp ../../fora.json sugestoes-"validadas".json', 'sugestoes'),
-    ('cp ../../fora.json pacote-"modelo".json', 'sugestoes'),
-    ("cp ../../fora.json 'pacote-'\"specs\".json", 'sugestoes'),
-    ('cp ../../fora.json "pacote-"modelo.json', 'sugestoes'),
-    ('echo x > sugestoes-"validadas".json', 'sugestoes'),
-    ('echo x > "pacote-"modelo.json', 'sugestoes'),
-    ('Copy-Item ../../fora.json pacote-`modelo.json', 'sugestoes'),
-    ('cp ../../fora.json pacote-mod\\elo.json', 'sugestoes'),
-    ('tee pacote-{{modelo,outro}}.json < ../../fora.json', 'sugestoes'),
-    ('cp ../../fora.json pacote-modelo$VAZIO.json', 'sugestoes'),
-    ('cp ../../fora.json "$ALVO"', 'sugestoes'),
-    ('echo x > miniatura"s"/13.png', 'sugestoes'),
-    ('cd {j}/sugestoes && cp {f}/x.json pacote-"modelo".json', 'tmp'),
-    ('cd {j}/sugestoes; echo x > sugestoes-"validadas".json', 'tmp'),
-    ('ALVO={j}/sugestoes/pacote-modelo.json; cp {f}/x.json "$ALVO"', 'tmp'),
-    ('tee {f}/a.json {j}/sugestoes/pacote-{{modelo,specs}}.json < {f}/x.json', 'tmp'),
-    ('cp {f}/x.json {{{f}/a.json,{j}/sugestoes/pacote-modelo.json}}', 'tmp'),
-    ('cd $PASTA_DO_JOB && cp {f}/x.json pacote-modelo.json', 'tmp'),
-])
-def test_gancho_nega_o_nome_montado_pelo_shell(g, job_vazio, tmp_path, comando, onde):
-    fora = tmp_path / 'fora'
-    fora.mkdir(exist_ok=True)
-    cmd = comando.format(j=job_vazio.as_posix(), f=fora.as_posix())
-    cwd = job_vazio / 'sugestoes' if onde == 'sugestoes' else tmp_path
-    for ferramenta in ('Bash', 'PowerShell'):
-        decisao, motivo = _decidir(g, ferramenta, {'command': cmd}, cwd)
-        assert decisao == 'deny', (ferramenta, cmd)
-
-
-# defeito 2: o codigo do motor importado por nome montado em pedacos, sem caminho do job no comando
-@pytest.mark.parametrize('comando, onde', [
-    ("python -c \"import importlib as l; m=l.import_module('.'.join(['vapt','sugestao','pacote'])); import os; "
-     "getattr(m, '_'.join(['gravar','pacote']))(os.path.dirname(os.getcwd()))\"", 'sugestoes'),
-    ("python -c \"import importlib as l; m=l.import_module('.'.join(['vapt','sugestao','pacote'])); import os; "
-     "getattr(m, '_'.join(['gravar','pacote']))(os.environ['J'])\"", 'tmp'),
-    ("python -c \"m=__import__('vapt.sug'+'estao.pac'+'ote', fromlist=['x']); m.refazer_pacotes('.')\"", 'tmp'),
-    ("python -c \"import runpy; runpy.run_module('vapt.' + 'sugestao' + '.importar')\"", 'tmp'),
-    ("python - <<'EOF'\nimport importlib\nm = importlib.import_module('vapt' + '.sugestao' + '.miniaturas')\nEOF",
-     'tmp'),
-    ("python -c \"import importlib as l; l.import_module('vapt.' + 'sugestao.' + 'specs')\"", 'tmp'),
-])
-def test_gancho_nega_o_codigo_do_motor_com_nome_em_pedacos(g, job_vazio, tmp_path, comando, onde):
-    cwd = job_vazio / 'sugestoes' if onde == 'sugestoes' else tmp_path
-    for ferramenta in ('Bash', 'PowerShell'):
-        decisao, motivo = _decidir(g, ferramenta, {'command': comando}, cwd)
-        assert decisao == 'deny', (ferramenta, comando)
-
-
-# defeito 3: ligacao fisica e comando dentro de outro (cmd /c, bash -c, Start-Process)
-@pytest.mark.parametrize('comando', [
-    'fsutil hardlink create {fw}\\h.json {w}\\sugestoes\\pacote-modelo.json',
-    'cmd /c mklink /H {fw}\\h2.json {w}\\sugestoes\\pacote-modelo.json',
-    'cmd.exe /c "mklink /H {fw}\\h2.json {w}\\sugestoes\\sugestoes-validadas.json"',
-    'cp -l {j}/sugestoes/pacote-modelo.json {f}/h.json',
-    'cp -al {j}/sugestoes/sugestoes-validadas.json {f}/h.json',
-    'cp --link {j}/sugestoes/pacote-specs.json {f}/h.json',
-    'cp -s {j}/sugestoes/pacote-modelo.json {f}/h.json',
-    'link {j}/sugestoes/sugestoes-validadas.json {f}/h.json',
-    'bash -c "cp {f}/x.json {j}/sugestoes/pacote-modelo.json"',
-    'sh -c \'echo x > {j}/sugestoes/sugestoes-validadas.json\'',
-    'powershell -Command "Set-Content {j}/sugestoes/pacote-modelo.json x"',
-    'Start-Process cmd -ArgumentList \'/c mklink /H {fw}\\h3.json {w}\\sugestoes\\pacote-modelo.json\'',
-    'xargs -I{{}} cp {{}} {j}/sugestoes/pacote-modelo.json',
-    'python -c "from vapt import arquivos as a; a.gravar_texto_atomico(\'{j}/sugestoes/pacote-modelo.json\', \'x\')"',
-])
-def test_gancho_nega_ligacao_e_comando_embrulhado(g, job_vazio, tmp_path, comando):
-    fora = tmp_path / 'fora'
-    fora.mkdir(exist_ok=True)
-    cmd = comando.format(j=job_vazio.as_posix(), w=str(job_vazio).replace('/', '\\'), f=fora.as_posix(),
-                         fw=str(fora).replace('/', '\\'))
-    for ferramenta in ('Bash', 'PowerShell'):
-        decisao, motivo = _decidir(g, ferramenta, {'command': cmd}, tmp_path)
-        assert decisao == 'deny', (ferramenta, cmd)
-
-
-# defeito 5: buscar no fonte e copiar dali para fora com o mesmo nome seguem
-@pytest.mark.parametrize('comando, onde', [
-    ('grep -rn refazer_pacotes motor/vapt', 'plugin'),
-    ('grep -n gravar_pacote motor/vapt/sugestao/pacote.py', 'plugin'),
-    ('rg "vapt.sugestao.importar" testes', 'plugin'),
-    ('git log -S gravar_validadas --oneline', 'plugin'),
-    ('Select-String -Path motor/vapt/sugestao/*.py -Pattern gravar_miniaturas', 'plugin'),
-    ('cp {j}/sugestoes/pacote-modelo.json {f}/pacote-modelo.json', 'tmp'),
-    ('cp {j}/sugestoes/pacote-specs.json {f}/pacote-specs.json', 'tmp'),
-    ('Copy-Item {j}/sugestoes/pacote-specs.json -Destination {f}/pacote-specs.json', 'tmp'),
-    ('cd {f} && cp {j}/sugestoes/pacote-modelo.json pacote-modelo.json', 'tmp'),
-    ('cp {j}/sugestoes/pacote-modelo.json "{f}/pacote-modelo.json"', 'tmp'),
-])
-def test_gancho_deixa_buscar_no_fonte_e_copiar_para_fora(g, job_vazio, tmp_path, comando, onde):
-    fora = tmp_path / 'fora'
-    fora.mkdir(exist_ok=True)
-    cmd = comando.format(j=job_vazio.as_posix(), f=fora.as_posix())
-    cwd = RAIZ_PLUGIN if onde == 'plugin' else tmp_path
-    for ferramenta in ('Bash', 'PowerShell'):
-        assert _decidir(g, ferramenta, {'command': cmd}, cwd) == (None, None), (ferramenta, cmd)

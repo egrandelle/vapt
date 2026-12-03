@@ -17,8 +17,9 @@ So parte do DA, como o aprovar: o handler (vapt.entrega) pede o Disparo de vapt.
 ('parametros-entrega'), mostra o antes e o depois de cada campo e pede o sim digitado; gravar() confere o Disparo e
 grava com a trava do job, com confirmado_por do Disparo (meio terminal). O sentido do giro tambem sai da janela de
 aprovar da tela (M7b, B4: vapt.tela.ato_aprovar), com o Disparo da tela do parametros-entrega e a mesma
-confirmacao do DA que aprova (gravar_formatos; meio tela, ou medicao com origem fixture_de_teste no modo de teste). O gancho PreToolUse nega o comando e a escrita
-direta do arquivo pelo Claude; ler() so confere o contrato, e confirmado_por nao prova quem gravou (risco residual
+confirmacao do DA que aprova (gravar_formatos; meio tela, ou medicao com origem fixture_de_teste no modo de teste). O motor recusa o comando sem console do DA;
+a escrita direta do arquivo pelo Claude so a instrucao das skills segura (decisao n 226, 03/12/2026: o gancho
+PreToolUse saiu; risco declarado); ler() so confere o contrato, e confirmado_por nao prova quem gravou (risco residual
 declarado em docs/m1-interfaces.md, M6).
 
 O arquivo nao entra no cabecalho do briefing nem nos padroes de fase (teste). Giro, achatamento e borda entram nos

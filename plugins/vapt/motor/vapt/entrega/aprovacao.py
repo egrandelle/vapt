@@ -6,8 +6,9 @@ A aprovacao vale para o arquivo que vai para o veiculo: cada registro guarda a i
 master, do render.json e do contrato, o sha256 do arquivo final (vapt.entrega.codificar) e os parametros do encoder. Mudar
 qualquer um derruba a aprovacao daquele formato, e diferencas() diz qual campo mudou. O registro leva o proprio
 sha256 (registro_sha256): registro mexido a mao cai. O selo e um sha256 sem segredo: pega mexida acidental, nao
-falsificacao (quem refaz o registro refaz o selo); contra o Claude, quem segura e o gancho PreToolUse e o Disparo, que o
-registro() e o gravar() conferem.
+falsificacao (quem refaz o registro refaz o selo); contra o Claude, quem segura e o Disparo, que o registro() e o
+gravar() conferem, e a instrucao das skills (decisao n 226, 03/12/2026: o gancho PreToolUse saiu; gravar o arquivo
+por Python ou pela Write e risco declarado).
 
 So grava com o Disparo do "aprovar" (o do terminal, humano.exigir, ou o da janela da tela, humano.exigir_tela; M7b,
 B4) e com a trava do job (quem chama e o nucleo comum, vapt.entrega.nucleo_aprovar). Um "aprovar" com varios

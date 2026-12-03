@@ -1,14 +1,15 @@
 # -*- coding: utf-8 -*-
 """Revisao adversarial do M5: um ou mais testes por achado, escritos antes da correcao (falham no codigo de antes).
 
-B1 rascunho que forja briefing do DA; A1 portao de entrega que so olha a origem; gancho (derivacao/, escritas por
-rename e --saida, python -m vapt.cli); A2 render que confia em derivacao/<id>.json; A3 texto e marca que
-encostam na borda fugiam da folha; A4 base arquivo sem giro; M1 mestre sem elemento; M2 hierarquia estrita; M3 ids
-reservados; M4 formato sem folha ou com outra dimensao; M5 derivar --formato apagava as outras devolucoes; baixos.
+B1 rascunho que forja briefing do DA; A1 portao de entrega que so olha a origem; A2 render que confia em
+derivacao/<id>.json; A3 texto e marca que encostam na borda fugiam da folha; A4 base arquivo sem giro; M1 mestre sem
+elemento; M2 hierarquia estrita; M3 ids reservados; M4 formato sem folha ou com outra dimensao; M5 derivar --formato
+apagava as outras devolucoes; baixos. O achado do gancho (derivacao/, escritas por rename e --saida, python -m
+vapt.cli) saiu com o gancho em 03/12 (decisao n 226): a escrita em derivacao/ pelo Claude fica so com a instrucao das
+skills, como risco declarado; a recusa do motor sem o console do DA vale so para o render.
 """
 import argparse
 import json
-import subprocess
 import sys
 
 import pytest
@@ -22,7 +23,6 @@ from vapt.derivacao import validacao as mval
 from vapt.resultado import Codigo
 from test_derivacao_job import _cli, _importar, job_der  # noqa: F401  (fixture do job sintetico)
 
-RAIZ_PLUGIN = __import__('pathlib').Path(__file__).resolve().parent.parent
 pytestmark = pytest.mark.skipif(sys.platform != 'win32', reason='o isolador dos filhos roda no Windows')
 
 
@@ -96,46 +96,6 @@ def test_a1_portao_de_entrega_confere_o_conteudo_do_briefing(job_der, python, tm
     b['modo_dados'] = ap.pendente()
     contratos.gravar(job / mb.ARQUIVO, b, 'briefing/1')
     assert mb.conferir_para_entrega(job) == (False, 'briefing_com_problema')
-
-
-# ------------------------------------------------------------------ gancho
-def _gancho(ferramenta, entrada):
-    script = RAIZ_PLUGIN / 'scripts' / 'gancho_confirmacoes.py'
-    r = subprocess.run([sys.executable, '-I', '-B', str(script)], input=json.dumps(
-        {'hook_event_name': 'PreToolUse', 'tool_name': ferramenta, 'tool_input': entrada}).encode(),
-        capture_output=True, timeout=60)
-    txt = r.stdout.decode('utf-8').strip()
-    return json.loads(txt)['hookSpecificOutput']['permissionDecision'] if txt else 'segue'
-
-
-def test_gancho_cobre_derivacao_renomear_saida_e_vapt_cli():
-    J = 'C:\\jobs\\j1'
-    negar = [('Bash', 'vapt briefing rascunho --job %s --saida %s/briefing/briefing-confirmado.json' % (J, J)),
-             ('Bash', 'vapt briefing rascunho --job %s --saida %s\\specs\\confirmacoes.json' % (J, J)),
-             ('Bash', 'python -c "import os;os.replace(\'x.json\', r\'%s\\briefing\\briefing-confirmado.json\')"' % J),
-             ('Bash', 'python -c "import os;os.rename(\'x.json\', r\'%s\\derivacao\\perto.json\')"' % J),
-             ('Bash', 'python -c "import shutil;shutil.copy(\'x\', r\'%s\\derivacao\\perto.json\')"' % J),
-             ('PowerShell', 'Rename-Item x.json %s\\briefing\\briefing-confirmado.json' % J),
-             ('PowerShell', 'Move-Item x.json %s\\derivacao\\vertical.json' % J),
-             ('PowerShell', 'Copy-Item x.json %s\\specs\\confirmacoes.json' % J),
-             ('Bash', 'cmd /c ren x.json %s\\derivacao\\perto.json' % J),
-             ('Bash', 'python -m vapt.cli render --job %s --formato perto' % J),
-             ('Bash', 'python -m vapt.cli briefing confirmar --job %s' % J)]
-    for ferramenta, c in negar:
-        assert _gancho(ferramenta, {'command': c}) == 'deny', c
-    for caminho in (J + '/derivacao/perto.json', J + '\\derivacao\\devolucoes.json'):
-        assert _gancho('Write', {'file_path': caminho}) == 'deny'
-        assert _gancho('Edit', {'file_path': caminho}) == 'deny'
-    seguir = [('Bash', 'python -m vapt derivar --job %s' % J),
-              ('Bash', 'python -m vapt briefing importar f.json --teste --job %s' % J),
-              ('Bash', 'type %s\\derivacao\\perto.json' % J)]
-    for ferramenta, c in seguir:
-        assert _gancho(ferramenta, {'command': c}) == 'segue', c
-    for caminho in ('C:/repo/plugins/vapt/motor/vapt/derivacao/nucleo.py',
-                    'C:/repo/plugins/vapt/motor/vapt/briefing/modelo.py',
-                    'C:/repo/plugins/vapt/motor/schemas/derivacao-1.json',
-                    'C:/repo/plugins/vapt/testes/test_derivacao.py'):
-        assert _gancho('Edit', {'file_path': caminho}) == 'segue', caminho
 
 
 # ------------------------------------------------------------------ A2

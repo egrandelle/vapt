@@ -13,7 +13,8 @@ onde a proposta mandava o DA ao terminal; secao 4, fatia a6b):
   - os esquemas aceitam meio tela (e medicao) nos linkados e nas acoes de spec;
   - a divergencia de largura, a mesclagem e as paradas do isolador aparecem como bloqueio em texto simples, sem
     comando nem identificador do motor;
-  - o gancho nega ao Claude escrever a escolha do modo;
+  - a escolha do modo e do DA: o motor so a grava com o Disparo da tela, e a skill instrui o Claude a nao escreve-la
+    (a escrita direta do arquivo e risco declarado, decisao n 226);
   - no Chromium sem janela: os tres modos aparecem sem nada marcado, o clique pede a confirmacao na janela, e a
     escolha confirmada aparece marcada e fica depois de recarregar.
 Tudo sintetico.
@@ -394,16 +395,6 @@ def test_bloqueio_de_fase_na_tela_nao_leva_comando(job_c):
                                                                 'contagens': {}}}
     b = te.bloqueio_na_tela('fontes', estado['fases']['fontes']['bloqueio'])
     assert b['descricao'] and b['texto'] and not any(x in b['texto'] for x in PROIBIDOS)
-
-
-# ------------------------------------------------------------------ gancho
-@pytest.mark.parametrize('caminho', ['C:/jobs/kv/briefing/modo-dados.json', 'briefing\\modo-dados.json'])
-def test_gancho_nega_escrever_a_escolha_do_modo(caminho):
-    g = tts._gancho()
-    for ferramenta in ('Write', 'Edit'):
-        assert g.decidir({'tool_name': ferramenta, 'tool_input': {'file_path': caminho}}) == 'deny'
-    assert g.decidir({'tool_name': 'Bash', 'tool_input': {'command': 'echo {} > C:/j/briefing/modo-dados.json'}}) \
-        == 'deny'
 
 
 # ------------------------------------------------------------------ no Chromium sem janela

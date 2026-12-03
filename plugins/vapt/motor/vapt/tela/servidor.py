@@ -77,8 +77,9 @@ Regras (cada uma com teste em testes/test_tela_servidor.py e testes/test_tela_es
     as respostas por rota (contagem).
 Risco residual declarado (o mesmo da vapt.humano): o token, a sessao e os bytes das fontes ficam em claro na
 memoria do processo de fundo, que roda na conta do DA enquanto a janela esta aberta. Um despejo de memoria desse
-processo (ferramentas do proprio Windows, sem elevacao) os tira dali; o gancho nega os despejos conhecidos pelo
-terminal do Claude (DESPEJO_DE_MEMORIA em scripts/gancho_confirmacoes.py), e o resto fica nas regras de permissao.
+processo (ferramentas do proprio Windows, sem elevacao) os tira dali; contra o despejo pelo terminal do Claude, nada
+no Vapt segura; fica so o pedido de permissao do Claude Code ao usuario (decisao n 226, 03/12/2026: o gancho
+PreToolUse, que negava os despejos conhecidos, saiu; risco declarado).
 """
 import hashlib
 import http.server

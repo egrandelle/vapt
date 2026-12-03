@@ -70,13 +70,6 @@ def test_os_pacotes_sao_refeitos_fora_da_fase_e_nao_contam_para_a_validade():
     for f in mod_fases.ESTEIRA:
         assert PACOTE not in nucleo.padroes_da_fase(f, por_id), f.id
         assert PACOTE_SPECS not in nucleo.padroes_da_fase(f, por_id), f.id
-    # e continua sendo o que o gancho deixa o Claude ler (arquitetura-v1.md, 7.4)
-    import importlib.util
-    from conftest import RAIZ_PLUGIN
-    spec = importlib.util.spec_from_file_location('gancho_e1a', RAIZ_PLUGIN / 'scripts' / 'gancho_confirmacoes.py')
-    gancho = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(gancho)
-    assert {PACOTE, PACOTE_SPECS} <= set(gancho.PERMITIDOS_NO_JOB)
     from vapt.specs import importar
     assert sp.ARQUIVO_RASCUNHO_SPECS == importar.ARQUIVO_RASCUNHO
     assert sp.ARQUIVO_MAPEAMENTO == importar.ARQUIVO_MAPEAMENTO

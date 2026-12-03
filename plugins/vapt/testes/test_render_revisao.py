@@ -30,7 +30,6 @@ from vapt.resultado import Codigo
 
 pytestmark = pytest.mark.skipif(sys.platform != 'win32', reason='o isolador dos filhos roda no Windows')
 
-RAIZ_PLUGIN = Path(__file__).resolve().parent.parent
 VARIAVEIS_DO_CLAUDE = ('CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_PID', 'AI_AGENT',
                        'TERM_PROGRAM', 'CLAUDE_AGENT_SDK_VERSION')
 
@@ -149,42 +148,6 @@ def test_console_novo_com_teclas_injetadas_por_processo_do_claude_e_recusado(tmp
     rc = _filho_em_console_novo(codigo, env=env, injetar='sim\rsim\r')
     assert rc == int(Codigo.RECUSADO)
     assert not (job / 'render' / 'origem' / 'master.png').exists()
-
-
-def test_gancho_pretooluse_nega_as_confirmacoes_humanas():
-    script = RAIZ_PLUGIN / 'scripts' / 'gancho_confirmacoes.py'
-    dados = json.loads((RAIZ_PLUGIN / 'hooks' / 'hooks.json').read_text(encoding='utf-8'))
-    grupos = dados['hooks']['PreToolUse']
-    assert any(set(g['matcher'].split('|')) >= {'Bash', 'PowerShell', 'Write', 'Edit'} for g in grupos)
-
-    def decidir(ferramenta, entrada):
-        r = subprocess.run([sys.executable, '-I', '-B', str(script)], input=json.dumps(
-            {'hook_event_name': 'PreToolUse', 'tool_name': ferramenta, 'tool_input': entrada}).encode(),
-            capture_output=True, timeout=60)
-        assert r.returncode == 0
-        txt = r.stdout.decode('utf-8').strip()
-        return json.loads(txt)['hookSpecificOutput']['permissionDecision'] if txt else 'segue'
-    negar = ['"C:/x/python.exe" -I -B -m vapt render --job "C:/j"',
-             'python -m vapt --envelope render --job j',
-             '& "C:\\p\\python.exe" -m vapt linkado confirmar --job j',
-             'python -m vapt spec confirmar --job j --formato a',
-             'vapt render --job j',
-             'python -c "from vapt.render import execucao; execucao.renderizar(1, disparo=2)"',
-             'python -c "from vapt import humano; humano.console_interativo = lambda: (True, None)"',
-             'echo {} > C:/j/briefing/linkados-confirmados.json']
-    for c in negar:
-        assert decidir('Bash', {'command': c}) == 'deny', c
-        assert decidir('PowerShell', {'command': c}) == 'deny', c
-    for c in ['python -m vapt --envelope job proxima j --todas', 'python -m vapt doctor',
-              'cat C:/j/render/origem/render.json', 'python -m vapt spec importar --job j', 'ls render']:
-        assert decidir('Bash', {'command': c}) == 'segue', c
-    assert decidir('Write', {'file_path': 'C:/j/briefing/linkados-confirmados.json', 'content': '{}'}) == 'deny'
-    assert decidir('Edit', {'file_path': 'C:/j/specs/confirmacoes.json'}) == 'deny'
-    assert decidir('Write', {'file_path': 'C:/j/render/origem/master.png'}) == 'deny'
-    assert decidir('Write', {'file_path': 'C:/j/notas.txt'}) == 'segue'
-    # o codigo-fonte do plugin com pasta briefing (skill, modulo do motor) continua editavel
-    assert decidir('Edit', {'file_path': 'C:/repo/plugins/vapt/skills/briefing/SKILL.md'}) == 'segue'
-    assert decidir('Write', {'file_path': 'C:/repo/plugins/vapt/motor/vapt/briefing/pagina.py'}) == 'segue'
 
 
 # ------------------------------------------------------------------ 2 e 3. entradas trocadas

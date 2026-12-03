@@ -10,7 +10,6 @@ A skill liga trechos de uma folha de spec aos campos do modelo, so nos modos a e
 As regras de skill da K2 valem aqui: o o_que_fazer nunca chega ao DA com comando, o teto vai em toda chamada, e
 nenhuma pergunta de modo, teto, valor ou regra.
 """
-import importlib.util
 import json
 import re
 from pathlib import Path
@@ -20,7 +19,9 @@ from vapt import contratos
 RAIZ_PLUGIN = Path(__file__).resolve().parents[1]
 SKILL = RAIZ_PLUGIN / 'skills' / 'ler-spec'
 ARQUIVO = SKILL / 'SKILL.md'
-GANCHO = RAIZ_PLUGIN / 'scripts' / 'gancho_confirmacoes.py'
+# a lista de leitura da skill dentro do job (arquitetura 7.4), a mesma de e2e/test_sugestao_modos.py
+LEGIVEIS_NO_JOB = ('sugestoes/pacote-modelo.json', 'sugestoes/pacote-specs.json', 'sugestoes/sugestoes.json',
+                   'sugestoes/mapeamento-specs.json')
 MARCADOR_TETO = '${user_config.teto_modo_dados}'
 ATOS_DO_DA = ('render', 'aprovar', 'entregar', 'spec confirmar', 'linkado confirmar', 'briefing confirmar',
               'parametros-entrega')
@@ -48,13 +49,6 @@ def _frontmatter(texto):
 
 def _chamadas_do_motor(texto):
     return [l for l in texto.splitlines() if '-m vapt' in l]
-
-
-def _gancho():
-    spec = importlib.util.spec_from_file_location('gancho_confirmacoes_ler_spec', GANCHO)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
 
 
 def test_skill_existe_curta_e_com_frontmatter():
@@ -131,14 +125,11 @@ def test_o_que_fazer_nunca_chega_ao_da_com_comando():
     assert re.search(r'o_que_fazer[^\n]*nunca[^\n]*comando', texto)
 
 
-def test_le_e_escreve_so_o_que_o_gancho_permite():
+def test_le_e_escreve_so_o_que_a_skill_permite():
     texto = _texto()
-    g = _gancho()
     citados = set(re.findall(r'sugestoes/[\w./-]+\.json', texto))
     assert {'sugestoes/pacote-specs.json', 'sugestoes/mapeamento-specs.json'} <= citados
-    assert citados <= set(g.PERMITIDOS_NO_JOB), citados - set(g.PERMITIDOS_NO_JOB)
-    # o arquivo que a skill escreve nao e arquivo do DA nem do motor para o gancho
-    assert not g.ARQUIVOS_DO_DA.search('C:/jobs/j1/sugestoes/mapeamento-specs.json')
+    assert citados <= set(LEGIVEIS_NO_JOB), citados - set(LEGIVEIS_NO_JOB)
     # nada da pasta do job alem do sugestoes/ e citado como leitura
     for proibido in ('specs/rascunho.json', 'laudo/', 'estado.json', 'segredos-bloqueados'):
         for linha in texto.splitlines():

@@ -157,7 +157,7 @@ def _laudo_misto():
 
 
 def _textos_do_claude(job):
-    """Tudo o que o Claude pode ler em sugestoes/ (o gancho deixa), como texto."""
+    """Tudo o que o Claude pode ler em sugestoes/ (a skill deixa), como texto."""
     pasta = job / 'sugestoes'
     if not pasta.exists():
         return ''

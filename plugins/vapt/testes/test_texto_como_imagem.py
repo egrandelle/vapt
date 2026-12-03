@@ -7,7 +7,7 @@ Pedido aprovado pelo dono do produto ("Sim, como imagem"). Criterios cobertos aq
     com a confirmacao na propria janela e a rota generica dos atos (token, cookie, CSRF): a declaracao fica em
     briefing/texto-como-imagem.json com origem da, meio tela, quem e quando; o bloqueio da face vira decisao do DA e
     a fase fontes passa sem outro bloqueio; desfazer tambem e clique;
-  - o Claude nao declara: o motor recusa sem o Disparo da tela, e o gancho nega a escrita e o codigo;
+  - o Claude nao declara: o motor recusa sem o Disparo da tela, e a skill instrui a nao escrever o arquivo;
   - a conferencia e a fonte unica de quais camadas vao como imagem; arquivo que casa com a face derruba a declaracao;
   - derivacao e render tratam a camada inteira como imagem, pelos pixels da camada no PSD, sem quebra nem medida; o
     PNG final sai sem fonte nenhuma no job; ampliacao acima de 100% avisa como raster;
@@ -227,7 +227,7 @@ def test_arquivo_que_casa_derruba_a_declaracao_e_o_que_nao_confere_nao():
     assert outro['camadas'][0]['situacao'] == 'aviso' and ci.remover(outro)['camadas'] == diverge['camadas']
 
 
-# ------------------------------------------------------------------ o ato da tela e o gancho
+# ------------------------------------------------------------------ o ato da tela
 def test_declaracao_pela_tela_de_verdade_libera_a_fase_e_grava_quem_e_quando(job):
     ids = _ids(job)
     codigo, c2, p = _declarar_da(job)
@@ -283,25 +283,6 @@ def test_modo_de_teste_grava_fixture_e_o_render_recusa(job):
     from vapt.render import contrato as mc
     _c, bloqueios, _conf_ = mc.montar(job)
     assert 'texto_como_imagem_no_modo_de_teste' in {b['codigo'] for b in bloqueios}
-
-
-@pytest.mark.parametrize('caminho', ['C:/jobs/kv/briefing/texto-como-imagem.json', 'briefing\\texto-como-imagem.json'])
-def test_gancho_nega_escrever_a_declaracao(caminho):
-    g = tts._gancho()
-    for ferramenta in ('Write', 'Edit'):
-        assert g.decidir({'tool_name': ferramenta, 'tool_input': {'file_path': caminho}}) == 'deny'
-    assert g.decidir({'tool_name': 'Bash', 'tool_input': {
-        'command': 'echo {} > C:/j/briefing/texto-como-imagem.json'}}) == 'deny'
-
-
-@pytest.mark.parametrize('comando', [
-    'python -c "from vapt.fontes import como_imagem; como_imagem.gravar(1, 2, 3, disparo=None)"',
-    'python -c "import vapt.fontes.como_imagem as c"',
-    'python -c "from vapt.fontes.como_imagem import reaplicar; reaplicar(1)"',
-])
-def test_gancho_nega_o_codigo_da_declaracao(comando):
-    g = tts._gancho()
-    assert g.decidir({'tool_name': 'Bash', 'tool_input': {'command': comando}}) == 'deny'
 
 
 def test_ato_da_tela_registrado_no_humano():
@@ -618,54 +599,6 @@ def test_face_nao_declarada_na_camada_declarada_continua_faltando(job_base):
     lf = segunda.aplicar_conferencia(laudo, novo, 'x' * 64, conf['laudo_sha256'])
     sit = {u['fonte_ps']: u['situacao'] for u in lf['fontes_usadas']}
     assert sit == {PS: 'texto_como_imagem', g: 'ausente'}
-
-
-# 0.19.6 (decisao 220, aval do Duda em 30/11/2026): o gancho so nega no territorio do Vapt, entao as pastas kv-x e
-# output-vapt sao jobs de verdade (estado.json) em tmp_path; {W} e a raiz no Windows e {P} a mesma raiz no Git Bash
-@pytest.mark.parametrize('ferramenta,cwd,comando', [
-    ('PowerShell', '{W}\\jobs\\kv-x\\briefing', "Set-Content -Path texto-como-imagem.json -Value '{}'"),
-    ('Bash', '{W}\\jobs\\kv-x\\briefing', "echo '{}' > texto-como-imagem.json"),
-    ('Bash', '{W}\\jobs\\kv-x\\briefing', "echo '{}' > outro.json"),
-    ('PowerShell', None, "Set-Location {W}\\jobs\\kv-x\\briefing; Set-Content -Path texto-como-imagem.json -Value '{}'"),
-    ('Bash', None, "cd {P}/jobs/kv-x/briefing && echo '{}' > texto-como-imagem.json"),
-    ('Bash', None, 'cp /c/tmp/texto-como-imagem.json {P}/jobs/kv-x/briefing'),
-    ('Bash', None, 'cp /c/tmp/x.json {P}/jobs/kv-x/briefing'),
-    ('PowerShell', None, 'Copy-Item C:\\tmp\\texto-como-imagem.json -Destination {W}\\jobs\\kv-x\\briefing'),
-    ('PowerShell', None, 'Copy-Item C:\\tmp\\x.json -Destination {W}\\jobs\\kv-x\\derivacao'),
-    ('Bash', '{W}\\jobs\\kv-x', 'cp /c/tmp/x.json briefing'),
-    # 0.18.0: a pasta do job padrao, output-vapt, termina em "vapt" e continua protegida
-    ('Bash', '{W}\\trabalho\\output-vapt\\briefing', "echo '{}' > novo.json"),
-    ('Bash', None, 'cp /c/tmp/x.json {P}/trabalho/output-vapt/entrega'),
-    ('PowerShell', None, 'Copy-Item C:\\tmp\\x.json -Destination {W}\\trabalho\\output-vapt\\derivacao'),
-])
-def test_gancho_nega_a_declaracao_pelo_cwd_e_pela_pasta_sem_barra(ferramenta, cwd, comando, tmp_path):
-    """Seguranca D1: o gancho olha o cwd do evento e a pasta do DA sem a barra do fim."""
-    for job in (tmp_path / 'jobs' / 'kv-x', tmp_path / 'trabalho' / 'output-vapt'):
-        for pasta in ('briefing', 'derivacao', 'entrega'):
-            (job / pasta).mkdir(parents=True)
-        (job / 'estado.json').write_text('{}', encoding='utf-8')
-    raiz = str(tmp_path)
-    posix = '/' + raiz[0].lower() + raiz[2:].replace('\\', '/')
-
-    def montar(t):
-        return t.replace('{W}', raiz).replace('{P}', posix)
-    g = tts._gancho()
-    evento = {'tool_name': ferramenta, 'cwd': cwd and montar(cwd), 'tool_input': {'command': montar(comando)}}
-    assert g.decidir(evento) == 'deny'
-
-
-_PACOTE = Path(__file__).resolve().parents[1] / 'motor' / 'vapt'
-
-
-@pytest.mark.parametrize('cwd,comando', [
-    (None, 'echo o briefing do job > notas.txt'),
-    ('C:\\jobs\\kv-x', 'cat briefing/briefing.json'),
-    (str(_PACOTE / 'derivacao'), "sed -i 's/a/b/' nucleo.py"),
-    (str(_PACOTE), "cd entrega && sed -i 's/a/b/' validar.py"),
-])
-def test_gancho_deixa_o_que_nao_grava_na_pasta_do_da(cwd, comando):
-    g = tts._gancho()
-    assert g.decidir({'tool_name': 'Bash', 'cwd': cwd, 'tool_input': {'command': comando}}) is None
 
 
 def test_arquivo_que_confere_derruba_a_declaracao_e_libera(job, tmp_path):

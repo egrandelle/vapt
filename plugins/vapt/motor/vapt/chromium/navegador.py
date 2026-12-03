@@ -37,8 +37,9 @@ Risco declarado da janela (decisoes-v1.md, 159, o mesmo da ferramenta que contro
 Chrome for Testing completo, com DevTools, barra de endereco e menus. Quem dirige o teclado e o mouse da maquina (uso
 do computador, teclas simuladas) le por ali o cookie HttpOnly e os bytes da fonte, e o servidor nao distingue esses
 pedidos dos da pagina, porque vem do Chromium legitimo. O Chromium nao tem opcao de linha de comando que tire o
-DevTools (so a politica DeveloperToolsAvailability, que mexe no registro do sistema). A defesa fica nas regras de
-permissao do job e no gancho, que nega as teclas simuladas pelo terminal (scripts/gancho_confirmacoes.py).
+DevTools (so a politica DeveloperToolsAvailability, que mexe no registro do sistema). Nada no Vapt segura
+esse caminho; fica so o pedido de permissao do Claude Code ao usuario (decisao n 226, 03/12/2026: o gancho
+PreToolUse, que negava as teclas simuladas pelo terminal, saiu; risco declarado).
 """
 import hashlib
 import json

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""M7a, fatia 1: o caminho de escrita da tela, a prova humana pela janela, o rascunho e o gancho.
+"""M7a, fatia 1: o caminho de escrita da tela, a prova humana pela janela e o rascunho.
 
 Criterios de pronto cobertos aqui (decisoes-v1.md, 159, 164, 167 e 170; proposta do M7, secao 2, 159b, 159c, 160b,
 160c e 164; secao 3, linhas Escritas, Teto do corpo da requisicao e Gravacao do rascunho; secao 4, fatia a4):
@@ -16,8 +16,8 @@ Criterios de pronto cobertos aqui (decisoes-v1.md, 159, 164, 167 e 170; proposta
     leitura nesse caso;
   - no Chromium sem janela: a gravacao do rascunho espera o DA parar de clicar, a escolha volta ao reabrir, e a
     confirmacao na janela abre sem opcao marcada, com Cancelar sem efeito;
-  - o gancho nega ao Claude escrever em briefing/** (rascunho e historico inclusive), derivacao/** e estado.json, e
-    pedir as rotas de escrita; o codigo-fonte do motor continua editavel.
+  - a escrita da tela so sai com o Disparo confirmado na janela (exigir_tela); a escrita direta em briefing/**,
+    derivacao/** e estado.json pelo Claude so a instrucao das skills proibe (decisao n 226; risco declarado).
 Tudo sintetico: laudo de mentira para as rotas e o job de test_tela_galeria para o navegador.
 """
 import json
@@ -484,104 +484,6 @@ def test_varredura_do_fecho_procura_tambem_o_csrf(srv, tmp_path):
     perfil.mkdir()
     (perfil / 'Sessao').write_bytes(b'x' + srv.csrf.encode('ascii') + b'y')
     assert processo.varrer_fechado(perfil, srv)['segredos'] == 1
-
-
-# ------------------------------------------------------------------ gancho
-@pytest.mark.parametrize('caminho', [
-    'C:/jobs/kv/briefing/rascunho.json', 'C:\\jobs\\kv\\briefing\\rascunho.json',
-    'C:/jobs/kv/briefing/historico/ab12.json', 'C:/jobs/kv/briefing/notas.txt',
-    'C:/jobs/kv/derivacao/sub/x.json', 'C:/jobs/kv/derivacao/vertical.json', 'C:/jobs/kv/estado.json',
-    'C:/jobs/kv/./briefing/../briefing/rascunho.json', 'briefing/rascunho.json', 'estado.json',
-])
-def test_gancho_nega_escrever_nos_arquivos_que_decidem_o_job(caminho):
-    g = tts._gancho()
-    for ferramenta in ('Write', 'Edit', 'MultiEdit'):
-        assert g.decidir({'tool_name': ferramenta, 'tool_input': {'file_path': caminho}}) == 'deny', (ferramenta,
-                                                                                                     caminho)
-
-
-@pytest.mark.parametrize('caminho', [
-    'C:/r/plugins/vapt/motor/vapt/briefing/modelo.py',
-    'C:/r/plugins/vapt/motor/vapt/derivacao/galeria.py',
-    'C:/r/plugins/vapt/motor/vapt/derivacao/__pycache__/galeria.cpython-314.pyc',
-    'C:/r/plugins/vapt/motor/vapt/tela/estado.py', 'C:/r/plugins/vapt/motor/vapt/tela/rascunho.py',
-    'C:/r/plugins/vapt/motor/schemas/estado-1.json', 'C:/r/plugins/vapt/motor/schemas/rascunho-tela-1.json',
-    'C:/r/plugins/vapt/testes/test_tela_escrita.py', 'C:/r/docs/estado-do-projeto.md',
-    'C:/r/plugins/vapt/skills/briefing/SKILL.md', 'C:/r/plugins/vapt/skills/derivacao/references/x.md',
-])
-def test_gancho_deixa_editar_o_codigo_fonte(caminho):
-    g = tts._gancho()
-    assert g.decidir({'tool_name': 'Edit', 'tool_input': {'file_path': caminho}}) is None, caminho
-
-
-@pytest.mark.parametrize('ferramenta', ['Bash', 'PowerShell'])
-@pytest.mark.parametrize('comando', [
-    'echo {} > C:/jobs/kv/briefing/rascunho.json',
-    'Set-Content -Path C:\\jobs\\kv\\estado.json -Value x',
-    'cp x.json C:/jobs/kv/derivacao/sub/x.json',
-    'python -c "open(\'C:/jobs/kv/briefing/historico/a.json\', \'w\')"',
-    'curl -X POST http://127.0.0.1:51234/api/rascunho -d {}',
-    'Invoke-RestMethod -Method Post -Uri http://127.0.0.1:5000/api/ato/confirmar',
-    'curl -H "X-Vapt-CSRF: x" http://localhost:8/api/ato/pedir',
-])
-def test_gancho_nega_escrever_pelo_terminal_e_as_rotas_de_escrita(ferramenta, comando):
-    assert tts._gancho().decidir({'tool_name': ferramenta, 'tool_input': {'command': comando}}) == 'deny', comando
-
-
-@pytest.mark.parametrize('ferramenta', ['Bash', 'PowerShell'])
-@pytest.mark.parametrize('comando', [
-    # revisao do M7a: os gravadores do M7 que nao pedem Disparo (briefing confirmado, rascunho e modo de dados)
-    'python -c "from vapt.briefing import modelo as mb, salvar; b=salvar.montar(j,c,d); mb.gravar_com_historico(j,b)"',
-    'python -c "import vapt.briefing.salvar as s"',
-    'python -c "from vapt.tela import rascunho as r; r.gravar(j, d, job_id=1, laudo_atual=2, origem=3)"',
-    'python -c "from vapt import contratos; import vapt.tela.rascunho as r; contratos.gravar(p, d, r.ESQUEMA)"',
-    'python -c "from vapt.job import modo_dados as m; from vapt import contratos; contratos.gravar(p, d, m.ESQUEMA)"',
-    # revisao do M7a: os gravadores do motor por baixo (contratos.gravar, arquivos.gravar_*), as constantes de caminho
-    # dos modulos e o caminho montado por partes
-    'python -c "from vapt import contratos; from vapt.briefing import modelo as mb; '
-    'contratos.gravar(Path(j)/mb.ARQUIVO, b, mb.ESQUEMA)"',
-    'python -c "from vapt import contratos; contratos.gravar(Path(j, \'briefing\', \'modo-dados.json\'), d, e)"',
-    'python -c "from vapt import contratos; contratos.gravar(Path(j)/\'briefing\'/\'rascunho.json\', d, \'r/1\')"',
-    'python -c "from vapt import arquivos; from vapt.briefing import modelo as mb; '
-    'arquivos.gravar_bytes_atomico(Path(j)/mb.ARQUIVO, x)"',
-    'python -c "from vapt import arquivos; arquivos.gravar_json_atomico(p, d)"',
-    'python -c "from vapt.render import contrato as mc; import vapt; open(Path(j)/mc.ARQUIVO_LINKADOS, \'w\')"',
-    'python -c "import vapt; p = Path(j, \'briefing\', \'x.json\'); p.write_text(t)"',
-    # revisao do M7a: a fase gravada em dia no proprio processo (o ato de spec da tela) e o estado.json pelo codigo,
-    # que carimbariam como em dia uma saida de fase escrita a mao (specs/formatos-do-job.json)
-    'python -c "from vapt.job import nucleo; nucleo.renovar_fase(j, \'specs\')"',
-    'python -c "from vapt.job import nucleo as n; e = n.ler_estado(j); n.gravar_estado(j, e)"',
-])
-def test_gancho_nega_os_gravadores_do_m7_pelo_codigo(ferramenta, comando):
-    assert tts._gancho().decidir({'tool_name': ferramenta, 'tool_input': {'command': comando}}) == 'deny', comando
-
-
-@pytest.mark.parametrize('ferramenta', ['Bash', 'PowerShell'])
-@pytest.mark.parametrize('comando', [
-    # 0.20.2 (decisao 224), classe 3: o python -c que so importa e imprime nao grava e passa
-    'python -c "import vapt.job.modo_dados"',
-    'python -c "from vapt.tela import atos"',
-    'python -c "from vapt import job; print(job.modo_dados.ARQUIVO)"',
-])
-def test_gancho_deixa_o_python_c_que_so_importa(ferramenta, comando):
-    assert tts._gancho().decidir({'tool_name': ferramenta, 'tool_input': {'command': comando}}) is None, comando
-
-
-@pytest.mark.parametrize('ferramenta', ['Bash', 'PowerShell'])
-@pytest.mark.parametrize('comando', [
-    'type C:/jobs/kv/estado.json',
-    'python -m pytest testes/test_tela_escrita.py -q',
-    'git diff plugins/vapt/motor/vapt/briefing/modelo.py',
-])
-def test_gancho_deixa_ler(ferramenta, comando):
-    assert tts._gancho().decidir({'tool_name': ferramenta, 'tool_input': {'command': comando}}) is None, comando
-
-
-def test_gancho_nega_o_cabecalho_csrf_no_navegador_do_claude():
-    g = tts._gancho()
-    ev = {'tool_name': 'mcp__Claude_Browser__javascript_tool',
-          'tool_input': {'text': 'fetch("/api/rascunho", {method: "POST", headers: {"X-Vapt-CSRF": t}})'}}
-    assert g.decidir(ev) == 'deny'
 
 
 # ------------------------------------------------------------------ no Chromium sem janela

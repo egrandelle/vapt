@@ -158,7 +158,7 @@ def _pacote(job):
 
 
 def _textos_do_claude(job):
-    """O que o gancho deixa o Claude ler em sugestoes/, como bytes."""
+    """O que a skill deixa o Claude ler em sugestoes/, como bytes."""
     pasta = job / 'sugestoes'
     if not pasta.exists():
         return b''

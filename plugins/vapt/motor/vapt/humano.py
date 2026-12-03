@@ -27,19 +27,22 @@ tela (M7) ou por um terminal interativo. O Claude nunca dispara. Este modulo:
     por formato, e conferir recusa o selo de um formato no render de outro.
 
 Risco residual declarado: um processo do mesmo usuario, fora do Claude, com acesso ao console (por exemplo um
-programa que abre um console novo e escreve teclas nele com WriteConsoleInputW) ainda passa por aqui. O gancho
-PreToolUse do plugin (scripts/gancho_confirmacoes.py) cobre o caminho do Claude; um processo malicioso local fica
-fora do que o motor consegue impedir. O processo pai que ja terminou some da foto, e a cadeia para nele: um processo
+programa que abre um console novo e escreve teclas nele com WriteConsoleInputW) ainda passa por aqui. Contra o
+Claude, o motor recusa o comando sem console do DA, e o resto so a instrucao das skills segura (decisao n 226,
+03/12/2026: o gancho PreToolUse saiu; risco declarado); um processo malicioso local fica fora do que o motor consegue
+impedir. O processo pai que ja terminou some da foto, e a cadeia para nele: um processo
 do Claude que abre um intermediario e o encerra antes do comando passa pela conferencia dos pais (as marcas de
 ambiente continuam valendo se ele as herdar). Isso nao pede corrida: um comando comum (explorer.exe abrindo um .bat)
 abre um console de verdade filho do explorer.exe, com o ambiente limpo dele, e a conferencia inteira passa; o que
-segura esse caminho e o gancho (o painel negado sempre, decisoes-v1.md, 160) e as regras de permissao, nao o motor.
+segura esse caminho e so a instrucao das skills ("nao procure outro caminho") e o pedido de permissao do Claude
+Code ao usuario, nao o motor (decisao n 226, 03/12/2026:
+o gancho PreToolUse, que negava o painel sempre, saiu; risco declarado).
 A cadeia para tambem no pai que nasceu depois do filho (PID reaproveitado pelo Windows, plataforma.cadeia_de_pais).
 No Mac a cadeia de pais nao e lida (plataforma base), so as marcas.
 Riscos residuais da tela (declarados na decisoes-v1.md, 159): outro processo local do mesmo usuario, e uma ferramenta
 que controle a tela da maquina e clique no botao; os cookies do perfil cifrados pela DPAPI do Windows se leem por
-qualquer processo do mesmo usuario. A protecao contra o Claude e o gancho e as regras de permissao, nao uma prova
-tecnica.
+qualquer processo do mesmo usuario. A protecao contra o Claude e so a instrucao das skills e o pedido de permissao
+do Claude Code ao usuario, nao uma prova tecnica (decisao n 226, 03/12/2026: o gancho PreToolUse saiu; risco declarado).
 """
 import getpass
 import os
@@ -51,13 +54,14 @@ from datetime import datetime
 
 # variaveis que o Claude Code poe no ambiente dos processos que ele abre (ferramentas Bash e PowerShell)
 VARIAVEIS_DO_CLAUDE = ('CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_PID', 'AI_AGENT')
-# os mesmos do gancho PreToolUse (scripts/gancho_confirmacoes.py, SUBCOMANDOS_HUMANOS), com teste: aprovar e entregar
-# so partem do DA (decisoes-v1.md, 138 e 142); briefing confirmar entra com a tela (M7); parametros-entrega grava as
-# decisoes do DA por formato ate a tela (139)
+# comandos de terminal que so partem do DA: o motor recusa cada um sem console do DA (exigir), e as skills instruem o
+# Claude a nunca roda-los (decisao n 226, 03/12/2026: o gancho PreToolUse saiu). aprovar e entregar so partem do DA
+# (decisoes-v1.md, 138 e 142); briefing confirmar entra com a tela (M7); parametros-entrega grava as decisoes do DA
+# por formato ate a tela (139)
 COMANDOS = ('render', 'linkado confirmar', 'spec confirmar', 'briefing confirmar', 'aprovar', 'entregar',
             'parametros-entrega')
 # atos que so existem como botao da tela, sem comando de terminal (decisoes-v1.md, 159 e 170): o Disparo deles sai so
-# por exigir_tela. Ficam fora de COMANDOS e do gancho, que so conhece os comandos de terminal. 'fonte como imagem'
+# por exigir_tela. Ficam fora de COMANDOS, que so tem os comandos de terminal. 'fonte como imagem'
 # e a declaracao do DA de que a face nao tem arquivo e o texto vai como imagem (0.9.1, vapt.fontes.como_imagem);
 # 'formatos digitados' e a lista de formatos que o DA escreve na tela, sem folha de spec (0.9.2, vapt.specs.digitados)
 ATOS_DA_TELA = ('modo dados escolher', 'familia confirmar', 'fonte como imagem',

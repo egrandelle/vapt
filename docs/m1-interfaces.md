@@ -2658,3 +2658,26 @@ Limites conhecidos:
 - A guarda tem dois KVs para o piso do lado do começo (uns 0,14 s cada). Dúvida com o Duda, com a recomendação de manter os dois (nº225, e, 3).
 - A escolha entre as duas margens usa a nota prévia, antes do solver.
 - A linha de resumo do painel não conta a aprovação suspensa nem os formatos que esperam a família (bom senso: sem conta nova).
+
+## 0.21.0: o gancho PreToolUse sai (nº226)
+
+Caso: o gancho PreToolUse (`scripts/gancho_confirmacoes.py`) rodava em toda ferramenta do Claude, em qualquer pasta. A busca de território (até 64 níveis abaixo do caminho, ou do ancestral que existe quando o caminho é novo) fazia as pastas de trabalho acima de um job contarem como job, e cada chamada esperava de 237 a 275 ms. O Duda decidiu que o sigilo da campanha cai e que nenhum gancho fica, nem um mínimo para o ato do DA (decisoes-v1.md, nº226). As menções ao gancho nas seções anteriores deste documento valem como histórico.
+
+O que saiu:
+
+- `scripts/gancho_confirmacoes.py` (4.445 linhas) e a entrada `PreToolUse` de `hooks/hooks.json`. Fica só o `SessionStart`, que sai numa versão seguinte. A `description` do `hooks.json` perdeu a parte das travas.
+- Testes: `test_gancho_falsos_positivos.py`, `test_gancho_leitura.py`, `test_gancho_travas_0202.py` e `test_gancho_variaveis_no_codigo.py` inteiros. Nos outros arquivos saíram só os testes que carregavam o script, rodavam o processo ou conferiam `hooks.json['hooks']['PreToolUse']`:
+  - `test_entrega_aprovacao.py`: `test_gancho_nega_aprovar_entregar_e_a_escrita_na_entrega`, `test_gancho_nega_os_desvios_de_aspas_escape_caminho_e_codigo_da_entrega`, `test_gancho_nega_o_nucleo_da_aprovacao_os_atos_da_tela_e_o_humano_por_atributo`, `test_gancho_nega_o_servidor_da_tela_pelos_modulos_de_teste_e_as_marcas_do_claude_tiradas`;
+  - `test_entrega_parametros.py`: `test_gancho_nega_o_comando_pelo_claude_e_a_escrita_do_arquivo`;
+  - `test_humano_painel.py`: os cinco `test_gancho_*` do painel e `test_hooks_json_casa_a_ferramenta_do_painel`;
+  - `test_tela_revisao.py`: os quatro `test_gancho_*` e `test_hooks_json_casa_as_ferramentas_de_arquivo_e_de_navegador`;
+  - `test_tela_servidor.py` (com o ajudante `_gancho` que os outros testes da tela usavam), `test_tela_escrita.py`, `test_tela_lido.py`, `test_formatos_digitados.py` e `test_texto_como_imagem.py`: todos os `test_gancho_*` e `test_revisao_gancho_nega_o_modulo_montado_em_partes`;
+  - `test_derivacao_revisao.py`: `test_gancho_cobre_derivacao_renomear_saida_e_vapt_cli`; `test_render_revisao.py`: `test_gancho_pretooluse_nega_as_confirmacoes_humanas`; `test_sugestao_importar.py`: os onze `test_gancho_*`;
+  - `test_skills.py`: `test_linha_da_skill_passa_pelo_gancho`; `test_skill_sugerir_funcoes.py`: `test_linhas_da_skill_passam_pelo_gancho`.
+- Nos testes mistos ficaram as asserções do motor. Os que tinham o gancho no nome foram renomeados: `test_aprovar_e_entregar_sao_comandos_humanos_do_motor`, `test_parametros_entrega_e_comando_humano_do_motor` e os dois `test_le_e_escreve_*` das skills. A igualdade `SUBCOMANDOS_HUMANOS == humano.COMANDOS` saiu; o conjunto de `humano.COMANDOS` segue amarrado por `test_humano_textos_da.py`. O teto dos arquivos `sugestoes/*.json` que o texto das skills cita, que usava `PERMITIDOS_NO_JOB`, passou para a constante `LEGIVEIS_NO_JOB` dentro dos dois testes, igual à `LEGIVEIS` do e2e.
+
+O que vale agora:
+
+- Os comandos humanos (`render`, `linkado confirmar`, `spec confirmar`, `briefing confirmar`, `parametros-entrega`, `aprovar` e `entregar`) seguem recusados pelo motor sem o console do DA, com as marcas do Claude ou pelo painel (`vapt.humano`). Os atos da tela seguem pedindo o Disparo confirmado na janela (`exigir_tela`).
+- As skills seguem proibindo disparar esses atos, procurar outro caminho e ler ou escrever fora do que cada uma cita. A frase "o gancho do plugin nega" saiu delas e de `references/regras-do-modelo.md`.
+- Risco declarado (nº226, 3): pelo Python (`humano._emitir`, os gravadores do motor) ou pela `Write`, o Claude consegue gravar aprovação, briefing, modo de dados, parâmetros de entrega ou arquivos de `derivacao/` e `sugestoes/` no lugar do DA ou do motor. O despejo de memória do processo da tela, as teclas simuladas e o painel de terminal ficam só com o pedido de permissão do Claude Code. As docstrings do motor (`humano.py`, `tela/servidor.py`, `chromium/navegador.py` e as que citavam o gancho como proteção) dizem isso.

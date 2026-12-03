@@ -3,8 +3,8 @@
 
 O DA declara na tela, por face que falta (o nome PostScript do PSD), "Nao tenho esta fonte: usar o texto como imagem"
 (ato texto_como_imagem do passo 1, vapt.tela.atos; comando COMANDO em humano.ATOS_DA_TELA, so pelo Disparo da
-tela). A declaracao fica em briefing/texto-como-imagem.json (texto-como-imagem/1), que o gancho do plugin nega ao
-Claude, como todo briefing/**.
+tela). A declaracao fica em briefing/texto-como-imagem.json (texto-como-imagem/1), que so a instrucao das skills
+proibe ao Claude, como todo briefing/** (decisao n 226, 03/12/2026: o gancho PreToolUse saiu; risco declarado).
 
 Regras:
   - a conferencia de fontes (fontes/conferencia.json) continua a fonte unica: aplicar() rebaixa a aviso, nos pares
