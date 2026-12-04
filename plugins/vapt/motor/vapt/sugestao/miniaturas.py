@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
-"""Miniaturas que o Claude pode ver no modo (a): sugestoes/miniaturas/ (arquitetura-v1.md, 4.9 e 7.4).
+"""Miniaturas que o Claude pode ver: sugestoes/miniaturas/ (arquitetura-v1.md, 4.9 e 7.4).
 
-decisoes-v1.md, 190, Q7: no modo (a), vao ao Claude so imagens de camadas sem texto; ficam de fora o grupo, o
+decisoes-v1.md, 190, Q7, e 229: vao ao Claude so imagens de camadas sem texto; ficam de fora o grupo, o
 objeto inteligente com texto dentro ou linkado, a camada escondida e a camada recortada sobre um texto, e na duvida
 a camada fica de fora. A regra mora numa funcao so, miniatura_permitida, e cada condicao e uma lista do que entra:
 o que a lista nao conhece fica de fora.
@@ -18,13 +18,12 @@ o que a lista nao conhece fica de fora.
   - fica de fora layer_id repetido (o leitor grava idx<n>.png, que nunca e copiado);
   - fica de fora camada cujo nome o detector de segredos acha, e as que o chamador marcar como bloqueadas.
 
-gravar_miniaturas(pasta_job, modo) copia laudo/miniaturas/<layer_id>.png para sugestoes/miniaturas/<layer_id>.png
-so no modo (a) efetivo, confere o sha256 de cada copia contra a origem e grava sugestoes/miniaturas/indice.json
-(so layer_id e sha256). Em qualquer outro modo a pasta e apagada inteira. Quem decide o modo efetivo e o chamador
-(vapt.sugestao.pacote.modo_do_job); este modulo nao le estado.json nem a escolha do DA.
+gravar_miniaturas(pasta_job) apaga sugestoes/miniaturas/, copia laudo/miniaturas/<layer_id>.png para
+sugestoes/miniaturas/<layer_id>.png so das camadas permitidas, confere o sha256 de cada copia contra a origem e grava
+sugestoes/miniaturas/indice.json (so layer_id e sha256). apagar_pasta(pasta_job) so apaga a pasta. Este modulo nao
+le estado.json nem o briefing.
 
-Texto desenhado em pixel ou forma vetorial nao aparece no laudo como texto e passa por esta regra: o risco fica
-declarado ao DA no texto do modo (a) na tela.
+Texto desenhado em pixel ou forma vetorial nao aparece no laudo como texto e passa por esta regra.
 """
 import collections
 import json
@@ -199,7 +198,7 @@ class _Contexto:
 
 
 def miniatura_permitida(camada, laudo, contexto=None, *, pasta_laudo=None):
-    """A miniatura desta camada do laudo/1 pode ir ao Claude no modo (a)? Na duvida, nao.
+    """A miniatura desta camada do laudo/1 pode ir ao Claude? Na duvida, nao.
 
     pasta_laudo: a pasta laudo/ do job, onde o leitor gravou bruto/<sha256>/estrutura.json; sem ela, nenhum smart
     object entra. Com `contexto`, vale a pasta dada ao contexto."""
@@ -224,7 +223,7 @@ def miniatura_permitida(camada, laudo, contexto=None, *, pasta_laudo=None):
 
 
 def camadas_permitidas(laudo, *, bloqueados=(), detector=None, pasta_laudo=None):
-    """layer_ids, em ordem crescente, das camadas cuja miniatura pode ir ao Claude no modo (a)."""
+    """layer_ids, em ordem crescente, das camadas cuja miniatura pode ir ao Claude."""
     detector = detector or segredos.detector_padrao()
     bloqueados = set(bloqueados or ())
     ctx = _Contexto(laudo, pasta_laudo)
@@ -270,18 +269,20 @@ def _origem_valida(pasta_origem, lid):
     return origem
 
 
-def gravar_miniaturas(pasta_job, modo, *, laudo=None, bloqueados=(), detector=None):
-    """Refaz sugestoes/miniaturas/ do job conforme o modo efetivo.
+def apagar_pasta(pasta_job):
+    """Apaga sugestoes/miniaturas/ do job e nada mais."""
+    _apagar(Path(pasta_job) / PASTA)
 
-    modo 'a': copia so as miniaturas permitidas, confere o sha256 e grava indice.json; devolve o indice.
-    qualquer outro modo: apaga a pasta inteira e devolve None.
+
+def gravar_miniaturas(pasta_job, *, laudo=None, bloqueados=(), detector=None):
+    """Refaz sugestoes/miniaturas/ do job: apaga a pasta, copia so as miniaturas permitidas, confere o sha256 e grava
+    indice.json. Devolve o indice.
+
     laudo: o laudo/1 do job (sem ele, le laudo/laudo.json); bloqueados: layer_ids que nao podem ir (por exemplo,
     os achados do detector de segredos que o pacote ja registrou)."""
     pasta_job = Path(pasta_job)
     destino = pasta_job / PASTA
     _apagar(destino)
-    if modo != 'a':
-        return None
     if laudo is None:
         laudo = contratos.ler(pasta_job / 'laudo' / 'laudo.json', 'laudo/1')
     pasta_origem = pasta_job / ORIGEM

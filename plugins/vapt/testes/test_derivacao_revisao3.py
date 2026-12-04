@@ -263,7 +263,7 @@ def job_quebras(tmp_path_factory):
     fontes = base / 'origem-fontes'
     fap.gravar(fontes, 'inventada.ttf', fap.fonte(ps=rap.FONTE, avancos=AVANCOS))
     job = base / 'job'
-    nucleo.criar(job, _psd_quebras(base / 'origem' / 'kv.psd'), 'c', fontes=[fontes])
+    nucleo.criar(job, _psd_quebras(base / 'origem' / 'kv.psd'), fontes=[fontes])
     r = nucleo.proxima(job, todas=True)
     assert r.codigo == 0, (r.situacao, r.linhas_humanas)
     laudo = contratos.ler(job / 'laudo' / 'laudo.json', 'laudo/1')

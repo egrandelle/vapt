@@ -22,7 +22,7 @@ from vapt import __version__, contratos
 from vapt.arquivos import (PREFIXO_TEMPORARIO, eh_arquivo_de_fonte, eh_arquivo_do_sistema, gravar_bytes_atomico,
                                sha256_arquivo, sha256_caminho, tem_assinatura_psd, tornar_gravavel, tornar_somente_leitura)
 from vapt.job.fases import ESTEIRA, FASES_M1, FIM, SE_A_FASE_FALHA, validar_esteira  # noqa: F401 - FASES_M1 para os testes
-from vapt.resultado import MODOS_DADOS, Codigo, Resultado, modo_permitido
+from vapt.resultado import Codigo, Resultado
 
 ESQUEMA_ESTADO = 'estado/1'
 ARQUIVO_ESTADO = 'estado.json'
@@ -449,19 +449,12 @@ def _bloqueio_do_envelope(envelope):
 
 
 # ------------------------------------------------------------------ criar
-def criar(pasta, psd, modo_dados=None, teto_modo_dados=None, campanha=None, specs=None, fases=ESTEIRA, fontes=None):
-    """Cria a pasta do job. modo_dados e opcional (M7c K1): o modo que vale e o que o DA escolhe no passo 1 da tela
-    (decisoes-v1.md, 170), e ate la o job e c. Sem modo, o estado.json guarda modo_dados nulo; com modo, ele fica so
-    como registro do pedido e continua limitado pelo teto."""
+def criar(pasta, psd, *, campanha=None, specs=None, fases=ESTEIRA, fontes=None):
+    """Cria a pasta do job. Tudo depois do psd vai por palavra-chave: a chamada antiga, com o modo de dados na
+    terceira posicao, da TypeError (decisao 229, 0.23.0). O estado novo nao tem modo_dados nem teto_modo_dados."""
     validar_esteira(fases)
     # caminhos absolutos: as fases rodam em subprocesso com outra pasta de trabalho
     pasta, psd = Path(pasta).resolve(), Path(psd).resolve()
-    if modo_dados is not None and modo_dados not in MODOS_DADOS:
-        raise ErroJob('O modo de dados do job só pode ser a, b ou c.', codigo=Codigo.USO,
-                      o_que_fazer='Crie o job sem modo: o DA escolhe o modo no passo 1 da tela.')
-    if modo_dados is not None and teto_modo_dados is not None and not modo_permitido(modo_dados, teto_modo_dados):
-        raise ErroJob('O modo de dados escolhido é mais aberto que o teto autorizado pela agência.',
-                      o_que_fazer='Escolha um modo igual ou mais fechado que o teto (%s).' % teto_modo_dados)
     if pasta.exists() and (not pasta.is_dir() or any(pasta.iterdir())):
         raise ErroJob('A pasta do job já existe e não está vazia.',
                       o_que_fazer='Escolha uma pasta nova ou vazia para o job.')
@@ -505,8 +498,7 @@ def criar(pasta, psd, modo_dados=None, teto_modo_dados=None, campanha=None, spec
 
     instante = agora()
     estado = {'esquema': ESQUEMA_ESTADO, 'job_id': uuid.uuid4().hex, 'criado_em': instante, 'atualizado_em': instante,
-              'motor_versao': __version__, 'modo_dados': modo_dados, 'teto_modo_dados': teto_modo_dados,
-              'entradas': entradas, 'fases': {f.id: _registro_vazio() for f in fases},
+              'motor_versao': __version__, 'entradas': entradas, 'fases': {f.id: _registro_vazio() for f in fases},
               'proxima': {'tipo': 'fase', 'fase': None, 'o_que_fazer': ''}}
     avaliacao, _ = avaliar(pasta, estado, fases)
     estado['proxima'] = calcular_proxima(estado, avaliacao, fases)
@@ -863,7 +855,8 @@ def envelope_da_saida(saida):
 
 def _resultado(estado, pasta, situacao, codigo, fase, rodadas, linhas, envelope_fase=None, avaliacao=None, fases=()):
     """Resultado do job proxima. Com o envelope da ultima fase rodada, repassa contagens, ids, numeros e conteudo
-    dela (o conteudo ja veio filtrado pelo modo do job e passa de novo pelo envelope do proprio job proxima)."""
+    dela (o conteudo ja veio filtrado pelo detector de segredos e passa de novo pelo envelope do proprio job
+    proxima)."""
     contagens, ids, numeros, conteudo = {}, {}, {}, {}
     ja_bloqueados = 0
     if envelope_fase:

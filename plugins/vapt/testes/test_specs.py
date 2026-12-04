@@ -8,7 +8,7 @@ import shutil
 import pytest
 
 import test_specs_apoio as apoio
-from conftest import escolher_modo_do_da, psd_minimo
+from conftest import psd_minimo
 from vapt import cli, contratos, limites
 from vapt.job import fases as mod_fases
 from vapt.job import nucleo
@@ -26,7 +26,7 @@ def _disparo_spec():
     finally:
         humano.console_interativo = original
 
-def _job(base, arquivos, modo='b'):
+def _job(base, arquivos):
     """Job com as folhas dadas em entrada/specs/ ({caminho relativo: bytes ou texto})."""
     origem = base / 'origem-specs'
     for rel, dados in arquivos.items():
@@ -34,9 +34,7 @@ def _job(base, arquivos, modo='b'):
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(dados if isinstance(dados, bytes) else dados.encode('utf-8'))
     (base / 'kv.psd').write_bytes(psd_minimo())
-    nucleo.criar(base / 'job', base / 'kv.psd', modo, specs=origem)
-    if modo != 'c':
-        escolher_modo_do_da(base / 'job', modo)  # a escolha do DA na tela e a fonte do modo (decisoes-v1.md, 170)
+    nucleo.criar(base / 'job', base / 'kv.psd', specs=origem)
     return base / 'job'
 
 
@@ -310,17 +308,30 @@ def test_proposta_de_mapeamento_o_numero_e_do_motor(job_globo, tmp_path):
         contratos.validar({'esquema': 'mapeamento-specs/1', 'propostas': [dict(propostas[0], valor=14)]}, 'mapeamento-specs/1')
 
 
-def test_modo_c_nao_expoe_trecho_e_ignora_proposta(tmp_path):
-    job = _job(tmp_path, {'globo/vertical.html': apoio.html_vertical()}, modo='c')
-    doc = importar.importar(job)[0]
+def test_pacote_das_specs_sai_aberto_sem_escolha_e_sem_modo(tmp_path):
+    """decisoes-v1.md, 229: o pacote das specs sai sempre com os trechos, e a proposta do Claude sempre vale."""
+    job = _job(tmp_path, {'globo/vertical.html': apoio.html_vertical()})
+    doc, _f, info = importar.importar(job)
+    assert 'propostas_ignoradas_modo_c' not in info
     pacote = contratos.ler(job / 'sugestoes' / 'pacote-specs.json', 'pacote-specs/1')
-    assert pacote['trechos'] == [] and pacote['alvos'] == [] and not pacote['exposto']['textos']
+    assert 'modo_dados' not in pacote and pacote['exposto']['textos'] and pacote['trechos'] and pacote['alvos']
     contratos.gravar(job / 'sugestoes' / 'mapeamento-specs.json',
                      {'esquema': 'mapeamento-specs/1', 'propostas': [_proposta(doc, 'cerca de 14%', 'area_segura')]},
                      'mapeamento-specs/1')
     doc, _f, info = importar.importar(job)
-    assert info['propostas_ignoradas_modo_c'] == 1
-    assert _formato(doc, '|1080x1920')['campos']['area_segura']['valor'] is None
+    assert info['propostas_do_modelo'] == 1 and 'propostas_ignoradas_modo_c' not in info
+    assert _formato(doc, '|1080x1920')['campos']['area_segura']['mapeamento'] == 'proposta_do_modelo'
+
+
+def test_montar_os_pacotes_das_specs_sem_modo(tmp_path):
+    from vapt.sugestao import specs as pacote_specs
+    job = _job(tmp_path, {'globo/vertical.html': apoio.html_vertical()})
+    importar.importar(job)
+    rascunho = contratos.ler(job / importar.ARQUIVO_RASCUNHO, importar.ESQUEMA)
+    p, achados = pacote_specs.montar_pacote(rascunho, job_id='ab' * 16)
+    assert 'modo_dados' not in p and p['exposto'] == {'textos': True} and p['trechos'] and achados == []
+    montado, info = importar.montar(job, job_id='ab' * 16)
+    assert 'propostas_ignoradas_modo_c' not in info and montado['folhas']
 
 
 def test_segredo_num_trecho_nao_vai_para_o_pacote(tmp_path):

@@ -153,7 +153,7 @@ def _criar_job(base):
     fap.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
     job = base / 'job'
     with job_id_fixo():
-        nucleo.criar(job, tg._psd_packshot(base / 'origem' / 'kv.psd', autoteste.NOME_PS), 'c', fontes=[fontes])
+        nucleo.criar(job, tg._psd_packshot(base / 'origem' / 'kv.psd', autoteste.NOME_PS), fontes=[fontes])
     r = nucleo.proxima(job, todas=True)
     assert r.codigo == 0, (r.situacao, r.linhas_humanas)
     laudo = contratos.ler(job / 'laudo' / 'laudo.json', 'laudo/1')

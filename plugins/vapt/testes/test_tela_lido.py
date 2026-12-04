@@ -1,25 +1,21 @@
 # -*- coding: utf-8 -*-
 """M7a, fatia 2: o passo 1 da tela, "O que eu li", com as decisoes do DA em botoes.
 
-Criterios de pronto cobertos aqui (decisoes-v1.md, 159 e 170; proposta do M7, secao 2, 163 e 166, com a 159 vencendo
-onde a proposta mandava o DA ao terminal; secao 4, fatia a6b):
-  - o modo de dados e escolhido pelo DA na tela, como fonte unica (briefing/modo-dados.json): sem escolha, o envelope,
-    o pacote e as sugestoes tratam o job como c, mesmo com o estado.json de um job antigo dizendo a ou b; a escolha de
-    teste nunca abre o modo; o modo acima do teto da agencia nao e oferecido e e recusado pelo motor;
-  - a tela mostra o modo sem valor marcado e so as opcoes dentro do teto;
+Criterios de pronto cobertos aqui (decisoes-v1.md, 159, 170 e 229; proposta do M7, secao 2, 163 e 166, com a 159
+vencendo onde a proposta mandava o DA ao terminal; secao 4, fatia a6b):
+  - o passo 1 nao tem escolha de modo de dados (decisao 229): o lido nao traz a chave, o que falta nao pede o modo e
+    os atos do job nao tem o ato do modo;
   - o linkado e o valor de spec viram botoes do passo 1, com a confirmacao na janela: o Disparo da tela (meio tela) ou o
     de teste (meio medicao, origem fixture_de_teste) e o que fica gravado; dado fora da lista de candidatos ou de
     pendencias e recusado antes do dialogo;
   - os esquemas aceitam meio tela (e medicao) nos linkados e nas acoes de spec;
   - a divergencia de largura, a mesclagem e as paradas do isolador aparecem como bloqueio em texto simples, sem
     comando nem identificador do motor;
-  - a escolha do modo e do DA: o motor so a grava com o Disparo da tela, e a skill instrui o Claude a nao escreve-la
-    (a escrita direta do arquivo e risco declarado, decisao n 226);
-  - no Chromium sem janela: os tres modos aparecem sem nada marcado, o clique pede a confirmacao na janela, e a
-    escolha confirmada aparece marcada e fica depois de recarregar.
+  - no Chromium sem janela: o passo 1 abre sem a secao do modo e sem a legenda do que foi enviado ao Claude.
 Tudo sintetico.
 """
 import json
+from pathlib import Path
 
 import pytest
 
@@ -30,12 +26,9 @@ import test_specs_apoio as sap
 import test_tela_escrita as tte
 import test_tela_servidor as tts
 from conftest import psd_minimo
-from vapt import cli, contratos, humano
-from vapt.job import modo_dados as md
+from vapt import contratos
 from vapt.job import nucleo
 from vapt.render import contrato as mc
-from vapt.resultado import Resultado
-from vapt.sugestao import pacote
 from vapt.tela import atos as ta
 from vapt.tela import estado as te
 from vapt.tela import servidor as ts
@@ -43,6 +36,7 @@ from vapt.tela import servidor as ts
 ambiente_limpo = tte.ambiente_limpo
 UID = 'uuid-linkado-sintetico'
 ARTE = 'entrada/campanha/arte-linkada.png'
+ARQUIVO_MODO_ANTIGO = Path('briefing') / 'modo-dados.json'
 PROIBIDOS = ('"vapt', 'vapt job', 'Rode', 'terminal', '--job', '\u2014', '\u2013', 'grupo')
 
 
@@ -56,18 +50,13 @@ def _laudo_de_mentira(job):
 @pytest.fixture
 def job_c(tmp_path):
     (tmp_path / 'kv.psd').write_bytes(psd_minimo())
-    nucleo.criar(tmp_path / 'job', tmp_path / 'kv.psd', 'a')  # o pedido do job criar fica so como registro
+    nucleo.criar(tmp_path / 'job', tmp_path / 'kv.psd')
     _laudo_de_mentira(tmp_path / 'job')
     return tmp_path / 'job'
 
 
-def _disparo(comando=md.ESCOLHER, teste=True):
-    sessao = humano.abrir_sessao_tela(teste=teste)
-    return humano.exigir_tela(comando, sessao, confirmado=True)
-
-
-def _servidor(job, teste=True, teto=None):
-    return ts.ServidorTela(tts._conteudo(), pasta=job, modo_teste=teste, atos=ta.atos_do_job(job, teto=teto)).iniciar()
+def _servidor(job, teste=True):
+    return ts.ServidorTela(tts._conteudo(), pasta=job, modo_teste=teste, atos=ta.atos_do_job(job)).iniciar()
 
 
 def _ato(s, nome, dados):
@@ -82,131 +71,21 @@ def _ato(s, nome, dados):
     return codigo, c2, p
 
 
-# ------------------------------------------------------------------ o modo de dados como fonte unica
-def test_sem_escolha_o_job_e_c_mesmo_com_o_estado_dizendo_a(job_c):
+# ------------------------------------------------------------------ sem escolha de modo (decisao 229)
+def test_job_novo_nao_grava_modo(job_c):
     estado = json.loads((job_c / 'estado.json').read_text(encoding='utf-8'))
-    assert estado['modo_dados'] == 'a'
-    assert md.escolhido(job_c) is None and md.efetivo(job_c) == 'c'
-    assert cli._modo_do_resultado(Resultado(comando='x', pasta_job=job_c), None) == 'c'
-    assert pacote.modo_do_job(job_c, estado) == 'c'
+    assert 'modo_dados' not in estado and 'teto_modo_dados' not in estado
+    assert not (job_c / ARQUIVO_MODO_ANTIGO).exists()
 
 
-def test_escolha_do_da_vale_e_o_teto_limita(job_c, ambiente_limpo):
-    dados = md.gravar(job_c, 'a', disparo=_disparo(teste=False))
-    assert dados['origem'] == 'da' and dados['escolhido_por']['meio'] == 'tela'
-    contratos.ler(job_c / md.ARQUIVO, md.ESQUEMA)
-    r = Resultado(comando='x', pasta_job=job_c)
-    assert md.efetivo(job_c) == 'a' and cli._modo_do_resultado(r, None) == 'a'
-    assert cli._modo_do_resultado(r, 'b') == 'b'
-    estado = json.loads((job_c / 'estado.json').read_text(encoding='utf-8'))
-    assert pacote.modo_do_job(job_c, estado) == 'a'
-    estado['teto_modo_dados'] = 'c'
-    assert pacote.modo_do_job(job_c, estado) == 'c'
-
-
-def test_escolha_de_teste_nunca_abre_o_modo(job_c):
-    dados = md.gravar(job_c, 'a', disparo=_disparo())
-    assert dados['origem'] == 'fixture_de_teste' and dados['escolhido_por']['meio'] == 'medicao'
-    assert md.ler(job_c)['valor'] == 'a' and md.escolhido(job_c) is None and md.efetivo(job_c) == 'c'
-
-
-def test_escolha_acima_do_teto_e_recusada_e_nada_e_gravado(job_c):
-    assert md.opcoes(None) == ['a', 'b', 'c'] and md.opcoes('b') == ['b', 'c'] and md.opcoes('c') == ['c']
-    with pytest.raises(md.ErroModo):
-        md.gravar(job_c, 'a', disparo=_disparo(), teto_='b')
-    with pytest.raises(md.ErroModo):
-        md.gravar(job_c, 'z', disparo=_disparo())
-    assert not (job_c / md.ARQUIVO).exists()
-
-
-def test_escolha_pede_o_disparo_do_proprio_ato(job_c):
-    with pytest.raises(humano.ErroHumano):
-        md.gravar(job_c, 'b', disparo=_disparo('linkado confirmar'))
-    with pytest.raises(humano.ErroHumano):
-        md.gravar(job_c, 'b', disparo=None)
-    assert not (job_c / md.ARQUIVO).exists()
-
-
-def test_arquivo_fora_do_contrato_vale_c(job_c):
-    (job_c / md.ARQUIVO).parent.mkdir(exist_ok=True)
-    (job_c / md.ARQUIVO).write_text('{"valor": "a", "origem": "da"}', encoding='utf-8')
-    assert md.escolhido(job_c) is None and md.efetivo(job_c) == 'c'
-
-
-def test_teto_do_job_junta_estado_e_linha_de_comando(job_c):
-    assert md.teto_do_job(job_c) is None and md.teto_do_job(job_c, 'b') == 'b'
-    estado = json.loads((job_c / 'estado.json').read_text(encoding='utf-8'))
-    estado['teto_modo_dados'] = 'b'
-    (job_c / 'estado.json').write_text(json.dumps(estado), encoding='utf-8')
-    assert md.teto_do_job(job_c) == 'b' and md.teto_do_job(job_c, 'c') == 'c' and md.teto_do_job(job_c, 'a') == 'b'
-
-
-def test_tela_mostra_o_modo_sem_valor_marcado_e_so_dentro_do_teto(job_c):
-    m = te.modo_na_tela(job_c, None)
-    assert m == {'escolhido': None, 'teto': None, 'opcoes': ['a', 'b', 'c']}
-    assert te.modo_na_tela(job_c, 'b')['opcoes'] == ['b', 'c']
-
-
-# ------------------------------------------------------------------ o ato do modo pela janela
-def test_ato_do_modo_na_janela_de_teste(job_c):
+def test_atos_do_job_nao_tem_o_ato_do_modo(job_c):
+    assert 'modo_dados' not in ta.atos_do_job(job_c)
     s = _servidor(job_c)
     try:
-        c1, c2, p = _ato(s, 'modo_dados', {'modo': 'b'})
-        assert (c1, c2) == (200, 200)
-        assert p['sim'] == 'Confirmar' and p['nao'] == 'Cancelar' and 'Sem imagens' in p['texto']
-        assert not any(x in p['texto'] + p['titulo'] for x in PROIBIDOS)
-        reg = md.ler(job_c)
-        assert reg['valor'] == 'b' and reg['origem'] == 'fixture_de_teste' and reg['escolhido_por']['meio'] == 'medicao'
-        assert md.efetivo(job_c) == 'c'
+        assert _ato(s, 'modo_dados', {'modo': 'c'})[0] != 200
     finally:
         s.parar()
-
-
-@pytest.mark.parametrize('dados', [{'modo': 'z'}, {'modo': 'a', 'x': 1}, {}, {'modo': None}, {'modo': ['a']}])
-def test_ato_do_modo_recusa_dado_fora_do_formato(job_c, dados):
-    s = _servidor(job_c)
-    try:
-        assert _ato(s, 'modo_dados', dados)[0] == 403
-        assert not (job_c / md.ARQUIVO).exists()
-    finally:
-        s.parar()
-
-
-def test_ato_do_modo_recusa_acima_do_teto_antes_do_dialogo(job_c):
-    s = _servidor(job_c, teto='b')
-    try:
-        assert _ato(s, 'modo_dados', {'modo': 'a'})[0] == 403
-        assert _ato(s, 'modo_dados', {'modo': 'b'})[:2] == (200, 200)
-    finally:
-        s.parar()
-
-
-def test_ato_do_modo_de_verdade_grava_meio_tela_e_abre_o_modo(job_c, ambiente_limpo):
-    s = _servidor(job_c, teste=False)
-    try:
-        assert _ato(s, 'modo_dados', {'modo': 'b'})[:2] == (200, 200)
-    finally:
-        s.parar()
-    reg = md.ler(job_c)
-    assert reg['origem'] == 'da' and reg['escolhido_por']['meio'] == 'tela' and md.efetivo(job_c) == 'b'
-
-
-def test_ato_recarrega_o_estado_da_tela(job_c):
-    vistos = []
-    c = tts._conteudo()
-
-    def recarregar():
-        vistos.append(1)
-        return dict(c['estado'], recarregado=len(vistos))
-    c['recarregar'] = recarregar
-    s = ts.ServidorTela(c, pasta=job_c, modo_teste=True, atos=ta.atos_do_job(job_c)).iniciar()
-    try:
-        assert _ato(s, 'modo_dados', {'modo': 'c'})[:2] == (200, 200)
-        assert vistos == [1] and s.estado['recarregado'] == 1
-        # um ato recusado nao recarrega
-        assert _ato(s, 'modo_dados', {'modo': 'z'})[0] == 403 and vistos == [1]
-    finally:
-        s.parar()
+    assert not (job_c / ARQUIVO_MODO_ANTIGO).exists()
 
 
 # ------------------------------------------------------------------ linkado na tela
@@ -245,6 +124,24 @@ def test_ato_do_linkado_confirma_o_arquivo_na_janela(job_linkado):
     assert lk['confirmado'] and lk['arquivo'] == ARTE
 
 
+def test_ato_recarrega_o_estado_da_tela(job_linkado):
+    vistos = []
+    c = tts._conteudo()
+
+    def recarregar():
+        vistos.append(1)
+        return dict(c['estado'], recarregado=len(vistos))
+    c['recarregar'] = recarregar
+    s = ts.ServidorTela(c, pasta=job_linkado, modo_teste=True, atos=ta.atos_do_job(job_linkado)).iniciar()
+    try:
+        # um ato recusado nao recarrega
+        assert _ato(s, 'linkado', {'unique_id': 'outro', 'arquivo': ARTE})[0] == 403 and vistos == []
+        assert _ato(s, 'linkado', {'unique_id': UID, 'arquivo': ARTE})[:2] == (200, 200)
+        assert vistos == [1] and s.estado['recarregado'] == 1
+    finally:
+        s.parar()
+
+
 def test_ato_do_linkado_de_verdade_grava_meio_tela(job_linkado, ambiente_limpo):
     s = _servidor(job_linkado, teste=False)
     try:
@@ -258,20 +155,12 @@ def test_ato_do_linkado_de_verdade_grava_meio_tela(job_linkado, ambiente_limpo):
 
 
 # ------------------------------------------------------------------ valores de spec na tela
-def _sem_escolha_do_da(job):
-    """O modo de teste da tela so abre em job sem decisao do DA (revisao do M7a): o modo de dados que o job de specs
-    escolhe como o DA (conftest.escolher_modo_do_da) sai depois do importar."""
-    from vapt.job import modo_dados
-    (job / modo_dados.ARQUIVO).unlink(missing_ok=True)
-
-
 @pytest.fixture
 def job_spec(tmp_path):
     from vapt.specs import importar
     job = tsp._job(tmp_path, {'pme/folha.pdf': sap.folha_pme_sintetica()})
     importar.importar(job)
     _laudo_de_mentira(job)
-    _sem_escolha_do_da(job)
     return job
 
 
@@ -311,7 +200,6 @@ def job_divergente(tmp_path):
                               'globo/orientacoes.html': sap.html_orientacoes()})
     importar.importar(job)
     _laudo_de_mentira(job)
-    _sem_escolha_do_da(job)
     return job
 
 
@@ -404,49 +292,33 @@ def test_passo_1_no_chromium(job_galeria):  # noqa: F811
     import test_tela_palco as tp
     from vapt.chromium import navegador
     c = te.montar(job_galeria)
-    assert c['estado']['lido']['modo_dados'] == {'escolhido': None, 'teto': None, 'opcoes': ['a', 'b', 'c']}
+    assert 'modo_dados' not in c['estado']['lido']
     assert callable(c.get('recarregar'))
     navegador.apontar_playwright()
-    try:
-        with ts.ServidorTela(c, pasta=job_galeria, modo_teste=True, atos=ta.atos_do_job(job_galeria)) as srv, \
-                sync_playwright() as pw:
-            nav = pw.chromium.launch(headless=True, args=list(navegador.ARGUMENTOS))
-            pg = nav.new_context(viewport={'width': 2048, 'height': 720}).new_page()  # numero-neutro: a tela do Duda
+    with ts.ServidorTela(c, pasta=job_galeria, modo_teste=True, atos=ta.atos_do_job(job_galeria)) as srv, \
+            sync_playwright() as pw:
+        nav = pw.chromium.launch(headless=True, args=list(navegador.ARGUMENTOS))
+        pg = nav.new_context(viewport={'width': 2048, 'height': 720}).new_page()  # numero-neutro: a tela do Duda
+        try:
             try:
-                try:
-                    pg.goto(srv.url_entrada, wait_until='commit')
-                except Exception:  # noqa: BLE001 - o 204 nao completa a navegacao
-                    pass
-                pg.goto(srv.url_pagina, wait_until='load')
-                tp._esperar(pg, tp.JS_PRONTO)
-                opcoes = pg.evaluate('''() => Array.from(document.querySelectorAll("#lido-modo [data-modo]"))
-                    .map(b => [b.dataset.modo, b.getAttribute("aria-pressed"), b.dataset.ato])''')
-                assert opcoes == [['a', 'false', 'modo_dados'], ['b', 'false', 'modo_dados'],
-                                  ['c', 'false', 'modo_dados']]
-                texto = pg.evaluate('() => document.getElementById("passo-lido").textContent')
-                assert not any(x in texto for x in PROIBIDOS), texto
-                assert 'Faltam' in pg.evaluate('() => document.getElementById("faltam").textContent')
-                faltam_antes = pg.evaluate('() => document.querySelectorAll("#itens-faltam li").length')
-                pg.evaluate('() => document.querySelector("#lido-modo [data-modo=b]").click()')
-                tp._esperar(pg, '() => document.getElementById("confirmacao").open ? "1" : ""')
-                assert 'Sem imagens' in pg.evaluate('() => document.getElementById("confirmacao-texto").textContent')
-                pg.evaluate('''() => Array.from(document.querySelectorAll("#confirmacao button"))
-                    .find(b => b.textContent === "Confirmar").click()''')
-                tp._esperar(pg, '() => document.documentElement.dataset.estadoAto === "feito" ? "1" : ""')
-                tp._esperar(pg, '''() => (document.querySelector("#lido-modo [data-modo=b]") || {}).getAttribute &&
-                    document.querySelector("#lido-modo [data-modo=b]").getAttribute("aria-pressed") === "true" ? "1" : ""''')
-                assert md.ler(job_galeria)['valor'] == 'b'
-                assert pg.evaluate('() => document.querySelectorAll("#itens-faltam li").length') == faltam_antes - 1
-                pg.reload(wait_until='load')
-                tp._esperar(pg, tp.JS_PRONTO)
-                assert pg.evaluate('''() => document.querySelector("#lido-modo [data-modo=b]")
-                    .getAttribute("aria-pressed")''') == 'true'
-                assert pg.evaluate('() => document.querySelectorAll("form, [onerror]").length') == 0
-            finally:
-                nav.close()
-            assert srv.contagem['ato_confirmar'] == 1 and srv.contagem['csrf_recusado'] == 0
-    finally:
-        (job_galeria / md.ARQUIVO).unlink(missing_ok=True)
+                pg.goto(srv.url_entrada, wait_until='commit')
+            except Exception:  # noqa: BLE001 - o 204 nao completa a navegacao
+                pass
+            pg.goto(srv.url_pagina, wait_until='load')
+            tp._esperar(pg, tp.JS_PRONTO)
+            assert pg.evaluate('''() => document.querySelectorAll(
+                "#t-modo, #lido-modo, #enviado-legenda, [data-ato=modo_dados], [data-modo]").length''') == 0
+            texto = pg.evaluate('() => document.getElementById("passo-lido").textContent')
+            assert not any(x in texto for x in PROIBIDOS), texto
+            assert 'Enviado ao Claude' not in texto and 'modo de dados' not in texto.lower()
+            faltam = pg.evaluate('''() => Array.from(document.querySelectorAll("#itens-faltam li"))
+                .map(li => li.textContent)''')
+            assert not any('modo de dados' in x.lower() for x in faltam), faltam
+            assert pg.evaluate('() => document.querySelectorAll("form, [onerror]").length') == 0
+        finally:
+            nav.close()
+        assert srv.contagem['csrf_recusado'] == 0
+    assert not (job_galeria / ARQUIVO_MODO_ANTIGO).exists()
 
 
 from test_tela_galeria import job_galeria  # noqa: E402,F401 - fixture do job sintetico com galeria

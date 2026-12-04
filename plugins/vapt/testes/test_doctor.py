@@ -94,10 +94,12 @@ def test_python_aceito_vem_do_registro(registro, monkeypatch):
     assert r.situacao == 'falha' and '3.14' in r.o_que_fazer
 
 
-def test_teto_do_modo_de_dados():
-    assert v.verificar_teto('b', None).situacao == 'ok'
-    assert v.verificar_teto(None, None).situacao == 'aviso'
-    assert v.verificar_teto(None, Path('.')).situacao == 'falha'
+def test_doctor_nao_confere_mais_o_teto_do_modo_de_dados():
+    """Decisão 229: o teto saiu. Nem a verificação nem o campo do relatório existem mais."""
+    from vapt import doctor
+    assert not hasattr(v, 'verificar_teto')
+    lista, _sem = doctor.rodar_verificacoes(None, com_isolador=False, com_chromium=False)
+    assert 'teto_modo_dados' not in [x.id for x in lista]
 
 
 def test_ambiente_do_plugin_confere_interpretador(tmp_path):
@@ -146,7 +148,7 @@ def test_mac_sem_suporte_da_codigo_9(registro, monkeypatch, tmp_path):
     monkeypatch.setattr(plataforma, 'obter', lambda sistema=None: mac)
     monkeypatch.setattr(v, 'verificar_lock', lambda dados: v.Verificacao('versoes_do_lock', 'x'))
     monkeypatch.setattr(v, 'verificar_python', lambda: v.Verificacao('python', 'x'))
-    args = type('A', (), {'teto_modo_dados': 'c', 'saida': str(tmp_path), 'sem_isolador': False})()
+    args = type('A', (), {'saida': str(tmp_path), 'sem_isolador': False})()
     r = doctor.executar(args)
     assert r.codigo == Codigo.NAO_DISPONIVEL and r.situacao == 'nao_disponivel'
     assert 'Windows' in r.o_que_fazer
@@ -157,38 +159,52 @@ def test_mac_sem_suporte_da_codigo_9(registro, monkeypatch, tmp_path):
 # ------------------------------------------------------------------ comando inteiro
 def test_doctor_grava_relatorio_valido(registro, tmp_path):
     from vapt import doctor
-    args = type('A', (), {'teto_modo_dados': 'b', 'saida': str(tmp_path / 'saida'), 'sem_isolador': True})()
+    args = type('A', (), {'saida': str(tmp_path / 'saida'), 'sem_isolador': True})()
     r = doctor.executar(args)
     relatorio = contratos.ler(tmp_path / 'saida' / 'doctor.json', 'doctor/1')
-    assert relatorio['codigo'] == r.codigo and relatorio['teto_modo_dados'] == 'b'
+    assert relatorio['codigo'] == r.codigo and 'teto_modo_dados' not in relatorio
     ids = [x['id'] for x in relatorio['verificacoes']]
     assert ids[:4] == ['python', 'ambiente_do_plugin', 'versoes_do_lock', 'psd_tools_composite']
+    assert 'teto_modo_dados' not in ids
     assert r.contagens['verificacoes'] == len(ids)
+
+
+def test_relatorio_antigo_com_teto_continua_valido(registro, tmp_path):
+    """Um doctor.json de antes da 0.23.0 traz o campo teto_modo_dados. Ele segue válido em doctor/1, sem uso."""
+    from vapt import doctor
+    args = type('A', (), {'saida': str(tmp_path), 'sem_isolador': True})()
+    doctor.executar(args)
+    antigo = json.loads((tmp_path / 'doctor.json').read_text(encoding='utf-8'))
+    for valor in ('a', 'b', 'c', None):
+        antigo['teto_modo_dados'] = valor
+        contratos.validar(antigo, 'doctor/1')
+    antigo['teto_modo_dados'] = 'z'
+    with pytest.raises(contratos.ErroContrato):
+        contratos.validar(antigo, 'doctor/1')
 
 
 def test_o_que_fazer_do_doctor_nunca_leva_caminho(registro, tmp_path, monkeypatch):
     from vapt import doctor
     falha = v.Verificacao('versoes_do_lock', 'x', situacao='falha', detalhe=str(tmp_path), o_que_fazer='Texto fixo.')
     monkeypatch.setattr(v, 'verificar_lock', lambda dados: falha)
-    args = type('A', (), {'teto_modo_dados': 'c', 'saida': None, 'sem_isolador': True})()
+    args = type('A', (), {'saida': None, 'sem_isolador': True})()
     r = doctor.executar(args)
     assert r.codigo == Codigo.RECUSADO and r.situacao == 'bloqueado'
     assert str(tmp_path) not in r.o_que_fazer and r.o_que_fazer == 'Texto fixo.'
 
 
 def test_doctor_pela_cli_com_envelope(registro, tmp_path, capsys, monkeypatch):
-    """O envelope sai numa linha, valida contra envelope/1 e nunca traz conteudo (doctor nao tem job: modo c).
+    """O envelope sai numa linha, valida contra envelope/1 e nunca traz conteudo (o doctor nao tem job).
 
     So o componente do doctor entra no analisador, para o teste nao depender dos outros componentes."""
     from vapt import cli
     monkeypatch.setattr(cli, 'COMPONENTES', (('vapt.doctor', ('doctor',)),))
-    codigo = cli.principal(['--envelope', '--teto-modo-dados', 'b', 'doctor', '--sem-isolador',
-                            '--saida', str(tmp_path)])
+    codigo = cli.principal(['--envelope', 'doctor', '--sem-isolador', '--saida', str(tmp_path)])
     linhas = capsys.readouterr().out.strip().splitlines()
     assert len(linhas) == 1
     env = json.loads(linhas[0])
     contratos.validar(env, 'envelope/1')
-    assert env['comando'] == 'doctor' and env['modo_dados'] == 'c' and 'conteudo' not in env
+    assert env['comando'] == 'doctor' and 'modo_dados' not in env and 'conteudo' not in env
     assert env['codigo'] == codigo and env['contagens']['verificacoes'] >= 1
     assert str(tmp_path) not in linhas[0]
 
@@ -273,7 +289,7 @@ def test_doctor_carrega_fonte_sintetica_pelo_font_face_e_confere_por_cdp():
 
 def test_doctor_lista_as_verificacoes_do_m2(monkeypatch):
     from vapt import doctor
-    lista, _sem = doctor.rodar_verificacoes('c', None, com_isolador=False, com_chromium=False)
+    lista, _sem = doctor.rodar_verificacoes(None, com_isolador=False, com_chromium=False)
     ids = [x.id for x in lista]
     assert {'fonttools', 'playwright', 'chromium_fixado', 'fonte_no_chromium'} <= set(ids)
     assert next(x for x in lista if x.id == 'fonte_no_chromium').situacao == 'pulado'
@@ -283,5 +299,5 @@ def test_doctor_lista_as_verificacoes_do_m2(monkeypatch):
 def test_doctor_nao_confere_mais_a_biblioteca_da_agencia():
     from vapt import doctor
     assert not hasattr(v, 'verificar_biblioteca')
-    lista, _sem = doctor.rodar_verificacoes('c', None, com_isolador=False, com_chromium=False)
+    lista, _sem = doctor.rodar_verificacoes(None, com_isolador=False, com_chromium=False)
     assert 'biblioteca_agencia' not in [x.id for x in lista]

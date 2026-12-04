@@ -12,7 +12,7 @@ Pedido aprovado pelo dono do produto ("Sim, como imagem"). Criterios cobertos aq
   - derivacao e render tratam a camada inteira como imagem, pelos pixels da camada no PSD, sem quebra nem medida; o
     PNG final sai sem fonte nenhuma no job; ampliacao acima de 100% avisa como raster;
   - no palco, a peca e imagem, sem editar texto nem quebrar linha, com o selo "Texto como imagem";
-  - para a classificacao de dados a camada continua texto: nunca vira miniatura no modo a;
+  - para a classificacao de dados a camada continua texto: nunca vira miniatura que vai ao Claude;
   - o manifesto e o relatorio da entrega registram a decisao, sem recusar a entrega.
 Tudo sintetico: os KVs de testes/sinteticos/kv_a_b.py, com o texto numa fonte inventada que nao existe no job.
 """
@@ -50,7 +50,7 @@ def _criar_job(base):
     """O job do KV A sem nenhum arquivo de fonte: o titulo e o apoio sao texto vivo na fonte PS."""
     base = Path(base)
     job = base / 'job'
-    nucleo.criar(job, kv.psd(base / 'origem' / 'kv-a.psd', 'a', PS), 'c')
+    nucleo.criar(job, kv.psd(base / 'origem' / 'kv-a.psd', 'a', PS))
     r = nucleo.proxima(job, todas=True)
     assert r.codigo == 0, (r.situacao, r.linhas_humanas)
     return job
@@ -262,7 +262,7 @@ def test_sem_disparo_da_tela_o_motor_recusa(job):
     with pytest.raises(humano.ErroHumano):
         ci.gravar(job, PS, 'declarar', disparo=None)
     sessao = humano.abrir_sessao_tela(teste=True)
-    outro = humano.exigir_tela('modo dados escolher', sessao, confirmado=True)
+    outro = humano.exigir_tela('familia confirmar', sessao, confirmado=True)
     with pytest.raises(humano.ErroHumano):
         ci.gravar(job, PS, 'declarar', disparo=outro)
     assert ci.ler(job) is None
@@ -483,20 +483,18 @@ def test_passo_1_no_chromium_botao_janela_e_desfazer(job, tmp_path):
 
 
 # ------------------------------------------------------------------ dados e entrega
-def test_modo_a_a_camada_continua_texto_e_nunca_vira_miniatura(job_derivado, tmp_path):
-    from conftest import escolher_modo_do_da
+def test_a_camada_continua_texto_e_nunca_vira_miniatura(job_derivado, tmp_path):
     from vapt.sugestao import miniaturas, pacote
     job = tmp_path / 'job'
     shutil.copytree(job_derivado, job)
     ids = _ids(job)
-    escolher_modo_do_da(job, 'a')
     laudo = contratos.ler(job / 'laudo' / 'laudo.json', 'laudo/1')
     assert ids['titulo'] not in miniaturas.camadas_permitidas(laudo, pasta_laudo=job / 'laudo')
     pacote.gravar_pacote(job)
     pac = arquivos.ler_json(job / pacote.ARQUIVO_PACOTE)
     item = next(x for x in pac['camadas'] if x['layer_id'] == ids['titulo'])
     assert item['tipo'] == 'texto'
-    assert pac['modo_dados'] == 'a' and pac['miniaturas']  # o modo a mandou miniaturas de outras camadas
+    assert 'modo_dados' not in pac and pac['miniaturas']  # o pacote mandou miniaturas de outras camadas
     assert pacote.caminho_da_miniatura(ids['titulo']) not in pac['miniaturas']
     assert pacote.caminho_da_miniatura(ids['apoio']) not in pac['miniaturas']
 
@@ -656,7 +654,7 @@ def test_bloqueio_das_fontes_so_fala_do_texto_como_imagem_quando_ha_botao():
 
 def test_fonte_que_falta_conta_uma_vez_em_faltam():
     """Tela D6: o bloqueio da fase fontes e a fonte que falta sao o mesmo pendente."""
-    lido_ = {'modo_dados': {'escolhido': 'b'}, 'paradas': [], 'camadas_bloqueadas': [], 'linkados': [],
+    lido_ = {'paradas': [], 'camadas_bloqueadas': [], 'linkados': [],
              'bloqueios': [te.bloqueio_na_tela('fontes', {'situacao': 'ok_com_bloqueio'}, declaravel=True)],
              'specs': {'pendentes': 0, 'formatos': [{'id': 'p800', 'rotacao': {'graus': 0}}]}, 'quadros': [],
              'fontes_que_faltam': [{'fonte_ps': PS, 'situacao': 'ausente', 'camadas': 2}]}

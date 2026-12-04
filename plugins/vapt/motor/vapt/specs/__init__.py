@@ -83,7 +83,7 @@ def _contagens(rascunho, info):
     r = rascunho['resumo']
     cont = {k: v for k, v in r.items() if isinstance(v, int)}
     for k in ('folhas_recusadas', 'acoes_aplicadas', 'acoes_ignoradas', 'propostas_aplicadas', 'propostas_ignoradas',
-              'propostas_do_modelo', 'propostas_ignoradas_modo_c'):
+              'propostas_do_modelo'):
         cont[k] = int(info.get(k) or 0)
     return cont
 

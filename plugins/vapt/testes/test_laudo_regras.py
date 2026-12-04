@@ -352,7 +352,7 @@ def test_composicao_estourada_chega_ao_envelope_como_ok_com_bloqueio():
     r = leitor.resultado_de(Codigo.OK, out, {'recursos': {'tempo_s': 1.0, 'pico_bytes': None, 'filhos': 1}})
     assert r.codigo == 0 and r.situacao == 'ok_com_bloqueio' and r.o_que_fazer == leitor.O_QUE_FAZER_COMPOSICAO
     assert r.contagens['bloqueios_documento'] == 1 and r.contagens['bloqueios_composicao'] == 1
-    env = envelope.montar(r, 'c')
+    env = envelope.montar(r)
     contratos.validar(env, 'envelope/1')
     assert env['situacao'] == 'ok_com_bloqueio'
 

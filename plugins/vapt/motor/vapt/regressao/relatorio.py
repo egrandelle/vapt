@@ -76,9 +76,9 @@ def montar_resumo(rel):
           '- Diferenças por camada: %d, das quais %d sem causa registrada.' % (tot['diferencas_camadas'], tot['sem_causa']),
           '- Camadas que ficaram mais graves sem causa específica ou que sumiram: %d.'
           % tot.get('camadas_mais_graves', 0),
-          '- Falhas de segurança: %d (caminho do job no modo c que falhou: %d; que não rodou: %d).'
-          % (tot.get('falhas_de_seguranca', 0), (tot.get('verificacoes') or {}).get('job_modo_c_falhas', 0),
-             (tot.get('verificacoes') or {}).get('job_modo_c_nao_rodou', 0)),
+          '- Falhas de segurança: %d (caminho do job que falhou: %d; que não rodou: %d).'
+          % (tot.get('falhas_de_seguranca', 0), (tot.get('verificacoes') or {}).get('job_falhas', 0),
+             (tot.get('verificacoes') or {}).get('job_nao_rodou', 0)),
           '- %s' % _relogio(rel),
           '- Soma dos tempos por arquivo, em segundos (não é o tempo de relógio, porque arquivos rodam em paralelo): '
           'base %s (dentro da sonda %s), agora %s (dentro do leitor %s).'

@@ -20,7 +20,7 @@ from pathlib import Path
 import pytest
 
 import test_fontes_apoio as ap
-from conftest import escolher_modo_do_da, psd_minimo
+from conftest import psd_minimo
 from vapt import arquivos, cli, contratos
 from vapt.chromium import navegador, servidor
 from vapt.fontes import casamento, conferencia, medicao
@@ -88,7 +88,7 @@ def job_fontes(tmp_path_factory):
                      ap.fonte(ps='Colecao-Bold', familia='Colecao', estilo='Bold', peso=700, avanco=530))
     ap.gravar(pasta_fontes, 'colecao.ttc', ttc)
     job = base / 'job'
-    nucleo.criar(job, psd, 'a', fontes=[pasta_fontes])
+    nucleo.criar(job, psd, fontes=[pasta_fontes])
     r = nucleo.proxima(job, todas=True)
     assert r.codigo == 0, (r.situacao, r.linhas_humanas)
     conf = contratos.ler(job / 'fontes' / 'conferencia.json', 'conferencia-fontes/1')
@@ -193,9 +193,9 @@ def test_job_nao_aceita_arquivo_de_licencas(tmp_path, capsys):
     env = _envelope(['job', 'criar', tmp_path / 'job0', '--kv', kv, '--licencas', lic], capsys)
     assert env['codigo'] == Codigo.USO and not (tmp_path / 'job0').exists()
     with pytest.raises(TypeError):
-        nucleo.criar(tmp_path / 'job1', kv, 'c', licencas=lic)
+        nucleo.criar(tmp_path / 'job1', kv, licencas=lic)
     job = tmp_path / 'job2'
-    nucleo.criar(job, kv, 'c')
+    nucleo.criar(job, kv)
     with pytest.raises(ErroJob) as e:
         nucleo.trocar_entrada(job, 'entrada/licencas.json', lic)
     assert e.value.codigo == Codigo.USO
@@ -262,18 +262,22 @@ def test_zero_byte_ou_caminho_de_fonte_no_envelope_log_e_pacote(job_fontes, pyth
     job = job_fontes['job']
     fontes = _bytes_das_fontes(job)
     nomes = list(FONTES) + ['colecao.ttc', str(job / 'entrada' / 'fontes')]
-    for modo in ('a', 'b', 'c'):
-        escolher_modo_do_da(job, modo)  # a escolha do DA na tela e a fonte do modo (decisoes-v1.md, 170)
-        for cmd in (['fontes', 'conferir'], ['fontes', 'laudo']):
-            p = subprocess.run([python, '-I', '-B', '-m', 'vapt', '--envelope', *cmd, '--job', str(job)],
-                               capture_output=True)
-            assert p.returncode == 0
-            env = json.loads(p.stdout.decode('utf-8').strip().splitlines()[-1])
-            assert env['modo_dados'] == modo and ('conteudo' in env) == (modo != 'c')
-            _sem_fonte(p.stdout, fontes, nomes)
+    # decisoes-v1.md, 229: o job manda o conteudo ao Claude sem escolha nenhuma, e a fonte continua fora
+    for cmd in (['fontes', 'conferir'], ['fontes', 'laudo'], ['sugestao', 'pacote']):
+        p = subprocess.run([python, '-I', '-B', '-m', 'vapt', '--envelope', *cmd, '--job', str(job)],
+                           capture_output=True)
+        assert p.returncode == 0
+        env = json.loads(p.stdout.decode('utf-8').strip().splitlines()[-1])
+        assert 'modo_dados' not in env and 'conteudo' in env
+        _sem_fonte(p.stdout, fontes, nomes)
+    pacote = contratos.ler(job / 'sugestoes' / 'pacote-modelo.json', 'pacote-modelo/2')
+    assert pacote['exposto']['textos'] is True and pacote['fontes_usadas']
     for rel in ('log/eventos.jsonl', 'sugestoes/pacote-modelo.json', 'fontes/conferencia.json',
                 'laudo/laudo-fontes.json'):
         _sem_fonte((job / rel).read_bytes(), fontes, nomes)
+    for arq in (job / 'sugestoes').rglob('*'):
+        if arq.is_file():
+            _sem_fonte(arq.read_bytes(), fontes, nomes)
 
 
 def test_processo_principal_nunca_importa_o_fonttools(job_fontes, python):
@@ -305,7 +309,7 @@ def test_job_criar_recusa_fonte_fora_do_aceito(tmp_path, nome, dados, trecho):
     arq = ap.gravar(tmp_path / 'origem' / 'f', nome, dados)
     job = tmp_path / 'job'
     with pytest.raises(ErroJob) as e:
-        nucleo.criar(job, kv, 'c', fontes=[arq])
+        nucleo.criar(job, kv, fontes=[arq])
     assert trecho in str(e.value)
     assert not job.exists()
 
@@ -317,7 +321,7 @@ def test_job_criar_recusa_pacote_com_fontes(tmp_path):
     with zipfile.ZipFile(z, 'w') as zf:
         zf.writestr('Inventada-Bold.ttf', ap.fonte())
     with pytest.raises(ErroJob, match='pacote'):
-        nucleo.criar(tmp_path / 'job', kv, 'c', fontes=[z])
+        nucleo.criar(tmp_path / 'job', kv, fontes=[z])
 
 
 def test_job_criar_aceita_os_cinco_formatos_e_congela(tmp_path):
@@ -328,7 +332,7 @@ def test_job_criar_aceita_os_cinco_formatos_e_congela(tmp_path):
     ap.gravar(pasta, 'c.woff2', ap.fonte(ps='C-Regular', formato='woff2'))
     ap.gravar(pasta, 'd.ttc', ap.colecao(ap.fonte(ps='D-Light'), ap.fonte(ps='D-Bold')))
     (pasta / '.DS_Store').write_bytes(b'\x00\x00\x00\x01Bud1')
-    estado = nucleo.criar(tmp_path / 'job', kv, 'c', fontes=[pasta])
+    estado = nucleo.criar(tmp_path / 'job', kv, fontes=[pasta])
     rels = sorted(r for r in estado['entradas'] if r.startswith('entrada/fontes/'))
     assert rels == ['entrada/fontes/a.ttf', 'entrada/fontes/b.woff', 'entrada/fontes/c.woff2', 'entrada/fontes/d.ttc']
     for r in rels:
@@ -351,7 +355,7 @@ def test_pasta_do_google_fonts_usa_as_estaticas_sem_perguntar(tmp_path):
     ap.gravar(pasta / 'static', 'Sora-Regular.ttf', ap.fonte(ps='Sora-Regular'))
     ap.gravar(pasta / 'static', 'Sora-Bold.ttf', ap.fonte(ps='Sora-Bold'))
     job = tmp_path / 'job'
-    estado = nucleo.criar(job, kv, 'c', fontes=[pasta])
+    estado = nucleo.criar(job, kv, fontes=[pasta])
     assert sorted(r for r in estado['entradas'] if r.startswith('entrada/fontes/')) == [
         'entrada/fontes/Sora-Bold.ttf', 'entrada/fontes/Sora-Regular.ttf']
     eventos = _eventos(job)
@@ -368,7 +372,7 @@ def test_variavel_sem_estatica_ao_lado_continua_recusada(tmp_path):
     ap.gravar(pasta / 'Inter', 'Inter-VariableFont.ttf', ap.fonte(ps='Inter-Regular', variavel=True))
     job = tmp_path / 'job'
     with pytest.raises(ErroJob, match='Variable font'):
-        nucleo.criar(job, kv, 'c', fontes=[pasta])
+        nucleo.criar(job, kv, fontes=[pasta])
     assert not job.exists()
 
 
@@ -378,7 +382,7 @@ def test_fonte_continua_recusada_em_campanha_e_specs_sem_mandar_instalar(tmp_pat
         pasta = tmp_path / ('origem-' + opcao)
         ap.gravar(pasta, 'x.ttf', ap.fonte())
         with pytest.raises(ErroJob) as e:
-            nucleo.criar(tmp_path / ('job-' + opcao), kv, 'c', **{opcao: pasta})
+            nucleo.criar(tmp_path / ('job-' + opcao), kv, **{opcao: pasta})
         texto = '%s %s' % (e.value, e.value.o_que_fazer)
         assert 'entrada/fontes' in texto and 'instalad' not in texto.lower() and 'nunca recebe' not in texto
 
@@ -386,7 +390,7 @@ def test_fonte_continua_recusada_em_campanha_e_specs_sem_mandar_instalar(tmp_pat
 def test_trocar_entrada_acrescenta_fonte_e_invalida_so_as_fases_de_fonte(tmp_path):
     kv = _kv(tmp_path)
     job = tmp_path / 'job'
-    nucleo.criar(job, kv, 'c')
+    nucleo.criar(job, kv)
     por_id = {f.id: f for f in nucleo.ESTEIRA}
     antes = {fid: nucleo.hashes_da_fase(job, por_id[fid], por_id) for fid in ('ler', 'fontes')}
     nova = ap.gravar(tmp_path / 'novas', 'nova.ttf', ap.fonte())
@@ -528,7 +532,7 @@ def _job_com_fontes(base, camadas, fontes):
     for nome, dados in fontes.items():
         ap.gravar(pasta, nome, dados)
     job = base / 'job'
-    nucleo.criar(job, psd, 'c', fontes=[pasta] if fontes else None)
+    nucleo.criar(job, psd, fontes=[pasta] if fontes else None)
     return job
 
 
@@ -699,7 +703,7 @@ def test_job_criar_ignora_appledouble_e_ds_store_com_registro(tmp_path):
     ap.gravar(campanha, '._foto.png', appledouble)
     ap.gravar(campanha, '.DS_Store', b'\x00\x00\x00\x01Bud1')
     job = tmp_path / 'job'
-    estado = nucleo.criar(job, kv, 'c', campanha=campanha, fontes=[fontes])
+    estado = nucleo.criar(job, kv, campanha=campanha, fontes=[fontes])
     assert sorted(estado['entradas']) == ['entrada/campanha/foto.png', 'entrada/fontes/a.ttf', 'entrada/kv.psd']
     eventos = [json.loads(x) for x in (job / 'log' / 'eventos.jsonl').read_text(encoding='utf-8').splitlines()]
     assert {'evento': 'arquivos_do_sistema_ignorados', 'n': 3}.items() <= next(

@@ -143,6 +143,8 @@ _TOKEN = re.compile(r'^[0-9a-f]+$')
 _TAG_HTML = re.compile(rb'<html(\s[^>]*)?>', re.IGNORECASE)
 # a meta do tela.html que diz ao Chromium os dois esquemas; com tema guardado, ela passa a dizer so o dele
 META_ESQUEMA = b'<meta name="color-scheme" content="light dark">'
+# o arquivo da escolha do modo de dados, gravado antes da 0.23.0: o modo de teste ainda recusa o job em que o DA escolheu
+ARQUIVO_MODO_ANTIGO = Path('briefing') / 'modo-dados.json'
 # as rotas de imagem do servidor que grava (M7b, B3): /render/<formato> (o master) e /final/<formato> (o arquivo final
 # que o portao gerou para a aprovacao). So estes dois tipos saem, e o conteudo e conferido pelos primeiros bytes
 ROTAS_DE_IMAGEM = ('render', 'final')
@@ -242,10 +244,10 @@ class Ato:
 def _job_do_da(pasta):
     """O job tem decisao do DA (ou arquivo de decisao que nao se le): o modo de teste recusa. Conta o briefing
     confirmado que nao e de teste, o rascunho do DA e, desde a revisao do M7a, o linkado confirmado sem a origem de
-    teste (o de antes da origem gravada conta como do DA), a acao de spec do DA e o modo de dados escolhido pelo DA."""
+    teste (o de antes da origem gravada conta como do DA), a acao de spec do DA e o arquivo do modo de dados que o
+    DA escolheu antes da 0.23.0 (decisoes-v1.md, 229: o motor nao le mais o modo, mas o arquivo segue sendo do DA)."""
     from vapt import arquivos
     from vapt.briefing import modelo
-    from vapt.job import modo_dados
     from vapt.render import contrato as mod_contrato
     from vapt.specs import importar
     from vapt.tela import rascunho
@@ -263,7 +265,7 @@ def _job_do_da(pasta):
     b = ler(modelo.ARQUIVO)
     if b is None or (b and (b.get('cabecalho') or {}).get('origem') != modelo.ORIGEM_FIXTURE):
         return True
-    lk, sp, md = ler(mod_contrato.ARQUIVO_LINKADOS), ler(importar.ARQUIVO_CONFIRMACOES), ler(modo_dados.ARQUIVO)
+    lk, sp, md = ler(mod_contrato.ARQUIVO_LINKADOS), ler(importar.ARQUIVO_CONFIRMACOES), ler(ARQUIVO_MODO_ANTIGO)
     if lk is None or sp is None or md is None:
         return True
     if any(not isinstance(x, dict) or (x.get('confirmado_por') or {}).get('origem') != modelo.ORIGEM_FIXTURE
@@ -741,13 +743,14 @@ class ServidorTela:
         return json.dumps(corpo, ensure_ascii=False).encode('utf-8'), MIME_JSON
 
     def _sugestoes_lidas(self):
-        """GET /api/sugestoes (M7c, S4): o modo efetivo, o sha256 do arquivo validado e as sugestoes que a tela mostra
+        """GET /api/sugestoes (M7c, S4): o sha256 do arquivo validado e as sugestoes que a tela mostra
         (vapt.tela.funcoes.sugestoes_na_tela), lidos de novo a cada pedido. Leitura leve: nao pega a trava de
         escrita nem monta a tela, e nunca grava. A pagina consulta a cada poucos segundos com o passo 2 aberto."""
         try:
-            dados = self._conteudo['sugestoes']()
+            lidos = self._conteudo['sugestoes']() or {}
+            dados = {'sha256': lidos.get('sha256'), 'sugestoes': lidos.get('sugestoes') or []}
         except Exception:  # noqa: BLE001 - na duvida, a tela nao mostra sugestao nenhuma
-            dados = {'modo': 'c', 'sha256': None, 'sugestoes': []}
+            dados = {'sha256': None, 'sugestoes': []}
         return json.dumps(dados, ensure_ascii=False).encode('utf-8'), MIME_JSON
 
     def _escrever(self, chave, dados):

@@ -260,7 +260,7 @@ def test_copiar_na_pagina_trava_a_galeria_e_o_desfazer_volta_tudo(tmp_path):
 # ------------------------------------------------------------------ KV da diagonal: o Salvar e a derivacao
 def _salvar_sem_copia(j, f_o):
     """O briefing salvo antes da copia, pelas rotas da tela (como test_copia_entre_familias_editor, sem a copia): o
-    rascunho com a origem (1080x1920) editada, o modo de dados, todas as familias confirmadas e "Salvar e seguir"."""
+    rascunho com a origem (1080x1920) editada, todas as familias confirmadas e "Salvar e seguir"."""
     conteudo = j['conteudo']
     s = ts.ServidorTela(conteudo, pasta=j['job'], modo_teste=True,
                         atos=ta.atos_do_job(j['job'], conteudo=conteudo)).iniciar()
@@ -271,7 +271,6 @@ def _salvar_sem_copia(j, f_o):
         corpo = dict({'job_id': s.job_id, 'laudo_sha256': s.laudo_sha256, 'familias': familias},
                      **tfd._passo_2_diagonal(j['funcoes']))
         assert tte._escrever(s, '/api/rascunho', corpo, cookie=biscoito)[0] == 200
-        tfd._ato(s, biscoito, 'modo_dados', {'modo': 'c'})
         dados = _rascunho(j['job'])
         for gid, f in dados['familias'].items():
             tfd._ato(s, biscoito, 'familia', {'familia': gid, 'versao': f['versao'], 'edicoes': f['edicoes'],

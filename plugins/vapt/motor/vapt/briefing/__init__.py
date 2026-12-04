@@ -17,8 +17,8 @@ sugestao citada da regra da decisao 10 nas cobertas: e o ponto de partida da rot
 padrao rotulagem/briefing-rascunho.json; dentro do job, so em rotulagem/). O rascunho tem a
 origem "rascunho": o derivar e a entrega recusam.
 
-"confirmar" grava o briefing confirmado a partir do rascunho da tela (as familias confirmadas na janela, o passo 2, o
-Design system e o modo de dados escolhido na tela) e deriva, pelo mesmo gravador do "Salvar e seguir" da tela
+"confirmar" grava o briefing confirmado a partir do rascunho da tela (as familias confirmadas na janela, o passo 2 e
+o Design system) e deriva, pelo mesmo gravador do "Salvar e seguir" da tela
 (vapt.briefing.salvar). O DA nunca usa o terminal (decisoes-v1.md, 159): o comando fica para os testes e para a
 Trezion, so num terminal interativo, com a pergunta no console.
 
@@ -35,8 +35,8 @@ O_QUE_FAZER_SEM_TESTE = ('O importar só grava o briefing marcado como de teste.
 PERGUNTA_CONFIRMAR = 'Gravar o briefing confirmado com as famílias confirmadas na tela? Digite sim para gravar: '
 O_QUE_FAZER_CONFIRMADO = ('O briefing confirmado está em briefing/briefing-confirmado.json, a versão anterior em '
                           'briefing/historico/ e a derivação em derivacao/.')
-O_QUE_FAZER_PENDENTE = ('O briefing não foi gravado: falta confirmar alguma coisa na tela (as famílias, o modo de dados, '
-                        'as funções ou o design system).')
+O_QUE_FAZER_PENDENTE = ('O briefing não foi gravado: falta confirmar alguma coisa na tela (as famílias, as funções '
+                        'ou o design system).')
 
 
 def registrar(subparsers):

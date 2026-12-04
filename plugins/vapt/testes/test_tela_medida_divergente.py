@@ -9,8 +9,8 @@ formatos do job o deixavam de fora. Agora:
     item que leva ao passo 1; "Salvar e seguir" recusa com a pendencia formato_sem_medida;
   - depois da escolha, a chave do formato e montada (a escolha vem depois das chaves na importacao), sem mexer na chave
     de nenhum formato que ja tinha a sua, e o formato entra nos formatos do job e no briefing como qualquer outro.
-Tudo sintetico: um e-mail de specs inventado e a proposta de mapeamento do modo b, que liga um segundo trecho a medida
-do mesmo formato."""
+Tudo sintetico: um e-mail de specs inventado e a proposta de mapeamento do Claude, que liga um segundo trecho a
+medida do mesmo formato."""
 import json
 
 import pytest
@@ -31,8 +31,8 @@ def _proposta(doc, pedaco, campo):
 
 @pytest.fixture
 def job(tmp_path):
-    """Importacao de verdade de uma folha de teste no modo b: a proposta liga "Medida da arte 1080x1350" a medida do
-    primeiro formato, que ja tem 1080x1920, e a medida fica divergente."""
+    """Importacao de verdade de uma folha de teste com mapeamento: a proposta liga "Medida da arte 1080x1350" a
+    medida do primeiro formato, que ja tem 1080x1920, e a medida fica divergente."""
     def props(doc):
         primeiro = next(f for f in doc['formatos'] if f['id'].endswith('-e01'))
         return [dict(_proposta(doc, 'Medida da arte', 'dimensao'), alvo=primeiro['id'])]
@@ -79,7 +79,7 @@ def test_passo_1_lista_o_formato_sem_medida_e_salvar_recusa(job):
     assert item['onde'] == te.ONDE_SEM_MEDIDA % sem[0]['texto']
     assert _divergente(_rascunho(job))['id'] not in item['onde']
     # o que falta: um item que leva ao passo 1
-    lido_ = {'modo_dados': {'escolhido': 'b'}, 'bloqueios': [], 'paradas': [], 'camadas_bloqueadas': [],
+    lido_ = {'bloqueios': [], 'paradas': [], 'camadas_bloqueadas': [],
              'linkados': [], 'specs': {'pendentes': 0, 'formatos': [{'id': 'x', 'rotacao': {'graus': 0}}],
                                        'folhas': 1, 'sem_medida': sem},
              'quadros': [], 'fontes_que_faltam': []}

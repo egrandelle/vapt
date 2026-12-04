@@ -550,6 +550,9 @@ BOTAO_DA_FAMILIA = ('() => [document.getElementById("confirmar-familia").textCon
 AVISO_NA_PAGINA = ('() => [document.getElementById("aviso-familia").hidden, '
                    'Array.from(document.querySelectorAll("#composicoes .mini-mudou")).length]')
 SALVAR_DESABILITADO = '() => document.getElementById("salvar-seguir").disabled'
+JS_BOTAO_DA_FAMILIA = '''(d) => { const b = document.createElement("button"); b.type = "button";
+    b.id = "ato-de-teste"; b.textContent = "Confirmar família"; b.dataset.ato = "familia";
+    b.dataset.dados = JSON.stringify(d); document.body.appendChild(b); }'''
 
 
 def test_na_pagina_o_aviso_sai_depois_de_confirmar(job, modelo):
@@ -618,8 +621,12 @@ def test_na_pagina_a_confirmacao_velha_cai_quando_o_formato_entra_com_a_tela_abe
                 feito.append(1)
                 return te.montar(job)
             srv._conteudo['atualizar'] = remontar
-            # um ato qualquer da pagina traz o estado novo (recarregarEstado e aplicarEstado)
-            _confirmar_na_pagina(pg, 'button[data-ato="modo_dados"][data-modo="b"]')
+            # um ato qualquer da pagina traz o estado novo (recarregarEstado e aplicarEstado): aqui, a familia
+            # quadrada, que o v4 nao muda, confirmada de novo por um botao de ato posto pelo teste
+            gq = tsv._familia_de(conteudo, 'quadrado')
+            versao = tr.ler(job, tr.laudo_sha256(job))[0]['familias'][gq]['versao']
+            pg.evaluate(JS_BOTAO_DA_FAMILIA, {'familia': gq, 'versao': versao})
+            _confirmar_na_pagina(pg, '#ato-de-teste')
             e = srv.estado
             gv = next(g['id'] for o in e['orientacoes'] for g in o['grupos']
                       if any(x['id'] == 'v4' for co in g['composicoes'] for x in co['formatos']))

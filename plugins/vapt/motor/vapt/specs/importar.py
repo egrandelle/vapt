@@ -5,14 +5,14 @@ Le as folhas de entrada/specs/ (cada uma no filho isolado, vapt.specs.leitura), 
 (vapt.specs.modelo) e grava:
   - specs/rascunho.json (spec/1, tipo rascunho): tudo o que a folha diz, com trecho e recorte por valor;
   - specs/formatos-do-job.json (spec/1, tipo formatos_do_job): so os valores que o DA confirmou;
-  - sugestoes/pacote-specs.json (pacote-specs/1): os trechos para o Claude propor o mapeamento, pelo modo de dados.
+  - sugestoes/pacote-specs.json (pacote-specs/1): os trechos para o Claude propor o mapeamento.
 
 Veiculador: cada subpasta de entrada/specs/ e um veiculador (todas as folhas dela juntas, como as paginas salvas
 da Globo); folha solta direto em entrada/specs/ e um veiculador sozinha. Folha cujo sha256 esta num perfil da
 biblioteca (biblioteca-specs/) usa o veiculador e a curadoria de mapeamento desse perfil.
 
 Entram, nesta ordem: as leituras das folhas, as tabelas por tamanho, o mapeamento da biblioteca, as propostas do
-Claude (sugestoes/mapeamento-specs.json, so nos modos a e b), os valores digitados pelo DA ao lado do recorte, os
+Claude (sugestoes/mapeamento-specs.json), os valores digitados pelo DA ao lado do recorte, os
 formatos que o DA digitou na tela sem folha de spec (briefing/formatos-digitados.json, 0.9.2; a medida que a folha ja
 traz fica de fora) e as confirmacoes do DA (specs/confirmacoes.json). O rascunho e funcao dessas entradas: rodar de
 novo da o mesmo resultado.
@@ -153,12 +153,12 @@ def _versoes(anterior, grupos, biblioteca_por_vid):
 
 
 # ------------------------------------------------------------------ montagem do job
-def montar(pasta, *, modo='c', plat=None, biblioteca=None, agora=None, job_id=None):
+def montar(pasta, *, plat=None, biblioteca=None, agora=None, job_id=None):
     """Le as folhas do job e devolve (rascunho, informacoes). Nao grava o rascunho (quem grava e gravar)."""
     pasta = Path(pasta).resolve()
     biblioteca = carregar_biblioteca() if biblioteca is None else biblioteca
     m = modelo.Montagem()
-    info = {'folhas_recusadas': 0, 'recusas': [], 'propostas_do_modelo': 0, 'propostas_ignoradas_modo_c': 0}
+    info = {'folhas_recusadas': 0, 'recusas': [], 'propostas_do_modelo': 0}
     grupos, bib_por_vid, usados, por_perfil = {}, {}, [], {}
     for i, (rel, vid) in enumerate(folhas_do_job(pasta), 1):
         arq = pasta / rel
@@ -192,13 +192,9 @@ def montar(pasta, *, modo='c', plat=None, biblioteca=None, agora=None, job_id=No
         m.aplicar_propostas(_mapeamento_no_job(perfil, por_perfil.get(id(perfil), {})), 'biblioteca')
     mapeamento = ler_mapeamento(pasta)
     if mapeamento is not None:
-        if modo == 'c':
-            # no modo c o Claude nao viu trecho nenhum: proposta dele nao entra
-            info['propostas_ignoradas_modo_c'] = len(mapeamento['propostas'])
-        else:
-            antes = m.contagem['propostas_aplicadas']
-            m.aplicar_propostas(mapeamento['propostas'], 'proposta_do_modelo')
-            info['propostas_do_modelo'] = m.contagem['propostas_aplicadas'] - antes
+        antes = m.contagem['propostas_aplicadas']
+        m.aplicar_propostas(mapeamento['propostas'], 'proposta_do_modelo')
+        info['propostas_do_modelo'] = m.contagem['propostas_aplicadas'] - antes
     acoes = ler_confirmacoes(pasta)['acoes']
     dig_ok, dig_ign = modelo.aplicar_digitados(m, acoes)
     # 0.9.2: os formatos que o DA digitou na tela, sem folha (a medida que a folha ja traz fica de fora: vale a folha)
@@ -249,14 +245,12 @@ def importar(pasta, *, plat=None, biblioteca=None):
     """A fase specs inteira: monta, grava o rascunho, os formatos do job e o pacote para o Claude."""
     from datetime import datetime
 
-    from vapt.sugestao import pacote as mod_pacote
     from vapt.sugestao import specs as pacote_specs
     pasta = Path(pasta).resolve()
     estado = contratos.ler(pasta / 'estado.json', 'estado/1')
-    modo = mod_pacote.modo_do_job(pasta, estado)
     agora = datetime.now().astimezone().isoformat(timespec='seconds')
-    rascunho, info = montar(pasta, modo=modo, plat=plat, biblioteca=biblioteca, agora=agora, job_id=estado['job_id'])
+    rascunho, info = montar(pasta, plat=plat, biblioteca=biblioteca, agora=agora, job_id=estado['job_id'])
     formatos = gravar(pasta, rascunho)
-    _caminho, n_segredos = pacote_specs.gravar_pacote(pasta, rascunho, modo, job_id=estado['job_id'])
+    _caminho, n_segredos = pacote_specs.gravar_pacote(pasta, rascunho, job_id=estado['job_id'])
     info['segredos_bloqueados'] = n_segredos
     return rascunho, formatos, info

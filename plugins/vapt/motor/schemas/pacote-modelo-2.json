@@ -2,12 +2,11 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:vapt:schema:pacote-modelo:2",
   "title": "Pacote para o modelo (pacote-modelo/2)",
-  "description": "O que o Claude pode ler para sugerir funcoes, conforme o modo de dados efetivo do job (arquitetura-v1.md, 4.9 e 7.4; M7c, S2). Refeito sempre que o modo ou o PSD muda. Modo a: metadados, textos e os caminhos das miniaturas permitidas em sugestoes/miniaturas/ (so camadas sem texto, regra de vapt.sugestao.miniaturas). Modo b: metadados e textos, sem miniatura. Modo c: so contagens, estados, ids e numeros do motor. Camada com segredo fica sem nome e sem textos. O pacote-modelo/1 continua so para leitura de jobs antigos.",
+  "description": "O que o Claude pode ler para sugerir funcoes (arquitetura-v1.md, 4.9 e 7.4; M7c, S2; decisao 229): metadados, textos das camadas depois do detector de segredos e os caminhos das miniaturas permitidas em sugestoes/miniaturas/ (so camadas sem texto, regra de vapt.sugestao.miniaturas). Refeito sempre que o PSD muda ou o gravado nao e o do motor. Camada com segredo fica sem nome e sem textos. O pacote-modelo/1 continua so para leitura de jobs antigos.",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "esquema",
-    "modo_dados",
     "job_id",
     "arquivo_sha256",
     "exposto",
@@ -25,7 +24,8 @@
         "a",
         "b",
         "c"
-      ]
+      ],
+      "description": "Campo de antes da 0.23.0 (decisao 229). O motor nao grava mais e ignora."
     },
     "job_id": {
       "type": [
@@ -59,7 +59,7 @@
         },
         "miniaturas": {
           "type": "boolean",
-          "description": "Verdadeiro so no modo a, com ao menos uma miniatura listada"
+          "description": "Verdadeiro com ao menos uma miniatura listada"
         }
       }
     },
@@ -185,7 +185,7 @@
     "miniaturas": {
       "type": "array",
       "uniqueItems": true,
-      "description": "Caminhos, relativos a pasta do job, das miniaturas copiadas para sugestoes/miniaturas/ (as do indice.json); vazio fora do modo a",
+      "description": "Caminhos, relativos a pasta do job, das miniaturas copiadas para sugestoes/miniaturas/ (as do indice.json)",
       "items": {
         "type": "string",
         "pattern": "^sugestoes/miniaturas/[1-9][0-9]*\\.png$"
@@ -193,72 +193,6 @@
     }
   },
   "allOf": [
-    {
-      "if": {
-        "properties": {
-          "modo_dados": {
-            "const": "c"
-          }
-        }
-      },
-      "then": {
-        "not": {
-          "required": [
-            "fontes_usadas"
-          ]
-        },
-        "properties": {
-          "exposto": {
-            "properties": {
-              "metadados": {
-                "const": false
-              },
-              "textos": {
-                "const": false
-              }
-            }
-          },
-          "documento": {
-            "not": {
-              "required": [
-                "quadros"
-              ]
-            }
-          },
-          "camadas": {
-            "items": {
-              "$ref": "#/$defs/camada_fechada"
-            }
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "properties": {
-          "modo_dados": {
-            "enum": [
-              "b",
-              "c"
-            ]
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "exposto": {
-            "properties": {
-              "miniaturas": {
-                "const": false
-              }
-            }
-          },
-          "miniaturas": {
-            "maxItems": 0
-          }
-        }
-      }
-    },
     {
       "if": {
         "properties": {

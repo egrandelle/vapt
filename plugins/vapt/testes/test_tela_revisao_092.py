@@ -275,8 +275,9 @@ def test_campo_tamanho_com_foco_visivel(base, pw, tmp_path):
 
 
 def test_movimento_reduzido_ainda_marca_onde_chegou(base, pw, tmp_path):
-    """D10: com prefers-reduced-motion, o Ir ate la marca o bloco de destino sem animacao."""
-    job, funcoes = _copia(base, 'kva', tmp_path)
+    """D10: com prefers-reduced-motion, o Ir ate la marca o bloco de destino sem animacao. O job sem folha de specs
+    leva o Ir ate la a um bloco do passo 1 (a escolha do modo de dados, que fazia isso no KV A, saiu na 0.23.0)."""
+    job, funcoes = _copia(base, 'sem-folha', tmp_path)
     with _Tela(pw, job, rascunho_kv=None, movimento='reduce') as pg:
         _passo(pg, 'funcoes')
         pg.evaluate('() => document.getElementById("dica-ir").click()')

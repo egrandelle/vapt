@@ -290,7 +290,7 @@ def job_grupo(tmp_path_factory):
     fontes = base / 'origem-fontes'
     fap.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
     job = base / 'job'
-    nucleo.criar(job, _psd_packshot(base / 'origem' / 'kv.psd', autoteste.NOME_PS), 'c', fontes=[fontes])
+    nucleo.criar(job, _psd_packshot(base / 'origem' / 'kv.psd', autoteste.NOME_PS), fontes=[fontes])
     r = nucleo.proxima(job, todas=True)
     assert r.codigo == 0, (r.situacao, r.linhas_humanas)
     laudo = contratos.ler(job / 'laudo' / 'laudo.json', 'laudo/1')

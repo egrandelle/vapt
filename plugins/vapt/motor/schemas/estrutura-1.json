@@ -30,7 +30,7 @@
       "additionalProperties": false,
       "required": ["nome", "sha256", "bytes", "profundidade", "recorte"],
       "properties": {
-        "nome": {"type": "string", "description": "Nome do arquivo (dado de cliente: so vai ao Claude nos modos a e b)"},
+        "nome": {"type": "string", "description": "Nome do arquivo (dado de cliente)"},
         "sha256": {"$ref": "#/$defs/sha256"},
         "bytes": {"type": "integer", "minimum": 0},
         "profundidade": {"type": "integer", "minimum": 0, "description": "0 = documento; 1 = smart object dentro dele; e assim por diante"},

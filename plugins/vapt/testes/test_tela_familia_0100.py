@@ -197,7 +197,7 @@ def test_salvar_grava_o_arquivo_de_edicao_e_recusa_o_layout_diferente(novo):
 
 
 def _confirmar_tudo(job, conteudo, funcoes):
-    """O rascunho com as familias confirmadas pelas rotas da tela, como o DA faria, e o modo de dados escolhido."""
+    """O rascunho com as familias confirmadas pelas rotas da tela, como o DA faria."""
     gid = _gid(conteudo)
     s, biscoito = _servidor(job, conteudo)
     try:
@@ -206,7 +206,6 @@ def _confirmar_tudo(job, conteudo, funcoes):
         corpo = dict({'job_id': s.job_id, 'laudo_sha256': s.laudo_sha256, 'familias': fams},
                      **tfd._passo_2_diagonal(funcoes))
         assert tte._escrever(s, '/api/rascunho', corpo, cookie=biscoito)[0] == 200
-        tfd._ato(s, biscoito, 'modo_dados', {'modo': 'c'})
         for g, e in fams.items():
             tfd._ato(s, biscoito, 'familia', {'familia': g, 'versao': e['versao'], 'edicoes': [], 'quebras': []})
     finally:

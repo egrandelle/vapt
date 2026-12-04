@@ -358,7 +358,7 @@
    "fonte": null,
    "situacao": "a_calibrar",
    "efeito": "registra",
-   "nota": "Separa o modo de procurar cada nome de camada ou texto de peca na saida padrao do modo c. Termo deste tamanho para cima: procurado em qualquer valor de texto. Termo mais curto: procurado como palavra inteira so no texto livre (o_que_fazer e conteudo), fora das palavras dos textos fixos do motor. Nos dois casos, o que aparece conta como achado."
+   "nota": "Separa o modo de procurar cada nome de camada ou texto de peca na saida padrao do ler avulso. Termo deste tamanho para cima: procurado em qualquer valor de texto. Termo mais curto: procurado como palavra inteira so no texto livre (o_que_fazer e conteudo), fora das palavras dos textos fixos do motor. Nos dois casos, o que aparece conta como achado."
   },
   {
    "id": "fontes.fator_abertura_max",

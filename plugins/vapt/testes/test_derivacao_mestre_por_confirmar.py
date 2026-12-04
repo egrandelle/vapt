@@ -89,7 +89,7 @@ def test_tela_trata_a_familia_da_mestre_por_confirmar_como_a_spec_por_confirmar(
     assert te.texto_da_devolucao('mestre_por_confirmar') == te.MESTRE_POR_CONFIRMAR
     assert 'Valores de spec' in te.MESTRE_POR_CONFIRMAR and 'passo 1' in te.MESTRE_POR_CONFIRMAR
     assert _sem_travessao(te.MESTRE_POR_CONFIRMAR) and _sem_travessao(te.MESTRE_POR_CONFIRMAR_FALTA)
-    lido_ = {'modo_dados': {'escolhido': 'c'}, 'bloqueios': [], 'paradas': [], 'camadas_bloqueadas': [],
+    lido_ = {'bloqueios': [], 'paradas': [], 'camadas_bloqueadas': [],
              'linkados': [], 'specs': {'pendentes': 0, 'formatos': [{'id': 'v300', 'rotacao': {'graus': 0}}],
                                        'folhas': 1},
              'quadros': [], 'fontes_que_faltam': []}

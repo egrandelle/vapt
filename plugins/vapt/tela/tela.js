@@ -12,9 +12,8 @@
    continua so para ver. Todo botao com data-ato pede ao servidor um pedido de uso unico e abre a confirmacao na
    propria janela, com as duas respostas sem nada marcado e o foco no titulo (Enter nao confirma; Esc cancela);
    so o Confirmar manda o ato. Toda escrita leva o cabecalho X-Vapt-CSRF.
-   M7a, fatia 2: o passo 1 tem as decisoes do DA em botoes (decisoes 159 e 170): o modo de dados, sem nada marcado ate
-   a escolha e so com as opcoes dentro do teto; o arquivo de cada linkado, entre os candidatos do motor; e cada valor de
-   spec que espera confirmacao. Cada botao leva o ato e os dados dele; depois do Confirmar a tela pede o estado de novo
+   M7a, fatia 2: o passo 1 tem as decisoes do DA em botoes (decisao 159): o arquivo de cada linkado, entre os
+   candidatos do motor, e cada valor de spec que espera confirmacao. Cada botao leva o ato e os dados dele; depois do Confirmar a tela pede o estado de novo
    e redesenha o passo 1 e a lista do que falta. O que ainda nao tem botao aparece como bloqueio em texto simples.
    M7a, fatia 3: o passo 2 (Funcoes) e o Design system guardam as escolhas do DA no rascunho (vapt/tela/funcoes.py):
    a funcao por pasta ou por camada (a da pasta passa para dentro; a da camada vale sobre ela), a decisao das camadas
@@ -65,16 +64,12 @@
   const APOIO = 'apoio de desenho, não gravado';
   const SEM_REGRA = 'sem regra';
   const POR = { camada: 'da própria camada', grupo: 'herdada da pasta', decisao_10: 'pela sugestão para camada coberta' };
-  /* os mesmos nomes e explicacoes do dialogo (vapt/tela/atos.py MODOS) */
-  const MODOS = {
-    a: ['Textos e miniaturas', 'O Claude recebe os nomes e os textos das camadas e miniaturas das imagens sem texto, para sugerir as funções. Uma letra desenhada em pixel ou em forma vetorial o Vapt não enxerga, e ela pode ir na imagem.'],
-    b: ['Sem imagens', 'O Claude recebe os nomes e os textos das camadas, sem nenhuma imagem.'],
-    c: ['Sem conteúdo', 'Nada do conteúdo do arquivo vai ao Claude. Ele recebe só contagens e medidas.']
-  };
   /* M7c, S4 (decisao 190, Q4): a frase que o DA escreve ao Claude para pedir sugestoes (vapt/tela/funcoes.py
      FRASE_PEDIR_SUGESTOES). A tela nunca chama o Claude; ela so mostra a sugestao que o Vapt conferiu */
   const FRASE_PEDIR_SUGESTOES = 'Para ver sugestões de função, escreva ao Claude: quero sugestões';
   const PEDIDO_SUGESTOES = 'quero sugestões';
+  /* decisoes 190 (Q7) e 192, mantidas pela 229 (2): o risco da miniatura (vapt/tela/funcoes.py AVISO_MINIATURA) */
+  const AVISO_MINIATURA = 'A miniatura que vai ao Claude leva só camada sem texto. Uma letra desenhada em pixel ou em forma vetorial o Vapt não enxerga como texto, e ela pode ir na imagem.';
   // a consulta leve do sha256 das sugestoes, so com o passo 2 aberto
   const SUGESTOES_MS = 3000;
   const SO_PARA_VER = 'Nesta janela a tela só mostra. As escolhas ficam para a janela que o Vapt abre para você.';
@@ -155,7 +150,7 @@
   const p2obs = {}; // indeterminado sem observacao: fica so na tela ate o DA escrever
   /* M7c, S4: a sugestao do Claude que o Vapt conferiu (GET /api/sugestoes), por camada ou pasta. Ela so aparece:
      nunca entra em p2 sem o clique do DA em "Usar". chegou: a leitura nova que espera o "Mostrar" */
-  const sug = { modo: null, sha: null, por: new Map(), chegou: null, lida: false, consultando: false };
+  const sug = { sha: null, por: new Map(), chegou: null, lida: false, consultando: false };
   /* as escolhas do passo 1 (revisao do M7a): a prancheta (id do quadro) e o giro por chave do formato na folha */
   const p1 = { quadro: null, rotacoes: {} };
   const giroSemSentido = {}; // quarto de volta escolhido sem o sentido: fica so na tela ate o DA escolher o sentido
@@ -291,7 +286,6 @@
   const DICA_SO_VER = 'Nesta janela nada é gravado.';
   const DICA_PRONTA = 'Tudo confirmado. Pode salvar.';
   const DICA_P2 = 'Faltam escolhas nas funções ou no design system.';
-  const DICA_MODO = 'Escolha o modo de dados no passo 1.';
   const DICA_SEM_FORMATOS = 'O job ainda não tem formato com medida em pixels. Escreva os formatos no passo 1, em Valores de spec.';
   const DICA_QUADRO = 'Escolha a prancheta da peça no passo 1.';
   const DICA_GIRO = 'Escolha o giro de cada formato no passo 1.';
@@ -633,7 +627,7 @@
     mostrarAvisos(e);
     atualizarFaltam();
     if (!document.getElementById('passo-design').hidden) montarDesign();
-    // M7c, S4: o ato (o modo de dados, por exemplo) pode ter mudado o que a tela mostra como sugestao
+    // M7c, S4: o ato pode ter mudado o que a tela mostra como sugestao
     if (sug.lida) lerSugestoes();
     return Promise.resolve(montarLido(e.lido)).then(sincronizarConfirmacoes);
   }
@@ -859,7 +853,7 @@
       mostrarAvisos(e);
       atualizarFaltam();
       if (!document.getElementById('passo-design').hidden) montarDesign();
-      // revisao do S4: depois de qualquer ato (o modo de dados, por exemplo), o modo que vale e as sugestoes de novo
+      // revisao do S4: depois de qualquer ato, as sugestoes de novo
       if (sug.lida) lerSugestoes();
       return Promise.resolve(montarLido(e.lido)).then(sincronizarConfirmacoes);
     });
@@ -1146,7 +1140,6 @@
       return { alvo: l.specs.folhas ? 'bloco-specs' : 'digitados', foco: l.specs.folhas ? null : 'digitados-campo' };
     }
     if (t.indexOf('fonte') >= 0) return { alvo: 'fontes', foco: null };
-    if (t.indexOf('modo de dados') >= 0) return { alvo: 'lido-modo', foco: null };
     if (t.indexOf('prancheta') >= 0) return { alvo: 'bloco-quadros', foco: null };
     if (t.indexOf('giro') >= 0) return { alvo: 'lido-formatos', foco: null };
     // decisao 209: o tipo de arquivo se escolhe na tabela "Formatos do job"
@@ -2164,65 +2157,6 @@
     p.appendChild(el('span', PEDIDO_SUGESTOES, 'pedido'));
     return p;
   }
-  /* revisao do S4: a frase do passo 1 aparece com o modo a ou b gravado E valendo. O modo que vale (a escolha do DA
-     limitada pelo teto do job e da linha de comando; a escolha de teste vale c) vem da rota das sugestoes, a mesma
-     conta da importacao: com o teto em c, o pedido seria recusado, e a frase nao aparece */
-  let modoNoPasso1 = null;
-  function atualizarPedidoDoPasso1() {
-    const lugar = document.getElementById('modo-pedido-lugar');
-    if (!lugar) return;
-    const gravado = !!modoNoPasso1 && (modoNoPasso1.escolhido === 'a' || modoNoPasso1.escolhido === 'b');
-    const vale = sug.modo === 'a' || sug.modo === 'b';
-    if (gravado && vale) {
-      if (!lugar.firstChild) lugar.appendChild(frasePedirSugestoes('modo-pedido'));
-    } else {
-      limpar(lugar);
-    }
-  }
-  /* 0.13.0 (P5): o nivel do que vai ao Claude em cada modo, as tres barras do mockup 01 (a legenda "Enviado ao
-     Claude" fica no titulo do bloco). Tres barras ligadas no a, duas no b, uma no c */
-  const NIVEL_DO_MODO = { a: [3, 'Envia textos e miniaturas'], b: [2, 'Envia só textos'], c: [1, 'Envia só contagens e medidas'] };
-  function nivelDoModo(v) {
-    const n = NIVEL_DO_MODO[v] || [0, ''];
-    const nivel = el('span', null, 'nivel');
-    nivel.setAttribute('role', 'img');
-    nivel.setAttribute('aria-label', n[1]);
-    for (let i = 0; i < 3; i++) nivel.appendChild(el('span', null, i < n[0] ? 'nivel-on' : 'nivel-off'));
-    return nivel;
-  }
-  /* o modo de dados (decisao 170): nada marcado ate o DA escolher; so os modos dentro do teto aparecem */
-  function montarModo(m) {
-    const md = document.getElementById('lido-modo');
-    limpar(md);
-    md.appendChild(el('p', m.escolhido ? 'O modo vale para o job inteiro. Você pode trocar quando quiser.' :
-      'Escolha o que pode ir ao Claude neste job. Até a escolha, nada do conteúdo do arquivo vai a ele.', 'nota modo-nota'));
-    const grade = el('div', null, 'modos');
-    grade.setAttribute('role', 'group');
-    grade.setAttribute('aria-label', 'Modo de dados');
-    m.opcoes.forEach(function (v) {
-      const sim = m.escolhido === v;
-      const b = botaoAto('', 'modo_dados', { modo: v }, 'modo');
-      b.dataset.modo = v;
-      b.setAttribute('aria-pressed', sim ? 'true' : 'false');
-      b.appendChild(el('span', null, 'modo-marca'));
-      const corpo = el('span', null, 'modo-corpo');
-      corpo.appendChild(el('span', (MODOS[v] || ['Modo'])[0], 'modo-nome'));
-      corpo.appendChild(el('span', (MODOS[v] || ['', ''])[1], 'modo-texto'));
-      b.appendChild(corpo);
-      b.appendChild(nivelDoModo(v));
-      grade.appendChild(b);
-    });
-    md.appendChild(grade);
-    modoNoPasso1 = m;
-    const lugar = el('div', null, 'modo-pedido-lugar');
-    lugar.id = 'modo-pedido-lugar';
-    md.appendChild(lugar);
-    atualizarPedidoDoPasso1();
-    if (m.teto && m.opcoes.length < 3) {
-      md.appendChild(el('p', 'A agência limita este job aos modos mostrados aqui.', 'nota modo-nota'));
-    }
-    if (!escrita) md.appendChild(el('p', SO_PARA_VER, 'nota modo-nota'));
-  }
   function montarLido(l) {
     montarFaixaDoLido(l, montarBloqueios(l));
     montarLinkados(l.linkados);
@@ -2247,7 +2181,6 @@
     // decisao 209: a spec, o tipo e o giro de cada formato numa tabela so
     montarFormatos(s);
     montarQuadros(l.quadros || []);
-    montarModo(l.modo_dados);
     const fo = document.getElementById('fontes');
     limpar(fo);
     if (!l.fontes.length) fo.appendChild(el('p', 'O job não tem fonte enviada.', 'vazio-calmo'));
@@ -2304,7 +2237,7 @@
   /* ---------------------------------------------------------------- sugestao do Claude (M7c, S4; decisao 190, Q4)
      a pagina le a rota leve na partida, depois de cada ato e a cada SUGESTOES_MS com o passo 2 aberto. A primeira
      leitura aparece direto; quando o sha256 muda depois, a faixa "Chegaram as sugestoes" espera o "Mostrar", e nada do
-     que o DA escolheu muda. Sem sugestao no modo de agora (modo c, outro modo, outro KV), ela some na hora */
+     que o DA escolheu muda. Sem sugestao para o job e o KV de agora, ela some na hora */
   function sugestaoDe(lid) { return sug.por.get(Number(lid)) || null; }
   function redesenharSugestoes() {
     atualizarArvore();
@@ -2312,7 +2245,6 @@
     else detalhar(null);
   }
   function aplicarSugestoes(r) {
-    sug.modo = r.modo || null;
     sug.sha = r.sha256 || null;
     sug.por = new Map();
     (r.sugestoes || []).forEach(function (x) { sug.por.set(x.layer_id, x); });
@@ -2320,7 +2252,6 @@
     document.getElementById('sugestoes-chegaram').hidden = true;
     raiz.dataset.sugestoes = sug.sha ? 'mostradas' : 'nenhuma';
     redesenharSugestoes();
-    atualizarPedidoDoPasso1();
   }
   function lerSugestoes() {
     if (sug.consultando) return Promise.resolve(null);
@@ -2330,9 +2261,9 @@
       if (!r || typeof r !== 'object') return;
       const sha = r.sha256 || null;
       if (!sug.lida || !sha) {
-        // a primeira leitura, ou nenhuma sugestao no modo de agora: a tela segue direto, sem esperar clique
+        // a primeira leitura, ou nenhuma sugestao agora: a tela segue direto, sem esperar clique
         sug.lida = true;
-        if (!sha || sha !== sug.sha || r.modo !== sug.modo) aplicarSugestoes(r);
+        if (!sha || sha !== sug.sha) aplicarSugestoes(r);
         return;
       }
       if (sha === sug.sha) {
@@ -2365,7 +2296,7 @@
     box.dataset.sugestao = lid;
     box.setAttribute('aria-label', 'Sugestão do Claude');
     const topo = el('p', null, 'sugestao-fonte');
-    topo.appendChild(el('span', 'Sugestão do Claude, modo (' + sug.modo + ')', 'sugestao-selo'));
+    topo.appendChild(el('span', 'Sugestão do Claude', 'sugestao-selo'));
     box.appendChild(topo);
     [[s.funcao, 'Sugestão'], [s.alternativa, 'Alternativa']].forEach(function (par, i) {
       const linha = el('div', null, 'sugestao-linha' + (i ? ' alternativa' : ''));
@@ -2540,7 +2471,6 @@
       const f = rascunho.familias[id];
       return !(f && f.confirmada);
     }).length;
-    const semModo = !(estado.lido && estado.lido.modo_dados && estado.lido.modo_dados.escolhido);
     const p2falta = p2idx.opcoes ? pendenciasP2().length : 0;
     const lido = estado.lido || { specs: { formatos: [] }, quadros: [] };
     const semFormatos = !lido.specs.formatos.length;
@@ -2556,7 +2486,6 @@
       dica.textContent = DICA_SEM_FORMATOS;
       destino = lido.specs.folhas ? { passo: 'lido', alvo: 'bloco-specs' } : { passo: 'lido', alvo: 'digitados', foco: 'digitados-campo' };
     } else if (semMedida) { dica.textContent = DICA_MEDIDA; destino = { passo: 'lido', alvo: 'bloco-specs' }; }
-    else if (semModo) { dica.textContent = DICA_MODO; destino = { passo: 'lido', alvo: 'lido-modo' }; }
     else if (semQuadro) { dica.textContent = DICA_QUADRO; destino = { passo: 'lido', alvo: 'bloco-quadros' }; }
     else if (semGiro) { dica.textContent = DICA_GIRO; destino = { passo: 'lido', alvo: 'lido-formatos' }; }
     else if (p2falta) { dica.textContent = DICA_P2; destino = pendenciasP2()[0].ir; }
@@ -2582,7 +2511,7 @@
     } else if (refazer.length) { dica.textContent = DICA_REFAZER; dica.classList.add('pronta'); }
     else if (semTipo) { dica.textContent = dicaDoTipo(semTipo); destino = { passo: 'lido', alvo: 'lido-formatos' }; }
     else { dica.textContent = DICA_PRONTA; dica.classList.add('pronta'); }
-    b.disabled = !!(semConfirmar || p2falta || semModo || semFormatos || semQuadro || semGiro || semMedida || semFamilias);
+    b.disabled = !!(semConfirmar || p2falta || semFormatos || semQuadro || semGiro || semMedida || semFamilias);
     if (b.disabled) {
       dica.classList.add('bloqueia');
       b.title = dica.title || dica.textContent;
@@ -2805,16 +2734,15 @@
       d.appendChild(el('h2', 'Funções da peça'));
       d.appendChild(el('p', 'Escolha uma pasta ou uma camada à esquerda. A função dada a uma pasta passa para as ' +
         'camadas de dentro, e você pode trocar uma camada depois.', 'nota'));
-      // M7c, S4: com o modo a ou b, quantas tem sugestao, ou a frase para pedir ao Claude
-      if (sug.modo === 'a' || sug.modo === 'b') {
-        if (sug.por.size) {
-          d.appendChild(el('p', plural(sug.por.size, 'pasta ou camada tem', 'pastas ou camadas têm') +
-            ' sugestão do Claude, marcada na lista à esquerda. Nada muda sem o seu clique.', 'nota sugestao-resumo'));
-        } else if (escrita && !sug.chegou) {
-          // com sugestoes chegadas a espera do "Mostrar", a faixa ja diz o que fazer (revisao do S4)
-          d.appendChild(frasePedirSugestoes('passo-pedido'));
-        }
+      // M7c, S4: quantas tem sugestao, ou a frase para pedir ao Claude
+      if (sug.por.size) {
+        d.appendChild(el('p', plural(sug.por.size, 'pasta ou camada tem', 'pastas ou camadas têm') +
+          ' sugestão do Claude, marcada na lista à esquerda. Nada muda sem o seu clique.', 'nota sugestao-resumo'));
+      } else if (escrita && !sug.chegou) {
+        // com sugestoes chegadas a espera do "Mostrar", a faixa ja diz o que fazer (revisao do S4)
+        d.appendChild(frasePedirSugestoes('passo-pedido'));
       }
+      if (sug.por.size || (escrita && !sug.chegou)) d.appendChild(el('p', AVISO_MINIATURA, 'nota aviso-miniatura'));
       if (!escrita) d.appendChild(el('p', SO_PARA_VER, 'nota'));
       return;
     }

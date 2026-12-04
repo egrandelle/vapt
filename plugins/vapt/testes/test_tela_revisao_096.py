@@ -349,7 +349,6 @@ EMAIL = 'Formato: 640x320\nPeso máximo: 250 KB\nFormato: 300x600\nPeso máximo:
 def job_email(tmp_path, ambiente_limpo):  # noqa: F811
     import test_fontes_apoio as fap
     import test_tela_palco as tp
-    from conftest import escolher_modo_do_da
     from vapt.job import nucleo
     from vapt.render import autoteste
     fontes = tmp_path / 'origem-fontes'
@@ -358,9 +357,8 @@ def job_email(tmp_path, ambiente_limpo):  # noqa: F811
     (specs / 'e').mkdir(parents=True)
     (specs / 'e' / 'email.txt').write_text(EMAIL, encoding='utf-8')
     job = tmp_path / 'job'
-    nucleo.criar(job, tp._psd_hostil(tmp_path / 'origem' / 'kv.psd', autoteste.NOME_PS), 'b', fontes=[fontes],
+    nucleo.criar(job, tp._psd_hostil(tmp_path / 'origem' / 'kv.psd', autoteste.NOME_PS), fontes=[fontes],
                  specs=specs)
-    escolher_modo_do_da(job, 'b')
     r = nucleo.proxima(job, todas=True)
     assert r.codigo == 0, (r.situacao, r.linhas_humanas)
     return job

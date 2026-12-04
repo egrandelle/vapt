@@ -9,9 +9,10 @@ O processo principal nunca parseia o PSD. Ele so:
   - le e valida o que o filho gravou (estrutura/1 ou recusa/1) e monta o laudo/1 pela funcao pura do laudo.
 
 Comando (docs/m1-interfaces.md, 8.1):
-    vapt ler --job <pasta>                  (fase do job: le entrada/kv.* e grava em laudo/; o envelope segue o
-                                             modo de dados do job)
-    vapt ler <psd> --saida <pasta>          (avulso, para a regressao; o envelope sai sempre no modo c)
+    vapt ler --job <pasta>                  (fase do job: le entrada/kv.* e grava em laudo/; o envelope leva o
+                                             conteudo do job depois do detector de segredos)
+    vapt ler <psd> --saida <pasta>          (avulso, para a regressao; o envelope sai sem conteudo, so com
+                                             contagens, estados, ids e numeros)
     opcoes dos dois: --teto-memoria-bytes N e --tempo-max-s N, o teto que o DA confirmou depois de uma leitura
     parada num limite a calibrar.
 
@@ -419,7 +420,7 @@ def _executar(args):
     codigo, laudo, extras = ler(psd, pasta_laudo, pasta_campanha=campanha, teto_memoria_bytes=args.teto_memoria_bytes,
                                 tempo_max_s=args.tempo_max_s)
     if pasta_job is not None:
-        # rascunho do pacote para o modelo (sugestoes/pacote-modelo.json), filtrado pelo modo do job
+        # rascunho do pacote para o modelo (sugestoes/pacote-modelo.json), filtrado pelo detector de segredos
         from vapt.sugestao import pacote
         pacote.gravar_pacote(pasta_job)
     return resultado_de(codigo, laudo, extras, pasta_job)

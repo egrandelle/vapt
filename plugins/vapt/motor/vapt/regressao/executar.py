@@ -3,20 +3,22 @@
 
 A leitura e o proprio comando do motor, avulso, num subprocesso:
     python -I -B -m vapt --envelope ler <arquivo> --saida <saida>/<slug>
-(o ler avulso imprime sempre o envelope do modo c). Esse comando usa o isolador da plataforma para cada processo
-filho (docs/m1-interfaces.md, 8.1). O processo da regressao nunca abre PSD: ele so confere os 4 primeiros bytes
-(8BPS) ao listar o corpus.
+(o ler avulso, sem job, imprime sempre o envelope sem conteudo). Esse comando usa o isolador da plataforma para
+cada processo filho (docs/m1-interfaces.md, 8.1). O processo da regressao nunca abre PSD: ele so confere os 4
+primeiros bytes (8BPS) ao listar o corpus.
 
-Verificacoes de seguranca por arquivo: a saida padrao do ler no modo c nao pode trazer nome de camada, texto de
-peca nem caminho (varrer_saida), e o gancho de auditoria nao pode ter barrado nada. Num arquivo pequeno, a
-regressao tambem roda o caminho do job (job criar e job proxima no modo c) e varre a saida padrao, a saida de
-erro e o que o job grava para o Claude (verificar_job_modo_c).
+Verificacoes de seguranca por arquivo: a saida padrao do ler avulso nao pode trazer nome de camada, texto de peca
+nem caminho (varrer_saida), e o gancho de auditoria nao pode ter barrado nada. Num arquivo pequeno, a regressao
+tambem roda o caminho do job (job criar com a fonte gerada pelo motor, job proxima e sugestao pacote). O job sai
+com o conteudo que vai ao Claude (metadados, textos das camadas depois do filtro de segredos e miniaturas so de
+camadas sem texto), entao a varredura dele procura so segredo e bytes da fonte (verificar_job).
 
 Agenda: os arquivos ate regressao.arquivo_grande_bytes rodam primeiro, ate --paralelo por vez; os maiores
 rodam depois, um de cada vez, do menor para o maior.
 
 O slug de cada arquivo e o mesmo que o agendador da sonda da pesquisa gerava, para casar com a linha de base.
 """
+import base64
 import hashlib
 import json
 import os
@@ -184,7 +186,7 @@ ARQUIVO_SAIDA_PADRAO = 'saida-padrao.txt'
 
 
 def termos_do_laudo(laudo, item):
-    """O que nao pode aparecer na saida padrao do modo c: nomes de camada, textos e trechos do proprio laudo,
+    """O que nao pode aparecer na saida padrao do ler avulso: nomes de camada, textos e trechos do proprio laudo,
     o caminho do arquivo, o nome do arquivo e os nomes das pastas dele dentro do corpus."""
     termos = set()
     for c in (laudo or {}).get('camadas') or []:
@@ -301,49 +303,110 @@ def _rodar_motor(argumentos, cwd, python=None):
     ambiente = dict(os.environ, PYTHONIOENCODING='utf-8', PYTHONDONTWRITEBYTECODE='1')
     proc = subprocess.run(comando, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=cwd,
                           env=ambiente)
-    return proc.returncode, proc.stdout.decode('utf-8', 'replace'), proc.stderr.decode('utf-8', 'replace')
+    # surrogateescape: o texto volta aos bytes exatos, para a varredura da fonte procurar bytes crus
+    return (proc.returncode, proc.stdout.decode('utf-8', 'surrogateescape'),
+            proc.stderr.decode('utf-8', 'surrogateescape'))
 
 
-def verificar_job_modo_c(item, pasta, python=None):
-    """Roda job criar e job proxima no modo c numa pasta nova dentro de `pasta` e varre a saida padrao, a saida
-    de erro, o estado, o log e o pacote do modelo contra os nomes e textos do laudo do proprio job."""
+PASTA_DO_JOB = 'job'
+ARQUIVO_FONTE = 'fonte-autoteste.ttf'
+ARQUIVOS_DO_JOB_VARRIDOS = ('estado.json', 'log/eventos.jsonl', 'sugestoes/pacote-modelo.json',
+                            'sugestoes/pacote-specs.json')
+# PORTAO e FASE_FALHOU de fase depois do ler sao esperados: a fonte gerada nao casa com a do KV do corpus
+CODIGOS_DE_FALHA_DA_PROXIMA = (int(Codigo.ERRO_INTERNO), int(Codigo.AUDITORIA))
+
+
+def contar_segredos(blocos, detector=None):
+    """Achados do detector de segredos, linha por linha. Conta cada padrao achado numa linha, os mesmos que
+    achado_em bloqueia; a entropia medida so registra e nao entra na conta."""
+    from vapt.sugestao import segredos
+    detector = detector or segredos.detector_padrao()
+    total = 0
+    for bloco in blocos:
+        for linha in bloco.decode('utf-8', 'replace').splitlines():
+            total += len(detector.procurar(linha))
+    return total
+
+
+def formas_do_trecho(trecho):
+    """O trecho em bytes crus, em hex minusculo e maiusculo e em base64 nos tres alinhamentos. No base64 ficam so
+    os grupos completos de 3 bytes, porque os caracteres das pontas dependem dos bytes vizinhos."""
+    formas = [trecho, trecho.hex().encode('ascii'), trecho.hex().upper().encode('ascii')]
+    for inicio in range(3):  # numero-neutro: o base64 codifica de 3 em 3 bytes
+        parte = trecho[inicio:]
+        parte = parte[:len(parte) - len(parte) % 3]  # numero-neutro: idem
+        if parte:
+            formas.append(base64.b64encode(parte))
+    return formas
+
+
+def contar_fonte(blocos, fonte):
+    """Quantas vezes uma forma de um trecho da fonte (vapt.chromium.navegador.trechos) aparece nos blocos. O sha256
+    da fonte e o nome do arquivo nao sao procurados."""
+    from vapt.chromium import navegador
+    formas = [f for t in navegador.trechos(fonte) for f in formas_do_trecho(t)]
+    return sum(1 for bloco in blocos for f in formas if f in bloco)
+
+
+def _apagar_job(job):
     import shutil
+    if not job.exists():
+        return
+    for p in job.rglob('*'):
+        if p.is_file():
+            os.chmod(p, 0o666)  # numero-neutro: permissao de gravacao, para apagar as entradas congeladas
+    shutil.rmtree(job)
+
+
+def verificar_job(item, pasta, python=None):
+    """Roda o caminho do job numa pasta nova, <pasta>/job: job criar com a fonte do autoteste em --fontes, job
+    proxima --todas e sugestao pacote. Varre a saida padrao e a de erro de cada comando, o estado, o log e os dois
+    pacotes por segredo e por bytes da fonte.
+
+    falhou: a fonte nao foi gerada, job criar ou sugestao pacote com codigo diferente de 0, laudo ausente ou job
+    proxima em ERRO_INTERNO ou AUDITORIA."""
+    from vapt.render import autoteste
     pasta = Path(pasta).resolve()
-    job = pasta / 'job-modo-c'
-    if job.exists():
-        for p in job.rglob('*'):
-            if p.is_file():
-                os.chmod(p, 0o666)  # numero-neutro: permissao de gravacao, para apagar as entradas congeladas
-        shutil.rmtree(job)
-    saidas = []
-    cod_criar, out, err = _rodar_motor(['job', 'criar', str(job), '--kv', str(Path(item.caminho).resolve()),
-                                        '--modo-dados', 'c'],
-                                       pasta, python)
-    saidas += [out, err]
-    cod_prox = None
-    if cod_criar == 0:
-        cod_prox, out, err = _rodar_motor(['job', 'proxima', str(job)], pasta, python)
-        saidas += [out, err]
-    laudo = None
+    pasta.mkdir(parents=True, exist_ok=True)
+    job = pasta / PASTA_DO_JOB
+    _apagar_job(job)
+    resultado = {'segredos': 0, 'fonte': 0, 'falhou': True, 'codigo_criar': None, 'codigo_proxima': None,
+                 'codigo_pacote': None, 'arquivos_varridos': 0, 'stderr_bytes': 0}
     try:
-        laudo = json.loads((job / 'laudo' / 'laudo.json').read_text(encoding='utf-8'))
-    except (OSError, ValueError):
-        pass
-    termos = termos_do_laudo(laudo, item)
+        fonte = autoteste.gerar_fonte()
+    except (autoteste.ErroAutoteste, OSError, subprocess.SubprocessError):
+        return resultado
+    arquivo_fonte = pasta / ARQUIVO_FONTE
+    arquivo_fonte.write_bytes(fonte)
+    saidas, erros = [], []
+
+    def rodar(argumentos):
+        codigo, out, err = _rodar_motor(argumentos, pasta, python)
+        saidas.append(out.encode('utf-8', 'surrogateescape'))
+        erros.append(err.encode('utf-8', 'surrogateescape'))
+        return codigo
+
+    cod_criar = rodar(['job', 'criar', str(job), '--kv', str(Path(item.caminho).resolve()),
+                       '--fontes', str(arquivo_fonte)])
+    cod_prox = cod_pacote = None
+    if cod_criar == 0:
+        cod_prox = rodar(['job', 'proxima', str(job), '--todas'])
+        cod_pacote = rodar(['sugestao', 'pacote', '--job', str(job)])
     gravados = []
-    for rel in ('estado.json', 'log/eventos.jsonl', 'sugestoes/pacote-modelo.json'):
+    for rel in ARQUIVOS_DO_JOB_VARRIDOS:
         try:
-            gravados.append((job / rel).read_text(encoding='utf-8'))
+            gravados.append((job / rel).read_bytes())
         except OSError:
             pass
-    # o stderr e os arquivos gravados entram inteiros (texto cru): ali nao ha vocabulario de envelope a separar
-    cru = '\n'.join(saidas[1::2] + gravados)
-    achados_cru = sum(1 for t in termos if len(t) >= limites.valor('regressao.varredura_min_caracteres') and t in cru)
-    v = varrer_saida('\n'.join(saidas[0::2]), termos)
-    return {'achados': v['achados'] + achados_cru, 'tem_conteudo': v['tem_conteudo'], 'termos': v['termos'],
-            'arquivos_varridos': len(gravados), 'codigo_criar': cod_criar, 'codigo_proxima': cod_prox,
-            'stderr_bytes': sum(len(s.encode('utf-8')) for s in saidas[1::2]),
-            'falhou': cod_criar != 0 or cod_prox != 0 or laudo is None}
+    blocos = saidas + erros + gravados
+    tem_laudo = (job / 'laudo' / 'laudo.json').is_file()
+    resultado.update({
+        'segredos': contar_segredos(blocos), 'fonte': contar_fonte(blocos, fonte),
+        'codigo_criar': cod_criar, 'codigo_proxima': cod_prox, 'codigo_pacote': cod_pacote,
+        'arquivos_varridos': len(gravados), 'stderr_bytes': sum(len(e) for e in erros),
+        'falhou': (cod_criar != 0 or not tem_laudo or cod_pacote != 0
+                   or cod_prox in CODIGOS_DE_FALHA_DA_PROXIMA)})
+    return resultado
 
 
 def auditoria_dos_filhos(pasta, laudo):

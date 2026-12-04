@@ -5,7 +5,7 @@
   "description": "briefing/briefing-confirmado.json (arquitetura-v1.md, 5.3). Todo campo de decisao tem valor, situacao e origem, sem valor inicial: a regra da decisao 10 so aparece como sugestao citada. Quem grava como confirmado pelo DA e a tela (M7) ou 'vapt briefing confirmar'; 'vapt briefing importar --teste' grava com a origem fixture_de_teste, que o entregar recusa. A funcao resolvida de cada camada sai da heranca (vapt.briefing.resolver) e e a unica que layout, validacao e teste leem.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["esquema", "job_id", "cabecalho", "quadro", "funcoes", "cobertas", "regras_escala", "regras_indeterminado", "ancoras", "formatos", "mestres", "modo_dados"],
+  "required": ["esquema", "job_id", "cabecalho", "quadro", "funcoes", "cobertas", "regras_escala", "regras_indeterminado", "ancoras", "formatos", "mestres"],
   "$defs": {
     "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
     "sha_ou_nulo": {"anyOf": [{"$ref": "#/$defs/sha256"}, {"type": "null"}]},
@@ -237,7 +237,7 @@
       }
     },
     "opcoes_texto": {"type": "object"},
-    "modo_dados": {"allOf": [{"$ref": "#/$defs/decisao"}, {"properties": {"valor": {"enum": ["a", "b", "c", null]}}}]},
+    "modo_dados": {"description": "Campo antigo, do briefing gravado antes da 0.23.0 (decisoes-v1.md, 229). O motor aceita, ignora e tira no proximo salvar.", "allOf": [{"$ref": "#/$defs/decisao"}, {"properties": {"valor": {"enum": ["a", "b", "c", null]}}}]},
     "sugestoes_ref": {"type": ["string", "null"]},
     "composicoes": {
       "description": "As familias da tela confirmadas pelo DA (decisoes-v1.md, 167): a versao da galeria escolhida e as edicoes no palco (mover, escalar, texto, apagar, alinhar no quadro, em fracao do lado da peca, e alinhar as linhas do texto, 0.12.0; a caixa copiada do layout de outra familia, 215), que valem para todos os formatos da familia. Gravado so por 'Salvar e seguir' (vapt.briefing.salvar), com todas as familias confirmadas; o derivar parte delas, e o entregar recusa formato de familia sem confirmacao.",

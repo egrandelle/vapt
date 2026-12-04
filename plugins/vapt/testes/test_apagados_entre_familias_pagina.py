@@ -170,7 +170,7 @@ def test_oferta_filtrada_em_ordem_e_o_clique_apaga_numa_gravacao(tmp_path):
     grupos = {x['id']: x for o in conteudo['estado']['orientacoes'] for x in o['grupos']}
     assert not any(grupos[x]['fora_do_c'] for x in (H, V1, V2, V3, Q))
     assert conteudo['familias'][H]['versoes'] == []  # o 2048x720 sai direto do KV: sem galeria, mas pode dar
-    # o passo 2 e o modo de dados no rascunho, as familias sem nada
+    # o passo 2 no rascunho, as familias sem nada
     _gravar_rascunho(j, conteudo, {})
     conteudo = te.montar(job)
     navegador.apontar_playwright()
@@ -360,10 +360,10 @@ def test_oferta_da_familia_de_antes_nao_grava_na_troca(tmp_path):
 
 
 # ------------------------------------------------------------------ quem nao recebe, quem nao da e a origem que muda
-def _gravar_rascunho(j, conteudo, familias=None, confirmar=(), modo=True):
-    """Pelas rotas da tela: com familias, o rascunho com elas (as outras sem nada), o passo 2 e o modo de dados; depois
-    o ato "Confirmar familia" em cada uma de confirmar, na ordem, com a versao, as edicoes e as quebras gravadas, um
-    segundo entre elas (a hora da confirmacao)."""
+def _gravar_rascunho(j, conteudo, familias=None, confirmar=()):
+    """Pelas rotas da tela: com familias, o rascunho com elas (as outras sem nada) e o passo 2; depois o ato
+    "Confirmar familia" em cada uma de confirmar, na ordem, com a versao, as edicoes e as quebras gravadas, um segundo
+    entre elas (a hora da confirmacao)."""
     job = j['job']
     s = _servidor(job, conteudo).iniciar()
     try:
@@ -374,8 +374,6 @@ def _gravar_rascunho(j, conteudo, familias=None, confirmar=(), modo=True):
             corpo = dict({'job_id': s.job_id, 'laudo_sha256': s.laudo_sha256, 'familias': todas},
                          **KA.passo_2(j['funcoes']))
             assert tte._escrever(s, '/api/rascunho', corpo, cookie=biscoito)[0] == 200
-            if modo:
-                tfd._ato(s, biscoito, 'modo_dados', {'modo': 'c'})
         for n, gid in enumerate(confirmar):
             if n:
                 time.sleep(1.1)  # numero-neutro: s, a hora da confirmacao tem segundos
@@ -429,7 +427,7 @@ def test_quem_nao_recebe_quem_nao_da_e_a_origem_desconfirmada(tmp_path):
     # item 2: com quebra, e sem galeria
     _sessao(job, conteudo, sem_bloco_no(V1, H))
     _gravar_rascunho(j, conteudo, {Q: tcp._familia(job, Q), V2: tcp._familia(job, V2), V3: tcp._familia(job, V3),
-                                   V1: _f(None)}, modo=False)
+                                   V1: _f(None)})
     conteudo = te.montar(job)
     assert conteudo['estado']['confirmadas'] == sorted([Q, V2, V3])
     grupos = {x['id']: x for o in conteudo['estado']['orientacoes'] for x in o['grupos']}
@@ -506,7 +504,7 @@ def test_origem_com_copia_e_o_salvar_igual_a_previa(tmp_path):
     j = _job(tmp_path)
     job, conteudo, g, el, nome = j['job'], j['conteudo'], j['gid'], j['el'], j['nome']
     H, V1, V2, V3, Q = g['h2048x720'], g['v1080x1350'], g['v1080x2160'], g['v300x600'], g['q1080x1080']
-    # o passo 2 e o modo de dados no rascunho (o Salvar pede), cada familia com galeria na primeira versao limpa
+    # o passo 2 no rascunho (o Salvar pede), cada familia com galeria na primeira versao limpa
     _gravar_rascunho(j, conteudo, {gid: _f(tfd._versao_limpa(conteudo, gid)) for gid in (V1, V2, V3, Q)})
     conteudo = te.montar(job)
     navegador.apontar_playwright()

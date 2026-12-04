@@ -6,7 +6,8 @@
    clique na tela e nunca passa comando ao DA (no 159).
 2. A biblioteca da agencia saiu na 0.19.0 (nº213): a SKILL.md e as referencias nao citam o marcador
    ${user_config.biblioteca_agencia} nem --biblioteca.
-3. A sinopse de job criar no README e na doc do M2 mostra --modo-dados como opcional.
+3. O modo de dados e o teto sairam na 0.23.0 (nº229): a sinopse de job criar no README nao tem --modo-dados, e a
+   skill e as referencias nao citam o modo, o teto nem os lembretes de transcricao e de /feedback, /bug e /share.
 """
 import re
 from pathlib import Path
@@ -53,14 +54,34 @@ def test_skill_e_referencias_sem_biblioteca_da_agencia():
     assert linhas_tela
 
 
-def test_sinopse_de_job_criar_mostra_modo_dados_opcional():
-    obrigatorio = re.compile(r'job criar[^\n]*(?<!\[)--modo-dados \{a,b,c\}')
+def test_sinopse_de_job_criar_sem_modo_dados():
     readme = (RAIZ_REPO / 'README.md').read_text(encoding='utf-8')
-    assert not obrigatorio.search(readme)
-    # a sinopse da entrada de fontes (M2) na doc de interfaces; a das linhas 200 a 208 e do K5
-    doc = (RAIZ_REPO / 'docs' / 'm1-interfaces.md').read_text(encoding='utf-8')
-    linhas = [l for l in doc.splitlines() if 'job criar' in l and '--fontes <arquivo ou pasta>' in l]
-    assert linhas and not any(obrigatorio.search(l) for l in linhas)
+    linhas = [l for l in readme.splitlines() if 'job criar' in l]
+    assert linhas and not any('--modo-dados' in l for l in linhas)
+    assert '--teto-modo-dados' not in readme and 'modo de dados' not in readme
+
+
+def test_skill_e_referencias_sem_modo_teto_nem_lembretes():
+    """0.23.0 (nº229, itens 1 e 7): sem o passo do teto, sem o modo escolhido na tela e sem os lembretes do fim."""
+    for nome, texto in _textos().items():
+        for proibido in ('modo_dados', 'modo de dados', '--teto-modo-dados', 'TETO', 'user_config', '/feedback', '/bug',
+                         '/share', 'transcri'):
+            assert proibido not in texto, (nome, proibido)
+        assert not re.search(r'\bmodos? \(?[abc]\b', texto), nome
+    texto = (SKILL / 'SKILL.md').read_text(encoding='utf-8')
+    assert all('"PY" -I -B -m vapt --envelope ' in l for l in texto.splitlines() if '-m vapt' in l)
+    # o fim segue com o proximo marco; a tela continua apontando para as sugestoes de funcao
+    assert 'próximo marco' in texto and 'quero sugestões' in texto
+
+
+def test_referencias_citam_os_passos_da_skill_renumerados():
+    """O passo do teto saiu: trocar uma fonte ou folha e o passo 6 e abrir a tela e o passo 7, aqui e na continuar."""
+    texto = (SKILL / 'SKILL.md').read_text(encoding='utf-8')
+    assert re.search(r'^6\. \*\*Trocar uma fonte ou uma folha\.\*\*', texto, re.M)
+    assert re.search(r'^7\. \*\*Abrir a tela\.\*\*', texto, re.M)
+    textos = _textos()
+    citados = set(re.findall(r'passo (\d) da skill', textos['fluxo.md'] + textos['regras-do-modelo.md']))
+    assert citados == {'6', '7'}, citados
 
 
 def test_sem_folha_a_skill_diz_que_o_da_escreve_os_formatos_na_tela():

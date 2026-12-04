@@ -12,13 +12,15 @@ Criterios de pronto cobertos aqui:
   - a derivacao gravada e a previa da tela dao as mesmas caixas, e a derivacao refeita da o mesmo arquivo (o render
     confere isso);
   - grava, fecha, reabre e rele 100% igual (criterio 1), no modo de teste, em job sintetico;
-  - nenhum campo com valor inicial: sem o passo 2, sem o modo de dados ou com familia sem confirmacao, nada e gravado;
+  - nenhum campo com valor inicial: sem o passo 2 ou com familia sem confirmacao, nada e gravado;
     o que vai ao briefing e o que o DA escolheu no rascunho;
   - o entregar recusa formato de familia sem confirmacao e proposta sem confirmacao;
   - o "briefing confirmar" do terminal (so para teste) e a tela usam o mesmo gravador;
   - o render desenha o texto editado (M7b, A7), nunca o texto velho calado;
   - a tela: "Salvar e seguir" so com todas as familias confirmadas, o dialogo sem opcao marcada e o proximo passo
-    dito em portugues.
+    dito em portugues;
+  - o job antigo com os campos do modo de dados abre e salva (decisao 229): nada pede o modo, e o briefing novo sai
+    sem ele.
 Tudo sintetico: o PSD de test_tela_palco e a fonte de autoteste do motor."""
 import json
 import shutil
@@ -57,7 +59,7 @@ def modelo(tmp_path_factory):
     fontes = base / 'origem-fontes'
     fap.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
     job = base / 'job'
-    nucleo.criar(job, tp._psd_hostil(base / 'origem' / 'kv.psd', autoteste.NOME_PS), 'c', fontes=[fontes])
+    nucleo.criar(job, tp._psd_hostil(base / 'origem' / 'kv.psd', autoteste.NOME_PS), fontes=[fontes])
     r = nucleo.proxima(job, todas=True)
     assert r.codigo == 0, (r.situacao, r.linhas_humanas)
     laudo = contratos.ler(job / 'laudo' / 'laudo.json', 'laudo/1')
@@ -146,11 +148,9 @@ def _escolhas(conteudo):
     return escolhas
 
 
-def _preparar_rascunho(job, modelo, s, biscoito, conteudo, confirmar=True, passo_2=True, modo=True):
+def _preparar_rascunho(job, modelo, s, biscoito, conteudo, confirmar=True, passo_2=True):
     escolhas = _escolhas(conteudo)
     assert _gravar_rascunho(s, biscoito, escolhas, _passo_2(modelo['funcoes']) if passo_2 else {}) == 200
-    if modo:
-        assert _ato(s, biscoito, 'modo_dados', {'modo': 'c'})[1] == 200
     if confirmar:
         for gid, f in escolhas.items():
             assert _ato(s, biscoito, 'familia', {'familia': gid, 'versao': f['versao'], 'edicoes': f['edicoes']})[1] == 200, gid
@@ -181,15 +181,15 @@ def test_sem_familia_confirmada_nada_e_gravado(job, modelo):
     assert (job / bh.ARQUIVO).read_bytes() == indice
 
 
-def test_sem_o_passo_2_ou_sem_o_modo_nada_e_gravado(job, modelo):
+def test_sem_o_passo_2_nada_e_gravado(job, modelo):
     conteudo = te.montar(job)
     antes = (job / mb.ARQUIVO).read_bytes()
     s = _servidor(job, conteudo)
     try:
         biscoito = tts._entrar(s)
-        _preparar_rascunho(job, modelo, s, biscoito, conteudo, passo_2=False, modo=False)
+        _preparar_rascunho(job, modelo, s, biscoito, conteudo, passo_2=False)
         codigos = {p['codigo'] for p in bs.pendencias(job, conteudo)}
-        assert {'modo_dados_sem_escolha', 'briefing_com_problema'} <= codigos
+        assert 'briefing_com_problema' in codigos and 'modo_dados_sem_escolha' not in codigos
         assert 'familia_sem_confirmacao' not in codigos
         assert _salvar(s, biscoito, job)[0] == 403
     finally:
@@ -318,12 +318,12 @@ def test_salvar_e_seguir_grava_deriva_e_rele_igual(job, modelo):
     assert entradas[1]['sha_anterior'] == anterior_sha == entradas[0]['sha_novo']
     assert entradas[1]['sha_novo'] == arquivos.sha256_arquivo(job / mb.ARQUIVO)
     assert bh.conferir(job) == []
-    # o que vai ao briefing e o que o DA escolheu: funcoes, regras, ancoras, modo e as familias do rascunho
+    # o que vai ao briefing e o que o DA escolheu: funcoes, regras, ancoras e as familias do rascunho
     assert {x['layer_id']: x['funcao']['valor'] for x in b['funcoes']} == modelo['funcoes']
     assert {x['funcao']: x['regra']['valor'] for x in b['regras_escala']} == {f: v[0] for f, v in USADAS.items()}
     assert {x['funcao']: (x['x']['valor'], x['y']['valor']) for x in b['ancoras']} == \
         {f: (v[1], v[2]) for f, v in USADAS.items()}
-    assert b['modo_dados']['valor'] == 'c'
+    assert 'modo_dados' not in b
     comp = {c['familia']: c for c in b['composicoes']}
     assert set(comp) == set(conteudo['familias'])
     for gid, f in escolhas.items():
@@ -419,7 +419,6 @@ def test_quebra_da_familia_vai_do_rascunho_ao_briefing_e_rele_igual(job, modelo)
         escolhas = _escolhas(conteudo)
         escolhas[gv]['quebras'] = [_quebra_do_apoio(modelo)]
         assert _gravar_rascunho(s, biscoito, escolhas, _passo_2(modelo['funcoes'])) == 200
-        assert _ato(s, biscoito, 'modo_dados', {'modo': 'c'})[1] == 200
         _confirmar_todas(s, biscoito, escolhas)
         assert bs.pendencias(job, conteudo) == []
         assert _salvar(s, biscoito, job)[1] == 200
@@ -728,14 +727,13 @@ def test_situacao_na_tela_diz_salvo_quando_salvar_nao_mudaria_o_briefing(job, mo
     assert bs.situacao_na_tela(job, _familias(conteudo))['salvo'] is True
     dados, _o = bs._rascunho(job)
     b = mb.ler(job)
-    novo = bs.montar(job, conteudo, dados, origem=b['cabecalho']['origem'], meio='tela', por={}, quando=None,
-                     modo=bs._modo(job, b['cabecalho']['origem']))
+    novo = bs.montar(job, conteudo, dados, origem=b['cabecalho']['origem'], meio='tela', por={}, quando=None)
     assert bs._decisoes(novo) == bs._decisoes(b)
 
 
 def test_situacao_na_tela_usa_a_mesma_leitura_das_sugestoes_do_salvar(job, modelo):
     # 0.18.0 (pedido do Duda: o "Salvar e seguir" ligado depois de salvar sem mudar nada): a situacao do briefing le
-    # as sugestoes pela mesma funcao da tela que o salvar usa (o teto desta tela), e nao pelo teto do job
+    # as sugestoes pela mesma funcao da tela que o salvar usa
     conteudo, _e = _salvo_e_corrigido(job, modelo, _passo_2(modelo['funcoes']))
     lidas = []
 
@@ -767,7 +765,7 @@ def test_derivacao_em_memoria_do_salvar_e_a_gravada_depois(job, modelo):
     dados, _o = bs._rascunho(job)
     origem = mb.ler(job)['cabecalho']['origem']
     novo = bs.montar(job, conteudo, dados, origem=origem, meio='medicao', por={'usuario': None, 'maquina': None},
-                     quando=mb.agora(), modo=bs._modo(job, origem))
+                     quando=mb.agora())
     ctx = nd.preparar(job, briefing=novo)
     kv = nd.mestre_do_kv(ctx)
     esperado = nd._esperado(ctx, kv)
@@ -1081,7 +1079,7 @@ def test_salvar_e_seguir_no_chromium(job, modelo):
     gv = _familia_de(conteudo, 'v1')
     with ts.ServidorTela(conteudo, pasta=job, modo_teste=True,
                          atos=ta.atos_do_job(job, conteudo=conteudo)) as srv, sync_playwright() as pw:
-        # o rascunho, o modo e as familias que nao sao a vertical confirmados antes de abrir a pagina
+        # o rascunho e as familias que nao sao a vertical confirmados antes de abrir a pagina
         escolhas = _escolhas(conteudo)
         corpo = dict({'job_id': srv.job_id, 'laudo_sha256': srv.laudo_sha256, 'familias': escolhas},
                      **_passo_2(modelo['funcoes']))
@@ -1095,10 +1093,7 @@ def test_salvar_e_seguir_no_chromium(job, modelo):
                                      pecas=conteudo['familias'][gid]['pecas'],
                                      # 0.10.0 (decisao 199): a confirmacao leva o arquivo de edicao, como o ato da janela
                                      arquivo_de_edicao=conteudo['familias'][gid]['arquivo_de_edicao'])
-        from vapt.job import modo_dados
-        modo_dados.gravar(job, 'c', disparo=humano.exigir_tela(modo_dados.ESCOLHER, srv._sessao_humana,
-                                                               confirmado=True))
-        srv.estado = conteudo['recarregar']()  # o modo escolhido entra no passo 1 que a pagina le
+        srv.estado = conteudo['recarregar']()  # as familias confirmadas entram no estado que a pagina le
         nav, pg = tp._pagina_da_tela(pw, srv, 2048, 720)  # numero-neutro: a tela do Duda (decisao 157)
         try:
             salvar = '() => document.getElementById("salvar-seguir")'
@@ -1185,7 +1180,6 @@ def test_job_com_marca_orfa_salva_sem_tocar_o_arquivo(job, modelo):
         biscoito = tts._entrar(s)
         escolhas = _escolhas(conteudo)
         assert _gravar_rascunho(s, biscoito, escolhas, _passo_2(modelo['funcoes'])) == 200
-        assert _ato(s, biscoito, 'modo_dados', {'modo': 'c'})[1] == 200
         _confirmar_todas(s, biscoito, escolhas)
         assert bs.pendencias(job, conteudo) == []
         assert _salvar(s, biscoito, job)[1] == 200
@@ -1238,3 +1232,95 @@ def test_compat_envelope_do_job_estado_sem_marca_escolhida(job, capsys):
     saida = capsys.readouterr().out
     assert 'marca_escolhida' not in json.loads(saida)['contagens']
     assert 'a' * 32 not in saida
+
+
+# ------------------------------------------------------------------ job antigo com os campos do modo (decisao 229)
+QUANDO_ANTIGO = '2026-11-30T10:00:00-03:00'
+
+
+def _medicao_antiga(referencia, modo):
+    return {'quando': QUANDO_ANTIGO, 'modo': modo, 'referencia': referencia, 'situacao': 'sem_sugestao',
+            'sugestoes_ref': None, 'por_camada': None, 'por_decisao': None, 'alternativa': None, 'cobertura': None,
+            'sem_par': 0, 'fora_do_laudo': 0, 'camadas': []}
+
+
+def _envelhecer(job):
+    """Os arquivos de um job da 0.22: briefing/modo-dados.json com a escolha do DA em c, o modo no briefing e no
+    estado.json e a medicao da sugestao guardada por modo."""
+    estado = contratos.ler(job / 'estado.json', 'estado/1')
+    estado.update(modo_dados='c', teto_modo_dados='c')
+    contratos.gravar(job / 'estado.json', estado, 'estado/1')
+    arquivos.gravar_json_atomico(job / 'briefing' / 'modo-dados.json', {
+        'esquema': 'modo-dados/1', 'job_id': estado['job_id'], 'valor': 'c', 'teto': None, 'origem': mb.ORIGEM_DA,
+        'escolhido_por': {'usuario': None, 'maquina': None, 'meio': humano.MEIO_TELA, 'quando': QUANDO_ANTIGO}})
+    b = mb.ler(job)
+    b['modo_dados'] = {'valor': 'c', 'situacao': 'confirmado',
+                       'origem': {'tipo': mb.ORIGEM_DA, 'ref': 'briefing/modo-dados.json'}}
+    mb.gravar_com_historico(job, b)
+    from vapt.sugestao import acerto
+    medicoes = {'esquema': acerto.ESQUEMA, 'job_id': estado['job_id'], 'atualizado_em': QUANDO_ANTIGO,
+                'briefing': {'c': _medicao_antiga('briefing', 'c')},
+                'gabarito': {'b': _medicao_antiga('gabarito', 'b')}}
+    contratos.gravar(job / acerto.ARQUIVO, medicoes, acerto.ESQUEMA)
+    return medicoes
+
+
+def test_job_antigo_com_modo_abre_na_tela_e_salva_o_briefing(job, modelo, monkeypatch):
+    from vapt.sugestao import acerto
+    medicoes = _envelhecer(job)
+    conteudo = te.montar(job)
+    assert 'modo_dados' not in conteudo['estado']['lido']
+    assert not any('modo de dados' in x['texto'].lower() for x in conteudo['estado']['faltam'])
+    # o modo-dados.json com origem da conta como decisao do DA: a janela e a de verdade
+    monkeypatch.setattr(humano, 'ambiente_da_tela', lambda: (True, None))
+    s = _servidor(job, conteudo, teste=False)
+    try:
+        biscoito = tts._entrar(s)
+        _preparar_rascunho(job, modelo, s, biscoito, conteudo)
+        assert bs.pendencias(job, conteudo) == []
+        assert _salvar(s, biscoito, job)[:2] == (200, 200)
+    finally:
+        s.parar()
+    b = mb.ler(job)
+    assert b['cabecalho']['origem'] == mb.ORIGEM_DA and 'modo_dados' not in b
+    assert 'modo_dados' not in (job / mb.ARQUIVO).read_text(encoding='utf-8')
+    # o arquivo antigo do passo 1 fica no disco, sem uso
+    assert (job / 'briefing' / 'modo-dados.json').is_file()
+    # a medicao nova toma o lugar do por_modo antigo do briefing; a do gabarito fica como veio
+    m = contratos.ler(job / acerto.ARQUIVO, acerto.ESQUEMA)
+    assert m['briefing']['referencia'] == 'briefing' and 'modo' not in m['briefing']
+    assert m['briefing']['situacao'] in ('medido', 'sem_sugestao')
+    assert m['gabarito'] == medicoes['gabarito']
+
+
+def test_briefing_antigo_salvo_com_a_sugestao_escondida_continua_salvo(job, modelo):
+    # o briefing salvo antes da 0.23.0 traz modo_dados e pode ter sido salvo com a sugestao de outro modo escondida
+    # (sugestoes_ref nulo). A tela de agora mostra o arquivo validado, e o job que o DA ja salvou segue salvo
+    import test_sugestao_importar as tsi
+    from vapt.sugestao import importar as si
+    from vapt.sugestao import pacote as sp
+    from vapt.tela import funcoes as tf
+    conteudo, _e = _salvo_e_corrigido(job, modelo, _passo_2(modelo['funcoes']))
+    familias = _familias(conteudo)
+    assert bs.situacao_na_tela(job, familias)['salvo'] is True
+    assert mb.ler(job)['sugestoes_ref'] is None
+    _envelhecer(job)
+    antigo = mb.ler(job)
+    assert 'modo_dados' in antigo
+    assert bs._decisoes(antigo) == bs._decisoes({k: v for k, v in antigo.items() if k != 'modo_dados'})
+    assert bs.situacao_na_tela(job, familias)['salvo'] is True
+    # a validada importada no modo a, que a 0.22 escondia depois que o modo fechou
+    sp.refazer_pacotes(job)
+    lid = next(iter(modelo['funcoes']))
+    tsi._escrever(job, tsi._sugestoes(job, [{'layer_id': lid, 'funcao': 'titulo', 'alternativa': 'cta'}]))
+    assert si.importar(job)['gravou']
+    arq = job / si.ARQUIVO_VALIDADAS
+    contratos.gravar(arq, dict(contratos.ler(arq, si.CONTRATO), modo_dados='a'), si.CONTRATO)
+    assert tf.sugestoes_na_tela(job)['sha256'] is not None
+    assert bs.situacao_na_tela(job, familias)['salvo'] is True
+    assert te.montar(job)['estado']['briefing']['salvo'] is True
+    # no briefing salvo pela 0.23.0, sem modo_dados, o sugestoes_ref conta como antes
+    novo = mb.ler(job)
+    novo.pop('modo_dados')
+    mb.gravar_com_historico(job, novo)
+    assert bs.situacao_na_tela(job, familias)['salvo'] is False

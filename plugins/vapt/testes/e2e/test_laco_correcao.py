@@ -5,8 +5,8 @@
 Um job sintetico com seis formatos em tres familias (duas horizontais, duas verticais e duas quadradas). O logo existe
 so nos dois formatos horizontais: nas familias vertical e quadrada o DA o apagou. Tudo pelas rotas da tela, no modo de
 teste (meio fixture_de_teste / medicao):
-  - o rascunho com o passo 2, as edicoes de cada familia e o modo de dados, as tres familias confirmadas e "Salvar e
-    seguir" (as rotas que a pagina usa);
+  - o rascunho com o passo 2, as edicoes de cada familia, as tres familias confirmadas e "Salvar e seguir" (as
+    rotas que a pagina usa);
   - o render dos seis e a aprovacao dos seis pelos atos da tela (o pedido e o Confirmar da janela);
   - na pagina, no Chromium: o DA troca a funcao do logo (logo principal para selo) no passo 2 e da a regra e a ancora
     do selo no Design system; confirma de novo as tres familias (decisoes-v1.md, 175) e clica em "Salvar e seguir";
@@ -96,7 +96,7 @@ def modelo(tmp_path_factory):
     fontes = base / 'origem-fontes'
     fap.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
     job = base / 'job'
-    nucleo.criar(job, tp._psd_hostil(base / 'origem' / 'kv.psd', autoteste.NOME_PS), 'c', fontes=[fontes])
+    nucleo.criar(job, tp._psd_hostil(base / 'origem' / 'kv.psd', autoteste.NOME_PS), fontes=[fontes])
     assert nucleo.proxima(job, todas=True).codigo == 0
     formatos = [ap.formato(i, w, h, rotacao=dict(ROT0)) for i, w, h in FORMATOS]
     arquivos.gravar_json_atomico(job / mb.ARQUIVO_FORMATOS, {'tipo': 'formatos_do_job', 'formatos': [
@@ -183,12 +183,11 @@ def _vista(job):
 
 
 def _preparar_pelas_rotas(s, biscoito, job, modelo, conteudo):
-    """O briefing do DA pelas rotas que a pagina usa: o rascunho, o modo de dados, as tres familias e o salvar."""
+    """O briefing do DA pelas rotas que a pagina usa: o rascunho, as tres familias e o salvar."""
     escolhas = _escolhas(conteudo)
     corpo = dict({'job_id': s.job_id, 'laudo_sha256': s.laudo_sha256, 'familias': escolhas},
                  **_passo_2(modelo['funcoes']))
     assert tte._escrever(s, '/api/rascunho', corpo, cookie=biscoito)[0] == 200
-    _ato(s, biscoito, 'modo_dados', {'modo': 'c'})
     for gid, f in escolhas.items():
         _ato(s, biscoito, 'familia', {'familia': gid, 'versao': f['versao'], 'edicoes': f['edicoes'], 'quebras': []})
     _ato(s, biscoito, 'salvar', {'rascunho': _vista(job)})

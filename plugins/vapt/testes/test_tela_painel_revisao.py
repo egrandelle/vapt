@@ -130,7 +130,7 @@ def job_de_pe(tmp_path):
     fontes = tmp_path / 'origem-fontes'
     fap.gravar(fontes, 'inventada.ttf', fap.fonte(ps=rap.FONTE))
     job = tmp_path / 'job'
-    nucleo.criar(job, ap.psd_derivacao(tmp_path / 'origem' / 'kv.psd'), 'c', fontes=[fontes])
+    nucleo.criar(job, ap.psd_derivacao(tmp_path / 'origem' / 'kv.psd'), fontes=[fontes])
     assert nucleo.proxima(job, todas=True).codigo == 0
     arquivos.gravar_json_atomico(job / mb.ARQUIVO_FORMATOS, {'tipo': 'formatos_do_job', 'formatos': [
         {'id': f['id'], 'chave': f['chave'], 'campos': taa_t._campos(TIPOS_DE_PE[f['id']])} for f in FORMATOS_DE_PE]})

@@ -345,8 +345,6 @@ def conferir(laudo, briefing, job_id=None):
         erros.append(_erro('job_diferente', '/job_id'))
     resolvidas, e_res, _info = resolver(laudo, briefing)
     erros += e_res
-    if not _decisao_valida(briefing['modo_dados']):
-        erros.append(_erro('pendente_obrigatorio', '/modo_dados'))
     # regra, ancora e excecao pendentes nao valem; a falta delas e conferida abaixo (regra_de_escala_faltando,
     # ancora_faltando) e na heranca (camada_sem_funcao, coberta_sem_decisao)
     for nome in ('faixa', 'base', 'mestres_max'):
@@ -621,8 +619,7 @@ def rascunho(pasta):
              'cabecalho': dict(hashes_atuais(pasta), origem=ORIGEM_RASCUNHO, meio='rascunho', por=_quem(),
                                   quando=agora()),
              'quadro': dict(pend), 'funcoes': funcoes, 'cobertas': cobertas, 'regras_escala': [],
-             'regras_indeterminado': [], 'ancoras': [], 'formatos': [], 'mestres': [{'id': 'kv', 'tipo': 'kv'}],
-             'modo_dados': dict(pend)}
+             'regras_indeterminado': [], 'ancoras': [], 'formatos': [], 'mestres': [{'id': 'kv', 'tipo': 'kv'}]}
     contratos.validar(dados, ESQUEMA)
     return dados, {'decisoes_de_funcao': len(funcoes), 'grupos': len(grupos), 'cobertas': len(cobertas)}
 

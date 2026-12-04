@@ -56,7 +56,7 @@ def job_edicao(tmp_path_factory):
     fontes = base / 'origem-fontes'
     fap.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
     job = base / 'job'
-    nucleo.criar(job, tp._psd_hostil(base / 'origem' / 'kv.psd', autoteste.NOME_PS), 'c', fontes=[fontes])
+    nucleo.criar(job, tp._psd_hostil(base / 'origem' / 'kv.psd', autoteste.NOME_PS), fontes=[fontes])
     r = nucleo.proxima(job, todas=True)
     assert r.codigo == 0, (r.situacao, r.linhas_humanas)
     laudo = contratos.ler(job / 'laudo' / 'laudo.json', 'laudo/1')
@@ -702,7 +702,7 @@ def test_texto_da_tela_nao_fala_em_motor():
     devolvido = {'situacao': 'devolvido', 'devolucao': {'motivo': 'outro'}}
     # o passo 1 da revisao do M7a: sem formato (com e sem folha), a prancheta e o giro sem escolha
     for formatos, folhas in (([], 0), ([], 1), ([{'id': 'v1', 'rotacao': None}], 1)):
-        lido_ = {'modo_dados': {'escolhido': 'c'}, 'bloqueios': [], 'paradas': [], 'camadas_bloqueadas': [],
+        lido_ = {'bloqueios': [], 'paradas': [], 'camadas_bloqueadas': [],
                  'linkados': [], 'specs': {'pendentes': 0, 'formatos': formatos, 'folhas': folhas},
                  'quadros': [{'id': 'q1', 'escolhido': False}], 'fontes_que_faltam': []}
         for n in (0, 3):  # numero-neutro: sem versoes e com tres

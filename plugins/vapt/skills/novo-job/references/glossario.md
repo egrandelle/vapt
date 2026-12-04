@@ -4,7 +4,7 @@ Palavras que o DA vê na tela e no chat, com o sentido que elas têm no Vapt. Us
 
 ## A tela, passo a passo
 
-1. **O que eu li no arquivo.** O DA escolhe o modo de dados do job, escolhe a prancheta da peça quando o PSD tem mais de uma, vê os bloqueios, confere os arquivos linkados, confirma os valores de spec ao lado da folha, escreve a largura e a altura de cada formato quando o job não tem folha de spec e escolhe o giro de cada formato.
+1. **O que eu li no arquivo.** O DA escolhe a prancheta da peça quando o PSD tem mais de uma, vê os bloqueios, confere os arquivos linkados, confirma os valores de spec ao lado da folha, escreve a largura e a altura de cada formato quando o job não tem folha de spec e escolhe o giro de cada formato.
 2. **Funções da peça.** O DA diz o papel de cada camada ou pasta. A função dada a uma pasta passa para as camadas de dentro, e ele pode trocar uma camada depois.
 3. **Design system.** Para cada função, o DA escolhe como o tamanho muda de uma peça para outra e onde o elemento se prende.
 4. **Famílias.** O DA vê a prévia de cada família de formatos e confere a composição. As famílias aparecem quando o job tem formato e as funções e o Design system estão completos; antes disso, o passo mostra o que falta e leva até lá.
@@ -30,11 +30,5 @@ O que o DA escolhe fica salvo sozinho no rascunho do job. "Salvar e seguir" pass
 - **Design system:** as cores, os estilos de texto e as medidas da peça, mais as regras de cada função.
 - **Spec:** o que o veiculador pede para cada formato (dimensão, peso, área segura). O Vapt tira os valores da folha, e o DA confirma cada um.
 - **Giro:** como o formato vai para o veículo, por exemplo em pé ou deitado.
-- **Modo de dados:** o que o Claude pode ver do job, escolhido pelo DA no passo 1 da tela:
-  - a: nomes e textos das camadas e miniaturas só das camadas sem texto;
-  - b: nomes e textos das camadas, sem nenhuma imagem;
-  - c: só contagens, estados e números.
-  Até o DA escolher, o job fica no modo c.
-- **Teto:** o modo mais aberto que a agência autorizou, configurado no plugin.
 - **Bloqueio:** algo que pede uma decisão do DA antes de seguir.
 - **Portão:** o ponto em que o próximo passo é um clique do DA na tela.

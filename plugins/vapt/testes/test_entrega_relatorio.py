@@ -335,5 +335,5 @@ def test_doctor_desta_build_e_o_encoder_no_doctor():
     assert r['jpeg'] and set(r['versoes']) == {'pillow', 'libjpeg_turbo', 'zlib'}
     v = dv.verificar_encoder()
     assert v.situacao in ('ok', 'aviso', 'falha') and ('libimagequant' in v.detalhe)
-    lista, _sem = doctor.rodar_verificacoes('c', None, com_isolador=False, com_chromium=False)
+    lista, _sem = doctor.rodar_verificacoes(None, com_isolador=False, com_chromium=False)
     assert 'encoder_entrega' in [x.id for x in lista]

@@ -2,14 +2,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:vapt:schema:envelope:1",
   "title": "Envelope de saida para o Claude (envelope/1)",
-  "description": "A unica coisa que o motor imprime quando chamado com --envelope. Filtrado pelo modo de dados e pelo detector de segredos (arquitetura-v1.md, 5.10 e 7.4).",
+  "description": "A unica coisa que o motor imprime quando chamado com --envelope. Filtrado pelo detector de segredos; o conteudo so sai quando o comando tem job (arquitetura-v1.md, 5.10 e 7.4; decisao 229).",
   "type": "object",
   "additionalProperties": false,
-  "required": ["esquema", "modo_dados", "comando", "fase", "situacao", "codigo", "o_que_fazer", "contagens", "ids",
+  "required": ["esquema", "comando", "fase", "situacao", "codigo", "o_que_fazer", "contagens", "ids",
                "numeros", "segredos_bloqueados"],
   "properties": {
     "esquema": {"const": "envelope/1"},
-    "modo_dados": {"enum": ["a", "b", "c"]},
+    "modo_dados": {"enum": ["a", "b", "c"], "description": "Campo de antes da 0.23.0 (decisao 229). O motor nao grava mais e ignora."},
     "comando": {"type": "string", "pattern": "^[a-z][a-z -]*$"},
     "fase": {"type": ["string", "null"], "pattern": "^[a-z][a-z0-9-]*$"},
     "situacao": {"enum": ["ok", "ok_com_bloqueio", "portao", "concluido", "erro", "recusado", "bloqueado", "nao_disponivel"],
@@ -40,7 +40,7 @@
     },
     "segredos_bloqueados": {"type": "integer", "minimum": 0},
     "conteudo": {
-      "description": "So nos modos a e b, depois do detector de segredos. No modo c este campo nao existe",
+      "description": "So quando o comando tem job, depois do detector de segredos. Sem job este campo nao existe",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -60,21 +60,11 @@
           }
         },
         "miniaturas": {
-          "description": "So no modo a: caminhos relativos a pasta do job, em sugestoes/miniaturas/, so de camadas sem texto",
+          "description": "Caminhos relativos a pasta do job, em sugestoes/miniaturas/, so de camadas sem texto",
           "type": "array",
           "items": {"type": "string", "pattern": "^sugestoes/miniaturas/[^/\\\\]+\\.png$"}
         }
       }
     }
-  },
-  "allOf": [
-    {
-      "if": {"properties": {"modo_dados": {"const": "c"}}},
-      "then": {"not": {"required": ["conteudo"]}}
-    },
-    {
-      "if": {"properties": {"modo_dados": {"const": "b"}}},
-      "then": {"properties": {"conteudo": {"not": {"required": ["miniaturas"]}}}}
-    }
-  ]
+  }
 }

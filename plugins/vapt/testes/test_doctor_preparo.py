@@ -432,7 +432,9 @@ def test_skills_curtas_leem_o_interpretador_e_seguem_as_regras(skill):
     assert texto.startswith('---\n') and '\ndescription: ' in texto.split('---')[1]
     assert len(texto.splitlines()) < 500
     assert '${CLAUDE_PLUGIN_DATA}/interpretador.json' in texto and '${CLAUDE_PLUGIN_ROOT}' in texto
-    assert '--envelope' in texto and '${user_config.teto_modo_dados}' in texto
+    # 0.23.0 (nº229): o teto do modo de dados saiu do plugin.json e das skills
+    assert '--envelope' in texto and '${user_config.teto_modo_dados}' not in texto
+    assert '--teto-modo-dados' not in texto and 'user_config' not in texto
     for proibido in ('—', '–'):
         assert proibido not in texto
     for regra in ('geometria', 'render', 'fonte'):

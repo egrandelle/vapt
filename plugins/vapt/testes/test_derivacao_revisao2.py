@@ -387,7 +387,7 @@ def test_a1_render_de_bloco_partido_por_outro_elemento_nao_compoe_pedaco_sozinho
     fontes = tmp_path / 'origem-fontes'
     fap.gravar(fontes, 'inventada.ttf', fap.fonte(ps=rap.FONTE))
     job = tmp_path / 'job'
-    nucleo.criar(job, _psd_partido(tmp_path / 'origem' / 'kv.psd'), 'c', fontes=[fontes])
+    nucleo.criar(job, _psd_partido(tmp_path / 'origem' / 'kv.psd'), fontes=[fontes])
     r = nucleo.proxima(job, todas=True)
     assert r.codigo == 0, (r.situacao, r.linhas_humanas)
     laudo = contratos.ler(job / 'laudo' / 'laudo.json', 'laudo/1')

@@ -1,14 +1,12 @@
 # -*- coding: utf-8 -*-
-"""Envelope de saida: filtro por modo de dados e detector de segredos, pela funcao unica de impressao.
+"""Envelope de saida: conteudo so com job e detector de segredos sempre, pela funcao unica de impressao.
 
 O teste principal roda a impressao sobre um laudo sintetico cheio de nomes e textos e confere, por varredura
-da linha impressa, que no modo c nada disso aparece, e que segredo nao aparece em modo nenhum.
+da linha impressa, que sem job nada disso aparece, e que segredo nunca aparece (decisoes-v1.md, 229).
 """
 import hashlib
 import io
 import json
-
-import pytest
 
 from vapt import cli, contratos
 from vapt.resultado import Codigo, Resultado
@@ -23,9 +21,9 @@ def _resultado(laudo, pasta_job=None, **extra):
                      linhas_humanas=['Arquivo: ' + CAMINHO_CLIENTE], **extra)
 
 
-def _imprimir(resultado, modo):
+def _imprimir(resultado, **opcoes):
     fluxo = io.StringIO()
-    env = envelope.imprimir(resultado, modo, fluxo=fluxo)
+    env = envelope.imprimir(resultado, fluxo=fluxo, **opcoes)
     linha = fluxo.getvalue()
     assert linha.endswith('\n') and linha.count('\n') == 1
     dados = json.loads(linha)
@@ -39,21 +37,42 @@ def _variantes(texto):
     return {texto, json.dumps(texto, ensure_ascii=False)[1:-1], json.dumps(texto)[1:-1]}
 
 
-def test_modo_c_nao_imprime_nome_texto_nem_caminho(tmp_path):
+def test_sem_job_nao_imprime_nome_texto_nem_caminho():
     laudo, textos, falsos = laudo_cheio_de_conteudo()
-    linha, env = _imprimir(_resultado(laudo, pasta_job=tmp_path), 'c')
-    assert env['modo_dados'] == 'c' and 'conteudo' not in env
+    linha, env = _imprimir(_resultado(laudo))
+    assert 'conteudo' not in env and 'modo_dados' not in env
     for texto in textos + falsos:
         for v in _variantes(texto):
-            assert v not in linha, 'vazou no modo c: %r' % texto
+            assert v not in linha, 'vazou sem job: %r' % texto
     assert env['segredos_bloqueados'] == 2 * len(falsos)
     assert env['contagens'] == {'camadas': len(laudo['camadas'])}
 
 
-@pytest.mark.parametrize('modo', ['a', 'b', 'c'])
-def test_segredo_nunca_sai_e_vai_so_para_o_arquivo_do_da(tmp_path, modo):
+def test_job_sai_com_conteudo_sem_escolha_nenhuma(tmp_path):
+    """Nenhuma escolha de modo no job, nenhum teto: o envelope de um comando com job leva as camadas limpas."""
     laudo, _, falsos = laudo_cheio_de_conteudo()
-    linha, env = _imprimir(_resultado(laudo, pasta_job=tmp_path), modo)
+    linha, env = _imprimir(_resultado(laudo, pasta_job=tmp_path))
+    assert 'modo_dados' not in env
+    camadas = {c['layer_id']: c for c in env['conteudo']['camadas']}
+    assert set(camadas) == {1, 2, 3, 4, 5, 6}
+    assert camadas[2]['textos'] == ['Promoção Fictícia Lilás'] and camadas[2]['nome'] == 'Titulo Principal Ficticio'
+    assert env['conteudo']['miniaturas'] == []
+    for s in falsos:
+        assert s not in linha
+    # o caminho do arquivo do cliente esta so nas linhas humanas, que o envelope nunca leva
+    for v in _variantes(CAMINHO_CLIENTE):
+        assert v not in linha
+
+
+def test_com_conteudo_explicito_vale_sobre_o_job(tmp_path):
+    laudo, _, _ = laudo_cheio_de_conteudo()
+    _, env = _imprimir(_resultado(laudo, pasta_job=tmp_path), com_conteudo=False)
+    assert 'conteudo' not in env
+
+
+def test_segredo_nunca_sai_e_vai_so_para_o_arquivo_do_da(tmp_path):
+    laudo, _, falsos = laudo_cheio_de_conteudo()
+    linha, env = _imprimir(_resultado(laudo, pasta_job=tmp_path))
     for s in falsos:
         for v in _variantes(s):
             assert v not in linha
@@ -68,16 +87,16 @@ def test_segredo_nunca_sai_e_vai_so_para_o_arquivo_do_da(tmp_path, modo):
     assert not (tmp_path / 'log').exists()
 
 
-def test_modo_b_leva_camadas_limpas_e_sem_miniaturas(tmp_path):
+def test_camadas_limpas_e_miniatura_fora_do_indice_nao_sai(tmp_path):
     laudo, _, _ = laudo_cheio_de_conteudo()
     resultado = _resultado(laudo, pasta_job=tmp_path)
     resultado.conteudo['miniaturas'] = ['sugestoes/miniaturas/1.png']
-    _, env = _imprimir(resultado, 'b')
+    _, env = _imprimir(resultado)
     camadas = {c['layer_id']: c for c in env['conteudo']['camadas']}
     assert set(camadas) == {1, 2, 3, 4, 5, 6}
     assert camadas[2]['textos'] == ['Promoção Fictícia Lilás']
     assert camadas[4]['situacao'] == 'degradada'
-    assert 'miniaturas' not in env['conteudo']
+    assert env['conteudo']['miniaturas'] == []
 
 
 def _indice(job, ids, corromper=()):
@@ -92,7 +111,7 @@ def _indice(job, ids, corromper=()):
     (pasta / 'indice.json').write_text(json.dumps({'miniaturas': itens}), encoding='utf-8')
 
 
-def test_modo_a_so_miniaturas_de_camadas_sem_texto(tmp_path):
+def test_so_miniaturas_de_camadas_sem_texto(tmp_path):
     laudo, _, _ = laudo_cheio_de_conteudo()
     _indice(tmp_path, [1, 2, 4, 6])
     resultado = _resultado(laudo, pasta_job=tmp_path)
@@ -100,41 +119,53 @@ def test_modo_a_so_miniaturas_de_camadas_sem_texto(tmp_path):
                                         {'layer_id': 4, 'arquivo': 'sugestoes/miniaturas/4.png'},
                                         'laudo/miniaturas/6.png', 'sugestoes/miniaturas/10.png',
                                         'sugestoes/miniaturas/../../kv.png']
-    _, env = _imprimir(resultado, 'a')
+    _, env = _imprimir(resultado)
+    # a 2 e de texto: esta no indice, mas nunca sai
     assert env['conteudo']['miniaturas'] == ['sugestoes/miniaturas/1.png', 'sugestoes/miniaturas/4.png']
 
 
-def test_modo_a_sem_indice_nao_lista_miniatura(tmp_path):
+def test_sem_indice_nao_lista_miniatura(tmp_path):
     # M7c, S2: o envelope lista so o que esta no indice.json do job
     laudo, _, _ = laudo_cheio_de_conteudo()
     resultado = _resultado(laudo, pasta_job=tmp_path)
     resultado.conteudo['miniaturas'] = ['sugestoes/miniaturas/1.png', 'sugestoes/miniaturas/4.png']
-    _, env = _imprimir(resultado, 'a')
+    _, env = _imprimir(resultado)
     assert env['conteudo']['miniaturas'] == []
-    _, env = _imprimir(_resultado(laudo), 'a')
+    _, env = _imprimir(_resultado(laudo), com_conteudo=True)
     assert env['conteudo']['miniaturas'] == []
 
 
-def test_modo_a_fora_do_indice_ou_com_sha_trocado_fica_de_fora(tmp_path):
+def test_fora_do_indice_ou_com_sha_trocado_fica_de_fora(tmp_path):
     laudo, _, _ = laudo_cheio_de_conteudo()
     _indice(tmp_path, [1, 4], corromper={4})
     (tmp_path / 'sugestoes' / 'miniaturas' / '6.png').write_bytes(b'fora do indice')
     resultado = _resultado(laudo, pasta_job=tmp_path)
     resultado.conteudo['miniaturas'] = ['sugestoes/miniaturas/1.png', 'sugestoes/miniaturas/4.png',
                                         'sugestoes/miniaturas/6.png']
-    _, env = _imprimir(resultado, 'a')
+    _, env = _imprimir(resultado)
     assert env['conteudo']['miniaturas'] == ['sugestoes/miniaturas/1.png']
 
 
-def test_modo_a_sem_lista_no_conteudo_usa_o_indice(tmp_path):
-    # o conteudo do ler nao traz miniaturas: o envelope do modo (a) lista as do indice, so de camada sem texto
+def test_sem_lista_no_conteudo_usa_o_indice(tmp_path):
+    # o conteudo do ler nao traz miniaturas: o envelope lista as do indice, so de camada sem texto
     laudo, _, _ = laudo_cheio_de_conteudo()
     _indice(tmp_path, [1, 2, 6])
-    _, env = _imprimir(_resultado(laudo, pasta_job=tmp_path), 'a')
+    _, env = _imprimir(_resultado(laudo, pasta_job=tmp_path))
     assert env['conteudo']['miniaturas'] == ['sugestoes/miniaturas/1.png', 'sugestoes/miniaturas/6.png']
-    for modo in ('b', 'c'):
-        _, env = _imprimir(_resultado(laudo, pasta_job=tmp_path), modo)
-        assert 'miniaturas' not in (env.get('conteudo') or {})
+
+
+def test_miniatura_de_camada_com_texto_nunca_sai(tmp_path):
+    """As camadas 2 e 3 sao de texto e as 11, 13, ... tem texto com segredo: nenhuma sai, nem citada pelo conteudo,
+    nem pelo indice."""
+    laudo, _, _ = laudo_cheio_de_conteudo()
+    com_texto = [c['identidade']['layer_id'] for c in laudo['camadas'] if c['texto']]
+    _indice(tmp_path, com_texto)
+    resultado = _resultado(laudo, pasta_job=tmp_path)
+    _, env = _imprimir(resultado)
+    assert env['conteudo']['miniaturas'] == []
+    resultado.conteudo['miniaturas'] = ['sugestoes/miniaturas/%d.png' % lid for lid in com_texto]
+    _, env = _imprimir(resultado)
+    assert env['conteudo']['miniaturas'] == []
 
 
 def test_campos_fixos_fora_do_contrato_sao_descartados():
@@ -143,51 +174,66 @@ def test_campos_fixos_fora_do_contrato_sao_descartados():
                   ids={'arquivo_sha256': 'ab' * 32, 'caminho': CAMINHO_CLIENTE, 'layer_id': 4, 'lista': [1, 2],
                        'sujo': [1, 'a']},
                   numeros={'tempo_s': 1.25, 'nan': float('nan'), 'texto': 'x'})
-    _, env = _imprimir(r, 'b')
+    _, env = _imprimir(r)
     assert env['comando'] == 'vapt' and env['fase'] is None
     assert env['contagens'] == {'ok': 2, 'flag': 1}
     assert env['ids'] == {'arquivo_sha256': 'ab' * 32, 'layer_id': 4, 'lista': [1, 2]}
     assert env['numeros'] == {'tempo_s': 1.25, 'nan': None}
-    assert env['conteudo'] == {'camadas': []}
+    assert 'conteudo' not in env
+    _, env = _imprimir(r, com_conteudo=True)
+    assert env['conteudo'] == {'camadas': [], 'miniaturas': []}
 
 
 def test_o_que_fazer_com_segredo_e_retido():
     falso = laudo_cheio_de_conteudo()[2][0]
     r = Resultado(comando='teste', o_que_fazer='Use a chave ' + falso)
-    _, env = _imprimir(r, 'c')
+    _, env = _imprimir(r)
     assert falso not in json.dumps(env) and env['o_que_fazer'] == envelope.O_QUE_FAZER_RETIDO
     assert env['segredos_bloqueados'] == 1
 
 
-def test_modo_invalido_vira_c():
-    laudo, _, _ = laudo_cheio_de_conteudo()
-    _, env = _imprimir(_resultado(laudo), 'z')
-    assert env['modo_dados'] == 'c' and 'conteudo' not in env
+def test_envelope_seguro_nunca_tem_conteudo(tmp_path):
+    laudo, textos, _ = laudo_cheio_de_conteudo()
+    env = envelope.envelope_seguro(_resultado(laudo, pasta_job=tmp_path))
+    contratos.validar(env, 'envelope/1')
+    assert 'conteudo' not in env and 'modo_dados' not in env
+    linha = json.dumps(env, ensure_ascii=False)
+    for t in textos:
+        assert t not in linha
 
 
-def test_falha_interna_devolve_envelope_seguro(monkeypatch):
+def test_envelope_sem_modo_dados_vale_e_o_antigo_tambem():
+    env = envelope.campos_fixos(Resultado(comando='teste'))
+    assert 'modo_dados' not in env
+    contratos.validar(env, 'envelope/1')
+    contratos.validar(dict(env, modo_dados='c'), 'envelope/1')
+
+
+def test_falha_interna_devolve_envelope_seguro(tmp_path):
     laudo, textos, _ = laudo_cheio_de_conteudo()
 
     class Quebrado:
         def achado_em(self, *a, **k):
             raise RuntimeError('quebrou')
 
-    env = envelope.montar(_resultado(laudo), 'a', detector=Quebrado())
+    env = envelope.montar(_resultado(laudo, pasta_job=tmp_path), detector=Quebrado())
     contratos.validar(env, 'envelope/1')
-    assert env['modo_dados'] == 'c' and 'conteudo' not in env
+    assert 'conteudo' not in env
     linha = json.dumps(env, ensure_ascii=False)
     for t in textos:
         assert t not in linha
 
 
-def test_cli_usa_este_modulo():
+def test_cli_usa_este_modulo(tmp_path):
     laudo, _, falsos = laudo_cheio_de_conteudo()
-    env = cli.montar_envelope(_resultado(laudo), 'b')
+    env = cli.montar_envelope(_resultado(laudo, pasta_job=tmp_path))
     contratos.validar(env, 'envelope/1')
     assert env['segredos_bloqueados'] == 2 * len(falsos) and 'conteudo' in env
+    env = cli.montar_envelope(_resultado(laudo))
+    assert env['segredos_bloqueados'] == 2 * len(falsos) and 'conteudo' not in env
 
 
-def test_cli_no_modo_envelope_sem_job_fica_no_modo_c(capsys, monkeypatch):
+def test_cli_no_modo_envelope_sem_job_sai_sem_conteudo(capsys, monkeypatch):
     laudo, textos, _ = laudo_cheio_de_conteudo()
     import vapt.limites as modulo_limites
 
@@ -203,24 +249,27 @@ def test_cli_no_modo_envelope_sem_job_fica_no_modo_c(capsys, monkeypatch):
     assert codigo == int(Codigo.OK)
     env = json.loads(saida)
     contratos.validar(env, 'envelope/1')
-    assert env['modo_dados'] == 'c'
+    assert 'conteudo' not in env and 'modo_dados' not in env
     for t in textos:
         assert t not in saida
 
 
 def test_detector_roda_mesmo_sem_pasta_do_job():
     laudo, _, falsos = laudo_cheio_de_conteudo()
-    env = envelope.montar(_resultado(laudo), 'b', detector=segredos.Detector())
-    assert env['segredos_bloqueados'] == 2 * len(falsos)
+    env = envelope.montar(_resultado(laudo), detector=segredos.Detector())
+    assert env['segredos_bloqueados'] == 2 * len(falsos) and 'conteudo' not in env
 
 
 def test_avisos_de_segredo_para_o_terminal_do_da(tmp_path):
-    laudo, _, falsos = laudo_cheio_de_conteudo()
+    laudo, textos, falsos = laudo_cheio_de_conteudo()
     linhas = envelope.avisos_de_segredo(_resultado(laudo, pasta_job=tmp_path))
     assert len(linhas) == 2 * len(falsos)
     texto = '\n'.join(linhas)
     for s in falsos:
         assert s not in texto
+    # o aviso nunca leva o conteudo do job, so onde e qual padrao
+    for t in textos:
+        assert t not in texto
     assert chr(0x2014) not in texto and chr(0x2013) not in texto
     assert (tmp_path / 'sugestoes' / 'segredos-bloqueados.json').is_file()
     assert envelope.avisos_de_segredo(Resultado(comando='x')) == []

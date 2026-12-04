@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:vapt:schema:medicoes-sugestao:1",
   "title": "Acerto da sugestao de funcao (medicoes-sugestao/1)",
-  "description": "medicoes/sugestao.json, gravado pelo motor (vapt.sugestao.acerto; M7c, S5; arquitetura-v1.md, 9.8, acerto da sugestao por modo com comparar_gabarito). Fica fora do briefing, no molde de medicoes/tela.json (decisoes-v1.md, 189): nenhuma fase, derivacao ou aprovacao le este arquivo, e nenhuma meta reprova. briefing guarda, por modo de dados, a medicao feita ao salvar o briefing (a sugestao que a tela mostrava contra a funcao confirmada pelo DA); gabarito guarda, por modo, a do comando nao humano 'vapt sugestao acerto --gabarito' (contra um gabarito fora do repositorio). So ids, o enum de funcoes e numeros: nenhum nome de camada, texto, caminho, respondente ou observacao.",
+  "description": "medicoes/sugestao.json, gravado pelo motor (vapt.sugestao.acerto; M7c, S5; arquitetura-v1.md, 9.8, acerto da sugestao com comparar_gabarito). Fica fora do briefing, no molde de medicoes/tela.json (decisoes-v1.md, 189): nenhuma fase, derivacao ou aprovacao le este arquivo, e nenhuma meta reprova. briefing guarda a medicao feita ao salvar o briefing (a sugestao que a tela mostrava contra a funcao confirmada pelo DA); gabarito guarda a do comando nao humano 'vapt sugestao acerto --gabarito' (contra um gabarito fora do repositorio). Cada um e null antes da primeira medicao. O arquivo de antes da 0.23.0 guarda uma medicao por modo de dados (por_modo); ele continua valido, e o proximo gravar troca o da referencia medida (decisao 229). So ids, o enum de funcoes e numeros: nenhum nome de camada, texto, caminho, respondente ou observacao.",
   "type": "object",
   "additionalProperties": false,
   "required": ["esquema", "job_id", "atualizado_em", "briefing", "gabarito"],
@@ -10,15 +10,19 @@
     "esquema": {"const": "medicoes-sugestao/1"},
     "job_id": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
     "atualizado_em": {"type": "string"},
-    "briefing": {"$ref": "#/$defs/por_modo"},
-    "gabarito": {"$ref": "#/$defs/por_modo"}
+    "briefing": {"$ref": "#/$defs/referencia"},
+    "gabarito": {"$ref": "#/$defs/referencia"}
   },
   "$defs": {
     "funcao": {"description": "Igual ao $defs.funcao do briefing/1 (teste de igualdade)", "enum": ["fundo", "imagem", "sujeito", "veu_de_legibilidade", "grafismo", "titulo", "texto_de_apoio", "cta", "icone_de_cta", "url_ou_contato", "texto_legal", "informacao_de_evento", "destaque_numerico", "logo_principal", "assinatura_institucional", "selo", "logo_de_parceiro", "ajuste_global", "estrutura", "fora_da_peca", "indeterminado"]},
     "funcao_ou_nulo": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/funcao"}]},
     "fracao": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
     "contagem": {"type": "integer", "minimum": 0},
+    "referencia": {
+      "anyOf": [{"type": "null"}, {"$ref": "#/$defs/medicao"}, {"$ref": "#/$defs/por_modo"}]
+    },
     "por_modo": {
+      "description": "Forma de antes da 0.23.0: uma medicao por modo de dados. O motor le e nao grava mais.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -62,13 +66,13 @@
     "medicao": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["quando", "modo", "referencia", "situacao", "sugestoes_ref", "por_camada", "por_decisao",
+      "required": ["quando", "referencia", "situacao", "sugestoes_ref", "por_camada", "por_decisao",
                    "alternativa", "cobertura", "sem_par", "fora_do_laudo", "camadas"],
       "properties": {
         "quando": {"type": "string"},
-        "modo": {"enum": ["a", "b", "c"]},
+        "modo": {"description": "Campo de antes da 0.23.0, nas medicoes antigas por modo. O motor nao grava mais.", "enum": ["a", "b", "c"]},
         "referencia": {"enum": ["briefing", "gabarito"]},
-        "situacao": {"description": "medido: havia sugestao conferida na tela do modo; sem_sugestao: modo c ou nenhuma sugestao conferida (os numeros ficam null).", "enum": ["medido", "sem_sugestao"]},
+        "situacao": {"description": "medido: havia sugestao conferida na tela; sem_sugestao: nenhuma sugestao conferida (os numeros ficam null).", "enum": ["medido", "sem_sugestao"]},
         "sugestoes_ref": {"description": "O sha256 de sugestoes/sugestoes-validadas.json medido.", "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
         "por_camada": {"description": "Funcao resolvida por camada (para comparar com 60,7% e 50,0%; pesquisa/gabarito-resultado.md, 4).", "$ref": "#/$defs/acerto"},
         "por_decisao": {"description": "Decisao por grupo: as decisoes minimas da referencia (vapt.tela.funcoes.decisoes_minimas) em que a sugestao da a funcao certa a todas as camadas da decisao.", "$ref": "#/$defs/acerto"},

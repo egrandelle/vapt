@@ -25,7 +25,8 @@ ou, sem ele, pelo sha256 do arquivo do KV dentro da pasta passada em --corpus (o
 arquivo, na memoria).
 
 medicoes/sugestao.json (contrato medicoes-sugestao/1) fica fora do briefing, como medicoes/tela.json: a medicao mais
-recente por referencia e por modo, so com ids, o enum de funcoes e numeros.
+recente por referencia, so com ids, o enum de funcoes e numeros. O arquivo de antes da 0.23.0 guardava uma medicao por
+modo de dados em cada referencia; ele continua valido, e gravar troca o da referencia medida.
 """
 import hashlib
 import json
@@ -242,38 +243,35 @@ def ler_gabarito(caminho):
 
 
 # ------------------------------------------------------------------ medicao do job
-def _sem_sugestao(modo, referencia, quando, info):
-    return {'quando': quando, 'modo': modo, 'referencia': referencia, 'situacao': 'sem_sugestao',
+def _sem_sugestao(referencia, quando, info):
+    return {'quando': quando, 'referencia': referencia, 'situacao': 'sem_sugestao',
             'sugestoes_ref': None, 'por_camada': None, 'por_decisao': None, 'alternativa': None, 'cobertura': None,
             'sem_par': info.get('sem_par', 0), 'fora_do_laudo': info.get('fora_do_laudo', 0), 'camadas': []}
 
 
-def medir(pasta, laudo, referencia_funcoes, *, referencia, quando=None, teto=None, quadro=None, tela=None,
-          info=None):
+def medir(pasta, laudo, referencia_funcoes, *, referencia, quando=None, quadro=None, tela=None, info=None):
     """A medicao do job agora: as sugestoes que a tela mostra (tela: o dict de
-    vapt.tela.funcoes.sugestoes_na_tela; sem ele, lido aqui com o teto) contra referencia_funcoes. No modo c ou
-    sem sugestao conferida, situacao sem_sugestao. Nao grava."""
+    vapt.tela.funcoes.sugestoes_na_tela; sem ele, lido aqui) contra referencia_funcoes. Sem sugestao conferida,
+    situacao sem_sugestao. Nao grava."""
     from vapt.briefing import modelo as mb
-    from vapt.job import modo_dados
     from vapt.tela import funcoes
     if referencia not in REFERENCIAS:
         raise ValueError('referencia invalida: %r' % referencia)
     quando = quando or mb.agora()
     info = dict(info or {})
     if tela is None:
-        tela = funcoes.sugestoes_na_tela(pasta, modo_dados.teto_do_job(pasta, teto))
-    modo = tela.get('modo') if tela.get('modo') in ('a', 'b') else 'c'
-    if modo == 'c' or not tela.get('sugestoes') or not tela.get('sha256'):
-        return _sem_sugestao(modo, referencia, quando, info)
+        tela = funcoes.sugestoes_na_tela(pasta)
+    if not tela.get('sugestoes') or not tela.get('sha256'):
+        return _sem_sugestao(referencia, quando, info)
     conta = comparar_gabarito(laudo, referencia_funcoes, tela['sugestoes'], quadro)
-    return dict(conta, quando=quando, modo=modo, referencia=referencia, situacao='medido',
+    return dict(conta, quando=quando, referencia=referencia, situacao='medido',
                 sugestoes_ref=tela['sha256'], sem_par=info.get('sem_par', 0),
                 fora_do_laudo=info.get('fora_do_laudo', 0))
 
 
 def gravar(pasta, medicao):
-    """Guarda a medicao em medicoes/sugestao.json, no lugar da anterior da mesma referencia e do mesmo modo. O arquivo
-    que nao se le recomeca."""
+    """Guarda a medicao em medicoes/sugestao.json, no lugar da anterior da mesma referencia (a medicao antiga por modo
+    inclusive). A outra referencia fica como veio. O arquivo que nao se le recomeca."""
     from vapt.briefing import modelo as mb
     pasta = Path(pasta)
     job_id = contratos.ler(pasta / 'estado.json', 'estado/1')['job_id']
@@ -285,8 +283,8 @@ def gravar(pasta, medicao):
         except contratos.ErroContrato:
             dados = None
     if dados is None or dados.get('job_id') != job_id:
-        dados = {'esquema': ESQUEMA, 'job_id': job_id, 'atualizado_em': None, 'briefing': {}, 'gabarito': {}}
-    dados[medicao['referencia']][medicao['modo']] = medicao
+        dados = {'esquema': ESQUEMA, 'job_id': job_id, 'atualizado_em': None, 'briefing': None, 'gabarito': None}
+    dados[medicao['referencia']] = medicao
     dados['atualizado_em'] = mb.agora()
     arq.parent.mkdir(parents=True, exist_ok=True)
     contratos.gravar(arq, dados, ESQUEMA)
@@ -294,9 +292,9 @@ def gravar(pasta, medicao):
 
 
 def registrar(pasta, medicao):
-    """A linha do log: so a referencia, o modo, a situacao e as contagens."""
+    """A linha do log: so a referencia, a situacao e as contagens."""
     from vapt.job import nucleo
-    campos = {'referencia': medicao['referencia'], 'modo': medicao['modo'], 'situacao': medicao['situacao']}
+    campos = {'referencia': medicao['referencia'], 'situacao': medicao['situacao']}
     for chave in ('por_camada', 'por_decisao', 'alternativa'):
         if medicao.get(chave):
             campos['certas_' + chave] = medicao[chave]['certas']

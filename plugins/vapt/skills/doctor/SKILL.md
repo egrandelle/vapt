@@ -1,5 +1,5 @@
 ---
-description: Prepara e confere o ambiente do Vapt (Python, versões fixadas, psd-tools com o compositor, fontTools, Playwright e pypdfium2, o Chromium fixado com um teste de fonte, o autoteste do render com a fonte gerada pelo motor, isolador de memória e teto do modo de dados) e diz o que fazer quando algo falha. Use quando o DA pedir para conferir a instalação, quando outra skill do Vapt mandar rodar o doctor ou quando o motor não responder.
+description: Prepara e confere o ambiente do Vapt (Python, versões fixadas, psd-tools com o compositor, fontTools, Playwright e pypdfium2, o Chromium fixado com um teste de fonte, o autoteste do render com a fonte gerada pelo motor e o isolador de memória) e diz o que fazer quando algo falha. Use quando o DA pedir para conferir a instalação, quando outra skill do Vapt mandar rodar o doctor ou quando o motor não responder.
 ---
 
 # Doctor do Vapt
@@ -30,19 +30,16 @@ Regras desta skill:
    - Se ele não existir, o preparo não terminou. Leia `${CLAUDE_PLUGIN_DATA}/preparo.json`, se existir. Se o campo `situacao` for `em_andamento`, diga ao DA que o preparo não terminou: outra sessão pode estar preparando agora, ou ele foi cortado. Peça para esperar alguns minutos e conferir de novo. Senão, diga em que etapa o preparo parou (campo `etapa_que_falhou`). Nos dois casos, diga que o detalhe técnico está em `${CLAUDE_PLUGIN_DATA}/preparo.log`. Se nenhum dos dois arquivos existir, explique a linha do passo 1. Pare aqui.
    - Guarde o campo `python`. Ele é o caminho do Python do ambiente, chamado de PY abaixo.
 3. Compare o campo `plugin_root` com `${CLAUDE_PLUGIN_ROOT}`, sem diferenciar maiúsculas de minúsculas nem barra normal de barra invertida. Você só chega aqui quando o passo 1 deu uma linha de sucesso, porque com outra linha o doctor já parou. Se forem diferentes, o ambiente não acompanhou a versão instalada do plugin: diga ao DA que isso é um caso para avisar a Trezion e pare.
-4. O teto do modo de dados configurado é `${user_config.teto_modo_dados}`. Chame esse valor de TETO. Se ele não for exatamente `a`, `b` ou `c`, o teto não foi configurado: avise o DA que ele configura em `/plugin`, aba Installed, plugin vapt, opção Configure, e rode o passo 5 sem a parte `--teto-modo-dados TETO`.
-5. Rode numa linha só, pela ferramenta Bash:
+4. Rode numa linha só, pela ferramenta Bash:
 
    ```
-   "PY" -I -B -m vapt --envelope --teto-modo-dados TETO doctor
+   "PY" -I -B -m vapt --envelope doctor
    ```
 
    Na ferramenta PowerShell, ponha `& ` antes do caminho entre aspas. O teste do isolador, o teste de fonte no navegador e o autoteste do render levam alguns segundos. O autoteste do render desenha uma página de referência com uma fonte que o próprio motor gera e compara com a imagem gravada no plugin: ele não usa fonte do DA nem dispara render de job.
-6. A saída é uma linha JSON, o envelope do motor. Explique pelo campo `codigo`:
+5. A saída é uma linha JSON, o envelope do motor. Explique pelo campo `codigo`:
    - `0`: o ambiente está pronto. Se `contagens.avisos` for maior que zero, conte quantos avisos há.
    - `3`: alguma verificação falhou. Diga ao DA o que está no campo `o_que_fazer`, com as palavras do motor.
    - `9`: este sistema ainda não tem o isolador de memória. O Vapt só lê PSD no Windows por enquanto.
-   - `1` ou `2`: erro do motor. Rode o passo 5 de novo uma vez. Se o erro continuar, diga ao DA, sem passar comando a ele, que a conferência da instalação travou e que isso é um caso para avisar a Trezion.
-7. Para o detalhe de cada verificação, leia `${CLAUDE_PLUGIN_DATA}/doctor.json`. Ele só tem fatos do ambiente (versões, caminhos da instalação, números do teste do isolador), sem nada de job. Liste ao DA só as verificações com `situacao` igual a `falha` ou `aviso`, com o título e o `o_que_fazer` de cada uma.
-
-Lembre o DA de não usar `/feedback`, `/bug` nem `/share` numa sessão com job de cliente, porque esses comandos enviam a conversa.
+   - `1` ou `2`: erro do motor. Rode o passo 4 de novo uma vez. Se o erro continuar, diga ao DA, sem passar comando a ele, que a conferência da instalação travou e que isso é um caso para avisar a Trezion.
+6. Para o detalhe de cada verificação, leia `${CLAUDE_PLUGIN_DATA}/doctor.json`. Ele só tem fatos do ambiente (versões, caminhos da instalação, números do teste do isolador), sem nada de job. Liste ao DA só as verificações com `situacao` igual a `falha` ou `aviso`, com o título e o `o_que_fazer` de cada uma.

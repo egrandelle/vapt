@@ -205,7 +205,8 @@ def _soma(valores):
 
 
 def totais_verificacoes(arquivos):
-    """Soma das verificacoes de seguranca por arquivo: saida padrao do modo c e gancho de auditoria."""
+    """Soma das verificacoes de seguranca por arquivo: saida padrao do ler avulso, caminho do job e gancho de
+    auditoria."""
     blocos = [b['verificacoes'] for b in arquivos.values() if isinstance(b.get('verificacoes'), dict)]
     soma = lambda grupo, campo: sum(int((b.get(grupo) or {}).get(campo) or 0) for b in blocos)  # noqa: E731
     return {
@@ -215,10 +216,10 @@ def totais_verificacoes(arquivos):
         'saida_padrao_termos': soma('saida_padrao', 'termos'),
         'saida_padrao_termos_curtos_presentes': soma('saida_padrao', 'termos_curtos_presentes'),
         'saida_padrao_termos_curtos_vocabulario': soma('saida_padrao', 'termos_curtos_vocabulario'),
-        'job_modo_c_verificados': sum(1 for b in blocos if isinstance(b.get('job_modo_c'), dict)),
-        'job_modo_c_achados': soma('job_modo_c', 'achados'),
-        'job_modo_c_com_conteudo': sum(1 for b in blocos if (b.get('job_modo_c') or {}).get('tem_conteudo')),
-        'job_modo_c_falhas': sum(1 for b in blocos if (b.get('job_modo_c') or {}).get('falhou')),
+        'job_verificados': sum(1 for b in blocos if isinstance(b.get('job'), dict)),
+        'job_segredos': soma('job', 'segredos'),
+        'job_fonte': soma('job', 'fonte'),
+        'job_falhas': sum(1 for b in blocos if (b.get('job') or {}).get('falhou')),
         'auditoria_bloqueios': soma('auditoria', 'bloqueios'),
         'auditoria_recusas': soma('auditoria', 'recusas_auditoria'),
         'filhos_com_estrutura': soma('auditoria', 'filhos_com_estrutura'),
@@ -229,13 +230,12 @@ def totais_verificacoes(arquivos):
 
 
 def falhas_de_seguranca(verif):
-    """Achado na saida padrao, alarme do gancho ou linkado usado: cada um conta como piora. O caminho do job no
-    modo c que falhou (job criar ou job proxima com codigo diferente de 0, ou sem laudo) ou que nao rodou tambem
-    conta, porque nada foi varrido."""
+    """Achado na saida padrao, alarme do gancho ou linkado usado: cada um conta como piora. No caminho do job,
+    segredo ou trecho da fonte achado tambem conta. O job que falhou (veja executar.verificar_job) ou que nao
+    rodou conta, porque nada foi varrido. As chaves job_modo_c_* de um relatorio antes da 0.23.0 ficam de fora."""
     return (verif['saida_padrao_achados'] + verif['saida_padrao_com_conteudo'] + verif['auditoria_bloqueios']
-            + verif['auditoria_recusas'] + verif['linkados_usados'] + verif.get('job_modo_c_achados', 0)
-            + verif.get('job_modo_c_com_conteudo', 0) + verif.get('job_modo_c_falhas', 0)
-            + verif.get('job_modo_c_nao_rodou', 0))
+            + verif['auditoria_recusas'] + verif['linkados_usados'] + verif.get('job_segredos', 0)
+            + verif.get('job_fonte', 0) + verif.get('job_falhas', 0) + verif.get('job_nao_rodou', 0))
 
 
 def totais(arquivos):

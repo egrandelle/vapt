@@ -23,7 +23,7 @@ O passo a passo completo, com o que conferir depois, está em `docs/instalacao-t
 ## Linha de comando do motor
 
 ```
-vapt job criar <pasta> --kv <arquivo.psd> [--modo-dados {a,b,c}] [--fontes <arquivos ou pasta>]
+vapt job criar <pasta> --kv <arquivo.psd> [--fontes <arquivos ou pasta>] [--specs <arquivos ou pasta>]
 vapt job proxima <pasta>
 vapt ler <arquivo.psd> --saida <pasta>
 vapt fontes conferir --job <pasta>
@@ -48,7 +48,7 @@ vapt doctor
 
 O render, as confirmações e a entrega (`render`, `linkado confirmar`, `spec confirmar`, `parametros-entrega`, `aprovar` e `entregar`) recusam rodar sem console interativo ou em processo aberto pelo Claude, e as skills instruem o Claude a não dispará-los (decisão 226, 0.21.0). O `conferir-entrega` só lê: confere `entrega/` contra o `relatorio-entrega.json` e o `manifesto-licenca.json` da raiz do job, sem gravar nada, e roda em qualquer processo.
 
-Com `--envelope` antes do subcomando, o motor imprime só uma linha JSON (contrato `envelope/1`), filtrada pelo modo de dados do job e pelo detector de segredos. É assim que as skills chamam o motor.
+Com `--envelope` antes do subcomando, o motor imprime só uma linha JSON (contrato `envelope/1`), filtrada pelo detector de segredos. O conteúdo das camadas só sai com job; o `ler` sem job sai só com contagens, estados, ids e números. É assim que as skills chamam o motor.
 
 ## Pastas
 

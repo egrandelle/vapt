@@ -41,7 +41,7 @@ def job_der(tmp_path_factory):
     fontes = base / 'origem-fontes'
     fap.gravar(fontes, 'inventada.ttf', fap.fonte(ps=rap.FONTE))
     job = base / 'job'
-    nucleo.criar(job, ap.psd_derivacao(base / 'origem' / 'kv.psd'), 'c', fontes=[fontes])
+    nucleo.criar(job, ap.psd_derivacao(base / 'origem' / 'kv.psd'), fontes=[fontes])
     r = nucleo.proxima(job, todas=True)
     assert r.codigo == 0, (r.situacao, r.linhas_humanas)
     laudo = contratos.ler(job / 'laudo' / 'laudo.json', 'laudo/1')
@@ -69,7 +69,7 @@ def test_importar_sem_teste_recusa_e_com_teste_grava_a_origem_fixture(job_der, p
 
 def test_importar_recusa_briefing_com_pendente_e_nao_grava(job_der, python, tmp_path):
     b = json.loads(job_der['fixture'].read_text(encoding='utf-8'))
-    b['modo_dados'] = ap.pendente()
+    b.setdefault('familias', {})['faixa'] = ap.pendente()
     ruim = tmp_path / 'ruim.json'
     ruim.write_text(json.dumps(b), encoding='utf-8')
     arq = job_der['job'] / mb.ARQUIVO

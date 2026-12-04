@@ -56,7 +56,7 @@ def modelo(tmp_path_factory):
     fontes = base / 'origem-fontes'
     fap.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
     job = base / 'job'
-    nucleo.criar(job, tp._psd_duas_linhas(base / 'origem' / 'kv.psd', autoteste.NOME_PS), 'c', fontes=[fontes])
+    nucleo.criar(job, tp._psd_duas_linhas(base / 'origem' / 'kv.psd', autoteste.NOME_PS), fontes=[fontes])
     r = nucleo.proxima(job, todas=True)
     assert r.codigo == 0, (r.situacao, r.linhas_humanas)
     laudo = contratos.ler(job / mb.ARQUIVO_LAUDO, 'laudo/1')
@@ -191,7 +191,7 @@ def test_ato_de_render_usa_o_comando_render_sem_ato_novo_da_tela(job):
     ato = ta.atos_do_job(job)['render']
     assert ato.comando == 'render' and ato.longo and ato.selo_por_formato and callable(ato.preparar)
     assert 'render' in humano.COMANDOS and \
-        humano.ATOS_DA_TELA == ('modo dados escolher', 'familia confirmar',
+        humano.ATOS_DA_TELA == ('familia confirmar',
                                 'fonte como imagem',  # 0.9.1: o texto como imagem
                                 'formatos digitados',  # 0.9.2: os formatos digitados
                                 # 0.10.0 (decisao 199): trocar o arquivo de edicao, separar e juntar

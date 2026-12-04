@@ -346,6 +346,6 @@ def test_doctor_apaga_perfil_orfao_da_tela_e_avisa(temp_curta):
 
 def test_doctor_registra_as_checagens_da_tela():
     from vapt import doctor
-    lista, _sem = doctor.rodar_verificacoes('c', None, com_isolador=False, com_chromium=False)
+    lista, _sem = doctor.rodar_verificacoes(None, com_isolador=False, com_chromium=False)
     ids = [x.id for x in lista]
     assert 'chromium_janela' in ids and 'perfis_da_tela' in ids

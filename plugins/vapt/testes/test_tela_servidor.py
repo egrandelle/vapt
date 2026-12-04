@@ -500,7 +500,7 @@ def job_tela(tmp_path_factory):
     fontes = base / 'origem-fontes'
     fap.gravar(fontes, 'inventada.ttf', fap.fonte(ps=rap.FONTE))
     job = base / 'job'
-    nucleo.criar(job, ap.psd_derivacao(base / 'origem' / 'kv.psd'), 'c', fontes=[fontes])
+    nucleo.criar(job, ap.psd_derivacao(base / 'origem' / 'kv.psd'), fontes=[fontes])
     r = nucleo.proxima(job, todas=True)
     assert r.codigo == 0, (r.situacao, r.linhas_humanas)
     laudo = contratos.ler(job / 'laudo' / 'laudo.json', 'laudo/1')
@@ -583,3 +583,26 @@ def test_janela_de_verdade_pela_cli_sem_token_fora_da_janela(job_tela, tmp_path,
     assert fechada['varredura_limpa'] is True and fechada['varredura_arquivos'] > 0
     assert fechada['pedidos_fonte'] == 1 and fechada['pedidos_entrar'] == 1 and fechada['pedidos_proibido'] == 0
     assert time.monotonic() - inicio < float(limites.valor('chromium.tempo_max_s')) * 3  # numero-neutro: teto do teste
+
+
+# ------------------------------------------------------------------ decisao 229: /api/sugestoes sem modo
+def _sugestoes_pela_rota(ler):
+    s = ts.ServidorTela(dict(_conteudo(), sugestoes=ler)).iniciar()
+    try:
+        codigo, _cab, corpo = _pedir(s, '/api/sugestoes', cookie=_entrar(s))
+    finally:
+        s.parar()
+    assert codigo == 200
+    return json.loads(corpo)
+
+
+def test_rota_das_sugestoes_devolve_so_o_sha_e_as_sugestoes():
+    itens = [{'layer_id': 10, 'funcao': 'titulo', 'alternativa': 'cta'}]
+    # a leitura de um motor antigo ainda trazia o modo: a rota leva so o sha256 e as sugestoes
+    lido = _sugestoes_pela_rota(lambda: {'modo': 'b', 'sha256': '1' * 64, 'sugestoes': itens})
+    assert lido == {'sha256': '1' * 64, 'sugestoes': itens}
+
+
+@pytest.mark.parametrize('ler', [lambda: 1 / 0, lambda: None, lambda: {}], ids=['falha', 'nada', 'vazio'])
+def test_rota_das_sugestoes_sem_leitura_devolve_so_o_sha_e_as_sugestoes(ler):
+    assert _sugestoes_pela_rota(ler) == {'sha256': None, 'sugestoes': []}

@@ -84,7 +84,7 @@ def job_ent(tmp_path_factory):
     fontes = base / 'origem-fontes'
     fap.gravar(fontes, 'inventada.ttf', fap.fonte(ps=rap.FONTE))
     job = base / 'job'
-    nucleo.criar(job, ap.psd_derivacao(base / 'origem' / 'kv.psd'), 'c', fontes=[fontes])
+    nucleo.criar(job, ap.psd_derivacao(base / 'origem' / 'kv.psd'), fontes=[fontes])
     r = nucleo.proxima(job, todas=True)
     assert r.codigo == 0, (r.situacao, r.linhas_humanas)
     laudo = contratos.ler(job / 'laudo' / 'laudo.json', 'laudo/1')
@@ -566,7 +566,7 @@ def job_girado(tmp_path_factory):
     fontes = base / 'origem-fontes'
     fap.gravar(fontes, 'inventada.ttf', fap.fonte(ps=rap.FONTE))
     job = base / 'job'
-    nucleo.criar(job, ap.psd_derivacao(base / 'origem' / 'kv.psd'), 'c', fontes=[fontes])
+    nucleo.criar(job, ap.psd_derivacao(base / 'origem' / 'kv.psd'), fontes=[fontes])
     assert nucleo.proxima(job, todas=True).codigo == 0
     laudo = contratos.ler(job / 'laudo' / 'laudo.json', 'laudo/1')
     formatos = [FORMATOS[0], ap.formato('girado', 240, 400, rotacao={'graus': 90, 'sentido': None})]
@@ -615,7 +615,7 @@ def job_entregue(tmp_path_factory):
     fontes = base / 'origem-fontes'
     fap.gravar(fontes, 'inventada.ttf', fap.fonte(ps=rap.FONTE))
     job = base / 'job'
-    nucleo.criar(job, ap.psd_derivacao(base / 'origem' / 'kv.psd'), 'c', fontes=[fontes])
+    nucleo.criar(job, ap.psd_derivacao(base / 'origem' / 'kv.psd'), fontes=[fontes])
     assert nucleo.proxima(job, todas=True).codigo == 0
     laudo = contratos.ler(job / 'laudo' / 'laudo.json', 'laudo/1')
     b, _ids = ap.briefing_do_job(laudo, FORMATOS)

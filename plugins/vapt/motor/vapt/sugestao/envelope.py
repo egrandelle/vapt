@@ -3,21 +3,21 @@
 
 arquitetura-v1.md, 5.10 e 7.4; docs/m1-interfaces.md, secao 9.
 
-O envelope leva o modo de dados, o comando, a fase, a situacao, o codigo, o "o que fazer", as contagens, os
-ids e os numeros do proprio motor, e o numero de segredos bloqueados. O campo conteudo depende do modo:
+O envelope leva o comando, a fase, a situacao, o codigo, o "o que fazer", as contagens, os ids e os numeros
+do proprio motor, e o numero de segredos bloqueados (decisao 229).
 
-  modo a: camadas (layer_id, nome, tipo, situacao, textos) e miniaturas (so caminhos em sugestoes/miniaturas/,
-          so de camadas sem texto e so os que estao no indice.json que o motor gravou ao copiar; M7c, S2);
-  modo b: so camadas;
-  modo c: o campo nao existe. Nenhum nome de camada, texto ou caminho de cliente sai.
+O campo conteudo existe sempre que o comando tem job (resultado.pasta_job), mesmo vazio, como no modo (a) de antes
+da 0.23.0. Ele leva as camadas (layer_id, nome, tipo, situacao, textos) e as miniaturas: so caminhos em
+sugestoes/miniaturas/, so de camadas sem texto e so os que estao no indice.json que o motor gravou ao copiar (M7c,
+S2). Sem job (o ler avulso, por exemplo), o campo nao existe e nenhum nome de camada, texto ou caminho de cliente sai.
 
-Antes do filtro do modo, todo nome e texto passa pelo detector de segredos. Camada com achado sai inteira
-(nome e textos) e conta em segredos_bloqueados, em qualquer modo. O detalhe vai para
-sugestoes/segredos-bloqueados.json do job, que so o DA ve.
+Todo nome e texto passa pelo detector de segredos, com ou sem conteudo. Camada com achado sai inteira (nome e
+textos) e conta em segredos_bloqueados. O detalhe vai para sugestoes/segredos-bloqueados.json do job, que so o
+DA ve.
 
 Funcoes publicas:
-  montar(resultado, modo) -> dict       usada por vapt.cli; nunca levanta excecao
-  imprimir(resultado, modo, fluxo)      a funcao unica de impressao: uma linha JSON, validada
+  montar(resultado) -> dict       usada por vapt.cli; nunca levanta excecao
+  imprimir(resultado, fluxo)      a funcao unica de impressao: uma linha JSON, validada
 """
 import json
 import math
@@ -25,7 +25,7 @@ import re
 import sys
 from pathlib import Path
 
-from vapt.resultado import MODOS_DADOS, Codigo
+from vapt.resultado import Codigo
 from vapt.sugestao import segredos
 
 CONTRATO = 'envelope/1'
@@ -89,11 +89,11 @@ def _texto_fixo(v, padrao):
     return v if isinstance(v, str) and padrao.match(v) else None
 
 
-def campos_fixos(resultado, modo):
+def campos_fixos(resultado):
     """Os campos que todo envelope tem, ja limpos para valer contra envelope/1."""
     situacao = resultado.situacao if resultado.situacao in SITUACOES else 'erro'
     codigo = resultado.codigo if _inteiro(resultado.codigo) else int(Codigo.ERRO_INTERNO)
-    return {'esquema': CONTRATO, 'modo_dados': modo,
+    return {'esquema': CONTRATO,
             'comando': _texto_fixo(resultado.comando, _COMANDO) or 'vapt',
             'fase': _texto_fixo(resultado.fase, _FASE),
             'situacao': situacao, 'codigo': int(codigo),
@@ -176,12 +176,12 @@ def miniaturas_do_indice(pasta_job):
         return []
 
 
-def filtrar_conteudo(conteudo, modo, detector, indice=None):
-    """Passa o conteudo pelo detector e pelo filtro do modo. Devolve (conteudo do envelope ou None, achados).
+def filtrar_conteudo(conteudo, detector, indice=None, *, com_conteudo=True):
+    """Passa o conteudo pelo detector. Devolve (conteudo do envelope ou None, achados).
 
-    O detector roda em qualquer modo, inclusive no c, para que o DA saiba do segredo mesmo quando nada sai.
-    indice: os caminhos de miniaturas_do_indice; no modo a, so eles podem sair (M7c, S2). Quando o conteudo nao traz
-    a lista de miniaturas, o envelope do modo a usa a do indice.
+    O detector roda sobre as camadas mesmo sem conteudo, para que o DA saiba do segredo quando nada sai.
+    indice: os caminhos de miniaturas_do_indice; so eles podem sair (M7c, S2). Quando o conteudo nao traz a lista de
+    miniaturas, o envelope usa a do indice. com_conteudo=False devolve (None, achados).
     """
     conteudo = conteudo if isinstance(conteudo, dict) else {}
     achados = []
@@ -197,44 +197,41 @@ def filtrar_conteudo(conteudo, modo, detector, indice=None):
             continue
         camadas.append(camada)
 
-    miniaturas = []
-    if modo == 'a':
-        no_indice = set(indice or ())
-        sem_texto = {c['layer_id'] for c in camadas if c.get('tipo') != 'texto' and not c.get('textos')}
-        pedidas = conteudo['miniaturas'] if 'miniaturas' in conteudo else list(indice or ())
-        for lid, caminho in _miniaturas(pedidas):
-            if lid not in sem_texto or caminho not in no_indice or caminho in miniaturas:
-                continue
-            achado = detector.achado_em('miniatura', lid, {'arquivo': caminho})
-            if achado is not None:
-                achados.append(achado)
-                continue
-            miniaturas.append(caminho)
-
-    if modo == 'c':
+    if not com_conteudo:
         return None, achados
-    saida = {'camadas': camadas}
-    if modo == 'a':
-        saida['miniaturas'] = miniaturas
-    return saida, achados
+
+    miniaturas = []
+    no_indice = set(indice or ())
+    sem_texto = {c['layer_id'] for c in camadas if c.get('tipo') != 'texto' and not c.get('textos')}
+    pedidas = conteudo['miniaturas'] if 'miniaturas' in conteudo else list(indice or ())
+    for lid, caminho in _miniaturas(pedidas):
+        if lid not in sem_texto or caminho not in no_indice or caminho in miniaturas:
+            continue
+        achado = detector.achado_em('miniatura', lid, {'arquivo': caminho})
+        if achado is not None:
+            achados.append(achado)
+            continue
+        miniaturas.append(caminho)
+    return {'camadas': camadas, 'miniaturas': miniaturas}, achados
 
 
 # ------------------------------------------------------------------ montagem e impressao
 def envelope_seguro(resultado):
-    """Envelope do modo c sem conteudo, montado so com os campos fixos limpos. Sempre vale contra envelope/1."""
-    return campos_fixos(resultado, 'c')
+    """Envelope sem conteudo, montado so com os campos fixos limpos. Sempre vale contra envelope/1."""
+    return campos_fixos(resultado)
 
 
-def montar(resultado, modo, *, detector=None, gravar_bloqueios=True):
-    """Monta o envelope do Resultado no modo dado. Nunca levanta excecao: se algo falhar, devolve o envelope
-    seguro (modo c, sem conteudo)."""
+def montar(resultado, *, com_conteudo=None, detector=None, gravar_bloqueios=True):
+    """Monta o envelope do Resultado. com_conteudo None vale ter job (resultado.pasta_job). Nunca levanta excecao:
+    se algo falhar, devolve o envelope seguro, sem conteudo."""
     from vapt import contratos
     try:
-        modo = modo if modo in MODOS_DADOS else 'c'
+        if com_conteudo is None:
+            com_conteudo = resultado.pasta_job is not None
         detector = detector or segredos.detector_padrao()
-        env = campos_fixos(resultado, modo)
-        indice = miniaturas_do_indice(resultado.pasta_job) if modo == 'a' else []
-        conteudo, achados = filtrar_conteudo(resultado.conteudo, modo, detector, indice)
+        env = campos_fixos(resultado)
+        indice = miniaturas_do_indice(resultado.pasta_job) if com_conteudo else []
+        conteudo, achados = filtrar_conteudo(resultado.conteudo, detector, indice, com_conteudo=com_conteudo)
         if env['o_que_fazer'] is not None:
             achado = detector.achado_em('o_que_fazer', None, {'o_que_fazer': env['o_que_fazer']})
             if achado is not None:
@@ -256,7 +253,7 @@ def avisos_de_segredo(resultado, *, detector=None, gravar_bloqueios=True):
     arquivo do DA (se houver job) e devolve as linhas do aviso, que dizem onde e qual padrao, nunca o trecho."""
     try:
         detector = detector or segredos.detector_padrao()
-        _, achados = filtrar_conteudo(resultado.conteudo, 'c', detector)
+        _, achados = filtrar_conteudo(resultado.conteudo, detector, com_conteudo=False)
         if isinstance(resultado.o_que_fazer, str):
             achado = detector.achado_em('o_que_fazer', None, {'o_que_fazer': resultado.o_que_fazer})
             if achado is not None:
@@ -272,9 +269,9 @@ def para_linha(env):
     return json.dumps(env, ensure_ascii=False, separators=(',', ':')) + '\n'
 
 
-def imprimir(resultado, modo, fluxo=None, **opcoes):
+def imprimir(resultado, fluxo=None, *, com_conteudo=None, **opcoes):
     """A funcao unica de impressao do envelope: monta, valida e escreve uma linha JSON. Devolve o envelope."""
-    env = montar(resultado, modo, **opcoes)
+    env = montar(resultado, com_conteudo=com_conteudo, **opcoes)
     fluxo = fluxo or sys.stdout
     fluxo.write(para_linha(env))
     fluxo.flush()

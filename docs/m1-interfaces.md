@@ -69,7 +69,7 @@ Códigos (`Codigo`, um `IntEnum`):
 | 21 | OCUPADO | outro processo do Vapt está usando o job |
 | 30 | REGRESSAO_PIOROU | a regressão achou piora contra a linha de base (ou falha de segurança na varredura) |
 
-`vapt.resultado.MODOS_DADOS = ('a', 'b', 'c')`, do mais aberto ao mais fechado. `modo_mais_fechado(*modos)` e `modo_permitido(modo, teto)` fazem as contas.
+`vapt.resultado.MODOS_DADOS`, `modo_mais_fechado` e `modo_permitido` saíram na 0.23.0 (nº229), com os modos de dados.
 
 ## 4. CLI (`vapt/cli.py`)
 
@@ -86,10 +86,10 @@ Códigos (`Codigo`, um `IntEnum`):
 | `vapt.specs` | `spec importar`, `spec confirmar`, `validar` (M3) | frente de specs |
 
   Enquanto o módulo não existe, o subcomando responde código 9 (`nao_disponivel`). Basta criar o módulo com `registrar` para ele entrar; não é preciso mexer no `cli.py`.
-- Opções globais, **antes** do subcomando: `--envelope` e `--teto-modo-dados {a,b,c}`. Exemplo: `vapt --envelope --teto-modo-dados b job proxima <pasta>`.
+- Opção global, **antes** do subcomando: `--envelope`. Exemplo: `vapt --envelope job proxima <pasta>`. O `--teto-modo-dados` saiu na 0.23.0 (nº229); quem ainda o passa recebe o código 2 (uso).
 - No modo humano, a CLI imprime `linhas_humanas`, as contagens, os avisos do detector de segredos (`vapt.sugestao.envelope.avisos_de_segredo`: padrão e camada, nunca o trecho; com job, grava também `sugestoes/segredos-bloqueados.json`) e `O QUE FAZER: ...`, e sai com `resultado.codigo`.
 - No modo envelope, a CLI imprime uma linha só, o envelope (seção 9), pela função única `cli.imprimir_envelope`, que chama `vapt.sugestao.envelope.imprimir`. Erro de argumento vira código 2 sem eco dos argumentos; exceção vira código 1 com o nome do tipo da exceção, sem traceback.
-- O modo do envelope é o que o DA escolheu no passo 1 da tela (`vapt.job.modo_dados.efetivo`, que lê `briefing/modo-dados.json`; decisoes-v1.md, nº170), limitado pelo `teto_modo_dados` do `estado.json` de `resultado.pasta_job` e pelo `--teto-modo-dados`. Sem job, sem escolha ou com a escolha de origem `fixture_de_teste`, o modo é `c`. O campo `modo_dados` do `estado.json` é só o registro do pedido na criação (M7c, K1 e K5).
+- Conteúdo do envelope (0.23.0, nº229): o envelope leva `conteudo` quando o comando tem job (`resultado.pasta_job` não é None) e o resultado traz conteúdo. Sem job, como no `ler` avulso, o envelope sai sem conteúdo. Até a 0.22.1, o conteúdo dependia do modo que o DA escolhia no passo 1 da tela, limitado pelo teto do `estado.json` e pelo `--teto-modo-dados`.
 - Chamada pelo Python do ambiente: `python -I -B -m vapt ...` ou o script `vapt` do ambiente.
 
 ## 5. Contratos (`vapt/contratos`)
@@ -188,7 +188,7 @@ Limites já registrados para o M1:
 | `laudo/bruto/<sha256>/` | saída de cada filho do leitor (seção 8.3) | fase `ler` |
 | `laudo/miniaturas/`, `laudo/contato/`, `laudo/assets/<sha256>.png` | imagens do laudo | fase `ler` |
 | `laudo/.trabalho/` | pasta de trabalho vazia de cada filho; apagada ao fim | fase `ler` |
-| `sugestoes/` | `pacote-modelo.json`, `segredos-bloqueados.json`, e só no modo a `miniaturas/` | `vapt.sugestao` |
+| `sugestoes/` | `pacote-modelo.json`, `segredos-bloqueados.json` e `miniaturas/` (só de camadas sem texto) | `vapt.sugestao` |
 | `log/eventos.jsonl` | eventos e códigos | todos, por `nucleo.registrar_evento` |
 | `.vapt.trava` | trava do job enquanto um comando roda | `vapt.job` |
 
@@ -197,7 +197,7 @@ Toda entrada é congelada: copiada, conferida por sha256 contra a origem, gravad
 ### 7.2 Comandos
 
 ```
-vapt job criar <pasta> --kv <arquivo> [--modo-dados {a,b,c}] [--teto-modo-dados {a,b,c}] [--campanha <pasta>] [--specs <pasta>]
+vapt job criar <pasta> --kv <arquivo> [--campanha <pasta>] [--specs <pasta>]
 (--psd é sinônimo de --kv)
 vapt job proxima <pasta> [--todas]      (ou --job <pasta>)
 vapt job estado <pasta>
@@ -205,7 +205,7 @@ vapt job trocar-entrada <pasta> <entrada/...> <arquivo_novo>
 vapt job remover-entrada <pasta> entrada/fontes/<arquivo>      (M2)
 ```
 
-`--modo-dados` é opcional e não tem valor inicial (M7c, K1): sem ele, `estado.json` grava `"modo_dados": null`; com ele, o valor fica só como registro do pedido. O modo que vale é o que o DA escolhe no passo 1 da tela (nº170), e até lá o job é (c). Estes comandos são do Claude (skills `novo-job` e `continuar`), dos testes e da Trezion; o DA nunca os roda (nº159). Com `--teto-modo-dados`, um modo mais aberto que o teto é recusado. O teto pode vir depois de `criar` ou como opção global antes do subcomando; sem a opção depois de `criar`, vale a global.
+Estes comandos são do Claude (skills `novo-job` e `continuar`), dos testes e da Trezion; o DA nunca os roda (nº159). `--modo-dados` e `--teto-modo-dados` saíram na 0.23.0 (nº229): `job criar` com uma delas sai com o código 2 (uso), sem criar a pasta. `nucleo.criar(pasta, psd, *, campanha=None, specs=None, fases=ESTEIRA, fontes=None)` recebe tudo depois do PSD só por palavra-chave. O `estado.json` novo não grava `modo_dados` nem `teto_modo_dados`. O antigo segue com os dois campos, que o motor ignora.
 
 ### 7.3 Fases, hash e invalidação
 
@@ -239,7 +239,7 @@ Regras para o subcomando que roda como fase: ele recebe `--job <pasta>`, não pe
 
 ```
 vapt ler --job <pasta>                         (fase do job: lê entrada/kv.* e grava em laudo/)
-vapt ler <psd> --saida <pasta>   (avulso, para a regressão; a pasta de saída recebe a mesma árvore de laudo/; o envelope sai sempre no modo c)
+vapt ler <psd> --saida <pasta>   (avulso, para a regressão; a pasta de saída recebe a mesma árvore de laudo/; o envelope sai sempre sem conteúdo)
 opções dos dois usos: --teto-memoria-bytes N e --tempo-max-s N (teto confirmado pelo DA, no lugar do calculado)
 ```
 
@@ -316,21 +316,22 @@ O esquema completo está em `motor/schemas/laudo-1.json`, com os campos de `arqu
 
 ## 9. Envelope de saída (`envelope/1`)
 
-O envelope é a única coisa que o motor imprime com `--envelope`. Campos obrigatórios: `esquema`, `modo_dados`, `comando`, `fase`, `situacao`, `codigo`, `o_que_fazer`, `contagens`, `ids`, `numeros`, `segredos_bloqueados`. O campo `conteudo` é opcional e depende do modo:
+O envelope é a única coisa que o motor imprime com `--envelope`. Campos obrigatórios: `esquema`, `comando`, `fase`, `situacao`, `codigo`, `o_que_fazer`, `contagens`, `ids`, `numeros`, `segredos_bloqueados`. `modo_dados` saiu dos obrigatórios na 0.23.0 (nº229): o esquema ainda aceita o campo, e o motor não o grava. O campo `conteudo` é opcional:
 
-| Modo | `conteudo` |
+| Comando | `conteudo` |
 |---|---|
-| a | `camadas` (layer_id, nome, tipo, situacao, textos) e `miniaturas` (só caminhos `sugestoes/miniaturas/<arquivo>.png`, só de camadas sem texto) |
-| b | só `camadas` |
-| c | ausente |
+| com job (`resultado.pasta_job` não é None) | `camadas` (layer_id, nome, tipo, situacao, textos) e `miniaturas` (só caminhos `sugestoes/miniaturas/<arquivo>.png`, só de camadas sem texto) |
+| sem job (o `ler` avulso, por exemplo) | ausente |
 
-Quem monta: `vapt.sugestao.envelope.montar(resultado: Resultado, modo: str) -> dict`, do agente saida-regressao. A função:
+Até a 0.22.1, o conteúdo dependia do modo: no (a), as camadas e as miniaturas; no (b), só as camadas; no (c), nada.
+
+Quem monta: `vapt.sugestao.envelope.montar(resultado, *, com_conteudo=None, detector=None, gravar_bloqueios=True) -> dict`, do agente saida-regressao. `com_conteudo` None vale `resultado.pasta_job is not None`. Com job, o campo sai mesmo vazio (`{"camadas": [], "miniaturas": []}`), como no modo (a) de antes. `envelope.imprimir(resultado, fluxo=None, *, com_conteudo=None, **opcoes)` imprime a linha. A função `montar`:
 - copia os campos fixos do `Resultado`;
-- passa `resultado.conteudo` pelo detector de segredos (padrões de `segredos.padroes`) e pelo filtro do modo;
+- passa `resultado.conteudo` pelo detector de segredos (padrões de `segredos.padroes`), sempre, e, com conteúdo, deixa só as camadas e as miniaturas do índice de camadas sem texto (`filtrar_conteudo`; o índice só é lido com conteúdo);
 - tira do envelope toda camada com achado (nome e textos) e soma em `segredos_bloqueados`. O detalhe (layer_id e nome do padrão, nunca o trecho achado) vai para `sugestoes/segredos-bloqueados.json` do job, que só o DA vê;
 - devolve um dict que valida contra `envelope/1`.
 
-Enquanto `vapt.sugestao.envelope` não existe, a CLI usa `cli.envelope_minimo`, que sempre devolve o modo `c`, sem `conteudo`.
+Enquanto `vapt.sugestao.envelope` não existe, a CLI usa `cli.envelope_minimo`, que sempre devolve o envelope sem `conteudo` e sem `modo_dados`.
 
 Contratos da saída e da regressão: `segredos-bloqueados/1` (`sugestoes/segredos-bloqueados.json`, só para o DA), `pacote-modelo/1` (`sugestoes/pacote-modelo.json`) e `regressao/1` (`<saida>/regressao-<data>.json`).
 
@@ -382,7 +383,9 @@ vapt regressao --corpus <pasta dos PSDs> --linha-de-base <pasta com <slug>/laudo
 - Arquivos acima de `regressao.arquivo_grande_bytes` rodam um de cada vez.
 - Saída: `<saida>/regressao-<data>.json` e o código 0 se nada piorou; com piora, código 30.
 - A prova de pixel piora quando passa da base mais `regressao.tolerancia_prova_pixel_pct` (hoje 0).
-- Verificações de segurança por arquivo (`verificacoes` no relatório): a saída padrão do `ler` no modo c fica em `<saida>/<slug>/saida-padrao.txt` e é varrida contra os nomes de camada, os textos e os trechos do próprio laudo, o caminho, o nome do arquivo e as pastas dele; o relatório guarda só contagens. Termo curto (abaixo de `regressao.varredura_min_caracteres`) é procurado como palavra inteira só no texto livre (`o_que_fazer` e `conteudo`) e conta como achado quando não é palavra dos textos fixos do motor. No menor arquivo que leu sem erro, a regressão roda também `job criar` e `job proxima` no modo c (`verificacoes.job_modo_c`) e varre a saída padrão, a saída de erro, o `estado.json`, o log e o pacote-modelo. O gancho de auditoria é conferido em `bruto/*/estrutura.json` e nas recusas, e os linkados usados são contados. Achado, alarme ou linkado usado conta como piora. O caminho do job no modo c que falha (`job criar` ou `job proxima` com código diferente de 0, ou sem laudo) entra em `falhas_de_seguranca`, e quando nenhum arquivo comparado leu sem erro e o job não roda, `verificacoes.job_modo_c_nao_rodou` fica 1 e também conta como falha de segurança.
+- Verificações de segurança por arquivo (`verificacoes` no relatório): a saída padrão do `ler` avulso, que sai sem conteúdo, fica em `<saida>/<slug>/saida-padrao.txt` e é varrida contra os nomes de camada, os textos e os trechos do próprio laudo, o caminho, o nome do arquivo e as pastas dele; o relatório guarda só contagens. Termo curto (abaixo de `regressao.varredura_min_caracteres`) é procurado como palavra inteira só no texto livre (`o_que_fazer` e `conteudo`) e conta como achado quando não é palavra dos textos fixos do motor. O gancho de auditoria é conferido em `bruto/*/estrutura.json` e nas recusas, e os linkados usados são contados. Achado, alarme ou linkado usado conta como piora.
+- Varredura do job (0.23.0, nº229, item 8; `regressao.executar.verificar_job(item, pasta, python=None)`): no menor arquivo que leu sem erro, a regressão grava a fonte gerada pelo motor (`render.autoteste.gerar_fonte()`) num `.ttf` fora do job e roda `job criar <pasta>/job --kv <arquivo> --fontes <ttf>`, `job proxima <job> --todas` e `sugestao pacote --job <job>`. Ela varre a saída padrão e a de erro dos três, o `estado.json`, `log/eventos.jsonl`, `sugestoes/pacote-modelo.json` e `sugestoes/pacote-specs.json`. O job manda ao Claude o conteúdo de todo job, então nomes e textos de camada não são procurados nele. Procura só duas coisas: segredo (`segredos.detector_padrao().procurar`, linha a linha, só os achados que o detector bloqueia; o sinal de entropia que só registra não conta) e trechos do arquivo de fonte (`chromium.navegador.trechos`, o mesmo de `test_fontes`, em bytes crus, em hex minúsculo e maiúsculo e em base64 nos três alinhamentos). O sha256 da fonte em `estado.json` e o nome do arquivo não contam. O resultado fica em `verificacoes.job`: `segredos`, `fonte`, `falhou`, `codigo_criar`, `codigo_proxima`, `codigo_pacote`, `arquivos_varridos` e `stderr_bytes`.
+- `falhou` quer dizer `job criar` ou `sugestao pacote` com código diferente de 0, laudo ausente ou `job proxima` em erro interno ou auditoria. `PORTAO` (10) e `FASE_FALHOU` de fase depois de `ler` não contam, porque a fonte gerada não casa com a do KV do corpus; o código fica no resultado. Os totais são `job_verificados`, `job_segredos`, `job_fonte` e `job_falhas`. `falhas_de_seguranca` soma `job_segredos`, `job_fonte`, `job_falhas` e `job_nao_rodou`, que fica 1 quando nenhum arquivo comparado leu sem erro e o job não roda. O relatório antigo, com `job_modo_c` e `job_modo_c_*`, abre sem erro: os totais são lidos com `.get`, e as chaves antigas são ignoradas.
 - Também contam como piora: camada que fica mais grave (lida para degradada ou bloqueante, degradada para bloqueante) sem causa específica, camada que existe na linha de base e some agora (campo `existencia`, com ou sem `mudanca_de_versao`; entra em `camadas_mais_graves`), arquivo da linha de base que sumiu do corpus (`so_na_base`) e arquivo do corpus sem linha de base (`sem_base`). A causa `b3_fontes_conferidas_no_m2` só vale para camada com o alerta `fonte_nao_conferida`.
 - A prova de pixel compara as contagens inteiras quando os dois lados as têm; contra a sonda, que grava a porcentagem com 4 casas, a de agora é levada à mesma resolução.
 - O relatório leva `base_execucao` (tempo de relógio e paralelo da rodada da sonda, de `execucao.json` da linha de base), e o resumo mostra os dois tempos de relógio, separados das somas por arquivo.
@@ -390,11 +393,11 @@ vapt regressao --corpus <pasta dos PSDs> --linha-de-base <pasta com <slug>/laudo
 ## 12. Plugin e ambiente
 
 - Marketplace na raiz (`.claude-plugin/marketplace.json`, nome `vapt`, dono Trezion), plugin em `plugins/vapt` (`plugin.json` com nome `vapt` e versão `0.1.0`). A versão fica só no `plugin.json`; o motor lê a versão dali (`vapt.__version__`).
-- `plugin.json` declara `userConfig.teto_modo_dados` (`options` a, b, c, obrigatório, sem padrão). Nas skills, o valor entra por `${user_config.teto_modo_dados}`, e a skill passa `--teto-modo-dados` ao motor. Em gancho, o valor chega como `CLAUDE_PLUGIN_OPTION_TETO_MODO_DADOS` (https://code.claude.com/docs/en/plugins-reference.md, User configuration).
+- `plugin.json` não tem `userConfig` desde a 0.23.0 (nº229). Até a 0.22.1, declarava `userConfig.teto_modo_dados` (`options` a, b, c, obrigatório, sem padrão), que as skills passavam ao motor por `--teto-modo-dados`. O valor que o Claude Code guardou na instalação fica sem uso.
 - Chromium fixado (M2): depois do ambiente Python, o preparo confere o headless shell da revisão que o Playwright do venv pede (`playwright/driver/package/browsers.json`, nome `chromium-headless-shell`) em `${CLAUDE_PLUGIN_DATA}/ms-playwright`. Se a pasta `chromium_headless_shell-<revisão>` não tem a marca `INSTALLATION_COMPLETE`, ele roda `python -I -m playwright install --only-shell chromium` com `PLAYWRIGHT_BROWSERS_PATH=${CLAUDE_PLUGIN_DATA}/ms-playwright`; já presente, não baixa. Vale também no caminho rápido (ambiente pronto sem o Chromium: `acao` `chromium`). A etapa `chromium` entra em `preparo.json` com `codigo`, `tempo_s` e `baixado`, e `preparo.json.chromium` diz `presente`, `baixado` ou `falhou`. A falha do download não desfaz o ambiente Python: a linha de situação avisa e o doctor confere. O motor aponta o Playwright para a mesma pasta (`vapt.chromium.apontar_playwright`): `PLAYWRIGHT_BROWSERS_PATH` quando já vem definido; no ambiente do plugin, `<pasta de dados>/ms-playwright`; fora dele, o padrão do Playwright.
 - Doctor (M2): além do M1, confere a versão fixada do fontTools e do Playwright (pelos metadados, sem importar o fontTools), o Chromium fixado na pasta de navegadores do motor (`chromium_fixado`) e um carregamento de verdade (`fonte_no_chromium`): uma fonte sintética gerada num filho com o fontBuilder, servida pela rota própria no loopback, carregada pelo `@font-face` e conferida por CDP (face `isCustomFont` com o nome PostScript do arquivo), com a contagem de cópias no cache. Sem o Chromium, `fonte_no_chromium` sai `pulado`; `--sem-chromium` pula só essa verificação (desenvolvimento).
 - Ambiente do plugin em `${CLAUDE_PLUGIN_DATA}`: o preparo (`scripts/preparar_ambiente.py`, que a skill doctor roda no passo 1 desde a 0.22.0; antes, o gancho SessionStart) cria o venv, instala `motor/requirements.lock` com `python -m pip install --require-hashes --no-deps --only-binary=:all: -r <lock>` e instala o motor com `python -m pip install --no-deps --no-build-isolation -e ${CLAUDE_PLUGIN_ROOT}/motor`. O motor usa um backend de construção próprio (`motor/_construcao/construir.py`), sem setuptools, que só aceita instalação editável. A instalação editável grava um `.pth` com o caminho de `motor/`; como `${CLAUDE_PLUGIN_ROOT}` muda a cada versão do plugin, o preparo tem de refazer esse passo quando o caminho mudar, mesmo com o lock igual.
-- O preparo grava `${CLAUDE_PLUGIN_DATA}/interpretador.json` com o caminho do Python do ambiente, porque `${CLAUDE_PLUGIN_ROOT}` e `${CLAUDE_PLUGIN_DATA}` não existem no Bash do Claude. A skill lê esse arquivo e chama `"<python>" -I -B -m vapt --envelope --teto-modo-dados <teto> <comando> ...`.
+- O preparo grava `${CLAUDE_PLUGIN_DATA}/interpretador.json` com o caminho do Python do ambiente, porque `${CLAUDE_PLUGIN_ROOT}` e `${CLAUDE_PLUGIN_DATA}` não existem no Bash do Claude. A skill lê esse arquivo e chama `"<python>" -I -B -m vapt --envelope <comando> ...`.
 - O lock só tem hashes de Windows x86-64 com CPython 3.14. Os de Mac entram no porte.
 
 ## 13. Testes
@@ -407,7 +410,7 @@ vapt regressao --corpus <pasta dos PSDs> --linha-de-base <pasta com <slug>/laudo
 ## 14. Pendências da fundação
 
 - O detector de números sem fonte cobre comparações e constantes em maiúsculas. Número de regra escondido em argumento padrão de função ou em chamada (`round(x, 3)`, `max(a, 8)`) não é pego; a revisão de código cobre esse caso.
-- `--envelope` e `--teto-modo-dados` só valem antes do subcomando.
+- `--envelope` só vale antes do subcomando.
 - A trava do job (`.vapt.trava`) não detecta processo morto: depois de uma queda, o DA apaga o arquivo, como diz o O QUE FAZER.
 - `interpretador.json` e `preparo.json`, gravados pelo preparo só com a biblioteca padrão, ainda não têm esquema em `motor/schemas`; o doctor lê os dois de forma defensiva.
 
@@ -443,7 +446,7 @@ Dono: frente de fontes do M2. Arquivos: `motor/vapt/fontes/`, `motor/vapt/chromi
 ### Entrada `entrada/fontes/`
 
 ```
-vapt job criar <pasta> --kv <psd> [--modo-dados {a,b,c}] [--fontes <arquivo ou pasta> ...]
+vapt job criar <pasta> --kv <psd> [--fontes <arquivo ou pasta> ...]
 vapt job trocar-entrada <pasta> entrada/fontes/<arquivo> <arquivo novo>      (troca ou acrescenta)
 ```
 
@@ -547,8 +550,8 @@ Um documento com `tipo` `rascunho`, `formatos_do_job` ou `perfil`, e as listas `
 
 ### Propostas do Claude (`sugestoes/pacote-specs.json` e `sugestoes/mapeamento-specs.json`)
 
-- `pacote-specs/1`: nos modos a e b, os trechos (folha, id, página, texto, rótulo, seção, se já foram mapeados) depois do detector de segredos (texto e rótulo com achado: o trecho sai; seção com achado: só a seção sai; alvo, chave ou veiculador com achado: sai; tudo conta em `segredos_bloqueados`, origem `trecho_spec` em `segredos-bloqueados.json`) e os alvos (ids e chaves); no modo c, só contagens.
-- `mapeamento-specs/1`, escrito pelo Claude: cada proposta tem `folha`, `trecho`, `campo` (lista fechada), `alvo` opcional, `adicionais` (outros trechos da mesma página) e `recorte_texto` (pedaço literal do trecho). Não há lugar para valor nem número. O motor extrai o número do texto do trecho; o valor sai `rascunho` com `mapeamento: proposta_do_modelo`. Proposta com trecho inexistente ou com `recorte_texto` que não está no trecho, ou que parte palavra ou número ("5 MB" dentro de "15 MB"), é ignorada (`propostas_ignoradas`); no modo c, todas (`propostas_ignoradas_modo_c`).
+- `pacote-specs/1`: os trechos (folha, id, página, texto, rótulo, seção, se já foram mapeados) depois do detector de segredos (texto e rótulo com achado: o trecho sai; seção com achado: só a seção sai; alvo, chave ou veiculador com achado: sai; tudo conta em `segredos_bloqueados`, origem `trecho_spec` em `segredos-bloqueados.json`) e os alvos (ids e chaves). Até a 0.22.1, no modo c, o pacote levava só contagens.
+- `mapeamento-specs/1`, escrito pelo Claude: cada proposta tem `folha`, `trecho`, `campo` (lista fechada), `alvo` opcional, `adicionais` (outros trechos da mesma página) e `recorte_texto` (pedaço literal do trecho). Não há lugar para valor nem número. O motor extrai o número do texto do trecho; o valor sai `rascunho` com `mapeamento: proposta_do_modelo`. Proposta com trecho inexistente ou com `recorte_texto` que não está no trecho, ou que parte palavra ou número ("5 MB" dentro de "15 MB"), é ignorada (`propostas_ignoradas`). Até a 0.22.1, no modo c, todas eram ignoradas (`propostas_ignoradas_modo_c`, que saiu na 0.23.0).
 
 ### `vapt spec confirmar --job <pasta> [--formato <chave>] [--campo <campo>]`
 
@@ -665,13 +668,13 @@ Dono: frente de derivação do M5. Arquivos: `motor/vapt/briefing/` (`modelo.py`
 
 ### Contrato `briefing/1` (`briefing/briefing-confirmado.json`)
 
-Todo campo de decisão é `{valor, situacao, origem}` (situação `confirmado` ou `pendente`; origem `da`, `decisao_10`, `folha` ou `fixture_de_teste`, com a referência). Cabeçalho: hashes do laudo, das specs (os formatos do job quando há formato confirmado, senão o rascunho), do design system e da conferência de fontes; origem (`da` ou `fixture_de_teste`), meio (`tela`, `terminal`, `importar_teste`), quem e quando. Campos: quadro, funções (por grupo ou por camada, com observação), cobertas (o DA aceita ou inverte a função da regra da decisão 10), regras de escala por função, regras das camadas indeterminado, âncoras por eixo (por função ou por elemento, sem padrão), lockup de governo, sujeitos, formatos (id, chave das specs, largura, altura, rotação, sufixos), famílias (faixa, base, número de mestres), mestres (a do KV e as próprias, com a caixa de cada elemento e as quebras aprovadas), opções de texto e modo de dados.
+Todo campo de decisão é `{valor, situacao, origem}` (situação `confirmado` ou `pendente`; origem `da`, `decisao_10`, `folha` ou `fixture_de_teste`, com a referência). Cabeçalho: hashes do laudo, das specs (os formatos do job quando há formato confirmado, senão o rascunho), do design system e da conferência de fontes; origem (`da` ou `fixture_de_teste`), meio (`tela`, `terminal`, `importar_teste`), quem e quando. Campos: quadro, funções (por grupo ou por camada, com observação), cobertas (o DA aceita ou inverte a função da regra da decisão 10), regras de escala por função, regras das camadas indeterminado, âncoras por eixo (por função ou por elemento, sem padrão), lockup de governo, sujeitos, formatos (id, chave das specs, largura, altura, rotação, sufixos), famílias (faixa, base, número de mestres), mestres (a do KV e as próprias, com a caixa de cada elemento e as quebras aprovadas) e opções de texto. O modo de dados saiu na 0.23.0 (nº229): o briefing antigo que traz o campo continua válido, e o motor o ignora e o tira no próximo salvar.
 
 Nota da 0.19.0 (nº213): a origem `padrao_marca` é legado da 0.9 a 0.18. Na 0.19.x e na 0.20.0 ficou no enum de `origem.tipo` só para ler briefing antigo, e nada novo gravava essa origem. Saiu do enum na 0.20.1 (nº223).
 
 **Herança** (`modelo.resolver`): a função dada a uma camada vale sobre a do grupo mais próximo; a camada coberta no KV sem função própria pede a decisão do DA sobre a sugestão da decisão 10; camada desenhável sem função é erro. Só a função resolvida chega ao layout, à validação e aos testes. A camada fora do quadro escolhido e a invisível ficam de fora (contagem).
 
-**Conferência** (`modelo.conferir`): recusa pendente obrigatório (quadro, modo de dados, famílias), indeterminado sem observação, camada sem função, coberta sem decisão, função sem regra de escala, elemento (com tinta no canvas da mestre) sem âncora, formato repetido e mestre própria de formato que não existe. Exceção, regra e âncora pendentes não valem (a falta é conferida pelo que elas resolvem).
+**Conferência** (`modelo.conferir`): recusa pendente obrigatório (quadro e famílias; o modo de dados saiu na 0.23.0, nº229), indeterminado sem observação, camada sem função, coberta sem decisão, função sem regra de escala, elemento (com tinta no canvas da mestre) sem âncora, formato repetido e mestre própria de formato que não existe. Exceção, regra e âncora pendentes não valem (a falta é conferida pelo que elas resolvem).
 
 ### Comandos do briefing
 
@@ -993,7 +996,7 @@ Revisão da correção:
 ### Laço de correção: "Salvar e seguir" e "o que mudou" (M7b, fase E)
 
 O roteiro de ponta a ponta do laço de correção (`testes/e2e/test_laco_correcao.py`) achou dois defeitos, corrigidos assim:
-- D1, o botão que não voltava. `briefing.salvar.situacao_na_tela` comparava com o briefing gravado só as famílias (versão, edições, quebras), o giro e a prancheta. A função de uma camada, a regra e a âncora do Design system ficavam de fora, e a tela dizia "Briefing salvo" depois de uma mudança só no passo 2. Agora a tela monta o briefing que o gravador gravaria (`montar`, a mesma função do `salvar`, com a origem do gravado e o modo de `briefing/modo-dados.json`) e o compara com o gravado por `_decisoes`, que tira só o cabeçalho, o carimbo da confirmação de cada família e a ordem das famílias e das quebras. Assim, todo campo que o gravador escreve a partir do rascunho entra na comparação, e a tela pede "Salvar e seguir" quando salvar mudaria o briefing. A família confirmada de novo com a mesma versão, as mesmas edições e as mesmas quebras continua salva.
+- D1, o botão que não voltava. `briefing.salvar.situacao_na_tela` comparava com o briefing gravado só as famílias (versão, edições, quebras), o giro e a prancheta. A função de uma camada, a regra e a âncora do Design system ficavam de fora, e a tela dizia "Briefing salvo" depois de uma mudança só no passo 2. Agora a tela monta o briefing que o gravador gravaria (`montar`, a mesma função do `salvar`, com a origem do gravado e o modo de `briefing/modo-dados.json`; o modo saiu na 0.23.0, nº229) e o compara com o gravado por `_decisoes`, que tira só o cabeçalho, o carimbo da confirmação de cada família e a ordem das famílias e das quebras. Assim, todo campo que o gravador escreve a partir do rascunho entra na comparação, e a tela pede "Salvar e seguir" quando salvar mudaria o briefing. A família confirmada de novo com a mesma versão, as mesmas edições e as mesmas quebras continua salva.
 - D2, a lista com itens que não aconteceram. A derivação em memória do salvar seletivo (`derivacao.nucleo.preparar(pasta, briefing=b)`) conferia a regra de cada elemento contra o briefing gravado de antes (`_esperado`), sem olhar o briefing novo `b`. Com a função trocada no passo 2, a validação `regra_por_funcao` reprovava, o formato saía devolvido ou pela galeria, e a lista "o que mudou" trazia a volta para o DA, a origem da galeria e caixas que andaram. Agora o contexto de `preparar` com `briefing` leva `em_memoria`, e `_esperado` confere contra o briefing do contexto, como já fazia na tela (`da_tela`). Os itens de cada afetado também passam a sair da derivação que o próprio salvar gravou: `salvar._base_das_mudancas` guarda as derivações gravadas antes e o briefing de antes resolvido, e, depois de `derivar`, `_mudancas_da_gravada` refaz os itens com os formatos derivados. `briefing/historico/mudancas/<seq>.json` é gravado depois da derivação; se ela falha, ficam os itens da derivação em memória. `salvar._mudancas(pasta, b)` continua com a mesma assinatura.
 - Testes: `testes/test_tela_salvar.py` (`test_situacao_na_tela_*`, `test_derivacao_em_memoria_do_salvar_e_a_gravada_depois`, `test_o_que_mudou_da_troca_de_funcao_e_so_o_item_da_funcao`) e os dois testes de `testes/e2e/test_laco_correcao.py` sem `xfail`. O roteiro clica em "Salvar e seguir" na página e confere que a lista de cada afetado é só a troca de função.
 
@@ -1052,6 +1055,8 @@ Esta seção junta o que as seções "M7c, ..." abaixo detalham passo a passo. F
 
 Na 0.19.0, a nº213 revogou a 190 em Q1, Q2, Q3, Q5 e Q6 (biblioteca da agência, perfil, marca do job e padrão da marca); Q4 (a frase do pedido de sugestões) e Q7 (as miniaturas do modo a) continuam valendo. O que saiu e o que fica por compatibilidade está na seção "0.19.0, a biblioteca da agência sai", no fim deste documento.
 
+Na 0.23.0, a nº229 tirou os modos de dados e o teto. Todo job se comporta como o modo (a): o Claude recebe metadados, textos das camadas depois do filtro de segredos e miniaturas só de camadas sem texto. Saíram a escolha do modo no passo 1, a trava do Salvar sem modo, o teto da instalação, `--teto-modo-dados` e `job criar --modo-dados`. As interfaces de agora estão na seção "0.23.0: um modo de dados só", no fim deste documento. O que as seções M7c dizem de modo e de teto é histórico.
+
 ### Contratos novos
 
 | Contrato | Arquivo | Quem grava | Quem lê |
@@ -1062,9 +1067,11 @@ Na 0.19.0, a nº213 revogou a 190 em Q1, Q2, Q3, Q5 e Q6 (biblioteca da agência
 | `perfil-marca/1` (revogado na 0.19.0, nº213) | `<biblioteca>/marcas/<id>/perfil-marca.json` | motor, pelo ato da tela | tela |
 | `marca-job/1` (revogado na 0.19.0, nº213) | `briefing/marca.json` | motor, pelo ato da tela | tela; o Claude vê só `contagens.marca_escolhida` |
 
-`estado/1` aceita `modo_dados` nulo (job criado sem modo); `rascunho-tela/1` aceita a origem `padrao_marca` por função no Design system (na 0.19.x e na 0.20.0, legado tolerado e ignorado; saiu na 0.20.1, nº223); `medicoes-tela/1` ganha o passo 2. `pacote-modelo/1` fica só para ler job antigo.
+`estado/1` aceita `modo_dados` nulo (job criado sem modo; desde a 0.23.0, o campo e `teto_modo_dados` saíram dos obrigatórios, e o motor não os grava); `rascunho-tela/1` aceita a origem `padrao_marca` por função no Design system (na 0.19.x e na 0.20.0, legado tolerado e ignorado; saiu na 0.20.1, nº223); `medicoes-tela/1` ganha o passo 2. `pacote-modelo/1` fica só para ler job antigo.
 
 ### Fluxo da sugestão de função
+
+**Revogado em parte na 0.23.0 (nº229).** Os passos 1, 2 e 6 saíram: o job não tem modo, os pacotes nascem abertos, e `conferir_pacotes` refaz os pacotes quando o KV mudou ou o pacote não é o do motor. O passo 3 vale sempre, sem a condição do modo. O que segue é o histórico.
 
 1. `job criar` sem `--modo-dados`: o job vale (c) até o DA escolher.
 2. O DA escolhe o modo no passo 1 da tela (ato `modo_dados`). O motor refaz os dois pacotes no modo efetivo (`refazer_pacotes`): no (a), copia para `sugestoes/miniaturas/` só as camadas que `miniatura_permitida` aceita; no (b) e no (c), apaga a pasta; no (c), apaga também as sugestões. A escolha com origem `fixture_de_teste` continua valendo (c).
@@ -1087,7 +1094,7 @@ Na 0.19.0, a nº213 revogou a 190 em Q1, Q2, Q3, Q5 e Q6 (biblioteca da agência
 | O quê | Leitura pelo Claude | Escrita pelo Claude |
 |---|---|---|
 | `sugestoes/pacote-modelo.json`, `sugestoes/pacote-specs.json` | sim | não (`MOTIVO_SUGESTOES`) |
-| `sugestoes/miniaturas/**` (só existe no modo a) | sim | não (`MOTIVO_SUGESTOES`) |
+| `sugestoes/miniaturas/**` (só existia no modo a; desde a 0.23.0, em todo job) | sim | não (`MOTIVO_SUGESTOES`) |
 | `sugestoes/sugestoes.json`, `sugestoes/mapeamento-specs.json` | sim | sim |
 | `sugestoes/sugestoes-validadas.json` | não | não (`MOTIVO_SUGESTOES`) |
 | `sugestoes/segredos-bloqueados.json` e o resto do job (`estado.json`, `entrada/`, `laudo/`, `briefing/`, `derivacao/`, `ds/`, `specs/`, `fontes/`, `medicoes/`, `render/`, `entrega/`) | não (`MOTIVO_LEITURA`) | negada nos arquivos do DA (`ARQUIVOS_DO_DA`: `briefing/`, `derivacao/`, `estado.json`, `specs/confirmacoes.json`, o master e o contrato do render, `entrega/` e afins) |
@@ -1098,9 +1105,11 @@ Vale para Read, Glob, Grep, Bash, PowerShell, Monitor, as ferramentas `mcp__*`, 
 
 ### Skills (tabela 3.5)
 
-`novo-job`, `continuar`, `doctor`, `sugerir-funcoes` e `ler-spec`. Toda chamada do motor sai pelo Python do `interpretador.json`, com `--envelope --teto-modo-dados TETO`; nenhuma pergunta de modo, teto, valor ou regra; nenhum ato do DA; nunca ler a biblioteca da agência. `sugerir-funcoes` e `ler-spec` rodam só quando o DA pede (`disable-model-invocation: false`); `novo-job` e `continuar`, só pela chamada do DA. O teste `test_skills.py` confere essas regras em todas as skills. Revogado na 0.19.0 (nº213): as skills não citam mais a biblioteca da agência nem passam `--biblioteca`.
+`novo-job`, `continuar`, `doctor`, `sugerir-funcoes` e `ler-spec`. Toda chamada do motor sai pelo Python do `interpretador.json`, com `--envelope --teto-modo-dados TETO`; nenhuma pergunta de modo, teto, valor ou regra; nenhum ato do DA; nunca ler a biblioteca da agência. Revogado na 0.23.0 (nº229): as chamadas não levam mais `--teto-modo-dados`, e as skills não citam modo, teto, transcrição, `/feedback`, `/bug` nem `/share`. `sugerir-funcoes` e `ler-spec` rodam só quando o DA pede (`disable-model-invocation: false`); `novo-job` e `continuar`, só pela chamada do DA. O teste `test_skills.py` confere essas regras em todas as skills. Revogado na 0.19.0 (nº213): as skills não citam mais a biblioteca da agência nem passam `--biblioteca`.
 
 ## M7c S1: miniaturas permitidas do modo (a) (`vapt/sugestao/miniaturas.py`)
+
+**Nota da 0.23.0 (nº229).** A regra de `miniatura_permitida` e `camadas_permitidas` não mudou e vale para todo job. `gravar_miniaturas(pasta_job, *, laudo=None, bloqueados=(), detector=None)` perdeu o `modo` e faz sempre o que fazia no (a). `apagar_pasta(pasta_job)` só apaga `sugestoes/miniaturas/`. O aviso da letra desenhada ficava no texto do modo (a) e saiu da tela com a seção do modo. A revisão da 0.23.0 o trouxe de volta, porque a nº229 (2) mantém a nº190 Q7 e a nº192: a tela o mostra no passo 2, junto da frase do pedido de sugestões ou do resumo das sugestões (`tela.funcoes.AVISO_MINIATURA`), e a skill `sugerir-funcoes` o diz no passo da tela.
 
 Decisão 190, Q7: no modo (a), vão ao Claude só imagens de camadas sem texto, e na dúvida a camada fica de fora. A regra mora numa função só, `miniatura_permitida(camada, laudo, contexto=None, *, pasta_laudo=None)`, que lê o `laudo/1` e, para o smart object, a estrutura interna que o leitor gravou em `pasta_laudo/bruto/<sha256>/estrutura.json`:
 
@@ -1121,6 +1130,8 @@ Risco declarado: letra desenhada em pixel ou forma vetorial não aparece no laud
 Testes: `testes/test_sugestao_miniaturas.py`, com laudos sintéticos para cada regra e o gerador `sinteticos.miniaturas` (um caso de cada regra num PSD só; `sinteticos.CASOS_MINIATURAS` diz o que entra) lido pelo leitor isolado.
 
 ## M7c K1: job sem modo na criação e a skill `novo-job` reescrita
+
+**Revogado na 0.23.0 (nº229).** `--modo-dados` e `--teto-modo-dados` saíram de `job criar` e dão o código 2 (uso). `nucleo.criar(pasta, psd, *, campanha=None, specs=None, fases=ESTEIRA, fontes=None)` não recebe mais modo nem teto, e o estado novo não grava os dois campos. O envelope do `job criar` sai com conteúdo, como o de todo comando com job. O que segue é o histórico.
 
 `vapt job criar` não pede mais o modo de dados. `--modo-dados` ficou opcional: sem ele, `estado.json` grava `"modo_dados": null`; com ele, o valor fica só como registro do pedido e continua recusado quando é mais aberto que o teto (`--teto-modo-dados`). O modo que vale continua sendo o que o DA escolhe no passo 1 da tela (decisoes-v1.md, nº170), e até essa escolha o envelope, o pacote e as sugestões tratam o job como modo (c).
 
@@ -1175,17 +1186,21 @@ Testes: `test_gancho_leitura.py` (novo).
 
 ## M7c, K2: a skill `continuar`
 
+**Revogado em parte na 0.23.0 (nº229).** A skill não tem mais o passo do teto nem pergunta ou leitura de modo, e as chamadas não levam `--teto-modo-dados`. Os lembretes da limpeza das transcrições e de `/feedback`, `/bug` e `/share` saíram (item 7). O que segue é o histórico.
+
 `skills/continuar/SKILL.md` (nova) retoma um job que já existe (arquitetura-v1.md, 3.5: "Lê o estado e segue da próxima fase"). Ela não tem `references/` própria: lê as três referências da `novo-job` (`regras-do-modelo.md`, `fluxo.md`, `glossario.md`), e os passos 2, 6, 7 e 8 têm o mesmo número e o mesmo sentido nas duas skills, porque as referências citam "passo 2", "passo 7" e "passo 8 da skill".
 
 - Estado: só pelo envelope de `job estado` (`situacao`, `codigo`, `fase`, `contagens.fases_validas`, `contagens.fases`, `contagens.bloqueios_pendentes`); a skill nunca lê arquivo da pasta do job (7.4, P1).
 - Decisão: `codigo` diferente de 0, explica sem comando (pasta que não é job: pede o caminho de novo ou indica `/vapt:novo-job`; 21: espera); `contagens.fases_validas` menor que `contagens.fases`: roda `job proxima` uma fase por vez, mesmo com bloqueio pendente, porque aí a `fase` é a próxima do motor e não a do bloqueio (o portão e o `concluido` levam à tela); fases em dia com bloqueio pendente: a `fase` é a do bloqueio, a skill explica por ela e oferece trocar fonte ou folha (passo 7) ou a tela (passo 8); `fase` nula e sem bloqueio: é o `concluido`, o que falta é clique do DA, e a skill reabre a tela com `tela abrir --biblioteca "BIBLIOTECA"`. Na 0.19.0 (nº213), a linha da tela saiu sem `--biblioteca`.
 - Resíduo do K1: o texto `FIM` de `job/fases.py` e os `o_que_fazer` do núcleo citam comandos de terminal. A skill nunca os repassa ao DA; ela não roda outro comando citado no `o_que_fazer` (`spec importar`, `ds montar`, `fontes conferir`): fase que falha duas vezes seguidas leva ao doctor e, depois dele, ao aviso à Trezion.
-- Mantidos da `novo-job`: `--teto-modo-dados TETO` em toda chamada do motor, `--biblioteca` sempre passada à tela (o motor trata a vazia como não configurada), a pasta do job só por caminho absoluto com a dica de "Copiar como caminho", nenhuma pergunta de modo, teto, valor ou regra, os avisos de `/feedback`, `/bug`, `/share`, da limpeza das transcrições e da entrega no próximo marco. `disable-model-invocation: true`, como a `novo-job`: a skill roda só quando o DA a chama. O `--biblioteca` saiu na 0.19.0 (nº213).
+- Mantidos da `novo-job`: `--teto-modo-dados TETO` em toda chamada do motor (saiu na 0.23.0, nº229), `--biblioteca` sempre passada à tela (o motor trata a vazia como não configurada), a pasta do job só por caminho absoluto com a dica de "Copiar como caminho", nenhuma pergunta de modo, teto, valor ou regra, os avisos de `/feedback`, `/bug`, `/share` e da limpeza das transcrições (saíram na 0.23.0, nº229) e o aviso da entrega no próximo marco. `disable-model-invocation: true`, como a `novo-job`: a skill roda só quando o DA a chama. O `--biblioteca` saiu na 0.19.0 (nº213).
 - Tela já aberta nesta conversa: a skill pergunta se a janela continua aberta antes de abrir outra.
 
 Testes: `test_skill_continuar.py` (novo): texto da skill (teto, subcomandos permitidos, sem ato do DA, sem terminal, sem pergunta de modo, biblioteca vazia sem guarda que cite o marcador, passos alinhados com as referências da `novo-job`, caminhos só pela raiz do plugin, sem travessão) e o contrato do envelope que a skill lê (`job estado` de um job novo: `fase` `ler`, 0 bloqueio, modo c; pasta que não é job: código diferente de 0; fases em dia: `fase` nula e o texto `FIM`; bloqueio na fase `fontes` com `ds` por rodar: `fase` `ds`; o ramo de bloqueio do passo 5 só vale com `fases_validas` igual a `fases`).
 
 ## M7c, K4: a skill `ler-spec`
+
+**Revogado em parte na 0.23.0 (nº229).** A skill não lê mais o modo do envelope nem para no modo (c), e as chamadas não levam `--teto-modo-dados`. O pacote das specs vem sempre aberto. O que segue é o histórico.
 
 O mapeamento de specs saiu da `novo-job` (K1) para `plugins/vapt/skills/ler-spec/SKILL.md`. A `novo-job` e o `references/fluxo.md` dela já indicavam `/vapt:ler-spec`; a K4 não mexeu na `novo-job`.
 
@@ -1236,6 +1251,8 @@ Testes da revisão em `testes/test_marca_perfil.py`: 22 comandos negados novos, 
 
 ## M7c, S2: `pacote-modelo/2` refeito sempre que o modo ou o PSD muda (`vapt/sugestao/pacote.py`)
 
+**Revogado em parte na 0.23.0 (nº229).** O pacote não tem mais modo: `montar_pacote(laudo, *, job_id=None, detector=None, miniaturas=None)`, `gravar_pacote(pasta_job, *, detector=None)`, `refazer_pacotes(pasta_job)` e `conferir_pacotes(pasta_job)` (era `conferir_modo`). `modo_do_job`, `definir_teto_do_processo` e o teto do processo saíram. O esquema aceita o `modo_dados` do pacote antigo, e os condicionais por modo saíram. Ver a seção "0.23.0: um modo de dados só". O que segue é o histórico.
+
 Contrato novo `pacote-modelo/2` (`schemas/pacote-modelo-2.json`). O `pacote-modelo/1` fica só para leitura de jobs antigos (`pacote.ler_pacote` aceita os dois). Mudanças em relação ao `/1`:
 
 - sai o campo `nota` ("Rascunho do M1");
@@ -1270,6 +1287,8 @@ Medição (`plano_m7c.md`, seção 4, em 7 jobs sintéticos: o PSD das miniatura
 Testes: `testes/test_sugestao_pacote.py`, `testes/test_sugestao_envelope.py` e `testes/test_integracao.py` (troca do PSD no modo (a), queda de teto com a escolha (a) gravada, `ler` e `spec importar` com o teto (c) depois da queda, e `job trocar-entrada` fechando o pacote do KV antigo).
 
 ## M7c, S3: `sugestoes/1` e o importador validado (`vapt/sugestao/importar.py`, `schemas/sugestoes-1.json`)
+
+**Revogado em parte na 0.23.0 (nº229).** `importar.importar(pasta_job)` não tem teto nem a recusa `modo_c`, e o resultado não tem `modo`. O validado novo não grava `modo_dados`; o antigo, com o campo, continua válido (`modo_dados` exige `job_id` e `arquivo_sha256`). No arquivo do Claude, `modo_dados`, `job_id` e `arquivo_sha256` continuam recusados como `campo_extra`. O que segue é o histórico.
 
 O Claude escreve `sugestoes/sugestoes.json`; o motor confere e grava `sugestoes/sugestoes-validadas.json`. Os dois seguem o contrato novo `sugestoes/1`:
 
@@ -1341,7 +1360,7 @@ O DA nunca roda comando (decisoes-v1.md, nº159). Os textos que ele pode ver, pe
 - `tela.O_QUE_FAZER_RECUSA`: sem comando. Briefing ausente, rascunho, desatualizado ou com problema e fase desatualizada pedem ao Claude para seguir o job e abrir a tela de novo; navegador ausente, que não abriu ou que não respondeu e o erro interno pedem ao Claude para conferir a instalação (doctor).
 - `job/fases.py`: `SE_A_FASE_FALHA` ("Peça ao Claude para seguir o job; se a falha voltar, peça a ele para conferir a instalação do Vapt (doctor).") entra no `o_que_fazer` das cinco fases da esteira. O `FIM` diz que o resto do job (modo de dados, valores de spec, briefing, render e aprovação) é clique do DA na tela e que a entrega chega no próximo marco. Os `FIM_M1` a `FIM_M6`, que citavam comandos de terminal, saíram (ninguém os importava).
 - `job/nucleo.py`: `conferir_job`, `calcular_proxima` (fase que falhou sem texto próprio, fase que ainda não rodou), a entrada alterada fora do motor e o arquivo de entrega aberto pedem ao Claude, sem comando. Os erros de uso de `job criar`, `job trocar-entrada` e `job remover-entrada` (opção `--kv`, `--fontes`, caminho da entrada) continuam citando a opção: só o Claude e os testes rodam esses comandos.
-- Seção 4 e 7.2 deste documento: o modo do envelope vem da escolha do DA na tela (`briefing/modo-dados.json`), limitada pelos tetos, e `--modo-dados` do `job criar` é opcional e só registro.
+- Seção 4 e 7.2 deste documento: o modo do envelope vem da escolha do DA na tela (`briefing/modo-dados.json`), limitada pelos tetos, e `--modo-dados` do `job criar` é opcional e só registro. Revogado na 0.23.0 (nº229): sem modo, as duas seções foram reescritas, e o `FIM` das fases não cita mais o modo de dados.
 
 Teste `testes/test_humano_textos_da.py`: varre cada texto acima em tempo de execução e, pelo código (`ast`), cada `o_que_fazer=`, chave `'o_que_fazer'`, constante `O_QUE_FAZER*` e `FIM*` de `humano.py`, `tela/__init__.py`, `job/fases.py` e `job/nucleo.py` (menos `SO_DO_CLAUDE`, com o motivo) contra comando entre aspas, subcomando do motor, opção de linha de comando, "terminal", "Prompt de Comando", "PowerShell", "rode", "digite", `<pasta>`, travessão e "não é X, é Y". `test_humano_painel.py` e `test_render.py` passam a esperar o texto novo.
 
@@ -1355,6 +1374,8 @@ Revisão do K5:
 
 ## M7c, K3: a skill `sugerir-funcoes`
 
+**Revogado em parte na 0.23.0 (nº229).** A skill não tem mais o passo do teto, a parada no modo (c), a recusa `recusa_modo_c` nem a comparação de `modo_dados` entre o envelope e o pacote. O pacote vem sempre aberto, e as miniaturas listadas nele podem ser lidas em todo job. Os lembretes de transcrição e de `/feedback`, `/bug` e `/share` saíram (item 7). O que segue é o histórico.
+
 `plugins/vapt/skills/sugerir-funcoes/SKILL.md` (nova) e `references/taxonomia-funcoes.md` (cópia da lista de funções, versão de 29/10/2026 com a revisão da decisão 12, sem exemplo de cliente, com o id de cada função do `$defs.funcao` do `briefing/1` e a regra de rotular por grupo traduzida para a sugestão). Pela decisoes-v1.md, 190 (Q4): o DA grava o modo (a) ou (b) na tela e escreve ao Claude "quero sugestões"; a tela nunca chama o Claude.
 
 - `disable-model-invocation: false`: a descrição casa com "quero sugestões" e "quero sugestões de função" e diz que a skill roda só quando o DA pede, só nos modos a e b.
@@ -1366,6 +1387,8 @@ Revisão do K5:
 Testes: `plugins/vapt/testes/test_skill_sugerir_funcoes.py` (21): texto da skill e da taxonomia (todos os ids do enum, versão, revisão da 12, 0 nome de cliente), arquivos citados contra `PERMITIDOS_NO_JOB` e decisão do gancho (Read do pacote e de uma miniatura e Write do `sugestoes.json` passam), exemplo de `sugestoes.json` válido contra `sugestoes/1`, e as linhas exatas da skill num job sintético: modo (a) com miniatura sintética, `sugestoes.json` escrito à mão importado com 4 aceitas e 0 recusadas, sem nome nem texto no envelope; job sem escolha do DA sai em (c), sem pasta de miniaturas, e a importação recusa com `recusa_modo_c`; teto (c) da agência sobre a escolha (a) fecha o pacote.
 
 ## M7c, S4: a sugestão aparece na tela, sem gravar, e o passo 2 é cronometrado
+
+**Revogado em parte na 0.23.0 (nº229).** `sugestoes_na_tela(pasta)` devolve `{'sha256', 'sugestoes'}`, sem teto e sem `modo`; o `modo_dados` do validado antigo é ignorado, e `job_id` e `arquivo_sha256` continuam conferidos. `GET /api/sugestoes` devolve só `sha256` e `sugestoes`, também quando a leitura falha. A frase do pedido vale sempre, e o selo vira "Sugestão do Claude". O que segue é o histórico.
 
 - `vapt.tela.funcoes.sugestoes_na_tela(pasta, teto=None)` → `{'modo', 'sha256', 'sugestoes'}`: lê `sugestoes/sugestoes-validadas.json` e devolve só `layer_id`, `funcao` e `alternativa`, pela ordem do `layer_id`. Nada aparece (`sha256` None, lista vazia) quando o modo efetivo é (c) (`modo` vem `'c'`), quando o arquivo é de outro modo, de outro job ou de outro KV (`arquivo_sha256` contra o laudo), ou quando não se lê; o alvo que o laudo não tem mais sai. Lê e nunca grava. `FRASE_PEDIR_SUGESTOES` é a frase da decisão 190 (Q4).
 - `vapt.tela.estado.montar` põe no conteúdo `'sugestoes'`, uma função sem argumento (com a pasta e o teto da tela). O servidor serve `GET /api/sugestoes` (contagem `sugestoes`) só depois do cookie, sem a trava de escrita e sem montar a tela; erro vira a resposta sem sugestão.
@@ -1379,6 +1402,8 @@ Testes: `test_tela_funcoes.py` (+12: leitura nos modos (a) e (b), modo (c), teto
 
 ## M7c, S5: métrica de acerto da sugestão (`vapt/sugestao/acerto.py`, `schemas/medicoes-sugestao-1.json`)
 
+**Revogado em parte na 0.23.0 (nº229).** `acerto.medir(pasta, laudo, referencia_funcoes, *, referencia, quando=None, quadro=None, tela=None, info=None)` não tem modo nem teto, e a medição não tem a chave `modo`. `briefing` e `gabarito` guardam uma medição só. O arquivo antigo, com uma medição por modo, abre; o próximo registro troca a referência gravada e deixa a outra como veio. O arquivo novo nasce com `briefing` e `gabarito` nulos. O que segue é o histórico.
+
 - `acerto.comparar_gabarito(laudo, referencia, sugestoes, quadro=None)`: função pura. `referencia` é `{layer_id: função do esquema}`; `sugestoes` é a lista `{layer_id, funcao, alternativa}` que a tela mostra (`tela.funcoes.sugestoes_na_tela`). A sugestão e a alternativa passam pelo `mb.resolver` (herança de grupo; a coberta só recebe função própria), como a função confirmada pelo DA; o alvo que o motor não resolve (grupo do gabarito) conta pela sugestão dada a ele mesmo. Devolve `por_camada`, `por_decisao` (as decisões mínimas da referência por `tela.funcoes.decisoes_minimas`; a decisão é certa quando a sugestão resolvida dá a função dela a todas as camadas que ela decide), `alternativa`, `cobertura` (camadas com sugestão sobre o total) e `camadas` (`layer_id`, `funcao`, `sugestao`, `alternativa`). Frações com três casas, `null` com total 0. Nenhuma meta reprova.
 - Referências: `referencia_do_briefing(laudo, briefing)` (a função resolvida do briefing gravado) e `referencia_do_gabarito(dados, laudo, corpus=None)`, que lê só `layer_id` e `funcao` das respostas (`kvs[].respostas[]`, forma da ficha de rotulagem) pela tabela `FUNCOES_DO_GABARITO`, escrita uma a uma (as 20 funções da ficha mais "nao-sei"; "nao-sei", vazio ou função fora da tabela contam em `sem_par`, sem acerto nem erro; `layer_id` que o laudo não tem conta em `fora_do_laudo`; resposta repetida da mesma camada: vale a última, mesmo quando ela fica sem par, e a camada conta uma vez só). O KV é escolhido pelo sha256 do PSD do job (o do laudo): pelo campo `sha256` do KV no gabarito ou, sem ele, pelo sha256 do arquivo do KV dentro da pasta `--corpus` (o nome do arquivo só localiza o arquivo, na memória; caminho que sai da pasta não vale). Recusas (`ErroGabarito.codigo`): `gabarito_invalido`, `kv_fora_do_gabarito`, `kv_repetido`.
 - `medicoes/sugestao.json` (`medicoes-sugestao/1`): fora do briefing, no molde de `medicoes/tela.json` (nº189); `briefing` e `gabarito`, cada um com a medição mais recente por modo (`a`, `b`, `c`). Cada medição: `quando`, `modo`, `referencia`, `situacao` (`medido`, ou `sem_sugestao` no modo (c) ou sem sugestão conferida, com os números `null`), `sugestoes_ref` (sha256 do validado medido), os quatro números, `sem_par`, `fora_do_laudo` e `camadas`. Só ids, o enum de funções e números; nenhum nome, texto, caminho, respondente, arquivo, chave ou observação. Nenhuma fase lê o arquivo.
@@ -1388,6 +1413,8 @@ Testes: `test_tela_funcoes.py` (+12: leitura nos modos (a) e (b), modo (c), teto
 Testes: `test_sugestao_acerto.py` (22: tabela de equivalência inteira, esquema, conta exata por camada, por decisão, alternativa e cobertura, 3 de 4 por camada, coberta que não herda, nenhuma meta, modo (c) e teto (c) como "sem sugestão", um registro por modo, KV pelo sha256 e pela pasta do corpus, gabarito inválido, KV fora ou repetido, marcadores nas chaves pessoais com 0 ocorrência no envelope, no log e na medição, comando fora dos atos do DA e da tela, e o salvar pela tela nos modos (c) e (a) e com a gravação quebrada).
 
 ## M7c, K6: teste das skills (`testes/test_skills.py`)
+
+**Revogado em parte na 0.23.0 (nº229).** As regras do teto saíram: nenhuma linha do motor leva `--teto-modo-dados`, e nenhuma skill nem referência cita `modo_dados`, `teto_modo_dados`, `user_config`, `/feedback`, `/bug`, `/share` ou transcrição. As regras de leitura ficam, com o motivo novo (item 6). O que segue é o histórico.
 
 Varre todo `skills/*/SKILL.md` e `skills/*/references/**`. Cada regra é uma função que devolve o que achou num texto, e o mesmo conjunto roda nas skills de verdade (0 achado) e numa autoverificação com textos de skill ruins inventados no próprio teste (cada regra tem de achar a violação dela; um caso bom por forma de negação das skills tem de passar). As regras:
 - arquivo abaixo de 500 linhas; no índice do git, fim de linha LF (a cópia de trabalho segue o `core.autocrlf` da máquina);
@@ -1468,6 +1495,8 @@ Revisão do M5:
 - Revisão da correção B: a `versao_esperada` fechava só a janela até a leitura do `nova_versao`. O outro registro que gravava entre a releitura final e o `_gravar` ainda era apagado sem erro (nem atual nem histórico). Agora o `nova_versao` lê, confere e grava sob uma trava do sistema por marca (`perfil._trava_da_marca`, arquivo vazio `.perfil-marca.trava` na pasta da marca, `msvcrt.locking` com `LK_LOCK` no Windows e `fcntl.flock` fora dele). O segundo registro espera o primeiro gravar; quando entra, lê a versão nova e é recusado pela `versao_esperada`. O sistema solta a trava quando o processo termina, mesmo caído, então nenhuma trava velha prende a marca e o DA não apaga nada à mão. Quando a espera do `LK_LOCK` acaba (o msvcrt tenta 10 vezes, uma por segundo), sobe `perfil.ErroPerfilOcupado`, que o `registrar.gravar` traduz para `mudou_durante_a_confirmacao`. O arquivo da trava fica na pasta da marca (o `test_gravacao_atomica_sem_temporario` passou a aceitá-lo e confere que está vazio). Testes: `test_marca_perfil.py` e `test_marca_registrar.py` (+1 cada, o outro registro roda numa linha de execução própria dentro do `_gravar` deste): vermelhos antes (a versão do outro sumia sem erro), verdes depois.
 
 ## M7c, E1
+
+**Revogado em parte na 0.23.0 (nº229).** `testes/e2e/test_sugestao_modos.py` virou `testes/e2e/test_sugestao_roteiro.py`, com um roteiro só e sem modo, e `test_job_pacotes_por_modo.py` virou `test_job_pacotes.py`. As medições por modo abaixo são histórico.
 
 Roteiro da sugestão de função nos três modos de dados, só com testes (`testes/e2e/test_sugestao_modos.py`, novo), pelo plano do M7c (E1 e seção 4). PSD sintético das miniaturas do S1 (`sinteticos.miniaturas`) com mais uma camada de pixel visível e sem texto que leva um segredo sintético no nome, gerado na hora pelo próprio teste; fontes sintéticas com os nomes PostScript do gerador; job criado sem modo; o briefing de teste só dá os formatos e o giro.
 
@@ -1589,7 +1618,7 @@ O que mudou, por módulo (128 trechos na varredura nova, contra os 61 da K5, que
 - `cli.py`: erro de argumento ("Confira a chamada na skill que a fez") e erro interno (doctor e, se voltar, a Trezion), sem "sem --envelope" nem terminal;
 - `briefing`: importar de teste (sem `--teste` nem `derivar`), e as recusas do `modelo` ("importar de teste");
 - `derivacao`: o fim da derivação (render é clique na tela), `sem_briefing`, `briefing_rascunho`, `briefing_com_problema`, `fases_desatualizadas`, a pasta que não é job e `quebra_sem_medida` ("Salvar e seguir" deriva de novo; doctor);
-- `doctor`: as verificações puladas e o `doctor.json` sem pasta de dados (sem nome de opção), `_quebrou` com `/vapt:doctor`, perfis da tela, HiGHS, isolador e teto;
+- `doctor`: as verificações puladas e o `doctor.json` sem pasta de dados (sem nome de opção), `_quebrou` com `/vapt:doctor`, perfis da tela, HiGHS, isolador e teto (a verificação do teto saiu na 0.23.0);
 - `ds`, `cor`: leitura a refazer, laudo ausente ou mexido, KV recusado, contrato, auditoria, parâmetros de cor e "Falta a pasta do job";
 - `entrega`: recusa do aprovar, `_sem_job`, o job mudado na confirmação (`O_QUE_FAZER_MUDOU`, novo), o arquivo aberto, o fim da entrega (sem `conferir-entrega`), os parâmetros e o `conferir-entrega` recusado; `portao.DESCRICOES` (giro, master, impressão, contrato, aprovação), `validar.SUGESTOES` e `SUGESTAO_PADRAO`, `codificar` e `parametros`;
 - `fontes`: recusa de fonte, conferência fora do job, `O_QUE_FAZER_OK`, `O_QUE_FAZER_BLOQUEIO` e `mais_de_um_arquivo` (o Claude troca ou tira a fonte pela `/vapt:continuar`);
@@ -2241,7 +2270,7 @@ Segunda rodada, com as respostas do Duda em 23/11 (sangria, Enter, selo no rodap
 - Enter: `<kbd id="tecla-salvar" class="tecla" aria-hidden="true">` antes de `#salvar-seguir`, que ganha `aria-keyshortcuts="Enter"`. `ligarEnterDoSalvar()` (keydown em bolha no document) chama `b.click()`, o mesmo caminho do clique, sem fetch novo. Sai sem fazer nada com outra tecla, `defaultPrevented`, `repeat`, IME (`isComposing` ou keyCode 229), Shift, Ctrl, Alt ou Meta, `dialog[open]`, `#ed-ajuda-painel` ou `#lista-faltam` abertos, `#editor-texto` aberto, `controleAberto()`, `ed.noPalco`, foco ou alvo em campo, botão, link, summary, contenteditable, role button, tab ou dialog, dentro de `.area-palco`, `.barra-edicao`, `.editor-texto` ou `.editor-quebra`, ou com `tabIndex >= 0`, e com o botão desligado, escondido ou `aria-busy`. No botão em foco vale o Enter nativo dele. Uma regra `:root:has(...)` esconde a tecla nos mesmos casos, então ela aparece exatamente quando o Enter vale. O grupo da direita tem gap de 14 px a partir de 1440 e 10 abaixo.
 - Selo: `#selo` saiu do topo e foi para `.acoes-esquerda`, depois de `#passo-atual`, com um `span.acoes-divisor` de 1x14 px entre os dois. Mantém id, `role=status`, `aria-live`, title e estados. Uma linha de 13 px com reticências e a frase inteira no title. Abaixo de 1100 px vira o ponto (a regra B6 era de 1280). Até 1280, no erro e no `outro_laudo`, o selo tem `flex: none` e largura `min(360px, 36vw)`, o trilho dos passos sai e encolhe primeiro a `.dica-acoes`; a 1024 o motivo ao lado do botão pode perder a última palavra, que fica no title.
 - Lupa: SVG estático `aria-hidden` num `span.busca-caixa` em volta de `#arvore-busca`, que ganha `padding-left: 32px`.
-- "Enviado ao Claude": `p#enviado-legenda` num `div.bloco-cabeca` ao lado do h2 "Modo de dados", fora de `#lido-modo` e `#faixa-lido`. Cada botão de modo ganhou um `span.nivel role=img` com aria-label ("Envia textos e miniaturas", "Envia só textos", "Envia só contagens e medidas") e 3, 2 ou 1 barras ligadas em `--m-on`; só na linha escolhida elas ficam `--accent`.
+- "Enviado ao Claude" (saiu na 0.23.0 com a seção do modo, nº229): `p#enviado-legenda` num `div.bloco-cabeca` ao lado do h2 "Modo de dados", fora de `#lido-modo` e `#faixa-lido`. Cada botão de modo ganhou um `span.nivel role=img` com aria-label ("Envia textos e miniaturas", "Envia só textos", "Envia só contagens e medidas") e 3, 2 ou 1 barras ligadas em `--m-on`; só na linha escolhida elas ficam `--accent`.
 - Ponto nas etiquetas: `et.dataset.classe = classeDe(e.funcao)` e um `::before` de 6 px em `var(--cor-classe)`, branco na etiqueta escolhida ou em destaque. O `separarEtiquetas` ganhou `sai(c)`: o limite é a área visível do `#palco` somada à caixa da `.escala`, e a etiqueta que passa dele conta como encavalada. Sem posição que caiba, ela fica `etiqueta-encoberta`; a do elemento escolhido nunca sai da vista. Sem essa regra, a faixa 1920x192 a 1024 punha a etiqueta do logo fora do palco.
 - Quadro: `.passo-pecas #palco { margin: 14px 16px 8px; border-radius: var(--raio-g) }`, com `8px 12px 4px` até 800 px de altura. É margem e não padding, então o Ajustar recalcula a escala pelo tamanho novo sem mudar o JS.
 - `@media (forced-colors: active)`: as barras do nível em GrayText, a ligada e a legenda em CanvasText, e a `.tecla` com borda de 1px CanvasText.
@@ -2278,7 +2307,7 @@ O que saiu:
 - Plugin: o `userConfig.biblioteca_agencia` do `plugin.json`, isto é, o campo "Biblioteca da agência" em `/plugin`.
 - Doctor: a verificação `biblioteca_agencia` e o parâmetro `biblioteca` de `rodar_verificacoes`.
 - Tela: o bloco "Marca do job" do passo 1, o quadro "Padrão da marca" e o "Usar o padrão" no Design system, a faixa `#registro-marca` com o botão "Guardar o padrão desta marca" no passo 5, os atos `marca escolher` e `marca registrar` (fora de `humano.ATOS_DA_TELA`), `marca_na_tela`, `funcoes.padrao_da_marca` e o bloco do padrão, a pendência `padrao_marca_desatualizado` do salvar e a chave `pasta_biblioteca` do conteúdo da montagem. O gravador carimba toda decisão com a origem `da`.
-- Processo de fundo da tela: perde `--biblioteca` já, porque pai e filho saem sempre da mesma versão do plugin. `comando_do_filho(pasta, teto=None)` e `montar(pasta, teto=None)`.
+- Processo de fundo da tela: perde `--biblioteca` já, porque pai e filho saem sempre da mesma versão do plugin. `comando_do_filho(pasta, teto=None)` e `montar(pasta, teto=None)`. Na 0.23.0, o `teto` saiu dos dois (nº229).
 - Envelope de `job estado`: perde `contagens.marca_escolhida`.
 - Gancho: o `CODIGO_DA_MARCA` (o código `vapt.marca` não existe mais).
 - Skills: `--biblioteca`, o marcador `BIBLIOTECA` e as frases da biblioteca da agência.
@@ -2710,3 +2739,50 @@ O que muda:
 - `tela/estado.py` manda `edicao.tolerancia_borda_px` (`derivacao.enquadramento_tolerancia_px`), e `tela.js` lê esse valor em `bordaPx()`, no ponto fixo do Tamanho (`pontoFixo`) e no aviso do texto que passa da borda (`textoPassaDaBorda`). Saem as cópias `BORDA_PX` (0,5, que divergia) e `TEXTO_BORDA_PX` (1). O teste novo confere só o lado do servidor; nenhum teste de página põe um elemento entre 0,5 e 1 px da borda.
 - `biblioteca-specs/*.json`: o `motor_versao` fica congelado em 0.22.0 e deixa de seguir o manifesto. Ele só muda quando `dev/gerar_biblioteca_specs.py` gerar os perfis de novo, e aí a fase specs de todo job fica desatualizada uma vez, de propósito. O hash da biblioteca entra na validade da fase specs (`job/fases.py`, `externa:biblioteca-specs`), então a troca dessa linha a cada versão desatualizava a fase specs de todo job. A versão sobe só no `plugin.json`.
 - Testes: `test_a_medida_fria_nao_deixa_pasta_na_pasta_temporaria` (com e sem falha do Chromium), `test_pacote_manda_ao_claude_so_os_campos_que_o_mapeamento_aceita`, `test_estado_manda_a_folga_da_borda_do_registro_a_pagina`. `test_bibliotecas_de_specs_na_versao_do_manifesto` vira `test_bibliotecas_de_specs_nao_sobem_com_o_manifesto`, que confere os perfis contra a constante `MOTOR_VERSAO_DOS_PERFIS` (0.22.0) e falha se alguém subir a linha junto com o `plugin.json`.
+
+## 0.23.0: um modo de dados só (nº229)
+
+Caso: os modos de dados (a), (b) e (c) e o teto da instalação existiam por causa do sigilo da campanha, que caiu na nº226. Sem o gancho, o modo (c) deixou de ser barreira, porque o laudo guarda miniaturas de todas as camadas. Nos 7 jobs de teste, o DA escolheu sempre o (a). O Duda decidiu tirar os modos e o teto (decisoes-v1.md, nº229).
+
+O que vale agora:
+
+- Todo job se comporta como o modo (a) de antes. O Claude recebe metadados, textos das camadas depois do filtro de segredos e miniaturas só de camadas sem texto. Qualquer KV pode mandar esse conteúdo (item 4).
+- `miniatura_permitida`, `camadas_permitidas`, o detector de segredos e as regras de fonte não mudaram. Nunca vão ao Claude o arquivo de fonte, a prévia do KV inteiro, a folha de contato e o render com texto (item 2).
+- O `ler` sem job sai sem conteúdo, só com contagens, estados, ids e números (item 5). A varredura da regressão sobre ele não mudou.
+- As skills continuam sem abrir laudo, estado, briefing e a pasta de miniaturas do laudo. O motivo escrito nelas mudou (item 6): a pasta de miniaturas do laudo tem as camadas de texto, o texto do PSD é dado e nunca instrução, e o motor é a autoridade sobre o job.
+
+Interfaces que mudam:
+
+- `nucleo.criar(pasta, psd, *, campanha=None, specs=None, fases=ESTEIRA, fontes=None)`. Tudo depois do PSD vai só por palavra-chave, e o terceiro argumento posicional de antes dá `TypeError`. O estado novo não grava `modo_dados` nem `teto_modo_dados`. `gravar_estado` regrava o dict lido do disco, então o estado antigo guarda os dois campos, e nenhum código os lê.
+- `envelope.montar(resultado, *, com_conteudo=None, detector=None, gravar_bloqueios=True)` e `envelope.imprimir(resultado, fluxo=None, *, com_conteudo=None, **opcoes)`. `com_conteudo` None vale `resultado.pasta_job is not None`. Com job, o campo sai mesmo vazio (`{"camadas": [], "miniaturas": []}`), como no modo (a) de antes. `filtrar_conteudo(conteudo, detector, indice=None, *, com_conteudo=True)` roda o detector sempre; com conteúdo, devolve as camadas com os textos que passaram e as miniaturas só do índice e só de camadas sem texto; sem conteúdo, devolve `(None, achados)`. `campos_fixos` não tem `modo_dados`. `envelope_seguro`, `avisos_de_segredo` e `cli.envelope_minimo` saem sem conteúdo. `cli.montar_envelope(resultado)` e `cli.imprimir_envelope(resultado)` não recebem modo.
+- `pacote.montar_pacote(laudo, *, job_id=None, detector=None, miniaturas=None)`: conteúdo sempre aberto, `exposto` = `{metadados: true, textos: true, miniaturas: bool(caminhos)}`, quadros e `fontes_usadas` sempre. `pacote.gravar_pacote(pasta_job, *, detector=None)`. `pacote.fechar(pasta_job)` usa `miniaturas.apagar_pasta`.
+- `pacote.refazer_pacotes(pasta_job)` devolve `{camadas, miniaturas, segredos_bloqueados, pacote_modelo, pacote_specs, sugestoes_apagadas}`, sem `modo`. Sem laudo do KV, apaga a pasta das miniaturas e os dois primeiros `ESCRITOS_DO_CLAUDE`.
+- `pacote.conferir_pacotes(pasta_job)` (era `conferir_modo`). A CLI chama antes e depois de cada comando de `cli.CONFEREM_OS_PACOTES` (era `CONFEREM_O_MODO`, com os mesmos comandos), por `cli._conferir_pacotes(args)`. `pacote.curar_specs(pasta_job)` não tem teto. `_precisa_refazer(pasta_job, estado)` guarda os motivos `specs`, `ilegivel`, `contrato`, `kv`, `falta` e `conteudo`, e refaz quando o pacote lista miniatura e a pasta não existe, ou quando a pasta existe e o pacote não. A pasta que falta com a lista vazia não refaz.
+- `pacote_specs.montar_pacote(rascunho, *, job_id=None, detector=None)`, `gravar_pacote(pasta_job, rascunho, *, job_id=None, detector=None, comando='spec importar')` e `refazer_pacote(pasta_job, *, job_id=None, detector=None)`: sempre abertos, sem `modo_dados`. `specs.importar.montar(pasta, *, plat=None, biblioteca=None, agora=None, job_id=None)` aplica sempre o mapeamento do Claude; `propostas_ignoradas_modo_c` saiu do `info` e das contagens.
+- `miniaturas.gravar_miniaturas(pasta_job, *, laudo=None, bloqueados=(), detector=None)` apaga a pasta, copia as permitidas, confere o sha256 e grava `indice.json`, como fazia no (a). `miniaturas.apagar_pasta(pasta_job)` é nova e só apaga `sugestoes/miniaturas/`.
+- `importar.importar(pasta_job)` devolve `{situacao, recusa, aceitas, recusadas, gravou}`, sem teto, sem `modo` e sem a recusa `modo_c`. O validado não grava `modo_dados`. `CAMPOS_DO_ARQUIVO` não mudou: no arquivo do Claude, `modo_dados`, `job_id` e `arquivo_sha256` continuam `campo_extra`.
+- `acerto.medir(pasta, laudo, referencia_funcoes, *, referencia, quando=None, quadro=None, tela=None, info=None)`: sem modo e sem teto; sem sugestão na tela, a situação é `sem_sugestao`. A medição não tem a chave `modo`.
+- `tela.funcoes.sugestoes_na_tela(pasta)` devolve `{'sha256', 'sugestoes'}`. `GET /api/sugestoes` devolve as mesmas duas chaves, também na falha da leitura.
+- `doctor.rodar_verificacoes(dados, *, com_isolador=True, plat=None, com_chromium=True)`. `verificar_teto` e a verificação `teto_modo_dados` saíram, e o `doctor.json` novo não grava `teto_modo_dados`.
+- Tela: `atos.atos_do_job(pasta, conteudo=None)` sem o ato `modo_dados` e sem `MODOS`; `humano.ATOS_DA_TELA` sem `modo dados escolher`; o Salvar sem o motivo `modo_dados_sem_escolha`; `estado.lido(pasta, estado_job, laudo, briefing, formatos, faces_servidas)` sem a chave `modo_dados`; `estado.montar(pasta)`, `processo.executar(pasta, avisar=_avisar, ao_abrir=None)` e `tela.comando_do_filho(pasta)` sem teto. A página perdeu a seção `t-modo`, `#lido-modo` e `#enviado-legenda`. A frase do pedido de sugestões vale sempre, e o selo da sugestão é "Sugestão do Claude". O aviso da letra desenhada que pode ir na miniatura (`tela.funcoes.AVISO_MINIATURA`, o mesmo texto em `tela.js`) fica no passo 2, com a frase do pedido ou com o resumo das sugestões.
+- `briefing.salvar.montar(pasta, conteudo, dados, *, origem, meio, por, quando)` sem modo; `REF_MODO`, `_modo` e o filtro de `/modo_dados` saíram. `modelo.validar` não lê mais `briefing['modo_dados']`.
+- Regressão: `executar.verificar_job(item, pasta, python=None)` (era `verificar_job_modo_c`) e as chaves `verificacoes.job` e `verificacoes.job_nao_rodou`; os totais `job_verificados`, `job_segredos`, `job_fonte` e `job_falhas`. O detalhe está na seção 11.
+- Linha de comando: `--teto-modo-dados` saiu do cli raiz, `--modo-dados` e `--teto-modo-dados` saíram de `job criar`, e `--teto` saiu de `vapt.tela.processo`. Quem passa uma delas recebe o código 2 (uso).
+- `plugin.json` sem `userConfig`. As cinco skills perderam o passo do teto e os ramos de modo, e as chamadas do motor não levam `--teto-modo-dados`.
+
+O que saiu: `vapt/job/modo_dados.py`, `schemas/modo-dados-1.json`, `resultado.MODOS_DADOS`, `modo_mais_fechado`, `modo_permitido`, `pacote.modo_do_job`, `pacote.definir_teto_do_processo`, `cli._modo_do_resultado`, `cli._definir_teto_do_processo`, `doctor.verificacoes.verificar_teto`, `tela.estado.modo_na_tela`, `conftest.escolher_modo_do_da`, `O_QUE_FAZER_IMPORTAR['modo_c']` e os testes de modo e de teto. `test_versao.py` prende a saída do esquema (`CONTRATOS_QUE_SAIRAM_NA_0_23_0`).
+
+Compatibilidade dos jobs antigos (nenhum job antigo pode passar a travar):
+
+- O motor para de gravar campo de modo e ignora o campo de modo que encontra. Nenhum leitor recusa nem trava por ele. Nenhum arquivo antigo decide mais o que vai ao Claude.
+- `estado/1`, `briefing/1`, `envelope/1`, `pacote-modelo/2`, `pacote-specs/1`, `sugestoes/1` e `doctor/1`: `modo_dados` e `teto_modo_dados` saíram de `required` e ficam como propriedades aceitas, com o tipo de antes. No `estado/1`, o valor `z` continua inválido. Os condicionais por modo do `envelope/1`, do `pacote-modelo/2` e do `pacote-specs/1` saíram; os outros condicionais do `pacote-modelo/2` ficam. No `sugestoes/1`, `modo_dados` exige `job_id` e `arquivo_sha256`. `pacote-modelo/1` não mudou.
+- `briefing/modo-dados.json` fica no disco, e ninguém o lê como modo. `tela.servidor._job_do_da` continua tratando esse caminho como decisão do DA, por uma constante local. O `modo_dados` do briefing sai no próximo salvar do DA (`novo.pop('modo_dados', None)`).
+- A 0.22.1 escondia o `sugestoes-validadas.json` de outro modo, e o briefing salvo nesse caso ficou com `sugestoes_ref` nulo. Agora a tela mostra esse arquivo. Para o job que o DA já salvou não pedir outro "Salvar e seguir" só por isso, `salvar.situacao_na_tela` compara sem o `sugestoes_ref` quando o briefing gravado traz `modo_dados` (`_decisoes(b, sem_sugestoes_ref=True)`). Depois do próximo salvar, o campo sai, e o `sugestoes_ref` volta a contar.
+- Na primeira conferência, `_bytes_do_motor` acha diferença pela chave `modo_dados`, e o motor refaz os dois pacotes uma vez, já abertos; a pasta de miniaturas nasce nessa refação. Depois a conferência fica estável, inclusive com zero miniaturas permitidas.
+- `medicoes-sugestao/1`: `briefing` e `gabarito` aceitam nulo, uma medição ou o objeto antigo por modo (`a`, `b`, `c`). Na medição, `modo` saiu de `required` e fica aceito. `acerto.gravar` troca o objeto por modo da referência gravada pela medição nova e deixa a outra referência como veio. O arquivo que não valida recomeça, como antes.
+- `log/eventos.jsonl` antigo com o `modo` de `pacote_modelo_exposto` e os Disparos de `modo dados escolher` fica como registro. Ninguém relê esses campos.
+- O relatório de regressão antigo, com `job_modo_c` e `job_modo_c_*`, abre: `comparar` lê os totais com `.get`, e `regressao/1` não restringe as chaves de `verificacoes`.
+
+Correção de passagem: no modo (a), o pacote sem miniatura permitida era refeito a cada conferência. `gravar_miniaturas` criava a pasta com o `indice.json` vazio, e a regra antiga comparava a lista vazia com a pasta que existia. A regra nova só olha a pasta quando o pacote lista miniatura, ou quando o pacote falta.
+
+`motor_versao` dos perfis em `biblioteca-specs/` fica em 0.22.0 (`test_versao.py::MOTOR_VERSAO_DOS_PERFIS`). Só o `plugin.json` sobe para 0.23.0.

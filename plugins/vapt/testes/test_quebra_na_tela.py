@@ -259,7 +259,6 @@ def test_quebra_na_tela_do_clique_a_reabertura(job, modelo):
     import test_tela_palco as tp
     from vapt.chromium import navegador
     from vapt.derivacao import nucleo as nd
-    from vapt.job import modo_dados
     from vapt.tela import atos as ta
     from vapt.tela import servidor as ts
     conteudo = te.montar(job)
@@ -269,7 +268,7 @@ def test_quebra_na_tela_do_clique_a_reabertura(job, modelo):
     navegador.apontar_playwright()
     with ts.ServidorTela(conteudo, pasta=job, modo_teste=True,
                          atos=ta.atos_do_job(job, conteudo=conteudo)) as srv, sync_playwright() as pw:
-        # as outras familias confirmadas e o modo escolhido antes de abrir a pagina; a familia de 'mesma' fica com o DA
+        # as outras familias confirmadas antes de abrir a pagina; a familia de 'mesma' fica com o DA
         escolhas = tsv._escolhas(conteudo)
         escolhas[gm] = {'versao': escolhas[gm]['versao'], 'confirmada': False, 'edicoes': []}
         corpo = dict({'job_id': srv.job_id, 'laudo_sha256': srv.laudo_sha256, 'familias': escolhas},
@@ -284,8 +283,6 @@ def test_quebra_na_tela_do_clique_a_reabertura(job, modelo):
                                      pecas=conteudo['familias'][gid]['pecas'],
                                      # 0.10.0 (decisao 199): a confirmacao leva o arquivo de edicao, como o ato da janela
                                      arquivo_de_edicao=conteudo['familias'][gid]['arquivo_de_edicao'])
-        modo_dados.gravar(job, 'c', disparo=humano.exigir_tela(modo_dados.ESCOLHER, srv._sessao_humana,
-                                                               confirmado=True))
         srv.estado = conteudo['recarregar']()
         nav, pg = tp._pagina_da_tela(pw, srv, 1600, 900)  # numero-neutro: janela do teste
         previas = []
@@ -398,9 +395,8 @@ PREVIA_PRONTA = '() => document.documentElement.dataset.previa === "pronta" ? "1
 
 
 def _preparar_pagina(job, modelo, srv, conteudo, gm, confirmar_gm=False, edicoes_gm=None):
-    """O rascunho com as outras familias confirmadas e o modo escolhido antes de abrir a pagina; a familia gm fica
-    com o DA (ou confirmada, com confirmar_gm), com edicoes_gm."""
-    from vapt.job import modo_dados
+    """O rascunho com as outras familias confirmadas antes de abrir a pagina; a familia gm fica com o DA (ou
+    confirmada, com confirmar_gm), com edicoes_gm."""
     escolhas = tsv._escolhas(conteudo)
     escolhas[gm] = {'versao': escolhas[gm]['versao'], 'confirmada': False, 'edicoes': list(edicoes_gm or [])}
     corpo = dict({'job_id': srv.job_id, 'laudo_sha256': srv.laudo_sha256, 'familias': escolhas},
@@ -414,8 +410,6 @@ def _preparar_pagina(job, modelo, srv, conteudo, gm, confirmar_gm=False, edicoes
                                  pecas=conteudo['familias'][gid]['pecas'],
                                  # 0.10.0 (decisao 199): a confirmacao leva o arquivo de edicao, como o ato da janela
                                  arquivo_de_edicao=conteudo['familias'][gid]['arquivo_de_edicao'])
-    modo_dados.gravar(job, 'c', disparo=humano.exigir_tela(modo_dados.ESCOLHER, srv._sessao_humana,
-                                                           confirmado=True))
     srv.estado = conteudo['recarregar']()
 
 

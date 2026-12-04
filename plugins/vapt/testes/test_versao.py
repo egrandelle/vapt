@@ -4,7 +4,8 @@ ficam congeladas e nao seguem o manifesto (0.22.1: o hash delas entra na fase sp
 
 A versao vem so de .claude-plugin/plugin.json (vapt.__version__ le de la). O M7c entrega contratos novos
 (pacote-modelo/2, sugestoes/1, medicoes-sugestao/1), e a versao que os leva e a 0.9.0 ou uma posterior; perfil-marca/1
-e marca-job/1 sairam com a biblioteca da agencia na 0.19.0 (nº213); o texto como imagem (texto-como-imagem/1) sai na 0.9.1 ou depois. A primeira entrada do CHANGELOG e a da versao do manifesto, e o texto dele segue a regra de
+e marca-job/1 sairam com a biblioteca da agencia na 0.19.0 (nº213); modo-dados/1 saiu com os modos de dados na 0.23.0
+(nº229); o texto como imagem (texto-como-imagem/1) sai na 0.9.1 ou depois. A primeira entrada do CHANGELOG e a da versao do manifesto, e o texto dele segue a regra de
 escrita do projeto (sem travessao nem meia-risca).
 """
 import json
@@ -20,6 +21,8 @@ SCHEMAS = RAIZ_PLUGIN / 'motor' / 'schemas'
 CONTRATOS_DO_M7C = ('pacote-modelo-2.json', 'sugestoes-1.json', 'medicoes-sugestao-1.json')
 # 0.19.0 (nº213): os contratos da biblioteca da agencia sairam junto com ela
 CONTRATOS_QUE_SAIRAM_NA_0_19_0 = ('perfil-marca-1.json', 'marca-job-1.json')
+# 0.23.0 (nº229): o esquema da escolha do modo de dados saiu junto com os modos e o teto
+CONTRATOS_QUE_SAIRAM_NA_0_23_0 = ('modo-dados-1.json',)
 
 
 def _versao_do_manifesto():
@@ -44,6 +47,12 @@ def test_contratos_do_m7c_saem_na_0_9_0_ou_depois():
 def test_contratos_da_biblioteca_da_agencia_sairam():
     for nome in CONTRATOS_QUE_SAIRAM_NA_0_19_0:
         assert not (SCHEMAS / nome).exists(), nome
+
+
+def test_contrato_do_modo_de_dados_saiu():
+    for nome in CONTRATOS_QUE_SAIRAM_NA_0_23_0:
+        assert not (SCHEMAS / nome).exists(), nome
+    assert _tupla(_versao_do_manifesto()) >= (0, 23, 0)
 
 
 # 0.9.1: o texto como imagem por decisao do DA traz um contrato novo (a declaracao dele na tela)

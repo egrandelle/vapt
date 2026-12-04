@@ -5,9 +5,9 @@ Cada componente registra os proprios subcomandos com uma funcao registrar(subpar
 O handler recebe os argumentos e devolve um vapt.resultado.Resultado (nunca imprime direto quando o
 comando pode ser chamado por skill). A CLI mostra o Resultado:
   - modo humano (padrao): linhas_humanas e "O QUE FAZER";
-  - --envelope: so o envelope de saida (docs/m1-interfaces.md), filtrado pelo modo de dados do job e pelo
-    detector de segredos. Nesse modo a CLI segura stdout e stderr do handler, e erro de argumento ou excecao
-    viram envelope, sem eco dos argumentos nem traceback.
+  - --envelope: so o envelope de saida (docs/m1-interfaces.md), filtrado pelo detector de segredos. O conteudo
+    do job so sai quando o comando tem job. Nesse modo a CLI segura stdout e stderr do handler, e erro de
+    argumento ou excecao viram envelope, sem eco dos argumentos nem traceback.
 
 Componente que ainda nao existe neste build aparece com um subcomando que responde "nao disponivel".
 """
@@ -19,7 +19,7 @@ import json
 import sys
 
 from vapt import __version__
-from vapt.resultado import MODOS_DADOS, Codigo, Resultado
+from vapt.resultado import Codigo, Resultado
 
 # modulo -> subcomandos que ele registra (usados so para o aviso de "nao disponivel" se o modulo faltar)
 COMPONENTES = (
@@ -39,15 +39,13 @@ COMPONENTES = (
     ('vapt.sugestao', ('sugestao',)),
 )
 MODULO_ENVELOPE = 'vapt.sugestao.envelope'
-# M7c, S2: comandos que recalculam o modo efetivo com o teto da linha de comando antes e depois de rodar, e refazem os
-# pacotes do Claude quando o modo caiu (a agencia baixou o teto sem clique do DA) ou o KV mudou. Nome do comando ->
-# atributos de args com a pasta do job, em ordem. O ler e o spec importar gravam os pacotes; o job trocar-entrada
-# troca o KV e deixa o pacote do KV antigo para tras
-# M7c, S3: o sugestao importar tambem, para o pacote de um modo que caiu ser refeito antes da conferencia
-# M7c, S5: e o sugestao acerto, para a sugestao de um modo que caiu sair antes da medida
-CONFEREM_O_MODO = {'tela abrir': ('job',), 'job proxima': ('pasta_job', 'pasta'), 'ler': ('job',),
-                   'spec importar': ('job',), 'job trocar-entrada': ('pasta',), 'sugestao importar': ('job',),
-                   'sugestao acerto': ('job',)}
+# Comandos que conferem os pacotes do Claude antes e depois de rodar. Os pacotes sao refeitos quando o KV mudou ou
+# quando o pacote no disco nao e o que o motor montaria agora. Nome do comando -> atributos de args com a pasta do
+# job, em ordem. O ler e o spec importar gravam os pacotes; o job trocar-entrada troca o KV e deixa o pacote do KV
+# antigo para tras. O sugestao importar e o sugestao acerto conferem antes de ler a sugestao.
+CONFEREM_OS_PACOTES = {'tela abrir': ('job',), 'job proxima': ('pasta_job', 'pasta'), 'ler': ('job',),
+                       'spec importar': ('job',), 'job trocar-entrada': ('pasta',), 'sugestao importar': ('job',),
+                       'sugestao acerto': ('job',)}
 
 
 class _ErroArgumento(Exception):
@@ -81,9 +79,7 @@ def montar_analisador():
     p = _Analisador(prog='vapt', description='Motor do desdobramento de peças de mídia estática.')
     p.add_argument('--version', action='version', version='vapt %s' % __version__)
     p.add_argument('--envelope', action='store_true',
-                   help='Imprime só o envelope de saída filtrado pelo modo de dados (uso pelas skills)')
-    p.add_argument('--teto-modo-dados', choices=MODOS_DADOS, default=None,
-                   help='Teto do modo de dados autorizado pela agência; o envelope nunca passa dele')
+                   help='Imprime só o envelope de saída, filtrado pelo detector de segredos (uso pelas skills)')
     sub = p.add_subparsers(dest='comando', metavar='COMANDO', required=True, parser_class=_Analisador)
     for nome_modulo, nomes in COMPONENTES:
         try:
@@ -98,22 +94,9 @@ def montar_analisador():
     return p
 
 
-def _modo_do_resultado(resultado, teto):
-    """Modo de dados do envelope: o escolhido pelo DA na tela (vapt.job.modo_dados, fonte unica; decisoes-v1.md,
-    170), limitado pelo teto da linha de comando e pelo do estado.json; sem job ou sem escolha, 'c'. O modo_dados do
-    estado.json nao vale mais como fonte."""
-    if resultado.pasta_job is None:
-        return 'c'
-    try:
-        from vapt.job import modo_dados
-        return modo_dados.efetivo(resultado.pasta_job, modo_dados.teto_do_job(resultado.pasta_job, teto))
-    except (OSError, ValueError):
-        return 'c'
-
-
-def envelope_minimo(resultado, modo):
-    """Envelope sem conteudo (equivale ao modo c). Usado quando o modulo de envelope nao esta instalado."""
-    return {'esquema': 'envelope/1', 'modo_dados': modo, 'comando': resultado.comando, 'fase': resultado.fase,
+def envelope_minimo(resultado):
+    """Envelope sem conteudo. Usado quando o modulo de envelope nao esta instalado."""
+    return {'esquema': 'envelope/1', 'comando': resultado.comando, 'fase': resultado.fase,
             'situacao': resultado.situacao, 'codigo': int(resultado.codigo), 'o_que_fazer': resultado.o_que_fazer,
             'contagens': dict(resultado.contagens), 'ids': dict(resultado.ids), 'numeros': dict(resultado.numeros),
             'segredos_bloqueados': 0}
@@ -128,21 +111,21 @@ def _modulo_envelope():
         return None
 
 
-def montar_envelope(resultado, modo):
+def montar_envelope(resultado):
     modulo = _modulo_envelope()
     if modulo is None:
-        return envelope_minimo(resultado, 'c')
-    return modulo.montar(resultado, modo)
+        return envelope_minimo(resultado)
+    return modulo.montar(resultado)
 
 
-def imprimir_envelope(resultado, modo):
+def imprimir_envelope(resultado):
     """A unica impressao do modo envelope: uma linha JSON, pelo modulo de envelope quando ele existe."""
     modulo = _modulo_envelope()
     if modulo is None:
-        sys.stdout.write(json.dumps(envelope_minimo(resultado, 'c'), ensure_ascii=False) + '\n')
+        sys.stdout.write(json.dumps(envelope_minimo(resultado), ensure_ascii=False) + '\n')
         sys.stdout.flush()
         return
-    modulo.imprimir(resultado, modo, fluxo=sys.stdout)
+    modulo.imprimir(resultado, fluxo=sys.stdout)
 
 
 def _imprimir_humano(resultado):
@@ -159,12 +142,12 @@ def _imprimir_humano(resultado):
         print('\nO QUE FAZER: %s' % resultado.o_que_fazer)
 
 
-def _conferir_modo(args):
-    """M7c, S2: para os comandos de CONFEREM_O_MODO, refaz os pacotes do Claude se o modo efetivo de agora (com o teto
-    da linha de comando) nao for o deles. Nunca derruba o comando: vapt.sugestao.pacote.conferir_modo fecha o que
-    o Claude le quando nao consegue refazer."""
+def _conferir_pacotes(args):
+    """Para os comandos de CONFEREM_OS_PACOTES, refaz os pacotes do Claude quando o KV mudou ou o pacote nao e o do
+    motor. Nunca derruba o comando: vapt.sugestao.pacote.conferir_pacotes fecha o que o Claude le quando nao consegue
+    refazer."""
     from pathlib import Path
-    campos = CONFEREM_O_MODO.get(getattr(args, 'nome_comando', None))
+    campos = CONFEREM_OS_PACOTES.get(getattr(args, 'nome_comando', None))
     if not campos:
         return
     pasta = next((getattr(args, c, None) for c in campos if getattr(args, c, None)), None)
@@ -175,31 +158,17 @@ def _conferir_modo(args):
         if not (pasta / 'estado.json').is_file():
             return
         from vapt.sugestao import pacote
-        pacote.conferir_modo(pasta, getattr(args, 'teto_modo_dados', None))
+        pacote.conferir_pacotes(pasta)
     except Exception:  # noqa: BLE001 - a conferencia nunca derruba o comando
         pass
 
 
-def _definir_teto_do_processo(teto):
-    """M7c, S2: o teto da linha de comando vale tambem para o que o comando grava para o Claude (pacotes)."""
-    try:
-        from vapt.sugestao import pacote
-    except ModuleNotFoundError:
-        return
-    pacote.definir_teto_do_processo(teto)
-
-
 def _executar(args):
-    _definir_teto_do_processo(getattr(args, 'teto_modo_dados', None))
+    _conferir_pacotes(args)
     try:
-        _conferir_modo(args)
-        try:
-            resultado = args.executar(args)
-        finally:
-            _conferir_modo(args)
+        resultado = args.executar(args)
     finally:
-        # o teto vale so para este comando (os testes chamam principal varias vezes no mesmo processo)
-        _definir_teto_do_processo(None)
+        _conferir_pacotes(args)
     if not isinstance(resultado, Resultado):
         raise TypeError('o comando %s não devolveu um Resultado' % getattr(args, 'nome_comando', '?'))
     return resultado
@@ -218,12 +187,10 @@ def principal(argv=None):
         _imprimir_humano(resultado)
         return int(resultado.codigo)
 
-    teto = None
     segurado = io.StringIO()
     try:
         with contextlib.redirect_stdout(segurado), contextlib.redirect_stderr(segurado):
             args = montar_analisador().parse_args(argv)
-            teto = args.teto_modo_dados
             resultado = _executar(args)
     except _ErroArgumento:
         resultado = Resultado(comando='vapt', codigo=int(Codigo.USO), situacao='erro',
@@ -237,8 +204,7 @@ def principal(argv=None):
                               o_que_fazer='Erro interno do motor (%s). Peça ao Claude para conferir a instalação '
                                           'do Vapt (/vapt:doctor); se o erro voltar, avise a Trezion.'
                                           % type(e).__name__)
-    modo = _modo_do_resultado(resultado, teto)
-    imprimir_envelope(resultado, modo)
+    imprimir_envelope(resultado)
     return int(resultado.codigo)
 
 

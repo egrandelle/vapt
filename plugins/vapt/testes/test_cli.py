@@ -36,21 +36,21 @@ def test_job_criar_e_proxima_pela_cli(tmp_path, kv_psd):
     assert codigo == 0 and 'O QUE FAZER' in saida
     codigo, saida, _ = rodar('--envelope', 'job', 'estado', str(job))
     env = envelope_de(saida)
-    assert env['modo_dados'] == 'c' and env['fase'] == 'ler' and codigo == 0
+    assert 'modo_dados' not in env and env['fase'] == 'ler' and codigo == 0
     assert len(env['ids']['job_id']) == 32
 
 
-def test_job_criar_sem_modo_dados_sai_em_c(tmp_path, kv_psd):
-    """M7c K1: o job criar sem --modo-dados grava o job, o envelope sai em c e o estado guarda modo_dados nulo; a
-    escolha do modo é só do DA, na tela (decisoes-v1.md, 170)."""
+def test_job_criar_sem_modo_nem_teto(tmp_path, kv_psd):
+    """Decisão 229: o job criar não tem modo nem teto. O envelope não traz modo_dados e o estado não guarda os
+    campos de modo."""
     job = tmp_path / 'job'
-    codigo, saida, _ = rodar('--envelope', '--teto-modo-dados', 'a', 'job', 'criar', str(job), '--kv', str(kv_psd))
+    codigo, saida, _ = rodar('--envelope', 'job', 'criar', str(job), '--kv', str(kv_psd))
     env = envelope_de(saida)
-    assert codigo == 0 and env['codigo'] == 0 and env['modo_dados'] == 'c' and 'conteudo' not in env
+    assert codigo == 0 and env['codigo'] == 0 and 'modo_dados' not in env
     estado = contratos.ler(job / 'estado.json', 'estado/1')
-    assert estado['modo_dados'] is None and estado['teto_modo_dados'] == 'a'
+    assert 'modo_dados' not in estado and 'teto_modo_dados' not in estado
     args = cli.montar_analisador().parse_args(['job', 'criar', 'p', '--kv', 'x.psd'])
-    assert args.modo_dados is None
+    assert not hasattr(args, 'modo_dados') and not hasattr(args, 'teto_modo_dados')
 
 
 def test_envelope_nao_ecoa_argumentos_nem_traceback(tmp_path):
@@ -66,7 +66,7 @@ def test_envelope_nao_ecoa_argumentos_nem_traceback(tmp_path):
     assert envelope_de(saida)['codigo'] == Codigo.USO
 
 
-def test_envelope_sem_job_e_modo_c_e_corta_conteudo(capsys, monkeypatch):
+def test_envelope_sem_job_corta_conteudo(capsys, monkeypatch):
     def comando_falso(args):
         return Resultado(comando='teste', conteudo={'camadas': [{'layer_id': 1, 'nome': 'NOME-SECRETO'}]},
                          contagens={'camadas': 1})
@@ -81,22 +81,20 @@ def test_envelope_sem_job_e_modo_c_e_corta_conteudo(capsys, monkeypatch):
     codigo = cli.principal(['--envelope', 'teste'])
     saida = capsys.readouterr().out
     env = envelope_de(saida)
-    assert codigo == 0 and env['modo_dados'] == 'c' and 'conteudo' not in env
+    assert codigo == 0 and 'modo_dados' not in env and 'conteudo' not in env
     assert 'NOME-SECRETO' not in saida
 
 
-def test_teto_limita_o_modo_do_job(tmp_path, kv_psd):
-    from conftest import escolher_modo_do_da
-    from vapt.job import nucleo
-    job = tmp_path / 'job'
-    nucleo.criar(job, kv_psd, 'a')
-    r = Resultado(comando='job estado', pasta_job=job)
-    # o modo do job criar nao vale como fonte (decisoes-v1.md, 170): sem a escolha do DA na tela, c
-    assert cli._modo_do_resultado(r, None) == 'c'
-    escolher_modo_do_da(job, 'a')
-    assert cli._modo_do_resultado(r, None) == 'a'
-    assert cli._modo_do_resultado(r, 'b') == 'b'
-    assert cli._modo_do_resultado(Resultado(comando='x'), 'a') == 'c'
+def test_envelope_minimo_sem_modo_e_sem_conteudo(tmp_path):
+    """O envelope de quando o módulo de envelope falta não tem modo_dados nem conteúdo, mesmo com job."""
+    r = Resultado(comando='teste', pasta_job=tmp_path, conteudo={'camadas': [{'layer_id': 1, 'nome': 'NOME-SECRETO'}]},
+                  contagens={'camadas': 1})
+    env = cli.envelope_minimo(r)
+    contratos.validar(env, 'envelope/1')
+    assert 'modo_dados' not in env and 'conteudo' not in env
+    assert 'NOME-SECRETO' not in json.dumps(env)
+    assert not hasattr(cli, '_modo_do_resultado') and not hasattr(cli, 'CONFEREM_O_MODO')
+    assert cli.CONFEREM_OS_PACOTES['ler'] == ('job',)
 
 
 def test_componente_ausente_vira_nao_disponivel(capsys, monkeypatch):
@@ -113,30 +111,36 @@ def test_fase_ler_sem_o_leitor_falha_com_codigo_de_fase(tmp_path, kv_psd, monkey
     assert cli.principal(['ler', '--job', str(tmp_path)]) == Codigo.NAO_DISPONIVEL
 
 
-def test_job_criar_aceita_kv_e_teto_global(tmp_path, kv_psd):
-    """--kv e sinonimo de --psd, e o --teto-modo-dados global (antes do subcomando) vale no job criar."""
-    args = cli.montar_analisador().parse_args(['--teto-modo-dados', 'b', 'job', 'criar', 'p', '--kv', 'x.psd',
-                                                '--modo-dados', 'b'])
-    assert args.teto_modo_dados == 'b' and args.psd == 'x.psd'
-    args = cli.montar_analisador().parse_args(['job', 'criar', 'p', '--psd', 'x.psd', '--modo-dados', 'c',
-                                                '--teto-modo-dados', 'c'])
-    assert args.teto_modo_dados == 'c'
-    codigo, saida, _ = rodar('--envelope', '--teto-modo-dados', 'b', 'job', 'criar', str(tmp_path / 'j'),
-                             '--kv', str(kv_psd), '--modo-dados', 'a')
-    assert codigo == Codigo.RECUSADO and envelope_de(saida)['codigo'] == Codigo.RECUSADO
-    codigo, saida, _ = rodar('--envelope', '--teto-modo-dados', 'b', 'job', 'criar', str(tmp_path / 'j'),
-                             '--kv', str(kv_psd), '--modo-dados', 'b')
-    assert codigo == 0
-    estado = contratos.ler(tmp_path / 'j' / 'estado.json', 'estado/1')
-    assert estado['teto_modo_dados'] == 'b'
+def test_job_criar_aceita_kv(tmp_path, kv_psd):
+    """--kv e sinonimo de --psd."""
+    args = cli.montar_analisador().parse_args(['job', 'criar', 'p', '--kv', 'x.psd'])
+    assert args.psd == 'x.psd'
+    args = cli.montar_analisador().parse_args(['job', 'criar', 'p', '--psd', 'x.psd'])
+    assert args.psd == 'x.psd'
+
+
+def test_opcoes_de_modo_e_de_teto_sairam_e_dao_erro_de_uso(tmp_path, kv_psd):
+    """Decisão 229: --teto-modo-dados e job criar --modo-dados saíram. Quem ainda passa as opções recebe o erro de
+    uso, sem conteúdo e sem criar a pasta do job."""
+    job = tmp_path / 'p'
+    chamadas = (('--envelope', '--teto-modo-dados', 'a', 'doctor'),
+                ('--envelope', 'job', 'criar', str(job), '--kv', str(kv_psd), '--modo-dados', 'c'),
+                ('--envelope', '--teto-modo-dados', 'b', 'job', 'criar', str(job), '--kv', str(kv_psd)),
+                ('--envelope', 'job', 'criar', str(job), '--kv', str(kv_psd), '--teto-modo-dados', 'c'))
+    for argumentos in chamadas:
+        codigo, saida, _ = rodar(*argumentos)
+        env = envelope_de(saida)
+        assert codigo == int(Codigo.USO) == env['codigo'] and env['situacao'] == 'erro'
+        assert 'conteudo' not in env and 'modo_dados' not in env
+        assert not job.exists()
 
 
 def test_job_proxima_repassa_o_envelope_da_fase(tmp_path, kv_psd):
     """A fase roda com --envelope, e o job proxima repassa contagens, ids, numeros e conteudo dela."""
     from vapt.job import nucleo
     job = tmp_path / 'job'
-    nucleo.criar(job, kv_psd, 'b')
-    linha = json.dumps({'esquema': 'envelope/1', 'modo_dados': 'b', 'comando': 'ler', 'fase': 'ler',
+    nucleo.criar(job, kv_psd)
+    linha = json.dumps({'esquema': 'envelope/1', 'comando': 'ler', 'fase': 'ler',
                         'situacao': 'ok', 'codigo': 0, 'o_que_fazer': None, 'contagens': {'camadas': 2},
                         'ids': {'arquivo_sha256': 'ab' * 32}, 'numeros': {'tempo_s': 1.5},
                         'conteudo': {'camadas': [{'layer_id': 1, 'nome': 'n', 'tipo': 'texto', 'situacao': 'lida',
@@ -199,7 +203,7 @@ def test_biblioteca_e_opcao_desconhecida_no_analisador(capsys, monkeypatch):
 
 def test_biblioteca_no_envelope_da_erro_de_uso_sem_o_valor(capsys):
     for valor in VALORES_ANTIGOS_DA_BIBLIOTECA:
-        codigo = cli.principal(['--envelope', '--teto-modo-dados', 'c', '--biblioteca', valor, 'doctor'])
+        codigo = cli.principal(['--envelope', '--biblioteca', valor, 'doctor'])
         linha = capsys.readouterr().out.strip().splitlines()[-1]
         env = envelope_de(linha)
         assert codigo == int(Codigo.USO) == env['codigo'] and env['situacao'] == 'erro'
@@ -210,9 +214,9 @@ def test_comando_do_filho_nao_recebe_biblioteca(tmp_path):
     import inspect
 
     from vapt import tela
-    assert list(inspect.signature(tela.comando_do_filho).parameters) == ['pasta', 'teto']
-    assert '--biblioteca' not in tela.comando_do_filho(tmp_path)
-    assert '--biblioteca' not in tela.comando_do_filho(tmp_path, teto='b')
+    assert list(inspect.signature(tela.comando_do_filho).parameters) == ['pasta']
+    argv = tela.comando_do_filho(tmp_path)
+    assert '--biblioteca' not in argv and '--teto' not in argv
 
 
 def test_tela_abrir_com_biblioteca_e_recusada_sem_soltar_o_fundo(tmp_path, capsys, monkeypatch):
@@ -233,12 +237,12 @@ def test_tela_abrir_com_biblioteca_e_recusada_sem_soltar_o_fundo(tmp_path, capsy
     monkeypatch.setattr(tela, '_janela_presente', lambda: True)
     monkeypatch.setattr(tela, '_soltar', lambda argv: pedidos.append(argv) or Proc())
     monkeypatch.setattr(tela, '_ler_aviso', lambda proc, espera: 'pronto')
-    codigo = cli.principal(['--envelope', '--teto-modo-dados', 'b', 'tela', 'abrir', '--job', str(job)])
+    codigo = cli.principal(['--envelope', 'tela', 'abrir', '--job', str(job)])
     capsys.readouterr()
     assert codigo == 0 and len(pedidos) == 1
-    assert '--biblioteca' not in pedidos[0] and pedidos[0][pedidos[0].index('--teto') + 1] == 'b'
+    assert '--biblioteca' not in pedidos[0] and '--teto' not in pedidos[0]
     antiga = ['--biblioteca', str(tmp_path / 'biblioteca-secreta')]
-    codigo = cli.principal(['--envelope', '--teto-modo-dados', 'b', *antiga, 'tela', 'abrir', '--job', str(job)])
+    codigo = cli.principal(['--envelope', *antiga, 'tela', 'abrir', '--job', str(job)])
     linha = capsys.readouterr().out.strip().splitlines()[-1]
     assert codigo == int(Codigo.USO) and 'biblioteca-secreta' not in linha
     assert len(pedidos) == 1

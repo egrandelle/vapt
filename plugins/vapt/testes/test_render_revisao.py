@@ -41,7 +41,7 @@ def _job(base, psd, campanha=None, fontes=True):
         ap.gravar(pasta, 'inventada.ttf', ap.fonte(ps=rap.FONTE))
         fs = [pasta]
     job = base / 'job'
-    nucleo.criar(job, psd, 'c', fontes=fs, campanha=campanha)
+    nucleo.criar(job, psd, fontes=fs, campanha=campanha)
     assert nucleo.proxima(job, todas=True).codigo == 0
     return job
 

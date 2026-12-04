@@ -5,11 +5,11 @@ Doctor do M1 com o que o M2 pede (arquitetura-v1.md, 4.15, 9.2 e 9.3): versao do
 psd-tools com o extra composite, versao fixada do fontTools, do Playwright, do pypdfium2 (M3) e do kiwisolver (M5), o Chromium fixado na pasta de
 navegadores do motor, o carregamento de uma fonte sintetica pelo @font-face com conferencia por CDP, o autoteste do
 caminho PDF + PDFium do render com a fonte gerada pelo motor (M4), o isolador (um filho dentro do teto e outro que
-estoura), o teto do modo de dados e o encoder da entrega (M6: JPEG e sem libimagequant; outra build so avisa), o
-Chromium com janela da tela de briefing e as pastas de perfil dsd-tela- orfas, apagadas com aviso (M7a1). A
-conferencia da biblioteca da agencia saiu na 0.19.0 (nº213).
+estoura) e o encoder da entrega (M6: JPEG e sem libimagequant; outra build so avisa), o Chromium com janela da tela
+de briefing e as pastas de perfil dsd-tela- orfas, apagadas com aviso (M7a1). A conferencia da biblioteca da agencia
+saiu na 0.19.0 (nº213). A conferencia do teto do modo de dados saiu na 0.23.0 (decisao 229).
 
-    vapt [--envelope] [--teto-modo-dados {a,b,c}] doctor [--saida <pasta>] [--sem-isolador] [--sem-chromium]
+    vapt [--envelope] doctor [--saida <pasta>] [--sem-isolador] [--sem-chromium]
 
 Sem --saida, o doctor.json vai para a pasta de dados do plugin, quando o motor roda no ambiente criado pelo
 preparo; fora dele (desenvolvimento), so com --saida.
@@ -39,7 +39,7 @@ def registrar(subparsers):
     p.set_defaults(executar=executar, nome_comando='doctor')
 
 
-def rodar_verificacoes(teto, dados, *, com_isolador=True, plat=None, com_chromium=True):
+def rodar_verificacoes(dados, *, com_isolador=True, plat=None, com_chromium=True):
     """Lista de Verificacao e se o sistema nao tem isolador. Uma verificacao que quebra vira falha, nunca excecao."""
     from vapt.doctor import chromium as vc
     plat = plat or plataforma.obter()
@@ -99,7 +99,6 @@ def rodar_verificacoes(teto, dados, *, com_isolador=True, plat=None, com_chromiu
     else:
         lista.append(v.Verificacao('isolador', 'Isolador', situacao='pulado',
                                    detalhe='Pulado: o doctor rodou sem a conferência do isolador.'))
-    lista.append(v.verificar_teto(teto, dados))
     return lista, sem_suporte
 
 
@@ -117,23 +116,22 @@ def resumir(lista):
             'pulados': contar('pulado')}
 
 
-def montar_relatorio(lista, resumo, codigo, teto, dados, plat):
+def montar_relatorio(lista, resumo, codigo, dados, plat):
     return {
         'esquema': 'doctor/1', 'motor_versao': __version__,
         'gerado_em': datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'),
         'plataforma': {'sistema': sys.platform, 'isolador': plat.nome, 'python_versao': _platform.python_version(),
                        'python_executavel': sys.executable, 'em_venv': v.em_venv()},
         'pasta_dados': str(dados) if dados is not None else None,
-        'teto_modo_dados': teto, 'verificacoes': [x.como_dict() for x in lista], 'resumo': resumo,
+        'verificacoes': [x.como_dict() for x in lista], 'resumo': resumo,
         'codigo': int(codigo)}
 
 
 def executar(args):
     inicio = time.monotonic()
-    teto = getattr(args, 'teto_modo_dados', None)
     dados = v.pasta_dados()
     plat = plataforma.obter()
-    lista, sem_suporte = rodar_verificacoes(teto, dados, com_isolador=not args.sem_isolador, plat=plat,
+    lista, sem_suporte = rodar_verificacoes(dados, com_isolador=not args.sem_isolador, plat=plat,
                                             com_chromium=not getattr(args, 'sem_chromium', False))
     resumo = resumir(lista)
     falhas = [x for x in lista if x.situacao == 'falha']
@@ -152,7 +150,7 @@ def executar(args):
     pasta_saida = Path(args.saida) if args.saida else dados
     linhas = ['[%s] %s: %s' % (x.situacao, x.titulo, x.detalhe) for x in lista]
     if pasta_saida is not None:
-        relatorio = montar_relatorio(lista, resumo, codigo, teto, dados, plat)
+        relatorio = montar_relatorio(lista, resumo, codigo, dados, plat)
         pasta_saida.mkdir(parents=True, exist_ok=True)
         contratos.gravar(pasta_saida / NOME_ARQUIVO, relatorio, 'doctor/1')
         linhas.append('Relatório gravado em %s.' % (pasta_saida / NOME_ARQUIVO))

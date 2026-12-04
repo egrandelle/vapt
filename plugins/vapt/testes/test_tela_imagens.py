@@ -60,7 +60,7 @@ def renderizado(tmp_path_factory):
     fontes = base / 'origem-fontes'
     fap.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
     destino = base / 'job'
-    nucleo.criar(destino, tp._psd_duas_linhas(base / 'origem' / 'kv.psd', autoteste.NOME_PS), 'c', fontes=[fontes])
+    nucleo.criar(destino, tp._psd_duas_linhas(base / 'origem' / 'kv.psd', autoteste.NOME_PS), fontes=[fontes])
     assert nucleo.proxima(destino, todas=True).codigo == 0
     formatos = [ap.formato(i, w, h, rotacao=tar.ROT0) for i, w, h in tp.FORMATOS_DUAS]
     chaves = {f['id']: f['chave'] for f in formatos}

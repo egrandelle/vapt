@@ -358,17 +358,3 @@ def verificar_isolador(plat=None):
         estouro.o_que_fazer = ('O teto de memória do isolador não funcionou nesta máquina. Não leia PSD de cliente até '
                                'isso ser resolvido. Mande o doctor.json para a Trezion.')
     return [dentro, estouro], False
-
-
-def verificar_teto(teto, dados):
-    v = Verificacao('teto_modo_dados', 'Teto do modo de dados')
-    if teto is None:
-        v.situacao = 'falha' if dados is not None else 'aviso'
-        v.detalhe = 'O teto do modo de dados não chegou ao motor.'
-        v.o_que_fazer = ('Configure o teto do modo de dados do plugin em /plugin, na opção Configure do Vapt, e '
-                         'peça ao Claude para conferir a instalação de novo (/vapt:doctor).')
-        return v
-    descricao = {'a': 'metadados, textos e miniaturas de camadas sem texto',
-                 'b': 'metadados e textos, sem imagens', 'c': 'só contagens, estados e números do motor'}
-    v.detalhe = 'Teto %s: o Claude pode ver no máximo %s.' % (teto, descricao[teto])
-    return v

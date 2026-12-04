@@ -81,7 +81,7 @@ def job_apoio(tmp_path_factory):
     fontes = base / 'origem-fontes'
     fap.gravar(fontes, 'inventada.ttf', fap.fonte(ps=rap.FONTE))
     pasta = base / 'job'
-    nucleo.criar(pasta, ap.psd_derivacao(base / 'origem' / 'kv.psd'), 'c', fontes=[fontes])
+    nucleo.criar(pasta, ap.psd_derivacao(base / 'origem' / 'kv.psd'), fontes=[fontes])
     r = nucleo.proxima(pasta, todas=True)
     assert r.codigo == 0, (r.situacao, r.linhas_humanas)
     return pasta

@@ -93,7 +93,7 @@ def test_a1_portao_de_entrega_confere_o_conteudo_do_briefing(job_der, python, tm
     _importar(job_der, python, job)
     b = contratos.ler(job / mb.ARQUIVO, 'briefing/1')
     b['cabecalho']['origem'], b['cabecalho']['meio'] = 'da', 'terminal'
-    b['modo_dados'] = ap.pendente()
+    b.setdefault('familias', {})['faixa'] = ap.pendente()
     contratos.gravar(job / mb.ARQUIVO, b, 'briefing/1')
     assert mb.conferir_para_entrega(job) == (False, 'briefing_com_problema')
 

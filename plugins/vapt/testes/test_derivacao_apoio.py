@@ -102,8 +102,7 @@ def briefing(funcoes=None, regras=None, ancoras=None, formatos=None, mestres=Non
          'ancoras': [{'funcao': f, 'x': decisao(x), 'y': decisao(y)} for f, (x, y) in sorted(ancoras.items())],
          'formatos': formatos if formatos is not None else [formato('mesmo', 800, 400), formato('perto', 480, 300),
                                                             formato('vertical', 300, 600)],
-         'mestres': mestres if mestres is not None else [{'id': 'kv', 'tipo': 'kv'}],
-         'modo_dados': decisao('c')}
+         'mestres': mestres if mestres is not None else [{'id': 'kv', 'tipo': 'kv'}]}
     if familias:
         b['familias'] = familias
     if quebras_por_familia:

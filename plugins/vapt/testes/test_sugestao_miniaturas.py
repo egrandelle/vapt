@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Miniaturas permitidas do modo (a) (decisoes-v1.md, 190, Q7; arquitetura-v1.md, 4.9 e 7.4).
+"""Miniaturas permitidas que vao ao Claude (decisoes-v1.md, 190, Q7, e 229; arquitetura-v1.md, 4.9 e 7.4).
 
 So entram imagens de camadas sem texto. Ficam de fora o grupo, o smart object com texto dentro, linkado ou nao
 aberto, a camada escondida, a camada recortada sobre texto (e a base dela) e o arquivo de layer_id repetido. Na
@@ -274,10 +274,10 @@ def _job_falso(tmp_path, laudo, ids_com_arquivo, extras=()):
     return job
 
 
-def test_modo_a_copia_so_as_permitidas_com_indice(tmp_path):
+def test_copia_so_as_permitidas_com_indice(tmp_path):
     laudo = laudo_de(cam(1), cam(2, 'texto', texto='abc'), cam(3, visivel=False), cam(4))
     job = _job_falso(tmp_path, laudo, [1, 2, 3, 4], extras=['idx7.png', 'nao-e-id.png'])
-    indice = mm.gravar_miniaturas(job, 'a', laudo=laudo)
+    indice = mm.gravar_miniaturas(job, laudo=laudo)
     pasta = job / 'sugestoes' / 'miniaturas'
     assert sorted(p.name for p in pasta.iterdir()) == ['1.png', '4.png', 'indice.json']
     dados = json.loads((pasta / 'indice.json').read_text(encoding='utf-8'))
@@ -293,14 +293,14 @@ def test_modo_a_copia_so_as_permitidas_com_indice(tmp_path):
 def test_permitida_sem_arquivo_de_origem_nao_entra(tmp_path):
     laudo = laudo_de(cam(1), cam(2))
     job = _job_falso(tmp_path, laudo, [2])
-    indice = mm.gravar_miniaturas(job, 'a', laudo=laudo)
+    indice = mm.gravar_miniaturas(job, laudo=laudo)
     assert [i['layer_id'] for i in indice['miniaturas']] == [2]
 
 
 def test_camada_com_segredo_no_nome_fica_de_fora(tmp_path):
     laudo = laudo_de(cam(1, nome=valor_rotulado()), cam(2))
     job = _job_falso(tmp_path, laudo, [1, 2])
-    indice = mm.gravar_miniaturas(job, 'a', laudo=laudo)
+    indice = mm.gravar_miniaturas(job, laudo=laudo)
     assert [i['layer_id'] for i in indice['miniaturas']] == [2]
     assert not (job / 'sugestoes' / 'miniaturas' / '1.png').exists()
 
@@ -308,29 +308,40 @@ def test_camada_com_segredo_no_nome_fica_de_fora(tmp_path):
 def test_bloqueados_ficam_de_fora(tmp_path):
     laudo = laudo_de(cam(1), cam(2))
     job = _job_falso(tmp_path, laudo, [1, 2])
-    indice = mm.gravar_miniaturas(job, 'a', laudo=laudo, bloqueados={2})
+    indice = mm.gravar_miniaturas(job, laudo=laudo, bloqueados={2})
     assert [i['layer_id'] for i in indice['miniaturas']] == [1]
 
 
-def test_refazer_no_modo_a_apaga_o_que_sobrou(tmp_path):
+def test_refazer_apaga_o_que_sobrou(tmp_path):
     laudo = laudo_de(cam(1), cam(2))
     job = _job_falso(tmp_path, laudo, [1, 2])
     velha = job / 'sugestoes' / 'miniaturas' / '55.png'
     velha.parent.mkdir(parents=True)
     velha.write_bytes(b'de outro PSD')
-    mm.gravar_miniaturas(job, 'a', laudo=laudo_de(cam(1)))
+    mm.gravar_miniaturas(job, laudo=laudo_de(cam(1)))
     assert sorted(p.name for p in velha.parent.iterdir()) == ['1.png', 'indice.json']
 
 
-@pytest.mark.parametrize('modo', ['b', 'c', None, 'x'])
-def test_fora_do_modo_a_a_pasta_some_inteira(tmp_path, modo):
+def test_apagar_pasta_tira_a_pasta_inteira_e_so_ela(tmp_path):
     laudo = laudo_de(cam(1))
     job = _job_falso(tmp_path, laudo, [1])
-    mm.gravar_miniaturas(job, 'a', laudo=laudo)
+    mm.gravar_miniaturas(job, laudo=laudo)
     assert (job / 'sugestoes' / 'miniaturas' / '1.png').exists()
-    assert mm.gravar_miniaturas(job, modo, laudo=laudo) is None
+    (job / 'sugestoes' / 'pacote-modelo.json').write_text('{}', encoding='utf-8')
+    mm.apagar_pasta(job)
     assert not (job / 'sugestoes' / 'miniaturas').exists()
+    assert (job / 'sugestoes' / 'pacote-modelo.json').exists()
     assert (job / 'laudo' / 'miniaturas' / '1.png').exists()
+    # sem a pasta, nada a fazer
+    mm.apagar_pasta(job)
+    assert not (job / 'sugestoes' / 'miniaturas').exists()
+
+
+def test_gravar_sem_nenhuma_permitida_deixa_so_o_indice(tmp_path):
+    laudo = laudo_de(cam(1, 'texto', texto='abc'), cam(2, visivel=False))
+    job = _job_falso(tmp_path, laudo, [1, 2])
+    assert mm.gravar_miniaturas(job, laudo=laudo) == {'miniaturas': []}
+    assert sorted(p.name for p in (job / 'sugestoes' / 'miniaturas').iterdir()) == ['indice.json']
 
 
 def test_sha256_diferente_na_copia_recusa_tudo(tmp_path, monkeypatch):
@@ -342,7 +353,7 @@ def test_sha256_diferente_na_copia_recusa_tudo(tmp_path, monkeypatch):
         original(destino, dados + b'!')
     monkeypatch.setattr(mm, '_gravar_copia', corromper)
     with pytest.raises(mm.ErroMiniatura):
-        mm.gravar_miniaturas(job, 'a', laudo=laudo)
+        mm.gravar_miniaturas(job, laudo=laudo)
     assert not (job / 'sugestoes' / 'miniaturas').exists()
 
 
@@ -375,12 +386,12 @@ def test_psd_sintetico_traz_cada_caso(kv_miniaturas):
     assert ids.count(sinteticos.ID_REPETIDO) == 2
 
 
-def test_psd_sintetico_modo_a_so_as_permitidas(kv_miniaturas):
+def test_psd_sintetico_so_as_permitidas(kv_miniaturas):
     job, laudo = kv_miniaturas
     ids = _ids_por_nome(laudo)
     esperado = sorted(ids[n] for n, entra in sinteticos.CASOS_MINIATURAS.items() if entra)
     assert mm.camadas_permitidas(laudo, pasta_laudo=job / 'laudo') == esperado
-    indice = mm.gravar_miniaturas(job, 'a', laudo=laudo)
+    indice = mm.gravar_miniaturas(job, laudo=laudo)
     pasta = job / 'sugestoes' / 'miniaturas'
     assert sorted(i['layer_id'] for i in indice['miniaturas']) == esperado
     assert sorted(p.name for p in pasta.iterdir()) == sorted(['%d.png' % i for i in esperado] + ['indice.json'])
@@ -394,13 +405,13 @@ def test_psd_sintetico_modo_a_so_as_permitidas(kv_miniaturas):
 
 def test_psd_sintetico_le_o_laudo_do_job_quando_nao_vem_pronto(kv_miniaturas):
     job, laudo = kv_miniaturas
-    indice = mm.gravar_miniaturas(job, 'a')
+    indice = mm.gravar_miniaturas(job)
     assert sorted(i['layer_id'] for i in indice['miniaturas']) == mm.camadas_permitidas(laudo, pasta_laudo=job / 'laudo')
 
 
-@pytest.mark.parametrize('modo', ['b', 'c'])
-def test_psd_sintetico_modos_b_e_c_sem_a_pasta(kv_miniaturas, modo):
+def test_psd_sintetico_apagar_pasta(kv_miniaturas):
     job, laudo = kv_miniaturas
-    mm.gravar_miniaturas(job, 'a', laudo=laudo)
-    mm.gravar_miniaturas(job, modo, laudo=laudo)
+    mm.gravar_miniaturas(job, laudo=laudo)
+    mm.apagar_pasta(job)
     assert not (job / 'sugestoes' / 'miniaturas').exists()
+    assert (job / 'laudo' / 'miniaturas').is_dir()

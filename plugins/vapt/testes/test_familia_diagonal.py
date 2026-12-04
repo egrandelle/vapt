@@ -73,7 +73,6 @@ def _salvar(job, conteudo, escolhas, passo_2, fids):
                           'quebras': e.get('quebras') or []} for gid, e in escolhas.items()}
         corpo = dict({'job_id': s.job_id, 'laudo_sha256': s.laudo_sha256, 'familias': familias}, **passo_2)
         assert tte._escrever(s, '/api/rascunho', corpo, cookie=biscoito)[0] == 200
-        _ato(s, biscoito, 'modo_dados', {'modo': 'c'})
         for gid, e in familias.items():
             _ato(s, biscoito, 'familia', {'familia': gid, 'versao': e['versao'], 'edicoes': e['edicoes'],
                                           'quebras': e['quebras']})

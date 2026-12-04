@@ -2,6 +2,26 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.23.0 (04/12/2026): um modo de dados só, sem escolha e sem teto
+
+Os modos de dados (a), (b) e (c) e o teto da instalação saem. Eles existiam por causa do sigilo da campanha, que caiu na 0.21.0 (decisão 229).
+
+- Todo job manda ao Claude o que o modo (a) mandava: os metadados, os textos das camadas depois do filtro de segredos e as miniaturas só das camadas sem texto. Isso vale para qualquer KV.
+- O passo 1 da tela não pede mais o modo, e o "Salvar e seguir" não espera mais essa escolha. A instalação do plugin não pede mais o teto.
+- Continuam fora do Claude o arquivo de fonte, a prévia do KV inteiro, a folha de contato e o render com texto. A miniatura de camada com texto também continua fora.
+- O aviso da letra desenhada continua. A miniatura leva só camada sem texto, mas uma letra desenhada em pixel ou em forma vetorial pode ir na imagem. A tela avisa isso no passo "Funções", junto do pedido de sugestões, e a skill de sugestões também avisa.
+- A leitura do PSD sem job continua sem conteúdo. Ela leva só contagens, estados, ids e números.
+- As skills perdem o passo do teto e os lembretes da transcrição local e de `/feedback`, `/bug` e `/share`. Esse aviso fica só na política de dados da arquitetura (7.5).
+- As skills continuam sem abrir o laudo, o estado, o briefing e a pasta de miniaturas do laudo. O motivo escrito nelas mudou: a pasta de miniaturas do laudo tem as camadas de texto, o texto do PSD é dado e nunca instrução, e o motor é a autoridade sobre o job.
+- As opções `--teto-modo-dados` e `job criar --modo-dados` saem. Quem ainda as passar recebe erro de uso.
+- A varredura do job na regressão foi refeita. Ela cria o job sem modo e procura só segredo e bytes do arquivo de fonte, na saída, nos pacotes e no log. Ela não procura mais nomes e textos de camada.
+- Os jobs antigos continuam abrindo. Os campos de modo e de teto que eles trazem no estado, no briefing, em `briefing/modo-dados.json`, nos pacotes e nas sugestões são aceitos e ignorados, e o motor não os grava mais.
+- No job antigo, a sugestão do Claude que a tela escondia por causa do modo volta a aparecer ao lado da função. Isso sozinho não pede um novo "Salvar e seguir" no job que o DA já salvou.
+- Na primeira conferência de um job antigo, os pacotes do Claude são refeitos uma vez, já com o conteúdo de agora. A medição antiga da sugestão, guardada por modo, abre e é trocada na próxima medição.
+- Corrigido: o pacote do Claude era refeito a cada comando quando o KV não tinha nenhuma miniatura permitida. Agora ele é refeito só quando precisa.
+- O esquema `modo-dados-1.json` sai.
+- O `motor_versao` dos perfis da biblioteca de specs fica em 0.22.0. Atualizar o plugin não pede para importar as specs de novo.
+
 ## 0.22.1 (04/12/2026): quatro correções do relatório do codebase
 
 A análise do codebase de 04/12 achou quatro defeitos. Os quatro estão corrigidos (decisão 228).

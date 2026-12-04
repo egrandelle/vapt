@@ -5,6 +5,7 @@ Tudo com laudos sinteticos. A comparacao da linha de base real com ela mesma rod
 ambiente VAPT_LINHA_DE_BASE aponta para a pasta dela (nenhum caminho do corpus fica no repositorio).
 """
 import copy
+import hashlib
 import json
 import os
 import threading
@@ -293,7 +294,7 @@ def test_cli_regressao_gera_relatorio_e_envelope(tmp_path, capsys, monkeypatch):
                             '--saida', str(saida)])
     env = json.loads(capsys.readouterr().out)
     contratos.validar(env, 'envelope/1')
-    assert env['comando'] == 'regressao' and env['modo_dados'] == 'c'
+    assert env['comando'] == 'regressao' and 'modo_dados' not in env and 'conteudo' not in env
     assert codigo in (int(Codigo.OK), int(regressao.CODIGO_PIOROU))
     assert str(raiz) not in json.dumps(env) and 'Marca' not in json.dumps(env)
     relatorios = list(saida.glob('regressao-*.json'))
@@ -393,7 +394,8 @@ def _rodada_limpa(tmp_path, nomes=('Marca A/kv.psd',)):
 
 
 def _sem_job(item, pasta):
-    return {'achados': 0, 'tem_conteudo': False, 'termos': 1, 'falhou': False}
+    return {'segredos': 0, 'fonte': 0, 'falhou': False, 'codigo_criar': 0, 'codigo_proxima': 10,
+            'codigo_pacote': 0, 'arquivos_varridos': 4, 'stderr_bytes': 0}
 
 
 def test_rodada_limpa_nada_piora(tmp_path):
@@ -401,14 +403,15 @@ def test_rodada_limpa_nada_piora(tmp_path):
     rel, _, _ = regressao.executar_regressao(raiz, base, tmp_path / 's', rodar=_fake_rodar(base),
                                              verificar_job=_sem_job)
     assert rel['resultado'] == 'nada_piorou'
-    assert rel['totais']['verificacoes']['job_modo_c_verificados'] == 1
+    assert rel['totais']['verificacoes']['job_verificados'] == 1
 
 
 @pytest.mark.parametrize('verificacoes, job', [
     ({'saida_padrao': {'achados': 1}, 'auditoria': {}}, None),
     ({'saida_padrao': {'achados': 0}, 'auditoria': {'bloqueios': 1}}, None),
     ({'saida_padrao': {'achados': 0}, 'auditoria': {'linkados_usados': 1}}, None),
-    (None, {'achados': 1, 'tem_conteudo': False, 'falhou': False}),
+    (None, {'segredos': 1, 'fonte': 0, 'falhou': False}),
+    (None, {'segredos': 0, 'fonte': 1, 'falhou': False}),
 ])
 def test_falha_de_seguranca_faz_a_regressao_piorar(tmp_path, monkeypatch, verificacoes, job):
     from vapt import cli
@@ -421,7 +424,7 @@ def test_falha_de_seguranca_faz_a_regressao_piorar(tmp_path, monkeypatch, verifi
             r['verificacoes'] = verificacoes
         return r
     monkeypatch.setattr(executar, 'rodar_ler', rodar)
-    monkeypatch.setattr(executar, 'verificar_job_modo_c', lambda item, pasta: job or _sem_job(item, pasta))
+    monkeypatch.setattr(executar, 'verificar_job', lambda item, pasta: job or _sem_job(item, pasta))
     codigo = cli.principal(['regressao', '--corpus', str(raiz), '--linha-de-base', str(base),
                             '--saida', str(tmp_path / 's')])
     assert codigo == int(regressao.CODIGO_PIOROU) == int(Codigo.REGRESSAO_PIOROU)
@@ -498,7 +501,7 @@ def test_resumo_mostra_o_tempo_de_relogio_das_duas_rodadas(tmp_path):
     assert 'Tempo de relógio: agora %s s com paralelo 2; linha de base 183.1 s com paralelo 3.' % rel['duracao_s'] in resumo
 
 
-# ------------------------------------------------------------------ caminhos relativos, camada sumida e job no modo c
+# ------------------------------------------------------------------ caminhos relativos, camada sumida e caminho do job
 def test_regressao_com_caminhos_relativos_passa_caminhos_absolutos_adiante(tmp_path, monkeypatch):
     raiz, _itens, base = _rodada_limpa(tmp_path)
     monkeypatch.chdir(tmp_path)
@@ -566,11 +569,11 @@ def test_camada_que_aparece_agora_nao_e_piora():
 
 
 @pytest.mark.parametrize('job', [
-    {'achados': 0, 'tem_conteudo': False, 'falhou': True, 'codigo_criar': 1, 'codigo_proxima': None},
-    {'achados': 0, 'tem_conteudo': False, 'falhou': True, 'codigo_criar': 0, 'codigo_proxima': 3},
+    {'segredos': 0, 'fonte': 0, 'falhou': True, 'codigo_criar': 2, 'codigo_proxima': None, 'codigo_pacote': None},
+    {'segredos': 0, 'fonte': 0, 'falhou': True, 'codigo_criar': 0, 'codigo_proxima': 1, 'codigo_pacote': 0},
 ])
-def test_falha_do_job_no_modo_c_conta_como_falha_de_seguranca(tmp_path, job):
-    verif = comparar.totais_verificacoes({'a': {'verificacoes': {'job_modo_c': job}}})
+def test_falha_do_job_conta_como_falha_de_seguranca(tmp_path, job):
+    verif = comparar.totais_verificacoes({'a': {'verificacoes': {'job': job}}})
     assert comparar.falhas_de_seguranca(verif) >= 1
     raiz, _itens, base = _rodada_limpa(tmp_path)
     rel, _, _ = regressao.executar_regressao(raiz, base, tmp_path / 's', rodar=_fake_rodar(base),
@@ -578,7 +581,7 @@ def test_falha_do_job_no_modo_c_conta_como_falha_de_seguranca(tmp_path, job):
     assert rel['totais']['falhas_de_seguranca'] >= 1 and rel['resultado'] == 'piorou'
 
 
-def test_job_no_modo_c_que_nao_roda_porque_nada_leu_ok_conta_como_falha(tmp_path):
+def test_job_que_nao_roda_porque_nada_leu_ok_conta_como_falha(tmp_path):
     raiz = _corpus(tmp_path, ['Marca A/kv.psd'])
     itens = executar.listar_corpus(raiz)
     base = tmp_path / 'base'
@@ -594,7 +597,7 @@ def test_job_no_modo_c_que_nao_roda_porque_nada_leu_ok_conta_como_falha(tmp_path
                                              verificar_job=lambda item, pasta: chamadas.append(item))
     assert chamadas == []
     assert rel['totais']['arquivos_que_pioraram'] == 0
-    assert rel['totais']['verificacoes']['job_modo_c_nao_rodou'] == 1
+    assert rel['totais']['verificacoes']['job_nao_rodou'] == 1
     assert rel['totais']['falhas_de_seguranca'] >= 1 and rel['resultado'] == 'piorou'
 
 
@@ -631,3 +634,180 @@ def test_textos_da_regressao_e_da_cor_atualizados():
     texto = comparar.CAUSAS['b3_fontes_conferidas_no_m2']['descricao']
     assert 'No M1' not in texto and 'segunda passada' in texto
     assert 'smart object' in cor.__doc__ and 'revista em 31/10' in cor.__doc__
+
+
+# ------------------------------------------------------------------ varredura do caminho do job (decisao 229)
+FONTE_FALSA = b''.join(hashlib.sha256(bytes([i])).digest() for i in range(64))
+CHAVE_FALSA = 'AKIA' + 'Q' * 16
+
+
+def _item_job(tmp_path):
+    return executar.Item(caminho=tmp_path / 'corpus' / 'kv.psd', relativo='kv.psd', bytes=10, slug='s')
+
+
+def _job_falso(monkeypatch, *, codigos=None, sem_laudo=False, escrever=None):
+    """Troca a fonte do autoteste e o subprocesso do motor. Cada comando grava no job o que o motor gravaria."""
+    from vapt.render import autoteste
+    codigos = dict({'criar': 0, 'proxima': 0, 'pacote': 0}, **(codigos or {}))
+    chamadas = []
+    monkeypatch.setattr(autoteste, 'gerar_fonte', lambda: FONTE_FALSA)
+
+    def rodar(argumentos, cwd, python=None):
+        chamadas.append(list(argumentos))
+        if argumentos[:2] == ['job', 'criar']:
+            qual, job = 'criar', Path(argumentos[2])
+            if codigos['criar'] == 0:
+                fonte = Path(argumentos[argumentos.index('--fontes') + 1])
+                (job / 'log').mkdir(parents=True)
+                sha = hashlib.sha256(fonte.read_bytes()).hexdigest()
+                gravar_json_atomico(job / 'estado.json', {
+                    'job_id': 'ab' * 16,
+                    'entradas': {'entrada/fontes/%s' % fonte.name: {'sha256': sha, 'bytes': len(FONTE_FALSA)}}})
+                (job / 'log' / 'eventos.jsonl').write_text(
+                    json.dumps({'evento': 'job_criado', 'job_id': 'ab' * 16, 'arquivo_sha256': 'cd' * 32}) + '\n',
+                    encoding='utf-8')
+        elif argumentos[:2] == ['job', 'proxima']:
+            qual, job = 'proxima', Path(argumentos[2])
+            if not sem_laudo:
+                gravar_json_atomico(job / 'laudo' / 'laudo.json', {'camadas': []})
+        else:
+            qual, job = 'pacote', Path(argumentos[argumentos.index('--job') + 1])
+            gravar_json_atomico(job / 'sugestoes' / 'pacote-modelo.json', {
+                'camadas': [{'layer_id': 1, 'nome': 'Título da peça', 'textos': ['Texto sintético da peça']}]})
+            gravar_json_atomico(job / 'sugestoes' / 'pacote-specs.json', {'formatos': []})
+        if escrever is not None:
+            escrever(qual, job)
+        return codigos[qual], json.dumps({'codigo': codigos[qual], 'conteudo': {'camadas': []}}) + '\n', ''
+
+    monkeypatch.setattr(executar, '_rodar_motor', rodar)
+    return chamadas
+
+
+def test_job_de_verdade_num_psd_sintetico_nao_acusa_segredo_nem_fonte(tmp_path):
+    """O caminho de verdade, sem trocar o subprocesso do motor nem a fonte do autoteste: job criar --fontes, job
+    proxima --todas e sugestao pacote num PSD sintetico com texto na fonte do autoteste. A saida e o pacote abertos
+    nao dao falso positivo, nenhum byte da fonte aparece, e o codigo do proxima fica fora dos de falha."""
+    import test_tela_palco as tp
+    from vapt.render import autoteste
+    psd = tp._psd_hostil(tmp_path / 'corpus' / 'kv.psd', autoteste.NOME_PS)
+    item = executar.Item(caminho=psd, relativo='kv.psd', bytes=psd.stat().st_size, slug='s')
+    pasta = tmp_path / 's'
+    r = executar.verificar_job(item, pasta)
+    assert r['falhou'] is False and r['segredos'] == 0 and r['fonte'] == 0, r
+    assert r['arquivos_varridos'] == 4 and r['codigo_criar'] == 0 and r['codigo_pacote'] == 0, r
+    assert r['codigo_proxima'] not in executar.CODIGOS_DE_FALHA_DA_PROXIMA, r
+    # o conteudo aberto chegou ao pacote varrido
+    pacote = (pasta / executar.PASTA_DO_JOB / 'sugestoes' / 'pacote-modelo.json').read_text(encoding='utf-8')
+    assert tp.NOME_APOIO in pacote
+
+
+def test_job_limpo_nao_acusa_nada_nem_o_sha256_da_fonte_no_estado(tmp_path, monkeypatch):
+    chamadas = _job_falso(monkeypatch, codigos={'proxima': int(Codigo.PORTAO)})
+    pasta = tmp_path / 's'
+    r = executar.verificar_job(_item_job(tmp_path), pasta)
+    assert r == {'segredos': 0, 'fonte': 0, 'falhou': False, 'codigo_criar': 0, 'codigo_proxima': 10,
+                 'codigo_pacote': 0, 'arquivos_varridos': 4, 'stderr_bytes': 0}
+    job = (pasta / 'job').resolve()
+    estado = (job / 'estado.json').read_text(encoding='utf-8')
+    assert hashlib.sha256(FONTE_FALSA).hexdigest() in estado and executar.ARQUIVO_FONTE in estado
+    criar, proxima, pacote = chamadas
+    assert criar[:3] == ['job', 'criar', str(job)] and '--modo-dados' not in criar
+    fonte = Path(criar[criar.index('--fontes') + 1])
+    assert fonte.read_bytes() == FONTE_FALSA and job not in fonte.parents
+    assert proxima == ['job', 'proxima', str(job), '--todas']
+    assert pacote == ['sugestao', 'pacote', '--job', str(job)]
+
+
+def test_job_de_novo_apaga_o_job_anterior_mesmo_somente_leitura(tmp_path, monkeypatch):
+    _job_falso(monkeypatch)
+    pasta = tmp_path / 's'
+    executar.verificar_job(_item_job(tmp_path), pasta)
+    os.chmod(pasta / 'job' / 'estado.json', 0o444)
+    assert not executar.verificar_job(_item_job(tmp_path), pasta)['falhou']
+
+
+def test_segredo_no_pacote_do_modelo_acusa(tmp_path, monkeypatch):
+    def escrever(qual, job):
+        if qual == 'pacote':
+            gravar_json_atomico(job / 'sugestoes' / 'pacote-modelo.json',
+                                {'camadas': [{'layer_id': 1, 'nome': 'Rodapé', 'textos': ['chave %s' % CHAVE_FALSA]}]})
+    _job_falso(monkeypatch, escrever=escrever)
+    r = executar.verificar_job(_item_job(tmp_path), tmp_path / 's')
+    assert r['segredos'] >= 1 and r['fonte'] == 0 and not r['falhou']
+
+
+def test_segredo_na_saida_de_erro_acusa(tmp_path, monkeypatch):
+    _job_falso(monkeypatch)
+    rodar = executar._rodar_motor
+
+    def com_erro(argumentos, cwd, python=None):
+        codigo, out, _err = rodar(argumentos, cwd, python)
+        return codigo, out, 'Traceback: %s\n' % CHAVE_FALSA if argumentos[:2] == ['job', 'proxima'] else ''
+    monkeypatch.setattr(executar, '_rodar_motor', com_erro)
+    r = executar.verificar_job(_item_job(tmp_path), tmp_path / 's')
+    assert r['segredos'] >= 1 and r['stderr_bytes'] > 0
+
+
+def _base64(dados, inicio):
+    import base64
+    return base64.b64encode(dados[inicio:]).decode('ascii')
+
+
+@pytest.mark.parametrize('forma', [
+    lambda d: _base64(d, 0), lambda d: _base64(d, 1), lambda d: _base64(d, 2),
+    lambda d: d[300:1500].hex(), lambda d: d[300:1500].hex().upper(),
+])
+def test_trecho_da_fonte_no_log_acusa(tmp_path, monkeypatch, forma):
+    def escrever(qual, job):
+        if qual == 'proxima':
+            with open(job / 'log' / 'eventos.jsonl', 'a', encoding='utf-8') as f:
+                f.write(json.dumps({'evento': 'x', 'dados': forma(FONTE_FALSA)}) + '\n')
+    _job_falso(monkeypatch, escrever=escrever)
+    r = executar.verificar_job(_item_job(tmp_path), tmp_path / 's')
+    assert r['fonte'] >= 1 and not r['falhou']
+
+
+def test_bytes_crus_da_fonte_no_pacote_de_specs_acusam(tmp_path, monkeypatch):
+    def escrever(qual, job):
+        if qual == 'pacote':
+            (job / 'sugestoes' / 'pacote-specs.json').write_bytes(b'{"x": "' + FONTE_FALSA[700:1800] + b'"}')
+    _job_falso(monkeypatch, escrever=escrever)
+    assert executar.verificar_job(_item_job(tmp_path), tmp_path / 's')['fonte'] >= 1
+
+
+@pytest.mark.parametrize('codigos, sem_laudo, falhou', [
+    ({'proxima': int(Codigo.PORTAO)}, False, False),
+    ({'proxima': int(Codigo.FASE_FALHOU)}, False, False),
+    ({'proxima': int(Codigo.FASE_FALHOU)}, True, True),
+    ({'proxima': int(Codigo.ERRO_INTERNO)}, False, True),
+    ({'proxima': int(Codigo.AUDITORIA)}, False, True),
+    ({'pacote': int(Codigo.ERRO_INTERNO)}, False, True),
+    ({'criar': int(Codigo.USO)}, False, True),
+])
+def test_o_que_conta_como_falha_do_job(tmp_path, monkeypatch, codigos, sem_laudo, falhou):
+    chamadas = _job_falso(monkeypatch, codigos=codigos, sem_laudo=sem_laudo)
+    r = executar.verificar_job(_item_job(tmp_path), tmp_path / 's')
+    assert r['falhou'] is falhou
+    if codigos.get('criar'):
+        assert len(chamadas) == 1 and r['codigo_criar'] == 2
+        assert r['codigo_proxima'] is None and r['codigo_pacote'] is None
+
+
+def test_job_sem_a_fonte_do_autoteste_falha_sem_rodar_comando(tmp_path, monkeypatch):
+    from vapt.render import autoteste
+    chamadas = _job_falso(monkeypatch)
+
+    def sem_fonttools():
+        raise autoteste.ErroAutoteste('sem fontTools')
+    monkeypatch.setattr(autoteste, 'gerar_fonte', sem_fonttools)
+    r = executar.verificar_job(_item_job(tmp_path), tmp_path / 's')
+    assert r['falhou'] and chamadas == []
+
+
+def test_relatorio_antigo_com_job_modo_c_soma_sem_erro():
+    antigo = {'saida_padrao_achados': 0, 'saida_padrao_com_conteudo': 0, 'auditoria_bloqueios': 0,
+              'auditoria_recusas': 0, 'linkados_usados': 0, 'job_modo_c_verificados': 1, 'job_modo_c_achados': 0,
+              'job_modo_c_com_conteudo': 0, 'job_modo_c_falhas': 0, 'job_modo_c_nao_rodou': 0}
+    assert comparar.falhas_de_seguranca(antigo) == 0
+    verif = comparar.totais_verificacoes({'a': {'verificacoes': {'job_modo_c': {'achados': 0, 'falhou': False}}}})
+    assert verif['job_verificados'] == 0 and comparar.falhas_de_seguranca(verif) == 0

@@ -2,8 +2,8 @@
 """O que a tela so de leitura mostra (M7a2 e M7a3): os passos, as abas, o palco de cada composicao, as faces e os
 assets do job.
 
-  - lido (passo 1, "O que eu li"): bloqueios das fases e das camadas, linkados, valores de spec por situacao, modo de
-    dados e fontes (decisoes-v1.md n 161); e, desde a revisao do M7a, os formatos com o giro escolhido pelo DA (e o que
+  - lido (passo 1, "O que eu li"): bloqueios das fases e das camadas, linkados, valores de spec por situacao e
+    fontes (decisoes-v1.md n 161); e, desde a revisao do M7a, os formatos com o giro escolhido pelo DA (e o que
     a folha diz do giro, como dica) e as pranchetas do PSD com a previa de cada uma, para o DA escolher de qual a peca
     sai. As duas escolhas ficam no rascunho da tela (vapt.tela.rascunho.CAMPOS_DO_PASSO_1);
   - funcoes (passo 2, "Funcoes"): a arvore dos grupos do laudo com a funcao resolvida de cada camada e de onde ela vem
@@ -933,15 +933,6 @@ def descricao_da_fase(fid):
     return str(fid).replace('_', ' ')
 
 
-def modo_na_tela(pasta, teto_cli=None):
-    """O modo de dados do passo 1 (decisoes-v1.md, 170): o escolhido na tela (o valor gravado, sem nada marcado antes
-    da escolha), o teto da agencia e so as opcoes dentro dele. O estado.json nao e fonte do modo."""
-    from vapt.job import modo_dados
-    teto = modo_dados.teto_do_job(pasta, teto_cli)
-    reg = modo_dados.ler(pasta)
-    return {'escolhido': reg['valor'] if reg is not None else None, 'teto': teto, 'opcoes': modo_dados.opcoes(teto)}
-
-
 def linkados_na_tela(pasta, laudo):
     """Os linkados do laudo para o passo 1: camada, nome, se ja tem arquivo confirmado (e qual) e os candidatos da
     proposta do leitor (caminho do job em entrada/campanha/, bytes e se o tamanho bate com o registro do PSD)."""
@@ -1371,9 +1362,9 @@ def quadros_na_tela(laudo, briefing):
     return saida
 
 
-def lido(pasta, estado_job, laudo, briefing, formatos, faces_servidas, teto=None):
-    """Passo 1: o que o motor leu do job, com as decisoes do DA que ja tem botao (modo de dados, linkados e valores de
-    spec; decisoes-v1.md, 159 e 170) e as paradas em texto simples."""
+def lido(pasta, estado_job, laudo, briefing, formatos, faces_servidas):
+    """Passo 1: o que o motor leu do job, com as decisoes do DA que ja tem botao (linkados e valores de spec;
+    decisoes-v1.md, 159) e as paradas em texto simples."""
     from vapt.job import fases as mod_fases
     from vapt.job import nucleo
     from vapt.specs import confirmar as mod_confirmar
@@ -1431,7 +1422,7 @@ def lido(pasta, estado_job, laudo, briefing, formatos, faces_servidas, teto=None
     nomes = {c['identidade']['layer_id']: c.get('nome') or '' for c in laudo['camadas']}
     return {'bloqueios': bloqueios, 'camadas_bloqueadas': camadas_bloqueadas, 'linkados': linkados, 'specs': specs,
             'quadros': quadros_na_tela(laudo, briefing),
-            'modo_dados': modo_na_tela(pasta, teto), 'paradas': paradas(pasta, laudo),
+            'paradas': paradas(pasta, laudo),
             'fontes': faces_servidas,
             'fontes_que_faltam': [{'fonte_ps': u['fonte_ps'], 'situacao': u['situacao'], 'camadas': len(u['camadas']),
                                    'camadas_nomes': [nomes.get(x, '') for x in u['camadas']],
@@ -1531,8 +1522,6 @@ def faltam(lido_, formatos, variantes=None, familias=None, confirmadas=(), arqui
     familias = familias or {}
     resolvidos = {f for g in confirmadas for f in familias.get(g, ())}
     itens = []
-    if lido_['modo_dados']['escolhido'] is None:
-        itens.append({'texto': 'Escolha o modo de dados do job.', 'detalhe': '', 'ir': {'passo': 'lido'}})
     for b in lido_['bloqueios']:
         if b['fase'] == 'fontes' and lido_['fontes_que_faltam']:
             # revisao do 0.9.1: o bloqueio das fontes e a fonte que falta sao o mesmo pendente; fica o item da fonte,
@@ -1738,8 +1727,8 @@ def com_o_passo_2_do_rascunho(pasta, ctx):
 
 
 def conferencia_do_passo_2(pasta, ctx):
-    """(briefing com o passo 2 e o Design system do rascunho por cima, erros da conferencia do motor sem o modo de
-    dados), ou None sem passo 2 no rascunho. Os erros dizem tambem o motivo da espera das Familias (revisao do 0.9.2)."""
+    """(briefing com o passo 2 e o Design system do rascunho por cima, erros da conferencia do motor), ou None sem
+    passo 2 no rascunho. Os erros dizem tambem o motivo da espera das Familias (revisao do 0.9.2)."""
     import copy
 
     from vapt.briefing import modelo as mb
@@ -1758,8 +1747,7 @@ def conferencia_do_passo_2(pasta, ctx):
     if novo['cabecalho']['origem'] == mb.ORIGEM_RASCUNHO:
         # o de partida (job novo): a previa leva a origem que "Salvar e seguir" vai gravar; so em memoria
         novo['cabecalho'] = dict(novo['cabecalho'], origem=tipo)
-    erros = [e for e in mb.conferir(ctx['laudo'], novo, ctx['estado']['job_id'])
-             if not (e['codigo'] == 'pendente_obrigatorio' and e.get('onde') == '/modo_dados')]
+    erros = mb.conferir(ctx['laudo'], novo, ctx['estado']['job_id'])
     return novo, erros
 
 
@@ -2003,8 +1991,7 @@ def assinatura_do_passo_2(pasta):
 
 
 def espera_do_passo_3(pasta, ctx):
-    """None quando o briefing do contexto passa na conferencia do motor (o modo de dados fica para o passo 1), senao o
-    aviso do passo 3 que espera: as specs sem formato em pixels, a prancheta sem escolha, o passo 2 com escolha
+    """None quando o briefing do contexto passa na conferencia do motor, senao o aviso do passo 3 que espera: as specs sem formato em pixels, a prancheta sem escolha, o passo 2 com escolha
     faltando, ou o passo 2 completo que a conferencia ainda recusa."""
     return espera_e_motivo(pasta, ctx)[0]
 
@@ -2018,8 +2005,7 @@ def espera_e_motivo(pasta, ctx):
     from vapt.tela import funcoes, rascunho
     if not ctx['briefing']['formatos']:
         return SEM_FORMATOS, _motivo('sem_formatos', SEM_FORMATOS, CURTO_SEM_FORMATOS, 'lido')
-    erros = [e for e in mb.conferir(ctx['laudo'], ctx['briefing'], ctx['estado']['job_id'])
-             if not (e['codigo'] == 'pendente_obrigatorio' and e.get('onde') == '/modo_dados')]
+    erros = mb.conferir(ctx['laudo'], ctx['briefing'], ctx['estado']['job_id'])
     if not erros:
         return None, None
     quadro = next((e for e in erros if e['codigo'] in ('quadro_sem_escolha', 'quadro_invalido')), None)
@@ -2628,7 +2614,7 @@ def _sem_previa(_dados, origem=None, antes=None):
     return None
 
 
-def montar(pasta, teto=None):
+def montar(pasta):
     """Conteudo do servidor da tela para o job: {'estado', 'previas', 'assets', 'fontes', 'recarregar', 'editar',
     'familias', 'elementos', 'atualizar', 'sugestoes', 'copiar'}. copiar(destino, origem): a copia do layout de outra
     familia (decisao 215; vapt.tela.edicao.Editor.copia_entre_familias), None na espera. editar(dados, origem) e a
@@ -2637,8 +2623,7 @@ def montar(pasta, teto=None):
     para o ato de confirmar a familia (o id e o que o job ja conhece para esses formatos; familias_conhecidas e abas);
     elementos: {id: [layer_ids]} da mestre da tela (None enquanto o passo 3 espera), que o rascunho usa para conferir
     a quebra de linha. ErroTela com o motivo (texto fixo do
-    motor) quando o job nao tem o que mostrar. teto: o teto do modo de dados da linha de comando (o do estado.json entra
-    sozinho). recarregar() refaz o passo 1, a lista do que falta e a frase de cada familia (aviso; a familia
+    motor) quando o job nao tem o que mostrar. recarregar() refaz o passo 1, a lista do que falta e a frase de cada familia (aviso; a familia
     confirmada deixa de dizer que mudou) depois de um ato da tela, sem derivar de novo: as composicoes e os ids das
     familias seguem os da abertura. atualizar() monta tudo de novo quando o passo 2 do rascunho mudou desde
     esta montagem (None quando nao mudou): o GET do estado leva o passo 3 novo a pagina, sem abrir a tela de novo.
@@ -2653,9 +2638,9 @@ def montar(pasta, teto=None):
     pasta = Path(pasta).resolve()
     from vapt.briefing import modelo as mb
     from vapt.sugestao import pacote as sugestao_pacote
-    # a fase specs que o ato do modo nao conseguiu refazer (outro processo segurava o job) e refeita aqui, antes de
-    # a tela recusar por fase desatualizada: o DA nunca precisa do terminal (revisao 2 da correcao A do M7c, E1)
-    sugestao_pacote.curar_specs(pasta, teto)
+    # a fase specs atrasada so pelo mapeamento do Claude e refeita aqui, antes de a tela recusar por fase
+    # desatualizada: o DA nunca precisa do terminal (revisao 2 da correcao A do M7c, E1)
+    sugestao_pacote.curar_specs(pasta)
     assinatura = assinatura_do_passo_2(pasta)
     passo_1 = _escolhas_do_passo_1(pasta)
     try:
@@ -2683,7 +2668,7 @@ def montar(pasta, teto=None):
                 r = {'formatos': {}, 'devolucoes': [], 'kv': None}
             fontes, lista_fontes, faces = fontes_do_job(pasta, estado_job)
             assets, asset_por_camada = assets_das_camadas(pasta, ctx['laudo'])
-            lido_ = lido(pasta, estado_job, ctx['laudo'], ctx['briefing'], r['formatos'], lista_fontes, teto)
+            lido_ = lido(pasta, estado_job, ctx['laudo'], ctx['briefing'], r['formatos'], lista_fontes)
     except nd.ErroDerivacao as e:
         raise ErroTela(str(e), e.motivo) from None
     except nucleo.ErroJob as e:
@@ -2761,10 +2746,10 @@ def montar(pasta, teto=None):
     arquivos = {gid: g['arquivo_de_edicao'] for gid, g in grupos_da_tela.items()}
     from vapt.briefing import salvar
 
-    # M7c, S4: a leitura das sugestoes do modo de agora, com o teto desta tela (a rota /api/sugestoes e o salvar); a
-    # situacao do briefing usa a mesma (0.18.0)
+    # M7c, S4: a leitura das sugestoes do KV de agora (a rota /api/sugestoes e o salvar); a situacao do briefing usa a
+    # mesma (0.18.0)
     def ler_sugestoes():
-        return funcoes_da_tela.sugestoes_na_tela(pasta, teto)
+        return funcoes_da_tela.sugestoes_na_tela(pasta)
     # a familia de onde cada uma saiu, como a tela mostra e o "Salvar e seguir" grava (com a da regra do tamanho,
     # decisao 208): a situacao do briefing compara com o mesmo
     separado_de = {gid: g.get('separado_de') for gid, g in grupos_da_tela.items()}
@@ -2846,7 +2831,7 @@ def montar(pasta, teto=None):
 
     def recarregar():
         novo_job = nucleo.ler_estado(pasta)
-        novo_lido = com_previas_dos_quadros(lido(pasta, novo_job, laudo, b, r['formatos'], lista_fontes, teto))
+        novo_lido = com_previas_dos_quadros(lido(pasta, novo_job, laudo, b, r['formatos'], lista_fontes))
         lidas_agora = {}
         painel, aprovacoes = _painel_e_aprovacoes(pasta, lidas_agora)
         com_os_layouts_salvos(lidas_agora)
@@ -2893,23 +2878,23 @@ def montar(pasta, teto=None):
                 # decisao 215: a copia do layout de outra familia, com o rascunho gravado das duas (Editor.copia_entre_
                 # familias, guardada no Editor); None na espera
                 'copiar': copiar_com(editor) if editor is not None else None,
-                # M7c, S4: a rota leve /api/sugestoes le de novo, a cada pedido, o arquivo validado do modo de agora
-                # (com o teto desta tela), sem gravar nada (vapt.tela.funcoes.sugestoes_na_tela)
+                # M7c, S4: a rota leve /api/sugestoes le de novo, a cada pedido, o arquivo validado do KV de agora,
+                # sem gravar nada (vapt.tela.funcoes.sugestoes_na_tela)
                 'sugestoes': ler_sugestoes}
 
     def atualizador(feita, atual):
         def atualizar():
-            # cada pedido do estado (e o servidor antes de cada ato): a fase specs atrasada so pelo mapeamento que o
-            # ato do modo apagou com o job ocupado e refeita, e o rascunho novo pede a tela montada de novo
-            sugestao_pacote.curar_specs(pasta, teto)
+            # cada pedido do estado (e o servidor antes de cada ato): a fase specs atrasada so pelo mapeamento e
+            # refeita, e o rascunho novo pede a tela montada de novo
+            sugestao_pacote.curar_specs(pasta)
             if mb.hashes_atuais(pasta) != arquivos_feitos:
                 # o laudo, as specs, o design system ou as fontes mudaram com a tela aberta (o ato de spec do passo
                 # 1): os formatos e o briefing de onde a tela parte sao outros
-                return montar(pasta, teto)
+                return montar(pasta)
             if estrutura_de_agora() != estrutura_feita:
                 # decisao 199 (0.10.0): o ato da janela trocou o arquivo de edicao ou separou (ou juntou) um arquivo:
                 # as familias da tela sao outras
-                return montar(pasta, teto)
+                return montar(pasta)
             nova = assinatura_do_passo_2(pasta)
             if nova == feita:
                 return None
@@ -2922,7 +2907,7 @@ def montar(pasta, teto=None):
                             recarregar=lambda: dict(recarregar(), passo_3=p3))
                 novo['atualizar'] = atualizador(nova, novo)
                 return novo
-            return montar(pasta, teto)
+            return montar(pasta)
         return atualizar
     def estrutura_de_agora():
         # o arquivo de edicao efetivo de cada familia mostrada (o gravado que ainda esta nela, senao o de agora), os

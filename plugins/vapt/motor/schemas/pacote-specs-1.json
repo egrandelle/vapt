@@ -2,13 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:vapt:schema:pacote-specs:1",
   "title": "Pacote das specs para o modelo (pacote-specs/1)",
-  "description": "sugestoes/pacote-specs.json: o que o Claude pode ler para propor qual trecho da folha vai para qual campo (arquitetura-v1.md, 4.8, 4.9 e 6). Nos modos a e b, os trechos depois do detector de segredos e os alvos; no modo c, so contagens. O Claude nunca da numero: o motor extrai do trecho.",
+  "description": "sugestoes/pacote-specs.json: o que o Claude pode ler para propor qual trecho da folha vai para qual campo (arquitetura-v1.md, 4.8, 4.9 e 6). Os trechos depois do detector de segredos e os alvos (decisao 229). O Claude nunca da numero: o motor extrai do trecho.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["esquema", "modo_dados", "job_id", "exposto", "campos", "contagens", "folhas", "alvos", "trechos"],
+  "required": ["esquema", "job_id", "exposto", "campos", "contagens", "folhas", "alvos", "trechos"],
   "properties": {
     "esquema": {"const": "pacote-specs/1"},
-    "modo_dados": {"enum": ["a", "b", "c"]},
+    "modo_dados": {"description": "Campo de antes da 0.23.0 (decisao 229). O motor nao grava mais e ignora.", "enum": ["a", "b", "c"]},
     "job_id": {"type": ["string", "null"]},
     "exposto": {"type": "object", "additionalProperties": false, "required": ["textos"], "properties": {"textos": {"type": "boolean"}}},
     "campos": {"type": "array", "items": {"type": "string"}},
@@ -33,9 +33,5 @@
                                "texto": {"type": "string"}, "rotulo": {"type": ["string", "null"]},
                                "secao": {"type": ["string", "null"]}, "mapeado": {"type": "boolean"}}}
     }
-  },
-  "allOf": [
-    {"if": {"properties": {"modo_dados": {"const": "c"}}},
-     "then": {"properties": {"trechos": {"maxItems": 0}, "alvos": {"maxItems": 0}, "folhas": {"maxItems": 0}}}}
-  ]
+  }
 }

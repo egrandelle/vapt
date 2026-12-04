@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:vapt:schema:mapeamento-specs:1",
   "title": "Propostas de mapeamento trecho para campo (mapeamento-specs/1)",
-  "description": "sugestoes/mapeamento-specs.json, escrito pelo Claude a partir de sugestoes/pacote-specs.json, nos modos a e b. Cada proposta diz so qual trecho vai para qual campo: nao ha lugar para valor nem para numero. O motor extrai o numero do texto literal do trecho (ou do pedaco literal recorte_texto, que tem de existir no trecho), e o valor continua rascunho ate o DA confirmar.",
+  "description": "sugestoes/mapeamento-specs.json, escrito pelo Claude a partir de sugestoes/pacote-specs.json. Cada proposta diz so qual trecho vai para qual campo: nao ha lugar para valor nem para numero. O motor extrai o numero do texto literal do trecho (ou do pedaco literal recorte_texto, que tem de existir no trecho), e o valor continua rascunho ate o DA confirmar.",
   "type": "object",
   "additionalProperties": false,
   "required": [

@@ -49,7 +49,7 @@ NAO_E_X_E_Y = re.compile(r'\bnão é [^.;:]{1,60}, é\b', re.I)
 # funcoes de job/nucleo.py cujos o_que_fazer sao erro de uso de comando que so o Claude e os testes rodam (a skill
 # novo-job cria o job; a continuar troca e remove entrada). O DA nunca ve o argumento; o Claude corrige a chamada
 SO_DO_CLAUDE = {
-    'criar': 'erro de uso do job criar (opcao --kv, --fontes, --campanha, --specs, modo)',
+    'criar': 'erro de uso do job criar (opcao --kv, --fontes, --campanha, --specs)',
     'trocar_entrada': 'erro de uso do job trocar-entrada (caminho relativo, caixa, arquivo novo)',
     'remover_entrada': 'erro de uso do job remover-entrada (caminho da fonte)',
     '_arquivos_de_fonte_oferecidos': 'erro de uso de --fontes do job criar',
@@ -711,7 +711,7 @@ def test_spec_importar_com_pagina_sem_texto_nao_promete_clique(tmp_path, monkeyp
     assert promete == [], r.o_que_fazer
     assert 'ainda não têm botão na tela' in r.o_que_fazer, r.o_que_fazer
     # a tela diz o mesmo no que falta do passo 1
-    lido = {'modo_dados': {'escolhido': 'c'}, 'bloqueios': [], 'paradas': [], 'camadas_bloqueadas': [],
+    lido = {'bloqueios': [], 'paradas': [], 'camadas_bloqueadas': [],
             'linkados': [], 'quadros': [], 'fontes_que_faltam': [],
             'specs': {'recortes': 2, 'pendentes': 0, 'folhas': 1, 'formatos': [{'id': 'f1', 'rotacao': 0}]}}
     assert any('ainda não têm botão na tela' in i['texto'] for i in estado.faltam(lido, {}))

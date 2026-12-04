@@ -158,7 +158,6 @@ def test_editor_de_mestre_de_ponta_a_ponta(job, modelo, medida_limpa):
     from vapt.chromium import navegador
     from vapt.derivacao import formatos as mf
     from vapt.derivacao import nucleo as nd
-    from vapt.job import modo_dados
     from vapt.tela import atos as ta
     from vapt.tela import cronometro as tc
     from vapt.tela import servidor as ts
@@ -171,8 +170,8 @@ def test_editor_de_mestre_de_ponta_a_ponta(job, modelo, medida_limpa):
     tempos = {}
     with ts.ServidorTela(conteudo, pasta=job, modo_teste=True,
                          atos=ta.atos_do_job(job, conteudo=conteudo)) as srv, sync_playwright() as pw:
-        # o passo 2, o modo e as outras familias ja decididos; a familia vertical fica com o DA, so com a versao da
-        # galeria escolhida
+        # o passo 2 e as outras familias ja decididos; a familia vertical fica com o DA, so com a versao da galeria
+        # escolhida
         escolhas = tsv._escolhas(conteudo)
         escolhas[gv] = {'versao': escolhas[gv]['versao'], 'confirmada': False, 'edicoes': []}
         corpo = dict({'job_id': srv.job_id, 'laudo_sha256': srv.laudo_sha256, 'familias': escolhas},
@@ -187,8 +186,6 @@ def test_editor_de_mestre_de_ponta_a_ponta(job, modelo, medida_limpa):
                                      pecas=conteudo['familias'][gid]['pecas'],
                                      # 0.10.0 (decisao 199): a confirmacao leva o arquivo de edicao, como o ato da janela
                                      arquivo_de_edicao=conteudo['familias'][gid]['arquivo_de_edicao'])
-        modo_dados.gravar(job, 'c', disparo=humano.exigir_tela(modo_dados.ESCOLHER, srv._sessao_humana,
-                                                               confirmado=True))
         srv.estado = conteudo['recarregar']()
         nav, pg = tp._pagina_da_tela(pw, srv, 1600, 900)  # numero-neutro: janela do teste
         previas = []

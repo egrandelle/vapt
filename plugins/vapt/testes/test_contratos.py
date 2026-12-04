@@ -18,6 +18,29 @@ def test_todos_os_esquemas_sao_validos_e_batem_com_o_nome():
         assert esquema['$id'] == 'urn:vapt:schema:%s' % nome.replace('/', ':')
 
 
+def test_modo_dados_saiu_dos_esquemas():
+    """decisoes-v1.md, 229: o esquema do modo de dados sai do repositorio, e ninguem pede modo-dados/1."""
+    assert 'modo-dados/1' not in contratos.listar_esquemas()
+    with pytest.raises(ErroContrato, match='esquema não encontrado'):
+        contratos.carregar_esquema('modo-dados/1')
+
+
+def test_campos_de_modo_sairam_dos_obrigatorios():
+    """Os campos de modo ficam aceitos, para os arquivos de antes da 0.23.0, mas nenhum esquema os exige."""
+    for nome, campos in (('estado/1', ('modo_dados', 'teto_modo_dados')), ('briefing/1', ('modo_dados',)),
+                         ('envelope/1', ('modo_dados',)), ('pacote-modelo/2', ('modo_dados',)),
+                         ('pacote-specs/1', ('modo_dados',)), ('sugestoes/1', ('modo_dados',)),
+                         ('doctor/1', ('teto_modo_dados',))):
+        esquema = contratos.carregar_esquema(nome)
+        for campo in campos:
+            assert campo not in esquema.get('required', []), (nome, campo)
+            assert campo in esquema['properties'], (nome, campo)
+    # os condicionais por modo sairam junto: nenhum if olha o modo_dados
+    for nome in ('envelope/1', 'pacote-modelo/2', 'pacote-specs/1'):
+        texto = json.dumps(contratos.carregar_esquema(nome).get('allOf', []))
+        assert 'modo_dados' not in texto, nome
+
+
 def test_nome_de_contrato_invalido():
     with pytest.raises(ValueError):
         contratos.arquivo_do_esquema('estado')
@@ -27,9 +50,14 @@ def test_nome_de_contrato_invalido():
 
 def _estado_valido():
     return {'esquema': 'estado/1', 'job_id': '0' * 32, 'criado_em': '2026-10-29T10:00:00-03:00',
-            'atualizado_em': '2026-10-29T10:00:00-03:00', 'motor_versao': '0.1.0', 'modo_dados': 'c',
-            'teto_modo_dados': None, 'entradas': {}, 'fases': {},
+            'atualizado_em': '2026-10-29T10:00:00-03:00', 'motor_versao': '0.1.0', 'entradas': {}, 'fases': {},
             'proxima': {'tipo': 'concluido', 'fase': None, 'o_que_fazer': 'nada'}}
+
+
+def test_estado_antigo_com_modo_e_teto_continua_valido():
+    estado = dict(_estado_valido(), modo_dados='c', teto_modo_dados='b')
+    contratos.validar(estado, 'estado/1')
+    contratos.validar(dict(estado, modo_dados=None, teto_modo_dados=None), 'estado/1')
 
 
 def test_erro_claro_com_campo():
@@ -40,6 +68,9 @@ def test_erro_claro_com_campo():
     texto = str(e.value)
     assert 'estado.json' in texto and 'estado/1' in texto and '/modo_dados' in texto
     assert e.value.onde == '/modo_dados'
+    estado = dict(_estado_valido(), teto_modo_dados='z')
+    with pytest.raises(ErroContrato):
+        contratos.validar(estado, 'estado/1')
 
 
 def test_campo_esquema_tem_de_bater():
@@ -71,29 +102,106 @@ def test_ler_arquivo_ausente_ou_quebrado(tmp_path):
         contratos.ler(tmp_path / 'quebrado.json', 'estado/1')
 
 
-def _envelope(modo, **extra):
-    base = {'esquema': 'envelope/1', 'modo_dados': modo, 'comando': 'ler', 'fase': None, 'situacao': 'ok',
+def _envelope(**extra):
+    base = {'esquema': 'envelope/1', 'comando': 'ler', 'fase': None, 'situacao': 'ok',
             'codigo': 0, 'o_que_fazer': None, 'contagens': {'camadas': 3}, 'ids': {'job_id': 'ab' * 16},
             'numeros': {'tempo_s': 1.5}, 'segredos_bloqueados': 0}
     base.update(extra)
     return base
 
 
-def test_envelope_respeita_o_modo():
-    contratos.validar(_envelope('c'), 'envelope/1')
+def test_envelope_sem_modo_dados_e_valido():
+    contratos.validar(_envelope(), 'envelope/1')
+    contratos.validar(_envelope(conteudo={'camadas': [{'layer_id': 4, 'nome': 'x', 'textos': ['y']}],
+                                          'miniaturas': ['sugestoes/miniaturas/4.png']}), 'envelope/1')
     with pytest.raises(ErroContrato):
-        contratos.validar(_envelope('c', conteudo={'camadas': []}), 'envelope/1')
-    contratos.validar(_envelope('b', conteudo={'camadas': [{'layer_id': 4, 'nome': 'x', 'textos': ['y']}]}), 'envelope/1')
+        contratos.validar(_envelope(conteudo={'miniaturas': ['laudo/miniaturas/4.png']}), 'envelope/1')
+
+
+def test_envelope_antigo_com_modo_dados_continua_valido():
+    for modo in ('a', 'b', 'c'):
+        contratos.validar(_envelope(modo_dados=modo), 'envelope/1')
+    # o if/then do modo c saiu: o conteudo nao depende mais do campo antigo
+    contratos.validar(_envelope(modo_dados='c', conteudo={'camadas': []}), 'envelope/1')
     with pytest.raises(ErroContrato):
-        contratos.validar(_envelope('b', conteudo={'miniaturas': ['sugestoes/miniaturas/4.png']}), 'envelope/1')
-    contratos.validar(_envelope('a', conteudo={'miniaturas': ['sugestoes/miniaturas/4.png']}), 'envelope/1')
-    with pytest.raises(ErroContrato):
-        contratos.validar(_envelope('a', conteudo={'miniaturas': ['laudo/miniaturas/4.png']}), 'envelope/1')
+        contratos.validar(_envelope(modo_dados='z'), 'envelope/1')
 
 
 def test_envelope_nao_aceita_nome_de_arquivo_em_ids():
     with pytest.raises(ErroContrato):
-        contratos.validar(_envelope('c', ids={'arquivo': 'kv final.psd'}), 'envelope/1')
+        contratos.validar(_envelope(ids={'arquivo': 'kv final.psd'}), 'envelope/1')
+
+
+# ------------------------------------------------------------------ arquivos de antes da 0.23.0 (decisoes-v1.md, 229)
+def test_briefing_antigo_com_modo_dados_continua_valido():
+    import test_derivacao_apoio as ap
+    b = ap.briefing()
+    assert 'modo_dados' not in b
+    contratos.validar(b, 'briefing/1')
+    for valor in ('a', 'b', 'c', None):
+        contratos.validar(dict(b, modo_dados=ap.decisao(valor)), 'briefing/1')
+    contratos.validar(dict(b, modo_dados={'valor': 'c', 'situacao': 'confirmado',
+                                         'origem': {'tipo': 'da', 'ref': 'briefing/modo-dados.json'}}), 'briefing/1')
+
+
+def test_pacote_modelo_antigo_com_modo_dados_continua_valido():
+    from vapt.sugestao import pacote
+    from test_sugestao_apoio import laudo_cheio_de_conteudo
+    p, _ = pacote.montar_pacote(laudo_cheio_de_conteudo()[0], job_id='0' * 32)
+    assert 'modo_dados' not in p
+    contratos.validar(p, 'pacote-modelo/2')
+    for modo in ('a', 'b', 'c'):
+        contratos.validar(dict(p, modo_dados=modo), 'pacote-modelo/2')
+
+
+def _pacote_specs(**extra):
+    p = {'esquema': 'pacote-specs/1', 'job_id': 'ab' * 16, 'exposto': {'textos': True}, 'campos': ['dimensao'],
+         'contagens': {'folhas': 1, 'trechos': 1, 'trechos_mapeados': 0, 'formatos': 1, 'segredos_bloqueados': 0},
+         'folhas': [{'id': 'f1', 'formato': 'html', 'n_paginas': 1, 'camada_texto': True, 'veiculador': 'veiculo'}],
+         'alvos': [{'id': 'veiculo', 'nivel': 'veiculador', 'chave': None, 'pagina': None, 'folha': None}],
+         'trechos': [{'folha': 'f1', 'trecho': 't1', 'pagina': 1, 'texto': 'Formato 300x600', 'rotulo': None,
+                      'secao': None, 'mapeado': False}]}
+    p.update(extra)
+    return p
+
+
+def test_pacote_specs_antigo_com_modo_dados_continua_valido():
+    contratos.validar(_pacote_specs(), 'pacote-specs/1')
+    for modo in ('a', 'b'):
+        contratos.validar(_pacote_specs(modo_dados=modo), 'pacote-specs/1')
+    # o pacote do modo c ia fechado: sem textos, sem folhas, sem alvos e sem trechos
+    contratos.validar(_pacote_specs(modo_dados='c', exposto={'textos': False}, folhas=[], alvos=[], trechos=[]),
+                      'pacote-specs/1')
+    with pytest.raises(ErroContrato):
+        contratos.validar(_pacote_specs(modo_dados='z'), 'pacote-specs/1')
+
+
+def test_sugestoes_validadas_antigas_com_modo_dados_continuam_validas():
+    base = {'esquema': 'sugestoes/1', 'pacote_sha256': 'a' * 64,
+            'sugestoes': [{'layer_id': 10, 'funcao': 'grafismo', 'alternativa': 'estrutura'}]}
+    contratos.validar(base, 'sugestoes/1')
+    validado = dict(base, job_id='0' * 32, arquivo_sha256='ab' * 32)
+    contratos.validar(validado, 'sugestoes/1')
+    for modo in ('a', 'b'):
+        contratos.validar(dict(validado, modo_dados=modo), 'sugestoes/1')
+    # o enum do campo antigo segue a/b, e ele so vale junto com os ids do motor
+    for ruim in (dict(validado, modo_dados='c'), dict(base, modo_dados='a'), dict(base, job_id='0' * 32),
+                 dict(base, arquivo_sha256='ab' * 32), dict(base, modo_dados='a', job_id='0' * 32)):
+        with pytest.raises(ErroContrato):
+            contratos.validar(ruim, 'sugestoes/1')
+
+
+def test_doctor_antigo_com_teto_continua_valido():
+    relatorio = {'esquema': 'doctor/1', 'motor_versao': '0.22.1', 'gerado_em': '2026-12-01T10:00:00+00:00',
+                 'plataforma': {'sistema': 'win32', 'isolador': 'windows', 'python_versao': '3.14.0',
+                                'python_executavel': 'python', 'em_venv': True},
+                 'pasta_dados': None, 'verificacoes': [],
+                 'resumo': {'verificacoes': 0, 'ok': 0, 'falhas': 0, 'avisos': 0, 'pulados': 0}, 'codigo': 0}
+    contratos.validar(relatorio, 'doctor/1')
+    for teto in ('a', 'b', 'c', None):
+        contratos.validar(dict(relatorio, teto_modo_dados=teto), 'doctor/1')
+    with pytest.raises(ErroContrato):
+        contratos.validar(dict(relatorio, teto_modo_dados='z'), 'doctor/1')
 
 
 def test_laudo_minimo_valido_e_d9_aposentada():

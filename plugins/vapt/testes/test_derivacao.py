@@ -93,7 +93,7 @@ def test_camada_sem_funcao_indeterminado_sem_observacao_e_pendente_sao_recusados
     b['funcoes'][[f['layer_id'] for f in b['funcoes']].index(30)]['observacao'] = '  '
     assert any(e['codigo'] == 'indeterminado_sem_observacao' for e in mb.conferir(laudo, b))
     b = ap.briefing()
-    b['modo_dados'] = ap.pendente()
+    b.setdefault('familias', {})['faixa'] = ap.pendente()
     assert any(e['codigo'] == 'pendente_obrigatorio' for e in mb.conferir(laudo, b))
     b = ap.briefing(regras={k: v for k, v in ap.REGRAS.items() if k != 'titulo'})
     assert any(e['codigo'] == 'regra_de_escala_faltando' for e in mb.conferir(laudo, b))

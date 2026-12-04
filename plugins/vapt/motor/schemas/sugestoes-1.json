@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:vapt:schema:sugestoes:1",
   "title": "Sugestoes de funcao do Claude (sugestoes/1)",
-  "description": "M7c, S3. Dois arquivos do job seguem este contrato. sugestoes/sugestoes.json e o que o Claude escreve depois de ler o pacote para o modelo: esquema, o sha256 do pacote que ele leu (pacote_sha256) e, por alvo (layer_id de uma camada ou de um grupo do laudo), uma funcao e uma alternativa do enum de funcoes do briefing/1. Nenhum numero alem dos ids, nenhum texto livre, nenhum campo extra. sugestoes/sugestoes-validadas.json e o que o motor grava depois de conferir (vapt.sugestao.importar): os mesmos campos, so com as sugestoes aceitas, mais modo_dados, job_id e arquivo_sha256, que so o motor escreve (o importador recusa o arquivo do Claude que os traz). Sugestao nunca e valor: so vira funcao com o clique do DA na tela (decisoes-v1.md, 162).",
+  "description": "M7c, S3. Dois arquivos do job seguem este contrato. sugestoes/sugestoes.json e o que o Claude escreve depois de ler o pacote para o modelo: esquema, o sha256 do pacote que ele leu (pacote_sha256) e, por alvo (layer_id de uma camada ou de um grupo do laudo), uma funcao e uma alternativa do enum de funcoes do briefing/1. Nenhum numero alem dos ids, nenhum texto livre, nenhum campo extra. sugestoes/sugestoes-validadas.json e o que o motor grava depois de conferir (vapt.sugestao.importar): os mesmos campos, so com as sugestoes aceitas, mais job_id e arquivo_sha256, que so o motor escreve (o importador recusa o arquivo do Claude que os traz). O arquivo validado de antes da 0.23.0 traz tambem modo_dados, que o motor ignora. Sugestao nunca e valor: so vira funcao com o clique do DA na tela (decisoes-v1.md, 162).",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -11,15 +11,15 @@
     "sugestoes"
   ],
   "dependentRequired": {
+    "job_id": [
+      "arquivo_sha256"
+    ],
+    "arquivo_sha256": [
+      "job_id"
+    ],
     "modo_dados": [
       "job_id",
       "arquivo_sha256"
-    ],
-    "job_id": [
-      "modo_dados"
-    ],
-    "arquivo_sha256": [
-      "modo_dados"
     ]
   },
   "properties": {
@@ -32,7 +32,7 @@
       "pattern": "^[0-9a-f]{64}$"
     },
     "modo_dados": {
-      "description": "So no arquivo validado: o modo efetivo na hora da importacao",
+      "description": "So no arquivo validado de antes da 0.23.0 (decisao 229): o motor nao grava mais e ignora",
       "enum": [
         "a",
         "b"

@@ -500,19 +500,19 @@ def test_passo_2_e_design_system_no_chromium(job_palco):  # noqa: F811
 # ------------------------------------------------------------------ M7c, S4: a sugestao do Claude na tela, sem gravar
 # decisoes-v1.md, 162 e 190 (Q4): a tela mostra a sugestao e a alternativa ao lado da funcao, com a fonte; so o clique
 # do DA em "Usar" poe a funcao no rascunho. A rota leve /api/sugestoes leva o sha256 do arquivo validado; quando ele
-# muda, a pagina avisa e espera o "Mostrar". No modo c, nada aparece.
+# muda, a pagina avisa e espera o "Mostrar".
 import hashlib  # noqa: E402
 
 import test_sugestao_importar as tsi  # noqa: E402
-from conftest import RAIZ_PLUGIN, escolher_modo_do_da  # noqa: E402
+from conftest import RAIZ_PLUGIN  # noqa: E402
 from vapt.sugestao import importar as si  # noqa: E402
 from vapt.sugestao import pacote as sp  # noqa: E402
 
-SEM_SUGESTAO = {'modo': 'c', 'sha256': None, 'sugestoes': []}
+SEM_SUGESTAO = {'sha256': None, 'sugestoes': []}
 
 
-def _job_com_sugestoes(tmp_path, modo='a', itens=None):
-    job = tsi._job(tmp_path, modo=modo)
+def _job_com_sugestoes(tmp_path, itens=None):
+    job = tsi._job(tmp_path)
     tsi._escrever(job, tsi._sugestoes(job, itens or tsi.VALIDAS))
     assert si.importar(job)['gravou']
     return job
@@ -522,12 +522,11 @@ def _sha_validadas(job):
     return hashlib.sha256(job.joinpath(*tsi.ARQ_VALIDADAS).read_bytes()).hexdigest()
 
 
-@pytest.mark.parametrize('modo', ['a', 'b'])
-def test_sugestoes_na_tela_trazem_so_ids_e_funcoes_do_arquivo_validado(tmp_path, modo):
-    job = _job_com_sugestoes(tmp_path, modo)
+def test_sugestoes_na_tela_trazem_so_ids_e_funcoes_do_arquivo_validado(tmp_path):
+    job = _job_com_sugestoes(tmp_path)
     s = tf.sugestoes_na_tela(job)
-    assert set(s) == {'modo', 'sha256', 'sugestoes'}
-    assert s['modo'] == modo and s['sha256'] == _sha_validadas(job)
+    assert set(s) == {'sha256', 'sugestoes'}
+    assert s['sha256'] == _sha_validadas(job)
     assert s['sugestoes'] == sorted(tsi.VALIDAS, key=lambda x: x['layer_id'])
     texto = json.dumps(s, ensure_ascii=False)
     assert tsi.OFERTA not in texto and tsi.NOME_GRUPO not in texto
@@ -535,28 +534,21 @@ def test_sugestoes_na_tela_trazem_so_ids_e_funcoes_do_arquivo_validado(tmp_path,
     assert not (job / tr.ARQUIVO).exists() and not (job / mb.ARQUIVO).exists()
 
 
-def test_sem_sugestao_na_tela_quando_o_modo_cai_para_c(tmp_path):
+def test_sem_arquivo_validado_a_tela_fica_sem_sugestao(tmp_path):
     job = _job_com_sugestoes(tmp_path)
-    # o DA trocou para o modo c e o arquivo validado ainda nao saiu: a tela ja deixa de mostrar
-    escolher_modo_do_da(job, 'c')
-    assert job.joinpath(*tsi.ARQ_VALIDADAS).is_file()
+    job.joinpath(*tsi.ARQ_VALIDADAS).unlink()
     assert tf.sugestoes_na_tela(job) == SEM_SUGESTAO
-    # a agencia fechou o teto sem clique do DA
-    job2 = _job_com_sugestoes(tmp_path / 'outro')
-    assert tf.sugestoes_na_tela(job2, teto='c') == SEM_SUGESTAO
-    assert tf.sugestoes_na_tela(job2, teto='b')['sugestoes'] == []
-    # sem arquivo validado
-    job2.joinpath(*tsi.ARQ_VALIDADAS).unlink()
-    assert tf.sugestoes_na_tela(job2) == {'modo': 'a', 'sha256': None, 'sugestoes': []}
 
 
-def test_sugestao_de_outro_modo_de_outro_kv_ou_de_alvo_que_saiu_nao_aparece(tmp_path):
-    job = _job_com_sugestoes(tmp_path, 'a')
-    escolher_modo_do_da(job, 'b')  # o arquivo foi validado no modo a
-    assert tf.sugestoes_na_tela(job) == {'modo': 'b', 'sha256': None, 'sugestoes': []}
-    escolher_modo_do_da(job, 'a')
+def test_sugestao_de_outro_kv_ou_de_alvo_que_saiu_nao_aparece(tmp_path):
+    job = _job_com_sugestoes(tmp_path)
     arq = job.joinpath(*tsi.ARQ_VALIDADAS)
     dados = contratos.ler(arq, 'sugestoes/1')
+    # decisao 229: o validado antigo com o modo de dados abre, e o campo e ignorado
+    contratos.gravar(arq, dict(dados, modo_dados='b'), 'sugestoes/1')
+    antigo = tf.sugestoes_na_tela(job)
+    assert set(antigo) == {'sha256', 'sugestoes'} and antigo['sha256'] == _sha_validadas(job)
+    assert antigo['sugestoes'] == sorted(tsi.VALIDAS, key=lambda x: x['layer_id'])
     contratos.gravar(arq, dict(dados, arquivo_sha256='cd' * 32), 'sugestoes/1')
     assert tf.sugestoes_na_tela(job)['sugestoes'] == []
     contratos.gravar(arq, dict(dados, job_id='f' * 32), 'sugestoes/1')
@@ -609,24 +601,25 @@ def test_montar_da_tela_leva_a_rota_das_sugestoes(job_palco):  # noqa: F811
         assert json.loads(tts._pedir(s, '/api/sugestoes', cookie=biscoito)[2]) == SEM_SUGESTAO
 
 
-def test_texto_do_modo_a_declara_letra_desenhada_na_imagem_e_a_pagina_usa_o_mesmo():
+def test_frase_do_pedido_esta_na_pagina_e_o_selo_nao_cita_modo():
     from vapt.tela import atos as ta
-    _nome, texto = ta.MODOS['a']
-    assert 'pixel' in texto and 'vetorial' in texto and 'imagem' in texto
+    assert not hasattr(ta, 'MODOS')
     js = (RAIZ_PLUGIN / 'tela' / 'tela.js').read_text(encoding='utf-8')
-    for nome, texto in ta.MODOS.values():
-        assert "['%s', '%s']" % (nome, texto) in js
-        assert not any(x in texto for x in ('—', '–'))
-    # a frase da decisao 190 (Q4), mostrada quando o modo a ou b esta gravado
+    # a frase da decisao 190 (Q4), que vale em todo job desde a decisao 229
     assert tf.FRASE_PEDIR_SUGESTOES == 'Para ver sugestões de função, escreva ao Claude: quero sugestões'
     assert tf.FRASE_PEDIR_SUGESTOES in js
+    # decisoes 190 (Q7) e 192, mantidas pela 229 (2): o aviso da letra desenhada que pode ir na miniatura
+    assert 'pixel' in tf.AVISO_MINIATURA and 'vetorial' in tf.AVISO_MINIATURA and 'imagem' in tf.AVISO_MINIATURA
+    assert "const AVISO_MINIATURA = '%s';" % tf.AVISO_MINIATURA in js
+    assert not any(x in tf.AVISO_MINIATURA for x in ('—', '–'))
+    assert 'Sugestão do Claude' in js and 'Sugestão do Claude, modo' not in js
 
 
 def test_ref_das_sugestoes_e_o_sha_do_arquivo_validado(tmp_path):
     from vapt.briefing import salvar as bs
     job = _job_com_sugestoes(tmp_path)
     assert bs.sugestoes_ref(job) == _sha_validadas(job)
-    escolher_modo_do_da(job, 'c')
+    job.joinpath(*tsi.ARQ_VALIDADAS).unlink()
     assert bs.sugestoes_ref(job) is None
 
 
@@ -639,9 +632,8 @@ def test_briefing_montado_leva_sugestoes_ref(job_salvar, modelo):  # noqa: F811
     job = job_salvar
     conteudo = te.montar(job)
     kw = dict(origem='fixture_de_teste', meio='medicao', por={'usuario': None, 'maquina': None},
-              quando='2026-11-13T10:00:00-03:00', modo=None)
+              quando='2026-11-13T10:00:00-03:00')
     assert bs.montar(job, conteudo, {'familias': {}}, **kw)['sugestoes_ref'] is None
-    escolher_modo_do_da(job, 'a')
     sp.refazer_pacotes(job)
     lid = next(iter(modelo['funcoes']))
     tsi._escrever(job, tsi._sugestoes(job, [{'layer_id': lid, 'funcao': 'titulo', 'alternativa': 'cta'}]))
@@ -661,10 +653,10 @@ def _rascunho_do_disco(job):
 
 
 def test_sugestao_na_tela_no_chromium(job_palco, tmp_path):  # noqa: F811
-    """A pagina, com a rota das sugestoes trocada por uma lista sintetica (o modo de teste da tela deixa o job em c,
-    e a rota de verdade tem os testes de cima): a sugestao aparece sem nada marcado, a chegada de outra espera o
-    "Mostrar" sem mexer no rascunho, o "Usar" grava a funcao como qualquer escolha, o modo c tira tudo, a escolha do
-    modo a ou b mostra a frase do pedido, e o cronometro do passo 2 recebe os sinais com a marca da sugestao."""
+    """A pagina, com a rota das sugestoes trocada por uma lista sintetica (a rota de verdade tem os testes de cima):
+    a sugestao aparece sem nada marcado, a chegada de outra espera o "Mostrar" sem mexer no rascunho, o "Usar" grava a
+    funcao como qualquer escolha, a saida do arquivo validado tira tudo, e o cronometro do passo 2 recebe os sinais
+    com a marca da sugestao."""
     import shutil
 
     from playwright.sync_api import sync_playwright
@@ -680,7 +672,7 @@ def test_sugestao_na_tela_no_chromium(job_palco, tmp_path):  # noqa: F811
     ids = {c['nome']: c['identidade']['layer_id'] for c in laudo['camadas']}
     pasta, filho = ids[tp.NOME_FORM], ids[tp.NOME_IMG]
     c = te.montar(job)
-    vez = {'v': {'modo': 'a', 'sha256': '1' * 64, 'sugestoes': [_sugestao(pasta, 'titulo', 'texto_de_apoio')]}}
+    vez = {'v': {'sha256': '1' * 64, 'sugestoes': [_sugestao(pasta, 'titulo', 'texto_de_apoio')]}}
     c['sugestoes'] = lambda: vez['v']
     no_detalhe = '() => Array.from(document.querySelectorAll("#detalhe [data-usar]")).map(b => b.dataset.usar).join(",")'
     navegador.apontar_playwright()
@@ -695,13 +687,14 @@ def test_sugestao_na_tela_no_chromium(job_palco, tmp_path):  # noqa: F811
             assert 'quero sugestões' not in pg.evaluate('() => document.getElementById("detalhe").innerText')
             _clicar(pg, '#arvore button[data-camada="%d"]' % pasta)
             texto = pg.evaluate('() => document.querySelector("#detalhe [data-sugestao]").innerText')
-            assert 'Sugestão do Claude, modo (a)' in texto and 'Título' in texto and 'Texto de apoio' in texto
+            assert 'Sugestão do Claude' in texto and 'modo' not in texto.lower()
+            assert 'Título' in texto and 'Texto de apoio' in texto
             assert not any(x in texto for x in ('—', '–')), texto
             assert pg.evaluate(no_detalhe) == 'titulo,texto_de_apoio'
             assert _pressionados(pg, '#passo-funcoes') == 0  # a sugestao nunca aparece como escolhida
             assert not (_rascunho_do_disco(job) or {}).get('funcoes')
             # chegam outras: a faixa avisa, e o que esta na tela e no rascunho nao muda ate o "Mostrar"
-            vez['v'] = {'modo': 'a', 'sha256': '2' * 64,
+            vez['v'] = {'sha256': '2' * 64,
                         'sugestoes': [_sugestao(pasta, 'cta', 'titulo'), _sugestao(filho, 'imagem', 'grafismo')]}
             _esperar(pg, '() => document.documentElement.dataset.sugestoes === "chegaram" ? "1" : ""')
             assert pg.evaluate('() => document.getElementById("sugestoes-chegaram").hidden') is False
@@ -723,27 +716,13 @@ def test_sugestao_na_tela_no_chromium(job_palco, tmp_path):  # noqa: F811
             pg.wait_for_timeout(1200)  # numero-neutro: ms, um sinal por segundo
             _clicar(pg, '#arvore button[data-camada="%d"]' % filho)
             _esperar(pg, '() => document.documentElement.dataset.sinal === "enviado" ? "1" : ""')
-            # o modo caiu para c: a sugestao some na hora, sem "Mostrar", e o rascunho fica
+            # o arquivo validado saiu: a sugestao some na hora, sem "Mostrar", e o rascunho fica
             vez['v'] = SEM_SUGESTAO
             _esperar(pg, '() => document.documentElement.dataset.sugestoes === "nenhuma" ? "1" : ""')
             assert pg.evaluate('() => document.querySelectorAll("[data-sugestao]").length') == 0
             assert pg.evaluate('() => Array.from(document.querySelectorAll(".sugestao-arvore"))'
                                '.filter(x => !x.hidden).length') == 0
             assert _rascunho_do_disco(job)['funcoes'] == r['funcoes']
-            # a frase do pedido (decisao 190, Q4) aparece quando o modo a ou b fica gravado e vale
-            _clicar(pg, '#passos [data-passo=lido]')
-            assert 'quero sugestões' not in pg.evaluate('() => document.getElementById("lido-modo").innerText')
-            import test_tela_familia_estavel as tfe
-            # revisao do S4: a escolha gravada e a, mas o modo que vale continua c (teto da agencia, escolha de
-            # teste): a importacao recusaria, e a frase nao aparece
-            tfe._confirmar_na_pagina(pg, '#lido-modo button[data-modo=a]')
-            pg.wait_for_timeout(800)  # numero-neutro: ms, a leitura das sugestoes depois do ato
-            assert 'quero sugestões' not in pg.evaluate('() => document.getElementById("lido-modo").innerText')
-            # o modo b gravado e valendo: a frase aparece
-            vez['v'] = {'modo': 'b', 'sha256': None, 'sugestoes': []}
-            tfe._confirmar_na_pagina(pg, '#lido-modo button[data-modo=b]')
-            _esperar(pg, '() => document.getElementById("lido-modo").innerText.includes("quero sugestões") ? "1" : ""')
-            assert tf.FRASE_PEDIR_SUGESTOES in pg.evaluate('() => document.getElementById("lido-modo").innerText')
         finally:
             nav.close()
     sessao = contratos.ler(job / tc.ARQUIVO, tc.ESQUEMA)['sessoes'][-1]
@@ -767,7 +746,7 @@ def test_chegada_das_primeiras_sugestoes_tira_a_frase_do_pedido(job_palco, tmp_p
     laudo = contratos.ler(job / 'laudo' / 'laudo.json', 'laudo/1')
     pasta = {c['nome']: c['identidade']['layer_id'] for c in laudo['camadas']}[tp.NOME_FORM]
     c = te.montar(job)
-    vez = {'v': {'modo': 'a', 'sha256': None, 'sugestoes': []}}
+    vez = {'v': {'sha256': None, 'sugestoes': []}}
     c['sugestoes'] = lambda: vez['v']
     detalhe = '() => document.getElementById("detalhe").innerText'
     navegador.apontar_playwright()
@@ -778,7 +757,8 @@ def test_chegada_das_primeiras_sugestoes_tira_a_frase_do_pedido(job_palco, tmp_p
             _esperar(pg, '() => document.documentElement.dataset.sugestoes === "nenhuma" ? "1" : ""')
             _clicar(pg, '#passos [data-passo=funcoes]')
             assert tf.FRASE_PEDIR_SUGESTOES in pg.evaluate(detalhe)
-            vez['v'] = {'modo': 'a', 'sha256': '3' * 64, 'sugestoes': [_sugestao(pasta, 'titulo', 'cta')]}
+            assert tf.AVISO_MINIATURA in pg.evaluate(detalhe)
+            vez['v'] = {'sha256': '3' * 64, 'sugestoes': [_sugestao(pasta, 'titulo', 'cta')]}
             _esperar(pg, '() => document.documentElement.dataset.sugestoes === "chegaram" ? "1" : ""')
             assert 'Chegaram as sugestões' in pg.evaluate(
                 '() => document.getElementById("sugestoes-chegaram").innerText')
@@ -787,6 +767,8 @@ def test_chegada_das_primeiras_sugestoes_tira_a_frase_do_pedido(job_palco, tmp_p
             assert 'quero sugestões' not in pg.evaluate(detalhe)
             assert 'sugestão do Claude' in pg.evaluate(detalhe)
             assert not (_rascunho_do_disco(job) or {}).get('funcoes')
+            # com a sugestao mostrada, o aviso da miniatura continua
+            assert tf.AVISO_MINIATURA in pg.evaluate(detalhe)
         finally:
             nav.close()
 
@@ -816,27 +798,24 @@ def test_rota_leve_nao_valida_o_laudo_a_cada_consulta(tmp_path, monkeypatch):
     # o arquivo validado grande demais fica de fora, como na importacao
     arq = job.joinpath(*tsi.ARQ_VALIDADAS)
     arq.write_bytes(arq.read_bytes() + b' ' * (si.LIMITE_BYTES + 1))
-    assert tf.sugestoes_na_tela(job) == {'modo': 'a', 'sha256': None, 'sugestoes': []}
+    assert tf.sugestoes_na_tela(job) == SEM_SUGESTAO
 
 
-def test_ref_das_sugestoes_segue_o_teto_da_tela(job_salvar, modelo):  # noqa: F811
-    """Revisao do S4: a tela aberta com o teto da agencia na linha de comando (b) nao mostra as sugestoes validadas
-    no modo a; o briefing tambem nao leva a referencia delas."""
+def test_ref_das_sugestoes_le_de_novo_a_cada_pedido(job_salvar, modelo):  # noqa: F811
+    """Revisao do S4: a tela aberta antes da importacao le o arquivo validado de novo a cada pedido; o briefing
+    montado com ela leva a referencia nova."""
     from vapt.briefing import salvar as bs
     from vapt.tela import estado as te
     job = job_salvar
-    # as duas telas abrem antes (a rota das sugestoes le de novo a cada pedido)
-    com_b, sem_teto = te.montar(job, teto='b'), te.montar(job)
-    escolher_modo_do_da(job, 'a')
+    antes = te.montar(job)
     sp.refazer_pacotes(job)
     lid = next(iter(modelo['funcoes']))
     tsi._escrever(job, tsi._sugestoes(job, [{'layer_id': lid, 'funcao': 'titulo', 'alternativa': 'cta'}]))
     assert si.importar(job)['gravou']
     kw = dict(origem='fixture_de_teste', meio='medicao', por={'usuario': None, 'maquina': None},
-              quando='2026-11-13T10:00:00-03:00', modo=None)
-    assert com_b['sugestoes']()['sha256'] is None
-    assert bs.montar(job, com_b, {'familias': {}}, **kw)['sugestoes_ref'] is None
-    assert bs.montar(job, sem_teto, {'familias': {}}, **kw)['sugestoes_ref'] == _sha_validadas(job)
+              quando='2026-11-13T10:00:00-03:00')
+    assert antes['sugestoes']()['sha256'] == _sha_validadas(job)
+    assert bs.montar(job, antes, {'familias': {}}, **kw)['sugestoes_ref'] == _sha_validadas(job)
 
 
 # ------------------------------------------------------------------ 0.20.1: a origem antiga do padrao da marca saiu

@@ -5,8 +5,7 @@
   "description": "Fases, portoes, hash das entradas de cada fase e proxima acao. Gravado so pelo motor, de forma atomica.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["esquema", "job_id", "criado_em", "atualizado_em", "motor_versao", "modo_dados", "teto_modo_dados",
-               "entradas", "fases", "proxima"],
+  "required": ["esquema", "job_id", "criado_em", "atualizado_em", "motor_versao", "entradas", "fases", "proxima"],
   "properties": {
     "esquema": {"const": "estado/1"},
     "job_id": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
@@ -14,10 +13,13 @@
     "atualizado_em": {"$ref": "#/$defs/instante"},
     "motor_versao": {"type": "string"},
     "modo_dados": {
-      "description": "So registro do pedido do job criar; nulo quando o job nasce sem modo (M7c K1). O modo que vale e o que o DA escolhe no passo 1 da tela (decisoes-v1.md, 170)",
+      "description": "Campo antigo, de jobs criados antes da 0.23.0. O motor ignora o valor e nao grava mais o campo (decisoes-v1.md, 229)",
       "oneOf": [{"$ref": "#/$defs/modo"}, {"type": "null"}]
     },
-    "teto_modo_dados": {"oneOf": [{"$ref": "#/$defs/modo"}, {"type": "null"}]},
+    "teto_modo_dados": {
+      "description": "Campo antigo, de jobs criados antes da 0.23.0. O motor ignora o valor e nao grava mais o campo (decisoes-v1.md, 229)",
+      "oneOf": [{"$ref": "#/$defs/modo"}, {"type": "null"}]
+    },
     "entradas": {
       "description": "Arquivos congelados em entrada/, por caminho relativo a pasta do job (com /)",
       "type": "object",

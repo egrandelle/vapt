@@ -22,7 +22,7 @@ ESTEIRA_DS = FASES_M1 + (_fase_ds(FASES_M1),)
 def job_adobe(tmp_path_factory):
     base = tmp_path_factory.mktemp('ds-adobe')
     pasta = base / 'job'
-    nucleo.criar(pasta, apoio.psd_de_cor(base / 'origem', icc=apoio.icc_adobe_rgb()), 'c', fases=ESTEIRA_DS)
+    nucleo.criar(pasta, apoio.psd_de_cor(base / 'origem', icc=apoio.icc_adobe_rgb()), fases=ESTEIRA_DS)
     r = nucleo.proxima(pasta, fases=ESTEIRA_DS, todas=True)
     assert r.codigo == 0, r.linhas_humanas
     return pasta
@@ -168,7 +168,7 @@ def test_parametros_de_cor_do_job_invalidam_o_ds(job_adobe, capsys):
 
 def test_documento_sem_perfil_pela_esteira(tmp_path):
     pasta = tmp_path / 'job'
-    nucleo.criar(pasta, apoio.psd_de_cor(tmp_path / 'origem', icc=None, com_overlay=False), 'c', fases=ESTEIRA_DS)
+    nucleo.criar(pasta, apoio.psd_de_cor(tmp_path / 'origem', icc=None, com_overlay=False), fases=ESTEIRA_DS)
     assert nucleo.proxima(pasta, fases=ESTEIRA_DS, todas=True).codigo == 0
     ds = _ds(pasta)
     assert ds['documento']['perfil']['tratamento'] == cor.TRATAMENTO_SEM_PERFIL
@@ -193,7 +193,7 @@ def test_leitura_sem_arquivo_do_perfil_nao_converte(job_adobe):
 
 def test_ds_montar_sem_laudo_e_recusa(tmp_path, kv_psd):
     pasta = tmp_path / 'job'
-    nucleo.criar(pasta, kv_psd, 'c')
+    nucleo.criar(pasta, kv_psd)
     assert cli.principal(['ds', 'montar', '--job', str(pasta)]) == 3
 
 
@@ -202,4 +202,6 @@ def test_envelope_do_ds_sem_conteudo(job_adobe, capsys):
     assert cli.principal(['--envelope', 'ds', 'montar', '--job', str(job_adobe), '--teto-memoria-bytes', '10']) == 0
     env = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     contratos.validar(env, 'envelope/1')
-    assert env['comando'] == 'ds montar' and env['contagens']['sujeito_alfa'] == 1 and 'conteudo' not in env
+    assert env['comando'] == 'ds montar' and env['contagens']['sujeito_alfa'] == 1
+    # decisoes-v1.md, 229: com job, o campo conteudo sai como no modo (a) de antes; o ds nao poe nada nele
+    assert env.get('conteudo') in (None, {'camadas': [], 'miniaturas': []})

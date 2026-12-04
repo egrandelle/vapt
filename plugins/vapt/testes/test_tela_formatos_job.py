@@ -20,7 +20,6 @@ import test_tela_escrita as tte
 import test_tela_lido as tl
 import test_tela_palco as tp
 import test_tipo_de_arquivo as tta
-from conftest import escolher_modo_do_da
 from vapt.tela import atos as ta
 from vapt.tela import estado as te
 from vapt.tela import servidor as ts
@@ -166,7 +165,7 @@ def test_textos_das_linhas_para_o_da():
 
 # ------------------------------------------------------------------ o item do que falta
 def _lido(sem_tipo):
-    return {'modo_dados': {'escolhido': 'b'}, 'bloqueios': [], 'paradas': [], 'camadas_bloqueadas': [],
+    return {'bloqueios': [], 'paradas': [], 'camadas_bloqueadas': [],
             'linkados': [], 'specs': {'pendentes': 0, 'formatos': [{'id': 'x', 'rotacao': ROT0}], 'folhas': 1,
                                       'sem_medida': [], 'sem_tipo': sem_tipo},
             'quadros': [], 'fontes_que_faltam': []}
@@ -242,9 +241,8 @@ def job_csv(tmp_path, ambiente_limpo):  # noqa: F811
     (specs / 'portal').mkdir(parents=True)
     (specs / 'portal' / 'folha.csv').write_text(CSV_SO_MEDIDA, encoding='utf-8')
     job = tmp_path / 'job'
-    nucleo.criar(job, tp._psd_hostil(tmp_path / 'origem' / 'kv.psd', autoteste.NOME_PS), 'b', fontes=[fontes],
+    nucleo.criar(job, tp._psd_hostil(tmp_path / 'origem' / 'kv.psd', autoteste.NOME_PS), fontes=[fontes],
                  specs=specs)
-    escolher_modo_do_da(job, 'b')
     r = nucleo.proxima(job, todas=True)
     assert r.codigo == 0, (r.situacao, r.linhas_humanas)
     return job

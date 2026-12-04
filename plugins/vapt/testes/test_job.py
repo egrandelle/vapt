@@ -46,7 +46,7 @@ def esteira_abc():
 # ------------------------------------------------------------------ criar
 def test_criar_monta_a_pasta_e_congela_as_entradas(tmp_path, kv_psd, pastas_extra):
     job = tmp_path / 'job'
-    estado = nucleo.criar(job, kv_psd, 'b', teto_modo_dados='b', campanha=pastas_extra)
+    estado = nucleo.criar(job, kv_psd, campanha=pastas_extra)
     for sub in ('entrada', 'laudo', 'log'):
         assert (job / sub).is_dir()
     contratos.ler(job / 'estado.json', 'estado/1')
@@ -63,36 +63,55 @@ def test_criar_monta_a_pasta_e_congela_as_entradas(tmp_path, kv_psd, pastas_extr
     assert not list(job.rglob('.tmp-*'))
 
 
-def test_criar_sem_modo_grava_o_job_sem_modo(tmp_path, kv_psd):
-    """O modo de dados nasce só na tela (decisoes-v1.md, 170; M7c K1): o job criar não pede modo, o estado guarda
-    modo_dados nulo, e o modo que vale continua c até a escolha do DA."""
-    from vapt.job import modo_dados
+def test_criar_nao_grava_campo_de_modo(tmp_path, kv_psd):
+    """Decisão 229: os modos e o teto saíram. O estado novo não tem modo_dados nem teto_modo_dados."""
     job = tmp_path / 'job'
     estado = nucleo.criar(job, kv_psd)
-    assert estado['modo_dados'] is None
-    assert contratos.ler(job / 'estado.json', 'estado/1')['modo_dados'] is None
-    assert modo_dados.efetivo(job, modo_dados.teto_do_job(job)) == 'c'
-    # com teto e sem modo: o teto fica gravado e o modo continua sem valor
-    estado = nucleo.criar(tmp_path / 'job-teto', kv_psd, teto_modo_dados='a')
-    assert estado['modo_dados'] is None and estado['teto_modo_dados'] == 'a'
-    assert modo_dados.efetivo(tmp_path / 'job-teto', 'a') == 'c'
+    gravado = json.loads((job / 'estado.json').read_text(encoding='utf-8'))
+    for campo in ('modo_dados', 'teto_modo_dados'):
+        assert campo not in estado and campo not in gravado
+    contratos.ler(job / 'estado.json', 'estado/1')
+
+
+def test_criar_recusa_modo_como_terceiro_argumento(tmp_path, kv_psd):
+    """Depois do PSD, tudo é por palavra-chave: uma chamada antiga com o modo na terceira posição falha alto."""
+    with pytest.raises(TypeError):
+        nucleo.criar(tmp_path / 'job', kv_psd, 'c')
+    with pytest.raises(TypeError):
+        nucleo.criar(tmp_path / 'job', kv_psd, teto_modo_dados='a')
+    assert not (tmp_path / 'job').exists()
+
+
+def test_estado_antigo_com_modo_abre_e_guarda_os_campos(tmp_path, kv_psd, pastas_extra):
+    """Um job de antes da 0.23.0 tem modo_dados e teto_modo_dados no estado.json. Ele abre no job proxima, e o
+    gravar_estado regrava o dict lido com os dois campos, que seguem válidos e sem uso."""
+    job = tmp_path / 'job'
+    fases = esteira_abc()
+    nucleo.criar(job, kv_psd, campanha=pastas_extra, fases=fases)
+    antigo = json.loads((job / 'estado.json').read_text(encoding='utf-8'))
+    antigo['modo_dados'] = 'b'
+    antigo['teto_modo_dados'] = 'a'
+    (job / 'estado.json').write_text(json.dumps(antigo, ensure_ascii=False), encoding='utf-8')
+    contratos.ler(job / 'estado.json', 'estado/1')
+    r = nucleo.proxima(job, fases=fases, todas=True)
+    assert r.situacao == 'concluido' and r.codigo == 0
+    gravado = json.loads((job / 'estado.json').read_text(encoding='utf-8'))
+    assert (gravado['modo_dados'], gravado['teto_modo_dados']) == ('b', 'a')
+    nucleo.gravar_estado(job, nucleo.ler_estado(job))
+    lido = contratos.ler(job / 'estado.json', 'estado/1')
+    assert (lido['modo_dados'], lido['teto_modo_dados']) == ('b', 'a')
 
 
 def test_criar_recusa_entradas_erradas(tmp_path, kv_psd):
     nao_psd = tmp_path / 'falso.psd'
     nao_psd.write_bytes(b'nao e psd')
     with pytest.raises(ErroJob):
-        nucleo.criar(tmp_path / 'j1', nao_psd, 'c')
-    with pytest.raises(ErroJob) as e:
-        nucleo.criar(tmp_path / 'j2', kv_psd, 'z')
-    assert e.value.codigo == Codigo.USO
-    with pytest.raises(ErroJob, match='teto'):
-        nucleo.criar(tmp_path / 'j3', kv_psd, 'a', teto_modo_dados='b')
+        nucleo.criar(tmp_path / 'j1', nao_psd)
     cheia = tmp_path / 'cheia'
     cheia.mkdir()
     (cheia / 'algo').write_text('x')
     with pytest.raises(ErroJob, match='não está vazia'):
-        nucleo.criar(cheia, kv_psd, 'c')
+        nucleo.criar(cheia, kv_psd)
 
 
 def test_criar_aceita_folha_de_spec_solta_e_pasta_sem_veiculador(tmp_path, kv_psd):
@@ -108,17 +127,17 @@ def test_criar_aceita_folha_de_spec_solta_e_pasta_sem_veiculador(tmp_path, kv_ps
     pasta.mkdir()
     (pasta / 'eletromidia.html').write_bytes(b'<html></html>')
     (pasta / 'Thumbs.db').write_bytes(b'x')
-    estado = nucleo.criar(tmp_path / 'job', kv_psd, 'c', specs=[pdf, csv, pasta])
+    estado = nucleo.criar(tmp_path / 'job', kv_psd, specs=[pdf, csv, pasta])
     assert sorted(r for r in estado['entradas'] if r.startswith('entrada/specs/')) == [
         'entrada/specs/eletromidia.html', 'entrada/specs/formatos.csv', 'entrada/specs/spec globo.pdf']
     # um caminho so, fora de uma lista, vale como antes
-    so = nucleo.criar(tmp_path / 'job-um', kv_psd, 'c', specs=csv)
+    so = nucleo.criar(tmp_path / 'job-um', kv_psd, specs=csv)
     assert 'entrada/specs/formatos.csv' in so['entradas']
 
 
 def test_criar_recusa_spec_que_nao_existe(tmp_path, kv_psd):
     with pytest.raises(ErroJob, match='não foi encontrado'):
-        nucleo.criar(tmp_path / 'j1', kv_psd, 'c', specs=[tmp_path / 'nao-existe.pdf'])
+        nucleo.criar(tmp_path / 'j1', kv_psd, specs=[tmp_path / 'nao-existe.pdf'])
     assert not (tmp_path / 'j1').exists()
 
 
@@ -130,7 +149,7 @@ def test_criar_aceita_folhas_de_mesmo_nome_de_pastas_diferentes(tmp_path, kv_psd
         (tmp_path / pasta / 'especificacoes.pdf').write_bytes(b'%PDF-1.4 ' + pasta.encode())
     (tmp_path / 'Band' / 'Band').mkdir()
     (tmp_path / 'Band' / 'Band' / 'Especificacoes.pdf').write_bytes(b'%PDF-1.4 x')
-    estado = nucleo.criar(tmp_path / 'job', kv_psd, 'c',
+    estado = nucleo.criar(tmp_path / 'job', kv_psd,
                           specs=[tmp_path / 'Globo', tmp_path / 'Band' / 'especificacoes.pdf',
                                  tmp_path / 'Band' / 'Band' / 'Especificacoes.pdf'])
     assert sorted(r for r in estado['entradas'] if r.startswith('entrada/specs/')) == [
@@ -146,7 +165,7 @@ def test_trocar_folha_de_spec_sem_saber_o_veiculador(tmp_path, kv_psd):
     (origem / 'globo' / 'pagina2.html').write_bytes(b'<html>velha</html>')
     (origem / 'especificacoes.pdf').write_bytes(b'%PDF-1.4 globo')
     job = tmp_path / 'job'
-    nucleo.criar(job, kv_psd, 'c', specs=[origem])
+    nucleo.criar(job, kv_psd, specs=[origem])
     nova = tmp_path / 'novas' / 'especificacoes.pdf'
     nova.parent.mkdir()
     nova.write_bytes(b'%PDF-1.4 band')
@@ -181,7 +200,7 @@ def test_criar_recusa_arquivo_de_fonte(tmp_path, kv_psd, nome, conteudo):
     campanha.mkdir()
     (campanha / nome).write_bytes(conteudo)
     with pytest.raises(ErroJob, match='fonte'):
-        nucleo.criar(tmp_path / 'job', kv_psd, 'c', campanha=campanha)
+        nucleo.criar(tmp_path / 'job', kv_psd, campanha=campanha)
     assert not (tmp_path / 'job').exists()
 
 
@@ -189,7 +208,7 @@ def test_criar_recusa_arquivo_de_fonte(tmp_path, kv_psd, nome, conteudo):
 def test_proxima_roda_uma_fase_por_vez_e_depois_conclui(tmp_path, kv_psd, pastas_extra):
     job = tmp_path / 'job'
     fases = esteira_abc()
-    nucleo.criar(job, kv_psd, 'c', campanha=pastas_extra, fases=fases)
+    nucleo.criar(job, kv_psd, campanha=pastas_extra, fases=fases)
     r = nucleo.proxima(job, fases=fases)
     assert (r.situacao, r.fase, r.codigo) == ('ok', 'a', 0)
     assert nucleo.fases_invalidas(job, fases) == {'b', 'c'}
@@ -205,7 +224,7 @@ def test_proxima_roda_uma_fase_por_vez_e_depois_conclui(tmp_path, kv_psd, pastas
 def test_mudar_uma_entrada_invalida_so_as_fases_que_dependem_dela(tmp_path, kv_psd, pastas_extra):
     job = tmp_path / 'job'
     fases = esteira_abc()
-    nucleo.criar(job, kv_psd, 'c', campanha=pastas_extra, fases=fases)
+    nucleo.criar(job, kv_psd, campanha=pastas_extra, fases=fases)
     nucleo.proxima(job, fases=fases, todas=True)
     novo = tmp_path / 'x2.txt'
     novo.write_bytes(b'x2')
@@ -227,7 +246,7 @@ def test_mudar_uma_entrada_invalida_so_as_fases_que_dependem_dela(tmp_path, kv_p
 def test_mesma_entrada_regravada_nao_invalida(tmp_path, kv_psd, pastas_extra):
     job = tmp_path / 'job'
     fases = esteira_abc()
-    nucleo.criar(job, kv_psd, 'c', campanha=pastas_extra, fases=fases)
+    nucleo.criar(job, kv_psd, campanha=pastas_extra, fases=fases)
     nucleo.proxima(job, fases=fases, todas=True)
     igual = tmp_path / 'igual.txt'
     igual.write_bytes(b'x1')
@@ -238,7 +257,7 @@ def test_mesma_entrada_regravada_nao_invalida(tmp_path, kv_psd, pastas_extra):
 def test_codigo_diferente_de_zero_interrompe(tmp_path, kv_psd):
     job = tmp_path / 'job'
     fases = (fase_codigo('um', 0), fase_codigo('dois', 7), fase_codigo('tres', 0))
-    nucleo.criar(job, kv_psd, 'c', fases=fases)
+    nucleo.criar(job, kv_psd, fases=fases)
     r = nucleo.proxima(job, fases=fases, todas=True)
     assert r.codigo == Codigo.FASE_FALHOU and r.situacao == 'erro' and r.fase == 'dois'
     estado = contratos.ler(job / 'estado.json', 'estado/1')
@@ -255,7 +274,7 @@ def test_fase_sem_a_saida_prometida_falha(tmp_path, kv_psd):
     job = tmp_path / 'job'
     fase = Fase(id='promete', tipo='fase', descricao='nao grava', entradas=('entrada/kv.psd',), saidas=('laudo/x.json',),
                 comando=lambda pasta: [sys.executable, '-I', '-c', 'pass'])
-    nucleo.criar(job, kv_psd, 'c', fases=(fase,))
+    nucleo.criar(job, kv_psd, fases=(fase,))
     r = nucleo.proxima(job, fases=(fase,))
     assert r.codigo == Codigo.FASE_FALHOU
     assert 'saída ausente' in contratos.ler(job / 'estado.json', 'estado/1')['fases']['promete']['motivo']
@@ -267,7 +286,7 @@ def test_portao_para_com_o_que_fazer_e_libera_depois(tmp_path, kv_psd):
                   o_que_fazer='Abra a tela e confirme o briefing.',
                   cumprido=lambda pasta: (pasta / 'briefing' / 'ok.json').is_file())
     fases = (fase_codigo('antes', 0), portao, fase_codigo('depois', 0))
-    nucleo.criar(job, kv_psd, 'c', fases=fases)
+    nucleo.criar(job, kv_psd, fases=fases)
     r = nucleo.proxima(job, fases=fases, todas=True)
     assert (r.situacao, r.codigo, r.fase) == ('portao', Codigo.PORTAO, 'briefing')
     assert r.o_que_fazer == 'Abra a tela e confirme o briefing.'
@@ -283,7 +302,7 @@ def test_portao_para_com_o_que_fazer_e_libera_depois(tmp_path, kv_psd):
 def test_entrada_alterada_fora_do_motor_e_recusada(tmp_path, kv_psd, pastas_extra):
     job = tmp_path / 'job'
     fases = esteira_abc()
-    nucleo.criar(job, kv_psd, 'c', campanha=pastas_extra, fases=fases)
+    nucleo.criar(job, kv_psd, campanha=pastas_extra, fases=fases)
     (job / 'entrada' / 'campanha' / 'intruso.txt').write_bytes(b'novo')
     with pytest.raises(ErroJob) as e:
         nucleo.proxima(job, fases=fases)
@@ -294,7 +313,7 @@ def test_entrada_alterada_fora_do_motor_e_recusada(tmp_path, kv_psd, pastas_extr
 
 def test_trava_impede_dois_processos(tmp_path, kv_psd):
     job = tmp_path / 'job'
-    nucleo.criar(job, kv_psd, 'c')
+    nucleo.criar(job, kv_psd)
     with nucleo.Trava(job):
         with pytest.raises(ErroJob) as e:
             nucleo.proxima(job, fases=(fase_codigo('x', 0),))
@@ -314,7 +333,7 @@ def test_log_so_tem_eventos_e_codigos(tmp_path, kv_psd):
     fase = Fase(id='quebra', tipo='fase', descricao='imprime e falha', entradas=('entrada/kv.psd',),
                 comando=lambda pasta: [sys.executable, '-I', '-c',
                                        'import sys; print("%s"); sys.stderr.write("%s"); sys.exit(3)' % (segredo_no_erro, segredo_no_erro)])
-    nucleo.criar(job, kv_psd, 'c', fases=(fase,))
+    nucleo.criar(job, kv_psd, fases=(fase,))
     r = nucleo.proxima(job, fases=(fase,))
     assert segredo_no_erro in '\n'.join(r.linhas_humanas)
     assert segredo_no_erro not in (job / 'log' / 'eventos.jsonl').read_text(encoding='utf-8')
@@ -331,7 +350,7 @@ def test_criar_recusa_fonte_type1_bitmap_e_bdf(tmp_path, kv_psd, nome, conteudo)
     camp.mkdir()
     (camp / nome).write_bytes(conteudo)
     with pytest.raises(ErroJob, match='fonte'):
-        nucleo.criar(tmp_path / 'job', kv_psd, 'c', campanha=camp)
+        nucleo.criar(tmp_path / 'job', kv_psd, campanha=camp)
     assert not (tmp_path / 'job' / 'entrada' / 'campanha').exists()
 
 
@@ -346,19 +365,19 @@ def test_criar_recusa_zip_com_fonte_e_aceita_zip_sem_fonte(tmp_path, kv_psd):
             for m, dados in membros.items():
                 z.writestr(m, dados)
         with pytest.raises(ErroJob, match='fonte'):
-            nucleo.criar(tmp_path / ('job-' + nome), kv_psd, 'c', campanha=camp)
+            nucleo.criar(tmp_path / ('job-' + nome), kv_psd, campanha=camp)
     camp = tmp_path / 'limpa'
     camp.mkdir()
     with zipfile.ZipFile(camp / 'pacote.zip', 'w') as z:
         z.writestr('leia.txt', b'texto qualquer')
-    estado = nucleo.criar(tmp_path / 'job-limpa', kv_psd, 'c', campanha=camp)
+    estado = nucleo.criar(tmp_path / 'job-limpa', kv_psd, campanha=camp)
     assert 'entrada/campanha/pacote.zip' in estado['entradas']
 
 
 def test_saida_apagada_ou_mudada_depois_de_concluir_invalida_a_fase(tmp_path, kv_psd, pastas_extra):
     job = tmp_path / 'job'
     fases = esteira_abc()
-    nucleo.criar(job, kv_psd, 'c', campanha=pastas_extra, fases=fases)
+    nucleo.criar(job, kv_psd, campanha=pastas_extra, fases=fases)
     assert nucleo.proxima(job, fases=fases, todas=True).situacao == 'concluido'
     assert nucleo.fases_invalidas(job, fases) == set()
     (job / 'saidas' / 'b.txt').unlink()
@@ -373,7 +392,7 @@ def test_saida_apagada_ou_mudada_depois_de_concluir_invalida_a_fase(tmp_path, kv
 
 def test_trocar_entrada_recusa_caminho_que_sobe_pasta(tmp_path, kv_psd, pastas_extra):
     job = tmp_path / 'job'
-    nucleo.criar(job, kv_psd, 'c', campanha=pastas_extra)
+    nucleo.criar(job, kv_psd, campanha=pastas_extra)
     novo = tmp_path / 'novo.txt'
     novo.write_bytes(b'n')
     for rel in ('entrada/campanha/../../estado.json', 'entrada/../estado.json'):
@@ -387,7 +406,7 @@ def test_entrada_que_muda_durante_a_fase_faz_a_fase_falhar(tmp_path, kv_psd, pas
     from vapt.arquivos import tornar_gravavel
     job = tmp_path / 'job'
     fases = (fase_copia('a', 'entrada/campanha/x.txt', 'saidas/a.txt'),)
-    nucleo.criar(job, kv_psd, 'c', campanha=pastas_extra, fases=fases)
+    nucleo.criar(job, kv_psd, campanha=pastas_extra, fases=fases)
 
     def executor(argv, pasta):
         alvo = pasta / 'entrada' / 'campanha' / 'x.txt'
@@ -412,14 +431,14 @@ def test_pasta_que_nao_e_job_da_erro_claro_antes_da_trava(tmp_path):
 
 def test_kv_que_nao_existe_cita_a_opcao_kv(tmp_path):
     with pytest.raises(ErroJob) as e:
-        nucleo.criar(tmp_path / 'job', tmp_path / 'nao-existe.psd', 'c')
+        nucleo.criar(tmp_path / 'job', tmp_path / 'nao-existe.psd')
     assert '--kv' in e.value.o_que_fazer and '--psd' not in e.value.o_que_fazer
 
 
 def test_opcoes_confirmadas_pelo_da_vao_para_o_comando_da_fase(tmp_path, kv_psd):
     job = tmp_path / 'job'
     fases = (fase_copia('a', 'entrada/kv.psd', 'saidas/a.txt'),)
-    nucleo.criar(job, kv_psd, 'c', fases=fases)
+    nucleo.criar(job, kv_psd, fases=fases)
     vistos = []
 
     def executor(argv, pasta):
@@ -448,14 +467,14 @@ def executor_de_envelope(situacao, codigo=0, o_que_fazer='o que fazer da fase', 
 def test_bloqueio_da_fase_chega_ao_envelope_do_job_proxima(tmp_path, kv_psd, todas):
     contagens = {'recusas': 2, 'bloqueios_documento': 1, 'recusas_pedem_confirmacao': 1}
     job = tmp_path / 'job-ok'
-    nucleo.criar(job, kv_psd, 'c', fases=FASES_M1)
+    nucleo.criar(job, kv_psd, fases=FASES_M1)
     r = nucleo.proxima(job, fases=FASES_M1, todas=todas, executor=executor_de_envelope('ok_com_bloqueio', 0, 'decida com o DA',
                                                                        contagens))
     assert r.codigo == int(Codigo.OK) and r.situacao == 'ok_com_bloqueio' and r.o_que_fazer == 'decida com o DA'
     assert r.fase == 'ler'
     assert {k: r.contagens[k] for k in contagens} == contagens and r.contagens['codigo_da_fase'] == 0
     job = tmp_path / 'job-bloqueado'
-    nucleo.criar(job, kv_psd, 'c', fases=FASES_M1)
+    nucleo.criar(job, kv_psd, fases=FASES_M1)
     r = nucleo.proxima(job, fases=FASES_M1, todas=todas, executor=executor_de_envelope('bloqueado', int(Codigo.ORCAMENTO),
                                                                        'confirme o teto', contagens))
     assert r.codigo == int(Codigo.FASE_FALHOU) and r.situacao == 'bloqueado' and r.o_que_fazer == 'confirme o teto'
@@ -464,7 +483,7 @@ def test_bloqueio_da_fase_chega_ao_envelope_do_job_proxima(tmp_path, kv_psd, tod
 
 def test_todas_sem_bloqueio_continua_concluido(tmp_path, kv_psd):
     job = tmp_path / 'job'
-    nucleo.criar(job, kv_psd, 'c', fases=FASES_M1)
+    nucleo.criar(job, kv_psd, fases=FASES_M1)
     r = nucleo.proxima(job, fases=FASES_M1, todas=True, executor=executor_de_envelope('ok'))
     assert r.situacao == 'concluido' and r.codigo == 0 and r.o_que_fazer == nucleo.FIM
 
@@ -472,7 +491,7 @@ def test_todas_sem_bloqueio_continua_concluido(tmp_path, kv_psd):
 def test_alarme_de_auditoria_na_fase_leva_o_que_fazer_da_auditoria(tmp_path, kv_psd):
     from vapt import leitor
     job = tmp_path / 'job'
-    nucleo.criar(job, kv_psd, 'c', fases=FASES_M1)
+    nucleo.criar(job, kv_psd, fases=FASES_M1)
     r = nucleo.proxima(job, fases=FASES_M1, executor=executor_de_envelope('recusado', int(Codigo.AUDITORIA),
                                                           leitor.O_QUE_FAZER[Codigo.AUDITORIA]))
     assert r.codigo == int(Codigo.FASE_FALHOU) and r.contagens['codigo_da_fase'] == int(Codigo.AUDITORIA)
@@ -481,7 +500,7 @@ def test_alarme_de_auditoria_na_fase_leva_o_que_fazer_da_auditoria(tmp_path, kv_
 
 def test_teto_novo_do_da_roda_de_novo_a_fase_ler(tmp_path, kv_psd):
     job = tmp_path / 'job'
-    nucleo.criar(job, kv_psd, 'c', fases=FASES_M1)
+    nucleo.criar(job, kv_psd, fases=FASES_M1)
     chamadas = []
     executor = executor_de_envelope('ok_com_bloqueio', 0, 'decida com o DA', {'recusas': 1}, chamadas)
     assert nucleo.proxima(job, fases=FASES_M1, executor=executor).situacao == 'ok_com_bloqueio'
@@ -502,7 +521,7 @@ def test_teto_novo_do_da_roda_de_novo_a_fase_ler(tmp_path, kv_psd):
 
 def test_acrescentar_na_campanha_invalida_a_fase_ler_da_esteira_do_m1(tmp_path, kv_psd):
     job = tmp_path / 'job'
-    nucleo.criar(job, kv_psd, 'c', fases=FASES_M1)
+    nucleo.criar(job, kv_psd, fases=FASES_M1)
     nucleo.proxima(job, fases=FASES_M1, executor=executor_de_envelope('ok'))
     assert nucleo.fases_invalidas(job, FASES_M1) == set()
     novo = tmp_path / 'asset.txt'
@@ -539,7 +558,7 @@ def test_bloqueio_da_fase_persiste_no_estado_ate_a_entrada_mudar(tmp_path, kv_ps
     campanha.mkdir()
     (campanha / 'x.txt').write_text('bloqueio', encoding='utf-8')
     job = tmp_path / 'job'
-    nucleo.criar(job, kv_psd, 'c', campanha=campanha, fases=esteira)
+    nucleo.criar(job, kv_psd, campanha=campanha, fases=esteira)
     r = nucleo.proxima(job, fases=esteira, todas=True)
     assert r.situacao == 'ok_com_bloqueio' and r.fase == 'f' and r.contagens['bloqueios_pendentes'] == 1
     estado = contratos.ler(job / 'estado.json', 'estado/1')
@@ -562,14 +581,14 @@ def test_bloqueio_da_fase_persiste_no_estado_ate_a_entrada_mudar(tmp_path, kv_ps
 def test_fase_sem_bloqueio_persiste_nao_muda(tmp_path, kv_psd):
     """A leitura (ler) nao grava bloqueio: o comportamento do M1 continua."""
     job = tmp_path / 'job'
-    nucleo.criar(job, kv_psd, 'c', fases=FASES_M1)
+    nucleo.criar(job, kv_psd, fases=FASES_M1)
     nucleo.proxima(job, fases=FASES_M1, executor=executor_de_envelope('ok_com_bloqueio'))
     assert nucleo.proxima(job, fases=FASES_M1, executor=executor_de_envelope('ok')).situacao == 'concluido'
 
 
 def test_remover_entrada_so_tira_arquivo_de_fonte_que_existe(tmp_path, kv_psd):
     job = tmp_path / 'job'
-    nucleo.criar(job, kv_psd, 'c')
+    nucleo.criar(job, kv_psd)
     for rel in ('entrada/kv.psd', 'entrada/fontes/../kv.psd', 'entrada/fontes/nao.ttf', 'entrada/fontes/a/b.ttf'):
         with pytest.raises(ErroJob) as e:
             nucleo.remover_entrada(job, rel)

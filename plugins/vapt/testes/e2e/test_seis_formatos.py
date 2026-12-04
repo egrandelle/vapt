@@ -4,8 +4,8 @@
 
 Dois jobs sinteticos com a estrutura de camadas dos KVs A e B (testes/sinteticos/kv_a_b.py, gerados na hora): o
 packshot em tres camadas na frente de um circulo de fundo, o titulo, a linha, os icones, o apoio e a assinatura. Cada
-job tem o 2048x720, o 1008x432 e o 800x600, cada um numa familia. O passo 2 (as funcoes) e o modo de dados ficam
-escolhidos antes de abrir a pagina, como no roteiro do editor de mestre (E2); o resto e o DA, so com cliques, arrastos
+job tem o 2048x720, o 1008x432 e o 800x600, cada um numa familia. O passo 2 (as funcoes) fica escolhido antes de
+abrir a pagina, como no roteiro do editor de mestre (E2); o resto e o DA, so com cliques, arrastos
 e o numero digitado no campo Tamanho (modo de teste da tela, meio fixture_de_teste / medicao):
   - KV B 2048x720 (o packshot da pergunta 5): escolhe a garrafa, o copo, a lata e o circulo juntos (clique e
     Shift+clique), digita 85 em Tamanho e arrasta o grupo para baixo, ate os produtos sangrarem na base;
@@ -48,7 +48,7 @@ import pytest
 
 import test_tela_grupo as tgr
 from conftest import PASTA_PACOTE
-from vapt import contratos, humano
+from vapt import contratos
 from vapt.tela import rascunho as tr
 from sinteticos import kv_a_b as kv
 
@@ -408,7 +408,6 @@ def _resolver_pela_tela(j, chave):
 
     import test_tela_palco as tp
     from vapt.chromium import navegador
-    from vapt.job import modo_dados
     from vapt.tela import atos as ta
     from vapt.tela import estado as te
     from vapt.tela import servidor as ts
@@ -426,13 +425,11 @@ def _resolver_pela_tela(j, chave):
     navegador.apontar_playwright()
     with ts.ServidorTela(conteudo, pasta=job, modo_teste=True,
                          atos=ta.atos_do_job(job, conteudo=conteudo)) as srv, sync_playwright() as pw:
-        # o passo 2 e o modo de dados ja escolhidos; as tres familias ficam com o DA, sem nada
+        # o passo 2 ja escolhido; as tres familias ficam com o DA, sem nada
         familias = {gid: {'versao': None, 'confirmada': False, 'edicoes': []} for gid in familia.values()}
         corpo = dict({'job_id': srv.job_id, 'laudo_sha256': srv.laudo_sha256, 'familias': familias},
                      **kv.passo_2(j['funcoes']))
         tr.gravar(job, corpo, job_id=srv.job_id, laudo_atual=srv.laudo_sha256, origem=srv.origem_rascunho)
-        modo_dados.gravar(job, 'c', disparo=humano.exigir_tela(modo_dados.ESCOLHER, srv._sessao_humana,
-                                                               confirmado=True))
         srv.estado = conteudo['recarregar']()
         nav, pg = tp._pagina_da_tela(pw, srv, 1600, 900)  # numero-neutro: janela do teste
         da = DA(pg, job, conteudo)
@@ -640,7 +637,7 @@ def test_seis_formatos_so_pela_tela(tmp_path_factory, medida_limpa):
         'Jobs sinteticos com a estrutura dos KVs A e B (testes/sinteticos/kv_a_b.py), fonte de autoteste,',
         'modo de teste da tela (meio fixture_de_teste / medicao).',
         '%s, Python %s.' % (platform.platform(), platform.python_version()),
-        'O passo 2 e o modo de dados escolhidos antes de abrir a pagina; cada formato numa familia.',
+        'O passo 2 escolhido antes de abrir a pagina; cada formato numa familia.',
         'Tempo: do clique na aba da familia ao "feito" de "Confirmar família", no relogio do teste (time.monotonic).',
         'Cliques: clique e Shift+clique do mouse em elemento ou botao, com o "Confirmar" do dialogo.',
         'Arrastos: mover e o retangulo de selecao. Teclas: o numero digitado no campo Tamanho, o Enter e o Esc.',

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Revisao dos becos, D2, pela tela de verdade (servidor HTTP e Chromium sem janela): com a medida do formato da folha
 com duas medidas ainda sem escolha, o servidor recusa Salvar e seguir, e o botao da pagina fica desligado com a dica do
-que falta. Tudo sintetico: um e-mail de specs inventado e a proposta de mapeamento do modo b."""
+que falta. Tudo sintetico: um e-mail de specs inventado e a proposta de mapeamento do Claude."""
 import pytest
 
 import test_fontes_apoio as fap
@@ -9,7 +9,6 @@ import test_tela_escrita as tte
 import test_tela_palco as tp
 import test_tela_partida as tpa
 import test_tela_servidor as tts
-from conftest import escolher_modo_do_da
 from vapt import contratos
 from vapt.tela import atos as ta
 from vapt.tela import estado as te
@@ -30,9 +29,8 @@ def job_d2(tmp_path, ambiente_limpo):
     (specs / 'e').mkdir(parents=True)
     (specs / 'e' / 'email.txt').write_text(EMAIL, encoding='utf-8')
     job = tmp_path / 'job'
-    nucleo.criar(job, tp._psd_hostil(tmp_path / 'origem' / 'kv.psd', autoteste.NOME_PS), 'b', fontes=[fontes],
+    nucleo.criar(job, tp._psd_hostil(tmp_path / 'origem' / 'kv.psd', autoteste.NOME_PS), fontes=[fontes],
                  specs=specs)
-    escolher_modo_do_da(job, 'b')
     r = nucleo.proxima(job, todas=True)
     assert r.codigo == 0, (r.situacao, r.linhas_humanas)
     doc = contratos.ler(job / 'specs' / 'rascunho.json', 'spec/1')

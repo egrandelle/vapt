@@ -5,10 +5,10 @@
 Disparo da tela) e o "vapt briefing confirmar" do terminal fica so para os testes e para a Trezion (decisoes-v1.md,
 159; o Disparo do console). Os dois chamam este gravador, que:
   - so grava quando todas as familias da tela estao confirmadas no rascunho (briefing/rascunho.json, pelo ato
-    "Confirmar familia"), com a confirmacao de mesma origem do Disparo, quando o DA escolheu o modo de dados na tela e
-    quando o briefing montado passa na conferencia do motor (pendencias). Nada tem valor inicial: as funcoes, as
-    cobertas, as regras e as ancoras sao as do rascunho (vapt.tela.funcoes.briefing_parcial), o modo e o de
-    briefing/modo-dados.json, e as familias levam a versao e as edicoes que o DA confirmou;
+    "Confirmar familia"), com a confirmacao de mesma origem do Disparo, e quando o briefing montado passa na
+    conferencia do motor (pendencias). Nada tem valor inicial: as funcoes, as cobertas, as regras e as ancoras sao as
+    do rascunho (vapt.tela.funcoes.briefing_parcial), e as familias levam a versao e as edicoes que o DA confirmou;
+  - o campo modo_dados do briefing gravado antes da 0.23.0 sai no proximo salvar (decisoes-v1.md, 229);
   - a prancheta da peca (quadro) e o giro de cada formato sao escolhas do passo 1, no rascunho (escolhas_do_passo_1;
     revisao do M7a); sem o giro de todos os formatos, nada e gravado;
   - a quebra de linha que o DA pos ou tirou numa familia da tela (M7b, C1) vai do rascunho para quebras_por_familia,
@@ -32,7 +32,6 @@ COMANDO = 'briefing confirmar'
 ORIGEM_DA = 'da'
 ORIGEM_FIXTURE = 'fixture_de_teste'
 REF_RASCUNHO = 'rascunho da tela'
-REF_MODO = 'briefing/modo-dados.json'
 CAMPOS_DO_RASCUNHO = ('funcoes', 'cobertas', 'regras_escala', 'regras_indeterminado', 'ancoras')
 PASTA_MUDANCAS = Path('briefing') / 'historico' / 'mudancas'
 ESQUEMA_MUDANCAS = 'historico-mudancas/1'
@@ -51,31 +50,15 @@ def _rascunho(pasta):
     return rascunho.ler(pasta, rascunho.laudo_sha256(pasta))
 
 
-def _modo(pasta, origem):
-    """O modo escolhido na tela para a origem pedida (da: so a escolha do DA, limitada pelo teto do job; fixture: a do
-    modo de teste tambem; None: qualquer escolha gravada), ou None."""
-    from vapt.job import modo_dados
-    reg = modo_dados.ler(pasta)
-    if reg is None:
-        return None
-    if origem == ORIGEM_DA:
-        if reg['origem'] != ORIGEM_DA:
-            return None
-        return modo_dados.efetivo(pasta, modo_dados.teto_do_job(pasta))
-    return reg['valor']
-
-
 def sugestoes_ref(pasta, conteudo=None):
-    """M7c, S4: o sha256 de sugestoes/sugestoes-validadas.json que a tela mostra agora (o mesmo arquivo, no modo
-    efetivo de agora e do KV de agora; vapt.tela.funcoes.sugestoes_na_tela), ou None. Vai ao briefing so como
-    referencia: a sugestao nunca e valor. Com o conteudo da tela, a mesma leitura da rota /api/sugestoes, com o teto
-    desta tela (o da linha de comando tambem; revisao do S4); sem ele, o teto do job."""
+    """M7c, S4: o sha256 de sugestoes/sugestoes-validadas.json que a tela mostra agora (o mesmo arquivo, do KV de
+    agora; vapt.tela.funcoes.sugestoes_na_tela), ou None. Vai ao briefing so como referencia: a sugestao nunca e
+    valor. Com o conteudo da tela, a mesma leitura da rota /api/sugestoes."""
     ler = (conteudo or {}).get('sugestoes')
     if callable(ler):
         return (ler() or {}).get('sha256')
-    from vapt.job import modo_dados
     from vapt.tela import funcoes
-    return funcoes.sugestoes_na_tela(pasta, modo_dados.teto_do_job(pasta))['sha256']
+    return funcoes.sugestoes_na_tela(pasta)['sha256']
 
 
 def _com_origem(itens, tipo):
@@ -105,9 +88,9 @@ def escolhas_do_passo_1(briefing, dados, laudo, tipo):
     return novo
 
 
-def montar(pasta, conteudo, dados, *, origem, meio, por, quando, modo):
+def montar(pasta, conteudo, dados, *, origem, meio, por, quando):
     """O briefing/1 que o gravador grava: o rascunho da tela (passo 1, prancheta e giro; passo 2, Design system e
-    familias), o modo da tela e o resto do briefing gravado. Nao grava nada."""
+    familias) e o resto do briefing gravado, sem o modo_dados de antes da 0.23.0. Nao grava nada."""
     from vapt.briefing import modelo as mb
     from vapt.tela import funcoes
     # no job novo, o briefing de partida (os formatos das specs, o quadro e o resto pendentes): o primeiro briefing
@@ -120,8 +103,7 @@ def montar(pasta, conteudo, dados, *, origem, meio, por, quando, modo):
     parcial = funcoes.briefing_parcial(dados, quadro)
     for k in CAMPOS_DO_RASCUNHO:
         novo[k] = _com_origem(parcial[k], tipo)
-    novo['modo_dados'] = {'valor': modo, 'situacao': 'confirmado' if modo else 'pendente',
-                          'origem': {'tipo': tipo, 'ref': REF_MODO}}
+    novo.pop('modo_dados', None)
     # M7c, S4: as sugestoes que a tela mostrava ao salvar, so pelo sha256 do arquivo validado
     novo['sugestoes_ref'] = sugestoes_ref(pasta, conteudo)
     novo['composicoes'] = []
@@ -235,14 +217,11 @@ def pendencias(pasta, conteudo, origem=None, detalhes=None):
                 agora = edicao.hash_dos_layouts(r)
                 saida.append({'codigo': 'layout_diferente_do_confirmado', 'familia': gid,
                               'formatos': sorted(f for f in set(agora) | set(layouts) if agora.get(f) != layouts.get(f))})
-    modo = _modo(pasta, origem)
-    if modo is None:
-        saida.append({'codigo': 'modo_dados_sem_escolha'})
     # o gravado de outra versao do laudo, das specs, do design system ou das fontes nao entra aqui: montar parte da
     # retomada (mb.base_da_tela), com os formatos das specs de agora, e nunca carimba os formatos velhos como atuais
     try:
         b = montar(pasta, conteudo, dados, origem=origem or ORIGEM_DA, meio='tela', por={'usuario': None, 'maquina': None},
-                   quando=mb.agora(), modo=modo)
+                   quando=mb.agora())
         contratos.validar(b, mb.ESQUEMA)
     except (contratos.ErroContrato, KeyError, TypeError, ValueError):
         return saida + [{'codigo': 'briefing_invalido'}]
@@ -254,8 +233,7 @@ def pendencias(pasta, conteudo, origem=None, detalhes=None):
             saida.append({'codigo': 'rotacao_sem_escolha', 'formato': f['id']})
     laudo = contratos.ler(pasta / mb.ARQUIVO_LAUDO, 'laudo/1')
     estado = contratos.ler(pasta / 'estado.json', 'estado/1')
-    erros = [e for e in mb.conferir(laudo, b, estado['job_id'])
-             if not (e['codigo'] == 'pendente_obrigatorio' and e.get('onde') == '/modo_dados')]
+    erros = mb.conferir(laudo, b, estado['job_id'])
     if erros:
         saida.append({'codigo': 'briefing_com_problema', 'erros': sorted({e['codigo'] for e in erros})})
     if detalhes is not None:
@@ -287,8 +265,7 @@ def _salvar(pasta, conteudo, disparo):
     dados, _de_outro = _rascunho(pasta)
     reg = disparo.registro()
     b = montar(pasta, conteudo, dados, origem=disparo.origem, meio=disparo.meio,
-               por={'usuario': reg['usuario'], 'maquina': reg['maquina']}, quando=reg['quando'],
-               modo=_modo(pasta, disparo.origem))
+               por={'usuario': reg['usuario'], 'maquina': reg['maquina']}, quando=reg['quando'])
     contratos.validar(b, mb.ESQUEMA)
     derivado, motivo, devolucoes, sem_layout = True, None, None, []
     with nucleo.Trava(pasta):
@@ -423,14 +400,19 @@ def _gravar_mudancas(pasta, mudancas):
     contratos.gravar(Path(pasta) / PASTA_MUDANCAS / ('%d.json' % entrada['seq']), dados, ESQUEMA_MUDANCAS)
 
 
-def _decisoes(b):
+def _decisoes(b, sem_sugestoes_ref=False):
     """O briefing b sem o que muda a cada gravacao sem mudar decisao nenhuma: o cabecalho (hashes, quem, quando, meio)
     e a hora da confirmacao de cada familia (a familia confirmada de novo com a mesma versao, as mesmas edicoes e as
     mesmas quebras nao pede outro "Salvar e seguir"). A origem e o meio da confirmacao ficam: o portao da entrega pede
     a confirmacao da janela do DA, e a familia confirmada de novo por outro caminho muda o briefing. As composicoes
-    ficam pela familia e as quebras em ordem fixa: a ordem das familias na tela nao e decisao."""
+    ficam pela familia e as quebras em ordem fixa: a ordem das familias na tela nao e decisao. Com sem_sugestoes_ref,
+    o sugestoes_ref tambem fica de fora (o briefing gravado antes da 0.23.0, situacao_na_tela)."""
     import json
-    saida = {k: copy.deepcopy(v) for k, v in b.items() if k not in ('cabecalho', 'composicoes', 'quebras_por_familia')}
+    # o modo_dados do briefing gravado antes da 0.23.0 sai no proximo salvar e nao pede um salvar novo
+    fora = ('cabecalho', 'composicoes', 'quebras_por_familia', 'modo_dados')
+    if sem_sugestoes_ref:
+        fora += ('sugestoes_ref',)
+    saida = {k: copy.deepcopy(v) for k, v in b.items() if k not in fora}
     saida['composicoes'] = {c['familia']: dict({k: v for k, v in c.items() if k != 'confirmacao'},
                                                confirmacao=None if c.get('confirmacao') is None else
                                                {k: v for k, v in c['confirmacao'].items() if k != 'em'})
@@ -444,11 +426,11 @@ def _decisoes(b):
 def situacao_na_tela(pasta, familias, sugestoes=None, separado_de=None):
     """{'salvo', 'em'} para a tela: salvo quando "Salvar e seguir" nao mudaria o briefing gravado, que vale para os
     arquivos do job e tem as familias da tela confirmadas. O briefing que o gravador montaria agora sai do mesmo montar
-    (o rascunho da tela: passo 1, passo 2 e Design system, familias com versao, edicoes e quebras; o modo de dados; o
-    resto do gravado), com a origem do gravado, e e comparado com ele fora do cabecalho e do carimbo das confirmacoes
+    (o rascunho da tela: passo 1, passo 2 e Design system, familias com versao, edicoes e quebras; o resto do
+    gravado), com a origem do gravado, e e comparado com ele fora do cabecalho e do carimbo das confirmacoes
     (_decisoes): nenhum campo que o gravador escreve fica de fora (correcao do D1 do E1, a funcao trocada no passo 2
-    deixava a tela em "Briefing salvo"). familias: {id: [formatos]}. sugestoes (0.18.0): a mesma leitura das sugestoes que o salvar da tela usa (conteudo['sugestoes'], com o teto desta tela);
-    sem ela, o teto do job, e a referencia das sugestoes podia diferir da gravada sem mudanca nenhuma do DA.
+    deixava a tela em "Briefing salvo"). familias: {id: [formatos]}. sugestoes (0.18.0): a mesma leitura das
+    sugestoes que o salvar da tela usa (conteudo['sugestoes']); sem ela, a leitura direta do arquivo validado.
     separado_de: {id: familia de onde saiu ou None}, como a tela mostra (vapt.tela.estado.abas, com a familia que a
     regra do tamanho separou, decisao 208); sem ele, so a familia que o DA separou (_com_a_estrutura). A familia
     confirmada noutra versao da galeria (decisoes-v1.md, n 218, 7: o job gravado antes da 0.19.4), no rascunho ou no
@@ -480,10 +462,14 @@ def situacao_na_tela(pasta, familias, sugestoes=None, separado_de=None):
     try:
         novo = montar(pasta, {'familias': _com_a_estrutura(b, dados, familias, separado_de),
                               'sugestoes': sugestoes}, dados,
-                      origem=origem, meio=b['cabecalho'].get('meio'), por={}, quando=None, modo=_modo(pasta, origem))
+                      origem=origem, meio=b['cabecalho'].get('meio'), por={}, quando=None)
     except (contratos.ErroContrato, KeyError, TypeError, ValueError):
         return nao
-    if _decisoes(novo) != _decisoes(b):
+    # decisao 229: o briefing gravado antes da 0.23.0 (o que traz modo_dados) pode ter sido salvo com a sugestao de
+    # outro modo escondida, e o sugestoes_ref dele ficou nulo. A tela de agora mostra esse arquivo validado. Isso
+    # sozinho nao pede um salvar novo; o proximo salvar tira o modo_dados, e o sugestoes_ref volta a contar
+    antigo = 'modo_dados' in b
+    if _decisoes(novo, antigo) != _decisoes(b, antigo):
         return nao
     refazer, sem_layout = layouts_a_refazer(pasta, b, [x for fids in familias.values() for x in fids])
     if refazer:

@@ -1,14 +1,15 @@
 # -*- coding: utf-8 -*-
 """M7c, K4: a skill ler-spec (o mapeamento de specs que saiu da novo-job).
 
-A skill liga trechos de uma folha de spec aos campos do modelo, so nos modos a e b:
-  1. le o modo pelo envelope do motor (nunca pergunta o modo ao DA; no modo c, para sem ler o pacote);
+A skill liga trechos de uma folha de spec aos campos do modelo, em qualquer job (o modo de dados e o teto sairam na
+0.23.0, nº229):
+  1. confere o job pelo envelope do motor e pede ao motor os pacotes de agora antes de ler;
   2. le sugestoes/pacote-specs.json e escreve sugestoes/mapeamento-specs.json (mapeamento-specs/1), so com ids e
      nomes de campo, sem numero nem valor;
-  3. roda a fase specs pelo job proxima, com o teto da agencia em toda chamada do motor;
+  3. roda a fase specs pelo job proxima;
   4. deixa a confirmacao de cada valor com o DA, na tela ("Valores de spec", passo 1).
-As regras de skill da K2 valem aqui: o o_que_fazer nunca chega ao DA com comando, o teto vai em toda chamada, e
-nenhuma pergunta de modo, teto, valor ou regra.
+As regras de skill da K2 valem aqui: o o_que_fazer nunca chega ao DA com comando, e nenhuma pergunta de valor, limite
+ou regra.
 """
 import json
 import re
@@ -19,10 +20,9 @@ from vapt import contratos
 RAIZ_PLUGIN = Path(__file__).resolve().parents[1]
 SKILL = RAIZ_PLUGIN / 'skills' / 'ler-spec'
 ARQUIVO = SKILL / 'SKILL.md'
-# a lista de leitura da skill dentro do job (arquitetura 7.4), a mesma de e2e/test_sugestao_modos.py
+# a lista de leitura da skill dentro do job (arquitetura 7.4), a mesma de e2e/test_sugestao_roteiro.py
 LEGIVEIS_NO_JOB = ('sugestoes/pacote-modelo.json', 'sugestoes/pacote-specs.json', 'sugestoes/sugestoes.json',
                    'sugestoes/mapeamento-specs.json')
-MARCADOR_TETO = '${user_config.teto_modo_dados}'
 ATOS_DO_DA = ('render', 'aprovar', 'entregar', 'spec confirmar', 'linkado confirmar', 'briefing confirmar',
               'parametros-entrega')
 
@@ -64,26 +64,25 @@ def test_skill_existe_curta_e_com_frontmatter():
         assert '\r' not in t, nome
 
 
-def test_todo_comando_do_motor_leva_o_teto_e_o_python_do_interpretador():
+def test_todo_comando_do_motor_sem_teto_e_com_o_python_do_interpretador():
     texto = _texto()
-    assert texto.count(MARCADOR_TETO) == 1
+    assert 'user_config' not in texto and 'TETO' not in texto
     assert 'interpretador.json' in texto
     chamadas = _chamadas_do_motor(texto)
     assert chamadas
     for linha in chamadas:
-        assert '"PY" -I -B -m vapt' in linha, linha
-        assert '--envelope' in linha, linha
-        assert '--teto-modo-dados TETO' in linha, linha
+        assert '"PY" -I -B -m vapt --envelope ' in linha, linha
+        assert '--teto-modo-dados' not in linha, linha
     for t in _todos().values():
         assert 'bin/' not in t
         assert not re.search(r'python\s+scripts/|\./scripts|\.\./', t)
 
 
-def test_roda_a_fase_specs_pelo_job_proxima_e_le_o_modo_pelo_envelope():
+def test_roda_a_fase_specs_pelo_job_proxima_e_confere_o_job_pelo_envelope():
     texto = _texto()
     assert any('job proxima "PASTA"' in l for l in _chamadas_do_motor(texto))
     assert any('job estado "PASTA"' in l for l in _chamadas_do_motor(texto))
-    assert '`modo_dados`' in texto
+    assert '`exposto.textos`' in texto
 
 
 def test_nunca_dispara_ato_do_da_nem_manda_ao_terminal():
@@ -99,20 +98,24 @@ def test_nunca_dispara_ato_do_da_nem_manda_ao_terminal():
     assert re.search(r'confirma\w*[^\n]*tela', texto)
 
 
-def test_nenhuma_pergunta_de_modo_teto_valor_ou_regra():
+def test_nenhuma_pergunta_de_valor_limite_ou_regra():
     for nome, t in _todos().items():
         assert not re.search(r'pergunt\w*[^.\n]{0,60}\b(qual|que)\s+modo', t, re.I), nome
         assert not re.search(r'\b(qual|que) modo (de dados )?(você|voce|o DA) (quer|prefere|escolhe)', t, re.I), nome
         assert not re.search(r'mostre os modos|explique cada (um|modo)', t, re.I), nome
     texto = _texto()
-    # a regra escrita: o modo e do DA, na tela; a skill nunca pergunta nem escolhe
-    assert re.search(r'[Nn]unca pergunte nem escolha[^\n]*modo', texto)
+    # a regra escrita: a skill nunca pergunta nem escolhe valor, limite ou regra
+    assert re.search(r'[Nn]unca pergunte nem escolha[^\n]*valor[^\n]*limite[^\n]*regra', texto)
 
 
-def test_modo_c_para_sem_ler_o_pacote():
-    texto = _texto()
-    assert re.search(r'modo c[^\n]*(pare|para)\b', texto, re.I)
-    assert re.search(r'não leia[^\n]*pacote-specs|pacote-specs[^\n]*só nos modos a e b', texto)
+def test_sem_modo_de_dados_nem_ramo_do_modo_c():
+    """0.23.0 (nº229): a ajuda com a folha vale em qualquer job. Saem o ramo do modo c, a comparacao do modo do pacote
+    com o do envelope e a contagem propostas_ignoradas_modo_c."""
+    for nome, t in _todos().items():
+        for proibido in ('modo_dados', 'modo de dados', 'modo_c', 'propostas_ignoradas_modo_c'):
+            assert proibido not in t, (nome, proibido)
+        assert not re.search(r'\bmodos? \(?[abc]\b', t), nome
+    assert not re.search(r'\bmodo', _frontmatter(_texto())['description'])
 
 
 def test_o_que_fazer_nunca_chega_ao_da_com_comando():
@@ -166,9 +169,9 @@ def test_conteudo_da_folha_e_dado_e_tela_abre_sem_biblioteca():
     assert '${user_config.biblioteca_agencia}' not in texto
     linhas_tela = [l for l in _chamadas_do_motor(texto) if 'tela abrir' in l]
     assert linhas_tela and not any('--biblioteca' in l for l in _chamadas_do_motor(texto))
-    # aviso da transcricao (7.5) e dos comandos que mandam a conversa para fora
-    assert 'transcri' in texto
-    assert '/feedback' in texto and '/share' in texto
+    # 0.23.0 (nº229, 7): os lembretes de transcricao e de /feedback, /bug e /share sairam; ficam so na arquitetura, 7.5
+    for item in ('transcri', '/feedback', '/bug', '/share'):
+        assert item not in texto, item
 
 
 def test_caminho_da_pasta_do_job_sempre_absoluto():
@@ -192,9 +195,9 @@ def test_novo_job_ja_aponta_para_ler_spec():
     assert 'mapeamento-specs.json' not in novo
 
 
-# --- revisao do K4 (defeito 1): o fluxo principal, em que o DA escolhe o modo na tela depois de a esteira rodar ---
-# briefing/modo-dados.json nao e entrada da fase specs: o job proxima nao refaz o pacote das specs quando o modo
-# sobe de c para a ou b. Quem refaz os dois pacotes no modo de agora e o "sugestao pacote" (M7c, S2).
+# --- revisao do K4 (defeito 1): o pacote das specs e pedido ao motor antes de ler ---
+# Quem confere e refaz os dois pacotes e o "sugestao pacote" (M7c, S2). Desde a 0.23.0 (nº229), ele tambem refaz uma
+# vez o pacote antigo de um job criado com o modo de dados.
 
 def _posicao(texto, padrao):
     m = re.search(padrao, texto)
@@ -202,37 +205,37 @@ def _posicao(texto, padrao):
     return m.start()
 
 
-def test_pacote_refeito_no_modo_escolhido_antes_de_ler():
+def test_pacote_pedido_ao_motor_antes_de_ler():
     texto = _texto()
     linhas = [l for l in _chamadas_do_motor(texto) if 'sugestao pacote' in l]
     assert linhas and all('sugestao pacote --job "PASTA"' in l for l in linhas), linhas
-    # o pacote e refeito antes da primeira leitura dele
+    # o pacote e pedido antes da primeira leitura dele
     refaz = texto.index(linhas[0])
     assert refaz < _posicao(texto, r'Leia `sugestoes/pacote-specs\.json`')
-    # o caso "pacote nao bate" so vira aviso depois do sugestao pacote, e nunca manda rodar o job proxima de novo
-    # (o job proxima nao refaz o pacote quando so o modo mudou)
-    beco = [l for l in texto.splitlines() if '`modo_dados` do pacote' in l and re.search(r'diferente|não bate', l)]
-    assert beco, 'falta a conferencia do modo do pacote'
+    # o pacote sem trechos so vira aviso depois do sugestao pacote, e nunca manda rodar o job proxima de novo
+    beco = [l for l in texto.splitlines() if '`exposto.textos` não for verdadeiro' in l]
+    assert beco, 'falta a conferencia do pacote sem trechos'
     for l in beco:
         assert 'job proxima' not in l, l
     assert refaz < _posicao(texto, r'avisar a Trezion')
 
 
 # --- revisao do K4 (defeito 2): a falha de contrato do mapeamento chega como codigo 20 com codigo_da_fase 3 ---
+# Os passos desceram um com o passo do teto fora (0.23.0, nº229): a fase specs roda de novo no passo 7.
 
-def test_falha_de_contrato_no_passo_8_pelo_codigo_da_fase():
+def test_falha_de_contrato_no_passo_7_pelo_codigo_da_fase():
     texto = _texto()
     # o motor devolve codigo 20 (FASE_FALHOU) e o 3 so aparece em contagens.codigo_da_fase
     assert not re.search(r'Se o `codigo` for `3`', texto)
     assert re.search(r'`codigo` for `20`[^\n]*`specs`[^\n]*`contagens\.codigo_da_fase`[^\n]*`3`', texto)
-    # a regra geral de parada do passo 5 abre a excecao do passo 8
-    passo5 = texto[_posicao(texto, r'5\. \*\*Specs em dia'):_posicao(texto, r'6\. \*\*Ler o pacote')]
-    assert re.search(r'passo 8', passo5), passo5
+    # a regra geral de parada do passo 4 abre a excecao do passo 7
+    passo4 = texto[_posicao(texto, r'4\. \*\*Specs em dia'):_posicao(texto, r'5\. \*\*Ler o pacote')]
+    assert re.search(r'passo 7', passo4), passo4
     # a volta: as propostas antigas, ou a lista vazia quando nao havia arquivo; e nada de comando ao DA
-    passo8 = texto[_posicao(texto, r'8\. \*\*Rodar a fase specs'):_posicao(texto, r'9\. \*\*Abrir a tela')]
-    assert '"propostas": []' in passo8
-    assert re.search(r'propostas que já existiam', passo8)
-    assert re.search(r'sem passar comando', passo8)
+    passo7 = texto[_posicao(texto, r'7\. \*\*Rodar a fase specs'):_posicao(texto, r'8\. \*\*Abrir a tela')]
+    assert '"propostas": []' in passo7
+    assert re.search(r'propostas que já existiam', passo7)
+    assert re.search(r'sem passar comando', passo7)
 
 
 # --- prova de comportamento, num job sintetico (sem PSD, fonte nem folha de cliente) ---
@@ -247,11 +250,11 @@ def _linha_da_skill(trecho):
     return linha.strip().strip('`').strip()
 
 
-def _rodar_linha(linha, teto, pasta):
+def _rodar_linha(linha, pasta):
     import shlex
     import subprocess
     import sys
-    linha = linha.replace('"PY"', 'PY').replace('TETO', teto).replace('"PASTA"', '"%s"' % pasta.as_posix())
+    linha = linha.replace('"PY"', 'PY').replace('"PASTA"', '"%s"' % pasta.as_posix())
     partes = shlex.split(linha, posix=True)
     assert partes[0] == 'PY'
     proc = subprocess.run([sys.executable] + partes[1:], capture_output=True)
@@ -260,10 +263,10 @@ def _rodar_linha(linha, teto, pasta):
     return json.loads(saida[0])
 
 
-def _esteira(pasta, teto):
+def _esteira(pasta):
     env = None
     for _ in range(20):
-        env = _rodar_linha(_linha_da_skill('job proxima "PASTA"'), teto, pasta)
+        env = _rodar_linha(_linha_da_skill('job proxima "PASTA"'), pasta)
         if env['codigo'] != 0 or env['situacao'] == 'concluido':
             return env
     return env
@@ -278,7 +281,7 @@ def _job_com_folha(tmp_path):
     (origem / 'vertical.html').write_text(apoio.html_vertical(), encoding='utf-8')
     (tmp_path / 'kv.psd').write_bytes(psd_minimo())
     job = tmp_path / 'job'
-    nucleo.criar(job, tmp_path / 'kv.psd', None, 'b', specs=tmp_path / 'origem-specs')
+    nucleo.criar(job, tmp_path / 'kv.psd', specs=tmp_path / 'origem-specs')
     return job
 
 
@@ -286,43 +289,40 @@ def _pacote_specs(job):
     return json.loads((job / 'sugestoes' / 'pacote-specs.json').read_text(encoding='utf-8'))
 
 
-def test_fluxo_principal_modo_escolhido_depois_da_esteira(tmp_path):
+def test_fluxo_principal_pacote_aberto_sem_escolha(tmp_path):
+    """0.23.0 (nº229): o job nasce sem modo, a esteira ja grava o pacote das specs com os trechos, e a linha da skill
+    devolve o mesmo pacote aberto, sem escolha nenhuma na tela."""
     import pytest
-    from conftest import escolher_modo_do_da
     if _plataforma_sem_isolador():
         pytest.skip('sem isolador neste sistema')
     job = _job_com_folha(tmp_path)
-    # a novo-job roda a esteira com o job ainda em c
-    assert _esteira(job, 'b')['situacao'] == 'concluido'
-    assert _pacote_specs(job)['modo_dados'] == 'c'
-    # o DA escolhe b na tela e pede a ler-spec: a linha da skill refaz o pacote no modo de agora
-    escolher_modo_do_da(job, 'b')
-    env = _rodar_linha(_linha_da_skill('sugestao pacote'), 'b', job)
+    assert _esteira(job)['situacao'] == 'concluido'
+    pac = _pacote_specs(job)
+    assert 'modo_dados' not in pac and pac['exposto']['textos'] is True and pac['trechos'], pac['contagens']
+    env = _rodar_linha(_linha_da_skill('sugestao pacote'), job)
     if env['comando'] != 'sugestao pacote':
         pytest.skip('o "sugestao pacote" (M7c, S2) ainda nao esta registrado neste build')
-    assert env['codigo'] == 0 and env['modo_dados'] == 'b', env
+    assert env['codigo'] == 0 and 'modo_dados' not in env, env
     pac = _pacote_specs(job)
-    assert pac['modo_dados'] == 'b' and pac['exposto']['textos'] is True and pac['trechos'], pac['contagens']
+    assert 'modo_dados' not in pac and pac['exposto']['textos'] is True and pac['trechos'], pac['contagens']
 
 
-def test_volta_do_passo_8_destrava_a_fase_specs(tmp_path):
+def test_volta_do_passo_7_destrava_a_fase_specs(tmp_path):
     import pytest
-    from conftest import escolher_modo_do_da
     if _plataforma_sem_isolador():
         pytest.skip('sem isolador neste sistema')
     job = _job_com_folha(tmp_path)
-    escolher_modo_do_da(job, 'b')
-    assert _esteira(job, 'b')['situacao'] == 'concluido'
+    assert _esteira(job)['situacao'] == 'concluido'
     pac = _pacote_specs(job)
     trecho = next(t for t in pac['trechos'] if not t['mapeado'])
     arq = job / 'sugestoes' / 'mapeamento-specs.json'
-    # proposta fora do contrato (um valor): o envelope que a skill recebe no passo 8
+    # proposta fora do contrato (um valor): o envelope que a skill recebe no passo 7
     arq.write_text(json.dumps({'esquema': 'mapeamento-specs/1', 'propostas': [
         {'folha': trecho['folha'], 'trecho': trecho['trecho'], 'campo': 'area_segura', 'alvo': None, 'valor': 1}]}),
         encoding='utf-8')
-    env = _esteira(job, 'b')
+    env = _esteira(job)
     assert (env['codigo'], env['fase'], env['contagens'].get('codigo_da_fase')) == (20, 'specs', 3), env
     # a volta da skill sem arquivo antigo: a lista vazia, que destrava a fase specs
     arq.write_text(json.dumps({'esquema': 'mapeamento-specs/1', 'propostas': []}), encoding='utf-8')
-    env = _esteira(job, 'b')
+    env = _esteira(job)
     assert env['codigo'] == 0 and env['situacao'] == 'concluido', env

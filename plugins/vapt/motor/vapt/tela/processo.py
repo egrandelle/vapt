@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Processo de fundo da tela (M7a2; M7a, fatia 1): servidor da tela e Chromium com janela, ate o DA fechar a janela.
 
-    python -I -B -m vapt.tela.processo --job <pasta> [--teto {a,b,c}]
+    python -I -B -m vapt.tela.processo --job <pasta>
 
 Quem chama e o "vapt tela abrir" (vapt.tela), solto do terminal. A linha de comando nao leva segredo: o token
 da entrada e a sessao do cookie nascem aqui (vapt.tela.servidor) e vao so ao Chromium, por page.goto
@@ -55,15 +55,14 @@ def _avisar(linha):
         pass
 
 
-def executar(pasta, avisar=_avisar, ao_abrir=None, teto=None):
+def executar(pasta, avisar=_avisar, ao_abrir=None):
     """Roda a tela do job ate a janela fechar. ao_abrir(janela, servidor): so para os testes (a janela ja aberta).
-    teto: o teto do modo de dados que o tela abrir recebeu (a tela nunca oferece modo acima dele nem do estado.json).
     Devolve o codigo de saida do processo."""
     from vapt.chromium import aberto as chromium_aberto
     pasta = Path(pasta).resolve()
     aberto = chromium_aberto.NavegadorAberto()
     try:
-        return _executar(pasta, avisar, ao_abrir, teto, aberto)
+        return _executar(pasta, avisar, ao_abrir, aberto)
     finally:
         # toda saida fecha o aberto (a recusa tambem); o fecho em ordem e o erro depois da montagem ja fecharam, e o
         # segundo fechar() so devolve o relatorio
@@ -77,7 +76,7 @@ def _fechar_aberto(aberto):
     return {'aberto_%s' % k: v for k, v in sorted(aberto.fechar().items())}
 
 
-def _executar(pasta, avisar, ao_abrir, teto, aberto):
+def _executar(pasta, avisar, ao_abrir, aberto):
     from vapt.chromium import navegador
     from vapt.derivacao import medida_quebras
     from vapt.job import nucleo
@@ -87,8 +86,7 @@ def _executar(pasta, avisar, ao_abrir, teto, aberto):
         # o render que a janela anterior deixou pela metade: o aviso vai para a tela, e a trava do processo morto sai
         # antes da montagem, que pega a trava do job (vapt.tela.tarefas, M7b B1)
         inacabado = tarefas.recuperar(pasta)
-        extra = {'teto': teto} if teto else {}
-        conteudo = estado.montar(pasta, **extra)
+        conteudo = estado.montar(pasta)
         if inacabado:
             conteudo['render_inacabado'] = inacabado
     except estado.ErroTela as e:
@@ -108,8 +106,8 @@ def _executar(pasta, avisar, ao_abrir, teto, aberto):
         # o servidor sobe antes do perfil existir: a recusa do servidor (id fora do padrao) nao deixa pasta
         opcoes = opcoes_do_servidor(pasta)
         if opcoes:
-            # os botoes do passo 1 (modo de dados, linkados e valores de spec), so no servidor que grava
-            opcoes['atos'] = atos.atos_do_job(pasta, teto=teto, conteudo=conteudo)
+            # os botoes do passo 1 (linkados e valores de spec), so no servidor que grava
+            opcoes['atos'] = atos.atos_do_job(pasta, conteudo=conteudo)
         # o tema da tela (0.13.0): o arquivo de preferencias do DA na pasta de dados do plugin, fora do job, tambem no
         # servidor so de leitura (ele aplica o tema guardado, mas nao grava: nao tem POST). Fora do ambiente do plugin
         # nao ha arquivo, e a chamada fica como antes
@@ -245,13 +243,12 @@ def varrer_fechado(perfil, srv):
 def principal(argv=None, ao_abrir=None):
     p = argparse.ArgumentParser(prog='vapt.tela.processo', add_help=False)
     p.add_argument('--job', required=True)
-    p.add_argument('--teto', choices=('a', 'b', 'c'), default=None)
     try:
         args = p.parse_args(list(sys.argv[1:] if argv is None else argv))
     except SystemExit:
         _avisar('%s uso' % RECUSADO)
         return int(Codigo.USO)
-    return executar(args.job, ao_abrir=ao_abrir, teto=args.teto)
+    return executar(args.job, ao_abrir=ao_abrir)
 
 
 if __name__ == '__main__':

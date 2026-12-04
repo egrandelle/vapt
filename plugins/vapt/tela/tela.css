@@ -522,71 +522,6 @@ main { flex: 1; min-height: 0; display: flex; }
   .chegou-aqui { outline: 3px solid var(--accent-stroke); outline-offset: 2px; }
 }
 
-/* passo 1 com decisao (M7a, fatia 2): o modo de dados em linhas de escolha, sem nada marcado ate o clique; linkados e
-   valores de spec como fichas com o botao a direita; o que ainda nao tem botao, como bloqueio em texto simples */
-.modo-nota { margin-bottom: 10px; max-width: 62ch; }
-.modos {
-  display: grid; gap: 0; margin-bottom: 10px; overflow: hidden;
-  background: var(--card); border-radius: var(--raio-g); box-shadow: 0 0 0 1px var(--stroke);
-}
-.modo {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 22px;
-  gap: 16px;
-  align-items: start;
-  width: 100%;
-  padding: 15px 20px;
-  text-align: left;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  cursor: pointer;
-  transition: background-color 0.2s var(--curva);
-}
-.modo + .modo::before { content: ""; position: absolute; left: 20px; right: 0; top: 0; height: 1px; background: var(--sep); }
-.modo:hover:not(:disabled) { background: var(--hover); }
-.modo:disabled { cursor: default; }
-.modo-marca {
-  order: 2;
-  display: grid; place-items: center;
-  width: 22px; height: 22px; margin-top: 0;
-  border: 1.5px solid var(--borda-campo);
-  border-radius: 50%;
-  background: transparent;
-  transition: border-color 0.2s var(--curva), background-color 0.2s var(--curva);
-}
-.modo-corpo { display: grid; gap: 3px; min-width: 0; }
-.modo-nome { font-weight: 600; font-size: var(--t-15); }
-.modo-texto { color: var(--text2); font-size: var(--t-13); line-height: 1.45; max-width: 62ch; }
-/* 0.13.0 (P5): o nivel do que vai ao Claude, entre o texto e o circulo de cada modo (mockup 01). As barras ligadas no
-   cinza; na linha escolhida, no azul. A legenda "Enviado ao Claude" fica no titulo do bloco */
-.modo[data-modo] { grid-template-columns: minmax(0, 1fr) auto 22px; }
-.nivel { order: 1; display: flex; align-items: flex-end; gap: 2px; height: 14px; margin-top: 4px; }
-.nivel > span { width: 4px; border-radius: 1px; background: var(--m-off); }
-.nivel > span:nth-child(1) { height: 6px; }
-.nivel > span:nth-child(2) { height: 10px; }
-.nivel > span:nth-child(3) { height: 14px; }
-.nivel > .nivel-on { background: var(--m-on); }
-.modo[aria-pressed="true"] .nivel-on { background: var(--accent); }
-.bloco-cabeca { display: flex; justify-content: space-between; align-items: baseline; gap: var(--e-3); margin-bottom: var(--e-3); }
-.bloco-cabeca h2 { margin-bottom: 0; }
-.bloco-cabeca + div > .nota:first-child { margin-top: -8px; }
-.enviado-legenda { display: flex; align-items: flex-end; gap: 7px; flex: none; padding-right: 20px; color: var(--text2); font-size: var(--t-12); }
-.nivel-legenda { order: 0; height: 12px; margin: 0 0 2px; }
-.nivel-legenda > span { width: 3px; background: var(--m-on); }
-.nivel-legenda > span:nth-child(1) { height: 5px; }
-.nivel-legenda > span:nth-child(2) { height: 8px; }
-.nivel-legenda > span:nth-child(3) { height: 12px; }
-.modo[aria-pressed="true"] .modo-marca { border-color: var(--acao); background: var(--acao); }
-.modo[aria-pressed="true"] .modo-marca::after {
-  content: ""; width: 5px; height: 10px; margin-top: -2px;
-  border: solid var(--on-acao); border-width: 0 2px 2px 0; transform: rotate(45deg);
-}
-
-/* M7c, S4: o anel de foco da linha de escolha fica por dentro da borda, para nenhuma lista que rola cortar o anel */
-.modo:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-
 /* M7c, S4 (decisao 190, Q4): a frase que o DA escreve ao Claude, com o pedido destacado como algo para digitar */
 .pedir-sugestoes { color: var(--text3); line-height: 1.5; max-width: 62ch; }
 .pedir-sugestoes .pedido {
@@ -600,10 +535,6 @@ main { flex: 1; min-height: 0; display: flex; }
   color: var(--text);
   font-weight: 500;
   white-space: nowrap;
-}
-.modo-pedido {
-  margin: 4px 0 12px; padding: 11px 16px; max-width: none; background: var(--card); border-radius: var(--raio);
-  box-shadow: 0 0 0 1px var(--stroke); animation: surgir 0.25s var(--curva) both;
 }
 .passo-pedido { margin-top: 12px; font-size: 13px; }
 /* 0.9.2 (A2): o fim do Design system, com o caminho para as familias */
@@ -2609,11 +2540,8 @@ button.membro:active { transform: scale(0.98); }
   [aria-pressed="true"], [aria-selected="true"], [aria-current="true"], .variante[aria-selected="true"] {
     outline: 2px solid Highlight; outline-offset: -2px;
   }
-  .modos, .digitados, .especime, .fonte-como-imagem, .miniatura, .variante, .funcao-ds, .tarefa, .lista-formatos,
+  .digitados, .especime, .fonte-como-imagem, .miniatura, .variante, .funcao-ds, .tarefa, .lista-formatos,
   .lista-faltam, .faltam { border: 1px solid CanvasText; }
-  /* revisao da 0.13.0: as barras do nivel do modo e a tecla Enter sao desenhadas so com fundo e sombra, que o alto
-     contraste tira. As barras ficam nas cores do sistema (a ligada em CanvasText) e a tecla ganha a borda */
-  .nivel > span { forced-color-adjust: none; background: GrayText; }
-  .nivel > .nivel-on, .modo[aria-pressed="true"] .nivel-on, .nivel-legenda > span { background: CanvasText; }
+  /* revisao da 0.13.0: a tecla Enter e desenhada so com fundo e sombra, que o alto contraste tira: ela ganha a borda */
   .tecla { border: 1px solid CanvasText; }
 }

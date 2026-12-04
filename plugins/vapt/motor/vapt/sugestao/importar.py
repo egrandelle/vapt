@@ -1,22 +1,20 @@
 # -*- coding: utf-8 -*-
 """Importador das sugestoes de funcao do Claude (contrato sugestoes/1; M7c, S3).
 
-O Claude le sugestoes/pacote-modelo.json (e, no modo a, as miniaturas) e escreve sugestoes/sugestoes.json. O motor
+O Claude le sugestoes/pacote-modelo.json (e as miniaturas) e escreve sugestoes/sugestoes.json. O motor
 confere o arquivo e grava sugestoes/sugestoes-validadas.json so com o que passou. A tela (S4) mostra as validadas ao
 lado de cada funcao, sem gravar: sugestao so vira valor com o clique do DA (decisoes-v1.md, 162).
 
 Recusa do arquivo inteiro (nada e gravado; codigo em importar()['recusa']):
-  modo_c         o modo efetivo agora (escolha do DA limitada pelo teto do estado.json, da linha de comando e do
-                 processo) e c: nada de conteudo saiu para o Claude, e nada volta;
   sem_sugestoes  sugestoes/sugestoes.json nao existe, nao e arquivo comum ou e atalho;
   grande_demais  o arquivo passa de LIMITE_BYTES;
   json_invalido  nao e JSON, tem NaN ou Infinity, tem chave repetida ou e tao aninhado que o decodificador desiste;
   esquema        nao e objeto, o esquema nao e sugestoes/1, falta campo, o sha256 nao e hexadecimal ou a lista nao e lista;
-  campo_extra    campo fora de esquema, pacote_sha256 e sugestoes (inclusive modo_dados, job_id e arquivo_sha256, que so
-                 o motor escreve);
+  campo_extra    campo fora de esquema, pacote_sha256 e sugestoes (inclusive job_id e arquivo_sha256, que so o motor
+                 escreve, e modo_dados, campo de antes da 0.23.0);
   numero         campo extra com numero (geometria, escala, confianca);
   sem_pacote     sugestoes/pacote-modelo.json ou o laudo nao existe;
-  pacote_velho   o sha256 citado nao e o do pacote de agora, ou o pacote e de outro modo, de outro KV ou do contrato antigo.
+  pacote_velho   o sha256 citado nao e o do pacote de agora, ou o pacote e de outro KV ou do contrato antigo.
 
 Recusa de uma sugestao (as outras seguem; contadas por codigo em importar()['recusadas']):
   item_invalido     o item nao e objeto;
@@ -29,7 +27,7 @@ Recusa de uma sugestao (as outras seguem; contadas por codigo em importar()['rec
   alvo_repetido     mais de uma sugestao para o mesmo alvo: todas as do alvo saem;
   alvo_inexistente  o layer_id nao e de uma camada nem de um grupo do laudo.
 
-O resultado e o registro em log/eventos.jsonl (evento EVENTO) levam so o modo, contagens e codigos; nunca nome, texto
+O resultado e o registro em log/eventos.jsonl (evento EVENTO) levam so contagens e codigos; nunca nome, texto
 ou caminho. O arquivo validado leva so ids, o enum de funcoes e os sha256.
 """
 import hashlib
@@ -46,8 +44,8 @@ EVENTO = 'sugestoes_importadas'
 LIMITE_BYTES = 1 << 20  # numero-neutro: so limita a leitura; uma sugestao por camada cabe com folga
 CAMPOS_DO_ARQUIVO = ('esquema', 'pacote_sha256', 'sugestoes')
 CAMPOS_DO_ITEM = ('layer_id', 'funcao', 'alternativa')
-RECUSAS_DO_ARQUIVO = ('modo_c', 'sem_sugestoes', 'grande_demais', 'json_invalido', 'esquema', 'campo_extra', 'numero',
-                      'sem_pacote', 'pacote_velho')
+RECUSAS_DO_ARQUIVO = ('sem_sugestoes', 'grande_demais', 'json_invalido', 'esquema', 'campo_extra', 'numero', 'sem_pacote',
+                      'pacote_velho')
 RECUSAS_DO_ITEM = ('item_invalido', 'numero', 'campo_extra', 'alvo_invalido', 'item_incompleto', 'funcao_fora',
                    'alternativa_igual', 'alvo_repetido', 'alvo_inexistente')
 
@@ -107,8 +105,8 @@ def _hex64(v):
     return isinstance(v, str) and bool(_SHA256.match(v))
 
 
-def _recusa(modo, codigo):
-    return {'situacao': 'recusado', 'recusa': codigo, 'modo': modo, 'aceitas': 0, 'recusadas': {}, 'gravou': False}
+def _recusa(codigo):
+    return {'situacao': 'recusado', 'recusa': codigo, 'aceitas': 0, 'recusadas': {}, 'gravou': False}
 
 
 def _ids_do_laudo(laudo):
@@ -195,8 +193,8 @@ def _ler_sugestoes(pasta_job):
         return None, 'json_invalido'
 
 
-def _conferir_pacote(pasta_job, estado, modo, citado):
-    """(laudo, None) quando o pacote citado e o de agora, do modo e do KV de agora; senao (None, codigo)."""
+def _conferir_pacote(pasta_job, estado, citado):
+    """(laudo, None) quando o pacote citado e o de agora e do KV de agora; senao (None, codigo)."""
     from vapt.sugestao import pacote
     arq = pasta_job / pacote.ARQUIVO_PACOTE
     arq_laudo = pasta_job / 'laudo' / 'laudo.json'
@@ -213,7 +211,7 @@ def _conferir_pacote(pasta_job, estado, modo, citado):
         return None, 'pacote_velho'
     sha_laudo = (laudo.get('origem') or {}).get('sha256')
     kv = pacote._kv_do_estado(estado)  # noqa: SLF001 - a mesma regra do KV que o pacote usa
-    if p.get('modo_dados') != modo or p.get('arquivo_sha256') != sha_laudo or (kv is not None and kv != sha_laudo):
+    if p.get('arquivo_sha256') != sha_laudo or (kv is not None and kv != sha_laudo):
         return None, 'pacote_velho'
     return laudo, None
 
@@ -221,43 +219,36 @@ def _conferir_pacote(pasta_job, estado, modo, citado):
 def _registrar(pasta_job, r):
     from vapt.job import nucleo
     try:
-        nucleo.registrar_evento(pasta_job, EVENTO, modo=r['modo'], aceitas=r['aceitas'],
+        nucleo.registrar_evento(pasta_job, EVENTO, aceitas=r['aceitas'],
                                 recusadas=dict(r['recusadas']), recusa=r['recusa'])
     except OSError:
         pass  # o registro nunca derruba a importacao
 
 
-def importar(pasta_job, teto=None):
+def importar(pasta_job):
     """Confere sugestoes/sugestoes.json e grava sugestoes/sugestoes-validadas.json com as sugestoes aceitas.
 
-    Devolve {'situacao': 'ok' | 'recusado', 'recusa': codigo do arquivo ou None, 'modo', 'aceitas': n,
+    Devolve {'situacao': 'ok' | 'recusado', 'recusa': codigo do arquivo ou None, 'aceitas': n,
     'recusadas': {codigo: n}, 'gravou': bool}. So grava quando ha ao menos uma aceita; a recusa deixa o arquivo
     validado anterior como estava."""
-    from vapt.sugestao import pacote
     pasta_job = Path(pasta_job)
     estado = contratos.ler(pasta_job / 'estado.json', 'estado/1')
-    modo = pacote.modo_do_job(pasta_job, estado, teto)
-    if modo not in ('a', 'b'):
-        r = _recusa('c', 'modo_c')
-        _registrar(pasta_job, r)
-        return r
     dados, codigo = _ler_sugestoes(pasta_job)
     if codigo is None:
         codigo = _conferir_arquivo(dados)
     laudo = None
     if codigo is None:
-        laudo, codigo = _conferir_pacote(pasta_job, estado, modo, dados['pacote_sha256'])
+        laudo, codigo = _conferir_pacote(pasta_job, estado, dados['pacote_sha256'])
     if codigo is not None:
-        r = _recusa(modo, codigo)
+        r = _recusa(codigo)
         _registrar(pasta_job, r)
         return r
     aceitas, recusadas = conferir_itens(dados['sugestoes'], _ids_do_laudo(laudo))
-    r = {'situacao': 'ok' if aceitas else 'recusado', 'recusa': None, 'modo': modo, 'aceitas': len(aceitas),
-         'recusadas': recusadas, 'gravou': False}
+    r = {'situacao': 'ok' if aceitas else 'recusado', 'recusa': None, 'aceitas': len(aceitas), 'recusadas': recusadas,
+         'gravou': False}
     if aceitas:
-        validadas = {'esquema': CONTRATO, 'pacote_sha256': dados['pacote_sha256'], 'modo_dados': modo,
-                     'job_id': estado.get('job_id'), 'arquivo_sha256': (laudo.get('origem') or {}).get('sha256'),
-                     'sugestoes': aceitas}
+        validadas = {'esquema': CONTRATO, 'pacote_sha256': dados['pacote_sha256'], 'job_id': estado.get('job_id'),
+                     'arquivo_sha256': (laudo.get('origem') or {}).get('sha256'), 'sugestoes': aceitas}
         contratos.gravar(pasta_job / ARQUIVO_VALIDADAS, validadas, CONTRATO)
         r['gravou'] = True
     _registrar(pasta_job, r)

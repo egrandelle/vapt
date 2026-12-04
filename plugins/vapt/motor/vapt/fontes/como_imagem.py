@@ -25,7 +25,7 @@ Regras:
     Chromium de novo (reaplicar), refaz a segunda passada do laudo e o design system e renova as fases que estavam em
     dia, como o ato de spec da tela;
   - para a classificacao de dados nada muda: laudo/laudo.json continua com a camada de texto, e o pacote e as
-    miniaturas do modo a seguem tratando-a como texto (decisao 192).
+    miniaturas seguem tratando-a como texto (decisao 192).
 """
 import copy
 from pathlib import Path

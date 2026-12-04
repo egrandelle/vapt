@@ -79,11 +79,10 @@ def _copia(base, nome, tmp_path):
 
 
 def _antes(job):
-    """O modo de dados e os valores de spec pelas rotas da tela, num servidor que fecha antes de a pagina abrir."""
+    """Os valores de spec pelas rotas da tela, num servidor que fecha antes de a pagina abrir."""
     _conteudo, s = tpa._servidor(job)
     try:
         b = tts._entrar(s)
-        assert tpa._ato(s, b, 'modo_dados', {'modo': 'c'}) == (200, 200)
         for _ in range(50):
             pend = [x for x in te.specs_pendentes(job) if not x['leituras']]
             if not pend:

@@ -10,8 +10,9 @@ Criterios cobertos aqui:
     falta), com tecla junto, com o botao desligado ou ja conferindo;
   - P3: a frase do rascunho (#selo) mora no rodape, logo depois do passo, em todos os estados, sem cobrir nada e sem
     rolagem lateral; o rodape segue com 46 px nas janelas baixas (P4);
-  - P5: a lupa na busca das camadas, a legenda "Enviado ao Claude" com o nivel de cada modo, o ponto da cor da classe
-    nas etiquetas do palco e o quadro de raio 14 com a mesa em volta do palco das Familias;
+  - P5: a lupa na busca das camadas, o ponto da cor da classe nas etiquetas do palco e o quadro de raio 14 com a mesa
+    em volta do palco das Familias; o passo 1 sem a legenda "Enviado ao Claude" e sem o nivel dos modos, que sairam
+    com o modo de dados (decisao 229);
   - revisao da 0.13.0: a etiqueta alargada pelo ponto nunca sai do palco (faixa 1920x192 a 1024), a frase do erro do
     rascunho inteira no rodape a 1024, a frase de sempre a 1280, o tracejado so nos lados da sangria, e o Enter sem
     efeito com o editor de texto ou o controle da quebra abertos.
@@ -445,20 +446,7 @@ def test_sangria_do_mockup_nos_dois_temas_e_a_peca_nao_muda(job_palco, pw):
     assert fotos['light'] == fotos['dark']
 
 
-# ------------------------------------------------------------------ P5: lupa, nivel do modo, ponto e quadro
-JS_MODOS = '''() => {
-  const cor = n => getComputedStyle(n).backgroundColor;
-  return Array.from(document.querySelectorAll("#lido-modo .modo[data-modo]")).map(b => {
-    const nv = b.querySelector(".nivel"), corpo = b.querySelector(".modo-corpo"), marca = b.querySelector(".modo-marca");
-    const r = x => x.getBoundingClientRect();
-    return {modo: b.dataset.modo, escolhido: b.getAttribute("aria-pressed") === "true",
-      papel: nv && nv.getAttribute("role"), nome: nv && nv.getAttribute("aria-label"),
-      ligadas: nv ? nv.querySelectorAll(".nivel-on").length : -1, barras: nv ? nv.children.length : -1,
-      cores: nv ? Array.from(nv.querySelectorAll(".nivel-on")).map(cor) : [],
-      entre: nv ? r(corpo).right <= r(nv).left && r(nv).right <= r(marca).left : false, texto: b.innerText};
-  });
-}'''
-NIVEL = {'a': (3, 'Envia textos e miniaturas'), 'b': (2, 'Envia só textos'), 'c': (1, 'Envia só contagens e medidas')}
+# ------------------------------------------------------------------ P5: lupa, ponto e quadro
 JS_ETIQUETAS = '''() => Array.from(document.querySelectorAll("#palco .etiqueta"))
   .filter(n => n.getClientRects().length && getComputedStyle(n).visibility !== "hidden").map(n => {
     const p = getComputedStyle(n, "::before"), r = n.getBoundingClientRect(), a = document.getElementById("palco")
@@ -471,30 +459,16 @@ COR_DA_CLASSE = {'base': '--c-img', 'texto': '--c-txt', 'marca': '--c-brand', 'g
                  'indeterminado': '--c-all'}
 
 
-def test_lupa_nivel_do_modo_ponto_nas_etiquetas_e_quadro_do_palco(base, pw, tmp_path):
-    """Passo 1: a legenda "Enviado ao Claude" ao lado do titulo do modo e o nivel de cada modo entre o texto e o
-    circulo, no azul so na linha escolhida. Passo 2: a lupa dentro da busca, sem cobrir o texto. Familias: o ponto da
-    cor da classe em cada etiqueta, a etiqueta inteira no palco, e o palco num quadro de raio 14 com a mesa em volta,
-    sem rolagem em Ajustar."""
+def test_lupa_ponto_nas_etiquetas_e_quadro_do_palco(base, pw, tmp_path):
+    """Passo 1: sem a legenda "Enviado ao Claude" e sem o nivel dos modos (decisao 229). Passo 2: a lupa dentro da
+    busca, sem cobrir o texto. Familias: o ponto da cor da classe em cada etiqueta, a etiqueta inteira no palco, e o
+    palco num quadro de raio 14 com a mesa em volta, sem rolagem em Ajustar."""
     job, funcoes = _copia(base, tmp_path)
     with rv._Tela(pw, job, 1440, 1000, rascunho_kv=funcoes) as pg:  # numero-neutro: a janela do mockup
         rv._passo(pg, 'lido')
-        leg = pg.evaluate('''() => { const n = document.getElementById("enviado-legenda"),
-            t = document.getElementById("t-modo"), a = n.getBoundingClientRect(), b = t.getBoundingClientRect();
-          return {texto: n.textContent, barras: n.querySelectorAll(".nivel-legenda > span").length,
-            escondida: n.querySelector(".nivel-legenda").getAttribute("aria-hidden"),
-            fora: !n.closest("#faixa-lido") && !n.closest("#lido-modo"), lado: a.left > b.right,
-            linha: a.top < b.bottom && a.bottom > b.top, modo: n.querySelectorAll("[data-modo]").length}; }''')
-        assert leg == {'texto': 'Enviado ao Claude', 'barras': 3, 'escondida': 'true', 'fora': True, 'lado': True,
-                       'linha': True, 'modo': 0}, leg
-        modos = pg.evaluate(JS_MODOS)
-        assert {m['modo'] for m in modos} >= {'c'} and any(m['escolhido'] for m in modos), modos
-        acento, cinza = pg.evaluate(JS_COR, '--accent'), pg.evaluate(JS_COR, '--m-on')
-        for m in modos:
-            assert (m['ligadas'], m['nome']) == NIVEL[m['modo']] and m['barras'] == 3, m
-            assert m['papel'] == 'img' and m['entre'], m
-            assert set(m['cores']) == {acento if m['escolhido'] else cinza}, m
-            assert 'Enviado' not in m['texto'], m
+        assert pg.evaluate('''() => document.querySelectorAll(
+            "#enviado-legenda, #t-modo, #lido-modo, .nivel, .nivel-legenda, [data-modo]").length''') == 0
+        assert 'Enviado ao Claude' not in pg.evaluate('() => document.getElementById("passo-lido").innerText')
         # passo 2: a lupa
         rv._passo(pg, 'funcoes')
         lupa = pg.evaluate('''() => { const s = document.querySelector(".arvore-ferramentas .busca-lupa"),

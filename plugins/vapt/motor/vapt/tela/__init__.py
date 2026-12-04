@@ -9,7 +9,7 @@ tela grava (o rascunho, os atos que o DA confirma na janela e o cronometro da me
 processo de fundo, pelo servidor da tela (vapt.tela.servidor), nunca este comando. Ele:
   - confere a pasta do job e o Chromium com janela fixado (doctor.chromium.verificar_chromium_janela);
   - solta o processo de fundo (vapt.tela.processo), sem segredo na linha de comando, sem console visivel e fora
-    do grupo de processos de quem chamou, com o teto na linha de comando quando veio;
+    do grupo de processos de quem chamou;
   - espera a linha de aviso do fundo ("pronto" ou "recusado <motivo>") por no maximo tela.partida_max_s e volta. A
     janela fica aberta com o DA; o fundo sai sozinho quando ele a fecha, e o perfil temporario e apagado.
 
@@ -33,8 +33,7 @@ from vapt import limites
 from vapt.resultado import Codigo, Resultado
 
 O_QUE_FAZER_ABERTA = ('A tela de briefing abriu numa janela do navegador do Vapt. O que o DA escolhe nela fica '
-                      'salvo sozinho no rascunho do job, que não vale como briefing confirmado. O modo de dados do '
-                      'job é escolhido pelo DA no passo 1 da tela; até lá, o job fica no modo c. Peça ao DA para '
+                      'salvo sozinho no rascunho do job, que não vale como briefing confirmado. Peça ao DA para '
                       'trabalhar nas abas e fechar a janela quando terminar; ao fechar, o Vapt apaga a pasta '
                       'temporária do navegador.')
 # o que o DA le quando a tela nao abre (M7c, K5): nada de comando de terminal; o DA pede ao Claude, que segue o job,
@@ -119,21 +118,9 @@ def registrar(subparsers):
     a.set_defaults(executar=_abrir, nome_comando='tela abrir')
 
 
-def comando_do_filho(pasta, teto=None):
-    """A linha de comando do processo de fundo: so o modulo, a pasta e o teto do modo de dados, nenhum segredo."""
-    argv = [sys.executable, '-I', '-B', '-m', 'vapt.tela.processo', '--job', str(pasta)]
-    if teto:
-        argv += ['--teto', teto]
-    return argv
-
-
-def _argumentos_do_filho(args):
-    """teto so quando veio (os testes trocam comando_do_filho por uma funcao so da pasta)."""
-    extra = {}
-    teto = getattr(args, 'teto_modo_dados', None)
-    if teto:
-        extra['teto'] = teto
-    return extra
+def comando_do_filho(pasta):
+    """A linha de comando do processo de fundo: so o modulo e a pasta, nenhum segredo."""
+    return [sys.executable, '-I', '-B', '-m', 'vapt.tela.processo', '--job', str(pasta)]
 
 
 def _janela_presente():
@@ -233,7 +220,7 @@ def _abrir(args):
                          o_que_fazer=O_QUE_FAZER_RECUSA['nao_e_job'], linhas_humanas=['A pasta não é um job.'])
     if not _janela_presente():
         return _recusa(pasta, 'sem_chromium_com_janela')
-    proc = _soltar(comando_do_filho(pasta, **_argumentos_do_filho(args)))
+    proc = _soltar(comando_do_filho(pasta))
     aviso = _ler_aviso(proc, _espera_s())
     if not aviso:
         # sem aviso a tempo (ou o fundo saiu calado): o fundo e encerrado com os filhos dele (o Python de verdade, sob

@@ -75,7 +75,7 @@ def criar(base):
     specs.mkdir(parents=True, exist_ok=True)
     (specs / 'portalteste.csv').write_bytes(('Formato\n' + ''.join(f + '\n' for f in FORMATOS)).encode('utf-8'))
     job = base / 'job'
-    nucleo.criar(job, psd(base / 'origem' / 'kv.psd', autoteste.NOME_PS), 'c', fontes=[fontes], specs=specs)
+    nucleo.criar(job, psd(base / 'origem' / 'kv.psd', autoteste.NOME_PS), fontes=[fontes], specs=specs)
     r = nucleo.proxima(job, todas=True)
     assert r.codigo == 0, (r.situacao, r.linhas_humanas)
     laudo = contratos.ler(job / 'laudo' / 'laudo.json', 'laudo/1')

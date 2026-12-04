@@ -217,7 +217,7 @@ def test_sem_disparo_da_tela_o_motor_recusa(sem_folha):
     with pytest.raises(humano.ErroHumano):
         dg.gravar(job, _acrescentar('640x320'), disparo=None)
     sessao = humano.abrir_sessao_tela(teste=True)
-    outro = humano.exigir_tela('modo dados escolher', sessao, confirmado=True)
+    outro = humano.exigir_tela('familia confirmar', sessao, confirmado=True)
     with pytest.raises(humano.ErroHumano):
         dg.gravar(job, _acrescentar('640x320'), disparo=outro)
     assert dg.ler(job) is None and not (job / dg.ARQUIVO).exists()
@@ -376,7 +376,7 @@ def test_proposta_do_claude_nunca_alcanca_o_digitado(sem_folha):
     m.aplicar_propostas([{'folha': 'tela', 'trecho': 'p1-t1', 'campo': 'dimensao', 'alvo': 'digitado-640x320'}],
                         'proposta_do_modelo')
     assert m.contagem['propostas_aplicadas'] == 0
-    pacote, _achados = pacote_specs.montar_pacote(_rascunho(job), 'b', job_id='ab' * 16)
+    pacote, _achados = pacote_specs.montar_pacote(_rascunho(job), job_id='ab' * 16)
     assert not [a for a in pacote['alvos'] if a['id'].startswith('digitado') or a.get('folha') == 'tela']
 
 
@@ -387,7 +387,7 @@ def test_pacote_manda_ao_claude_so_os_campos_que_o_mapeamento_aceita(sem_folha):
     from vapt.specs import modelo
     from vapt.sugestao import specs as pacote_specs
     job, _funcoes = sem_folha
-    pacote, _achados = pacote_specs.montar_pacote(_rascunho(job), 'b', job_id='ab' * 16)
+    pacote, _achados = pacote_specs.montar_pacote(_rascunho(job), job_id='ab' * 16)
     assert pacote['campos'] == pacote_specs.campos_do_mapeamento() and 'rotacao' not in pacote['campos']
     assert set(pacote['campos']) <= set(modelo.CAMPOS)
     contratos.validar({'esquema': 'mapeamento-specs/1', 'propostas': [

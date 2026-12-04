@@ -81,7 +81,7 @@ def test_fora_do_c_da_montagem_vem_do_editor(job, monkeypatch):
 
 # ------------------------------------------------------------------ estado['confirmadas']
 def _confirmar(j, conteudo, gids, familias=None):
-    """Pelas rotas da tela: com familias, o rascunho com elas, o passo 2 e o modo de dados; depois o ato "Confirmar
+    """Pelas rotas da tela: com familias, o rascunho com elas e o passo 2; depois o ato "Confirmar
     familia" em cada uma de gids, com o que o rascunho tem."""
     s = ts.ServidorTela(conteudo, pasta=j['job'], modo_teste=True,
                         atos=ta.atos_do_job(j['job'], conteudo=conteudo)).iniciar()
@@ -91,7 +91,6 @@ def _confirmar(j, conteudo, gids, familias=None):
             corpo = dict({'job_id': s.job_id, 'laudo_sha256': s.laudo_sha256, 'familias': familias},
                          **tfd._passo_2_diagonal(j['funcoes']))
             assert tte._escrever(s, '/api/rascunho', corpo, cookie=biscoito)[0] == 200
-            tfd._ato(s, biscoito, 'modo_dados', {'modo': 'c'})
         for gid in gids:
             f = tr.ler(j['job'], tr.laudo_sha256(j['job']))[0]['familias'][gid]
             tfd._ato(s, biscoito, 'familia', {'familia': gid, 'versao': f['versao'], 'edicoes': f['edicoes'],

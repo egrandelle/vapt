@@ -50,7 +50,7 @@ def modelo(tmp_path_factory):
     job = base / 'job'
     psd = tp._psd_duas_linhas(base / 'origem' / 'kv.psd', autoteste.NOME_PS, paragrafos=PARAGRAFOS, origem=ORIGEM,
                               tinta=_tinta())
-    nucleo.criar(job, psd, 'c', fontes=[fontes])
+    nucleo.criar(job, psd, fontes=[fontes])
     r = nucleo.proxima(job, todas=True)
     assert r.codigo == 0, (r.situacao, r.linhas_humanas)
     laudo = contratos.ler(job / mb.ARQUIVO_LAUDO, 'laudo/1')

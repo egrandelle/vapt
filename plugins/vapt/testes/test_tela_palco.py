@@ -3,7 +3,7 @@
 
 Criterios de pronto cobertos aqui (proposta do M7, secao 4, fatia a3; secao 3, linhas Texto do cliente na pagina,
 @font-face, Caixa de tinta do texto, Palco, Agrupamento por orientacao; decisoes-v1.md n 157, 161 e 162):
-  - passo 1 "O que eu li" (bloqueios, linkados, valores de spec, modo de dados) e passo 2 "Funcoes" (arvore dos
+  - passo 1 "O que eu li" (bloqueios, linkados, valores de spec) e passo 2 "Funcoes" (arvore dos
     grupos com a funcao e a heranca, KV no centro), so de leitura;
   - abas por orientacao e, dentro dela, uma miniatura por grupo de composicoes de proporcao parecida (revisao da 163 em
     05/11), desenhada do mesmo modelo do palco, com os arquivos de saida como fichas; a escala pura e o formato
@@ -94,7 +94,7 @@ def job_palco(tmp_path_factory):
     fontes = base / 'origem-fontes'
     fap.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
     job = base / 'job'
-    nucleo.criar(job, _psd_hostil(base / 'origem' / 'kv.psd', autoteste.NOME_PS), 'c', fontes=[fontes])
+    nucleo.criar(job, _psd_hostil(base / 'origem' / 'kv.psd', autoteste.NOME_PS), fontes=[fontes])
     r = nucleo.proxima(job, todas=True)
     assert r.codigo == 0, (r.situacao, r.linhas_humanas)
     laudo = contratos.ler(job / 'laudo' / 'laudo.json', 'laudo/1')
@@ -256,8 +256,8 @@ def test_montar_no_job_sintetico_sem_gravar_nada(job_palco):
     assert e['somente_leitura'] is True
     # passo 1: o que o motor leu
     lido = e['lido']
-    # o modo vem so da escolha do DA na tela (decisoes-v1.md, 170): nada marcado antes dela
-    assert lido['modo_dados'] == {'escolhido': None, 'teto': None, 'opcoes': ['a', 'b', 'c']}
+    # o passo 1 nao tem escolha de modo de dados (decisao 229)
+    assert 'modo_dados' not in lido
     assert isinstance(lido['bloqueios'], list) and lido['linkados'] == []
     assert set(lido['specs']) >= {'confirmados', 'rascunhos', 'divergentes', 'registros', 'formatos'}
     assert [f['id'] for f in lido['fontes']] == ['f01'] and lido['fontes_que_faltam'] == []
@@ -594,7 +594,7 @@ def job_duas_linhas(tmp_path_factory):
     fontes = base / 'origem-fontes'
     fap.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
     job = base / 'job'
-    nucleo.criar(job, _psd_duas_linhas(base / 'origem' / 'kv.psd', autoteste.NOME_PS), 'c', fontes=[fontes])
+    nucleo.criar(job, _psd_duas_linhas(base / 'origem' / 'kv.psd', autoteste.NOME_PS), fontes=[fontes])
     r = nucleo.proxima(job, todas=True)
     assert r.codigo == 0, (r.situacao, r.linhas_humanas)
     laudo = contratos.ler(job / 'laudo' / 'laudo.json', 'laudo/1')

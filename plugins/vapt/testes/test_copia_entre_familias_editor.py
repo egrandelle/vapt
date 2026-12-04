@@ -353,7 +353,6 @@ def _copiar_confirmar_e_salvar(j, f_o):
         corpo = dict({'job_id': s.job_id, 'laudo_sha256': s.laudo_sha256, 'familias': familias},
                      **tfd._passo_2_diagonal(j['funcoes']))
         assert tte._escrever(s, '/api/rascunho', corpo, cookie=biscoito)[0] == 200
-        tfd._ato(s, biscoito, 'modo_dados', {'modo': 'c'})
         vista = {'de': {k: f_o[k] for k in ('versao', 'edicoes', 'quebras')},
                  'para': {'versao': None, 'edicoes': [], 'quebras': []}}
         tfd._ato(s, biscoito, 'familia_copiar', {'familia': destino, 'de': origem, 'vista': vista})

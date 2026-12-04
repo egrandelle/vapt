@@ -75,7 +75,7 @@ def renderizado(tmp_path_factory):
     fontes = base / 'origem-fontes'
     fap.gravar(fontes, 'inventada.ttf', fap.fonte(ps=rap.FONTE))
     job = base / 'job'
-    nucleo.criar(job, ap.psd_derivacao(base / 'origem' / 'kv.psd'), 'c', fontes=[fontes])
+    nucleo.criar(job, ap.psd_derivacao(base / 'origem' / 'kv.psd'), fontes=[fontes])
     assert nucleo.proxima(job, todas=True).codigo == 0
     arquivos.gravar_json_atomico(job / mb.ARQUIVO_FORMATOS, {'tipo': 'formatos_do_job', 'formatos': [
         {'id': f['id'], 'chave': f['chave'], 'campos': _campos(TIPOS[f['id']])} for f in FORMATOS]})
@@ -165,7 +165,7 @@ def test_ato_de_aprovar_usa_o_comando_aprovar_sem_ato_novo_da_tela(job):
     assert ato.comando == 'aprovar' and ato.longo and callable(ato.preparar) and not ato.selo_por_formato
     assert ato.outros_comandos({'formatos': ['giro'], 'sentidos': {'giro': 'horario'}}) == ['parametros-entrega']
     assert ato.outros_comandos({'formatos': DOIS}) == []
-    assert humano.ATOS_DA_TELA == ('modo dados escolher', 'familia confirmar',
+    assert humano.ATOS_DA_TELA == ('familia confirmar',
                                    'fonte como imagem',  # 0.9.1: o texto como imagem
                                    'formatos digitados',  # 0.9.2: os formatos digitados
                                    # 0.10.0 (decisao 199): trocar o arquivo de edicao, separar e juntar

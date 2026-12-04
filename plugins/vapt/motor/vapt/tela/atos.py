@@ -4,9 +4,6 @@
 Cada ato e um botao da tela que pede a confirmacao do DA na propria janela (vapt.tela.servidor.Ato): o servidor
 confere os dados antes do dialogo (validar), monta o texto do dialogo com o que sera gravado (texto) e, so depois do
 "Confirmar", grava com o Disparo da tela (meio tela; no modo de teste, meio medicao e origem fixture_de_teste):
-  - modo_dados: a escolha do modo de dados do job (vapt.job.modo_dados), so entre as opcoes dentro do teto da
-    agencia, conferido de novo na gravacao; depois de gravar, refaz os dois pacotes do Claude no modo efetivo
-    (vapt.sugestao.pacote.refazer_pacotes; M7c, S2);
   - linkado: o arquivo de entrada/campanha/ que vale para um smart object linkado, so entre os candidatos que o leitor
     propos para ele (vapt.render.linkados.confirmar);
   - spec_valor: confirmar um valor de spec em rascunho, ou escolher a leitura de um campo com fontes divergentes, so
@@ -27,14 +24,6 @@ nome de arquivo, texto da folha) a pagina poe so por textContent.
 """
 from pathlib import Path
 
-MODOS = {
-    # M7c, S4 (decisoes-v1.md, 190, Q7): o texto em pixel ou em forma vetorial o laudo nao ve, e o risco fica dito
-    'a': ('Textos e miniaturas', 'O Claude recebe os nomes e os textos das camadas e miniaturas das imagens sem texto, '
-                                 'para sugerir as funções. Uma letra desenhada em pixel ou em forma vetorial o '
-                                 'Vapt não enxerga, e ela pode ir na imagem.'),
-    'b': ('Sem imagens', 'O Claude recebe os nomes e os textos das camadas, sem nenhuma imagem.'),
-    'c': ('Sem conteúdo', 'Nada do conteúdo do arquivo vai ao Claude. Ele recebe só contagens e medidas.'),
-}
 SIM = 'Confirmar'
 NAO = 'Cancelar'
 
@@ -134,38 +123,15 @@ def _lista_de_nomes(nomes):
     return nomes[0] if len(nomes) == 1 else '%s e %s' % (', '.join(nomes[:-1]), nomes[-1])
 
 
-def atos_do_job(pasta, teto=None, conteudo=None):
-    """{nome: Ato} do passo 1 para o servidor da tela do job. teto: o teto do modo de dados da linha de comando (o do
-    estado.json entra sozinho, lido a cada pedido). conteudo: o da tela (vapt.tela.estado.montar); com ele entram
-    os atos de confirmar a familia e de salvar (_ato_da_familia e _ato_de_salvar), que leem as familias dele a cada
-    pedido."""
-    from vapt.job import modo_dados
+def atos_do_job(pasta, conteudo=None):
+    """{nome: Ato} do passo 1 para o servidor da tela do job. conteudo: o da tela (vapt.tela.estado.montar); com ele
+    entram os atos de confirmar a familia e de salvar (_ato_da_familia e _ato_de_salvar), que leem as familias dele a
+    cada pedido."""
     from vapt.render import linkados
     from vapt.specs import confirmar
     from vapt.tela import ato_aprovar, ato_render
     from vapt.tela.servidor import Ato
     pasta = Path(pasta).resolve()
-
-    def teto_agora():
-        return modo_dados.teto_do_job(pasta, teto)
-
-    def modo_valido(d):
-        return _chaves(d, 'modo') and isinstance(d['modo'], str) and d['modo'] in modo_dados.opcoes(teto_agora())
-
-    def modo_texto(d):
-        nome, explica = MODOS[d['modo']]
-        return 'O job passa a usar o modo "%s". %s Você pode trocar o modo aqui mesmo, depois.' % (nome, explica)
-
-    def modo_executar(disparo, d):
-        from vapt.sugestao import pacote
-        gravado = modo_dados.gravar(pasta, d['modo'], disparo=disparo, teto_=teto_agora())
-        # M7c, S2: os dois pacotes do Claude e a pasta das miniaturas seguem o modo efetivo de agora; no modo c saem
-        # tambem as sugestoes dele. Na falha, o Claude fica sem nada para ler (conferir_modo fecha)
-        try:
-            pacote.refazer_pacotes(pasta, teto=teto_agora())
-        except Exception:  # noqa: BLE001 - a escolha do DA ja esta gravada; o pacote nunca fica mais aberto que ela
-            pacote.conferir_modo(pasta, teto_agora())
-        return {'modo': gravado['valor']}
 
     def linkado_texto(d):
         lk, cand = _linkado(pasta, d)
@@ -238,8 +204,6 @@ def atos_do_job(pasta, teto=None, conteudo=None):
         # decisao 199 (0.10.0): trocar o arquivo de edicao, separar um arquivo em familia propria e junta-lo de volta
         atos.update(_atos_da_estrutura(pasta, conteudo))
     return dict(atos, **{
-        'modo_dados': Ato(comando=modo_dados.ESCOLHER, titulo='Escolher o modo de dados', texto=modo_texto, sim=SIM,
-                          nao=NAO, executar=modo_executar, validar=modo_valido),
         'linkado': Ato(comando='linkado confirmar', titulo='Confirmar o arquivo do linkado', texto=linkado_texto,
                        sim=SIM, nao=NAO, executar=linkado_executar,
                        validar=lambda d: _linkado(pasta, d) is not None),
@@ -753,7 +717,6 @@ MOTIVO_RASCUNHO_GRAVANDO = ('As suas últimas escolhas ainda estão sendo salvas
 SEM_FAMILIAS = 'As famílias ainda não foram montadas. '
 MOTIVOS_DO_SALVAR = {
     'sem_rascunho': MOTIVO_RASCUNHO_GRAVANDO,
-    'modo_dados_sem_escolha': 'Escolha o modo de dados no passo 1.',
     'sem_formatos': 'O job ainda não tem formato com medida em pixels. Veja Valores de spec, no passo 1.',
     'formato_sem_medida': 'Um formato da folha tem duas medidas e espera a sua escolha em Valores de spec, no passo 1.',
     'rotacao_sem_escolha': 'Escolha o giro de cada formato no passo 1.',
@@ -774,8 +737,8 @@ MOTIVOS_DO_SALVAR = {
     'briefing_invalido': ('As suas escolhas não formam um briefing que o Vapt consiga gravar. Peça ajuda ao Claude '
                           'e diga qual foi o seu último clique.'),
 }
-ORDEM_DO_SALVAR = ('rascunho_de_outro_laudo', 'sem_rascunho', 'modo_dados_sem_escolha', 'sem_formatos',
-                   'formato_sem_medida', 'rotacao_sem_escolha', 'briefing_com_problema',
+ORDEM_DO_SALVAR = ('rascunho_de_outro_laudo', 'sem_rascunho', 'sem_formatos', 'formato_sem_medida',
+                   'rotacao_sem_escolha', 'briefing_com_problema',
                    'formato_com_spec_por_confirmar', 'familia_sem_confirmacao', 'versao_que_a_familia_nao_tem',
                    'edicao_invalida', 'texto_sem_caractere', 'alinhamento_recusado', 'layout_diferente_do_confirmado',
                    'briefing_invalido')

@@ -45,7 +45,7 @@ def _job(base, psd, campanha=None):
     fontes = base / 'origem-fontes'
     ap.gravar(fontes, 'inventada.ttf', ap.fonte(ps=rap.FONTE))
     job = base / 'job'
-    nucleo.criar(job, psd, 'c', fontes=[fontes], campanha=campanha)
+    nucleo.criar(job, psd, fontes=[fontes], campanha=campanha)
     r = nucleo.proxima(job, todas=True)
     assert r.codigo == 0, (r.situacao, r.linhas_humanas)
     return job
@@ -324,7 +324,7 @@ def test_fonte_faltando_bloqueia_o_render(tmp_path):
 def test_linkado_renderiza_com_o_asset_casado_e_confirmado(tmp_path):
     psd, campanha, dados = rap.linkado_com_campanha(tmp_path / 'origem')
     job = tmp_path / 'job'
-    nucleo.criar(job, psd, 'c', campanha=campanha)
+    nucleo.criar(job, psd, campanha=campanha)
     assert nucleo.proxima(job, todas=True).codigo == 0
     _c, bloqueios, _conf = mc.montar(job)
     assert [b['codigo'] for b in bloqueios] == ['linkado_sem_confirmacao']

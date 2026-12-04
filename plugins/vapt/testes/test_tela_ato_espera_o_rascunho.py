@@ -10,6 +10,8 @@ da ultima mexida do DA. Cobertos aqui, no Chromium sem janela (modo de teste):
   - a gravacao em voo que falha: o ato nao vai, e o selo diz que o clique nao foi registrado;
   - o ato longo do painel (pedirAtoLongo) espera do mesmo jeito, e nao vai quando a gravacao falha (em voo ou na fila).
 A pagina so pede o ato: a rota /api/ato/pedir e respondida pelo teste (recusa com motivo), e nada roda no servidor.
+O botao do ato da janela e posto pelo teste, com data-ato familia: o clique segue o caminho de todo botao de ato
+(ligarAtos), sem depender da galeria.
 Tudo sintetico: o job de duas linhas de test_tela_ato_render (derivado, sem render) e o meio de teste da tela.
 """
 import json
@@ -31,7 +33,10 @@ MOTIVO_RASCUNHO = 'O PSD foi lido de novo com esta janela aberta.'
 CLIQUE_SEM_GRAVAR = 'O clique não foi registrado porque a sua última escolha não foi salva.'  # tela.js, pedirAto
 PAINEL_SEM_GRAVAR = 'Salve sua última escolha antes de pedir o trabalho.'  # tela.js, PAINEL_SEM_GRAVAR
 ERRO_PEDIDO = 'A tela não conseguiu pedir o trabalho. Tente de novo.'  # tela.js, ERRO_PEDIDO
-MODO = '#lido-modo button[data-ato=modo_dados][data-modo=b]'
+ATO = '#ato-de-teste'
+JS_BOTAO_DO_ATO = '''() => { const b = document.createElement("button"); b.type = "button"; b.id = "ato-de-teste";
+    b.className = "botao"; b.textContent = "Confirmar família"; b.dataset.ato = "familia";
+    b.dataset.dados = JSON.stringify({familia: "teste"}); document.body.appendChild(b); }'''
 ESPERA_MS = 1500  # numero-neutro: ms de folga, mais que a espera do rascunho (tela.rascunho_espera_ms)
 
 
@@ -122,6 +127,7 @@ class _Tela:
         tp._esperar(self.pg, '() => document.documentElement.dataset.rascunho || ""', 'pronto')
         self.pg.route(re.compile(r'.*/api/rascunho$'), self.rede.rascunho)
         self.pg.route(re.compile(r'.*/api/ato/pedir$'), self.rede.ato)
+        self.pg.evaluate(JS_BOTAO_DO_ATO)
 
     def __enter__(self):
         return self
@@ -174,14 +180,14 @@ def test_ato_espera_a_gravacao_em_voo(job):
         t.funcao('imagem')
         t.gravacao_presa()
         t.passo('lido')
-        t.js('s => document.querySelector(s).click()', MODO)
+        t.js('s => document.querySelector(s).click()', ATO)
         t.pg.wait_for_timeout(ESPERA_MS)
         antes = list(t.rede.eventos)
-        trabalhando = t.ocupado(MODO)
+        trabalhando = t.ocupado(ATO)
         t.rede.soltar()
-        t.esperar(lambda: t.rede.atos() and not t.ocupado(MODO))
+        t.esperar(lambda: t.rede.atos() and not t.ocupado(ATO))
         aviso = t.js('() => document.getElementById("aviso-acoes").textContent')
-        desligado = t.js('s => document.querySelector(s).disabled', MODO)
+        desligado = t.js('s => document.querySelector(s).disabled', ATO)
     # nada do ato enquanto a gravacao estava em voo; o botao mostrou que trabalhava
     assert not [e for e in antes if e[0] == 'ato'], antes
     assert trabalhando
@@ -198,11 +204,11 @@ def test_mudanca_durante_a_gravacao_em_voo_grava_antes_do_ato(job):
         t.gravacao_presa()
         # a mudanca nova e o clique no ato, de uma vez, antes da pausa do rascunho
         t.js('([f, s]) => { document.querySelector("#detalhe button[data-funcao=" + f + "]").click();'
-             ' document.querySelector(s).click(); }', ['grafismo', MODO])
+             ' document.querySelector(s).click(); }', ['grafismo', ATO])
         t.pg.wait_for_timeout(ESPERA_MS)
         antes = list(t.rede.eventos)
         t.rede.soltar()
-        t.esperar(lambda: t.rede.atos() and not t.ocupado(MODO))
+        t.esperar(lambda: t.rede.atos() and not t.ocupado(ATO))
         t.esperar(lambda: t.js('() => document.documentElement.dataset.rascunho') == 'salvo')
     # enquanto a primeira gravacao estava em voo, nem a mudanca nova nem o ato sairam
     assert antes == [('rascunho', {cid: 'imagem'})], antes
@@ -219,16 +225,16 @@ def test_gravacao_em_voo_que_falha_nao_deixa_o_ato_ir(job):
         t.funcao('imagem')
         t.gravacao_presa()
         t.passo('lido')
-        t.js('s => document.querySelector(s).click()', MODO)
+        t.js('s => document.querySelector(s).click()', ATO)
         t.pg.wait_for_timeout(ESPERA_MS)
         t.rede.falhar = True
         t.rede.soltar()
-        t.esperar(lambda: not t.ocupado(MODO))
+        t.esperar(lambda: not t.ocupado(ATO))
         t.pg.wait_for_timeout(ESPERA_MS)
         selo = t.js('() => document.getElementById("selo").textContent')
         rascunho = t.js('() => document.documentElement.dataset.rascunho')
         aviso = t.js('() => document.getElementById("aviso-acoes").textContent')
-        desligado = t.js('s => document.querySelector(s).disabled', MODO)
+        desligado = t.js('s => document.querySelector(s).disabled', ATO)
     assert t.rede.atos() == [], t.rede.eventos
     assert selo == CLIQUE_SEM_GRAVAR and rascunho == 'erro'
     assert MOTIVO_RASCUNHO in aviso and desligado is False
@@ -245,15 +251,15 @@ def test_gravacao_em_voo_que_falha_sem_motivo_tenta_de_novo(job, falhas):
         t.funcao('imagem')
         t.gravacao_presa()
         t.passo('lido')
-        t.js('s => document.querySelector(s).click()', MODO)
+        t.js('s => document.querySelector(s).click()', ATO)
         t.pg.wait_for_timeout(ESPERA_MS)
         t.rede.sem_motivo = falhas
         t.rede.soltar()
         if falhas == 1:
-            t.esperar(lambda: t.rede.atos() and not t.ocupado(MODO))
+            t.esperar(lambda: t.rede.atos() and not t.ocupado(ATO))
         else:
             # le logo: a nova tentativa sozinha do rascunho (2 s depois) gravaria e trocaria o selo
-            t.esperar(lambda: len([e for e in t.rede.eventos if e[0] == 'rascunho']) == 2 and not t.ocupado(MODO))
+            t.esperar(lambda: len([e for e in t.rede.eventos if e[0] == 'rascunho']) == 2 and not t.ocupado(ATO))
         selo = t.js('() => document.getElementById("selo").textContent')
         rascunho = t.js('() => document.documentElement.dataset.rascunho')
     gravacoes = [('rascunho', {cid: 'imagem'}), ('solto',), ('rascunho', {cid: 'imagem'})]

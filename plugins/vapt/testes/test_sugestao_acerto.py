@@ -3,14 +3,16 @@
 
   - a sugestao passa pela heranca do motor (vapt.briefing.modelo.resolver) antes da contagem por camada, igual a
     funcao confirmada pelo DA;
-  - duas contagens por modo: funcao resolvida por camada e decisao por grupo (vapt.tela.funcoes.decisoes_minimas),
+  - duas contagens: funcao resolvida por camada e decisao por grupo (vapt.tela.funcoes.decisoes_minimas),
     mais o acerto da alternativa e a cobertura (camadas com sugestao sobre o total);
   - com --gabarito, a comparacao e contra um gabarito fora do repositorio, pela tabela inteira de equivalencia das
     funcoes da ficha para os ids do esquema; funcao sem par fica de fora, sem acerto nem erro; do gabarito so valem
     layer_id e funcao, e o KV e escolhido pelo sha256 do PSD do job;
   - ao salvar o briefing, a metrica vai para medicoes/sugestao.json (fora do briefing), e a falha ao gravar nunca
     interrompe o salvar;
-  - nenhuma meta reprova; no modo c a metrica registra "sem sugestao".
+  - nenhuma meta reprova; sem sugestao conferida na tela, a metrica registra "sem sugestao";
+  - o medicoes/sugestao.json de antes da 0.23.0 guardava uma medicao por modo de dados em cada referencia: ele abre,
+    e gravar troca so a referencia medida (decisoes-v1.md, 229).
 
 Tudo sintetico: laudo, estado, sugestoes e gabarito inventados na hora; nenhum PSD ou fonte e aberto. O gabarito real
 nao e lido nem citado aqui.
@@ -22,7 +24,7 @@ from contextlib import redirect_stdout
 import pytest
 
 import test_sugestao_importar as tsi
-from conftest import RAIZ_PLUGIN, escolher_modo_do_da
+from conftest import RAIZ_PLUGIN
 from vapt import cli, contratos, humano
 from vapt.sugestao import acerto
 from vapt.sugestao import importar as si
@@ -132,9 +134,9 @@ def test_nenhuma_meta_reprova_e_sem_referencia_o_acerto_fica_nulo():
     assert vazio['por_decisao']['acerto'] is None and vazio['cobertura']['cobertura'] is None
 
 
-# ------------------------------------------------------------------ job sintetico (modo, sugestoes validadas)
-def _job_com_sugestoes(tmp_path, modo='a', itens=None):
-    job = tsi._job(tmp_path, modo=modo)
+# ------------------------------------------------------------------ job sintetico (sugestoes validadas)
+def _job_com_sugestoes(tmp_path, itens=None):
+    job = tsi._job(tmp_path)
     tsi._escrever(job, tsi._sugestoes(job, itens or tsi.VALIDAS))
     assert si.importar(job)['gravou']
     return job
@@ -148,44 +150,73 @@ def _laudo_do_job(job):
 REF_JOB = {11: 'grafismo', 12: 'titulo', 13: 'selo'}
 
 
-def test_medir_no_modo_a_conta_e_registra_so_ids_e_funcoes(tmp_path):
-    job = _job_com_sugestoes(tmp_path, 'a')
+def test_medir_conta_e_registra_so_ids_e_funcoes(tmp_path):
+    job = _job_com_sugestoes(tmp_path)
     m = acerto.medir(job, _laudo_do_job(job), REF_JOB, referencia='briefing', quando='2026-11-13T10:00:00-03:00')
-    assert m['situacao'] == 'medido' and m['modo'] == 'a' and m['referencia'] == 'briefing'
+    assert m['situacao'] == 'medido' and 'modo' not in m and m['referencia'] == 'briefing'
     # 11 herda grafismo do grupo (certa), 12 titulo (certa), 13 logo_principal (errada, alternativa selo certa)
     assert m['por_camada'] == {'certas': 2, 'total': 3, 'acerto': round(2 / 3, 3)}
     assert m['alternativa']['certas'] == 1
     assert m['sugestoes_ref'] is not None
     acerto.gravar(job, m)
     dados = contratos.ler(job / acerto.ARQUIVO, acerto.ESQUEMA)
-    assert dados['briefing']['a']['por_camada']['certas'] == 2
+    assert dados['briefing'] == m and dados['gabarito'] is None
     texto = (job / acerto.ARQUIVO).read_text(encoding='utf-8')
     assert tsi.OFERTA not in texto and tsi.NOME_GRUPO not in texto and 'Logo Ficticio' not in texto
-    for c in dados['briefing']['a']['camadas']:
+    for c in dados['briefing']['camadas']:
         assert set(c) == {'layer_id', 'funcao', 'sugestao', 'alternativa'}
 
 
-def test_modo_c_registra_sem_sugestao(tmp_path):
-    job = _job_com_sugestoes(tmp_path, 'a')
-    escolher_modo_do_da(job, 'c')
+def test_sem_sugestao_conferida_registra_sem_sugestao(tmp_path):
+    job = tsi._job(tmp_path)
     m = acerto.medir(job, _laudo_do_job(job), REF_JOB, referencia='briefing')
-    assert m['situacao'] == 'sem_sugestao' and m['modo'] == 'c'
+    assert m['situacao'] == 'sem_sugestao' and 'modo' not in m
     assert m['por_camada'] is None and m['camadas'] == [] and m['sugestoes_ref'] is None
     acerto.gravar(job, m)
-    assert contratos.ler(job / acerto.ARQUIVO, acerto.ESQUEMA)['briefing']['c']['situacao'] == 'sem_sugestao'
-    # a agencia fechou o teto: tambem sem sugestao
-    job2 = _job_com_sugestoes(tmp_path / 'outro', 'a')
-    assert acerto.medir(job2, _laudo_do_job(job2), REF_JOB, referencia='briefing', teto='c')['situacao'] == \
-        'sem_sugestao'
+    assert contratos.ler(job / acerto.ARQUIVO, acerto.ESQUEMA)['briefing']['situacao'] == 'sem_sugestao'
 
 
-def test_cada_modo_guarda_a_propria_medicao(tmp_path):
-    job = _job_com_sugestoes(tmp_path, 'a')
+def test_cada_referencia_guarda_a_propria_medicao(tmp_path):
+    job = _job_com_sugestoes(tmp_path)
     acerto.gravar(job, acerto.medir(job, _laudo_do_job(job), REF_JOB, referencia='briefing'))
-    escolher_modo_do_da(job, 'c')
-    acerto.gravar(job, acerto.medir(job, _laudo_do_job(job), REF_JOB, referencia='briefing'))
+    acerto.gravar(job, acerto.medir(job, _laudo_do_job(job), {11: 'fundo'}, referencia='gabarito'))
     dados = contratos.ler(job / acerto.ARQUIVO, acerto.ESQUEMA)
-    assert set(dados['briefing']) == {'a', 'c'} and dados['briefing']['a']['situacao'] == 'medido'
+    assert dados['briefing']['referencia'] == 'briefing' and dados['briefing']['por_camada']['total'] == 3
+    assert dados['gabarito']['referencia'] == 'gabarito' and dados['gabarito']['por_camada']['total'] == 1
+
+
+def _medicao_antiga(m, modo):
+    """A medicao como a 0.22 gravava: com o campo modo."""
+    return dict(m, modo=modo)
+
+
+def test_arquivo_antigo_por_modo_abre_e_e_trocado_so_na_referencia_gravada(tmp_path):
+    job = _job_com_sugestoes(tmp_path)
+    m = acerto.medir(job, _laudo_do_job(job), REF_JOB, referencia='briefing', quando='2026-11-13T10:00:00-03:00')
+    sem = acerto.medir(tsi._job(tmp_path / 'sem'), _laudo_do_job(job), REF_JOB, referencia='gabarito',
+                       quando='2026-11-12T10:00:00-03:00')
+    assert sem['situacao'] == 'sem_sugestao'
+    antigo = {'esquema': acerto.ESQUEMA, 'job_id': '0' * 32, 'atualizado_em': '2026-11-13T10:00:00-03:00',
+              'briefing': {'a': _medicao_antiga(m, 'a'), 'c': _medicao_antiga(dict(sem, referencia='briefing'), 'c')},
+              'gabarito': {'c': _medicao_antiga(sem, 'c')}}
+    contratos.gravar(job / acerto.ARQUIVO, antigo, acerto.ESQUEMA)
+    assert contratos.ler(job / acerto.ARQUIVO, acerto.ESQUEMA) == antigo
+    novo = acerto.medir(job, _laudo_do_job(job), REF_JOB, referencia='briefing', quando='2026-12-04T10:00:00-03:00')
+    acerto.gravar(job, novo)
+    dados = contratos.ler(job / acerto.ARQUIVO, acerto.ESQUEMA)
+    assert dados['briefing'] == novo and 'modo' not in dados['briefing']
+    assert dados['gabarito'] == antigo['gabarito']
+
+
+def test_arquivo_que_nao_vale_recomeca(tmp_path):
+    job = _job_com_sugestoes(tmp_path)
+    arq = job / acerto.ARQUIVO
+    arq.parent.mkdir(parents=True, exist_ok=True)
+    arq.write_text(json.dumps({'esquema': acerto.ESQUEMA, 'briefing': {'z': {}}}), encoding='utf-8')
+    m = acerto.medir(job, _laudo_do_job(job), REF_JOB, referencia='gabarito')
+    dados = acerto.gravar(job, m)
+    assert dados['gabarito'] == m and dados['briefing'] is None
+    contratos.ler(arq, acerto.ESQUEMA)
 
 
 # ------------------------------------------------------------------ gabarito fora do repositorio
@@ -306,7 +337,7 @@ def _cli(*argv):
 
 def test_acerto_nao_e_ato_do_da_nem_aparece_na_tela():
     assert acerto.COMANDO not in humano.COMANDOS
-    assert cli.CONFEREM_O_MODO.get(acerto.COMANDO) == ('job',)
+    assert cli.CONFEREM_OS_PACOTES.get(acerto.COMANDO) == ('job',)
     for nome in ('tela.js', 'tela.html'):
         texto = (RAIZ_PLUGIN / 'tela' / nome).read_text(encoding='utf-8')
         assert 'sugestao acerto' not in texto and 'sugestão acerto' not in texto
@@ -317,7 +348,7 @@ def test_cli_com_gabarito_so_devolve_numeros_e_nada_pessoal(tmp_path):
     la = _laudo_do_job(job)
     arq = _gabarito(tmp_path, la['origem']['sha256'], RESPOSTAS)
     codigo, env, bruto = _cli('--envelope', 'sugestao', 'acerto', '--job', str(job), '--gabarito', str(arq))
-    assert codigo == 0 and env['situacao'] == 'ok' and env['modo_dados'] == 'a'
+    assert codigo == 0 and env['situacao'] == 'ok' and 'modo_dados' not in env
     c, n = env['contagens'], env['numeros']
     # 10 e um grupo: entra pela sugestao direta; 11 herda grafismo; 12 titulo; 13 errada (alternativa selo errada)
     assert (c['certas_camada'], c['total_camada']) == (3, 4)
@@ -332,8 +363,8 @@ def test_cli_com_gabarito_so_devolve_numeros_e_nada_pessoal(tmp_path):
         assert not any(v in texto for v in MARCAS.values())
         assert 'marcador-de-caminho' not in texto and str(arq) not in texto
     dados = contratos.ler(job / acerto.ARQUIVO, acerto.ESQUEMA)
-    assert dados['gabarito']['a']['referencia'] == 'gabarito'
-    assert dados['gabarito']['a']['por_camada'] == {'certas': 3, 'total': 4, 'acerto': 0.75}
+    assert dados['gabarito']['referencia'] == 'gabarito' and 'modo' not in dados['gabarito']
+    assert dados['gabarito']['por_camada'] == {'certas': 3, 'total': 4, 'acerto': 0.75}
     assert '"evento": "%s"' % acerto.EVENTO in log
 
 
@@ -352,14 +383,13 @@ def test_cli_com_kv_fora_do_gabarito_recusa_sem_gravar(tmp_path):
     assert 'marcador-de-caminho' not in bruto
 
 
-def test_cli_no_modo_c_registra_sem_sugestao(tmp_path):
-    job = _job_com_sugestoes(tmp_path)
+def test_cli_sem_sugestao_registra_sem_sugestao(tmp_path):
+    job = tsi._job(tmp_path)
     la = _laudo_do_job(job)
     arq = _gabarito(tmp_path, la['origem']['sha256'], RESPOSTAS)
-    codigo, env, _ = _cli('--envelope', '--teto-modo-dados', 'c', 'sugestao', 'acerto', '--job', str(job),
-                          '--gabarito', str(arq))
+    codigo, env, _ = _cli('--envelope', 'sugestao', 'acerto', '--job', str(job), '--gabarito', str(arq))
     assert codigo == 0 and env['situacao'] == 'ok' and env['contagens'].get('sem_sugestao') == 1
-    assert contratos.ler(job / acerto.ARQUIVO, acerto.ESQUEMA)['gabarito']['c']['situacao'] == 'sem_sugestao'
+    assert contratos.ler(job / acerto.ARQUIVO, acerto.ESQUEMA)['gabarito']['situacao'] == 'sem_sugestao'
 
 
 def test_cli_sem_gabarito_e_sem_briefing_recusa(tmp_path):
@@ -396,16 +426,16 @@ def _salvar_pela_tela(job, modelo, antes_de_salvar=None):  # noqa: F811
     return codigo, c2
 
 
-def test_salvar_grava_a_metrica_sem_sugestao_no_modo_c(job_salvar, modelo):  # noqa: F811
+def test_salvar_sem_sugestao_grava_a_metrica_sem_sugestao(job_salvar, modelo):  # noqa: F811
     codigo, c2 = _salvar_pela_tela(job_salvar, modelo)
     assert (codigo, c2) == (200, 200)
     dados = contratos.ler(job_salvar / acerto.ARQUIVO, acerto.ESQUEMA)
-    assert dados['briefing']['c']['situacao'] == 'sem_sugestao'
+    assert dados['briefing']['situacao'] == 'sem_sugestao' and 'modo' not in dados['briefing']
     # fora do briefing: o briefing nao cita a medicao
     assert 'medicoes' not in (job_salvar / mb.ARQUIVO).read_text(encoding='utf-8')
 
 
-def test_salvar_no_modo_a_mede_a_sugestao_contra_o_briefing(job_salvar, modelo):  # noqa: F811
+def test_salvar_mede_a_sugestao_contra_o_briefing(job_salvar, modelo):  # noqa: F811
     funcoes = modelo['funcoes']
     certas = sorted(funcoes)[:2]
     itens = [{'layer_id': lid, 'funcao': funcoes[lid], 'alternativa': 'selo' if funcoes[lid] != 'selo' else 'cta'}
@@ -415,13 +445,12 @@ def test_salvar_no_modo_a_mede_a_sugestao_contra_o_briefing(job_salvar, modelo):
                   'alternativa': funcoes[errada]})
 
     def sugerir():
-        escolher_modo_do_da(job_salvar, 'a')
         sp.refazer_pacotes(job_salvar)
         tsi._escrever(job_salvar, tsi._sugestoes(job_salvar, itens))
         assert si.importar(job_salvar)['gravou']
     codigo, c2 = _salvar_pela_tela(job_salvar, modelo, sugerir)
     assert (codigo, c2) == (200, 200)
-    m = contratos.ler(job_salvar / acerto.ARQUIVO, acerto.ESQUEMA)['briefing']['a']
+    m = contratos.ler(job_salvar / acerto.ARQUIVO, acerto.ESQUEMA)['briefing']
     b = mb.ler(job_salvar)
     resolvidas = mb.resolver(contratos.ler(job_salvar / 'laudo' / 'laudo.json', 'laudo/1'), b)[0]
     # a sugestao vai na mesma raiz da funcao do DA: as camadas que herdam dela contam igual

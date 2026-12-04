@@ -2,10 +2,11 @@
 """Fronteira com o modelo (arquitetura-v1.md, 4.9): a unica porta por onde conteudo do job chega ao Claude.
 
   - segredos.py:   detector de segredos (padroes do registro, segredos.padroes) sobre nomes e textos;
-  - envelope.py:   o envelope de saida que o motor imprime com --envelope, filtrado pelo modo de dados;
-  - miniaturas.py: as miniaturas que o Claude pode ver no modo (a), copiadas para sugestoes/miniaturas/ (M7c, S1);
-  - pacote.py:     sugestoes/pacote-modelo.json (pacote-modelo/2) por modo, refeito quando o modo ou o PSD muda
-                   (M7c, S2);
+  - envelope.py:   o envelope de saida que o motor imprime com --envelope; o conteudo so sai com job;
+  - miniaturas.py: as miniaturas que o Claude pode ver, so de camadas sem texto, copiadas para sugestoes/miniaturas/
+                   (M7c, S1);
+  - pacote.py:     sugestoes/pacote-modelo.json (pacote-modelo/2), refeito quando o PSD muda ou o gravado nao e o do
+                   motor (M7c, S2);
   - specs.py:      sugestoes/pacote-specs.json e a volta das propostas de trecho para campo;
   - importar.py:   a conferencia de sugestoes/sugestoes.json, que o Claude escreve, e a gravacao de
                    sugestoes/sugestoes-validadas.json (contrato sugestoes/1; M7c, S3).
@@ -14,11 +15,11 @@ Achado de segredo vira bloqueio: a camada sai do envelope e do pacote, e o detal
 padrao, nunca o trecho achado) vai so para sugestoes/segredos-bloqueados.json, que so o DA ve.
 
 Subcomando "vapt sugestao pacote --job <pasta>" (M7c, S2): nao e ato do DA (nao esta em humano.COMANDOS). Refaz os
-dois pacotes no modo efetivo de agora, com o teto da linha de comando, e devolve so contagens; o modo vai no proprio
-envelope, e o sha256 do pacote-modelo.json gravado vai em ids.pacote_sha256 (o Claude o cita no sugestoes.json; M7c, S3).
+dois pacotes e devolve so contagens; o sha256 do pacote-modelo.json gravado vai em ids.pacote_sha256 (o Claude o cita
+no sugestoes.json; M7c, S3).
 
 Subcomando "vapt sugestao importar --job <pasta>" (M7c, S3): tambem nao e ato do DA. Confere sugestoes/sugestoes.json
-pelo vapt.sugestao.importar, com o teto da linha de comando, e devolve so contagens (aceitas, recusadas e
+pelo vapt.sugestao.importar e devolve so contagens (aceitas, recusadas e
 recusa_<codigo>) e numeros.tempo_s; nunca nome, texto ou caminho.
 
 Subcomando "vapt sugestao acerto --job <pasta> [--gabarito CAMINHO [--corpus PASTA]]" (M7c, S5): tambem nao e ato
@@ -47,7 +48,6 @@ O_QUE_FAZER_ACERTO = {
 }
 # o que o Claude faz com cada recusa do arquivo inteiro (o texto vai no envelope; nunca cita nome nem texto do job)
 O_QUE_FAZER_IMPORTAR = {
-    'modo_c': 'O modo de dados do job é (c): não há sugestão. A tela segue sem sugestão; nada a fazer.',
     'sem_sugestoes': 'Escreva sugestoes/sugestoes.json no job (contrato sugestoes/1) e importe de novo '
                      '(/vapt:sugerir-funcoes).',
     'grande_demais': 'O sugestoes.json passou do limite. Escreva uma sugestão por alvo, sem outros campos.',
@@ -56,9 +56,9 @@ O_QUE_FAZER_IMPORTAR = {
     'campo_extra': 'O sugestoes.json tem campo fora do contrato sugestoes/1. Deixe só esquema, pacote_sha256 e '
                    'sugestoes, e em cada sugestão só layer_id, funcao e alternativa.',
     'numero': 'O sugestoes.json tem número fora dos ids (geometria, escala ou outro). Deixe só os campos do contrato.',
-    'sem_pacote': 'O job não tem pacote para o modelo. Monte o pacote de novo, com o teto, e leia o pacote '
+    'sem_pacote': 'O job não tem pacote para o modelo. Monte o pacote de novo e leia o pacote '
                   '(/vapt:sugerir-funcoes).',
-    'pacote_velho': 'O pacote mudou depois da leitura. Monte o pacote de novo, com o teto, leia o pacote de novo e '
+    'pacote_velho': 'O pacote mudou depois da leitura. Monte o pacote de novo, leia o pacote de novo e '
                     'escreva o sugestoes.json com o pacote_sha256 que o envelope devolve (/vapt:sugerir-funcoes).',
 }
 
@@ -66,7 +66,7 @@ O_QUE_FAZER_IMPORTAR = {
 def registrar(subparsers):
     p = subparsers.add_parser('sugestao', help='Fronteira com o Claude: pacotes para a sugestão de função')
     sub = p.add_subparsers(dest='acao_sugestao', metavar='ACAO', required=True)
-    pc = sub.add_parser('pacote', help='Refaz o pacote do modelo e o das specs no modo de dados de agora')
+    pc = sub.add_parser('pacote', help='Refaz o pacote do modelo e o das specs')
     pc.add_argument('--job', required=True, help='Pasta do job')
     pc.set_defaults(executar=_pacote, nome_comando=COMANDO_PACOTE)
     im = sub.add_parser('importar', help='Confere o sugestoes.json do Claude e grava as sugestões validadas')
@@ -88,7 +88,7 @@ def _pacote(args):
                          o_que_fazer='Passe a pasta de um job do Vapt.', linhas_humanas=['A pasta não é um job.'])
     inicio = time.monotonic()
     try:
-        r = pacote.refazer_pacotes(pasta, teto=getattr(args, 'teto_modo_dados', None))
+        r = pacote.refazer_pacotes(pasta)
     except Exception:  # noqa: BLE001 - na falha, o Claude fica sem nada para ler
         pacote.fechar(pasta)
         return Resultado(comando=COMANDO_PACOTE, codigo=int(Codigo.ERRO_INTERNO), situacao='erro', pasta_job=pasta,
@@ -96,7 +96,7 @@ def _pacote(args):
                                      '(/vapt:continuar) e depois peça as sugestões de novo '
                                      '(/vapt:sugerir-funcoes).',
                          linhas_humanas=['Os pacotes não puderam ser refeitos.'])
-    contagens = {k: v for k, v in r.items() if k != 'modo'}
+    contagens = dict(r)
     # M7c, S3: o sha256 do pacote gravado, que o Claude cita no sugestoes.json (pacote velho e recusado na importacao)
     ids = {}
     arq = pasta / pacote.ARQUIVO_PACOTE
@@ -116,7 +116,7 @@ def _importar(args):
         return Resultado(comando=COMANDO_IMPORTAR, codigo=int(Codigo.USO), situacao='erro',
                          o_que_fazer='Passe a pasta de um job do Vapt.', linhas_humanas=['A pasta não é um job.'])
     inicio = time.monotonic()
-    r = importar.importar(pasta, teto=getattr(args, 'teto_modo_dados', None))
+    r = importar.importar(pasta)
     tempo = {'tempo_s': round(time.monotonic() - inicio, 3)}  # numero-neutro: milissegundos
     contagens = {'aceitas': r['aceitas'], 'recusadas': sum(r['recusadas'].values())}
     contagens.update({'recusa_%s' % c: n for c, n in sorted(r['recusadas'].items())})
@@ -188,8 +188,7 @@ def _acerto(args):
         return _recusa_acerto(pasta, e.codigo, tempo())
     except _SemReferencia as e:
         return _recusa_acerto(pasta, str(e), tempo())
-    m = acerto.medir(pasta, laudo, ref, referencia=referencia, teto=getattr(args, 'teto_modo_dados', None),
-                     quadro=quadro, info=info)
+    m = acerto.medir(pasta, laudo, ref, referencia=referencia, quadro=quadro, info=info)
     acerto.gravar(pasta, m)
     acerto.registrar(pasta, m)
     contagens = {'sem_par': m['sem_par'], 'fora_do_laudo': m['fora_do_laudo']}
@@ -197,7 +196,7 @@ def _acerto(args):
     if m['situacao'] == 'sem_sugestao':
         contagens['sem_sugestao'] = 1
         return Resultado(comando=COMANDO_ACERTO, situacao='ok', pasta_job=pasta, contagens=contagens,
-                         numeros=numeros, o_que_fazer='Sem sugestão conferida no modo de agora: nada a medir.',
+                         numeros=numeros, o_que_fazer='Sem sugestão conferida: nada a medir.',
                          linhas_humanas=['Sem sugestão para medir.'])
     for nome, chave in (('camada', 'por_camada'), ('decisao', 'por_decisao'), ('alternativa', 'alternativa')):
         contagens['certas_' + nome] = m[chave]['certas']

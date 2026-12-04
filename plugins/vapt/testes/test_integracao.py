@@ -3,10 +3,11 @@
 
   - detector de segredos: chave e token em nome de camada e em texto viram bloqueio em 100% dos casos, com 0
     ocorrencia no envelope, no log e no pacote-modelo; o detalhe fica so no arquivo do DA;
-  - modo c: o envelope do job proxima nao leva conteudo nem nome de camada;
+  - o envelope do job proxima leva o conteudo do job; o do ler avulso, sem job, nao leva conteudo nem nome de camada
+    (decisoes-v1.md, 229);
   - a fase ler do job proxima repassa as contagens do laudo e grava o pacote-modelo;
-  - M7c, S2: nos tres modos os dois pacotes batem com a tabela da 7.4, a queda de teto refaz sem clique do DA, a
-    troca do PSD no modo (a) refaz pacote e pasta, e nenhum byte, caminho ou miniatura de glifo de fonte sai.
+  - M7c, S2: os dois pacotes saem abertos, a conferencia dos comandos refaz o pacote mexido ou antigo, a troca do
+    PSD refaz pacote e pasta, e nenhum byte, caminho ou miniatura de glifo de fonte sai.
 """
 import json
 import subprocess
@@ -17,7 +18,6 @@ from PIL import Image
 from psd_tools import PSDImage
 
 import sinteticos
-from conftest import escolher_modo_do_da
 from vapt import contratos, plataforma
 
 pytestmark = pytest.mark.skipif(plataforma.obter().nome in ('sem-suporte', 'mac'), reason='sem isolador neste sistema')
@@ -52,31 +52,32 @@ def psd_com_segredos(pasta):
 
 
 @pytest.fixture(scope='module')
-def job_b(tmp_path_factory):
+def job_seg(tmp_path_factory):
     pasta = tmp_path_factory.mktemp('integracao')
     psd = psd_com_segredos(pasta)
-    job = pasta / 'job-b'
-    codigo, saida, _ = rodar('--envelope', '--teto-modo-dados', 'b', 'job', 'criar', str(job), '--kv', str(psd))
+    job = pasta / 'job-seg'
+    codigo, saida, _ = rodar('--envelope', 'job', 'criar', str(job), '--kv', str(psd))
     assert codigo == 0, saida
-    escolher_modo_do_da(job, 'b')  # a escolha do DA na tela e a fonte do modo (decisoes-v1.md, 170)
-    codigo, saida, erro = rodar('--envelope', '--teto-modo-dados', 'b', 'job', 'proxima', str(job))
+    codigo, saida, erro = rodar('--envelope', 'job', 'proxima', str(job))
     return {'job': job, 'psd': psd, 'codigo': codigo, 'saida': saida, 'erro': erro, 'pasta': pasta}
 
 
-def test_job_proxima_le_e_repassa_o_laudo(job_b):
-    env = envelope_de(job_b['saida'])
-    assert job_b['codigo'] == 0 and env['codigo'] == 0 and env['fase'] == 'ler'
+def test_job_proxima_le_e_repassa_o_laudo(job_seg):
+    env = envelope_de(job_seg['saida'])
+    assert job_seg['codigo'] == 0 and env['codigo'] == 0 and env['fase'] == 'ler'
     assert env['contagens']['camadas'] == 4 and env['contagens']['codigo_da_fase'] == 0
-    assert len(env['ids']['arquivo_sha256']) == 64 and env['modo_dados'] == 'b'
-    contratos.ler(job_b['job'] / 'laudo' / 'laudo.json', 'laudo/1')
-    contratos.ler(job_b['job'] / 'sugestoes' / 'pacote-modelo.json', 'pacote-modelo/2')
-    estado = contratos.ler(job_b['job'] / 'estado.json', 'estado/1')
+    assert len(env['ids']['arquivo_sha256']) == 64 and 'modo_dados' not in env
+    # sem escolha nenhuma do DA, o envelope do job leva o conteudo
+    assert {c.get('nome') for c in env['conteudo']['camadas']} == {'fundo-limpo', 'camada-comum'}
+    contratos.ler(job_seg['job'] / 'laudo' / 'laudo.json', 'laudo/1')
+    contratos.ler(job_seg['job'] / 'sugestoes' / 'pacote-modelo.json', 'pacote-modelo/2')
+    estado = contratos.ler(job_seg['job'] / 'estado.json', 'estado/1')
     assert estado['fases']['ler']['situacao'] == 'concluida'
 
 
-def test_segredos_bloqueados_em_100_por_cento_e_nunca_saem(job_b):
-    env = envelope_de(job_b['saida'])
-    job = job_b['job']
+def test_segredos_bloqueados_em_100_por_cento_e_nunca_saem(job_seg):
+    env = envelope_de(job_seg['saida'])
+    job = job_seg['job']
     laudo = contratos.ler(job / 'laudo' / 'laudo.json', 'laudo/1')
     com_segredo = {c['identidade']['layer_id'] for c in laudo['camadas']
                    if any(s in c['nome'] or s in ((c.get('texto') or {}).get('conteudo') or '') for s in SEGREDOS)}
@@ -96,7 +97,7 @@ def test_segredos_bloqueados_em_100_por_cento_e_nunca_saem(job_b):
     bloqueios = contratos.ler(job / 'sugestoes' / 'segredos-bloqueados.json', 'segredos-bloqueados/1')
     assert {b['layer_id'] for b in bloqueios['bloqueios'] if b['origem'] == 'camada'} == com_segredo
     # 0 ocorrencia no envelope, no log, no pacote e no arquivo do DA
-    textos = {'envelope': job_b['saida'], 'log': (job / 'log' / 'eventos.jsonl').read_text(encoding='utf-8'),
+    textos = {'envelope': job_seg['saida'], 'log': (job / 'log' / 'eventos.jsonl').read_text(encoding='utf-8'),
               'pacote': (job / 'sugestoes' / 'pacote-modelo.json').read_text(encoding='utf-8'),
               'arquivo do DA': (job / 'sugestoes' / 'segredos-bloqueados.json').read_text(encoding='utf-8'),
               'estado': (job / 'estado.json').read_text(encoding='utf-8')}
@@ -105,27 +106,25 @@ def test_segredos_bloqueados_em_100_por_cento_e_nunca_saem(job_b):
             assert s not in texto, onde
 
 
-def test_modo_humano_avisa_o_da_sem_mostrar_o_trecho(job_b):
-    codigo, saida, _ = rodar('ler', '--job', str(job_b['job']))
+def test_modo_humano_avisa_o_da_sem_mostrar_o_trecho(job_seg):
+    codigo, saida, _ = rodar('ler', '--job', str(job_seg['job']))
     assert codigo == 0
     assert 'parecido com' in saida
     for s in SEGREDOS:
         assert s not in saida
 
 
-def test_modo_c_nao_leva_conteudo_nem_nome(job_b):
-    job = job_b['pasta'] / 'job-c'
-    assert rodar('--envelope', 'job', 'criar', str(job), '--kv', str(job_b['psd']))[0] == 0
-    codigo, saida, _ = rodar('--envelope', 'job', 'proxima', str(job))
+def test_ler_avulso_nao_leva_conteudo_nem_nome(job_seg):
+    saida_ler = job_seg['pasta'] / 'avulso'
+    codigo, saida, erro = rodar('--envelope', 'ler', str(job_seg['psd']), '--saida', str(saida_ler))
     env = envelope_de(saida)
-    assert codigo == 0 and env['modo_dados'] == 'c' and 'conteudo' not in env
-    for termo in ('fundo-limpo', 'camada-comum', 'texto-com-token', str(job_b['psd'].name), *SEGREDOS):
+    assert codigo == 0, saida + erro
+    assert 'conteudo' not in env and 'modo_dados' not in env
+    for termo in ('fundo-limpo', 'camada-comum', 'texto-com-token', str(job_seg['psd'].name), *SEGREDOS):
         assert termo not in saida
-    pacote = json.loads((job / 'sugestoes' / 'pacote-modelo.json').read_text(encoding='utf-8'))
-    assert all('nome' not in c for c in pacote['camadas'])
 
 
-# ------------------------------------------------------------------ M7c, S2: pacote-modelo/2 por modo
+# ------------------------------------------------------------------ M7c, S2: pacote-modelo/2
 FONTE_NOME = 'FonteSinteticaSegunda.ttf'
 
 
@@ -141,14 +140,12 @@ def kv_s2(tmp_path_factory):
     return {'pasta': pasta, 'mini': mini, 'seg': seg, 'fonte': fonte}
 
 
-def _criar_e_ler(kv, nome, modo, teto='a'):
+def _criar_e_ler(kv, nome):
     job = kv['pasta'] / nome
-    codigo, saida, _ = rodar('--envelope', '--teto-modo-dados', teto, 'job', 'criar', str(job), '--kv', str(kv['mini']),
+    codigo, saida, _ = rodar('--envelope', 'job', 'criar', str(job), '--kv', str(kv['mini']),
                              '--fontes', str(kv['fonte']))
     assert codigo == 0, saida
-    if modo is not None:
-        escolher_modo_do_da(job, modo)
-    codigo, saida, erro = rodar('--envelope', '--teto-modo-dados', teto, 'job', 'proxima', str(job))
+    codigo, saida, erro = rodar('--envelope', 'job', 'proxima', str(job))
     assert codigo == 0, saida + erro
     return job, saida
 
@@ -195,90 +192,95 @@ def _sem_fonte(job, kv, *saidas):
         assert all(c['tipo'] != 'texto' and c.get('texto') is None for c in por_id[lid])
 
 
-@pytest.mark.parametrize('modo', ['a', 'b', 'c'])
-def test_s2_os_dois_pacotes_batem_com_o_modo(kv_s2, modo):
-    job, saida_ler = _criar_e_ler(kv_s2, 'job-s2-%s' % modo, modo)
+def test_s2_os_dois_pacotes_saem_abertos(kv_s2):
+    job, saida_ler = _criar_e_ler(kv_s2, 'job-s2')
     env_ler = envelope_de(saida_ler)
-    codigo, saida, _ = rodar('--envelope', '--teto-modo-dados', 'a', 'sugestao', 'pacote', '--job', str(job))
+    codigo, saida, _ = rodar('--envelope', 'sugestao', 'pacote', '--job', str(job))
     env = envelope_de(saida)
-    assert codigo == 0 and env['comando'] == 'sugestao pacote' and env['modo_dados'] == modo
-    # o sugestao pacote devolve so contagens e o modo: nenhuma camada, nome ou texto
+    assert codigo == 0 and env['comando'] == 'sugestao pacote' and 'modo_dados' not in env
+    assert 'modo' not in env['contagens']
+    # o sugestao pacote devolve so contagens: nenhuma camada, nome ou texto
     assert not (env.get('conteudo') or {}).get('camadas') and not (env.get('conteudo') or {}).get('miniaturas')
     p = _pacote(job)
-    assert p['modo_dados'] == modo and p['exposto']['miniaturas'] is (modo == 'a')
+    assert 'modo_dados' not in p and p['exposto'] == {'metadados': True, 'textos': True, 'miniaturas': True}
     laudo = contratos.ler(job / 'laudo' / 'laudo.json', 'laudo/1')
     ids = _ids_por_nome(laudo)
     pasta = job / 'sugestoes' / 'miniaturas'
-    if modo == 'a':
-        esperado = sorted(ids[n] for n, entra in sinteticos.CASOS_MINIATURAS.items() if entra)
-        assert esperado and p['miniaturas'] == ['sugestoes/miniaturas/%d.png' % i for i in esperado]
-        assert sorted(x.name for x in pasta.iterdir()) == sorted(['%d.png' % i for i in esperado] + ['indice.json'])
-        assert env['contagens']['miniaturas'] == len(esperado)
-        assert set(env_ler['conteudo']['miniaturas']) <= set(p['miniaturas'])
-    else:
-        assert p['miniaturas'] == [] and not pasta.exists() and env['contagens']['miniaturas'] == 0
-    if modo == 'c':
-        lido = _textos_do_claude(job)
-        for nome in list(ids) + [sinteticos.TEXTO_SINTETICO]:
-            assert nome.encode('utf-8') not in lido, nome
+    esperado = sorted(ids[n] for n, entra in sinteticos.CASOS_MINIATURAS.items() if entra)
+    assert esperado and p['miniaturas'] == ['sugestoes/miniaturas/%d.png' % i for i in esperado]
+    assert sorted(x.name for x in pasta.iterdir()) == sorted(['%d.png' % i for i in esperado] + ['indice.json'])
+    assert env['contagens']['miniaturas'] == len(esperado)
+    assert set(env_ler['conteudo']['miniaturas']) <= set(p['miniaturas'])
+    assert sinteticos.TEXTO_SINTETICO.encode('utf-8') in _textos_do_claude(job)
     _sem_fonte(job, kv_s2, saida, saida_ler)
 
 
-def test_s2_queda_de_teto_com_a_escolha_a_ja_gravada(kv_s2):
-    job, _ = _criar_e_ler(kv_s2, 'job-s2-teto', 'a')
-    assert (job / 'sugestoes' / 'miniaturas').is_dir()
+def test_s2_sugestao_pacote_de_novo_nao_mexe_no_que_o_claude_escreveu(kv_s2):
+    job, _ = _criar_e_ler(kv_s2, 'job-s2-de-novo')
     sug = job / 'sugestoes' / 'sugestoes.json'
     sug.write_text(json.dumps({'texto': sinteticos.TEXTO_SINTETICO}), encoding='utf-8')
-    # a agencia baixa o teto para (b) sem clique do DA: o pacote cai junto
-    codigo, saida, _ = rodar('--envelope', '--teto-modo-dados', 'b', 'sugestao', 'pacote', '--job', str(job))
-    assert codigo == 0 and envelope_de(saida)['modo_dados'] == 'b'
-    assert _pacote(job)['modo_dados'] == 'b' and not (job / 'sugestoes' / 'miniaturas').exists()
-    assert sug.is_file()
-    # e para (c): as sugestoes do Claude somem e nada legivel tem nome ou texto
-    codigo, saida, _ = rodar('--envelope', '--teto-modo-dados', 'c', 'sugestao', 'pacote', '--job', str(job))
-    assert codigo == 0 and envelope_de(saida)['modo_dados'] == 'c'
-    assert _pacote(job)['modo_dados'] == 'c' and not sug.exists()
-    lido = _textos_do_claude(job)
-    for nome in list(_ids_por_nome(contratos.ler(job / 'laudo' / 'laudo.json', 'laudo/1'))) + [sinteticos.TEXTO_SINTETICO]:
-        assert nome.encode('utf-8') not in lido
+    antes = (job / 'sugestoes' / 'pacote-modelo.json').read_bytes()
+    codigo, saida, _ = rodar('--envelope', 'sugestao', 'pacote', '--job', str(job))
+    env = envelope_de(saida)
+    assert codigo == 0 and env['contagens']['sugestoes_apagadas'] == 0
+    assert (job / 'sugestoes' / 'pacote-modelo.json').read_bytes() == antes and sug.is_file()
 
 
-def test_s2_tela_abrir_e_job_proxima_conferem_o_modo(kv_s2, monkeypatch, capsys):
+def _fechar_como_no_modo_c(job):
+    """Troca o pacote do job pelo que a 0.22 gravava no modo c e apaga a pasta das miniaturas, como ela deixava."""
+    import shutil
+    arq = job / 'sugestoes' / 'pacote-modelo.json'
+    p = json.loads(arq.read_text(encoding='utf-8'))
+    p.pop('fontes_usadas', None)
+    p['documento'].pop('quadros', None)
+    p['camadas'] = [{k: c[k] for k in ('layer_id', 'pai_id', 'tipo', 'situacao', 'regras')} for c in p['camadas']]
+    p.update(modo_dados='c', exposto={'metadados': False, 'textos': False, 'miniaturas': False}, miniaturas=[])
+    p['contagens']['miniaturas'] = 0
+    contratos.gravar(arq, p, 'pacote-modelo/2')
+    shutil.rmtree(job / 'sugestoes' / 'miniaturas', ignore_errors=True)
+
+
+def test_s2_tela_abrir_e_job_proxima_conferem_os_pacotes(kv_s2, monkeypatch, capsys):
     from pathlib import Path
 
     import vapt.tela as mod_tela
     from vapt import cli
     from vapt.job import nucleo
     from vapt.resultado import Resultado
-    job, _ = _criar_e_ler(kv_s2, 'job-s2-cli', 'a')
+    job, _ = _criar_e_ler(kv_s2, 'job-s2-cli')
     vistos = []
 
+    def visto():
+        p = _pacote(job)
+        return 'modo_dados' in p, p['exposto']['textos'], bool(p['miniaturas'])
+
     def abrir_falso(args):
-        vistos.append(_pacote(job)['modo_dados'])
+        vistos.append(visto())
         return Resultado(comando='tela abrir', situacao='ok', pasta_job=Path(args.job))
 
     def proxima_falsa(pasta, **_k):
-        vistos.append(_pacote(job)['modo_dados'])
+        vistos.append(visto())
         return Resultado(comando='job proxima', situacao='ok', pasta_job=Path(pasta))
     monkeypatch.setattr(mod_tela, '_abrir', abrir_falso)
     monkeypatch.setattr(nucleo, 'proxima', proxima_falsa)
-    assert cli.principal(['--envelope', '--teto-modo-dados', 'b', 'tela', 'abrir', '--job', str(job)]) == 0
-    assert vistos == ['b'] and not (job / 'sugestoes' / 'miniaturas').exists()
+    _fechar_como_no_modo_c(job)
+    assert cli.principal(['--envelope', 'tela', 'abrir', '--job', str(job)]) == 0
+    assert vistos == [(False, True, True)] and (job / 'sugestoes' / 'miniaturas').is_dir()
     (job / 'sugestoes' / 'sugestoes.json').write_text('{}', encoding='utf-8')
-    assert cli.principal(['--envelope', '--teto-modo-dados', 'c', 'job', 'proxima', str(job)]) == 0
-    assert vistos == ['b', 'c'] and not (job / 'sugestoes' / 'sugestoes.json').exists()
+    (job / 'sugestoes' / 'pacote-modelo.json').unlink()
+    assert cli.principal(['--envelope', 'job', 'proxima', str(job)]) == 0
+    assert vistos[1] == (False, True, True) and (job / 'sugestoes' / 'sugestoes.json').is_file()
     capsys.readouterr()
 
 
-def test_s2_troca_do_psd_no_modo_a(kv_s2):
+def test_s2_troca_do_psd(kv_s2):
     import hashlib
-    job, _ = _criar_e_ler(kv_s2, 'job-s2-troca', 'a')
+    job, _ = _criar_e_ler(kv_s2, 'job-s2-troca')
     antes = _pacote(job)
     assert antes['miniaturas']
-    codigo, saida, _ = rodar('--envelope', '--teto-modo-dados', 'a', 'job', 'trocar-entrada', str(job), 'entrada/kv.psd',
-                             str(kv_s2['seg']))
+    codigo, saida, _ = rodar('--envelope', 'job', 'trocar-entrada', str(job), 'entrada/kv.psd', str(kv_s2['seg']))
     assert codigo == 0, saida
-    codigo, saida, erro = rodar('--envelope', '--teto-modo-dados', 'a', 'job', 'proxima', str(job))
+    codigo, saida, erro = rodar('--envelope', 'job', 'proxima', str(job))
     env = envelope_de(saida)
     assert codigo == 0 and env['fase'] == 'ler', saida + erro
     p = _pacote(job)
@@ -302,57 +304,47 @@ def _eventos_expostos(job):
     return [e for e in (json.loads(x) for x in linhas) if e['evento'] == 'pacote_modelo_exposto']
 
 
-def _job_com_queda_para_c(kv_s2, nome):
+def _job_com_specs(kv_s2, nome):
     import test_specs_apoio as apoio
     specs = kv_s2['pasta'] / ('specs-' + nome) / 'veiculo'
     specs.mkdir(parents=True)
     (specs / 'vertical.html').write_text(apoio.html_vertical(), encoding='utf-8')
     job = kv_s2['pasta'] / nome
-    codigo, saida, _ = rodar('--envelope', '--teto-modo-dados', 'a', 'job', 'criar', str(job), '--kv', str(kv_s2['mini']),
-                             '--specs', str(specs.parent))
+    codigo, saida, _ = rodar('--envelope', 'job', 'criar', str(job), '--kv', str(kv_s2['mini']), '--specs',
+                             str(specs.parent))
     assert codigo == 0, saida
-    escolher_modo_do_da(job, 'a')
-    assert rodar('--envelope', '--teto-modo-dados', 'a', 'job', 'proxima', str(job))[0] == 0
-    assert _pacote(job)['modo_dados'] == 'a'
-    # a agencia baixa o teto para (c) sem clique do DA
-    assert rodar('--envelope', '--teto-modo-dados', 'c', 'sugestao', 'pacote', '--job', str(job))[0] == 0
+    assert rodar('--envelope', 'job', 'proxima', str(job))[0] == 0
     return job
 
 
-def _sem_nome_nem_texto(job):
-    lido = _textos_do_claude(job)
-    for nome in list(_ids_por_nome(contratos.ler(job / 'laudo' / 'laudo.json', 'laudo/1'))) + [sinteticos.TEXTO_SINTETICO]:
-        assert nome.encode('utf-8') not in lido
-
-
-def test_s2_ler_respeita_o_teto_da_linha_de_comando(kv_s2):
-    job = _job_com_queda_para_c(kv_s2, 'job-s2-teto-ler')
+def test_s2_ler_do_job_grava_o_pacote_aberto_e_sai_com_conteudo(kv_s2):
+    job = _job_com_specs(kv_s2, 'job-s2-ler')
     n_eventos = len(_eventos_expostos(job))
-    # o ler com o mesmo teto (c) nunca regrava o pacote no modo (a)
-    codigo, saida, erro = rodar('--envelope', '--teto-modo-dados', 'c', 'ler', '--job', str(job))
-    assert codigo == 0 and envelope_de(saida)['modo_dados'] == 'c', saida + erro
-    assert _pacote(job)['modo_dados'] == 'c' and not (job / 'sugestoes' / 'miniaturas').exists()
-    assert all(e['modo'] == 'c' for e in _eventos_expostos(job)[n_eventos:])
-    _sem_nome_nem_texto(job)
+    codigo, saida, erro = rodar('--envelope', 'ler', '--job', str(job))
+    env = envelope_de(saida)
+    assert codigo == 0 and 'modo_dados' not in env, saida + erro
+    assert env['conteudo']['camadas'] and sinteticos.TEXTO_SINTETICO in saida
+    p = _pacote(job)
+    assert 'modo_dados' not in p and p['exposto']['textos'] and (job / 'sugestoes' / 'miniaturas').is_dir()
+    novos = _eventos_expostos(job)[n_eventos:]
+    assert novos and all('modo' not in e for e in novos)
 
 
-def test_s2_spec_importar_respeita_o_teto_da_linha_de_comando(kv_s2):
-    job = _job_com_queda_para_c(kv_s2, 'job-s2-teto-spec')
-    # o spec importar com o mesmo teto (c) nunca grava o pacote das specs no modo (a)
-    codigo, saida, erro = rodar('--envelope', '--teto-modo-dados', 'c', 'spec', 'importar', '--job', str(job))
-    assert codigo == 0 and envelope_de(saida)['modo_dados'] == 'c', saida + erro
-    ps = json.loads((job / 'sugestoes' / 'pacote-specs.json').read_text(encoding='utf-8'))
-    assert ps['modo_dados'] == 'c' and not ps.get('trechos')
-    assert _pacote(job)['modo_dados'] == 'c'
-    _sem_nome_nem_texto(job)
+def test_s2_spec_importar_grava_o_pacote_das_specs_aberto(kv_s2):
+    job = _job_com_specs(kv_s2, 'job-s2-spec')
+    codigo, saida, erro = rodar('--envelope', 'spec', 'importar', '--job', str(job))
+    env = envelope_de(saida)
+    assert codigo == 0 and 'modo_dados' not in env, saida + erro
+    ps = contratos.ler(job / 'sugestoes' / 'pacote-specs.json', 'pacote-specs/1')
+    assert 'modo_dados' not in ps and ps['exposto']['textos'] and ps['trechos']
+    assert 'modo_dados' not in _pacote(job)
 
 
 def test_s2_trocar_entrada_fecha_o_pacote_do_kv_antigo(kv_s2):
-    job, _ = _criar_e_ler(kv_s2, 'job-s2-troca-fecha', 'a')
+    job, _ = _criar_e_ler(kv_s2, 'job-s2-troca-fecha')
     (job / 'sugestoes' / 'sugestoes.json').write_text('{}', encoding='utf-8')
     assert _pacote(job)['miniaturas']
-    codigo, saida, _ = rodar('--envelope', '--teto-modo-dados', 'a', 'job', 'trocar-entrada', str(job), 'entrada/kv.psd',
-                             str(kv_s2['seg']))
+    codigo, saida, _ = rodar('--envelope', 'job', 'trocar-entrada', str(job), 'entrada/kv.psd', str(kv_s2['seg']))
     assert codigo == 0, saida
     # logo depois da troca, nada do KV antigo fica legivel ate a fase ler rodar de novo
     assert not (job / 'sugestoes' / 'pacote-modelo.json').exists()

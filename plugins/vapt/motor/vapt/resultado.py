@@ -3,12 +3,13 @@
 
 Cada comando devolve um Resultado. A CLI decide como mostrar:
   - modo humano (padrao): imprime as linhas_humanas e o "O QUE FAZER";
-  - modo envelope (--envelope, usado pelas skills): imprime so o envelope de saida filtrado pelo modo de
-    dados (docs/m1-interfaces.md, secao Envelope). linhas_humanas nunca entram no envelope.
+  - modo envelope (--envelope, usado pelas skills): imprime so o envelope de saida (docs/m1-interfaces.md,
+    secao Envelope). linhas_humanas nunca entram no envelope.
 
 Regra para quem escreve um comando: o_que_fazer e as chaves de contagens, ids e numeros sao textos fixos do
 motor. Nunca ponha nome de camada, texto de peca, nome de arquivo de cliente ou caminho neles. Conteudo do
-job (nomes, textos, miniaturas) vai so em `conteudo`, que passa pelo filtro do modo e pelo detector de segredos.
+job (nomes, textos, miniaturas) vai so em `conteudo`. Ele passa pelo detector de segredos e so sai no
+envelope quando o comando tem job (pasta_job).
 """
 from dataclasses import dataclass, field
 from enum import IntEnum
@@ -31,7 +32,6 @@ class Codigo(IntEnum):
 
 
 SITUACOES = ('ok', 'ok_com_bloqueio', 'portao', 'concluido', 'erro', 'recusado', 'bloqueado', 'nao_disponivel')
-MODOS_DADOS = ('a', 'b', 'c')  # do mais aberto ao mais fechado (arquitetura-v1.md, secao 7.4)
 
 
 @dataclass
@@ -54,20 +54,3 @@ class Resultado:
         if self.situacao not in SITUACOES:
             raise ValueError('situacao invalida: %r' % self.situacao)
 
-
-def modo_mais_fechado(*modos):
-    """Devolve o modo mais fechado entre os dados (None e ignorado). Sem nenhum modo, devolve 'c'."""
-    validos = [m for m in modos if m is not None]
-    for m in validos:
-        if m not in MODOS_DADOS:
-            raise ValueError('modo de dados invalido: %r' % m)
-    if not validos:
-        return 'c'
-    return max(validos, key=MODOS_DADOS.index)
-
-
-def modo_permitido(modo, teto):
-    """True quando o modo escolhido e igual ou mais fechado que o teto da instalacao."""
-    if modo not in MODOS_DADOS or teto not in MODOS_DADOS:
-        return False
-    return MODOS_DADOS.index(modo) >= MODOS_DADOS.index(teto)

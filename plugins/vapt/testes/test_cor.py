@@ -116,7 +116,7 @@ def test_asset_com_outro_perfil_e_convertido_para_o_do_documento():
 # ------------------------------------------------------------------ pela esteira (leitor + ds)
 def _job(tmp_path, psd, nome='job'):
     pasta = tmp_path / nome
-    nucleo.criar(pasta, psd, 'c', fases=ESTEIRA_DS)
+    nucleo.criar(pasta, psd, fases=ESTEIRA_DS)
     r = nucleo.proxima(pasta, fases=ESTEIRA_DS, todas=True)
     assert r.codigo == 0, r.linhas_humanas
     return pasta
@@ -153,7 +153,7 @@ def test_perfil_icc_do_documento_e_aberto_so_no_filho(tmp_path, monkeypatch):
     from vapt.job.fases import _fase_ds
     esteira = FASES_M1 + (_fase_ds(FASES_M1),)
     job = tmp_path / 'job'
-    nucleo.criar(job, apoio.psd_de_cor(tmp_path / 'origem', icc=apoio.icc_adobe_rgb()), 'c', fases=esteira)
+    nucleo.criar(job, apoio.psd_de_cor(tmp_path / 'origem', icc=apoio.icc_adobe_rgb()), fases=esteira)
     assert nucleo.proxima(job, fases=esteira, todas=True).codigo == 0
     original = ImageCms.ImageCmsProfile
 

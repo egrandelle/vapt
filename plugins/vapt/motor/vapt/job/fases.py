@@ -35,11 +35,11 @@ class Fase:
     # entradas de fora da pasta do job (a biblioteca de specs do plugin, os limites): (nome, funcao sem argumento
     # que devolve o sha256). Entram no hash da fase como as outras entradas
     externas: tuple = ()
-    # arquivos que a fase grava, mas que o motor refaz fora dela a cada troca de modo de dados ou de PSD (os pacotes
-    # do Claude, refeitos por vapt.sugestao.pacote.refazer_pacotes; M7c, S2). Nao contam para a validade da fase
-    # nem entram no hash das fases que dependem dela: quem garante que batem com o modo e com o KV de agora e
-    # vapt.sugestao.pacote.conferir_modo, que refaz ou fecha. Contar com eles desatualizava a esteira inteira a
-    # cada escolha de modo na tela (M7c, E1)
+    # arquivos que a fase grava, mas que o motor refaz fora dela quando o PSD muda ou quando o pacote no disco nao e
+    # o que o motor montaria agora (os pacotes do Claude, refeitos por vapt.sugestao.pacote.refazer_pacotes; M7c,
+    # S2). Nao contam para a validade da fase nem entram no hash das fases que dependem dela: quem garante que batem
+    # com o KV de agora e vapt.sugestao.pacote.conferir_pacotes, que refaz ou fecha. Contar com eles desatualizava a
+    # esteira inteira a cada refacao dos pacotes (M7c, E1)
     refeitas: tuple = ()
 
     def __post_init__(self):
@@ -54,7 +54,7 @@ class Fase:
 def comando_motor(*argumentos):
     """argv que roda um subcomando do proprio motor sobre a pasta do job, com o Python do ambiente.
 
-    O subcomando roda com --envelope: o job proxima le a linha do envelope (ja filtrada pelo modo do job) e
+    O subcomando roda com --envelope: o job proxima le a linha do envelope (ja filtrada pelo detector de segredos) e
     repassa contagens, ids, numeros e conteudo da fase no proprio Resultado."""
     def montar(pasta):
         return [sys.executable, '-I', '-B', '-m', 'vapt', '--envelope', *argumentos, '--job', str(pasta)]
@@ -149,8 +149,8 @@ ESTEIRA = FASES_M3
 # o que o DA le quando a esteira termina (M7c, K5; decisoes-v1.md, 159): o resto do job e clique do DA na tela, nunca
 # comando de terminal. Os FIM dos marcos M1 a M6 citavam comandos e sairam
 FIM = ('O laudo, a conferência de fontes, o design system e o rascunho das specs estão prontos. O resto do job é '
-       'clique seu na tela do Vapt, cada um com a confirmação na própria janela: o modo de dados, os valores de '
-       'spec, o briefing, o render e a aprovação de cada formato. Peça ao Claude para abrir a tela do job. A entrega '
+       'clique seu na tela do Vapt, cada um com a confirmação na própria janela: os valores de spec, o briefing, o '
+       'render e a aprovação de cada formato. Peça ao Claude para abrir a tela do job. A entrega '
        'dos arquivos finais chega no próximo marco do Vapt; por enquanto, o job termina na aprovação, na tela.')
 
 

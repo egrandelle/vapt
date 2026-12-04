@@ -70,8 +70,8 @@ def executar_regressao(corpus, linha_de_base, saida, *, paralelo=1, filtros=(), 
                        verificar_job=None):
     """Roda e compara. Devolve (relatorio, caminho do json, caminho do resumo).
 
-    verificar_job: funcao (item, pasta) que roda o caminho do job no modo c num arquivo pequeno e devolve a
-    varredura; o padrao, quando a regressao roda a leitura de verdade, e executar.verificar_job_modo_c."""
+    verificar_job: funcao (item, pasta) que roda o caminho do job num arquivo pequeno e devolve a varredura de
+    segredo e de fonte; o padrao, quando a regressao roda a leitura de verdade, e executar.verificar_job."""
     inicio = time.monotonic()
     # caminhos absolutos desde o inicio: a leitura de cada arquivo roda num subprocesso com cwd em <saida>/<slug>
     corpus, linha_de_base, saida = Path(corpus).resolve(), Path(linha_de_base).resolve(), Path(saida).resolve()
@@ -98,16 +98,16 @@ def executar_regressao(corpus, linha_de_base, saida, *, paralelo=1, filtros=(), 
         if retornos[item.slug].get('verificacoes') is not None:
             arquivos[item.slug]['verificacoes'] = retornos[item.slug]['verificacoes']
     if verificar_job is None and not sem_rodar and rodar is None:
-        verificar_job = executar.verificar_job_modo_c
+        verificar_job = executar.verificar_job
     job_nao_rodou = False
     if verificar_job is not None:
-        # o menor arquivo comparado que leu sem erro: o caminho do job no modo c, com stdout e stderr varridos
+        # o menor arquivo comparado que leu sem erro: o caminho do job, varrido por segredo e por bytes da fonte
         candidatos = sorted((i for i in itens if (arquivos.get(i.slug) or {}).get('situacao') == 'comparado'
                              and arquivos[i.slug]['execucao']['agora'] == 'ok'), key=lambda i: i.bytes)
         if candidatos:
             item = candidatos[0]
             verif = arquivos[item.slug].setdefault('verificacoes', {})
-            verif['job_modo_c'] = verificar_job(item, saida / item.slug)
+            verif['job'] = verificar_job(item, saida / item.slug)
         else:
             # sem arquivo que leu ok, o caminho do job nao foi varrido: isso nunca vale como 0 achado
             job_nao_rodou = True
@@ -118,7 +118,7 @@ def executar_regressao(corpus, linha_de_base, saida, *, paralelo=1, filtros=(), 
 
     tot = comparar.totais(arquivos)
     tot['verificacoes'] = comparar.totais_verificacoes(arquivos)
-    tot['verificacoes']['job_modo_c_nao_rodou'] = int(job_nao_rodou)
+    tot['verificacoes']['job_nao_rodou'] = int(job_nao_rodou)
     tot['falhas_de_seguranca'] = comparar.falhas_de_seguranca(tot['verificacoes'])
     piorou = (tot['arquivos_que_pioraram'] > 0 or tot['falhas_de_seguranca'] > 0 or tot['so_na_base'] > 0
               or tot['sem_base'] > 0)

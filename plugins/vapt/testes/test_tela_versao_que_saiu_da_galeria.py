@@ -68,7 +68,6 @@ def test_salvar_com_o_id_efetivo_fora_dos_cartoes_nao_derruba_a_confirmacao(monk
     dados = {'familias': {'F': {'versao': 'q1', 'confirmada': True, 'edicoes': [], 'confirmacao': conf}}}
     monkeypatch.setattr(mod_estado, 'formatos_sem_medida', lambda p: [])
     monkeypatch.setattr(bs, '_rascunho', lambda p: (dados, False))
-    monkeypatch.setattr(bs, '_modo', lambda p, o: 'c')
     monkeypatch.setattr(bs, 'montar', lambda *a, **k: (_ for _ in ()).throw(KeyError('so as familias')))
     monkeypatch.setattr(tr, 'confirmada_para', lambda *a, **k: True)
     monkeypatch.setattr(edicao, 'hash_dos_layouts', lambda r: {'alto': 'h'})

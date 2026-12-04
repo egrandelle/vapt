@@ -1,25 +1,22 @@
 # -*- coding: utf-8 -*-
-"""M7c, E1: roteiro da sugestao de funcao nos tres modos de dados (plano do M7c, E1 e secao 4; arquitetura-v1.md,
-7.3 a 7.6 e 9.8; decisoes-v1.md, 153, 155, 162, 170 e 190).
+"""M7c, E1: roteiro da sugestao de funcao (plano do M7c, E1 e secao 4; arquitetura-v1.md, 7.3 a 7.6 e 9.8;
+decisoes-v1.md, 153, 155, 162, 190 e 229). Desde a 0.23.0 nao ha modo de dados: todo job sai como o antigo modo (a).
 
-Um PSD sintetico com cada caso das miniaturas do modo (a) (testes/sinteticos, miniaturas) e mais uma camada de pixel
-com um segredo sintetico no nome, gerado na hora. O roteiro:
-  - o job nasce sem modo, e o pacote do modelo sai no modo (c);
-  - a escolha do modo (a) feita no modo de teste da tela (origem fixture_de_teste) deixa o job em (c), sem a pasta
-    sugestoes/miniaturas/;
-  - a escolha do modo (a) com origem da (conftest.escolher_modo_do_da) e o "sugestao pacote" do Claude: os dois
-    pacotes no modo (a), as miniaturas so das camadas permitidas, 0 de texto, e o segredo bloqueado;
+Um PSD sintetico com cada caso das miniaturas (testes/sinteticos, miniaturas) e mais uma camada de pixel com um segredo
+sintetico no nome, gerado na hora. O roteiro:
+  - o job nasce com os dois pacotes abertos: nomes, textos e as miniaturas so das camadas permitidas, 0 de texto, e o
+    segredo bloqueado. Nenhuma escolha do DA antes;
+  - o "sugestao pacote" do Claude refaz os mesmos pacotes;
   - um sugestoes.json sintetico (no lugar do Claude), com o pacote_sha256 que o "sugestao pacote" devolveu, importado
     pelo "sugestao importar";
   - a tela mostra as sugestoes sem gravar nada: nenhum campo ganha valor antes do clique do DA;
   - o DA confirma as funcoes e salva (modo de teste da tela, como os testes do salvar), e a metrica vai para
     medicoes/sugestao.json com a conta exata;
-  - a troca para (b) e para (c), com os pacotes, a pasta das miniaturas e os arquivos de sugestao conferidos a cada
-    troca;
-  - a queda de teto para (c) com a escolha (a) do DA gravada.
-As medicoes da secao 4 do plano que sao deste passo (pacote por modo nos 7 jobs, escolha de teste, segredo e fonte,
-tempo do "sugestao pacote" e do "sugestao importar") saem na saida do pytest e, quando a variavel de ambiente
-VAPT_MEDICAO_SUGESTAO_MODOS existe, num arquivo JSON fora do repositorio.
+  - o "sugestao pacote" de novo devolve o mesmo pacote e nao apaga o que o Claude escreveu, e o sugestoes.json que cita
+    outro pacote e recusado.
+As medicoes da secao 4 do plano que sao deste passo (pacote aberto nos jobs, o job antigo do modo c refeito, segredo e
+fonte, tempo do "sugestao pacote" e do "sugestao importar") saem na saida do pytest e, quando a variavel de ambiente
+VAPT_MEDICAO_SUGESTAO_ROTEIRO existe, num arquivo JSON fora do repositorio.
 
 Tudo sintetico: o PSD e as fontes sao gerados na hora; nenhum arquivo de cliente e lido."""
 import hashlib
@@ -36,31 +33,27 @@ import pytest
 import sinteticos
 import test_derivacao_apoio as ap
 import test_fontes_apoio as fap
+import test_job_pacotes as tjp
 import test_tela_salvar as tsv
 import test_tela_servidor as tts
-from conftest import escolher_modo_do_da
-from vapt import cli, contratos, humano, plataforma
+from vapt import cli, contratos, plataforma
 from vapt.briefing import modelo as mb
-from vapt.job import modo_dados
 from vapt.sugestao import acerto
 from vapt.sugestao import miniaturas as mm
 from vapt.sugestao import pacote as sp
-from vapt.tela import atos as ta
 from vapt.tela import estado as te
 from vapt.tela import funcoes as tf
 from vapt.tela import rascunho as tr
 from test_sugestao_apoio import segredos_falsos
 
 PLAT = plataforma.obter()
-VARIAVEL_MEDICAO = 'VAPT_MEDICAO_SUGESTAO_MODOS'
+VARIAVEL_MEDICAO = 'VAPT_MEDICAO_SUGESTAO_ROTEIRO'
 NOME_SEGREDO = 'logo-mini %s'
 # o que a skill deixa o Claude ler dentro do job (plano do M7c, P1)
 LEGIVEIS = ('sugestoes/pacote-modelo.json', 'sugestoes/pacote-specs.json', 'sugestoes/sugestoes.json',
             'sugestoes/mapeamento-specs.json')
 ESCRITOS_DO_CLAUDE = ('sugestoes/sugestoes.json', 'sugestoes/sugestoes-validadas.json')
-EXPOSTO = {'a': {'metadados': True, 'textos': True, 'miniaturas': True},
-           'b': {'metadados': True, 'textos': True, 'miniaturas': False},
-           'c': {'metadados': False, 'textos': False, 'miniaturas': False}}
+EXPOSTO = {'metadados': True, 'textos': True, 'miniaturas': True}
 # as funcoes do DA no passo 2, por nome de camada (so folhas: os grupos nao levam funcao propria). A pilha de recorte
 # sobre um texto leva a funcao do texto: o motor recusa bloco com regras diferentes
 FUNCOES_DO_DA = {
@@ -83,7 +76,7 @@ FORMATOS = [('mesma', 200, 120), ('vertical', 120, 200)]  # numero-neutro: medid
 # ------------------------------------------------------------------ PSD, fontes e job sinteticos
 def _psd(pasta, segredo=None):
     """O PSD das miniaturas (S1); com segredo, mais uma camada de pixel visivel, sem texto, com o segredo no nome:
-    sem o segredo ela entraria nas miniaturas do modo (a)."""
+    sem o segredo ela entraria nas miniaturas."""
     if segredo is None:
         return sinteticos.miniaturas(pasta)
     from PIL import Image
@@ -125,7 +118,7 @@ def _criar_job(base, segredo):
     fontes = _fontes(base / 'origem-fontes')
     job = base / 'job'
     t0 = time.monotonic()
-    nucleo.criar(job, psd, fontes=[fontes])  # sem modo: o DA escolhe na tela (decisoes-v1.md, 170)
+    nucleo.criar(job, psd, fontes=[fontes])
     r = nucleo.proxima(job, todas=True)
     assert r.codigo == 0, (r.situacao, r.linhas_humanas)
     ids = _ids(_laudo(job))
@@ -209,15 +202,15 @@ def _cli(*argv):
     return codigo, json.loads(linhas[0]), parede
 
 
-def _pacote_pela_cli(job, teto):
-    """O "sugestao pacote" como a skill o roda, com o teto da agencia."""
-    codigo, env, parede = _cli('--envelope', '--teto-modo-dados', teto, 'sugestao', 'pacote', '--job', job)
+def _pacote_pela_cli(job):
+    """O "sugestao pacote" como a skill o roda."""
+    codigo, env, parede = _cli('--envelope', 'sugestao', 'pacote', '--job', job)
     assert codigo == 0, env
     return env, parede
 
 
-def _importar_pela_cli(job, teto='a'):
-    return _cli('--envelope', '--teto-modo-dados', teto, 'sugestao', 'importar', '--job', job)
+def _importar_pela_cli(job):
+    return _cli('--envelope', 'sugestao', 'importar', '--job', job)
 
 
 def _pacote(job):
@@ -238,7 +231,7 @@ def _sugestoes_do_claude(job, ids, sha=None, itens=SUGESTOES):
 
 
 def _permitidas(kv):
-    """Os layer_ids que podem ir como miniatura no modo (a): os casos que entram (sinteticos.CASOS_MINIATURAS)."""
+    """Os layer_ids que podem ir como miniatura: os casos que entram (sinteticos.CASOS_MINIATURAS)."""
     return sorted(kv['ids'][n] for n, entra in sinteticos.CASOS_MINIATURAS.items() if entra)
 
 
@@ -286,43 +279,32 @@ def _conferir_fonte(kv):
     return achados
 
 
-def _pacote_bate_com_o_modo(kv, modo):
-    """O criterio da 9.8 (pacote por modo, secao 4 do plano): os dois pacotes no modo; (a) com as miniaturas so das
-    permitidas; (b) e (c) sem a pasta; (c) sem nome nem texto no que o Claude le. Devolve a lista do que nao bate."""
+def _pacote_aberto(kv):
+    """O criterio da 9.8 sem modo (decisoes-v1.md, 229): os dois pacotes abertos e sem modo_dados, as miniaturas so
+    das permitidas e o segredo fora do que o Claude le e do log. Devolve a lista do que nao bate."""
     job = kv['job']
     falhas = []
     p = _pacote(job)
     specs = contratos.ler(job / 'sugestoes' / 'pacote-specs.json', 'pacote-specs/1')
-    if p['modo_dados'] != modo or specs['modo_dados'] != modo:
+    if 'modo_dados' in p or 'modo_dados' in specs:
         falhas.append('modo')
-    if p['exposto'] != EXPOSTO[modo]:
+    if p['exposto'] != EXPOSTO or specs['exposto'] != {'textos': True}:
         falhas.append('exposto')
     pasta = job / 'sugestoes' / 'miniaturas'
-    if modo == 'a':
-        esperado = [i for i in _permitidas(kv)]
-        indice = json.loads((pasta / 'indice.json').read_text(encoding='utf-8')) if pasta.exists() else {}
-        if sorted(i['layer_id'] for i in indice.get('miniaturas', [])) != esperado:
-            falhas.append('indice')
-        if sorted(x.name for x in pasta.iterdir()) != sorted(['%d.png' % i for i in esperado] + ['indice.json']):
-            falhas.append('pasta')
-        if p['miniaturas'] != ['sugestoes/miniaturas/%d.png' % i for i in esperado]:
-            falhas.append('lista')
-    elif pasta.exists() or p['miniaturas']:
-        falhas.append('miniaturas_fora_do_a')
-    if modo == 'c':
-        texto = _legivel_pelo_claude(job)
-        if any(t in texto for t in _nomes_e_textos(kv)):
-            falhas.append('nome_ou_texto_no_c')
+    esperado = _permitidas(kv)
+    indice = json.loads((pasta / 'indice.json').read_text(encoding='utf-8')) if pasta.is_dir() else {}
+    if sorted(i['layer_id'] for i in indice.get('miniaturas', [])) != esperado:
+        falhas.append('indice')
+    if not pasta.is_dir() or sorted(x.name for x in pasta.iterdir()) != sorted(
+            ['%d.png' % i for i in esperado] + ['indice.json']):
+        falhas.append('pasta')
+    if p['miniaturas'] != ['sugestoes/miniaturas/%d.png' % i for i in esperado]:
+        falhas.append('lista')
+    if sinteticos.TEXTO_SINTETICO not in _ler(job, 'sugestoes/pacote-modelo.json'):
+        falhas.append('sem_texto')
     if kv['segredo'] and kv['segredo'] in _legivel_pelo_claude(job) + _log(job):
         falhas.append('segredo')
     return falhas
-
-
-def _escolha_de_teste(job, modo):
-    """A escolha do modo pelo ato da tela no modo de teste (origem fixture_de_teste), como test_sugestao_pacote.py."""
-    ato = ta.atos_do_job(job)['modo_dados']
-    disparo = humano.exigir_tela(modo_dados.ESCOLHER, humano.abrir_sessao_tela(teste=True), confirmado=True)
-    return ato.executar(disparo, {'modo': modo})
 
 
 def _gravar_medicao(chave, valor):
@@ -346,7 +328,7 @@ def _passo_2(kv):
 
 def _confirmar_e_salvar(job, kv, antes_do_rascunho=None):
     """O DA, no modo de teste da tela (como test_tela_salvar.py): as funcoes do passo 2 e o Design system no rascunho,
-    cada familia confirmada na janela e "Salvar e seguir". O modo de dados fica o que o DA ja escolheu."""
+    cada familia confirmada na janela e "Salvar e seguir"."""
     conteudo = te.montar(job)
     s = tsv._servidor(job, conteudo)  # noqa: SLF001
     try:
@@ -371,60 +353,44 @@ def _fases_invalidas(job):
 
 
 # ------------------------------------------------------------------ defeito achado pelo roteiro (corrigido)
-# refazer_pacotes regravava os pacotes do Claude, entao saidas das fases ler e specs, e a troca de modo deixava a
+# refazer_pacotes regravava os pacotes do Claude, entao saidas das fases ler e specs, e o pacote refeito deixava a
 # derivacao, a tela e o render em fases_desatualizadas. Os pacotes passaram a ser Fase.refeitas (fora da validade;
-# testes/test_job_pacotes_por_modo.py)
-@pytest.mark.parametrize('modo', ['a', 'b'])
-def test_trocar_o_modo_nao_desatualiza_as_fases_do_job(kv_e1, tmp_path, modo):
+# testes/test_job_pacotes.py)
+def test_refazer_os_pacotes_nao_desatualiza_as_fases_do_job(kv_e1, tmp_path):
     from vapt.job import nucleo
     kv = _copia(kv_e1, tmp_path)
     job = kv['job']
     assert nucleo.fases_invalidas(job) == set()
     te.montar(job)
-    escolher_modo_do_da(job, modo)
-    sp.refazer_pacotes(job)  # o que o ato do modo na tela e o "sugestao pacote" fazem
-    assert _pacote(job)['modo_dados'] == modo
+    sp.refazer_pacotes(job)  # o que o "sugestao pacote" faz
+    assert _pacote_aberto(kv) == []
     assert nucleo.fases_invalidas(job) == set()
-    te.montar(job)  # a tela reaberta depois da escolha do DA
+    te.montar(job)  # a tela reaberta depois dos pacotes refeitos
 
 
 # ------------------------------------------------------------------ o roteiro
-def test_roteiro_da_sugestao_nos_tres_modos(kv_e1, tmp_path, capsys):
+def test_roteiro_da_sugestao(kv_e1, tmp_path, capsys):
     kv = _copia(kv_e1, tmp_path)
     job, ids, segredo = kv['job'], kv['ids'], kv['segredo']
     laudo = _laudo(job)
     medicao = {}
 
-    # 1. o job nasce sem modo: o estado guarda nulo, nao ha escolha gravada e o pacote sai no (c)
-    assert contratos.ler(job / 'estado.json', 'estado/1')['modo_dados'] is None
-    assert modo_dados.ler(job) is None and modo_dados.efetivo(job) == 'c'
-    assert _pacote_bate_com_o_modo(kv, 'c') == []
-    assert not (job / 'sugestoes' / 'miniaturas').exists()
+    # 1. o job nasce com os dois pacotes abertos, sem campo de modo no estado e sem escolha do DA no briefing
+    estado = contratos.ler(job / 'estado.json', 'estado/1')
+    assert not {'modo_dados', 'teto_modo_dados'} & set(estado)
+    assert not (job / 'briefing' / 'modo-dados.json').exists()
+    assert _pacote_aberto(kv) == []
 
-    # 2. a escolha do (a) no modo de teste da tela deixa o job em (c), sem a pasta das miniaturas
-    assert _escolha_de_teste(job, 'a') == {'modo': 'a'}
-    reg = modo_dados.ler(job)
-    assert reg['valor'] == 'a' and reg['origem'] == 'fixture_de_teste'
-    assert modo_dados.efetivo(job) == 'c'
-    env, _t = _pacote_pela_cli(job, 'a')
-    assert env['modo_dados'] == 'c' and env['contagens']['miniaturas'] == 0
-    assert _ocorrencias_do_segredo(kv, env) == 0
-    assert _pacote_bate_com_o_modo(kv, 'c') == []
-    assert not (job / 'sugestoes' / 'miniaturas').exists()
-
-    # 3 a 6 com a tela do modo de teste aberta antes da escolha do DA, como os testes do salvar: a tela de teste
-    # recusa abrir num job que ja tem escolha do DA
     estado_passos = {}
 
     def com_a_tela_aberta(s, biscoito, conteudo):
-        # 3. a escolha do (a) pelo DA e o "sugestao pacote" do Claude
-        escolher_modo_do_da(job, 'a')
-        env, parede_pacote = _pacote_pela_cli(job, 'a')
+        # 2. o "sugestao pacote" do Claude
+        env, parede_pacote = _pacote_pela_cli(job)
         medicao['sugestao_pacote_s'] = {'envelope': env['numeros']['tempo_s'], 'parede': round(parede_pacote, 3)}
-        assert env['modo_dados'] == 'a' and env['ids']['pacote_sha256'] == _sha_pacote(job)
+        assert 'modo_dados' not in env and env['ids']['pacote_sha256'] == _sha_pacote(job)
         assert env['contagens']['miniaturas'] == len(_permitidas(kv))
         assert env['contagens']['segredos_bloqueados'] >= 1
-        assert _pacote_bate_com_o_modo(kv, 'a') == []
+        assert _pacote_aberto(kv) == []
         p = _pacote(job)
         bloqueada = next(c for c in p['camadas'] if c['layer_id'] == ids['segredo'])
         assert bloqueada.get('segredo_bloqueado') and 'nome' not in bloqueada
@@ -437,11 +403,11 @@ def test_roteiro_da_sugestao_nos_tres_modos(kv_e1, tmp_path, capsys):
                      'smart-png-mini', 'smart-com-smart-mini', 'grupo-mini', 'segredo'):
             assert ids[nome] not in mini, nome
         assert _conferir_fonte(kv) == 0
-        # o pacote refeito no modo novo nao desatualiza fase nenhuma (test_trocar_o_modo_nao_desatualiza_as_fases_do_job)
-        estado_passos.update(invalidas=_fases_invalidas(job))
+        # o pacote refeito nao desatualiza fase nenhuma (test_refazer_os_pacotes_nao_desatualiza_as_fases_do_job)
+        estado_passos.update(invalidas=_fases_invalidas(job), sha_pacote=env['ids']['pacote_sha256'])
         assert estado_passos['invalidas'] == []
 
-        # 4. o sugestoes.json sintetico, no lugar do Claude, importado pelo "sugestao importar"
+        # 3. o sugestoes.json sintetico, no lugar do Claude, importado pelo "sugestao importar"
         dados = _sugestoes_do_claude(job, ids, sha=env['ids']['pacote_sha256'])
         codigo, env_imp, parede_importar = _importar_pela_cli(job)
         medicao['sugestao_importar_s'] = {'envelope': env_imp['numeros']['tempo_s'],
@@ -449,15 +415,15 @@ def test_roteiro_da_sugestao_nos_tres_modos(kv_e1, tmp_path, capsys):
         assert codigo == 0 and env_imp['situacao'] == 'ok'
         assert env_imp['contagens'] == {'aceitas': len(SUGESTOES), 'recusadas': 0}
         validadas = contratos.ler(job / 'sugestoes' / 'sugestoes-validadas.json', 'sugestoes/1')
-        assert validadas['modo_dados'] == 'a' and validadas['pacote_sha256'] == dados['pacote_sha256']
+        assert 'modo_dados' not in validadas and validadas['pacote_sha256'] == dados['pacote_sha256']
         assert validadas['sugestoes'] == sorted(dados['sugestoes'], key=lambda s: s['layer_id'])
         assert segredo not in json.dumps(env_imp) + _ler(job, 'sugestoes/sugestoes-validadas.json') + _log(job)
 
-        # 5. a tela mostra as sugestoes sem gravar: nenhum campo com valor antes do clique do DA
+        # 4. a tela mostra as sugestoes sem gravar: nenhum campo com valor antes do clique do DA
         briefing_antes = (job / mb.ARQUIVO).read_bytes()
         na_tela = tf.sugestoes_na_tela(job)
-        assert na_tela['modo'] == 'a' and na_tela['sugestoes'] == validadas['sugestoes']
-        assert set(na_tela) == {'modo', 'sha256', 'sugestoes'}
+        assert set(na_tela) == {'sha256', 'sugestoes'}
+        assert na_tela['sugestoes'] == validadas['sugestoes']
         assert conteudo['sugestoes']() == na_tela
         lido = json.loads(tts._pedir(s, '/api/sugestoes', cookie=biscoito)[2])  # noqa: SLF001
         assert lido['sugestoes'] == na_tela['sugestoes'] and lido['sha256'] == na_tela['sha256']
@@ -478,14 +444,14 @@ def test_roteiro_da_sugestao_nos_tres_modos(kv_e1, tmp_path, capsys):
         assert (job / mb.ARQUIVO).read_bytes() == briefing_antes
         estado_passos.update(na_tela=na_tela)
 
-    # 6. o DA confirma as funcoes e salva: a metrica vai para medicoes/sugestao.json, com a conta exata
+    # 5. o DA confirma as funcoes e salva: a metrica vai para medicoes/sugestao.json, com a conta exata
     _confirmar_e_salvar(job, kv, com_a_tela_aberta)
     na_tela = estado_passos['na_tela']
     b = mb.ler(job)
     assert b['cabecalho']['origem'] == 'fixture_de_teste'
     assert {x['layer_id']: x['funcao']['valor'] for x in b['funcoes']} == kv['funcoes']  # nenhuma sugestao virou valor
     assert b['sugestoes_ref'] == na_tela['sha256']
-    m = contratos.ler(job / acerto.ARQUIVO, acerto.ESQUEMA)['briefing']['a']
+    m = contratos.ler(job / acerto.ARQUIVO, acerto.ESQUEMA)['briefing']
     # a referencia e a funcao do DA resolvida pelo motor: a camada oculta no KV fica de fora da conta
     contadas = set(kv['funcoes']) - {kv['ids']['oculta-mini']}
     total = len(contadas)
@@ -499,153 +465,82 @@ def test_roteiro_da_sugestao_nos_tres_modos(kv_e1, tmp_path, capsys):
     bruto = _ler(job, str(acerto.ARQUIVO))
     for termo in _nomes_e_textos(kv) + [segredo]:
         assert termo not in bruto, termo
-    medicao['acerto_a'] = {k: m[k] for k in ('por_camada', 'por_decisao', 'alternativa', 'cobertura')}
-    # o salvar depois da troca de modo, registrado na medicao (as fases ficam em dia: teste acima)
+    medicao['acerto'] = {k: m[k] for k in ('por_camada', 'por_decisao', 'alternativa', 'cobertura')}
+    # o salvar depois do pacote refeito, registrado na medicao (as fases ficam em dia: teste acima)
     ev = [json.loads(x) for x in _log(job).splitlines() if '"briefing_confirmado"' in x][-1]
-    medicao['salvar_depois_da_troca'] = {'fases_invalidas': estado_passos['invalidas'], 'derivado': ev['derivado'],
-                                         'motivo': ev.get('motivo')}
-    # com as fases em dia, o "Salvar e seguir" depois da troca de modo deriva (antes da correcao: derivado falso,
+    medicao['salvar_depois_do_pacote'] = {'fases_invalidas': estado_passos['invalidas'], 'derivado': ev['derivado'],
+                                          'motivo': ev.get('motivo')}
+    # com as fases em dia, o "Salvar e seguir" depois do pacote refeito deriva (antes da correcao: derivado falso,
     # motivo fases_desatualizadas)
     assert ev['derivado'] is True, ev
 
-    # 7. troca para (b): pacotes no (b), sem a pasta; as sugestoes do (a) ficam no disco, mas a tela nao as mostra e o
-    # importador recusa o pacote velho
-    escolher_modo_do_da(job, 'b')
-    env_b, _t = _pacote_pela_cli(job, 'a')
-    assert env_b['modo_dados'] == 'b' and _pacote_bate_com_o_modo(kv, 'b') == []
-    assert not (job / 'sugestoes' / 'miniaturas').exists()
-    assert (job / 'sugestoes' / 'sugestoes.json').is_file()
-    assert tf.sugestoes_na_tela(job) == {'modo': 'b', 'sha256': None, 'sugestoes': []}
+    # 6. o "sugestao pacote" de novo: o mesmo pacote, nada do Claude apagado, e a tela segue com as mesmas sugestoes
+    env_2, _t = _pacote_pela_cli(job)
+    assert env_2['ids']['pacote_sha256'] == estado_passos['sha_pacote']
+    assert env_2['contagens']['sugestoes_apagadas'] == 0
+    for rel in ESCRITOS_DO_CLAUDE:
+        assert (job / rel).is_file(), rel
+    assert tf.sugestoes_na_tela(job) == na_tela
+
+    # 7. o sugestoes.json que cita outro pacote e recusado, e o arquivo validado fica como estava
+    validadas_antes = (job / 'sugestoes' / 'sugestoes-validadas.json').read_bytes()
+    _sugestoes_do_claude(job, ids, sha='0' * 64)
     codigo, env_velho, _t = _importar_pela_cli(job)
     assert codigo != 0 and env_velho['contagens'].get('recusa_pacote_velho') == 1
-    dados_b = _sugestoes_do_claude(job, ids, sha=env_b['ids']['pacote_sha256'])
-    codigo, env_imp_b, _t = _importar_pela_cli(job)
-    assert codigo == 0 and env_imp_b['contagens']['aceitas'] == len(SUGESTOES)
-    assert tf.sugestoes_na_tela(job)['modo'] == 'b'
-    assert tf.sugestoes_na_tela(job)['sugestoes'] == sorted(dados_b['sugestoes'], key=lambda s: s['layer_id'])
-    assert _ocorrencias_do_segredo(kv, env_b, env_velho, env_imp_b) == 0
-    assert _conferir_fonte(kv) == 0
-
-    # 8. troca para (c): pacotes no (c), sem a pasta, sem as sugestoes do Claude, sem nome nem texto legivel
-    escolher_modo_do_da(job, 'c')
-    env_c, _t = _pacote_pela_cli(job, 'a')
-    assert env_c['modo_dados'] == 'c' and env_c['contagens']['sugestoes_apagadas'] == 2
-    assert _pacote_bate_com_o_modo(kv, 'c') == []
-    for rel in ESCRITOS_DO_CLAUDE:
-        assert not (job / rel).exists(), rel
-    assert tf.sugestoes_na_tela(job) == {'modo': 'c', 'sha256': None, 'sugestoes': []}
-    _sugestoes_do_claude(job, ids)
-    codigo, env_imp_c, _t = _importar_pela_cli(job)
-    assert codigo != 0 and env_imp_c['contagens'].get('recusa_modo_c') == 1
-    assert not (job / 'sugestoes' / 'sugestoes-validadas.json').exists()
-    assert _ocorrencias_do_segredo(kv, env_c, env_imp_c) == 0
+    assert (job / 'sugestoes' / 'sugestoes-validadas.json').read_bytes() == validadas_antes
+    assert _ocorrencias_do_segredo(kv, env_2, env_velho) == 0
     assert _conferir_fonte(kv) == 0
 
     with capsys.disabled():
-        print('\n[medicao E1] tempo do sugestao pacote: %s s; do sugestao importar: %s s; acerto no (a): %s'
-              % (medicao['sugestao_pacote_s'], medicao['sugestao_importar_s'], json.dumps(medicao['acerto_a'])))
+        print('\n[medicao E1] tempo do sugestao pacote: %s s; do sugestao importar: %s s; acerto: %s'
+              % (medicao['sugestao_pacote_s'], medicao['sugestao_importar_s'], json.dumps(medicao['acerto'])))
     _gravar_medicao('roteiro', medicao)
 
 
-def test_queda_de_teto_para_c_com_a_escolha_a_gravada(kv_e1, tmp_path):
-    kv = _copia(kv_e1, tmp_path)
-    job, ids = kv['job'], kv['ids']
-    escolher_modo_do_da(job, 'a')
-    env, _t = _pacote_pela_cli(job, 'a')
-    _sugestoes_do_claude(job, ids, sha=env['ids']['pacote_sha256'])
-    assert _importar_pela_cli(job)[0] == 0
-    assert (job / 'sugestoes' / 'miniaturas').is_dir()
-    # a agencia baixa o teto para (c), sem clique do DA: a skill chama o motor com o teto novo
-    env_c, _t = _pacote_pela_cli(job, 'c')
-    assert env_c['modo_dados'] == 'c' and env_c['contagens']['sugestoes_apagadas'] == 2
-    assert _pacote_bate_com_o_modo(kv, 'c') == []
-    for rel in ESCRITOS_DO_CLAUDE:
-        assert not (job / rel).exists(), rel
-    # a escolha do DA continua gravada como ele deixou; so o efetivo cai
-    reg = modo_dados.ler(job)
-    assert reg['valor'] == 'a' and reg['origem'] == 'da'
-    assert modo_dados.efetivo(job, 'c') == 'c'
-    assert tf.sugestoes_na_tela(job, teto='c') == {'modo': 'c', 'sha256': None, 'sugestoes': []}
-    # e a importacao com o teto (c) e recusada, mesmo com a escolha (a)
-    _sugestoes_do_claude(job, ids)
-    codigo, env_imp, _t = _importar_pela_cli(job, teto='c')
-    assert codigo != 0 and env_imp['contagens'].get('recusa_modo_c') == 1
-    assert _ocorrencias_do_segredo(kv, env, env_c, env_imp) == 0
-    assert _conferir_fonte(kv) == 0
-
-
-# ------------------------------------------------------------------ medicoes da secao 4 sobre os 7 jobs
-def test_medicao_pacote_por_modo_nos_sete_jobs(kv_e1, kv_s1, tmp_path, capsys):
-    """Os PSD sinteticos de S1 e de E1, cada um nos tres modos, mais a queda de teto: os dois pacotes batem com o modo
-    escolhido em 7 de 7 (meta 100%, criterio da 9.8); o segredo, 0 ocorrencia no que o Claude le, no log e em cada
-    envelope do "sugestao pacote"; a fonte, 0 byte, 0 caminho e 0 miniatura de glifo; nenhuma fase desatualizada
-    pelo pacote refeito (test_trocar_o_modo_nao_desatualiza_as_fases_do_job)."""
+# ------------------------------------------------------------------ medicoes da secao 4
+def test_medicao_pacote_aberto_nos_jobs(kv_e1, kv_s1, tmp_path, capsys):
+    """Os PSD sinteticos de S1 e de E1, e o de E1 como a 0.22 o deixava no modo c: os dois pacotes saem abertos em 3 de
+    3 depois do "sugestao pacote" (meta 100%, criterio da 9.8); o segredo, 0 ocorrencia no que o Claude le, no log e
+    em cada envelope; a fonte, 0 byte, 0 caminho e 0 miniatura de glifo; nenhuma fase desatualizada pelo pacote
+    refeito (test_refazer_os_pacotes_nao_desatualiza_as_fases_do_job)."""
     linhas = []
 
-    def medir(rotulo, modo, kv, modo_esperado, envelopes):
-        linhas.append({'rotulo': rotulo, 'modo': modo, 'falhas': _pacote_bate_com_o_modo(kv, modo_esperado),
-                       'fonte': _conferir_fonte(kv), 'segredo': _ocorrencias_do_segredo(kv, *envelopes),
-                       'invalidas': _fases_invalidas(kv['job']), 'kv': kv})
+    def medir(rotulo, kv, envelopes):
+        linhas.append({'rotulo': rotulo, 'falhas': _pacote_aberto(kv), 'fonte': _conferir_fonte(kv),
+                       'segredo': _ocorrencias_do_segredo(kv, *envelopes), 'invalidas': _fases_invalidas(kv['job']),
+                       'kv': kv})
     for rotulo, base in (('S1', kv_s1), ('E1', kv_e1)):
-        for modo in ('a', 'b', 'c'):
-            kv = _copia(base, tmp_path / ('%s-%s' % (rotulo, modo)))
-            escolher_modo_do_da(kv['job'], modo)
-            env, _t = _pacote_pela_cli(kv['job'], 'a')
-            medir(rotulo, modo, kv, modo, [env])
-    kv = _copia(kv_e1, tmp_path / 'E1-teto')
-    escolher_modo_do_da(kv['job'], 'a')
-    env_a, _t = _pacote_pela_cli(kv['job'], 'a')
-    env_c, _t = _pacote_pela_cli(kv['job'], 'c')
-    medir('E1', 'a com teto c', kv, 'c', [env_a, env_c])
+        kv = _copia(base, tmp_path / rotulo)
+        env, _t = _pacote_pela_cli(kv['job'])
+        medir(rotulo, kv, [env])
+    kv = _copia(kv_e1, tmp_path / 'E1-antigo')
+    tjp._envelhecer_para_o_modo_c(kv['job'])  # noqa: SLF001 - o mesmo job antigo dos testes de compatibilidade
+    env, _t = _pacote_pela_cli(kv['job'])
+    medir('E1 antigo do modo c', kv, [env])
     batem = sum(not x['falhas'] for x in linhas)
     fonte = sum(x['fonte'] for x in linhas)
     segredo = sum(x['segredo'] for x in linhas)
-    # o segredo vira bloqueio em 100% dos jobs com segredo: a camada sai marcada, sem nome, em todo modo
+    # o segredo vira bloqueio em 100% dos jobs com segredo: a camada sai marcada, sem nome
     com_segredo = [x['kv'] for x in linhas if x['kv']['segredo']]
     bloqueado = sum(next(c for c in _pacote(x['job'])['camadas'] if c['layer_id'] == x['ids']['segredo'])
                     .get('segredo_bloqueado') is True for x in com_segredo)
-    fases = {'%s %s' % (x['rotulo'], x['modo']): x['invalidas'] for x in linhas}
+    fases = {x['rotulo']: x['invalidas'] for x in linhas}
     desatualizados = sum(bool(v) for v in fases.values())
     with capsys.disabled():
-        print('\n[medicao E1] pacote por modo: %d de %d jobs batem; segredo bloqueado em %d de %d, %d ocorrencias '
+        print('\n[medicao E1] pacote aberto: %d de %d jobs batem; segredo bloqueado em %d de %d, %d ocorrencias '
               '(pacotes, log e envelopes); fonte: %d achados; jobs com fases desatualizadas depois do pacote: %d de %d'
               % (batem, len(linhas), bloqueado, len(com_segredo), segredo, fonte, desatualizados, len(linhas)))
         for x in linhas:
-            print('  %s modo %s: %s; fases desatualizadas: %s' % (
-                x['rotulo'], x['modo'], 'bate' if not x['falhas'] else ', '.join(x['falhas']),
+            print('  %s: %s; fases desatualizadas: %s' % (
+                x['rotulo'], 'bate' if not x['falhas'] else ', '.join(x['falhas']),
                 ', '.join(x['invalidas']) or 'nenhuma'))
-    _gravar_medicao('pacote_por_modo', {'batem': batem, 'jobs': len(linhas), 'segredo_bloqueado': bloqueado,
-                                        'com_segredo': len(com_segredo), 'segredo': segredo, 'fonte': fonte,
-                                        'fases_desatualizadas': fases})
-    assert [(x['rotulo'], x['modo'], x['falhas']) for x in linhas if x['falhas']] == []
-    assert batem == len(linhas) == 7
-    assert segredo == 0 and fonte == 0 and bloqueado == len(com_segredo) == 4
+    _gravar_medicao('pacote_aberto', {'batem': batem, 'jobs': len(linhas), 'segredo_bloqueado': bloqueado,
+                                      'com_segredo': len(com_segredo), 'segredo': segredo, 'fonte': fonte,
+                                      'fases_desatualizadas': fases})
+    assert [(x['rotulo'], x['falhas']) for x in linhas if x['falhas']] == []
+    assert batem == len(linhas) == 3
+    assert segredo == 0 and fonte == 0 and bloqueado == len(com_segredo) == 2
     assert desatualizados == 0, fases
-
-
-def test_medicao_escolha_de_teste_deixa_o_job_em_c(kv_e1, kv_s1, tmp_path, capsys):
-    """A escolha do modo no modo de teste da tela (origem fixture_de_teste) deixa o job em (c) em 100% das tentadas,
-    para cada modo pedido e nos dois PSD, sem a pasta das miniaturas e sem sugestao importada."""
-    tentadas, em_c = 0, 0
-    for rotulo, base in (('S1', kv_s1), ('E1', kv_e1)):
-        for modo in ('a', 'b'):
-            kv = _copia(base, tmp_path / ('%s-%s' % (rotulo, modo)))
-            job = kv['job']
-            assert _escolha_de_teste(job, modo) == {'modo': modo}
-            env, _t = _pacote_pela_cli(job, 'a')
-            _sugestoes_do_claude(job, kv['ids'])
-            codigo, env_imp, _t = _importar_pela_cli(job)
-            ok = (modo_dados.ler(job)['origem'] == 'fixture_de_teste' and modo_dados.efetivo(job) == 'c'
-                  and env['modo_dados'] == 'c' and _pacote_bate_com_o_modo(kv, 'c') == []
-                  and not (job / 'sugestoes' / 'miniaturas').exists()
-                  and codigo != 0 and env_imp['contagens'].get('recusa_modo_c') == 1
-                  and not (job / 'sugestoes' / 'sugestoes-validadas.json').exists())
-            tentadas += 1
-            em_c += ok
-    with capsys.disabled():
-        print('\n[medicao E1] escolha de teste: %d de %d tentadas deixam o job em (c)' % (em_c, tentadas))
-    _gravar_medicao('escolha_de_teste', {'em_c': em_c, 'tentadas': tentadas})
-    assert em_c == tentadas == 4
 
 
 def test_regra_das_miniaturas_no_psd_do_roteiro(kv_e1):

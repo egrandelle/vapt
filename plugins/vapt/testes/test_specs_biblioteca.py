@@ -104,7 +104,7 @@ def _job_real(base, pasta, vid, arquivos):
     for a in arquivos:
         shutil.copyfile(a, origem / vid / a.name)
     (base / 'kv.psd').write_bytes(psd_minimo())
-    nucleo.criar(base / 'job', base / 'kv.psd', 'c', specs=origem)
+    nucleo.criar(base / 'job', base / 'kv.psd', specs=origem)
     return base / 'job'
 
 

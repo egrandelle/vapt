@@ -8,7 +8,7 @@ Criterios cobertos aqui:
     DA decide fica pendente;
   - o passo 3 espera o passo 2, com o aviso em portugues, e aparece depois que o passo 2 passa na conferencia, pelo
     GET do estado, sem abrir a tela de novo;
-  - modo de dados, prancheta, giro de cada formato, passo 2, versao da galeria, "Confirmar familia" e "Salvar e
+  - prancheta, giro de cada formato, passo 2, versao da galeria, "Confirmar familia" e "Salvar e
     seguir" pelas rotas de escrita, no modo de teste, terminam num briefing-confirmado.json valido e numa derivacao,
     que passa na conferencia do giro e das familias do portao de entrega;
   - o ato de spec da tela deixa a fase das specs em dia, e a tela que nao consegue se atualizar avisa o DA;
@@ -82,7 +82,7 @@ def _criar(tmp_path, psd=None, folhas=FOLHAS):
             (specs / rel).write_text(texto, encoding='utf-8')
     job = tmp_path / 'job'
     psd = psd or tp._psd_hostil
-    nucleo.criar(job, psd(tmp_path / 'origem' / 'kv.psd', autoteste.NOME_PS), 'c', fontes=[fontes], specs=specs)
+    nucleo.criar(job, psd(tmp_path / 'origem' / 'kv.psd', autoteste.NOME_PS), fontes=[fontes], specs=specs)
     r = nucleo.proxima(job, todas=True)
     assert r.codigo == 0, (r.situacao, r.linhas_humanas)
     laudo = contratos.ler(job / 'laudo' / 'laudo.json', 'laudo/1')
@@ -164,8 +164,8 @@ def test_tela_abre_no_job_novo_sem_gravar_briefing(novo):
     formatos = {f['chave']: f for f in e['lido']['specs']['formatos']}
     assert len(formatos) == 2 and all(f['sem_folha'] is False for f in formatos.values())
     assert {k.rsplit('|', 1)[1] for k in formatos} == {'640x320', '300x600'}
-    # nada decidido: o modo, o giro de cada formato, as funcoes e o passo 3 esperam o DA
-    assert e['lido']['modo_dados']['escolhido'] is None
+    # nada decidido: o giro de cada formato, as funcoes e o passo 3 esperam o DA; o modo de dados saiu (decisao 229)
+    assert 'modo_dados' not in e['lido']
     assert all(f['rotacao'] is None and f['giro_da_folha'] is None for f in formatos.values())
     giro = next(x for x in e['faltam'] if x['texto'] == te.GIRO_SEM_ESCOLHA)
     assert giro['ir'] == {'passo': 'lido'} and _sem_travessao(giro['texto'])
@@ -205,7 +205,6 @@ def _ate_salvar(s, biscoito, job, funcoes, quadro=None, rotacoes=None):
     """Do job novo ao "Salvar e seguir" pelas rotas de escrita, no modo de teste: o DA confirma a medida de cada
     formato no passo 1 e segue. Devolve as familias do rascunho."""
     _confirmar_medidas(s, biscoito, job)
-    assert _ato(s, biscoito, 'modo_dados', {'modo': 'c'}) == (200, 200)
     # sem o passo 2, o passo 3 espera e nada e salvo
     assert _ato(s, biscoito, 'salvar', {'rascunho': {}})[0] == 403
     p2 = dict(_passo_2(funcoes), **_passo_1(_estado(s, biscoito), rotacoes, quadro))
@@ -304,7 +303,6 @@ def test_giro_de_cada_formato_e_escolha_do_da_no_rascunho(novo):
     conteudo, s = _servidor(job)
     try:
         biscoito = tts._entrar(s)
-        assert _ato(s, biscoito, 'modo_dados', {'modo': 'c'}) == (200, 200)
         fs = _estado(s, biscoito)['lido']['specs']['formatos']
         largo = next(f for f in fs if f['chave'].endswith('640x320'))
         meia = next(f for f in fs if f['chave'].endswith('300x600'))
@@ -325,7 +323,7 @@ def test_giro_de_cada_formato_e_escolha_do_da_no_rascunho(novo):
         assert {'codigo': 'rotacao_sem_escolha', 'formato': meia['id']} in salvar.pendencias(job, conteudo)
         dados = tr.ler(job, tr.laudo_sha256(job))[0]
         b = salvar.montar(job, conteudo, dados, origem='da', meio='tela', por={'usuario': None, 'maquina': None},
-                          quando=mb.agora(), modo='c')
+                          quando=mb.agora())
         assert {f['id']: f.get('rotacao') for f in b['formatos']} == {largo['id']: {'graus': 90, 'sentido': 'horario'},
                                                                        meia['id']: None}
     finally:
@@ -340,7 +338,6 @@ def test_familia_de_antes_do_giro_nao_e_confirmada_nem_salva(novo):
     _conteudo, s = _servidor(job)
     try:
         biscoito = tts._entrar(s)
-        assert _ato(s, biscoito, 'modo_dados', {'modo': 'c'}) == (200, 200)
         p2 = dict(_passo_2(funcoes), **_passo_1(_estado(s, biscoito)))
         assert _rascunho(s, biscoito, {}, p2) == 200
         e = _estado(s, biscoito)
@@ -407,7 +404,7 @@ def test_pranchetas_do_job_novo_ao_briefing_que_passa_no_giro_e_nas_familias(com
     for f in dados['familias'].values():
         f['confirmacao'] = dict(f['confirmacao'], origem='da', meio='tela')
     da = salvar.montar(job, conteudo, dados, origem='da', meio='tela', por={'usuario': 'da', 'maquina': 'estacao'},
-                       quando=mb.agora(), modo='c')
+                       quando=mb.agora())
     contratos.validar(da, mb.ESQUEMA)
     assert (da['cabecalho']['origem'], da['cabecalho']['meio']) == ('da', 'tela')
     assert da['quadro'] == {'valor': peca, 'situacao': 'confirmado', 'origem': {'tipo': 'da', 'ref': salvar.REF_RASCUNHO}}
@@ -555,7 +552,7 @@ def _depois_do_primeiro_salvar(job, funcoes, familias):
     laudo = contratos.ler(job / mb.ARQUIVO_LAUDO, 'laudo/1')
     assert mb.conferir(laudo, b, estado['job_id']) == [] and mb.desatualizado(job, b) == []
     assert {x['layer_id']: x['funcao']['valor'] for x in b['funcoes']} == funcoes
-    assert b['modo_dados']['valor'] == 'c'
+    assert 'modo_dados' not in b
     assert {f['chave'].rsplit('|', 1)[1] for f in b['formatos']} == {'640x320', '300x600'}
     assert all(f['rotacao'] == ROT0 for f in b['formatos'])
     assert {c['familia'] for c in b['composicoes']} == set(familias)
@@ -718,7 +715,6 @@ def test_formato_com_medida_por_confirmar_tem_estado_proprio_e_item_no_que_falta
         biscoito = tts._entrar(s)
         chave = _confirmar_medida(s, biscoito, job, '640x320')
         assert mb.arquivo_de_specs(job) == mb.ARQUIVO_FORMATOS
-        assert _ato(s, biscoito, 'modo_dados', {'modo': 'c'}) == (200, 200)
         p2 = dict(_passo_2(funcoes), **_passo_1(_estado(s, biscoito)))
         assert _rascunho(s, biscoito, {}, p2) == 200
         e = _estado(s, biscoito)
@@ -749,7 +745,6 @@ def test_sem_medida_confirmada_nenhum_formato_deriva_do_rascunho(novo):
     _conteudo, s = _servidor(job)
     try:
         biscoito = tts._entrar(s)
-        assert _ato(s, biscoito, 'modo_dados', {'modo': 'c'}) == (200, 200)
         p2 = dict(_passo_2(funcoes), **_passo_1(_estado(s, biscoito)))
         assert _rascunho(s, biscoito, {}, p2) == 200
         e0 = _estado(s, biscoito)
@@ -778,7 +773,6 @@ def test_familia_com_medida_por_confirmar_nao_e_confirmada_as_cegas(novo):
     try:
         biscoito = tts._entrar(s)
         _confirmar_medida(s, biscoito, job, '640x320')
-        assert _ato(s, biscoito, 'modo_dados', {'modo': 'c'}) == (200, 200)
         p2 = dict(_passo_2(funcoes), **_passo_1(_estado(s, biscoito)))
         assert _rascunho(s, biscoito, {}, p2) == 200
         e = _estado(s, biscoito)
@@ -860,7 +854,6 @@ def test_confirmacao_sem_galeria_nao_vale_quando_a_galeria_aparece(tmp_path):
     try:
         b = tts._entrar(s)
         _confirmar_medida(s, b, job, '640x320')
-        assert _ato(s, b, 'modo_dados', {'modo': 'c'}) == (200, 200)
         p2 = dict(_passo_2(funcoes), **_passo_1(_estado(s, b)))
         assert _rascunho(s, b, {}, p2) == 200
         e = _estado(s, b)
@@ -902,7 +895,6 @@ def test_botao_da_familia_com_spec_por_confirmar_fica_desligado_no_chromium(tmp_
     try:
         b = tts._entrar(s)
         _confirmar_medida(s, b, job, '640x320')
-        assert _ato(s, b, 'modo_dados', {'modo': 'c'}) == (200, 200)
         p2 = dict(_passo_2(funcoes), **_passo_1(_estado(s, b)))
         assert _rascunho(s, b, {}, p2) == 200
     finally:

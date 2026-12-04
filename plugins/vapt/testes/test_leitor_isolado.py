@@ -192,7 +192,7 @@ def test_cli_ler_avulso(casos, tmp_path, monkeypatch, capsys):
     contratos.validar(env, 'envelope/1')
     assert codigo == 0 and env['comando'] == 'ler' and env['contagens']['camadas'] == 4
     assert env['contagens']['cobertas_no_kv'] == 2 and len(env['ids']['arquivo_sha256']) == 64
-    assert 'conteudo' not in env  # sem job, modo c
+    assert 'conteudo' not in env  # sem job, sem conteudo (decisoes-v1.md, 229, item 5)
     texto = json.dumps(env, ensure_ascii=False)
     for nome in ('fundo-coberto', 'elemento-coberto', 'tampa-opaca', str(tmp_path)):
         assert nome not in texto
@@ -285,7 +285,8 @@ def test_ler_avulso_nao_tem_opcao_de_modo_de_dados(casos, tmp_path):
     p = subprocess.run([sys.executable, '-I', '-B', '-m', 'vapt', '--envelope', 'ler', str(casos['simples']['psd']),
                         '--saida', str(tmp_path / 's'), '--modo-dados', 'a'], capture_output=True, timeout=120)
     env = json.loads(p.stdout.decode('utf-8').strip())
-    assert env['codigo'] == int(Codigo.USO) and env['modo_dados'] == 'c' and 'conteudo' not in env
+    assert env['codigo'] == int(Codigo.USO) and 'modo_dados' not in env and 'conteudo' not in env
+    assert not (tmp_path / 's').exists()
 
 
 # ------------------------------------------------------------------ correcoes da reverificacao do M1
@@ -325,7 +326,7 @@ def test_alarme_de_auditoria_no_filho_do_smart_object_sai_com_codigo_5(casos, tm
     # mesmo com o codigo 0 vindo de fora, a recusa de auditoria no laudo decide
     r0 = leitor.resultado_de(Codigo.OK, laudo, extras)
     assert r0.codigo == int(Codigo.AUDITORIA) and r0.o_que_fazer == leitor.O_QUE_FAZER[Codigo.AUDITORIA]
-    assert envelope.montar(r0, 'c')['codigo'] == int(Codigo.AUDITORIA)
+    assert envelope.montar(r0)['codigo'] == int(Codigo.AUDITORIA)
 
 
 @pytest.mark.parametrize('situacao, opcao, ids', [

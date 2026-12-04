@@ -227,10 +227,13 @@ def decisoes_minimas(laudo, alvo, quadro=None):
 
 
 FRASE_PEDIR_SUGESTOES = 'Para ver sugestões de função, escreva ao Claude: quero sugestões'
+# decisoes-v1.md, 190 (Q7) e 192, mantidas pela 229 (2): o risco da miniatura que a tela avisa ao DA
+AVISO_MINIATURA = ('A miniatura que vai ao Claude leva só camada sem texto. Uma letra desenhada em pixel ou em forma '
+                   'vetorial o Vapt não enxerga como texto, e ela pode ir na imagem.')
 
 
-def _sem_sugestao(modo):
-    return {'modo': modo, 'sha256': None, 'sugestoes': []}
+def _sem_sugestao():
+    return {'sha256': None, 'sugestoes': []}
 
 
 # revisao do S4: o laudo nao muda com a tela aberta, e a rota leve e consultada a cada poucos segundos. O que ela usa do
@@ -256,45 +259,41 @@ def _laudo_das_sugestoes(pasta):
     return sha, ids
 
 
-def sugestoes_na_tela(pasta, teto=None):
+def sugestoes_na_tela(pasta):
     """M7c, S4 (decisoes-v1.md, 162 e 190, Q4): o que a tela mostra ao lado de cada funcao, lido de
     sugestoes/sugestoes-validadas.json (o arquivo que o motor gravou depois de conferir o do Claude;
-    vapt.sugestao.importar). {'modo': o modo efetivo de agora, 'sha256': o do arquivo mostrado ou None,
-    'sugestoes': [{'layer_id', 'funcao', 'alternativa'}] pela ordem do layer_id}. Nada aparece quando o modo efetivo
-    (escolha do DA limitada pelo teto do job, o da linha de comando e o do processo) e c, quando o arquivo e de outro
-    modo, de outro job ou de outro KV, ou quando nao se le; o alvo que o laudo nao tem mais sai. So ids e o enum de
-    funcoes: nenhum nome nem texto. Le e nunca grava: a sugestao so vira valor com o clique do DA. O arquivo validado
-    acima de LIMITE_BYTES da importacao nao se le, e o laudo so e lido de novo quando muda (_laudo_das_sugestoes)."""
+    vapt.sugestao.importar). {'sha256': o do arquivo mostrado ou None, 'sugestoes': [{'layer_id', 'funcao',
+    'alternativa'}] pela ordem do layer_id}. Nada aparece quando o arquivo e de outro job ou de outro KV, ou quando
+    nao se le; o alvo que o laudo nao tem mais sai. O modo_dados do arquivo de antes da 0.23.0 e ignorado. So ids e o
+    enum de funcoes: nenhum nome nem texto. Le e nunca grava: a sugestao so vira valor com o clique do DA. O arquivo
+    validado acima de LIMITE_BYTES da importacao nao se le, e o laudo so e lido de novo quando muda
+    (_laudo_das_sugestoes)."""
     import hashlib
     import json
     from pathlib import Path
 
-    from vapt.sugestao import importar, pacote
+    from vapt.sugestao import importar
     pasta = Path(pasta)
     try:
         estado = contratos.ler(pasta / 'estado.json', 'estado/1')
     except (contratos.ErroContrato, OSError, ValueError):
-        return _sem_sugestao('c')
-    modo = pacote.modo_do_job(pasta, estado, teto)
-    if modo not in ('a', 'b'):
-        return _sem_sugestao('c')
+        return _sem_sugestao()
     arq = pasta / importar.ARQUIVO_VALIDADAS
     try:
         if arq.is_symlink() or not arq.is_file() or arq.stat().st_size > importar.LIMITE_BYTES:
-            return _sem_sugestao(modo)
+            return _sem_sugestao()
         bruto = arq.read_bytes()
         if len(bruto) > importar.LIMITE_BYTES:
-            return _sem_sugestao(modo)
+            return _sem_sugestao()
         dados = contratos.validar(json.loads(bruto.decode('utf-8')), importar.CONTRATO)
         kv_sha256, ids = _laudo_das_sugestoes(pasta)
     except (contratos.ErroContrato, OSError, ValueError, UnicodeDecodeError):
-        return _sem_sugestao(modo)
-    if dados.get('modo_dados') != modo or dados.get('job_id') != estado.get('job_id') or \
-            dados.get('arquivo_sha256') != kv_sha256:
-        return _sem_sugestao(modo)
+        return _sem_sugestao()
+    if dados.get('job_id') != estado.get('job_id') or dados.get('arquivo_sha256') != kv_sha256:
+        return _sem_sugestao()
     itens = sorted(({'layer_id': x['layer_id'], 'funcao': x['funcao'], 'alternativa': x['alternativa']}
                     for x in dados['sugestoes'] if x['layer_id'] in ids), key=lambda x: x['layer_id'])
-    return {'modo': modo, 'sha256': hashlib.sha256(bruto).hexdigest(), 'sugestoes': itens}
+    return {'sha256': hashlib.sha256(bruto).hexdigest(), 'sugestoes': itens}
 
 
 def rascunho_de_escolhas(escolhas, observacao='observacao do teste'):

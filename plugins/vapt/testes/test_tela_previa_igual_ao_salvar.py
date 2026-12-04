@@ -80,7 +80,6 @@ def _salvar(j, conteudo, escolhas):
         corpo = dict({'job_id': s.job_id, 'laudo_sha256': s.laudo_sha256, 'familias': familias},
                      **kv.passo_2(j['funcoes']))
         assert tte._escrever(s, '/api/rascunho', corpo, cookie=biscoito)[0] == 200
-        _ato(s, biscoito, 'modo_dados', {'modo': 'c'})
         for gid, e in familias.items():
             _ato(s, biscoito, 'familia', {'familia': gid, 'versao': e['versao'], 'edicoes': e['edicoes'],
                                           'quebras': e['quebras']})
@@ -275,7 +274,6 @@ def test_versao_gravada_que_a_galeria_nao_tem_mais_nao_trava_a_familia(tmp_path)
         corpo = dict({'job_id': s.job_id, 'laudo_sha256': s.laudo_sha256, 'familias': familias},
                      **kv.passo_2(j['funcoes']))
         assert tte._escrever(s, '/api/rascunho', corpo, cookie=biscoito)[0] == 200
-        _ato(s, biscoito, 'modo_dados', {'modo': 'c'})
         for g, f in familias.items():
             # o que a pagina manda: sem galeria, a versao vai nula (tela.js, atualizarBotaoFamilia)
             _ato(s, biscoito, 'familia', {'familia': g, 'versao': None if g == gid else f['versao'], 'edicoes': [],
@@ -321,7 +319,6 @@ def test_confirmacao_da_tela_de_antes_da_previa_igual_ao_salvar_cai(tmp_path):
         corpo = dict({'job_id': s.job_id, 'laudo_sha256': s.laudo_sha256, 'familias': familias},
                      **kv.passo_2(j['funcoes']))
         assert tte._escrever(s, '/api/rascunho', corpo, cookie=biscoito)[0] == 200
-        _ato(s, biscoito, 'modo_dados', {'modo': 'c'})
         for g, e in familias.items():
             _ato(s, biscoito, 'familia', {'familia': g, 'versao': e['versao'], 'edicoes': [], 'quebras': []})
     finally:

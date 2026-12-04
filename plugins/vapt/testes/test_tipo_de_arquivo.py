@@ -28,7 +28,6 @@ def _job(tmp_path, texto):
     job = tsp._job(tmp_path, {'portal/folha.csv': texto})
     importar.importar(job)
     tl._laudo_de_mentira(job)
-    tl._sem_escolha_do_da(job)
     return job
 
 

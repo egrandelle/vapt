@@ -18,7 +18,7 @@ Nada aqui foi executado ainda. Adicionar o marketplace e instalar o plugin muda 
 
 | Item | Situação conferida |
 |---|---|
-| Claude Code | 2.1.300 (`claude --version`). O `/plugin install ... --marketplace` pede 2.1.275 ou mais novo, o `claude plugin install ... --marketplace` pede 2.1.292, e campo `options` em `userConfig` pede 2.1.271 |
+| Claude Code | 2.1.300 (`claude --version`). O `/plugin install ... --marketplace` pede 2.1.275 ou mais novo, e o `claude plugin install ... --marketplace` pede 2.1.292 |
 | Python no PATH | `C:\Python314\python.exe`, Python 3.14.2. Também existe o atalho `python3` da Microsoft Store em `WindowsApps`; o doctor chama `python`, sem o 3 |
 | Remoto do repositório | `https://github.com/egrandelle/vapt.git`, ramo `main` |
 | Credencial do git | `credential.helper = manager` (Git Credential Manager). Não há chave SSH, então o caminho é HTTPS |
@@ -54,12 +54,12 @@ Cada passo numerado é uma ação de quem instala. Anote o tempo e o que aparece
    /plugin install vapt@vapt
    ```
 
-   Escolha o escopo do usuário. O diálogo de configuração abre e pede o **Teto do modo de dados**. Para o teste interno sem autorização de envio de material de cliente, escolha `c` (arquitetura-v1.md, 7.4).
+   Escolha o escopo do usuário. O plugin não pede configuração nenhuma na instalação (decisão 229: sem modo de dados e sem teto).
 
-   Pelo terminal, os passos 4 e 5 viram um comando só, que não abre o diálogo e recebe o teto por `--config` (https://code.claude.com/docs/en/plugins/components.md, Ask the user for configuration values):
+   Pelo terminal, os passos 4 e 5 viram um comando só:
 
    ```
-   claude plugin install vapt --marketplace https://github.com/egrandelle/vapt.git --config teto_modo_dados=c
+   claude plugin install vapt --marketplace https://github.com/egrandelle/vapt.git
    ```
 
 6. **Abrir uma sessão nova, Local, numa pasta de trabalho.** Plugins não funcionam em sessão na nuvem nem em WSL (https://code.claude.com/docs/en/desktop.md). Abrir a sessão não prepara nada, porque o plugin não tem ganchos.
