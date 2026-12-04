@@ -46,7 +46,6 @@ from vapt.chromium import navegador, servidor
 from vapt.derivacao import quebras as mq
 from vapt.fontes import casamento, conferencia, medicao
 
-PERFIL = 'medida-quebras'
 CACHE_MAX = 512  # numero-neutro: medidas guardadas no processo (cada uma e um dicionario pequeno)
 INTERVALO_SERVIDOR_ABERTO_S = 0.01  # numero-neutro: intervalo de consulta do servidor da pagina, so com o aberto
 
@@ -121,7 +120,7 @@ def _conferir(url_entrada, familias, servidos):
             return aberto.conferir(url_entrada, familias, [], servidos=servidos)
         except navegador.ErroNavegador:
             pass  # este pedido sai pelo caminho frio; o aberto abre de novo no proximo (vapt.chromium.aberto)
-    perfil = navegador.perfil_curto() / PERFIL
+    perfil = navegador.perfil_curto()
     try:
         return navegador.conferir(url_entrada, perfil, familias, [])
     finally:

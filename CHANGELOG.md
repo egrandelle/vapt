@@ -2,6 +2,15 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.22.1 (04/12/2026): quatro correções do relatório do codebase
+
+A análise do codebase de 04/12 achou quatro defeitos. Os quatro estão corrigidos (decisão 228).
+
+- Atualizar o plugin não pede mais para importar as specs de novo. Até aqui, cada versão nova trocava uma linha nos perfis de specs da biblioteca, e isso marcava a fase specs de todo job como desatualizada, sem nenhuma spec mudar.
+- A ligação da folha de spec aos campos não cai mais por causa da rotação. O Claude recebia a rotação como campo aceito, mas o Vapt recusava a proposta com ela, e a fase specs falhava.
+- A tela usa a mesma folga de borda que a derivação e o render (1 px). Antes, o Tamanho usava meio pixel para decidir se o elemento chegava à borda.
+- A medida das quebras de texto não deixa mais uma pasta vazia na pasta temporária do Windows a cada medida. As pastas vazias que já sobraram não atrapalham o Vapt.
+
 ## 0.22.0 (03/12/2026): o Vapt não roda mais nada ao abrir a sessão
 
 Até aqui, o Vapt preparava o ambiente Python toda vez que uma sessão do Claude Code abria, em qualquer projeto. Agora o plugin não tem mais ganchos (decisões 226, item 5, e 227).

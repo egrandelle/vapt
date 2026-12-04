@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Versao do plugin: uma fonte so (o manifesto), com a entrada do CHANGELOG e as bibliotecas de specs na mesma versao.
+"""Versao do plugin: uma fonte so (o manifesto), com a entrada do CHANGELOG na mesma versao. As bibliotecas de specs
+ficam congeladas e nao seguem o manifesto (0.22.1: o hash delas entra na fase specs).
 
 A versao vem so de .claude-plugin/plugin.json (vapt.__version__ le de la). O M7c entrega contratos novos
 (pacote-modelo/2, sugestoes/1, medicoes-sugestao/1), e a versao que os leva e a 0.9.0 ou uma posterior; perfil-marca/1
@@ -80,9 +81,17 @@ def test_changelog_sem_travessao_nem_meia_risca():
     assert '—' not in texto and '–' not in texto
 
 
-def test_bibliotecas_de_specs_na_versao_do_manifesto():
-    versao = _versao_do_manifesto()
+# a versao gravada nos perfis da biblioteca: muda so quando dev/gerar_biblioteca_specs.py gera os perfis de novo
+# (e entao a fase specs de todo job fica desatualizada uma vez, de proposito), nunca a cada versao do plugin
+MOTOR_VERSAO_DOS_PERFIS = '0.22.0'
+
+
+def test_bibliotecas_de_specs_nao_sobem_com_o_manifesto():
+    """O hash da biblioteca entra na validade da fase specs (job/fases.py). Se o motor_versao seguisse o manifesto,
+    toda versao nova do plugin desatualizaria a fase specs de todo job sem nenhuma spec mudar (ate a 0.22.0, 22 dos
+    23 commits na biblioteca so trocavam essa linha; o primeiro criou os arquivos)."""
     arquivos = sorted((RAIZ_PLUGIN / 'biblioteca-specs').glob('*.json'))
     assert arquivos
     for arq in arquivos:
-        assert json.loads(arq.read_text(encoding='utf-8'))['motor_versao'] == versao, arq.name
+        assert json.loads(arq.read_text(encoding='utf-8'))['motor_versao'] == MOTOR_VERSAO_DOS_PERFIS, arq.name
+    assert _tupla(MOTOR_VERSAO_DOS_PERFIS) <= _tupla(_versao_do_manifesto())

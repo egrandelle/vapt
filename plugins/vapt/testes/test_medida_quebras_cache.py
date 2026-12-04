@@ -311,3 +311,26 @@ def test_pagina_sem_quebra_no_rascunho_mostra_as_linhas_do_kv(job, modelo):
             mm.limpar_cache()
     assert ' '.join(tp.LINHAS_DUAS) not in linhas, linhas
     assert all(x in linhas for x in tp.LINHAS_DUAS), linhas
+
+
+@pytest.mark.parametrize('chromium_falha', [False, True])
+def test_a_medida_fria_nao_deixa_pasta_na_pasta_temporaria(tmp_path, monkeypatch, chromium_falha):
+    """O caminho frio apaga a pasta inteira do perfil curto, e nao so uma subpasta dela (04/12: 12.540 pastas dsd-
+    vazias tinham sobrado na pasta temporaria de uma maquina)."""
+    import tempfile
+    from pathlib import Path
+    monkeypatch.setattr(tempfile, 'tempdir', str(tmp_path))
+    monkeypatch.setattr(mm, '_aberto', None)
+
+    def conferir(_url, perfil, _familias, _textos):
+        (Path(perfil) / 'Default').mkdir(parents=True)  # o Chromium enche o perfil
+        if chromium_falha:
+            raise navegador.ErroNavegador('teste')
+        return {'status': {}}
+    monkeypatch.setattr(mm.navegador, 'conferir', conferir)
+    if chromium_falha:
+        with pytest.raises(navegador.ErroNavegador):
+            mm._conferir('http://127.0.0.1:1/', [], [])
+    else:
+        mm._conferir('http://127.0.0.1:1/', [], [])
+    assert list(tmp_path.iterdir()) == []

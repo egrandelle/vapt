@@ -2744,6 +2744,8 @@ def montar(pasta, teto=None):
               'faltam': [],
               # a tolerancia da intencao de alinhamento e os limites do tamanho no palco (M7b, D3)
               'edicao': {'tolerancia_alinhamento': limites.valor('derivacao.alinhamento_intencao_tolerancia'),
+                         # a folga, em px da peca, do elemento que chega a borda: a mesma da derivacao e do render
+                         'tolerancia_borda_px': limites.valor('derivacao.enquadramento_tolerancia_px'),
                          'escala_min': limites.valor('tela.escala_min'),
                          'escala_max': limites.valor('tela.escala_max'),
                          # decisao 222: quem pode achatar ou esticar, e a frase de quem nao pode (fora do palco: o

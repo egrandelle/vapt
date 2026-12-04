@@ -20,6 +20,15 @@ CONTRATO = 'pacote-specs/1'
 ARQUIVO_PACOTE = Path('sugestoes') / 'pacote-specs.json'
 
 
+def campos_do_mapeamento():
+    """Os nomes de campo que o contrato mapeamento-specs/1 aceita, na ordem alfabetica. O pacote manda ao Claude
+    exatamente esta lista: um campo de specs.modelo.CAMPOS fora do contrato (a rotacao) faria a leitura da proposta
+    recusar o arquivo inteiro e derrubar a fase specs."""
+    from vapt.specs import importar
+    esquema = contratos.carregar_esquema(importar.ESQUEMA_MAPEAMENTO)
+    return sorted(esquema['properties']['propostas']['items']['properties']['campo']['enum'])
+
+
 def montar_pacote(rascunho, modo, *, job_id=None, detector=None):
     """Devolve (pacote, achados). O pacote vale contra pacote-specs/1."""
     from vapt.specs import modelo
@@ -55,7 +64,7 @@ def montar_pacote(rascunho, modo, *, job_id=None, detector=None):
                                 'rotulo': t.get('rotulo'), 'secao': secao,
                                 'mapeado': (f['id'], t['id']) in mapeados})
     pacote = {'esquema': CONTRATO, 'modo_dados': modo, 'job_id': job_id, 'exposto': {'textos': abre},
-              'campos': sorted(c for c in modelo.CAMPOS),
+              'campos': campos_do_mapeamento(),
               'contagens': {'folhas': len(rascunho['folhas']), 'trechos': n_trechos,
                             'trechos_mapeados': len(mapeados), 'formatos': len(rascunho['formatos'])},
               'folhas': [], 'alvos': [], 'trechos': trechos}

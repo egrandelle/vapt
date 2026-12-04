@@ -166,6 +166,12 @@ def test_estado_manda_os_limites_da_escala_a_pagina(conteudo_escala):
     assert conteudo_escala['estado']['edicao']['escala_max'] == 10.0
 
 
+def test_estado_manda_a_folga_da_borda_do_registro_a_pagina(conteudo_escala):
+    """04/12: a pagina tinha a folga da borda copiada (0,5 e 1) e uma copia divergia do registro (1,0)."""
+    folga = limites.valor('derivacao.enquadramento_tolerancia_px')
+    assert conteudo_escala['estado']['edicao']['tolerancia_borda_px'] == folga
+
+
 def test_previa_escala_a_assinatura_a_155_em_cada_arquivo(job_escala, conteudo_escala):
     gid = _familia(conteudo_escala)
     eid = job_escala['assinatura']

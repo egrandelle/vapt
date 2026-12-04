@@ -258,8 +258,11 @@
   // revisao 0.9.4: o corpo minimo do campo de texto no palco, em px da tela (abaixo dele o palco aproxima antes de
   // abrir o campo). numero-neutro: legibilidade da tela, nao e regra do Vapt
   const CAMPO_CORPO_MIN_PX = 14;
-  // a folga, em px da peca, do escolhido que chega a borda (a de derivacao.enquadramento_tolerancia_px no Vapt)
-  const BORDA_PX = 0.5;
+  /* a folga, em px da peca, do elemento que chega a borda: vem do Vapt (estado.edicao.tolerancia_borda_px, que e
+     derivacao.enquadramento_tolerancia_px), a mesma da derivacao e do render */
+  function bordaPx() {
+    return ((estado && estado.edicao) || {}).tolerancia_borda_px || 0;
+  }
   const FRASE_GRUPO_MISTO = 'Os elementos escolhidos têm tamanhos diferentes. Em Tamanho, 100% é o tamanho de cada ' +
     'um quando você escolheu o grupo.';
   const APAGAR_SO_UM ='Para apagar, escolha um elemento só. Com vários escolhidos, nenhum é apagado.';
@@ -5227,8 +5230,8 @@
     if (velho) return velho[0] === 0.5 && velho[1] === 0.5 ? undefined : velho;
     const c = caixaDoGrupo(ids);
     const lado = function (a, b, total) {
-      const antes = a <= BORDA_PX;
-      const depois = b >= total - BORDA_PX;
+      const antes = a <= bordaPx();
+      const depois = b >= total - bordaPx();
       return antes && !depois ? 0 : (depois && !antes ? 1 : 0.5);
     };
     const fx = lado(c[0], c[2], m.largura);
@@ -6594,8 +6597,6 @@
   const PODE_CONFIRMAR_COM_AVISO = 'Você pode confirmar assim. O Vapt guarda o aviso.';
   const AVISO_ACEITO_NA_FAMILIA = 'Você confirmou esta família com aviso. O Vapt guardou o aviso.';
   const MARCA_BORDA = 'passa da borda';
-  /* a folga, em px da peca, da tinta do texto editado na borda (a de derivacao.enquadramento_tolerancia_px no Vapt) */
-  const TEXTO_BORDA_PX = 1;
   const SITUACAO_QUEBRA = {
     kv: 'As quebras são as do KV.',
     editado: 'As linhas são as que você escreveu. O Vapt não quebra o texto sozinho.',
@@ -6743,7 +6744,8 @@
     return Array.from(area.querySelectorAll('.texto.editado')).some(function (no) {
       const c = (no.dataset.caixaTinta || '').split(',').map(parseFloat);
       if (c.length !== 4 || c.some(function (v) { return !isFinite(v); })) return false;
-      return c[0] < -TEXTO_BORDA_PX || c[1] < -TEXTO_BORDA_PX || c[2] > W + TEXTO_BORDA_PX || c[3] > H + TEXTO_BORDA_PX;
+      const tol = bordaPx();
+      return c[0] < -tol || c[1] < -tol || c[2] > W + tol || c[3] > H + tol;
     });
   }
   /* os membros da previa de agora em que o texto editado passa da borda */

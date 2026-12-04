@@ -380,6 +380,20 @@ def test_proposta_do_claude_nunca_alcanca_o_digitado(sem_folha):
     assert not [a for a in pacote['alvos'] if a['id'].startswith('digitado') or a.get('folha') == 'tela']
 
 
+def test_pacote_manda_ao_claude_so_os_campos_que_o_mapeamento_aceita(sem_folha):
+    """04/12: a rotacao ia na lista do pacote, o contrato do mapeamento a recusava, e a proposta com ela derrubava a
+    fase specs. Toda proposta com um campo da lista passa no contrato."""
+    from vapt import contratos
+    from vapt.specs import modelo
+    from vapt.sugestao import specs as pacote_specs
+    job, _funcoes = sem_folha
+    pacote, _achados = pacote_specs.montar_pacote(_rascunho(job), 'b', job_id='ab' * 16)
+    assert pacote['campos'] == pacote_specs.campos_do_mapeamento() and 'rotacao' not in pacote['campos']
+    assert set(pacote['campos']) <= set(modelo.CAMPOS)
+    contratos.validar({'esquema': 'mapeamento-specs/1', 'propostas': [
+        {'folha': 'f0123abcd', 'trecho': 'p01-t001', 'campo': c, 'alvo': None} for c in pacote['campos']]}, 'mapeamento-specs/1')
+
+
 def test_conferir_literais_aceita_o_digitado_e_recusa_o_numero_de_fora(sem_folha):
     job, _funcoes = sem_folha
     assert _ato(job, _acrescentar('640x320'))[:2] == (200, 200)
