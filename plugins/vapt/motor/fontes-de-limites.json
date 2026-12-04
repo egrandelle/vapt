@@ -320,7 +320,7 @@
   },
   {
    "id": "ambiente.trava_preparo_max_s",
-   "valor": 600,
+   "valor": 900,
    "unidade": "segundos de idade da trava do preparo",
    "fonte": {
     "arquivo": "arquitetura-v1.md",
@@ -328,7 +328,7 @@
    },
    "situacao": "a_calibrar",
    "efeito": "registra",
-   "nota": "Trava mais velha que o timeout padrao do gancho (600 s, hooks.md) e de um preparo que morreu."
+   "nota": "Trava mais velha que 900 s e de um preparo que morreu. A skill doctor roda o preparo com o timeout de 600000 ms (600 s) da ferramenta Bash; os 300 s a mais cobrem o python que segue vivo depois do corte da ferramenta."
   },
   {
    "id": "segredos.entropia_min_bits",

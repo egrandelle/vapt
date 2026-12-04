@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Gancho SessionStart e script de preparo do ambiente (scripts/preparar_ambiente.py).
+"""Script de preparo do ambiente (scripts/preparar_ambiente.py), que a skill doctor roda. O plugin nao tem ganchos.
 
 Nada aqui instala pacote nem baixa o Chromium: o executor de comandos e trocado por um falso, que so registra o
 pedido e cria o arquivo do Python do venv, o browsers.json do Playwright e a marca de instalacao do headless shell. O teste pela linha de comando usa um registro que recusa a versao do Python, para o
@@ -8,6 +8,7 @@ script parar antes de criar qualquer coisa.
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -146,6 +147,42 @@ def test_versao_nova_do_plugin_com_o_mesmo_lock_so_religa_o_motor(raiz, dados, t
     assert ex.etapas == ['motor', 'conferir'] and 'religado' in linha
     interp = json.loads((dados / 'interpretador.json').read_text(encoding='utf-8'))
     assert pa.mesmo_caminho(interp['plugin_root'], raiz_nova)
+
+
+def _com_versao(raiz, versao):
+    (raiz / '.claude-plugin').mkdir(exist_ok=True)
+    (raiz / '.claude-plugin' / 'plugin.json').write_text(json.dumps({'name': 'vapt', 'version': versao}),
+                                                          encoding='utf-8')
+    return raiz
+
+
+def test_interpretador_grava_a_versao_do_plugin(raiz, dados):
+    pa.preparar(_com_versao(raiz, '0.1.0'), dados, executar=Executor(), python_base='python-base')
+    interp = json.loads((dados / 'interpretador.json').read_text(encoding='utf-8'))
+    assert interp['plugin_versao'] == '0.1.0'
+
+
+def test_sessao_antiga_nao_volta_o_motor_da_versao_nova(raiz, dados, tmp_path):
+    _com_versao(raiz, '0.1.0')
+    pa.preparar(raiz, dados, executar=Executor(), python_base='python-base')
+    raiz_nova = _com_versao(_raiz_falsa(tmp_path / 'cache' / 'vapt' / '0.10.0'), '0.10.0')
+    pa.preparar(raiz_nova, dados, executar=Executor(), python_base='python-base')
+    ex = Executor()
+    linha = pa.preparar(raiz, dados, executar=ex, python_base='python-base')
+    assert ex.etapas == [] and 'versão mais nova do Vapt (0.10.0)' in linha and 'abra uma nova' in linha
+    interp = json.loads((dados / 'interpretador.json').read_text(encoding='utf-8'))
+    assert pa.mesmo_caminho(interp['plugin_root'], raiz_nova) and interp['plugin_versao'] == '0.10.0'
+    assert not (dados / '.preparo.trava').exists()
+
+
+def test_versao_nova_ausente_do_disco_nao_trava_a_volta(raiz, dados, tmp_path):
+    _com_versao(raiz, '0.1.0')
+    raiz_nova = _com_versao(_raiz_falsa(tmp_path / 'cache' / 'vapt' / '0.2.0'), '0.2.0')
+    pa.preparar(raiz_nova, dados, executar=Executor(), python_base='python-base')
+    shutil.rmtree(raiz_nova)
+    ex = Executor()
+    linha = pa.preparar(raiz, dados, executar=ex, python_base='python-base')
+    assert ex.etapas == ['motor', 'conferir'] and 'religado' in linha
 
 
 def test_lock_mudado_recria_o_ambiente(raiz, dados):
@@ -315,10 +352,10 @@ def test_venv_em_uso_nao_e_apagado(raiz, dados, monkeypatch):
 
 
 # ------------------------------------------------------------------ o script de verdade, sem instalar nada
-def _rodar_script(ambiente):
+def _rodar_script(ambiente, argumentos=()):
     env = {k: val for k, val in os.environ.items() if not k.startswith('CLAUDE_PLUGIN_')}
     env.update(ambiente)
-    proc = subprocess.run([sys.executable, '-I', '-B', str(SCRIPT)], capture_output=True, env=env,
+    proc = subprocess.run([sys.executable, '-I', '-B', str(SCRIPT), *argumentos], capture_output=True, env=env,
                           stdin=subprocess.DEVNULL)
     return proc.returncode, proc.stdout.decode('utf-8'), proc.stderr.decode('utf-8')
 
@@ -334,15 +371,54 @@ def test_script_imprime_uma_linha_so_e_sai_com_zero(tmp_path):
     assert codigo == 0 and len(saida.splitlines()) == 1 and 'pasta de dados' in saida
 
 
+def test_script_aceita_raiz_e_dados_pela_linha_de_comando(tmp_path):
+    raiz = _raiz_falsa(tmp_path / 'raiz', aceitas=['0.0'])
+    dados = tmp_path / 'dados'
+    codigo, saida, erro = _rodar_script({}, ['--raiz', str(raiz), '--dados', str(dados)])
+    assert codigo == 0 and erro == ''
+    assert len(saida.splitlines()) == 1 and saida.startswith('Vapt: o Python do PATH')
+    assert not dados.exists()
+    codigo, saida, erro = _rodar_script({}, ['--raiz', str(raiz)])
+    assert codigo == 0 and erro == '' and len(saida.splitlines()) == 1 and 'pasta de dados' in saida
+
+
+def test_argumentos_tem_precedencia_sobre_as_variaveis(tmp_path):
+    # nenhum caminho aqui instala nada: a raiz das variaveis recusa a versao do Python; a dos argumentos aceita,
+    # mas a pasta de dados dos argumentos nao pode ser criada (fica dentro de um arquivo), e a das variaveis tem
+    # uma trava fresca, que faz o preparo parar antes de rodar qualquer comando
+    raiz_arg = _raiz_falsa(tmp_path / 'raiz-arg', aceitas=[pa.versao_menor()])
+    raiz_env = _raiz_falsa(tmp_path / 'raiz-env', aceitas=['0.0'])
+    (tmp_path / 'arquivo').write_text('x', encoding='utf-8')
+    dados_arg = tmp_path / 'arquivo' / 'dados'
+    dados_env = tmp_path / 'dados-env'
+    dados_env.mkdir()
+    (dados_env / pa.NOME_TRAVA).write_text('1 agora\n', encoding='utf-8')
+    ambiente = {'CLAUDE_PLUGIN_ROOT': str(raiz_env), 'CLAUDE_PLUGIN_DATA': str(dados_env)}
+    codigo, saida, erro = _rodar_script(ambiente, ['--raiz', str(raiz_arg), '--dados', str(dados_arg)])
+    assert codigo == 0 and erro == '' and len(saida.splitlines()) == 1
+    assert saida.startswith('Vapt: não consegui criar a pasta de dados')
+    codigo, saida, _ = _rodar_script(ambiente, ['--raiz', str(raiz_arg)])
+    assert codigo == 0 and saida.startswith('Vapt: outra sessão está preparando')
+    codigo, saida, _ = _rodar_script(ambiente)
+    assert codigo == 0 and saida.startswith('Vapt: o Python do PATH')
+    assert sorted(x.name for x in dados_env.iterdir()) == [pa.NOME_TRAVA]
+
+
+def test_ler_argumentos_cai_nas_variaveis_e_nunca_sai(monkeypatch, tmp_path):
+    monkeypatch.setenv('CLAUDE_PLUGIN_ROOT', str(tmp_path / 'r'))
+    monkeypatch.setenv('CLAUDE_PLUGIN_DATA', str(tmp_path / 'd'))
+    assert pa.ler_argumentos([]) == (str(tmp_path / 'r'), str(tmp_path / 'd'))
+    assert pa.ler_argumentos(['--dados', str(tmp_path / 'x')]) == (str(tmp_path / 'r'), str(tmp_path / 'x'))
+    assert pa.ler_argumentos(['--dados', '']) == (str(tmp_path / 'r'), str(tmp_path / 'd'))
+    assert pa.ler_argumentos(['--dados'])[1] is None
+    monkeypatch.delenv('CLAUDE_PLUGIN_ROOT')
+    monkeypatch.delenv('CLAUDE_PLUGIN_DATA')
+    assert pa.ler_argumentos([]) == (str(SCRIPT.resolve().parent.parent), None)
+
+
 # ------------------------------------------------------------------ forma do plugin
-def test_hooks_json_na_forma_exec_sem_shell():
-    dados = json.loads((RAIZ_PLUGIN / 'hooks' / 'hooks.json').read_text(encoding='utf-8'))
-    grupos = dados['hooks']['SessionStart']
-    assert len(grupos) == 1 and len(grupos[0]['hooks']) == 1
-    gancho = grupos[0]['hooks'][0]
-    assert gancho['type'] == 'command' and gancho['command'] == 'python'
-    assert gancho['args'] == ['-I', '-B', '${CLAUDE_PLUGIN_ROOT}/scripts/preparar_ambiente.py']
-    assert gancho['timeout'] <= 600
+def test_plugin_sem_pasta_hooks():
+    assert not (RAIZ_PLUGIN / 'hooks').exists()
     assert SCRIPT.is_file()
 
 

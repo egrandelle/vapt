@@ -2,7 +2,7 @@
 """Chromium fixado do Playwright e o servidor local da rota da fonte do job (M2).
 
 O Chromium fixado e o headless shell da revisao que a versao fixada do Playwright pede (driver/package/browsers.json
-do pacote instalado). No ambiente do plugin, o gancho de preparo baixa o headless shell para
+do pacote instalado). No ambiente do plugin, o preparo baixa o headless shell para
 <pasta de dados do plugin>/ms-playwright, e o motor aponta o Playwright para la (PLAYWRIGHT_BROWSERS_PATH). Fora do
 ambiente do plugin (desenvolvimento), vale o padrao do Playwright, a nao ser que PLAYWRIGHT_BROWSERS_PATH ja venha
 definido.
@@ -31,7 +31,7 @@ _EXECUTAVEIS = {NAVEGADOR_FIXADO: EXECUTAVEL, NAVEGADOR_JANELA: EXECUTAVEL_JANEL
 
 
 def pasta_dados_do_plugin():
-    """A pasta de dados do plugin, quando o motor roda no venv que o gancho criou (DATA/venv); senao None."""
+    """A pasta de dados do plugin, quando o motor roda no venv que o preparo criou (DATA/venv); senao None."""
     if sys.prefix == sys.base_prefix:
         return None
     candidata = Path(sys.prefix).parent

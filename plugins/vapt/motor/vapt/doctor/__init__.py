@@ -12,7 +12,7 @@ conferencia da biblioteca da agencia saiu na 0.19.0 (nº213).
     vapt [--envelope] [--teto-modo-dados {a,b,c}] doctor [--saida <pasta>] [--sem-isolador] [--sem-chromium]
 
 Sem --saida, o doctor.json vai para a pasta de dados do plugin, quando o motor roda no ambiente criado pelo
-gancho; fora dele (desenvolvimento), so com --saida.
+preparo; fora dele (desenvolvimento), so com --saida.
 
 Codigos: 0 quando nada falhou (avisos nao contam); 3 (RECUSADO, situacao bloqueado) quando alguma verificacao
 falhou; 9 (NAO_DISPONIVEL) quando o unico problema e o isolador que este sistema ainda nao tem.

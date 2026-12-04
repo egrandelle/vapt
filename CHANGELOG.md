@@ -2,6 +2,15 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.22.0 (03/12/2026): o Vapt não roda mais nada ao abrir a sessão
+
+Até aqui, o Vapt preparava o ambiente Python toda vez que uma sessão do Claude Code abria, em qualquer projeto. Agora o plugin não tem mais ganchos (decisões 226, item 5, e 227).
+
+- Abrir uma sessão do Claude Code fica mais rápido, e a linha "Vapt: ambiente Python pronto" deixa de aparecer em projetos que não usam o Vapt.
+- O ambiente é preparado na primeira vez que uma skill do Vapt roda, pela conferência da instalação (`/vapt:doctor`). Na primeira instalação, essa conferência pode levar alguns minutos.
+- Depois de atualizar o plugin, não precisa mais abrir uma sessão nova. A primeira skill do Vapt confere a versão e prepara o ambiente de novo, se for preciso.
+- Uma sessão aberta antes da atualização não volta o motor para a versão velha. Ela avisa que outra sessão usa uma versão mais nova e pede para abrir uma sessão nova.
+
 ## 0.21.0 (03/12/2026): o gancho de confirmações sai
 
 O Vapt tinha um gancho que conferia cada ação do Claude, em qualquer pasta da máquina, para impedir que ele lesse arquivos do job ou disparasse um ato do DA. Na prática, ele classificava pastas erradas como job e travava trabalho em outros projetos e no próprio desenvolvimento do Vapt. O Duda decidiu tirá-lo (decisão 226).

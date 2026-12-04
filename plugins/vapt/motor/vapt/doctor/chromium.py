@@ -4,7 +4,7 @@
   - versao fixada do fontTools, do Playwright e do pypdfium2 (so pelos metadados instalados: o processo principal
     nunca importa o fontTools nem o pypdfium2);
   - o Chromium fixado: o headless shell da revisao que o Playwright instalado pede, na pasta de navegadores que o
-    motor usa (no ambiente do plugin, <pasta de dados>/ms-playwright, baixado pelo gancho de preparo);
+    motor usa (no ambiente do plugin, <pasta de dados>/ms-playwright, baixado pelo preparo);
   - o Chromium com janela da tela de briefing (M7a1, decisoes-v1.md n 158): o executavel da mesma revisao e a versao
     gravada ao lado dele, sem abrir janela; e as pastas de perfil dsd-tela- que uma tela morta deixou, apagadas so
     quando o dono morreu;
@@ -53,9 +53,10 @@ FILHO_FONTE_SINTETICA = (
     'fb.setupPost()\n'
     'fb.save(sys.argv[1])\n'
 )
-O_QUE_FAZER_CHROMIUM = ('O Chromium fixado não está na pasta de navegadores do Vapt. Abra uma sessão nova do Claude '
-                        'Code para o gancho baixar o Chromium. Se o problema voltar, veja o preparo.log na pasta de '
-                        'dados do plugin e mande o doctor.json para a Trezion.')
+O_QUE_FAZER_CHROMIUM = ('O Chromium fixado não está na pasta de navegadores do Vapt. Peça ao Claude para conferir a '
+                        'instalação do Vapt de novo (/vapt:doctor), que prepara o ambiente e baixa o Chromium. Se o '
+                        'problema voltar, veja o preparo.log na pasta de dados do plugin e mande o doctor.json para a '
+                        'Trezion.')
 O_QUE_FAZER_AUTOTESTE = ('O autoteste do render não rodou ou o CDP não confirmou a face gerada pelo motor. Sem ele o '
                          'render do job não tem prova de que o caminho do texto está certo nesta máquina. Mande o '
                          'doctor.json para a Trezion.')
@@ -78,7 +79,8 @@ def verificar_versao(nome, ident, titulo, caminho_lock=None):
     if instalada is None or fixada is None or instalada != fixada:
         v.situacao = 'falha'
         v.o_que_fazer = ('O %s não está na versão fixada do lock. Apague a cópia requirements.lock da pasta de dados '
-                         'do plugin e abra uma sessão nova, para o gancho recriar o ambiente.' % nome)
+                         'do plugin e peça ao Claude para conferir a instalação do Vapt de novo (/vapt:doctor), que '
+                         'prepara o ambiente.' % nome)
     return v
 
 
@@ -98,9 +100,9 @@ def verificar_chromium(pasta=None, arquivo_browsers=None):
 
 O_QUE_FAZER_JANELA = ('O Chromium com janela da tela de briefing (o Chrome for Testing da versão fixada do Playwright, '
                       'cerca de 180 MiB para baixar) não está na pasta de navegadores do Vapt. Sem ele a tela de '
-                      'briefing não abre. Dê o aval para o download, como o preparo pede, e abra uma sessão nova do '
-                      'Claude Code. Se o problema voltar, veja o preparo.log na pasta de dados do plugin e mande o '
-                      'doctor.json para a Trezion.')
+                      'briefing não abre. Dê o aval para o download, como o preparo pede, e peça ao Claude para '
+                      'conferir a instalação do Vapt de novo (/vapt:doctor), que prepara o ambiente. Se o problema '
+                      'voltar, veja o preparo.log na pasta de dados do plugin e mande o doctor.json para a Trezion.')
 O_QUE_FAZER_PERFIS = ('Uma tela de briefing foi fechada à força e deixou a pasta temporária do navegador. O doctor '
                       'apagou o que pôde. Se alguma ficou, feche as telas abertas e peça ao Claude para conferir a '
                       'instalação de novo (/vapt:doctor); se ela '

@@ -1,19 +1,21 @@
 # -*- coding: utf-8 -*-
-"""Prepara o ambiente Python do motor na pasta de dados do plugin. E o gancho SessionStart do plugin.
+"""Prepara o ambiente Python do motor na pasta de dados do plugin.
 
-Roda com o Python do PATH, so com a biblioteca padrao (o ambiente do motor ainda pode nao existir). O gancho
-chama este arquivo na forma exec, sem shell (hooks/hooks.json):
+Nao e gancho: o plugin nao tem ganchos (decisao n 226). Quem chama este arquivo e a skill doctor, no passo 1, pela
+ferramenta Bash do Claude (ou a PowerShell), numa linha so, com timeout de 600000 ms:
 
-    python -I -B ${CLAUDE_PLUGIN_ROOT}/scripts/preparar_ambiente.py
+    python -I -B "${CLAUDE_PLUGIN_ROOT}/scripts/preparar_ambiente.py" --raiz "${CLAUDE_PLUGIN_ROOT}" --dados "${CLAUDE_PLUGIN_DATA}"
 
-O Claude Code exporta CLAUDE_PLUGIN_ROOT e CLAUDE_PLUGIN_DATA para o processo do gancho
-(https://code.claude.com/docs/en/plugins/manifest-reference.md, Environment variables).
+As skills poem os caminhos do plugin no texto da linha; o script roda com o Python do PATH, so com a biblioteca
+padrao (o ambiente do motor ainda pode nao existir). Sem --raiz e --dados, o script cai nas variaveis
+CLAUDE_PLUGIN_ROOT e CLAUDE_PLUGIN_DATA, por compatibilidade; sem --raiz nem a variavel, a raiz e a pasta acima de
+scripts/. Sem a pasta de dados por nenhum dos dois, imprime a linha de situacao e sai com 0, sem preparar nada.
 
 O que faz, nesta ordem:
   1. confere a versao do Python contra o limite ambiente.python_versoes_aceitas de motor/fontes-de-limites.json;
   2. compara motor/requirements.lock com a copia guardada em DATA/requirements.lock:
-       - igual, com DATA/interpretador.json valido e o mesmo CLAUDE_PLUGIN_ROOT: nada a fazer (caminho rapido);
-       - igual, mas com outro CLAUDE_PLUGIN_ROOT (versao nova do plugin com o mesmo lock): refaz so a instalacao
+       - igual, com DATA/interpretador.json valido e a mesma raiz do plugin: nada a fazer (caminho rapido);
+       - igual, mas com outra raiz (versao nova do plugin com o mesmo lock): refaz so a instalacao
          editavel do motor, porque o .pth dela guarda o caminho de motor/;
        - diferente ou sem copia: recria DATA/venv, instala o lock com conferencia de hash e instala o motor;
   3. confere o ambiente novo rodando "python -I -B -m vapt --version" e "pip check";
@@ -32,13 +34,13 @@ O que faz, nesta ordem:
      pede aval nem baixa. A falha do download tambem nao desfaz o ambiente.
 
 Registro: DATA/preparo.json (etapas, codigos e tempos, inclusive o tempo da primeira criacao e o do download do
-Chromium, que se medem contra o timeout do gancho) e DATA/preparo.log (saida do venv, do pip e do Playwright).
-Nenhum conteudo de job passa por aqui.
+Chromium, que se medem contra o timeout de 600000 ms da ferramenta Bash) e DATA/preparo.log (saida do venv, do
+pip e do Playwright). Nenhum conteudo de job passa por aqui.
 
-Saida: uma linha de situacao so, na saida padrao, que o Claude Code poe no contexto da sessao
-(https://code.claude.com/docs/en/hooks.md, SessionStart). O codigo de saida e sempre 0, porque com outro codigo
-o Claude Code descarta essa linha; quem diz se o ambiente esta pronto e a linha, o preparo.json e o doctor.
+Saida: uma linha de situacao so, na saida padrao, que comeca com "Vapt: " e que o doctor explica ao DA. O codigo
+de saida e sempre 0; quem diz se o ambiente esta pronto e a linha, o preparo.json e o doctor.
 """
+import argparse
 import datetime
 import hashlib
 import json
@@ -67,6 +69,9 @@ NOME_AVAL_JANELA = 'aval-chromium-janela.json'
 # tamanho medido no download de 04/11 (decisoes-v1.md n 158: 179,4 MiB baixados, 408 MB instalados)
 TAMANHO_JANELA = 'cerca de 180 MiB para baixar e 410 MB instalados'
 MARCA_INSTALADO = 'INSTALLATION_COMPLETE'
+# fim das linhas de falha: quem roda o preparo e o doctor, entao a linha pede ao DA que peca a conferencia de novo
+DE_NOVO = ('Peça ao Claude para conferir a instalação do Vapt de novo (/vapt:doctor); se a falha voltar, avise a '
+           'Trezion.')
 
 
 class Falha(Exception):
@@ -172,7 +177,7 @@ def executar_comando(argv, log, ambiente=None):
 
 # ------------------------------------------------------------------ decisao
 def situacao_atual(raiz, dados, lock_bytes):
-    """'pronto', 'religar' ou 'recriar', sem rodar nada (e o caminho rapido de toda sessao)."""
+    """'pronto', 'religar' ou 'recriar', sem rodar nada (e o caminho rapido de todo preparo)."""
     try:
         igual = (dados / NOME_COPIA_LOCK).read_bytes() == lock_bytes
     except OSError:
@@ -192,10 +197,44 @@ def situacao_atual(raiz, dados, lock_bytes):
     return 'pronto'
 
 
+def versao_do_plugin(raiz):
+    """Versao do plugin.json da raiz, como tupla de inteiros; None se nao houver ou nao der para ler."""
+    meta = ler_json(Path(raiz) / '.claude-plugin' / 'plugin.json')
+    texto = meta.get('version') if isinstance(meta, dict) else None
+    try:
+        return tuple(int(x) for x in str(texto).split('.'))
+    except ValueError:
+        return None
+
+
+def versao_mais_nova_em_uso(raiz, dados):
+    """Versao gravada no interpretador.json, quando e mais nova que a desta raiz e a raiz dela ainda existe.
+
+    E o caso de uma sessao antiga (versao velha do plugin) que acha o ambiente religado por uma sessao nova:
+    religar ou recriar daqui voltaria o motor da outra sessao para tras no meio de um job.
+    """
+    interp = ler_json(dados / NOME_INTERPRETADOR)
+    if not isinstance(interp, dict):
+        return None
+    gravada = interp.get('plugin_versao')
+    esta = versao_do_plugin(raiz)
+    if not isinstance(gravada, str) or esta is None:
+        return None
+    try:
+        tupla = tuple(int(x) for x in gravada.split('.'))
+    except ValueError:
+        return None
+    raiz_gravada = interp.get('plugin_root') or ''
+    if tupla > esta and raiz_gravada and Path(raiz_gravada).is_dir():
+        return gravada
+    return None
+
+
 def tomar_trava(dados, idade_max_s):
     """Cria a trava do preparo. Devolve o caminho, ou None se outra sessao esta preparando agora.
 
-    Trava mais velha que idade_max_s e de um preparo que morreu (por exemplo, cortado pelo timeout do gancho)."""
+    Trava mais velha que idade_max_s e de um preparo que morreu (por exemplo, cortado pelo timeout da ferramenta
+    Bash)."""
     trava = dados / NOME_TRAVA
     for _tentativa in range(2):
         try:
@@ -266,7 +305,7 @@ def preparar_chromium_janela(dados, registro, log, executar):
     if revisao is None:
         registro['chromium_janela'] = {'situacao': 'falhou', 'revisao': None}
         return ('o Playwright do ambiente não diz qual Chromium com janela usar, e a tela de briefing não abre. '
-                'Rode /vapt:doctor.')
+                + DE_NOVO)
     if chromium_presente(dados, revisao, NAVEGADOR_JANELA):
         registro['chromium_janela'] = {'situacao': 'presente', 'revisao': revisao}
         return None
@@ -281,7 +320,7 @@ def preparar_chromium_janela(dados, registro, log, executar):
     if codigo != 0 or not chromium_presente(dados, revisao, NAVEGADOR_JANELA):
         registro['chromium_janela'] = {'situacao': 'falhou', 'revisao': revisao}
         return ('o ambiente Python está pronto, mas o download do Chromium com janela falhou (rede ou proxy), e a '
-                'tela de briefing não abre sem ele. Abra uma sessão nova para tentar de novo ou rode /vapt:doctor.')
+                'tela de briefing não abre sem ele. ' + DE_NOVO)
     registro['chromium_janela'] = {'situacao': 'baixado', 'revisao': revisao}
     return None
 
@@ -299,7 +338,7 @@ def preparar_chromium(dados, registro, log, executar):
     if revisao is None:
         registro['etapas'].append({'etapa': 'chromium', 'codigo': None, 'tempo_s': 0.0, 'baixado': False})
         registro['chromium'] = {'situacao': 'falhou', 'revisao': None}
-        return 'o Playwright do ambiente não diz qual Chromium usar, e o Chromium não foi baixado. Rode /vapt:doctor.'
+        return 'o Playwright do ambiente não diz qual Chromium usar, e o Chromium não foi baixado. ' + DE_NOVO
     if chromium_presente(dados, revisao):
         registro['etapas'].append({'etapa': 'chromium', 'codigo': 0, 'tempo_s': 0.0, 'baixado': False})
         registro['chromium'] = {'situacao': 'presente', 'revisao': revisao}
@@ -312,7 +351,7 @@ def preparar_chromium(dados, registro, log, executar):
     if codigo != 0 or not chromium_presente(dados, revisao):
         registro['chromium'] = {'situacao': 'falhou', 'revisao': revisao}
         return ('o ambiente Python está pronto, mas o download do Chromium fixado falhou (rede ou proxy), e a '
-                'conferência de fontes não roda sem ele. Abra uma sessão nova para tentar de novo ou rode /vapt:doctor.')
+                'conferência de fontes não roda sem ele. ' + DE_NOVO)
     registro['chromium'] = {'situacao': 'baixado', 'revisao': revisao}
     return None
 
@@ -331,9 +370,9 @@ def _instalar_motor(raiz, venv, registro, log, executar):
     py = python_do_venv(venv)
     _etapa(registro, 'motor', [py, '-I', '-m', 'pip', 'install', '--no-deps', '--no-build-isolation',
                                '--disable-pip-version-check', '--no-input', '-e', raiz / 'motor'],
-           log, executar, 'a instalação do motor no ambiente Python falhou. Rode /vapt:doctor.')
+           log, executar, 'a instalação do motor no ambiente Python falhou. ' + DE_NOVO)
     _etapa(registro, 'conferir', [py, '-I', '-B', '-m', 'vapt', '--version'], log, executar,
-           'o motor foi instalado, mas não respondeu. Rode /vapt:doctor.',
+           'o motor foi instalado, mas não respondeu. ' + DE_NOVO,
            conferir=lambda texto: texto.strip().startswith('vapt '))
 
 
@@ -344,20 +383,22 @@ def _recriar(raiz, dados, registro, log, executar, python_base):
         try:
             venv.rename(velho)
         except OSError:
-            raise Falha('venv_em_uso', 'o ambiente Python precisa ser recriado, mas está em uso por outro processo. '
-                                       'Feche as outras sessões do Claude Code e abra uma sessão nova.') from None
+            raise Falha('venv_em_uso', 'o ambiente Python precisa ser recriado, mas está em uso. Feche a janela da '
+                                       'tela do Vapt, espere terminar o que outra sessão do Claude Code faz com o '
+                                       'Vapt e peça ao Claude para conferir a instalação do Vapt de novo '
+                                       '(/vapt:doctor).') from None
     try:
         _etapa(registro, 'venv', [python_base, '-I', '-m', 'venv', venv], log, executar,
-               'não consegui criar o ambiente Python. Rode /vapt:doctor.')
+               'não consegui criar o ambiente Python. ' + DE_NOVO)
         py = python_do_venv(venv)
         _etapa(registro, 'pip_lock', [py, '-I', '-m', 'pip', 'install', '--require-hashes', '--no-deps',
                                       '--only-binary=:all:', '--disable-pip-version-check', '--no-input',
                                       '-r', raiz / 'motor' / 'requirements.lock'],
                log, executar, 'a instalação das dependências do motor falhou (rede, proxy ou hash). '
-                              'Rode /vapt:doctor.')
+                              + DE_NOVO + ' Se o preparo.log falar em erro de hash, avise a Trezion direto.')
         _instalar_motor(raiz, venv, registro, log, executar)
         _etapa(registro, 'pip_check', [py, '-I', '-m', 'pip', 'check'], log, executar,
-               'as dependências do motor ficaram inconsistentes. Rode /vapt:doctor.')
+               'as dependências do motor ficaram inconsistentes. ' + DE_NOVO)
     finally:
         if velho.exists():
             shutil.rmtree(velho, ignore_errors=True)
@@ -385,15 +426,15 @@ def preparar(raiz, dados, executar=executar_comando, python_base=None):
     try:
         dados.mkdir(parents=True, exist_ok=True)
     except OSError:
-        return 'não consegui criar a pasta de dados do plugin. Rode /vapt:doctor.'
+        return 'não consegui criar a pasta de dados do plugin. ' + DE_NOVO
 
     if situacao_atual(raiz, dados, lock_bytes) == 'pronto' and _chromium_em_dia(dados) and _janela_em_dia(dados):
         return _juntar('ambiente Python pronto (Python %s, sem mudança).' % platform.python_version(),
                        aviso_sem_janela(dados))
     trava = tomar_trava(dados, idade_trava_s)
     if trava is None:
-        return ('outra sessão está preparando o ambiente Python agora. Espere alguns minutos e abra uma sessão '
-                'nova.')
+        return ('outra sessão está preparando o ambiente Python agora. Espere alguns minutos e peça ao Claude para '
+                'conferir a instalação do Vapt de novo (/vapt:doctor).')
     try:
         acao = situacao_atual(raiz, dados, lock_bytes)  # outra sessao pode ter terminado enquanto esta esperava
         if acao == 'pronto':
@@ -401,6 +442,10 @@ def preparar(raiz, dados, executar=executar_comando, python_base=None):
                 return _juntar('ambiente Python pronto (Python %s, sem mudança).' % platform.python_version(),
                                aviso_sem_janela(dados))
             return _so_chromium(raiz, dados, lock_bytes, executar, python_base)
+        mais_nova = versao_mais_nova_em_uso(raiz, dados)
+        if mais_nova is not None:
+            return ('outra sessão usa uma versão mais nova do Vapt (%s). Feche esta sessão do Claude Code e abra '
+                    'uma nova.' % mais_nova)
         return _preparar_com_trava(raiz, dados, lock_bytes, acao, executar, python_base)
     finally:
         try:
@@ -449,7 +494,7 @@ def _preparar_com_trava(raiz, dados, lock_bytes, acao, executar, python_base):
                 'python_versao': platform.python_version(), 'etapas': []}
     inicio = time.monotonic()
     if acao == 'recriar':
-        # sem copia do lock e sem interpretador.json, um preparo cortado no meio refaz tudo na proxima sessao
+        # sem copia do lock e sem interpretador.json, um preparo cortado no meio refaz tudo no proximo preparo
         for nome in (NOME_INTERPRETADOR, NOME_COPIA_LOCK):
             try:
                 (dados / nome).unlink()
@@ -472,11 +517,11 @@ def _preparar_com_trava(raiz, dados, lock_bytes, acao, executar, python_base):
             registro['situacao'] = 'falhou'
             registro['etapa_que_falhou'] = f.etapa
             linha = f.linha
-        except Exception as e:  # noqa: BLE001 - o gancho nunca derruba a sessao; o detalhe fica no log
+        except Exception as e:  # noqa: BLE001 - o preparo sai sempre com uma linha so; o detalhe fica no log
             log.write(traceback.format_exc())
             registro['situacao'] = 'falhou'
             registro['etapa_que_falhou'] = 'erro_interno_%s' % type(e).__name__
-            linha = 'o preparo do ambiente Python parou com um erro interno. Rode /vapt:doctor.'
+            linha = 'o preparo do ambiente Python parou com um erro interno. ' + DE_NOVO
     registro['fim'] = agora_iso()
     registro['tempo_s'] = round(time.monotonic() - inicio, 3)
     if linha is not None:
@@ -487,7 +532,7 @@ def _preparar_com_trava(raiz, dados, lock_bytes, acao, executar, python_base):
     gravar_json_atomico(dados / NOME_INTERPRETADOR, {
         'esquema': ESQUEMA_INTERPRETADOR, 'python': python.as_posix(), 'plugin_root': raiz.as_posix(),
         'lock_sha256': lock_sha, 'python_versao': platform.python_version(), 'python_versao_menor': versao_menor(),
-        'gravado_em': registro['fim']})
+        'plugin_versao': _versao_texto(raiz), 'gravado_em': registro['fim']})
     registro['situacao'] = 'ok'
     gravar_json_atomico(dados / NOME_PREPARO, registro)
     if aviso_chromium:
@@ -498,19 +543,45 @@ def _preparar_com_trava(raiz, dados, lock_bytes, acao, executar, python_base):
                                                                     platform.python_version()), aviso_janela)
 
 
-def principal():
+def _versao_texto(raiz):
+    versao = versao_do_plugin(raiz)
+    return '.'.join(str(x) for x in versao) if versao is not None else None
+
+
+class _Analisador(argparse.ArgumentParser):
+    """argparse que nao imprime uso nem sai com 2: o preparo sai sempre com 0 e uma linha so."""
+
+    def error(self, message):
+        raise ValueError(message)
+
+
+def ler_argumentos(argv=None):
+    """(raiz, dados) de --raiz e --dados. Sem eles, cai em CLAUDE_PLUGIN_ROOT e CLAUDE_PLUGIN_DATA; sem a raiz
+    por nenhum dos dois, usa a pasta acima de scripts/. Argumentos malformados deixam a pasta de dados vazia."""
+    analisador = _Analisador(prog='preparar_ambiente.py', add_help=False)
+    analisador.add_argument('--raiz')
+    analisador.add_argument('--dados')
+    try:
+        args, _resto = analisador.parse_known_args(argv)
+    except ValueError:
+        return str(Path(__file__).resolve().parent.parent), None
+    raiz = args.raiz or os.environ.get('CLAUDE_PLUGIN_ROOT') or str(Path(__file__).resolve().parent.parent)
+    dados = args.dados or os.environ.get('CLAUDE_PLUGIN_DATA')
+    return raiz, dados
+
+
+def principal(argv=None):
     for fluxo in (sys.stdout, sys.stderr):
         if hasattr(fluxo, 'reconfigure'):
             fluxo.reconfigure(encoding='utf-8', errors='backslashreplace')
-    raiz = os.environ.get('CLAUDE_PLUGIN_ROOT') or str(Path(__file__).resolve().parent.parent)
-    dados = os.environ.get('CLAUDE_PLUGIN_DATA')
+    raiz, dados = ler_argumentos(argv)
     if not dados:
-        linha = 'o gancho rodou sem a pasta de dados do plugin, e o ambiente Python não foi preparado.'
+        linha = 'faltou a pasta de dados do plugin, e o ambiente Python não foi preparado.'
     else:
         try:
             linha = preparar(raiz, dados)
-        except Exception:  # noqa: BLE001 - uma linha so, nunca traceback no contexto da sessao
-            linha = 'o preparo do ambiente Python parou com um erro interno. Rode /vapt:doctor.'
+        except Exception:  # noqa: BLE001 - uma linha so, nunca traceback na saida
+            linha = 'o preparo do ambiente Python parou com um erro interno. ' + DE_NOVO
     sys.stdout.write(PREFIXO + linha + '\n')
     sys.stdout.flush()
     return 0

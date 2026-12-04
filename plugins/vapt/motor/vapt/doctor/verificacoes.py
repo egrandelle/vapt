@@ -107,7 +107,7 @@ def em_venv():
 
 
 def pasta_dados():
-    """A pasta de dados do plugin, quando o motor roda no venv que o gancho criou (DATA/venv)."""
+    """A pasta de dados do plugin, quando o motor roda no venv que o preparo criou (DATA/venv)."""
     if not em_venv():
         return None
     candidata = Path(sys.prefix).parent
@@ -139,13 +139,14 @@ def verificar_python():
 
 
 def verificar_ambiente(dados):
-    """O motor roda no ambiente que o gancho criou, e o interpretador.json bate com este processo."""
+    """O motor roda no ambiente que o preparo criou, e o interpretador.json bate com este processo."""
     v = Verificacao('ambiente_do_plugin', 'Ambiente Python do plugin')
     if dados is None:
         v.situacao = 'aviso'
-        v.detalhe = ('O motor não está rodando no ambiente criado pelo gancho do plugin (prefixo %s). Em '
+        v.detalhe = ('O motor não está rodando no ambiente criado pelo preparo do plugin (prefixo %s). Em '
                      'desenvolvimento isso é esperado.' % sys.prefix)
-        v.o_que_fazer = 'Se isto for uma instalação do plugin, abra uma sessão nova do Claude Code para o gancho preparar o ambiente.'
+        v.o_que_fazer = ('Se isto for uma instalação do plugin, peça ao Claude para conferir a instalação do Vapt de '
+                         'novo (/vapt:doctor), que prepara o ambiente.')
         return v
     interp = _ler_json(dados / NOME_INTERPRETADOR) or {}
     preparo = _ler_json(dados / NOME_PREPARO) or {}
@@ -163,8 +164,8 @@ def verificar_ambiente(dados):
     if problemas:
         v.situacao = 'falha'
         v.detalhe += ' Problemas: %s.' % '; '.join(problemas)
-        v.o_que_fazer = ('Abra uma sessão nova do Claude Code para o gancho refazer o ambiente. Se o problema voltar, '
-                         'veja o preparo.log na pasta de dados do plugin.')
+        v.o_que_fazer = ('Peça ao Claude para conferir a instalação do Vapt de novo (/vapt:doctor), que prepara o '
+                         'ambiente. Se o problema voltar, veja o preparo.log na pasta de dados do plugin.')
     return v
 
 
@@ -191,13 +192,15 @@ def verificar_lock(dados, caminho_lock=None):
         v.situacao = 'falha'
         v.detalhe += ' Diferentes do lock: %s.' % ', '.join(erradas)
         v.o_que_fazer = ('O ambiente não bate com o lock. Apague a cópia requirements.lock da pasta de dados do plugin '
-                         'e abra uma sessão nova, para o gancho recriar o ambiente.')
+                         'e peça ao Claude para conferir a instalação do Vapt de novo (/vapt:doctor), que prepara o '
+                         'ambiente.')
     elif a_mais:
         v.detalhe += ' Pacotes fora do lock: %s.' % ', '.join(a_mais)
         if dados is not None:
             v.situacao = 'aviso'
             v.o_que_fazer = ('O ambiente do plugin tem pacotes fora do lock. Apague a cópia requirements.lock da pasta '
-                             'de dados do plugin e abra uma sessão nova, para o gancho recriar o ambiente.')
+                             'de dados do plugin e peça ao Claude para conferir a instalação do Vapt de novo '
+                             '(/vapt:doctor), que prepara o ambiente.')
     return v
 
 
@@ -212,7 +215,8 @@ def verificar_psd_tools(caminho_lock=None):
     if versao is None:
         v.situacao = 'falha'
         v.detalhe = 'O psd-tools não está instalado.'
-        v.o_que_fazer = 'Abra uma sessão nova do Claude Code para o gancho recriar o ambiente.'
+        v.o_que_fazer = ('Peça ao Claude para conferir a instalação do Vapt de novo (/vapt:doctor), que prepara o '
+                         'ambiente.')
         return v
     extras = set()
     for req in importlib.metadata.requires('psd-tools') or []:
@@ -241,7 +245,8 @@ def verificar_psd_tools(caminho_lock=None):
         v.situacao = 'falha'
         v.detalhe += ' Problemas: %s.' % '; '.join(problemas)
         v.o_que_fazer = ('O compositor do psd-tools está incompleto. Apague a cópia requirements.lock da pasta de dados '
-                         'do plugin e abra uma sessão nova, para o gancho recriar o ambiente.')
+                         'do plugin e peça ao Claude para conferir a instalação do Vapt de novo (/vapt:doctor), '
+                         'que prepara o ambiente.')
     return v
 
 
@@ -261,7 +266,8 @@ def verificar_highs():
         v.situacao = 'falha'
         v.detalhe = v.detalhe or 'O HiGHS não resolveu o programa de teste.'
         v.o_que_fazer = ('Sem o HiGHS, a derivação não resolve o layout. Apague a cópia requirements.lock da '
-                         'pasta de dados do plugin e abra uma sessão nova, para o gancho recriar o ambiente.')
+                         'pasta de dados do plugin e peça ao Claude para conferir a instalação do Vapt de novo '
+                         '(/vapt:doctor), que prepara o ambiente.')
     return v
 
 
@@ -288,13 +294,13 @@ def verificar_encoder(recursos=None):
     if not r['jpeg']:
         v.situacao = 'falha'
         v.o_que_fazer = ('O Pillow deste ambiente não grava JPEG, e a entrega não sai sem ele. Apague a cópia '
-                         'requirements.lock da pasta de dados do plugin e abra uma sessão nova, para o gancho recriar o '
-                         'ambiente.')
+                         'requirements.lock da pasta de dados do plugin e peça ao Claude para conferir a instalação '
+                         'do Vapt de novo (/vapt:doctor), que prepara o ambiente.')
     elif r['libimagequant']:
         v.situacao = 'falha'
         v.o_que_fazer = ('O Pillow deste ambiente traz o libimagequant (GPLv3), que a v1 não usa. Apague a cópia '
-                         'requirements.lock da pasta de dados do plugin e abra uma sessão nova, para o gancho recriar o '
-                         'ambiente com o Pillow do lock.')
+                         'requirements.lock da pasta de dados do plugin e peça ao Claude para conferir a instalação '
+                         'do Vapt de novo (/vapt:doctor), que prepara o ambiente com o Pillow do lock.')
     else:
         difere = codificar.build_difere(vers)
         if difere:

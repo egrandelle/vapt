@@ -25,7 +25,7 @@
     },
     "pasta_dados": {
       "type": ["string", "null"],
-      "description": "Pasta de dados do plugin (CLAUDE_PLUGIN_DATA), quando o motor roda no ambiente criado pelo gancho"
+      "description": "Pasta de dados do plugin (CLAUDE_PLUGIN_DATA), quando o motor roda no ambiente criado pelo preparo"
     },
     "teto_modo_dados": {"enum": ["a", "b", "c", null]},
     "verificacoes": {

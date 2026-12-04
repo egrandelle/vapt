@@ -21,7 +21,7 @@ Esta skill ajuda o DA quando o motor não reconheceu sozinho onde está cada inf
 
 ## Passos
 
-1. **Ambiente.** Leia `${CLAUDE_PLUGIN_DATA}/interpretador.json` com a ferramenta Read. Se ele não existir, rode a skill `/vapt:doctor` e pare. Guarde o campo `python`, chamado de PY abaixo. Compare o campo `plugin_root` com `${CLAUDE_PLUGIN_ROOT}`, sem diferenciar maiúsculas de minúsculas nem barra normal de barra invertida; se forem diferentes, peça ao DA para abrir uma sessão nova e pare.
+1. **Ambiente.** Leia `${CLAUDE_PLUGIN_DATA}/interpretador.json` com a ferramenta Read. Se ele não existir, rode a skill `/vapt:doctor`, que prepara o ambiente: se ela terminar com o ambiente pronto, volte ao começo deste passo uma vez só; se o `interpretador.json` ainda faltar ou o `plugin_root` ainda diferir, diga ao DA que é caso para falar com a Trezion e pare. Se ela não terminar com o ambiente pronto, pare. Guarde o campo `python`, chamado de PY abaixo. Compare o campo `plugin_root` com `${CLAUDE_PLUGIN_ROOT}`, sem diferenciar maiúsculas de minúsculas nem barra normal de barra invertida. Se forem diferentes, o plugin foi atualizado depois do último preparo: rode a skill `/vapt:doctor` do mesmo jeito e, se ela terminar com o ambiente pronto, volte ao começo deste passo uma vez só; se o `interpretador.json` ainda faltar ou o `plugin_root` ainda diferir, diga ao DA que é caso para falar com a Trezion e pare. Se ela não terminar com o ambiente pronto, pare.
 
 2. **Teto.** O teto do modo de dados é `${user_config.teto_modo_dados}`, chamado de TETO. Se ele não for exatamente `a`, `b` ou `c`, peça ao DA para configurar o plugin em `/plugin`, aba Installed, plugin vapt, opção Configure, e pare.
 

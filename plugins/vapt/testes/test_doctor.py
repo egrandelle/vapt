@@ -23,9 +23,11 @@ LIMITES_PROPOSTOS = [
      'situacao': 'medido', 'efeito': 'reprova',
      'nota': 'Só o 3.14 foi testado e o lock só tem hashes cp314. As rodas do 3.12 e do 3.13 existem no PyPI, mas '
              'entram só com hashes no lock e regressão nessa versão.'},
-    {'id': 'ambiente.trava_preparo_max_s', 'valor': 600, 'unidade': 'segundos de idade da trava do preparo',
+    {'id': 'ambiente.trava_preparo_max_s', 'valor': 900, 'unidade': 'segundos de idade da trava do preparo',
      'fonte': {'arquivo': 'arquitetura-v1.md', 'secao': '3.6'}, 'situacao': 'a_calibrar', 'efeito': 'registra',
-     'nota': 'Trava mais velha que o timeout padrão do gancho (600 s, hooks.md) é de um preparo que morreu.'},
+     'nota': 'Trava mais velha que 900 s é de um preparo que morreu. A skill doctor roda o preparo com o timeout '
+             'de 600000 ms (600 s) da ferramenta Bash; os 300 s a mais cobrem o python que segue vivo depois do '
+             'corte da ferramenta.'},
 ]
 
 

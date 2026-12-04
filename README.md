@@ -56,7 +56,7 @@ Com `--envelope` antes do subcomando, o motor imprime só uma linha JSON (contra
 |---|---|
 | `.claude-plugin/marketplace.json` | O marketplace, com o plugin `vapt` |
 | `plugins/vapt/motor` | O motor Python (pacote `vapt`), os esquemas dos contratos, o registro de limites e os locks |
-| `plugins/vapt/skills`, `hooks`, `tela` | Skills, gancho de início de sessão e tela de briefing local |
+| `plugins/vapt/skills`, `scripts`, `tela` | Skills, preparo do ambiente Python (que o doctor roda) e tela de briefing local |
 | `plugins/vapt/biblioteca-specs` | Perfis públicos de veículo, versionados (Eletromidia PME e Globo Ads), com a citação da folha e sem a folha |
 | `plugins/vapt/testes` | Testes, só com material sintético gerado na hora |
 | `dev/` | Ferramentas só de desenvolvimento |
