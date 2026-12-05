@@ -32,7 +32,7 @@ import re
 from datetime import datetime
 from pathlib import Path
 
-from vapt import contratos, limites
+from vapt import contratos, limites, rastro
 from vapt.specs import modelo
 
 ARQUIVO = Path('briefing') / 'formatos-digitados.json'
@@ -149,7 +149,8 @@ def frase_das_medidas(medidas):
 def _job_id(pasta):
     try:
         return contratos.ler(Path(pasta) / 'estado.json', 'estado/1')['job_id']
-    except (contratos.ErroContrato, OSError, ValueError, KeyError):
+    except (contratos.ErroContrato, OSError, ValueError, KeyError) as e:
+        rastro.registrar('estado_ilegivel_nos_digitados', e, pasta, pular_ausente=True)
         return None
 
 
@@ -196,7 +197,8 @@ def rascunho_gravado(pasta):
         return None
     try:
         return contratos.ler(arq, modelo.ESQUEMA)
-    except (contratos.ErroContrato, OSError, ValueError):
+    except (contratos.ErroContrato, OSError, ValueError) as e:
+        rastro.registrar('rascunho_de_spec_ilegivel', e, pasta)
         return None
 
 

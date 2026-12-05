@@ -35,7 +35,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from vapt import arquivos, contratos
+from vapt import arquivos, contratos, rastro
 
 ESQUEMA = 'medicoes-tela/1'
 ARQUIVO = Path('medicoes') / 'tela.json'
@@ -253,8 +253,8 @@ class Cronometro:
         if dados is None or dados['job_id'] != self.job_id:
             try:
                 arquivos.gravar_bytes_atomico(self.pasta / ARQUIVO_ILEGIVEL, arq.read_bytes())
-            except OSError:
-                pass
+            except OSError as e:
+                rastro.registrar('copia_da_medicao_nao_gravada', e, self.pasta)
             return []
         return list(dados['sessoes'])
 
@@ -275,8 +275,10 @@ class Cronometro:
                 dados['passo_2'] = passo_2
             try:
                 contratos.gravar(self.pasta / ARQUIVO, dados, ESQUEMA)
-            except (OSError, contratos.ErroContrato):
+            except OSError:
                 pass  # a medicao nunca atrapalha o DA: o que nao gravou fica na memoria e vai no proximo sinal
+            except contratos.ErroContrato as e:
+                rastro.registrar('medicao_fora_do_contrato', e, self.pasta)
 
 
 def _somar_passo_2(sessoes):

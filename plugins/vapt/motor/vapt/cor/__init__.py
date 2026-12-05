@@ -29,7 +29,7 @@ from dataclasses import dataclass, field
 
 from PIL import Image, ImageCms, features
 
-from vapt import limites
+from vapt import limites, rastro
 
 INTENTS = {
     'perceptual': ImageCms.Intent.PERCEPTUAL,
@@ -113,7 +113,8 @@ def parametros(intent=None, compensacao_ponto_preto=None, perfil_embutido_na_sai
 def versao_lcms():
     try:
         return features.version('littlecms2')
-    except Exception:
+    except Exception as e:
+        rastro.registrar('versao_do_littlecms_ilegivel', e)
         return None
 
 
@@ -393,7 +394,8 @@ def converter_isolado(caminho_icc, parametros, cores, pasta_trabalho, *, plat=No
         if arq.is_file():
             try:
                 conv = contratos.ler(arq, ESQUEMA_CONVERSAO)
-            except contratos.ErroContrato:
+            except contratos.ErroContrato as e:
+                rastro.registrar('conversao_da_cor_fora_do_contrato', e)
                 conv = None
     finally:
         shutil.rmtree(pasta_trabalho, ignore_errors=True)

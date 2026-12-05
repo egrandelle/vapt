@@ -33,7 +33,7 @@ import json
 import math
 from pathlib import Path
 
-from vapt import contratos, limites
+from vapt import contratos, limites, rastro
 from vapt.briefing import modelo as mb
 from vapt.derivacao import impressao as mi
 from vapt.derivacao import nucleo as nd
@@ -136,7 +136,10 @@ def _derivacao_confere(pasta, formato, gravada):
         specs, arq = mod_formatos.specs_do_job(pasta)
         r = nd.derivar_em_memoria(ctx, specs=specs, arquivo_specs=arq,
                                   params=mod_formatos.parametros(pasta, ctx['briefing']), so=[formato])
-    except (nd.ErroDerivacao, contratos.ErroContrato, mod_formatos.ErroFormatos):
+    except nd.ErroDerivacao:
+        return False
+    except (contratos.ErroContrato, mod_formatos.ErroFormatos) as e:
+        rastro.registrar('derivacao_nao_refeita', e, pasta)
         return False
     novo = json.loads(json.dumps(r['formatos'][formato]))
     return _sem_carimbo(novo) == _sem_carimbo(gravada)

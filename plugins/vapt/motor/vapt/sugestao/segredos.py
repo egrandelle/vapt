@@ -23,7 +23,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from vapt import limites
+from vapt import limites, rastro
 
 ID_PADROES = 'segredos.padroes'
 ARQUIVO_BLOQUEIOS = Path('sugestoes') / 'segredos-bloqueados.json'
@@ -163,7 +163,8 @@ def gravar_bloqueios(pasta_job, achados, comando=None):
                 a = Achado(origem=item['origem'], layer_id=item.get('layer_id'), campos=set(item['campos']),
                            padroes=set(item['padroes']), entropia_bits=item.get('entropia_bits'))
                 atuais[_chave(a)] = a
-        except contratos.ErroContrato:
+        except contratos.ErroContrato as e:
+            rastro.registrar('bloqueios_anteriores_ilegiveis', e, pasta_job)
             atuais = {}
     for a in achados:
         if _chave(a) in atuais:

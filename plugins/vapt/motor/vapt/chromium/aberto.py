@@ -52,7 +52,7 @@ import queue
 import threading
 import time
 
-from vapt import limites
+from vapt import limites, rastro
 from vapt.chromium import apontar_playwright, navegador, processos, servidor
 
 NOME_FIO = 'dsd-aberto'
@@ -124,6 +124,8 @@ class _Fio(threading.Thread):
                 try:
                     pedido.resposta = pedido.funcao(self)
                 except BaseException as e:  # noqa: BLE001 - quem pediu decide; o fio continua
+                    if not isinstance(e, navegador.ErroNavegador):
+                        rastro.registrar('pedido_do_aberto_quebrou', e)
                     pedido.erro = e
                 finally:
                     pedido.feito.set()
@@ -164,7 +166,8 @@ class _Fio(threading.Thread):
                 pg = self.ctx.pages[0] if self.ctx.pages else self.ctx.new_page()
                 pg.goto(srv.url_entrada, wait_until='load')
                 self.marcador = srv.marcador_controle
-        except Exception:  # noqa: BLE001 - a medida sai pelo caminho frio; a seguinte tenta abrir num fio novo
+        except Exception as e:  # noqa: BLE001 - a medida sai pelo caminho frio; a seguinte tenta abrir num fio novo
+            rastro.registrar('aberto_nao_abriu', e)
             self._fechar_navegador(exigir_controle=False)
             self._parar_playwright()
             self.sair = True
@@ -236,7 +239,8 @@ class _Fio(threading.Thread):
             finally:
                 if self.driver_vivo():  # com o driver morto no meio da medida, close() espera para sempre
                     c.close()
-        except Exception:  # noqa: BLE001 - Chromium que caiu ou nao respondeu: o fio fecha tudo depois de responder
+        except Exception as e:  # noqa: BLE001 - Chromium que caiu ou nao respondeu: o fio fecha tudo depois de responder
+            rastro.registrar('aberto_nao_mediu', e)
             self.dono._contar('quedas')
             self.caiu = True
             raise navegador.ErroNavegador('O Chromium aberto da tela não mediu.') from None

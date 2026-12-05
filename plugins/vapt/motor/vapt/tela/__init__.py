@@ -29,7 +29,7 @@ import sys
 import threading
 from pathlib import Path
 
-from vapt import limites
+from vapt import limites, rastro
 from vapt.resultado import Codigo, Resultado
 
 O_QUE_FAZER_ABERTA = ('A tela de briefing abriu numa janela do navegador do Vapt. O que o DA escolhe nela fica '
@@ -74,7 +74,7 @@ VARIAVEIS_DO_FUNDO = ('SYSTEMROOT', 'SYSTEMDRIVE', 'WINDIR', 'TEMP', 'TMP', 'PAT
                       'HOMEDRIVE', 'HOMEPATH', 'USERNAME', 'USERDOMAIN', 'COMPUTERNAME', 'PROGRAMDATA', 'PROGRAMFILES',
                       'PROGRAMFILES(X86)', 'PROGRAMW6432', 'COMMONPROGRAMFILES', 'PUBLIC', 'ALLUSERSPROFILE',
                       'HOME', 'USER', 'LOGNAME', 'TMPDIR', 'LANG', 'LC_ALL', 'DISPLAY', 'WAYLAND_DISPLAY',
-                      'XDG_RUNTIME_DIR', 'XAUTHORITY')
+                      'XDG_RUNTIME_DIR', 'XAUTHORITY', 'VAPT_RASTRO_SEM_JOB')
 
 
 def pasta_navegadores_da_tela():
@@ -184,8 +184,8 @@ def _encerrar(proc, pasta):
         proc.kill()
     try:
         proc.wait(timeout=_espera_s())
-    except subprocess.TimeoutExpired:
-        pass
+    except subprocess.TimeoutExpired as e:
+        rastro.registrar('fundo_nao_morreu', e, pasta)
     _tirar_trava_dos_mortos(pasta, mortos)
 
 
@@ -199,8 +199,8 @@ def _tirar_trava_dos_mortos(pasta, mortos):
     if dono in mortos:
         try:
             trava.unlink()
-        except OSError:
-            pass
+        except OSError as e:
+            rastro.registrar('trava_dos_mortos_nao_saiu', e, pasta, pular_ausente=True)
 
 
 def _recusa(pasta, motivo, linhas=None):

@@ -54,7 +54,7 @@ import re
 from datetime import datetime
 from pathlib import Path
 
-from vapt import arquivos, contratos, humano, limites
+from vapt import arquivos, contratos, humano, limites, rastro
 from vapt.entrega import codificar
 from vapt.entrega import relatorio as mod_relatorio
 
@@ -413,7 +413,8 @@ def _arquivo_do_master(final, img, ctx):
     if p.get('tipo') == 'jpg':
         try:
             refeito = codificar._jpeg(esperado, p['qualidade'], gravados=p)
-        except (codificar.ErroCodificar, KeyError, TypeError, ValueError):
+        except (codificar.ErroCodificar, KeyError, TypeError, ValueError) as e:
+            rastro.registrar('reencode_do_jpeg_falhou', e)
             refeito = None
         ok = refeito == final.dados
         return [_item('arquivo_do_master', None if ok else 'bytes_diferentes_do_reencode', FONTE_COR,
@@ -774,11 +775,12 @@ def gravar(pasta, itens, job_id, *, disparo):
         _apagar(nova)
     # o manifesto fecha com a entrega, na raiz do job (nunca dentro de aprovados/); o relatorio guarda o selo dele. A
     # troca ja foi feita: se o manifesto nao grava (arquivo aberto), o conferir-entrega diz sem_manifesto ou
-    # manifesto_diferente, e o OSError nao sobe como se a entrega nao tivesse sido trocada
+    # manifesto_diferente, e o OSError nao sobe como se a entrega nao tivesse sido trocada;
+    # a falha fica no log do job (rastro)
     try:
         contratos.gravar(pasta / mod_relatorio.ARQUIVO_MANIFESTO, man, mod_relatorio.ESQUEMA_MANIFESTO)
-    except OSError:
-        pass
+    except OSError as e:
+        rastro.registrar('manifesto_nao_gravado', e, pasta)
     return rel, anterior
 
 

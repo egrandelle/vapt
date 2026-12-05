@@ -13,6 +13,8 @@ import stat
 import time
 from pathlib import Path
 
+from vapt import rastro
+
 PREFIXO_TEMPORARIO = '.tmp-'
 # as esperas entre as tentativas da troca atomica recusada pelo Windows (arquivo aberto por outro naquele instante):
 # cerca de meio segundo no total, para a gravacao nunca prender quem espera por ela
@@ -206,7 +208,8 @@ def eh_arquivo_de_fonte(caminho):
     try:
         with open(caminho, 'rb') as f:
             inicio = f.read(BYTES_ASSINATURA)
-    except OSError:
+    except OSError as e:
+        rastro.registrar('arquivo_nao_abriu_na_conferencia_de_fonte', e, pular_ausente=True)
         return False
     if assinatura_de_fonte(inicio):
         return True

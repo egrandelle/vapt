@@ -16,7 +16,7 @@ Tres tipos de pergunta, nesta ordem:
 from datetime import datetime
 from pathlib import Path
 
-from vapt import contratos
+from vapt import contratos, rastro
 from vapt.specs import importar, modelo
 
 COMANDO = 'spec confirmar'  # o comando humano do Disparo (vapt.humano.COMANDOS), no terminal e na tela
@@ -198,13 +198,15 @@ def sessao(pasta, *, disparo, entrada=None, saida=print, filtro_formato=None, fi
 
 
 def pendencias_gravadas(pasta):
-    """As pendencias do rascunho de spec gravado do job ([] sem rascunho legivel). So le."""
+    """As pendencias do rascunho de spec gravado do job ([] sem rascunho legivel). So le. O rascunho ilegivel
+    deixa uma linha de rastro no log do job (vapt.rastro), e nenhuma outra gravacao acontece."""
     arq = Path(pasta) / 'specs' / 'rascunho.json'
     if not arq.is_file():
         return []
     try:
         doc = contratos.ler(arq, 'spec/1')
-    except (contratos.ErroContrato, OSError, ValueError):
+    except (contratos.ErroContrato, OSError, ValueError) as e:
+        rastro.registrar('rascunho_de_spec_ilegivel', e, pasta)
         return []
     return pendencias(doc)
 

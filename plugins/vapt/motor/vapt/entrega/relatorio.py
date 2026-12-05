@@ -25,7 +25,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from vapt import contratos, limites
+from vapt import contratos, limites, rastro
 
 ESQUEMA_MANIFESTO = 'manifesto-licenca/1'
 ARQUIVO_MANIFESTO = Path('manifesto-licenca.json')
@@ -185,12 +185,14 @@ def manifesto(pasta, job_id, quando):
     pasta = Path(pasta)
     try:
         entradas = contratos.ler(pasta / 'estado.json', 'estado/1')['entradas']
-    except (OSError, contratos.ErroContrato):
+    except (OSError, contratos.ErroContrato) as e:
+        rastro.registrar('estado_ilegivel_no_manifesto', e, pasta, pular_ausente=True)
         entradas = {}
     arq_conf = pasta / conferencia.ARQUIVO
     try:
         conf = contratos.ler(arq_conf, conferencia.ESQUEMA) if arq_conf.is_file() else {}
-    except contratos.ErroContrato:
+    except contratos.ErroContrato as e:
+        rastro.registrar('conferencia_ilegivel_no_manifesto', e, pasta)
         conf = {}
     formato_por_sha = {a['sha256']: a.get('formato') for a in conf.get('arquivos') or []}
     faces_por_sha = {}

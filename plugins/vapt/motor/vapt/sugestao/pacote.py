@@ -32,7 +32,7 @@ Tambem daqui: conteudo_para_resultado(laudo), que monta o Resultado.conteudo que
 """
 from pathlib import Path
 
-from vapt import contratos
+from vapt import contratos, rastro
 from vapt.sugestao import miniaturas as mod_miniaturas
 from vapt.sugestao import segredos
 
@@ -200,7 +200,8 @@ def gravar_pacote(pasta_job, *, detector=None):
     try:
         indice = mod_miniaturas.gravar_miniaturas(pasta_job, laudo=laudo, detector=detector,
                                                   bloqueados={a.layer_id for a in achados if a.layer_id is not None})
-    except mod_miniaturas.ErroMiniatura:
+    except mod_miniaturas.ErroMiniatura as e:
+        rastro.registrar('miniaturas_nao_copiadas', e, pasta_job)
         # a copia nao bateu com a origem: a pasta ja foi apagada, e o pacote sai sem miniatura
         indice = None
     pacote, achados = montar_pacote(laudo, job_id=estado.get('job_id'), detector=detector,
@@ -408,7 +409,8 @@ def curar_specs(pasta_job):
     try:
         if not _specs_so_pelo_mapeamento(pasta_job):
             return False
-    except Exception:  # noqa: BLE001 - sem estado legivel, a montagem da tela diz o que houve
+    except Exception as e:  # noqa: BLE001 - sem estado legivel, a montagem da tela diz o que houve
+        rastro.registrar('cura_das_specs_falhou', e, pasta_job, pular_ausente=True)
         return False
     return conferir_pacotes(pasta_job)
 
@@ -425,9 +427,10 @@ def conferir_pacotes(pasta_job):
             return False
         refazer_pacotes(pasta_job)
         return True
-    except Exception:  # noqa: BLE001 - na duvida, o Claude fica sem nada para ler
+    except Exception as e:  # noqa: BLE001 - na duvida, o Claude fica sem nada para ler
+        rastro.registrar('pacotes_nao_refeitos', e, pasta_job)
         try:
             fechar(pasta_job)
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as e2:  # noqa: BLE001
+            rastro.registrar('pacotes_nao_fechados', e2, pasta_job)
         return True

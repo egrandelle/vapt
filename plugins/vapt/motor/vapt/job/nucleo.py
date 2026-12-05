@@ -18,7 +18,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-from vapt import __version__, contratos
+from vapt import __version__, contratos, rastro
 from vapt.arquivos import (PREFIXO_TEMPORARIO, eh_arquivo_de_fonte, eh_arquivo_do_sistema, gravar_bytes_atomico,
                                sha256_arquivo, sha256_caminho, tem_assinatura_psd, tornar_gravavel, tornar_somente_leitura)
 from vapt.job.fases import ESTEIRA, FASES_M1, FIM, SE_A_FASE_FALHA, validar_esteira  # noqa: F401 - FASES_M1 para os testes
@@ -522,13 +522,13 @@ def _desfazer_criacao(pasta, existia):
             else:
                 tornar_gravavel(p)
                 p.unlink()
-        except OSError:
-            pass
+        except OSError as e:
+            rastro.registrar('resto_do_job_desfeito', e)
     if not existia:
         try:
             Path(pasta).rmdir()
-        except OSError:
-            pass
+        except OSError as e:
+            rastro.registrar('pasta_do_job_desfeito_ficou', e)
 
 
 # ------------------------------------------------------------------ trocar entrada
@@ -779,7 +779,7 @@ def proxima(pasta, fases=ESTEIRA, todas=False, executor=_executar_comando, opcoe
             duracao = round(time.monotonic() - t0, 3)
             reg.update(fim=agora(), duracao_s=duracao, codigo=codigo, opcoes=list(opcoes_da_fase))
             rodadas.append(alvo.id)
-            ultimo_envelope = envelope_da_saida(saida)
+            ultimo_envelope = envelope_da_saida(saida, pasta=pasta)
             if ultimo_envelope and ultimo_envelope.get('o_que_fazer'):
                 linhas.append('Fase %s: %s' % (alvo.id, ultimo_envelope['o_que_fazer']))
             if codigo != 0:
@@ -836,7 +836,7 @@ def _ultimas_linhas(erro):
     return texto[-8:]
 
 
-def envelope_da_saida(saida):
+def envelope_da_saida(saida, pasta=None):
     """O envelope (ultima linha JSON com esquema envelope/1) que a fase imprimiu, ou None."""
     if not saida:
         return None
@@ -847,7 +847,8 @@ def envelope_da_saida(saida):
             continue
         try:
             dados = json.loads(linha)
-        except ValueError:
+        except ValueError as e:
+            rastro.registrar('envelope_da_fase_ilegivel', e, pasta)
             return None
         return dados if isinstance(dados, dict) and dados.get('esquema') == 'envelope/1' else None
     return None
@@ -886,7 +887,8 @@ def _resultado(estado, pasta, situacao, codigo, fase, rodadas, linhas, envelope_
         from vapt.laudo import preparo
         try:
             cont_preparo = preparo.contar(contratos.ler(Path(pasta) / 'laudo' / 'laudo.json', 'laudo/1'))
-        except contratos.ErroContrato:
+        except contratos.ErroContrato as e:
+            rastro.registrar('laudo_fora_do_contrato_no_preparo', e, pasta)
             cont_preparo = None
         if cont_preparo is not None:
             contagens.update({'preparo_' + k: v for k, v in cont_preparo.items()})

@@ -19,7 +19,7 @@ novo da o mesmo resultado.
 """
 from pathlib import Path
 
-from vapt import PASTA_PLUGIN, __version__, contratos
+from vapt import PASTA_PLUGIN, __version__, contratos, rastro
 from vapt.arquivos import PREFIXO_TEMPORARIO, eh_arquivo_do_sistema, sha256_arquivo
 from vapt.specs import leitura as mod_leitura
 from vapt.specs import modelo
@@ -207,7 +207,8 @@ def montar(pasta, *, plat=None, biblioteca=None, agora=None, job_id=None):
     if (pasta / ARQUIVO_RASCUNHO).is_file():
         try:
             anterior = contratos.ler(pasta / ARQUIVO_RASCUNHO, ESQUEMA)
-        except contratos.ErroContrato:
+        except contratos.ErroContrato as e:
+            rastro.registrar('rascunho_anterior_fora_do_contrato', e, pasta)
             anterior = None
     perfis = _versoes(anterior, grupos, bib_por_vid)
     doc = modelo.documento(m, perfis=perfis, job_id=job_id, motor_versao=__version__, gerado_em=agora)

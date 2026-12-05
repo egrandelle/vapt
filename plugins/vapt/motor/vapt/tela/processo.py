@@ -33,6 +33,7 @@ import os
 import sys
 from pathlib import Path
 
+from vapt import rastro
 from vapt.resultado import Codigo
 
 PRONTO = 'pronto'
@@ -94,6 +95,7 @@ def _executar(pasta, avisar, ao_abrir, aberto):
         avisar('%s %s' % (RECUSADO, e.motivo))
         return int(Codigo.RECUSADO)
     except Exception as e:  # noqa: BLE001 - JSON corrompido e afins: erro interno com evento, nunca silencio
+        rastro.registrar('tela_nao_montou', e, pasta)
         _registrar_recusa(pasta, motivo='erro_interno', excecao=type(e).__name__)
         avisar('%s erro_interno' % RECUSADO)
         return int(Codigo.ERRO_INTERNO)
@@ -140,6 +142,7 @@ def _executar(pasta, avisar, ao_abrir, aberto):
             avisar('%s chromium_nao_abriu' % RECUSADO)
         return int(Codigo.RECUSADO)
     except Exception as e:  # noqa: BLE001 - nada de traceback: so o nome da excecao, no log do job
+        rastro.registrar('tela_quebrou', e, pasta)
         _registrar_recusa(pasta, motivo='erro_interno', excecao=type(e).__name__,
                           perfil_apagado=_perfil_apagado(perfil, janela), **_fechar_aberto(aberto))
         if not avisado:

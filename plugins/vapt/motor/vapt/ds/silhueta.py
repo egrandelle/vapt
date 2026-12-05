@@ -23,7 +23,7 @@ import json
 import shutil
 from pathlib import Path
 
-from vapt import __version__, arquivos, contratos, limites
+from vapt import __version__, arquivos, contratos, limites, rastro
 
 ESQUEMA = 'silhueta/1'
 PASTA = Path('ds') / 'silhuetas'
@@ -193,7 +193,8 @@ def preparar(pasta_job, estrutura, *, plat=None):
                 arq = saida / ('%s.json' % sha)
                 try:
                     dados = contratos.ler(arq, ESQUEMA)
-                except contratos.ErroContrato:
+                except contratos.ErroContrato as e:
+                    rastro.registrar('silhueta_do_filho_fora_do_contrato', e, pasta_job, pular_ausente=True)
                     continue
                 if dados['sha256'] == sha:
                     lidas[sha] = dados

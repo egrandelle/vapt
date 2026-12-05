@@ -17,7 +17,7 @@ desenho final, 5). Funcoes puras, menos carregar, que le os JSON do job.
 import math
 from pathlib import Path
 
-from vapt import contratos
+from vapt import contratos, rastro
 from vapt.derivacao import familia as mod_familia
 
 ESQUEMA = 'silhueta/1'
@@ -40,7 +40,8 @@ def carregar(pasta, laudo=None):
     for arq in sorted(raiz.glob('*.json')):
         try:
             d = contratos.ler(arq, ESQUEMA)
-        except contratos.ErroContrato:
+        except contratos.ErroContrato as e:
+            rastro.registrar('silhueta_fora_do_contrato', e, pasta)
             continue
         if d['arquivo_sha256'] is None or (sha_kv is not None and d['arquivo_sha256'] != sha_kv):
             continue

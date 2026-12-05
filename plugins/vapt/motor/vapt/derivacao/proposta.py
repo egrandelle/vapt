@@ -49,6 +49,8 @@ arquivos do job pelo contexto da derivacao: nao abre PSD, fonte nem imagem.
 """
 import copy
 
+from vapt import rastro
+
 # os motivos da devolucao que a galeria resolve (decisoes-v1.md, 164 e 166): a troca de orientacao, a proporcao fora
 # da faixa e o layout do motor que reprova numa validacao obrigatoria (o formato que precisa de ajuste; previa igual
 # ao Salvar, M7b). Os outros (folha, dimensao, indeterminado, bloco partido, medida por confirmar) sao guardas do motor
@@ -284,7 +286,8 @@ def tintas_editadas(ctx, kv, edicoes, fid):
         return {}
     try:
         medidas = _caixas_editadas(ctx, els)
-    except Exception:  # noqa: BLE001 - sem a medida, o texto fica com a caixa de antes, e o render confere a tinta
+    except Exception as e:  # noqa: BLE001 - sem a medida, o texto fica com a caixa de antes, e o render confere a tinta
+        rastro.registrar('medida_do_texto_editado_quebrou', e, ctx.get('pasta'))
         return {}
     return {eid: c for eid, (c, _falta) in medidas.items() if c is not None}
 
@@ -824,6 +827,7 @@ def layout_da_familia(ctx, kv, familia, *, derivados, versoes=None, tintas=None,
                 fundo = mg.fundo_da_versao(cf, vid) if fundo_ref else ()
             lay = _copia(ctx, cf, modelo, lay_ref, dict(membros[fid], quadros=quadros_do_membro(cf)), fundo=fundo)
         except Exception as e:  # noqa: BLE001 - o arquivo fica como o motor o deixou, com o registro
+            rastro.registrar('copia_da_familia_quebrou', e, ctx.get('pasta'))
             saida[fid] = {'erro': type(e).__name__}
             continue
         lay.update(cf=cf, caminho=CAMINHO_FAMILIA, mestre=mestre, arquivo_de_edicao=ref, versao=vid)
@@ -1056,7 +1060,8 @@ def _medidas_editadas(ctx, elementos):
             motivo = 'sem_job'
         else:
             medidas = medida_quebras.medir_editados(pasta, ctx['laudo'], estado, pedidos)
-    except (contratos.ErroContrato, OSError, ValueError, KeyError):
+    except (contratos.ErroContrato, OSError, ValueError, KeyError) as e:
+        rastro.registrar('medida_dos_editados_falhou', e, pasta, pular_ausente=True)
         motivo = 'sem_medida'
     return por_el, medidas, motivo
 
@@ -1130,7 +1135,8 @@ def _alinhamentos_medidos(ctx, elementos, por_el, medidas_ed):
                 motivo = 'sem_job'
             else:
                 medidas = medida_quebras.medir_alinhados(pasta, ctx['laudo'], estado, pedidos)
-        except (contratos.ErroContrato, OSError, ValueError, KeyError):
+        except (contratos.ErroContrato, OSError, ValueError, KeyError) as e:
+            rastro.registrar('medida_dos_alinhados_falhou', e, pasta, pular_ausente=True)
             motivo = 'sem_medida'
     registros = []
     for x in alinhados:
@@ -1361,7 +1367,8 @@ def _conhecidos_gravados(ctx, comp):
         arq = Path(pasta) / nd.PASTA / ('%s.json' % fid)
         try:
             d = contratos.ler(arq, nd.ESQUEMA) if arq.is_file() else None
-        except (contratos.ErroContrato, OSError, ValueError):
+        except (contratos.ErroContrato, OSError, ValueError) as e:
+            rastro.registrar('derivacao_gravada_ilegivel', e, pasta)
             d = None
         # o que ja saiu como copia (caminho familia) nunca conta: a escolha fica a mesma derivacao apos derivacao
         if d is not None and (d.get('proposta') or {}).get('familia') == comp['familia'] and \
@@ -1408,6 +1415,7 @@ def aplicar(ctx, kv, resultados, derivar_um, *, specs, arquivo_specs, params):
         try:
             galeria, _kv_galeria, sem_medida = galeria_dos_devolvidos(ctx, kv, dos, formatos, arquivo=ref, **kw)
         except Exception as e:  # noqa: BLE001 - a galeria que quebra deixa os formatos como o motor os deixou
+            rastro.registrar('galeria_da_familia_quebrou', e, ctx.get('pasta'))
             galeria, sem_medida = None, []
             erro_galeria = type(e).__name__
         else:
@@ -1432,6 +1440,7 @@ def aplicar(ctx, kv, resultados, derivar_um, *, specs, arquivo_specs, params):
                 ctx, kv, dict(comp, arquivo_de_edicao=ref), derivados=dos, tintas=tintas,
                 versoes={fid: {v['id']: v for _n, v in pares} for fid, pares in (galeria or {}).items()}, **kw)
         except Exception as e:  # noqa: BLE001 - os formatos ficam como o motor os deixou, com o registro
+            rastro.registrar('proposta_da_familia_quebrou', e, ctx.get('pasta'))
             for fid in alvo:
                 dos[fid]['registros'].append({'codigo': 'erro_na_proposta', 'medidas': {'erro': type(e).__name__}})
             continue
@@ -1457,5 +1466,6 @@ def aplicar(ctx, kv, resultados, derivar_um, *, specs, arquivo_specs, params):
                 resultados[fid] = _derivacao(ctx, kv, lay['cf'], d, lay, lay['caminho'], proposta,
                                              _origem_do_apagado(ctx, comp), d_ref=d_ref)
             except Exception as e:  # noqa: BLE001 - o formato fica como o motor o deixou, com o registro
+                rastro.registrar('proposta_do_formato_quebrou', e, ctx.get('pasta'))
                 d['registros'].append({'codigo': 'erro_na_proposta', 'medidas': {'erro': type(e).__name__}})
     return resultados

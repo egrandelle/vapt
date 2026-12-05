@@ -18,7 +18,7 @@ import io
 import json
 import sys
 
-from vapt import __version__
+from vapt import __version__, rastro
 from vapt.resultado import Codigo, Resultado
 
 # modulo -> subcomandos que ele registra (usados so para o aviso de "nao disponivel" se o modulo faltar)
@@ -159,8 +159,8 @@ def _conferir_pacotes(args):
             return
         from vapt.sugestao import pacote
         pacote.conferir_pacotes(pasta)
-    except Exception:  # noqa: BLE001 - a conferencia nunca derruba o comando
-        pass
+    except Exception as e:  # noqa: BLE001 - a conferencia nunca derruba o comando
+        rastro.registrar('conferencia_dos_pacotes_quebrou', e, pasta)
 
 
 def _executar(args):
@@ -172,6 +172,17 @@ def _executar(args):
     if not isinstance(resultado, Resultado):
         raise TypeError('o comando %s não devolveu um Resultado' % getattr(args, 'nome_comando', '?'))
     return resultado
+
+
+def _pasta_dos_args(args):
+    """A pasta do job nos argumentos do comando, para o rastro; None sem args ou sem pasta."""
+    if args is None:
+        return None
+    for campo in ('job', 'pasta_job', 'pasta'):
+        valor = getattr(args, campo, None)
+        if valor:
+            return valor
+    return None
 
 
 def principal(argv=None):
@@ -188,6 +199,7 @@ def principal(argv=None):
         return int(resultado.codigo)
 
     segurado = io.StringIO()
+    args = None
     try:
         with contextlib.redirect_stdout(segurado), contextlib.redirect_stderr(segurado):
             args = montar_analisador().parse_args(argv)
@@ -200,6 +212,7 @@ def principal(argv=None):
         codigo = e.code if isinstance(e.code, int) else int(Codigo.USO)
         resultado = Resultado(comando='vapt', codigo=codigo, situacao='ok' if codigo == 0 else 'erro')
     except Exception as e:  # noqa: BLE001 - qualquer excecao vira envelope de erro, sem traceback
+        rastro.registrar('erro_interno_do_comando', e, _pasta_dos_args(args))
         resultado = Resultado(comando='vapt', codigo=int(Codigo.ERRO_INTERNO), situacao='erro',
                               o_que_fazer='Erro interno do motor (%s). Peça ao Claude para conferir a instalação '
                                           'do Vapt (/vapt:doctor); se o erro voltar, avise a Trezion.'

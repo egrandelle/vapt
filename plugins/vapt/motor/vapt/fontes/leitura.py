@@ -9,7 +9,7 @@ processo principal.
 import shutil
 from pathlib import Path
 
-from vapt import contratos, limites, plataforma
+from vapt import contratos, limites, plataforma, rastro
 
 MODULO_FILHO = 'vapt.fontes.filho'
 ESQUEMA = 'leitura-fonte/1'
@@ -53,7 +53,8 @@ def ler(caminho, pasta_saida, pasta_trabalho, *, plat=None):
     if arq.is_file():
         try:
             leitura = contratos.ler(arq, ESQUEMA)
-        except contratos.ErroContrato:
+        except contratos.ErroContrato as e:
+            rastro.registrar('leitura_da_fonte_fora_do_contrato', e)
             leitura = None
         if leitura is not None and (r.situacao == 'ok' or leitura['situacao'] == 'recusada'):
             if leitura['situacao'] == 'lida' and r.codigo == 0 and r.situacao == 'ok':

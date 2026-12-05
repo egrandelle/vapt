@@ -28,7 +28,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from vapt import __version__, arquivos, contratos, limites, plataforma
+from vapt import __version__, arquivos, contratos, limites, plataforma, rastro
 from vapt.chromium import navegador, servidor
 from vapt.fontes import conferencia, medicao
 from vapt.render import contrato as mod_contrato
@@ -330,7 +330,8 @@ def varrer_pdfs_no_job(pasta_job):
         try:
             if navegador.ASSINATURA_PDF in p.read_bytes():
                 n += 1
-        except OSError:
+        except OSError as e:
+            rastro.registrar('arquivo_do_job_nao_varrido', e, pasta_job, pular_ausente=True)
             continue
     return n, varridos
 

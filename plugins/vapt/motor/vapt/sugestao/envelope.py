@@ -25,6 +25,7 @@ import re
 import sys
 from pathlib import Path
 
+from vapt import rastro
 from vapt.resultado import Codigo
 from vapt.sugestao import segredos
 
@@ -172,7 +173,8 @@ def miniaturas_do_indice(pasta_job):
             png.resolve().relative_to(pasta.resolve())
             saida.append('%s/%d.png' % (mod_miniaturas.PASTA.as_posix(), lid))
         return saida
-    except (OSError, ValueError, AttributeError, TypeError):
+    except (OSError, ValueError, AttributeError, TypeError) as e:
+        rastro.registrar('indice_das_miniaturas_ilegivel', e, pasta_job)
         return []
 
 
@@ -244,7 +246,8 @@ def montar(resultado, *, com_conteudo=None, detector=None, gravar_bloqueios=True
         if achados and gravar_bloqueios and resultado.pasta_job is not None:
             segredos.gravar_bloqueios(resultado.pasta_job, achados, comando=env['comando'])
         return env
-    except Exception:  # noqa: BLE001 - o envelope nunca derruba a CLI nem vaza o motivo
+    except Exception as e:  # noqa: BLE001 - o envelope nunca derruba a CLI nem vaza o motivo
+        rastro.registrar('envelope_quebrou', e, getattr(resultado, 'pasta_job', None))
         return envelope_seguro(resultado)
 
 
@@ -261,7 +264,8 @@ def avisos_de_segredo(resultado, *, detector=None, gravar_bloqueios=True):
         if achados and gravar_bloqueios and resultado.pasta_job is not None:
             segredos.gravar_bloqueios(resultado.pasta_job, achados, comando=resultado.comando)
         return segredos.linhas_para_o_da(achados)
-    except Exception:  # noqa: BLE001 - o aviso nunca derruba o comando
+    except Exception as e:  # noqa: BLE001 - o aviso nunca derruba o comando
+        rastro.registrar('aviso_de_segredo_quebrou', e, getattr(resultado, 'pasta_job', None))
         return []
 
 

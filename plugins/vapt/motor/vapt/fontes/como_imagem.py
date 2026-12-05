@@ -30,7 +30,7 @@ Regras:
 import copy
 from pathlib import Path
 
-from vapt import arquivos, contratos
+from vapt import arquivos, contratos, rastro
 
 ARQUIVO = Path('briefing') / 'texto-como-imagem.json'
 ESQUEMA = 'texto-como-imagem/1'
@@ -60,7 +60,8 @@ def ler(pasta):
         return None
     try:
         return contratos.ler(arq, ESQUEMA)
-    except (contratos.ErroContrato, OSError, ValueError):
+    except (contratos.ErroContrato, OSError, ValueError) as e:
+        rastro.registrar('declaracao_ilegivel', e, pasta)
         return None
 
 
@@ -73,7 +74,8 @@ def _kv_sha(pasta):
     """O sha256 do PSD de entrada/kv/ no estado do job, ou None."""
     try:
         estado = contratos.ler(Path(pasta) / 'estado.json', 'estado/1')
-    except (contratos.ErroContrato, OSError, ValueError):
+    except (contratos.ErroContrato, OSError, ValueError) as e:
+        rastro.registrar('estado_ilegivel', e, pasta, pular_ausente=True)
         return None
     rel = next((r for r in sorted(estado['entradas']) if r.startswith('entrada/kv')), None)
     return estado['entradas'][rel]['sha256'] if rel else None
@@ -97,7 +99,8 @@ def _conferencia(pasta):
         return None
     try:
         return contratos.ler(arq, conferencia.ESQUEMA)
-    except (contratos.ErroContrato, OSError, ValueError):
+    except (contratos.ErroContrato, OSError, ValueError) as e:
+        rastro.registrar('conferencia_ilegivel', e, pasta)
         return None
 
 
@@ -203,7 +206,8 @@ def _pixels_por_camada(pasta, laudo):
     est = Path(pasta) / 'laudo' / 'bruto' / laudo['origem']['sha256'] / 'estrutura.json'
     try:
         regs = arquivos.ler_json(est).get('camadas') or [] if est.is_file() else []
-    except (OSError, ValueError):
+    except (OSError, ValueError) as e:
+        rastro.registrar('estrutura_ilegivel', e, pasta)
         regs = []
     return {r['layer_id']: bool((r.get('pixels') or {}).get('asset_sha256')) for r in regs
             if isinstance(r, dict) and isinstance(r.get('layer_id'), int)}
@@ -220,7 +224,8 @@ def declaraveis(pasta):
     base = remover(conf)
     try:
         laudo = contratos.ler(Path(pasta) / 'laudo' / 'laudo.json', 'laudo/1')
-    except (contratos.ErroContrato, OSError, ValueError):
+    except (contratos.ErroContrato, OSError, ValueError) as e:
+        rastro.registrar('laudo_ilegivel', e, pasta, pular_ausente=True)
         return []
     nomes = {c['identidade']['layer_id']: c.get('nome') or '' for c in laudo['camadas']}
     pixels = _pixels_por_camada(pasta, laudo)
@@ -317,7 +322,8 @@ def reaplicar(pasta, em_dia):
     if em_dia.get('ds'):
         try:
             mod_ds.executar_montar(pasta)
-        except Exception:  # noqa: BLE001 - a fase ds fica desatualizada, e o seguir do job a refaz
+        except Exception as e:  # noqa: BLE001 - a fase ds fica desatualizada, e o seguir do job a refaz
+            rastro.registrar('ds_nao_renovado', e, pasta)
             return novo
         nucleo.renovar_fase(pasta, 'ds')
     return novo

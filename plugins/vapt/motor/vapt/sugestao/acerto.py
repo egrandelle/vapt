@@ -33,7 +33,7 @@ import json
 import os
 from pathlib import Path
 
-from vapt import contratos
+from vapt import contratos, rastro
 
 ESQUEMA = 'medicoes-sugestao/1'
 ARQUIVO = Path('medicoes') / 'sugestao.json'
@@ -318,6 +318,7 @@ def ao_salvar(pasta, briefing, conteudo=None):
                   tela=tela)
         gravar(pasta, m)
         registrar(pasta, m)
-    except Exception:  # noqa: BLE001 - a medicao e so registro; o briefing ja foi gravado
+    except Exception as e:  # noqa: BLE001 - a medicao e so registro; o briefing ja foi gravado
+        rastro.registrar('medida_da_sugestao_falhou', e, pasta, pular_ausente=True)
         return None
     return m

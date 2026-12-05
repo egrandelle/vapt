@@ -50,7 +50,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from vapt import arquivos, limites
+from vapt import arquivos, limites, rastro
 from vapt.chromium import apontar_playwright
 
 ARGUMENTOS = ('--disable-lcd-text', '--no-first-run', '--disable-background-networking', '--disable-component-update',
@@ -112,7 +112,8 @@ def versao_playwright():
     try:
         from importlib.metadata import version
         return version('playwright')
-    except Exception:  # noqa: BLE001
+    except Exception as e:  # noqa: BLE001
+        rastro.registrar('versao_do_playwright_ilegivel', e)
         return None
 
 
@@ -380,7 +381,8 @@ def varrer_orfaos(pasta_temp=None):
     contagem = {'removidas': 0, 'nao_removidas': 0, 'mantidas': 0}
     try:
         candidatas = sorted(p for p in base.glob(PREFIXO_PERFIL_TELA + '*') if p.is_dir())
-    except OSError:
+    except OSError as e:
+        rastro.registrar('pasta_temporaria_nao_listada', e)
         return contagem
     for p in candidatas:
         if not perfil_orfao(p):

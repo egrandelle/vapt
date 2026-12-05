@@ -31,6 +31,7 @@ import hashlib
 import time
 from pathlib import Path
 
+from vapt import rastro
 from vapt.resultado import Codigo, Resultado
 
 COMANDO_PACOTE = 'sugestao pacote'
@@ -89,7 +90,8 @@ def _pacote(args):
     inicio = time.monotonic()
     try:
         r = pacote.refazer_pacotes(pasta)
-    except Exception:  # noqa: BLE001 - na falha, o Claude fica sem nada para ler
+    except Exception as e:  # noqa: BLE001 - na falha, o Claude fica sem nada para ler
+        rastro.registrar('pacotes_nao_refeitos', e, pasta)
         pacote.fechar(pasta)
         return Resultado(comando=COMANDO_PACOTE, codigo=int(Codigo.ERRO_INTERNO), situacao='erro', pasta_job=pasta,
                          o_que_fazer='Os pacotes do job não puderam ser refeitos e foram apagados. Siga o job '
@@ -155,7 +157,8 @@ def _referencia_do_acerto(pasta, laudo, args):
     from vapt.sugestao import acerto
     try:
         b = mb.ler(pasta)
-    except contratos.ErroContrato:
+    except contratos.ErroContrato as e:
+        rastro.registrar('briefing_fora_do_contrato_no_acerto', e, pasta)
         b = None
     quadro = acerto.quadro_do_briefing(b)
     if args.gabarito is not None:

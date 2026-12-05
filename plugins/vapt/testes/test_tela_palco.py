@@ -248,6 +248,19 @@ def test_textos_da_tela_sem_travessao_e_sem_html_de_cliente():
         assert '—' not in t and '–' not in t
 
 
+def test_montar_passa_a_pasta_do_job_a_palcos_salvos(job_palco, monkeypatch):
+    """0.23.1: o palco salvo que quebra deixa rastro no log do job, e nao no rastro sem job."""
+    original = te.palcos_salvos
+    vistos = []
+
+    def palcos_salvos(*args, **kwargs):
+        vistos.append(kwargs.get('pasta'))
+        return original(*args, **kwargs)
+    monkeypatch.setattr(te, 'palcos_salvos', palcos_salvos)
+    te.montar(job_palco)
+    assert vistos and all(v is not None and Path(v).resolve() == Path(job_palco).resolve() for v in vistos)
+
+
 def test_montar_no_job_sintetico_sem_gravar_nada(job_palco):
     antes = _fotografia(job_palco)
     c = te.montar(job_palco)

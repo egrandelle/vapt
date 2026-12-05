@@ -31,6 +31,7 @@ previa desenha o texto editado nas linhas da quebra da familia (linhas_do_editad
 
 Funcao pura do laudo, do briefing e da medida.
 """
+from vapt import rastro
 from vapt.briefing import modelo as mb
 from vapt.fontes import casamento
 
@@ -157,7 +158,8 @@ def alinhamento_do_kv(camada, editado=False):
     vistos = set()
     try:
         linhas = rt.linhas_da_camada(t)
-    except (KeyError, TypeError, ValueError):
+    except (KeyError, TypeError, ValueError) as e:
+        rastro.registrar('linhas_do_kv_ilegiveis', e)
         linhas = []
     for ln in linhas:
         if ''.join(parte for parte, _r in ln['pedacos']).strip():

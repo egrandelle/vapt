@@ -12,7 +12,7 @@ briefing, parametros/derivacao.json e a proposta citada do registro de limites.
 """
 from pathlib import Path
 
-from vapt import arquivos, limites
+from vapt import arquivos, limites, rastro
 from vapt.briefing import modelo as mb
 from vapt.derivacao import escala
 
@@ -86,7 +86,8 @@ def chaves_por_confirmar(pasta):
     arq = Path(pasta) / mb.ARQUIVO_RASCUNHO_SPECS
     try:
         dados = arquivos.ler_json(arq) if arq.is_file() else {}
-    except (OSError, ValueError):
+    except (OSError, ValueError) as e:
+        rastro.registrar('rascunho_de_specs_ilegivel', e, pasta)
         dados = {}
     saida = set()
     for f in (dados or {}).get('formatos') or []:

@@ -12,7 +12,7 @@ mesmos (a confirmacao do DA refaz o rascunho sem ler a folha de novo).
 import shutil
 from pathlib import Path
 
-from vapt import __version__, contratos, limites, plataforma
+from vapt import __version__, contratos, limites, plataforma, rastro
 from vapt.arquivos import sha256_arquivo
 
 MODULO_FILHO = 'vapt.specs.filho'
@@ -28,7 +28,8 @@ def formato_da_folha(caminho):
     try:
         with open(caminho, 'rb') as f:
             inicio = f.read(len(ASSINATURA_PDF))
-    except OSError:
+    except OSError as e:
+        rastro.registrar('folha_nao_abriu', e, pular_ausente=True)
         return None
     if inicio == ASSINATURA_PDF:
         return 'pdf'
@@ -96,7 +97,8 @@ def ler(caminho, pasta_saida, pasta_trabalho, *, plat=None, reaproveitar=True):
     if arq.is_file():
         try:
             leitura = contratos.ler(arq, ESQUEMA)
-        except contratos.ErroContrato:
+        except contratos.ErroContrato as e:
+            rastro.registrar('leitura_da_folha_fora_do_contrato', e)
             leitura = None
         if leitura is not None:
             if leitura['situacao'] == 'lida' and r.situacao == 'ok' and r.codigo == 0:

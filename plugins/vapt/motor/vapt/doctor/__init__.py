@@ -23,7 +23,7 @@ import sys
 import time
 from pathlib import Path
 
-from vapt import __version__, contratos, plataforma
+from vapt import __version__, contratos, plataforma, rastro
 from vapt.doctor import verificacoes as v
 from vapt.resultado import Codigo, Resultado
 
@@ -103,6 +103,7 @@ def rodar_verificacoes(dados, *, com_isolador=True, plat=None, com_chromium=True
 
 
 def _quebrou(ident, e):
+    rastro.registrar('verificacao_quebrou', e)
     return v.Verificacao(ident, 'Verificação %s' % ident, situacao='falha',
                          detalhe='A verificação parou com um erro interno (%s).' % type(e).__name__,
                          o_que_fazer=('Peça ao Claude para conferir a instalação do Vapt (/vapt:doctor) de '

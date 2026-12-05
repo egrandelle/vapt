@@ -35,7 +35,7 @@ import json
 import re
 from pathlib import Path
 
-from vapt import contratos
+from vapt import contratos, rastro
 
 CONTRATO = 'sugestoes/1'
 ARQUIVO_SUGESTOES = Path('sugestoes') / 'sugestoes.json'
@@ -183,7 +183,8 @@ def _ler_sugestoes(pasta_job):
         if arq.stat().st_size > LIMITE_BYTES:
             return None, 'grande_demais'
         bruto = arq.read_bytes()
-    except OSError:
+    except OSError as e:
+        rastro.registrar('sugestoes_nao_lidas_do_disco', e, pasta_job, pular_ausente=True)
         return None, 'sem_sugestoes'
     if len(bruto) > LIMITE_BYTES:
         return None, 'grande_demais'
@@ -207,7 +208,8 @@ def _conferir_pacote(pasta_job, estado, citado):
         p = json.loads(bruto.decode('utf-8'))
         contratos.validar(p, pacote.CONTRATO)
         laudo = contratos.ler(arq_laudo, 'laudo/1')
-    except (ValueError, UnicodeDecodeError, contratos.ErroContrato):
+    except (ValueError, UnicodeDecodeError, contratos.ErroContrato) as e:
+        rastro.registrar('pacote_citado_ilegivel', e, pasta_job)
         return None, 'pacote_velho'
     sha_laudo = (laudo.get('origem') or {}).get('sha256')
     kv = pacote._kv_do_estado(estado)  # noqa: SLF001 - a mesma regra do KV que o pacote usa

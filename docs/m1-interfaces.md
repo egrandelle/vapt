@@ -27,7 +27,7 @@ Cada agente só edita o que é dele. Para mudar um arquivo compartilhado, o agen
 5. **Gravação atômica.** Todo arquivo do job é gravado por `vapt.arquivos.gravar_bytes_atomico`, `gravar_texto_atomico`, `gravar_json_atomico` ou `vapt.contratos.gravar` (que valida antes). O temporário tem o prefixo `.tmp-` e fica na mesma pasta.
 6. **Contrato antes de gravar.** Todo arquivo de contrato é validado com `vapt.contratos` antes de gravar e depois de ler.
 7. **Texto para o usuário** em português do Brasil, sem travessão nem meia-risca e sem emoji. Identificadores em português sem acento.
-8. **Log** (`log/eventos.jsonl` do job) só com eventos, códigos e números. Nunca texto de peça, nome de camada, saída de erro do filho ou conteúdo bruto.
+8. **Log** (`log/eventos.jsonl` do job) só com eventos, códigos e números. Nunca texto de peça, nome de camada, saída de erro do filho ou conteúdo bruto. A linha de rastro de uma falha engolida (`vapt.rastro`, seção "0.23.1") leva o tipo da exceção e os quadros do código (arquivo relativo, linha e função), nunca a mensagem.
 
 ## 3. Resultado e códigos de retorno (`vapt/resultado.py`)
 
@@ -189,7 +189,7 @@ Limites já registrados para o M1:
 | `laudo/miniaturas/`, `laudo/contato/`, `laudo/assets/<sha256>.png` | imagens do laudo | fase `ler` |
 | `laudo/.trabalho/` | pasta de trabalho vazia de cada filho; apagada ao fim | fase `ler` |
 | `sugestoes/` | `pacote-modelo.json`, `segredos-bloqueados.json` e `miniaturas/` (só de camadas sem texto) | `vapt.sugestao` |
-| `log/eventos.jsonl` | eventos e códigos | todos, por `nucleo.registrar_evento` |
+| `log/eventos.jsonl` | eventos e códigos | todos, por `nucleo.registrar_evento` e por `vapt.rastro.registrar` (falha engolida) |
 | `.vapt.trava` | trava do job enquanto um comando roda | `vapt.job` |
 
 Toda entrada é congelada: copiada, conferida por sha256 contra a origem, gravada só leitura e registrada em `estado.entradas` com `sha256`, `bytes` e `congelada_em`. Fonte só entra em `entrada/fontes/` (M2); nas outras entradas é recusada. `job proxima` confere `entrada/` inteira antes de rodar: arquivo mudado, sumido ou novo dá código 3 com o que fazer. A troca legítima é `job trocar-entrada`.
@@ -2786,3 +2786,201 @@ Compatibilidade dos jobs antigos (nenhum job antigo pode passar a travar):
 Correção de passagem: no modo (a), o pacote sem miniatura permitida era refeito a cada conferência. `gravar_miniaturas` criava a pasta com o `indice.json` vazio, e a regra antiga comparava a lista vazia com a pasta que existia. A regra nova só olha a pasta quando o pacote lista miniatura, ou quando o pacote falta.
 
 `motor_versao` dos perfis em `biblioteca-specs/` fica em 0.22.0 (`test_versao.py::MOTOR_VERSAO_DOS_PERFIS`). Só o `plugin.json` sobe para 0.23.0.
+
+## 0.23.1: o rastro das falhas engolidas
+
+Caso: a análise só de leitura de 04/12 (relatório `relatorio-codebase-vapt-2026-12-04.md`, fora do repositório) achou exceções que o motor engolia sem nenhum registro. Um exemplo é `entrega/validar.gravar`: o manifesto não grava, e a entrega responde ok. O relatório pede só o registro da falha, sem mudar o comportamento. Os pontos que a 0.23.0 tirou ou mudou foram conferidos no código de agora: `cli._conferir_modo` virou `cli._conferir_pacotes`, o recuo do modo (c) do servidor virou `ServidorTela._sugestoes_lidas`, e `pacote.conferir_modo` virou `pacote.conferir_pacotes`. Os três entram pelos nomes novos.
+
+O que muda:
+
+- Cada falha engolida da lista abaixo grava uma linha de rastro e segue como antes. Os retornos, os códigos de saída, a saída padrão (o envelope JSON), as mensagens ao DA e a ordem dos efeitos ficam iguais. Só se acrescenta o registro.
+- Uma sonda com `sys.monitoring` (`EXCEPTION_HANDLED`) rodou sobre o job sintético de `test_tela_palco.job_palco` (criar, `proxima --todas`, `importar_teste`), depois sobre duas montagens da tela e, pela CLI em envelope, sobre `ler --job`, `job proxima` e `job estado`. Nenhum alvo disparou no caminho normal. Ela pegou só `tela/rascunho.origem_gravada` com `FileNotFoundError`, que é fluxo esperado e fica fora.
+
+### Contrato de `vapt.rastro`
+
+`rastro.registrar(evento, erro, pasta=None, *, pular_ausente=False) -> None`
+
+- `evento`: um nome fixo em snake_case, escrito no código. Ele nunca é montado com dado do job.
+- `erro`: a exceção pega. Outro valor também registra, e a chamada não lança.
+- `pasta`: a pasta do job quando o chamador a tem (str ou Path); senão None. O argumento da chamada é sempre avaliado sem risco: `ctx.get('pasta')`, `getattr(resultado, 'pasta_job', None)`, `self.pasta`, `dono.pasta` e `cli._pasta_dos_args(args)`.
+- `pular_ausente=True`: nada grava quando a falha é só o arquivo que não existe. Isso vale para `FileNotFoundError` e para a exceção cujo `__cause__` ou `__context__` direto é `FileNotFoundError`. É o caso de `contratos.ler`, que levanta `ErroContrato(..., 'arquivo não encontrado') from None` e guarda o `FileNotFoundError` em `__context__`. O mesmo `contratos.ler` com JSON inválido grava.
+- A chamada nunca lança e devolve sempre None. O corpo inteiro fica num `try ... except Exception: pass`. Esse é o único except engolido em silêncio, porque é a falha do próprio registro.
+- O módulo importa só a biblioteca padrão (`json`, `os`, `sys`, `threading`, `traceback`, `datetime`, `pathlib`) e `from vapt import PASTA_MOTOR, __version__`. Ele não usa `logging`, porque o `lastResort` do `logging` escreve no stderr. Ele nunca chama `print` e nunca toca `sys.stdout` nem `sys.stderr`. Não há ciclo de import: `arquivos.py` e `leitor/auditoria.py` o importam no topo. `vapt/__init__.py` não o importa.
+
+`rastro.desligar() -> None`: daí em diante, nada grava no processo. Só `leitor.auditoria.Gancho.instalar()` chama, antes de `sys.addaudithook(self)`.
+
+Constantes: `ARQUIVO_JOB = Path('log') / 'eventos.jsonl'`, `ARQUIVO_SEM_JOB = 'rastro.jsonl'`, `VARIAVEL_SEM_JOB = 'VAPT_RASTRO_SEM_JOB'`, `DESLIGADO = 'desligado'`, `NOME_INTERPRETADOR = 'interpretador.json'`, `LIMITE_QUADROS = 20`, `LIMITE_POR_CHAVE = 20` e `LIMITE_BYTES_SEM_JOB = 5 * 1024 * 1024`. Os três números são tetos do log e levam `# numero-neutro` na linha (seção 6).
+
+Ordem dentro de `registrar`:
+
+1. Com `_desligado`, nada grava.
+2. Com `pular_ausente`, a falha de arquivo ausente não grava.
+3. Com job: quando `pasta` não é None e `<pasta>/estado.json` é arquivo, a linha vai a `<pasta>/log/eventos.jsonl`. É o mesmo arquivo de `nucleo.registrar_evento`, aberto do mesmo jeito (modo `a`, utf-8 e `mkdir(exist_ok=True)` de `log/`). Uma pasta sem `estado.json` nunca ganha `log/` e cai no caso sem job. Nenhuma fase lê `log/` como entrada ou saída, então a linha nova não desatualiza fase.
+4. Sem job, vale a variável `VAPT_RASTRO_SEM_JOB`:
+   - o valor `desligado` não grava;
+   - um caminho grava em `<caminho>/rastro.jsonl`;
+   - o valor vazio ou ausente vale a pasta de dados do plugin. A regra é a de `chromium.pasta_dados_do_plugin` (`sys.prefix != sys.base_prefix` e `interpretador.json` ao lado do venv), copiada sem importar `chromium`. Fora da pasta de dados, nada grava.
+
+   O valor vazio não serve para desligar. No Windows, `os.environ['X'] = ''` fica só no dicionário do processo, e o filho que herda o ambiente (`env=None`) não recebe a variável. Isso foi conferido no Python 3.14.2 do `.venv`: o filho viu None, e só com `env=dict(os.environ)` viu o vazio. Por isso o desligamento usa o valor `desligado`.
+
+   O `rastro.jsonl` para de crescer em 5 MiB (`LIMITE_BYTES_SEM_JOB`). Com o arquivo nesse tamanho, nada mais grava nele. O log do job não tem esse teto.
+5. A chave `(destino, evento, onde, tipo)` grava no máximo 20 linhas por processo (`LIMITE_POR_CHAVE`). Isso segura o servidor da tela, que consulta `/api/sugestoes` a cada poucos segundos e monta a tela a cada ato, e também os laços por formato. A contagem sobe só depois de gravar.
+6. A gravação fica sob um `threading.Lock`, porque o servidor da tela tem fios, e escreve a linha inteira de uma vez.
+   Risco aceito: com o disco cheio, o sistema pode gravar só parte da linha antes de o `OSError` subir no fechamento do arquivo. O `registrar` engole o erro e devolve None. O pedaço fica no fim do arquivo sem `
+`, e a próxima linha, de rastro ou de `registrar_evento`, sai colada nele. Nenhum código do motor faz parse do log: a regressão o lê como bytes. `registrar_evento` já tinha a mesma exposição antes da 0.23.1. No NTFS, uma escrita pequena com o disco cheio tende a falhar inteira, sem gravar parte.
+
+Processo de fundo da tela: `tela.ambiente_do_fundo` monta o ambiente do zero, só com `VARIAVEIS_DO_FUNDO`. A tupla ganha `VAPT_RASTRO_SEM_JOB` no fim. Sem ela, o desligamento dos testes não chegaria ao fundo, e o fundo de um teste rodado com o Python do venv de dados gravaria na pasta de dados real.
+
+Sob o gancho de auditoria: o processo filho isolado só pode gravar na pasta de saída. Gravar no log do job ou na pasta de dados seria barrado, entraria em `gancho.bloqueios` e viraria a recusa `auditoria`, e isso mudaria o resultado. Por isso `Gancho.instalar()` chama `rastro.desligar()` antes de `sys.addaudithook(self)`, e nada grava ali, com pasta ou sem pasta. Como `auditoria` importa `rastro` no topo, o módulo já está carregado quando o gancho entra.
+
+### A linha
+
+Um objeto JSON por linha (`json.dumps(linha, ensure_ascii=False) + '\n'`), com as chaves nesta ordem: `quando`, `evento`, `onde`, `tipo`, `causa` (só quando há), `quadros` e `motor`.
+
+```json
+{"quando": "2026-12-04T10:00:00-03:00", "evento": "manifesto_nao_gravado", "onde": "vapt.entrega.validar:gravar", "tipo": "PermissionError", "quadros": [["vapt/entrega/validar.py", 781, "gravar"], ["vapt/contratos/__init__.py", 106, "gravar"], ["vapt/arquivos.py", 111, "gravar_json_atomico"], ["vapt/arquivos.py", 103, "gravar_texto_atomico"], ["vapt/arquivos.py", 96, "gravar_bytes_atomico"], ["vapt/arquivos.py", 84, "_trocar"]], "motor": "0.23.1"}
+```
+
+- `quando`: `datetime.now().astimezone().isoformat(timespec='seconds')`, igual a `nucleo.agora`.
+- `evento`: o nome fixo da chamada.
+- `onde`: onde a exceção foi pega, isto é, o primeiro quadro de `erro.__traceback__` (o quadro do `try`). O texto é `<módulo>:<co_qualname>`. O módulo é `__spec__.name` e, na falta dele, `__name__`. O `__spec__` conta quando o módulo roda como `__main__`: o fundo da tela roda com `-m vapt.tela.processo`, e ali só `__spec__.name` dá `vapt.tela.processo`. A exceção nunca lançada, sem traceback, usa o quadro de quem chamou `registrar`. O método sai com a classe (`vapt.chromium.aberto:_Fio.run`), e a classe local sai com `<locals>` (`vapt.tela.servidor:ServidorTela.iniciar.<locals>.Tratador._tratar_escrita`).
+- `tipo`: `<módulo da classe>.<__qualname__>`, sem o módulo quando ele é `builtins`. Exemplos: `PermissionError` e `vapt.contratos.ErroContrato`.
+- `causa`: o tipo de `erro.__cause__`, ou de `erro.__context__` quando `__suppress_context__` é falso, no mesmo formato do `tipo`. Sem causa, a chave fica de fora. O `raise ... from None` não deixa causa.
+- `quadros`: a lista `[arquivo, linha, co_qualname]` de `traceback.walk_tb(erro.__traceback__)`, com os últimos 20 (`LIMITE_QUADROS`). O `walk_tb` não lê o código-fonte. O motor não usa `traceback.extract_tb` nem `linecache`, porque eles abrem cada `.py` e o `FrameSummary.name` traz só o `co_name`. Sem traceback, a lista vem vazia.
+- Caminho do quadro: dentro de `PASTA_MOTOR`, sai relativo a ela em posix (`vapt/...`). Fora dela, sai relativo à raiz mais longa do `sys.path` que o contém (`playwright/_impl/...`, `pathlib/__init__.py`). Fora de toda raiz, sai só o nome do arquivo. O nome que começa com `<` fica como está.
+- `motor`: `vapt.__version__`, porque os números de linha só valem com a versão.
+
+O que nunca vai na linha: `str(erro)`, `erro.args`, os atributos da exceção (`motivo`, `onde`, `detalhe`, o `cmd` do `TimeoutExpired`), as variáveis locais, o caminho absoluto, o texto de peça, o nome de camada e o nome de arquivo do cliente. A mensagem da exceção pode trazer qualquer um deles. A assinatura não aceita `**campos`. A regra é a de `registrar_evento`: só eventos, códigos e números, nunca texto de peça.
+
+Não existe esquema para `log/eventos.jsonl` (`motor/schemas` não tem `eventos-*.json`), e `schemas/` não muda. O contrato da linha é este texto. A linha de rastro é a que tem as chaves `tipo` e `quadros`; as chamadas de `registrar_evento` do motor não usam essas chaves. A varredura da regressão (`executar.verificar_job`) já procura segredo e bytes de arquivo de fonte em `log/eventos.jsonl`, e a linha de rastro não traz nenhum dos dois.
+
+### Os eventos
+
+A coluna "Função" é a função que chama `registrar`. O `onde` da linha é o quadro do `try`, que é a mesma função, menos em `_formato_com_erro` e `_quebrou` (veja abaixo). "Pula ausente" marca `pular_ausente=True`.
+
+| Módulo | Função | Evento | Pasta | Pula ausente |
+|---|---|---|---|---|
+| `vapt.arquivos` | `eh_arquivo_de_fonte` | `arquivo_nao_abriu_na_conferencia_de_fonte` | `None` | sim |
+| `vapt.briefing.salvar` | `_salvar` | `derivacao_quebrou_no_salvar` | `pasta` |  |
+| `vapt.briefing.salvar` | `_medir_sugestao` | `medida_da_sugestao_nao_carregou` | `pasta` |  |
+| `vapt.briefing.salvar` | `situacao_na_tela` | `briefing_nao_montou_na_tela` | `pasta` |  |
+| `vapt.chromium.aberto` | `_Fio.run` | `pedido_do_aberto_quebrou` | `None` |  |
+| `vapt.chromium.aberto` | `_Fio._abrir` | `aberto_nao_abriu` | `None` |  |
+| `vapt.chromium.aberto` | `_Fio.medir` | `aberto_nao_mediu` | `None` |  |
+| `vapt.chromium.navegador` | `versao_playwright` | `versao_do_playwright_ilegivel` | `None` |  |
+| `vapt.chromium.navegador` | `varrer_orfaos` | `pasta_temporaria_nao_listada` | `None` |  |
+| `vapt.cli` | `_conferir_pacotes` | `conferencia_dos_pacotes_quebrou` | `pasta` |  |
+| `vapt.cli` | `principal` | `erro_interno_do_comando` | `_pasta_dos_args(args)` |  |
+| `vapt.cor` | `versao_lcms` | `versao_do_littlecms_ilegivel` | `None` |  |
+| `vapt.cor` | `converter_isolado` | `conversao_da_cor_fora_do_contrato` | `None` |  |
+| `vapt.derivacao.formatos` | `chaves_por_confirmar` | `rascunho_de_specs_ilegivel` | `pasta` |  |
+| `vapt.derivacao.nucleo` | `_formato_com_erro` | `formato_quebrou_na_derivacao` | `ctx.get('pasta')` |  |
+| `vapt.derivacao.nucleo` | `derivar` | `derivacao_gravada_fora_do_contrato` | `pasta` |  |
+| `vapt.derivacao.nucleo` | `impressao_de_agora` | `impressao_sem_leitura` | `pasta` | sim |
+| `vapt.derivacao.proposta` | `tintas_editadas` | `medida_do_texto_editado_quebrou` | `ctx.get('pasta')` |  |
+| `vapt.derivacao.proposta` | `layout_da_familia` | `copia_da_familia_quebrou` | `ctx.get('pasta')` |  |
+| `vapt.derivacao.proposta` | `_medidas_editadas` | `medida_dos_editados_falhou` | `pasta` | sim |
+| `vapt.derivacao.proposta` | `_alinhamentos_medidos` | `medida_dos_alinhados_falhou` | `pasta` | sim |
+| `vapt.derivacao.proposta` | `_conhecidos_gravados` | `derivacao_gravada_ilegivel` | `pasta` |  |
+| `vapt.derivacao.proposta` | `aplicar` | `galeria_da_familia_quebrou` | `ctx.get('pasta')` |  |
+| `vapt.derivacao.proposta` | `aplicar` | `proposta_da_familia_quebrou` | `ctx.get('pasta')` |  |
+| `vapt.derivacao.proposta` | `aplicar` | `proposta_do_formato_quebrou` | `ctx.get('pasta')` |  |
+| `vapt.derivacao.quebras` | `alinhamento_do_kv` | `linhas_do_kv_ilegiveis` | `None` |  |
+| `vapt.derivacao.silhueta` | `carregar` | `silhueta_fora_do_contrato` | `pasta` |  |
+| `vapt.doctor` | `_quebrou` | `verificacao_quebrou` | `None` |  |
+| `vapt.ds.silhueta` | `preparar` | `silhueta_do_filho_fora_do_contrato` | `pasta_job` | sim |
+| `vapt.entrega.relatorio` | `manifesto` | `estado_ilegivel_no_manifesto` | `pasta` | sim |
+| `vapt.entrega.relatorio` | `manifesto` | `conferencia_ilegivel_no_manifesto` | `pasta` |  |
+| `vapt.entrega.validar` | `_arquivo_do_master` | `reencode_do_jpeg_falhou` | `None` |  |
+| `vapt.entrega.validar` | `gravar` | `manifesto_nao_gravado` | `pasta` |  |
+| `vapt.fontes.como_imagem` | `ler` | `declaracao_ilegivel` | `pasta` |  |
+| `vapt.fontes.como_imagem` | `_kv_sha` | `estado_ilegivel` | `pasta` | sim |
+| `vapt.fontes.como_imagem` | `_conferencia` | `conferencia_ilegivel` | `pasta` |  |
+| `vapt.fontes.como_imagem` | `_pixels_por_camada` | `estrutura_ilegivel` | `pasta` |  |
+| `vapt.fontes.como_imagem` | `declaraveis` | `laudo_ilegivel` | `pasta` | sim |
+| `vapt.fontes.como_imagem` | `reaplicar` | `ds_nao_renovado` | `pasta` |  |
+| `vapt.fontes.leitura` | `ler` | `leitura_da_fonte_fora_do_contrato` | `None` |  |
+| `vapt.job.nucleo` | `_desfazer_criacao` | `resto_do_job_desfeito` | `None` |  |
+| `vapt.job.nucleo` | `_desfazer_criacao` | `pasta_do_job_desfeito_ficou` | `None` |  |
+| `vapt.job.nucleo` | `envelope_da_saida` | `envelope_da_fase_ilegivel` | `pasta` |  |
+| `vapt.job.nucleo` | `_resultado` | `laudo_fora_do_contrato_no_preparo` | `pasta` |  |
+| `vapt.render.contrato` | `montar` | `confirmacoes_de_spec_ilegiveis` | `pasta_job` | sim |
+| `vapt.render.derivado` | `_derivacao_confere` | `derivacao_nao_refeita` | `pasta` |  |
+| `vapt.render.execucao` | `varrer_pdfs_no_job` | `arquivo_do_job_nao_varrido` | `pasta_job` | sim |
+| `vapt.specs.confirmar` | `pendencias_gravadas` | `rascunho_de_spec_ilegivel` | `pasta` |  |
+| `vapt.specs.digitados` | `_job_id` | `estado_ilegivel_nos_digitados` | `pasta` | sim |
+| `vapt.specs.digitados` | `rascunho_gravado` | `rascunho_de_spec_ilegivel` | `pasta` |  |
+| `vapt.specs.importar` | `montar` | `rascunho_anterior_fora_do_contrato` | `pasta` |  |
+| `vapt.specs.leitura` | `formato_da_folha` | `folha_nao_abriu` | `None` | sim |
+| `vapt.specs.leitura` | `ler` | `leitura_da_folha_fora_do_contrato` | `None` |  |
+| `vapt.sugestao.acerto` | `ao_salvar` | `medida_da_sugestao_falhou` | `pasta` | sim |
+| `vapt.sugestao.envelope` | `miniaturas_do_indice` | `indice_das_miniaturas_ilegivel` | `pasta_job` |  |
+| `vapt.sugestao.envelope` | `montar` | `envelope_quebrou` | `getattr(resultado, 'pasta_job', None)` |  |
+| `vapt.sugestao.envelope` | `avisos_de_segredo` | `aviso_de_segredo_quebrou` | `getattr(resultado, 'pasta_job', None)` |  |
+| `vapt.sugestao.importar` | `_ler_sugestoes` | `sugestoes_nao_lidas_do_disco` | `pasta_job` | sim |
+| `vapt.sugestao.importar` | `_conferir_pacote` | `pacote_citado_ilegivel` | `pasta_job` |  |
+| `vapt.sugestao.pacote` | `gravar_pacote` | `miniaturas_nao_copiadas` | `pasta_job` |  |
+| `vapt.sugestao.pacote` | `curar_specs` | `cura_das_specs_falhou` | `pasta_job` | sim |
+| `vapt.sugestao.pacote` | `conferir_pacotes` | `pacotes_nao_refeitos` | `pasta_job` |  |
+| `vapt.sugestao.pacote` | `conferir_pacotes` | `pacotes_nao_fechados` | `pasta_job` |  |
+| `vapt.sugestao.segredos` | `gravar_bloqueios` | `bloqueios_anteriores_ilegiveis` | `pasta_job` |  |
+| `vapt.sugestao` | `_pacote` | `pacotes_nao_refeitos` | `pasta` |  |
+| `vapt.sugestao` | `_referencia_do_acerto` | `briefing_fora_do_contrato_no_acerto` | `pasta` |  |
+| `vapt.tela.cronometro` | `Cronometro._gravadas` | `copia_da_medicao_nao_gravada` | `self.pasta` |  |
+| `vapt.tela.cronometro` | `Cronometro._gravar` | `medicao_fora_do_contrato` | `self.pasta` |  |
+| `vapt.tela.estado` | `linkados_na_tela` | `linkados_ilegiveis_na_tela` | `pasta` |  |
+| `vapt.tela.estado` | `paradas` | `contrato_do_render_nao_montou` | `pasta` | sim |
+| `vapt.tela.estado` | `palcos_salvos` | `palco_salvo_quebrou` | `pasta` |  |
+| `vapt.tela.processo` | `_executar` | `tela_nao_montou` | `pasta` |  |
+| `vapt.tela.processo` | `_executar` | `tela_quebrou` | `pasta` |  |
+| `vapt.tela.servidor` | `ServidorTela._sugestoes_lidas` | `sugestoes_nao_lidas` | `self.pasta` |  |
+| `vapt.tela.servidor` | `ServidorTela._cronometro_depois_do_ato` | `cronometro_nao_confirmou` | `self.pasta` |  |
+| `vapt.tela.servidor` | `ServidorTela.iniciar.<locals>.Tratador._tratar_escrita` | `ato_quebrou` | `dono.pasta` |  |
+| `vapt.tela.tarefas` | `recuperar` | `trava_do_morto_nao_saiu` | `pasta` | sim |
+| `vapt.tela.tarefas` | `recuperar` | `marcador_nao_saiu` | `pasta` | sim |
+| `vapt.tela` | `_encerrar` | `fundo_nao_morreu` | `pasta` |  |
+| `vapt.tela` | `_tirar_trava_dos_mortos` | `trava_dos_mortos_nao_saiu` | `pasta` | sim |
+
+Notas da tabela:
+
+- `derivacao.nucleo._formato_com_erro` registra no começo, com `ctx.get('pasta')`. Isso cobre os dois excepts de `derivar_em_memoria` e de `derivar_um` sem tocar neles. O `onde` sai do quadro do `try`, uma dessas duas funções.
+- `doctor._quebrou(ident, e)` registra com pasta None. Isso cobre os quatro excepts de `rodar_verificacoes`, que ficam como estavam. O `onde` sai de `rodar_verificacoes`. Com uma exceção nunca lançada, sai `vapt.doctor:_quebrou`.
+- `chromium.aberto._Fio.run` registra só quando a exceção não é `navegador.ErroNavegador`, que `_abrir` e `medir` já registram. `_abrir` registra a exceção original antes do `raise ... from None`. `medir` registra antes de `_contar`.
+- `tela.processo._executar` registra antes de `_registrar_recusa` e antes do `avisar`. O CLI pode encerrar o fundo logo que recebe o aviso, e o evento `tela_recusou` continua a última linha do log, como antes. A ordem no log é a linha de rastro e depois `tela_recusou`. O processo da tela e o servidor não escrevem nada novo no stdout, que é o canal do aviso ao CLI.
+- `cli.principal`, no modo envelope, põe `args = None` antes do `try` e registra antes de montar o `Resultado` de erro interno. `cli._pasta_dos_args(args)` é nova: devolve o primeiro valor verdadeiro de `getattr(args, campo, None)` para `job`, `pasta_job` e `pasta`, ou None sem args. Ela só usa `getattr` com padrão e nunca lança. O `Resultado`, o `o_que_fazer` e o envelope impresso não mudam. O modo humano não muda.
+- `sugestao.pacote.conferir_pacotes`: `pacotes_nao_refeitos` inclui o `ErroJob` de job ocupado que `refazer_pacotes` declara. O `tipo` separa esse caso de um bug.
+- Com pasta None, a linha vai ao destino sem job. Isso vale para `entrega.validar._arquivo_do_master` (o `ctx` de `contexto()` não tem pasta, e a chave nova mudaria o dict devolvido), `job.nucleo._desfazer_criacao` (o log some com o job), `derivacao.quebras.alinhamento_do_kv`, `specs.leitura`, `fontes.leitura`, `arquivos.eh_arquivo_de_fonte`, `chromium`, `cor` e `doctor`. `cor.versao_lcms` também roda em `render/filho`, sob o gancho, e lá fica desligado.
+- O comentário de `entrega/validar.gravar` ganhou no fim "a falha fica no log do job (rastro)". O `return rel, anterior` não muda.
+
+Assinaturas que mudam (só um argumento novo, com padrão):
+
+- `tela.estado.palcos_salvos(derivacoes, kv, laudo, base, pasta=None)`. `com_os_layouts_salvos`, dentro de `estado.montar`, passa `pasta=pasta`.
+- `job.nucleo.envelope_da_saida(saida, pasta=None)`. `nucleo.proxima` passa `pasta=pasta`. A chamada com um argumento só (`test_cli.py`) continua valendo.
+
+Excepts divididos (a ordem e o resultado ficam iguais):
+
+- `render/derivado._derivacao_confere`: primeiro `except nd.ErroDerivacao: return False`, igual a antes, porque é estado normal, como `fases_desatualizadas`. Depois `except (contratos.ErroContrato, mod_formatos.ErroFormatos)`, que registra `derivacao_nao_refeita` e devolve False. `ErroDerivacao` herda direto de `Exception`, então a divisão não muda quem cai em cada ramo.
+- `briefing/salvar.situacao_na_tela`: `ErroContrato` devolve `nao` sem registro. `KeyError`, `TypeError` e `ValueError` registram `briefing_nao_montou_na_tela` e devolvem `nao`.
+- `tela/cronometro.Cronometro._gravar`: `OSError` segue só com `pass` (o arquivo preso grava no próximo sinal). `ErroContrato` registra `medicao_fora_do_contrato`.
+
+Variável nova: `tela.VARIAVEIS_DO_FUNDO` termina em `'VAPT_RASTRO_SEM_JOB'`. `test_tela_revisao` confere a lista pela própria tupla.
+
+### O que fica de fora
+
+- Os processos filhos sob o gancho de auditoria: `leitor/extrair.py` (17 excepts), `leitor/pixels.py`, `leitor/filho.py`, `leitor/indice.py`, `render/filho.py`, `render/filho_pilhas.py`, `render/icc.py` (`curva_do_perfil`, chamada só por `render/filho.py`), `specs/filho.py`, `fontes/filho.py`, `cor/filho.py` e `ds/silhueta_filho.py`. O filho só pode gravar na pasta de saída. Gravar no log do job ou na pasta de dados vira bloqueio do gancho e recusa `auditoria`, e isso muda o resultado. Gravar na pasta de saída poria um arquivo novo nas saídas da leitura de todo PSD normal, porque vários excepts de `extrair.py` disparam em dado ausente legítimo. Por isso `rastro.desligar()` garante que nada grava sob o gancho, e esses sítios ficam sem registro nesta versão. Eles pedem um canal do filho para o pai: o filho grava os quadros na pasta de saída, e o pai os copia para o log do job. Isso fica para um item seguinte.
+- Os que já levam a falha ao DA ou a um registro: `tela/tarefas.Fila._rodar`, os excepts de `tela/servidor` e de `tela/edicao` que respondem ao DA, o item `transformacao_impossivel` da conferência do master em `entrega/validar`, `briefing/salvar` nos motivos que vão à tela, `render/execucao` nos que relançam como `ErroRender`, os pontos de entrada `entrega`, `briefing`, `job`, `specs` e `ds`, `doctor/chromium.py`, `doctor/verificacoes.py`, `plataforma/windows.py`, as `Recusa`, os `MemoryError` e o envelope de recusa dos filhos.
+- O fluxo normal e esperado: arquivo opcional ausente ou ilegível com recuo declarado, `getuser` e metadados. Exemplos: `tela/rascunho.origem_gravada`, os `ErroContrato` de `tela/estado.py` que a tela mostra como estado, `humano.py`, `plataforma`, `tela/processo` e `tela/__init__` na leitura de arquivos opcionais. `derivacao/proposta.py`, em `variante_para_grupo`, segue sem registro: o `ValueError` do `max()` vazio é o fluxo declarado, e o `ValueError` de bug no mesmo ramo pede conserto de raiz, que é outro item do relatório. `derivacao/solver.py` repassa a exceção inteira pelo futuro.
+- Os legítimos e documentados, como a falha ao fechar um arquivo (`arquivos.py`), a limpeza do Chromium (`chromium/aberto.py`, `chromium/navegador.py`), o arquivo preso do cronômetro, que grava no próximo sinal, e `fontes/filho.py`.
+- Os registros parciais, que ficam como estão. `derivacao/medida_quebras.py` tem o caminho frio declarado e já leva o motivo `chromium_nao_mediu` ao registro; a causa original agora fica em `aberto_nao_abriu`, `aberto_nao_mediu` e `pedido_do_aberto_quebrou`. `chromium/navegador.py` já conta os arquivos ilegíveis da varredura, e `varredura_limpa` recusa.
+- A regressão (`regressao/executar.py`, `regressao/__init__.py`): é ferramenta de desenvolvimento da Trezion e roda no venv do repositório, sem pasta de dados, então o rastro sem job não iria a lugar nenhum. O relatório `regressao/1` é o registro dela.
+- `vapt/__init__._versao`: roda no import do pacote, antes de `PASTA_MOTOR` servir ao rastro, e importar `rastro` ali criaria import circular. A versão `desconhecida` já é o rastro visível.
+- `tela.js` (os `catch` do JS) e o código de teste.
+
+Testes:
+
+- `conftest.py`: o fixture autouse de sessão `_rastro_sem_job_desligado_na_sessao` põe `VAPT_RASTRO_SEM_JOB=desligado` (o valor não vazio, porque o vazio não chega ao filho no Windows) desde o começo da sessão. O pytest monta os fixtures de sessão e de módulo antes dos de função, e eles criam jobs, rodam fases em subprocesso e abrem a tela. Assim nenhum teste nem fixture grava rastro sem job. O fixture autouse de função `_rastro_isolado` põe o mesmo valor de novo e, a cada teste, volta `rastro._gravadas_por_chave` a vazio e `rastro._desligado` a False. Sem isso, os jobs de escopo de módulo acumulariam contagem entre testes. O fixture de função usa um `MonkeyPatch` próprio e não pede o `monkeypatch` do teste. Assim as trocas do teste são desfeitas antes da limpeza dos outros fixtures dele, como antes da 0.23.1. O subprocesso herda a variável com `env=None` e com `env=dict(os.environ)`, porque `-I` ignora só as `PYTHON*`. O fixture `rastro_sem_job` aponta a variável para uma pasta do teste. `linhas_do_rastro(arquivo)` devolve só as linhas com `quadros`, e `rastro_do_job(pasta)` lê `log/eventos.jsonl` do job.
+- `test_rastro.py`: o mecanismo. Cobre os destinos com e sem job, a pasta sem `estado.json`, o valor `desligado`, a pasta de dados com `sys.prefix` trocado para um venv falso (com e sem `interpretador.json`), a variável que chega ao filho, o formato e a ordem das chaves, o `onde` com `co_qualname` e com `__spec__`, os quadros relativos, a mensagem que não aparece, o `pular_ausente`, os três tetos, a falha ao gravar que não lança, o stdout e o stderr vazios, `linecache` fora e `desligar()` sob um `auditoria.Gancho` de verdade num subprocesso, com o controle que força `_desligado = False` e dá bloqueio.
+- `test_rastro_derivacao.py`, `test_rastro_render_entrega.py`, `test_rastro_briefing_tela.py`, `test_rastro_sugestao_specs_fontes.py` e `test_rastro_nucleo.py`: um teste por alvo. Cada um força a exceção por monkeypatch e confere que o retorno ou o efeito é o de antes, que a linha de rastro saiu com o evento, o `onde`, o `tipo` e os quadros, e que o texto sentinela da mensagem não está no arquivo. Os casos com `pular_ausente` conferem que o arquivo ausente não grava.
+- Os testes "sem gravar nada" (`test_tela_palco._fotografia`, `test_entrega_validar._foto`) não mudam, porque o caminho normal não dispara nenhum alvo.
+
+`motor_versao` dos perfis em `biblioteca-specs/` fica em 0.22.0 (`test_versao.py::MOTOR_VERSAO_DOS_PERFIS`). Só o `plugin.json` sobe para 0.23.1.

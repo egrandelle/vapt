@@ -26,7 +26,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from vapt import arquivos, contratos, limites
+from vapt import arquivos, contratos, limites, rastro
 from vapt.fontes import casamento, conferencia
 
 ESQUEMA = 'composicao/1'
@@ -310,7 +310,8 @@ def montar(pasta_job, *, funcoes=None, formato=FORMATO_ORIGEM):
     from vapt.specs import importar
     try:
         acoes_spec = importar.ler_confirmacoes(pasta_job)['acoes']
-    except (contratos.ErroContrato, OSError, ValueError):
+    except (contratos.ErroContrato, OSError, ValueError) as e:
+        rastro.registrar('confirmacoes_de_spec_ilegiveis', e, pasta_job, pular_ausente=True)
         acoes_spec = []
     if any(a.get('por') == ORIGEM_FIXTURE for a in acoes_spec):
         # o valor de spec confirmado no modo de teste da tela nunca chega ao master (revisao do M7a)

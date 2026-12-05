@@ -2,6 +2,18 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.23.1 (04/12/2026): as falhas engolidas deixam rastro
+
+A análise do codebase de 04/12 achou exceções que o motor engolia sem nenhum registro. Esta versão registra cada uma delas e não muda o que o motor faz.
+
+- Nada muda para o DA. Os resultados, as mensagens e a saída continuam os mesmos.
+- Quando o motor engole uma falha, ele grava uma linha no log do job (`log/eventos.jsonl`). A linha diz o nome do evento, onde a falha aconteceu, o tipo do erro e as linhas do código por onde ela passou.
+- Sem job, a linha vai para o arquivo `rastro.jsonl` na pasta de dados do plugin. Esse arquivo para de crescer quando chega a 5 MiB.
+- A linha nunca leva texto de peça, nome de camada, nome de arquivo do cliente nem a mensagem do erro.
+- Um exemplo: a entrega que troca a pasta e não consegue gravar o manifesto continua respondendo ok. Agora o log diz que o manifesto não gravou.
+- Os processos isolados que leem o PSD, as folhas de spec, as fontes, a cor e a silhueta ainda não deixam rastro. Isso fica para uma versão seguinte.
+- O `motor_versao` dos perfis da biblioteca de specs continua em 0.22.0. Atualizar o plugin não pede para importar as specs de novo.
+
 ## 0.23.0 (04/12/2026): um modo de dados só, sem escolha e sem teto
 
 Os modos de dados (a), (b) e (c) e o teto da instalação saem. Eles existiam por causa do sigilo da campanha, que caiu na 0.21.0 (decisão 229).

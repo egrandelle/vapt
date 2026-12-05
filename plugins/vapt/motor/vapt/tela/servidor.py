@@ -95,6 +95,7 @@ from pathlib import Path
 from typing import Callable
 from urllib.parse import unquote
 
+from vapt import rastro
 from vapt.chromium.servidor import CACHE_CONTROLE, _iguais
 
 COOKIE = 'dsd_tela'
@@ -745,11 +746,13 @@ class ServidorTela:
     def _sugestoes_lidas(self):
         """GET /api/sugestoes (M7c, S4): o sha256 do arquivo validado e as sugestoes que a tela mostra
         (vapt.tela.funcoes.sugestoes_na_tela), lidos de novo a cada pedido. Leitura leve: nao pega a trava de
-        escrita nem monta a tela, e nunca grava. A pagina consulta a cada poucos segundos com o passo 2 aberto."""
+        escrita nem monta a tela, e nao grava estado do job. A falha engolida so deixa uma linha de rastro no log do job
+        (vapt.rastro). A pagina consulta a cada poucos segundos com o passo 2 aberto."""
         try:
             lidos = self._conteudo['sugestoes']() or {}
             dados = {'sha256': lidos.get('sha256'), 'sugestoes': lidos.get('sugestoes') or []}
-        except Exception:  # noqa: BLE001 - na duvida, a tela nao mostra sugestao nenhuma
+        except Exception as e:  # noqa: BLE001 - na duvida, a tela nao mostra sugestao nenhuma
+            rastro.registrar('sugestoes_nao_lidas', e, self.pasta)
             dados = {'sha256': None, 'sugestoes': []}
         return json.dumps(dados, ensure_ascii=False).encode('utf-8'), MIME_JSON
 
@@ -835,8 +838,8 @@ class ServidorTela:
             return
         try:
             self.cronometro.confirmar(resposta['familia'])
-        except Exception:  # noqa: BLE001 - a medicao nunca atrapalha o ato: a familia ja esta confirmada
-            pass
+        except Exception as e:  # noqa: BLE001 - a medicao nunca atrapalha o ato: a familia ja esta confirmada
+            rastro.registrar('cronometro_nao_confirmou', e, self.pasta)
 
     def _gravar_rascunho(self, dados):
         from vapt.tela import rascunho
@@ -1115,7 +1118,8 @@ class ServidorTela:
                     return self._responder(403, corpo, MIME_JSON)  # numero-neutro: codigo HTTP
                 try:
                     feito = dono._escrever(chave, dados)
-                except Exception:  # noqa: BLE001 - erro do ato: 500 sem detalhe, nada impresso
+                except Exception as e:  # noqa: BLE001 - erro do ato: 500 sem detalhe, nada impresso
+                    rastro.registrar('ato_quebrou', e, dono.pasta)
                     return self._negar(500, 'erro_do_ato')  # numero-neutro: codigo HTTP
                 if feito is None:
                     return self._negar(403, 'dado_recusado')  # numero-neutro: codigo HTTP

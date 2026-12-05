@@ -22,7 +22,7 @@ import math
 from datetime import datetime
 from pathlib import Path
 
-from vapt import __version__, arquivos, contratos, limites
+from vapt import __version__, arquivos, contratos, limites, rastro
 from vapt.briefing import modelo as mb
 from vapt.derivacao import elementos as mod_elementos
 from vapt.derivacao import escala as mod_escala
@@ -770,6 +770,7 @@ def _devolucoes(resultados):
 
 
 def _formato_com_erro(ctx, kv, formato, params, erro):
+    rastro.registrar('formato_quebrou_na_derivacao', erro, ctx.get('pasta'))
     W, H = mod_formatos.composicao(formato)
     saida = {'esquema': ESQUEMA, 'job_id': ctx['estado']['job_id'], 'gerado_em': agora(), 'motor_versao': __version__,
              'formato': {'id': formato['id'], 'chave': formato['chave'], 'largura': int(formato['largura']),
@@ -804,7 +805,8 @@ def derivar(pasta, so=None):
         elif arq.is_file():
             try:
                 d = contratos.ler(arq, ESQUEMA)
-            except contratos.ErroContrato:
+            except contratos.ErroContrato as e:
+                rastro.registrar('derivacao_gravada_fora_do_contrato', e, pasta)
                 continue
             if d.get('impressao_formato') == mod_impressao.impressao(d, res, f['id']):
                 todos[f['id']] = d
@@ -830,7 +832,8 @@ def impressao_de_agora(pasta, d, briefing=None):
             return None
         laudo = contratos.ler(pasta / mb.ARQUIVO_LAUDO, 'laudo/1')
         specs, _arq = mod_formatos.specs_do_job(pasta)
-    except (contratos.ErroContrato, mod_formatos.ErroFormatos):
+    except (contratos.ErroContrato, mod_formatos.ErroFormatos) as e:
+        rastro.registrar('impressao_sem_leitura', e, pasta, pular_ausente=True)
         return None
     resolvidas, _e, _i = mb.resolver(laudo, briefing)
     return mod_impressao.impressao(d, mod_impressao.resolvido(briefing, resolvidas, specs), d['formato']['id'])

@@ -36,6 +36,8 @@ import threading
 import time
 from pathlib import Path
 
+from vapt import rastro
+
 ARQUIVO_MARCADOR = Path('render') / 'em-andamento.json'
 ESQUEMA_MARCADOR = 'tela-tarefa/1'
 ID_TAREFA = re.compile(r'^[0-9a-f]{32}$')
@@ -568,12 +570,12 @@ def recuperar(pasta):
             try:
                 trava.unlink()
                 trava_removida = True
-            except OSError:
-                pass
+            except OSError as e:
+                rastro.registrar('trava_do_morto_nao_saiu', e, pasta, pular_ausente=True)
     try:
         arq.unlink()
-    except OSError:
-        pass
+    except OSError as e:
+        rastro.registrar('marcador_nao_saiu', e, pasta, pular_ausente=True)
     faltam = [f for f in m['formatos'] if f not in m['feitos']] if m is not None else []
     faltam = [f for f in faltam if isinstance(f, str)]
     try:

@@ -46,7 +46,7 @@ import math
 import re
 from pathlib import Path
 
-from vapt import limites
+from vapt import limites, rastro
 from vapt.derivacao import escala
 from vapt.resultado import Codigo
 
@@ -939,7 +939,8 @@ def linkados_na_tela(pasta, laudo):
     from vapt.render import contrato as mod_contrato
     try:
         confirmados = mod_contrato.linkados_confirmados(pasta, None, laudo['origem']['sha256']) or {}
-    except Exception:  # noqa: BLE001 - arquivo fora do contrato conta como sem confirmacao
+    except Exception as e:  # noqa: BLE001 - arquivo fora do contrato conta como sem confirmacao
+        rastro.registrar('linkados_ilegiveis_na_tela', e, pasta)
         confirmados = {}
     out = []
     for c in laudo['camadas']:
@@ -1291,7 +1292,8 @@ def paradas(pasta, laudo):
 
     try:
         _c, bloqueios, confirmar = mod_contrato.montar(pasta)
-    except Exception:  # noqa: BLE001 - sem contrato legivel a tela segue; o render recusa do jeito dele
+    except Exception as e:  # noqa: BLE001 - sem contrato legivel a tela segue; o render recusa do jeito dele
+        rastro.registrar('contrato_do_render_nao_montou', e, pasta, pular_ausente=True)
         bloqueios, confirmar = [], []
     for b in list(bloqueios or []) + list(confirmar or []):
         tipo = CODIGOS_PARADA.get(b.get('codigo'))
@@ -2483,7 +2485,7 @@ def _marca_do_layout(d):
     return hashlib.sha256(texto.encode('utf-8')).hexdigest()[:TAMANHO_DA_MARCA]
 
 
-def palcos_salvos(derivacoes, kv, laudo, base):
+def palcos_salvos(derivacoes, kv, laudo, base, pasta=None):
     """{formato: palco do layout gravado em derivacao/<formato>.json, ou None}: a previa do passo 5 para o formato sem
     render em dia (revisao do M7b, fase B). A previa da abertura (palco) parte da proposta do motor com o rascunho por
     cima e serve ao passo 3; depois de salvar, o layout do formato e o gravado."""
@@ -2491,7 +2493,8 @@ def palcos_salvos(derivacoes, kv, laudo, base):
     for fid, d in derivacoes.items():
         try:
             saida[fid] = palco(d, kv, laudo, base) if d is not None and d.get('situacao') == 'derivado' else None
-        except (KeyError, TypeError, ValueError):
+        except (KeyError, TypeError, ValueError) as e:
+            rastro.registrar('palco_salvo_quebrou', e, pasta)
             saida[fid] = None  # a derivacao que nao serve ao palco: a pagina fica com a previa da abertura
     return saida
 
@@ -2766,7 +2769,7 @@ def montar(pasta):
         # a previa do layout salvo de cada formato (o passo 5; revisao do M7b, fase B) vai no mesmo dict que o
         # servidor serve em /api/previa/<id>, na chave 'salvo'. A chave existe desde a montagem e so o valor troca
         # depois de cada ato: a leitura da rota nunca ve o dict mudar de tamanho
-        salvos = palcos_salvos({fid: lidas.get(fid) for fid in previas}, r['kv'], laudo, base) \
+        salvos = palcos_salvos({fid: lidas.get(fid) for fid in previas}, r['kv'], laudo, base, pasta=pasta) \
             if r['kv'] is not None else {}
         for fid, p in previas.items():
             p['salvo'] = salvos.get(fid)

@@ -26,7 +26,7 @@ Disparo da tela) e o "vapt briefing confirmar" do terminal fica so para os teste
 import copy
 from pathlib import Path
 
-from vapt import contratos
+from vapt import contratos, rastro
 
 COMANDO = 'briefing confirmar'
 ORIGEM_DA = 'da'
@@ -288,6 +288,7 @@ def _salvar(pasta, conteudo, disparo):
         except nd.ErroDerivacao as e:
             derivado, motivo = False, e.motivo
         except Exception as e:  # noqa: BLE001 - 0.9.6: o briefing ja esta gravado; a falha da derivacao vai a tela
+            rastro.registrar('derivacao_quebrou_no_salvar', e, pasta)
             derivado, motivo = False, 'erro_no_motor:%s' % type(e).__name__
         if mudancas is not None:
             _gravar_mudancas(pasta, mudancas)
@@ -305,8 +306,8 @@ def _medir_sugestao(pasta, b, conteudo):
     try:
         from vapt.sugestao import acerto
         acerto.ao_salvar(pasta, b, conteudo)
-    except Exception:  # noqa: BLE001 - so registro
-        pass
+    except Exception as e:  # noqa: BLE001 - so registro
+        rastro.registrar('medida_da_sugestao_nao_carregou', e, pasta)
 
 
 def _resolvido_gravado(pasta, laudo, specs):
@@ -463,7 +464,10 @@ def situacao_na_tela(pasta, familias, sugestoes=None, separado_de=None):
         novo = montar(pasta, {'familias': _com_a_estrutura(b, dados, familias, separado_de),
                               'sugestoes': sugestoes}, dados,
                       origem=origem, meio=b['cabecalho'].get('meio'), por={}, quando=None)
-    except (contratos.ErroContrato, KeyError, TypeError, ValueError):
+    except contratos.ErroContrato:
+        return nao
+    except (KeyError, TypeError, ValueError) as e:
+        rastro.registrar('briefing_nao_montou_na_tela', e, pasta)
         return nao
     # decisao 229: o briefing gravado antes da 0.23.0 (o que traz modo_dados) pode ter sido salvo com a sugestao de
     # outro modo escondida, e o sugestoes_ref dele ficou nulo. A tela de agora mostra esse arquivo validado. Isso

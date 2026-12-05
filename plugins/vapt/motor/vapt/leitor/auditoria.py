@@ -24,10 +24,13 @@ Barra (levanta PermissionError e registra o evento):
 Risco residual declarado (arquitetura-v1.md, 7.1): codigo nativo passa por fora do gancho, e os.stat e
 os.path.exists nao geram evento de auditoria, entao o filho consegue saber se um caminho existe. Um gancho de
 auditoria nao pode ser removido depois de instalado.
+
+Sob o gancho, o rastro nao grava (rastro.desligar antes de instalar): gravar fora da pasta de saida seria barrado.
 """
 import os
 import sys
 
+from vapt import rastro
 from vapt.arquivos import EXTENSOES_FONTE
 
 EVENTOS_PROCESSO = ('subprocess.Popen', 'os.system', 'os.exec', 'os.posix_spawn', 'os.spawn', 'os.startfile',
@@ -141,6 +144,7 @@ class Gancho:
             self._barrar(evento, 'rede')
 
     def instalar(self):
+        rastro.desligar()
         sys.addaudithook(self)
         self.instalado = True
 
