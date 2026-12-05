@@ -10,6 +10,11 @@ Regra para quem escreve um comando: o_que_fazer e as chaves de contagens, ids e 
 motor. Nunca ponha nome de camada, texto de peca, nome de arquivo de cliente ou caminho neles. Conteudo do
 job (nomes, textos, miniaturas) vai so em `conteudo`. Ele passa pelo detector de segredos e so sai no
 envelope quando o comando tem job (pasta_job).
+
+O campo pede diz a skill o que fazer quando o comando parou, sem ela depender da redacao do o_que_fazer:
+  - 'seguir_job': as fases do job precisam rodar de novo;
+  - 'doctor': a instalacao do Vapt precisa ser conferida.
+Sem pede, a skill segue pelo o_que_fazer. O envelope so leva a chave quando ela tem um valor de PEDIDOS.
 """
 from dataclasses import dataclass, field
 from enum import IntEnum
@@ -32,6 +37,7 @@ class Codigo(IntEnum):
 
 
 SITUACOES = ('ok', 'ok_com_bloqueio', 'portao', 'concluido', 'erro', 'recusado', 'bloqueado', 'nao_disponivel')
+PEDIDOS = ('seguir_job', 'doctor')
 
 
 @dataclass
@@ -49,8 +55,11 @@ class Resultado:
     linhas_humanas: list = field(default_factory=list)
     # camadas que um passo anterior (a fase rodada pelo job proxima) ja segurou no detector; somam no envelope
     segredos_ja_bloqueados: int = 0
+    pede: str | None = None
 
     def __post_init__(self):
         if self.situacao not in SITUACOES:
             raise ValueError('situacao invalida: %r' % self.situacao)
+        if self.pede is not None and self.pede not in PEDIDOS:
+            raise ValueError('pede invalido: %r' % self.pede)
 

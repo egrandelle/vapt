@@ -2,11 +2,22 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:vapt:schema:envelope:1",
   "title": "Envelope de saida para o Claude (envelope/1)",
-  "description": "A unica coisa que o motor imprime quando chamado com --envelope. Filtrado pelo detector de segredos; o conteudo so sai quando o comando tem job (arquitetura-v1.md, 5.10 e 7.4; decisao 229).",
+  "description": "A unica coisa que o motor imprime quando chamado com --envelope. Filtrado pelo detector de segredos; o conteudo so sai quando o comando tem job (arquitetura-v1.md, 5.10 e 7.4; decisao 229). Este esquema e o dono do contrato entre o motor e as skills: as chaves que as skills leem estao declaradas aqui, uma a uma ou por familia de prefixo. vapt/sugestao/envelope.py e o unico montador e validador; vapt/cli.py (envelope_minimo) e a reserva.",
   "type": "object",
   "additionalProperties": false,
   "required": ["esquema", "comando", "fase", "situacao", "codigo", "o_que_fazer", "contagens", "ids",
                "numeros", "segredos_bloqueados"],
+  "$defs": {
+    "contagem": {"type": "integer"},
+    "id": {
+      "oneOf": [
+        {"type": "integer"},
+        {"type": "string", "pattern": "^[0-9a-f]{8,64}$"},
+        {"type": "array", "items": {"type": "integer"}}
+      ]
+    },
+    "numero": {"type": ["number", "null"]}
+  },
   "properties": {
     "esquema": {"const": "envelope/1"},
     "modo_dados": {"enum": ["a", "b", "c"], "description": "Campo de antes da 0.23.0 (decisao 229). O motor nao grava mais e ignora."},
@@ -17,28 +28,112 @@
     "codigo": {"type": "integer"},
     "o_que_fazer": {"type": ["string", "null"], "description": "Texto fixo do motor, nunca conteudo do job"},
     "contagens": {
+      "description": "Contagens do motor. As chaves abaixo sao as que as skills leem; as familias por prefixo (recusa_<codigo>, fases_<situacao> e as outras) sao montadas pelo motor. Outras chaves inteiras seguem aceitas",
       "type": "object",
       "propertyNames": {"pattern": "^[a-z][a-z0-9_]*$"},
-      "additionalProperties": {"type": "integer"}
+      "properties": {
+        "aceitas": {"$ref": "#/$defs/contagem"},
+        "arquivos": {"$ref": "#/$defs/contagem"},
+        "arquivos_recusados": {"$ref": "#/$defs/contagem"},
+        "assets_perfil_convertido": {"$ref": "#/$defs/contagem"},
+        "avisos": {"$ref": "#/$defs/contagem"},
+        "b3_fontes": {"$ref": "#/$defs/contagem"},
+        "bloqueantes": {"$ref": "#/$defs/contagem"},
+        "bloqueios_documento": {"$ref": "#/$defs/contagem"},
+        "bloqueios_pendentes": {"$ref": "#/$defs/contagem"},
+        "cache_provado": {"$ref": "#/$defs/contagem"},
+        "camadas": {"$ref": "#/$defs/contagem"},
+        "camadas_aviso": {"$ref": "#/$defs/contagem"},
+        "camadas_bloqueantes": {"$ref": "#/$defs/contagem"},
+        "camadas_ok": {"$ref": "#/$defs/contagem"},
+        "chromium_feito": {"$ref": "#/$defs/contagem"},
+        "circuitos": {"$ref": "#/$defs/contagem"},
+        "codigo_da_fase": {"$ref": "#/$defs/contagem"},
+        "com_alerta": {"$ref": "#/$defs/contagem"},
+        "cores": {"$ref": "#/$defs/contagem"},
+        "cores_convertidas": {"$ref": "#/$defs/contagem"},
+        "degradadas": {"$ref": "#/$defs/contagem"},
+        "divergencias": {"$ref": "#/$defs/contagem"},
+        "faces": {"$ref": "#/$defs/contagem"},
+        "fases": {"$ref": "#/$defs/contagem"},
+        "fases_rodadas_agora": {"$ref": "#/$defs/contagem"},
+        "fases_validas": {"$ref": "#/$defs/contagem"},
+        "folhas": {"$ref": "#/$defs/contagem"},
+        "folhas_recusadas": {"$ref": "#/$defs/contagem"},
+        "fontes_ausentes": {"$ref": "#/$defs/contagem"},
+        "fontes_divergentes": {"$ref": "#/$defs/contagem"},
+        "fontes_fora_da_entrada": {"$ref": "#/$defs/contagem"},
+        "fontes_presentes": {"$ref": "#/$defs/contagem"},
+        "formatos": {"$ref": "#/$defs/contagem"},
+        "formatos_digitados": {"$ref": "#/$defs/contagem"},
+        "glifos_faltando": {"$ref": "#/$defs/contagem"},
+        "larguras_divergentes": {"$ref": "#/$defs/contagem"},
+        "lidas": {"$ref": "#/$defs/contagem"},
+        "pacote_modelo": {"$ref": "#/$defs/contagem"},
+        "propostas_do_modelo": {"$ref": "#/$defs/contagem"},
+        "propostas_ignoradas": {"$ref": "#/$defs/contagem"},
+        "recortes": {"$ref": "#/$defs/contagem"},
+        "recusadas": {"$ref": "#/$defs/contagem"},
+        "recusas": {"$ref": "#/$defs/contagem"},
+        "recusas_pedem_confirmacao": {"$ref": "#/$defs/contagem"},
+        "sem_par": {"$ref": "#/$defs/contagem"},
+        "sujeito_alfa": {"$ref": "#/$defs/contagem"},
+        "sujeito_pedir_ao_da": {"$ref": "#/$defs/contagem"},
+        "tela_aberta": {"$ref": "#/$defs/contagem"},
+        "tipografia": {"$ref": "#/$defs/contagem"},
+        "tipografia_com_metricas": {"$ref": "#/$defs/contagem"},
+        "trechos": {"$ref": "#/$defs/contagem"},
+        "trechos_mapeados": {"$ref": "#/$defs/contagem"},
+        "valores_confirmados": {"$ref": "#/$defs/contagem"},
+        "valores_rascunho": {"$ref": "#/$defs/contagem"},
+        "veiculadores": {"$ref": "#/$defs/contagem"}
+      },
+      "patternProperties": {
+        "^caminho_": {"$ref": "#/$defs/contagem"},
+        "^certas_": {"$ref": "#/$defs/contagem"},
+        "^fases_": {"$ref": "#/$defs/contagem"},
+        "^funcao_": {"$ref": "#/$defs/contagem"},
+        "^motivo_": {"$ref": "#/$defs/contagem"},
+        "^por_": {"$ref": "#/$defs/contagem"},
+        "^preparo_": {"$ref": "#/$defs/contagem"},
+        "^recusa_": {"$ref": "#/$defs/contagem"},
+        "^reprova_": {"$ref": "#/$defs/contagem"},
+        "^total_": {"$ref": "#/$defs/contagem"},
+        "^verificacao_": {"$ref": "#/$defs/contagem"}
+      },
+      "additionalProperties": {"$ref": "#/$defs/contagem"}
     },
     "ids": {
       "description": "Ids do motor: job_id, sha256 de arquivo, layer_id. Nunca nome de arquivo nem caminho",
       "type": "object",
       "propertyNames": {"pattern": "^[a-z][a-z0-9_]*$"},
-      "additionalProperties": {
-        "oneOf": [
-          {"type": "integer"},
-          {"type": "string", "pattern": "^[0-9a-f]{8,64}$"},
-          {"type": "array", "items": {"type": "integer"}}
-        ]
-      }
+      "properties": {
+        "arquivo_sha256": {"$ref": "#/$defs/id"},
+        "conferencia_sha256": {"$ref": "#/$defs/id"},
+        "job_id": {"$ref": "#/$defs/id"},
+        "master_sha256": {"$ref": "#/$defs/id"},
+        "pacote_sha256": {"$ref": "#/$defs/id"},
+        "sugestoes_sha256": {"$ref": "#/$defs/id"}
+      },
+      "additionalProperties": {"$ref": "#/$defs/id"}
     },
     "numeros": {
       "type": "object",
       "propertyNames": {"pattern": "^[a-z][a-z0-9_]*$"},
-      "additionalProperties": {"type": ["number", "null"]}
+      "properties": {
+        "largura_erro_max_pct": {"$ref": "#/$defs/numero"},
+        "pct_px_acima_qualquer_canal": {"$ref": "#/$defs/numero"},
+        "tempo_s": {"$ref": "#/$defs/numero"}
+      },
+      "patternProperties": {
+        "^acerto_": {"$ref": "#/$defs/numero"},
+        "^tempo_": {"$ref": "#/$defs/numero"}
+      },
+      "additionalProperties": {"$ref": "#/$defs/numero"}
     },
     "segredos_bloqueados": {"type": "integer", "minimum": 0},
+    "pede": {"enum": ["seguir_job", "doctor"],
+             "description": "O que a skill faz quando o comando parou, sem depender da redacao do o_que_fazer (vapt.resultado.PEDIDOS). seguir_job: as fases do job precisam rodar de novo; doctor: a instalacao do Vapt precisa ser conferida. So existe quando o motor tem o pedido; sem ela, a skill segue pelo o_que_fazer"},
     "conteudo": {
       "description": "So quando o comando tem job, depois do detector de segredos. Sem job este campo nao existe",
       "type": "object",

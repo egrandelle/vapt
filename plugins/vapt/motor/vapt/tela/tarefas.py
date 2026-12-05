@@ -563,7 +563,7 @@ def recuperar(pasta):
             return None
         trava = pasta / nucleo.ARQUIVO_TRAVA
         try:
-            dono = int(trava.read_text(encoding='ascii').strip())
+            dono = nucleo.pid_da_trava(pasta)
         except (OSError, ValueError):
             dono = None
         if dono == m['pid'] and not proprio and not vivo:

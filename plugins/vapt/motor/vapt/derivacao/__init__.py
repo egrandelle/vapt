@@ -11,6 +11,7 @@ DA ("vapt render --job <pasta> --formato <id>", num terminal interativo).
 """
 from pathlib import Path
 
+from vapt import caminhos_do_job
 from vapt.resultado import Codigo, Resultado
 
 O_QUE_FAZER_OK = ('As derivações estão em derivacao/<formato>.json e os formatos devolvidos ao DA, com o motivo, em '
@@ -45,7 +46,7 @@ def _derivar(args):
     from vapt.derivacao import nucleo as nd
     from vapt.job import nucleo
     pasta = Path(args.job).resolve()
-    if not (pasta / 'estado.json').is_file():
+    if not caminhos_do_job.eh_job(pasta):
         return Resultado(comando='derivar', codigo=int(Codigo.USO), situacao='erro', pasta_job=pasta,
                          o_que_fazer='O derivar só funciona numa pasta de job.', linhas_humanas=['A pasta não é um job.'])
     try:

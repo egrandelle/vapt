@@ -8,6 +8,8 @@ disable-model-invocation: false
 
 Esta skill ajuda o DA quando o motor não reconheceu sozinho onde está cada informação numa folha de spec nova. Você lê os trechos da folha que o motor separou, diz qual trecho vai para qual campo, e o motor tira o número do próprio trecho. Os valores continuam em rascunho: quem confirma cada um é o DA, com cliques na tela, em "Valores de spec", no passo 1.
 
+Antes de começar, leia com a ferramenta Read os passos comuns das skills do Vapt, em `${CLAUDE_PLUGIN_ROOT}/references/passos-comuns.md`. Os passos abaixo citam as seções dele pelo título.
+
 ## Regras desta skill
 
 - O DA nunca roda comando no terminal. Você roda os comandos do motor, e o que é do DA acontece com um clique dele na tela.
@@ -21,9 +23,9 @@ Esta skill ajuda o DA quando o motor não reconheceu sozinho onde está cada inf
 
 ## Passos
 
-1. **Ambiente.** Leia `${CLAUDE_PLUGIN_DATA}/interpretador.json` com a ferramenta Read. Se ele não existir, rode a skill `/vapt:doctor`, que prepara o ambiente: se ela terminar com o ambiente pronto, volte ao começo deste passo uma vez só; se o `interpretador.json` ainda faltar ou o `plugin_root` ainda diferir, diga ao DA que é caso para falar com a Trezion e pare. Se ela não terminar com o ambiente pronto, pare. Guarde o campo `python`, chamado de PY abaixo. Compare o campo `plugin_root` com `${CLAUDE_PLUGIN_ROOT}`, sem diferenciar maiúsculas de minúsculas nem barra normal de barra invertida. Se forem diferentes, o plugin foi atualizado depois do último preparo: rode a skill `/vapt:doctor` do mesmo jeito e, se ela terminar com o ambiente pronto, volte ao começo deste passo uma vez só; se o `interpretador.json` ainda faltar ou o `plugin_root` ainda diferir, diga ao DA que é caso para falar com a Trezion e pare. Se ela não terminar com o ambiente pronto, pare.
+1. **Ambiente.** Siga `passos-comuns.md`, "Ambiente": leia `${CLAUDE_PLUGIN_DATA}/interpretador.json` com a ferramenta Read e guarde o campo `python`, chamado de PY abaixo. Compare o campo `plugin_root` com `${CLAUDE_PLUGIN_ROOT}`, que é a raiz do plugin; se forem diferentes, faça o que a seção diz.
 
-2. **Pasta do job.** Se a pasta do job, chamada de PASTA, não veio como argumento ($0) nem apareceu antes nesta conversa, não pergunte: use a subpasta `output-vapt` da pasta de trabalho desta sessão (o diretório de trabalho que você tem no ambiente), pelo caminho absoluto, que é onde o `/vapt:novo-job` cria o job. Não liste nem leia essa pasta. Só se o motor disser, no passo 3, que ela não é um job do Vapt, peça ao DA o caminho absoluto, completo, desde o disco. Explique a dica: no Windows, no Explorador de Arquivos, clique com o botão direito na pasta e escolha "Copiar como caminho" (em versões antigas, segure Shift antes do clique); no Mac, no Finder, clique com o botão direito na pasta, segure Option e escolha "Copiar como nome de caminho". Depois ele cola aqui no chat. Peça sempre o caminho absoluto da pasta do job; nunca peça nem aceite um caminho relativo. Se o DA mandar um caminho que não começa no disco, peça de novo com a dica.
+2. **Pasta do job.** A pasta pode vir como argumento: $0. Siga `passos-comuns.md`, "Pasta do job". A primeira chamada do motor é a do passo 3. Chamamos essa pasta de PASTA.
 
 3. **Job.** Rode, com timeout de 600000 ms:
 
@@ -51,7 +53,7 @@ Esta skill ajuda o DA quando o motor não reconheceu sozinho onde está cada inf
 
    Leia `sugestoes/pacote-specs.json` da PASTA com a ferramenta Read. Ele traz:
    - `exposto.textos`: verdadeiro quando o pacote traz o texto dos trechos;
-   - `contagens.folhas`, `contagens.trechos` e `contagens.trechos_mapeados`;
+   - `contagens.folhas`, `contagens.trechos` e `contagens.trechos_mapeados` do `pacote-specs.json`;
    - `folhas`: o id de cada folha, o formato do arquivo, o número de páginas e o veiculador;
    - `trechos`: cada trecho com `folha`, `trecho` (o id), `pagina`, `texto`, `rotulo`, `secao` e `mapeado` (verdadeiro quando o motor ou a biblioteca de specs já ligou o trecho a um campo);
    - `alvos`: os ids de formato, circuito e veiculador a que um campo pode ir, com o nível e, no formato, a chave, a folha e a página;
@@ -59,7 +61,7 @@ Esta skill ajuda o DA quando o motor não reconheceu sozinho onde está cada inf
 
    Confira antes de usar:
    - se `exposto.textos` não for verdadeiro, não proponha nada: diga ao DA que o pacote das specs veio sem os trechos, que isso é um caso para avisar a Trezion, e pare;
-   - se `contagens.folhas` for `0`, o job não tem folha de spec. Peça ao DA o caminho absoluto da folha, com a dica do passo 2, sem perguntar o nome do veiculador, e rode, com timeout de 600000 ms: `"PY" -I -B -m vapt --envelope job trocar-entrada "PASTA" "entrada/specs/NOME" "ARQUIVO" --acrescentar`, em que NOME é o nome do arquivo da folha e ARQUIVO é o caminho absoluto que ele mandou. Depois volte ao passo 4;
+   - se `contagens.folhas` for `0`, o job não tem folha de spec. Peça ao DA o caminho absoluto da folha, com a dica de `passos-comuns.md`, "Dica do caminho absoluto", sem perguntar o nome do veiculador, e rode, com timeout de 600000 ms: `"PY" -I -B -m vapt --envelope job trocar-entrada "PASTA" "entrada/specs/NOME" "ARQUIVO" --acrescentar`, em que NOME é o nome do arquivo da folha e ARQUIVO é o caminho absoluto que ele mandou. Depois volte ao passo 4;
    - se todos os trechos tiverem `mapeado` verdadeiro, diga ao DA que o motor já ligou a folha inteira aos campos e vá ao passo 8.
 
 6. **Propor o mapeamento.** Se `sugestoes/mapeamento-specs.json` já existir, leia-o com a ferramenta Read e mantenha as propostas dele no arquivo novo: o motor aplica o arquivo inteiro a cada vez, e uma proposta que some deixa de valer. Para cada trecho com `mapeado` falso que diga claramente um campo da folha (por exemplo, qual frase é a área segura, o peso máximo ou a praça), acrescente uma proposta. Escreva o arquivo `sugestoes/mapeamento-specs.json` da PASTA com a ferramenta Write, nesta forma:
@@ -90,13 +92,13 @@ Esta skill ajuda o DA quando o motor não reconheceu sozinho onde está cada inf
 
    Se o `codigo` for `20` com a `fase` `specs` e `contagens.codigo_da_fase` igual a `3`, o arquivo de propostas não seguiu o contrato. Nesse caso, não explique o `o_que_fazer` ao DA, porque o erro está no arquivo que você escreveu: releia as regras do passo 6, escreva o arquivo de novo e rode o `job proxima` uma vez mais. Se a falha continuar, escreva o arquivo só com as propostas que já existiam nele antes do passo 6 ou, se não havia arquivo, com a lista vazia (`"propostas": []`), e rode o `job proxima` de novo. Se a fase `specs` ainda falhar, diga ao DA, sem passar comando a ele, que a leitura da folha travou, que isso é um caso para avisar a Trezion, e pare.
 
-8. **Abrir a tela.** Abra a tela com timeout de 600000 ms:
+8. **Abrir a tela.** Abra a tela como diz `passos-comuns.md`, "Abrir a tela", com timeout de 600000 ms:
 
    ```
    "PY" -I -B -m vapt --envelope tela abrir --job "PASTA"
    ```
 
-   Se o `codigo` não for `0`, explique ao DA o `o_que_fazer` em linguagem simples, sem passar comando a ele, e pare. Se a tela abriu, diga ao DA, em linguagem de direção de arte:
+   Se o `codigo` não for `0`, explique ao DA o `o_que_fazer` em linguagem simples, sem passar comando a ele, e pare, com ou sem `pede` no envelope. Se a tela abriu, diga ao DA, em linguagem de direção de arte:
    - quantos trechos você ligou aos campos e quantos o motor aplicou;
    - que todo valor tirado da folha continua em rascunho até ele confirmar, com cliques na tela, em "Valores de spec", no passo 1, ao lado do trecho da folha;
    - que, onde duas partes da folha dizem valores diferentes, quem escolhe a leitura é ele, e você não recomenda nenhuma;

@@ -32,10 +32,10 @@ import re
 from datetime import datetime
 from pathlib import Path
 
-from vapt import contratos, limites, rastro
+from vapt import arquivos_do_job, caminhos_do_job, contratos, limites, rastro
 from vapt.specs import modelo
 
-ARQUIVO = Path('briefing') / 'formatos-digitados.json'
+ARQUIVO = caminhos_do_job.FORMATOS_DIGITADOS
 ESQUEMA = 'formatos-digitados/1'
 # o comando do Disparo da tela (humano.ATOS_DA_TELA). Sem o verbo no infinitivo: o nome so aparece no registro
 COMANDO = 'formatos digitados'
@@ -148,7 +148,7 @@ def frase_das_medidas(medidas):
 # ------------------------------------------------------------------ leitura
 def _job_id(pasta):
     try:
-        return contratos.ler(Path(pasta) / 'estado.json', 'estado/1')['job_id']
+        return arquivos_do_job.ler_estado(pasta)['job_id']
     except (contratos.ErroContrato, OSError, ValueError, KeyError) as e:
         rastro.registrar('estado_ilegivel_nos_digitados', e, pasta, pular_ausente=True)
         return None
@@ -191,12 +191,10 @@ def lista_para_o_modelo(pasta):
 
 
 def rascunho_gravado(pasta):
-    from vapt.specs import importar
-    arq = Path(pasta) / importar.ARQUIVO_RASCUNHO
-    if not arq.is_file():
+    if not (Path(pasta) / caminhos_do_job.RASCUNHO_SPECS).is_file():
         return None
     try:
-        return contratos.ler(arq, modelo.ESQUEMA)
+        return arquivos_do_job.ler_rascunho_specs(pasta)
     except (contratos.ErroContrato, OSError, ValueError) as e:
         rastro.registrar('rascunho_de_spec_ilegivel', e, pasta)
         return None
@@ -256,7 +254,7 @@ def gravar(pasta, dados, *, disparo):
         codigo = conferir(pasta, dados)
         if codigo is not None:
             raise ErroDigitado(codigo)
-        estado = contratos.ler(pasta / 'estado.json', 'estado/1')
+        estado = arquivos_do_job.ler_estado(pasta)
         em_dia = nucleo.fase_valida(pasta, 'specs')
         atual = ler(pasta) or {}
         formatos = list(atual.get('formatos') or [])

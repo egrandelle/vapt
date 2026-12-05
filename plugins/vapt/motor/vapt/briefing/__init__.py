@@ -26,6 +26,7 @@ Trezion, so num terminal interativo, com a pergunta no console.
 """
 from pathlib import Path
 
+from vapt import caminhos_do_job
 from vapt.resultado import Codigo, Resultado
 
 O_QUE_FAZER_IMPORTADO = ('O briefing de teste está em briefing/briefing-confirmado.json, com a origem fixture_de_teste. '
@@ -77,7 +78,7 @@ def _importar(args):
     pasta = _pasta(args)
     if not args.teste:
         return _erro('briefing importar', pasta, O_QUE_FAZER_SEM_TESTE, Codigo.RECUSADO)
-    if not (pasta / 'estado.json').is_file():
+    if not caminhos_do_job.eh_job(pasta):
         return _erro('briefing importar', pasta, 'A pasta não é um job do Vapt.')
     try:
         with nucleo.Trava(pasta):
@@ -115,7 +116,7 @@ def _confirmar(args):
         return Resultado(comando=nome, codigo=int(Codigo.RECUSADO), situacao='recusado',
                          o_que_fazer=humano.o_que_fazer(nome), pasta_job=pasta, contagens={'recusa_%s' % e: 1},
                          linhas_humanas=[humano.linha_recusa(nome)])
-    if not (pasta / 'estado.json').is_file():
+    if not caminhos_do_job.eh_job(pasta):
         return _erro(nome, pasta, 'A pasta não é um job do Vapt.')
     try:
         conteudo = estado.montar(pasta)
@@ -146,7 +147,7 @@ def _rascunho(args):
     from vapt import arquivos
     from vapt.briefing import modelo
     pasta = _pasta(args)
-    if not (pasta / 'estado.json').is_file():
+    if not caminhos_do_job.eh_job(pasta):
         return _erro('briefing rascunho', pasta, 'A pasta não é um job do Vapt.')
     destino = modelo.destino_do_rascunho(pasta, args.saida)
     if destino is None or destino.is_dir():
@@ -163,7 +164,7 @@ def _rascunho(args):
 
 
 def _funcoes(args):
-    from vapt import contratos
+    from vapt import arquivos_do_job, contratos
     from vapt.briefing import modelo
     pasta = _pasta(args)
     try:
@@ -172,7 +173,7 @@ def _funcoes(args):
         return _erro('briefing funcoes', pasta, 'O briefing não segue o contrato: %s' % e, Codigo.RECUSADO)
     if b is None:
         return _erro('briefing funcoes', pasta, 'O job não tem briefing.', Codigo.RECUSADO)
-    laudo = contratos.ler(pasta / modelo.ARQUIVO_LAUDO, 'laudo/1')
+    laudo = arquivos_do_job.ler_laudo(pasta)
     resolvidas, erros, info = modelo.resolver(laudo, b)
     cont = {'camadas': len(resolvidas), 'erros': len(erros), 'fora_do_quadro': info['fora_do_quadro'],
             'invisiveis': info['invisiveis']}

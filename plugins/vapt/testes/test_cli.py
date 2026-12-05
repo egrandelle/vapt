@@ -5,7 +5,7 @@ import subprocess
 import sys
 
 from vapt import cli, contratos
-from vapt.resultado import Codigo, Resultado
+from vapt.resultado import PEDIDOS, Codigo, Resultado
 
 
 def rodar(*argumentos, cwd=None):
@@ -95,6 +95,90 @@ def test_envelope_minimo_sem_modo_e_sem_conteudo(tmp_path):
     assert 'NOME-SECRETO' not in json.dumps(env)
     assert not hasattr(cli, '_modo_do_resultado') and not hasattr(cli, 'CONFEREM_O_MODO')
     assert cli.CONFEREM_OS_PACOTES['ler'] == ('job',)
+
+
+def test_envelope_minimo_leva_pede_como_o_modulo_de_envelope():
+    from vapt.sugestao import envelope
+    for pede in PEDIDOS:
+        r = Resultado(comando='teste', pede=pede)
+        env = cli.envelope_minimo(r)
+        contratos.validar(env, 'envelope/1')
+        assert list(env)[-2:] == ['segredos_bloqueados', 'pede'] and env['pede'] == pede
+        assert env == envelope.campos_fixos(r)
+    r = Resultado(comando='teste')
+    assert 'pede' not in cli.envelope_minimo(r)
+    r.pede = 'x'  # trocado depois do construtor, que recusa
+    assert 'pede' not in cli.envelope_minimo(r)
+
+
+def _com_comando_teste(monkeypatch, executar):
+    analisador_original = cli.montar_analisador
+
+    def montar():
+        p = analisador_original()
+        sub = next(a for a in p._actions if a.dest == 'comando')
+        sub.add_parser('teste').set_defaults(executar=executar, nome_comando='teste')
+        return p
+    monkeypatch.setattr(cli, 'montar_analisador', montar)
+
+
+def test_erro_interno_pede_doctor_e_o_erro_de_argumento_sai_sem_pede(capsys, monkeypatch):
+    def quebra(args):
+        raise RuntimeError('quebrou')
+    _com_comando_teste(monkeypatch, quebra)
+    codigo = cli.principal(['--envelope', 'teste'])
+    env = envelope_de(capsys.readouterr().out)
+    assert codigo == int(Codigo.ERRO_INTERNO) == env['codigo'] and env['situacao'] == 'erro'
+    assert env['pede'] == 'doctor' and list(env)[-1] == 'pede'
+    assert env['o_que_fazer'].startswith('Erro interno do motor (RuntimeError).')
+    for argv in (['--envelope', 'teste', '--opcao-que-nao-existe'], ['--envelope', 'comando-que-nao-existe']):
+        codigo = cli.principal(argv)
+        env = envelope_de(capsys.readouterr().out)
+        assert codigo == int(Codigo.USO) == env['codigo'] and 'pede' not in env
+    codigo = cli.principal(['--envelope', '--help'])
+    env = envelope_de(capsys.readouterr().out)
+    assert codigo == 0 == env['codigo'] and 'pede' not in env
+
+
+def test_pede_da_recusa_da_tela_segue_o_texto(tmp_path):
+    """O pede de cada motivo bate com o que o texto ao DA pede: seguir o job ou conferir a instalacao (doctor)."""
+    from vapt import tela
+    assert set(tela.PEDE_DA_RECUSA) <= set(tela.O_QUE_FAZER_RECUSA)
+    for motivo, texto in tela.O_QUE_FAZER_RECUSA.items():
+        if tela._SEGUIR_E_REABRIR in texto:
+            esperado = 'seguir_job'
+        elif tela._DOCTOR in texto:
+            esperado = 'doctor'
+        else:
+            esperado = None
+        assert tela.PEDE_DA_RECUSA.get(motivo) == esperado, motivo
+        r = tela._recusa(tmp_path, motivo)
+        assert r.pede == esperado and r.o_que_fazer == texto and r.contagens == {'recusa_%s' % motivo: 1}
+    for sem_pede in ('nao_e_job', 'job_ocupado', 'briefing_invalido', 'entrada_alterada_fora_do_motor', 'uso'):
+        assert sem_pede not in tela.PEDE_DA_RECUSA
+    # o motivo que o fundo nao conhece vale como erro_interno, como o texto
+    r = tela._recusa(tmp_path, 'motivo_que_nao_existe')
+    assert r.pede == 'doctor' and r.o_que_fazer == tela.O_QUE_FAZER_RECUSA['erro_interno']
+
+
+def test_tela_abrir_sem_job_sai_sem_pede_e_sem_janela_pede_doctor(tmp_path, capsys, monkeypatch):
+    from vapt import tela
+
+    def soltar(argv):
+        raise AssertionError('o fundo nao pode ser solto')
+    monkeypatch.setattr(tela, '_soltar', soltar)
+    codigo = cli.principal(['--envelope', 'tela', 'abrir', '--job', str(tmp_path)])
+    env = envelope_de(capsys.readouterr().out)
+    assert codigo == int(Codigo.USO) == env['codigo'] and 'pede' not in env
+    assert env['o_que_fazer'] == tela.O_QUE_FAZER_RECUSA['nao_e_job']
+    job = tmp_path / 'job'
+    job.mkdir()
+    (job / 'estado.json').write_text('{}', encoding='utf-8')
+    monkeypatch.setattr(tela, '_janela_presente', lambda: False)
+    codigo = cli.principal(['--envelope', 'tela', 'abrir', '--job', str(job)])
+    env = envelope_de(capsys.readouterr().out)
+    assert codigo == int(Codigo.RECUSADO) == env['codigo'] and env['pede'] == 'doctor'
+    assert env['contagens'] == {'recusa_sem_chromium_com_janela': 1}
 
 
 def test_componente_ausente_vira_nao_disponivel(capsys, monkeypatch):

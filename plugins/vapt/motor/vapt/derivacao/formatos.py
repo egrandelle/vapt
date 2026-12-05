@@ -12,7 +12,7 @@ briefing, parametros/derivacao.json e a proposta citada do registro de limites.
 """
 from pathlib import Path
 
-from vapt import arquivos, limites, rastro
+from vapt import arquivos, caminhos_do_job, limites, rastro
 from vapt.briefing import modelo as mb
 from vapt.derivacao import escala
 
@@ -83,7 +83,7 @@ def chaves_por_confirmar(pasta):
     confirmado, nem sem ele (revisao dos becos, A1). Vazio sem job ou sem rascunho legivel."""
     if pasta is None:
         return set()
-    arq = Path(pasta) / mb.ARQUIVO_RASCUNHO_SPECS
+    arq = Path(pasta) / caminhos_do_job.RASCUNHO_SPECS
     try:
         dados = arquivos.ler_json(arq) if arq.is_file() else {}
     except (OSError, ValueError) as e:

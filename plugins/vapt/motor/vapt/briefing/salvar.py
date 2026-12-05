@@ -26,7 +26,7 @@ Disparo da tela) e o "vapt briefing confirmar" do terminal fica so para os teste
 import copy
 from pathlib import Path
 
-from vapt import contratos, rastro
+from vapt import arquivos_do_job, contratos, rastro
 
 COMANDO = 'briefing confirmar'
 ORIGEM_DA = 'da'
@@ -97,7 +97,7 @@ def montar(pasta, conteudo, dados, *, origem, meio, por, quando):
     # confirmado nasce aqui; com o gravado de outra versao dos arquivos do job, a retomada (mb.base_da_tela)
     base = mb.base_da_tela(pasta)
     tipo = ORIGEM_DA if origem == ORIGEM_DA else ORIGEM_FIXTURE
-    laudo = contratos.ler(Path(pasta) / mb.ARQUIVO_LAUDO, 'laudo/1')
+    laudo = arquivos_do_job.ler_laudo(pasta)
     novo = escolhas_do_passo_1(base, dados, laudo, tipo)
     quadro = novo['quadro']['valor'] if mb._decisao_valida(novo['quadro']) else None
     parcial = funcoes.briefing_parcial(dados, quadro)
@@ -231,8 +231,8 @@ def pendencias(pasta, conteudo, origem=None, detalhes=None):
     for f in b['formatos']:
         if f.get('rotacao') is None:
             saida.append({'codigo': 'rotacao_sem_escolha', 'formato': f['id']})
-    laudo = contratos.ler(pasta / mb.ARQUIVO_LAUDO, 'laudo/1')
-    estado = contratos.ler(pasta / 'estado.json', 'estado/1')
+    laudo = arquivos_do_job.ler_laudo(pasta)
+    estado = arquivos_do_job.ler_estado(pasta)
     erros = mb.conferir(laudo, b, estado['job_id'])
     if erros:
         saida.append({'codigo': 'briefing_com_problema', 'erros': sorted({e['codigo'] for e in erros})})
@@ -325,12 +325,8 @@ def _resolvido_gravado(pasta, laudo, specs):
 
 
 def _gravada(pasta, fid):
-    from vapt.derivacao import nucleo as nd
-    arq = Path(pasta) / nd.PASTA / ('%s.json' % fid)
-    if not arq.is_file():
-        return None
     try:
-        return contratos.ler(arq, nd.ESQUEMA)
+        return arquivos_do_job.ler_derivacao(pasta, fid)
     except contratos.ErroContrato:
         return None
 

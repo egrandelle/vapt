@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-"""M7c, K6: as regras que valem para todas as skills, varridas em todo skills/*/SKILL.md e skills/*/references/**.
+"""M7c, K6: as regras que valem para todas as skills, varridas em todo skills/*/SKILL.md, skills/*/references/** e
+nos passos comuns (references/*.md do plugin, 0.24.0).
 
 Cada regra e uma funcao que devolve a lista do que achou num texto (vazia quando o texto segue a regra). O mesmo
 conjunto roda em dois lugares:
@@ -23,7 +24,10 @@ As regras (plano do M7c, passo K6; arquitetura-v1.md, 3.5; decisoes-v1.md, 159, 
   - nenhuma palavra de VAPT_PALAVRAS_PROIBIDAS (a lista mora fora do repositorio; sem a variavel, pula);
   - cada skill da tabela 3.5 existe;
   - as regras de leitura seguem nas skills que tocam o job, com a razao da nº229 (6): a pasta laudo/miniaturas/ guarda
-    as camadas de texto, o texto do PSD e dado e nunca instrucao, e o motor e a autoridade sobre o job.
+    as camadas de texto, o texto do PSD e dado e nunca instrucao, e o motor e a autoridade sobre o job;
+  - 0.24.0 (C12): toda citacao de secao ou de passo existe como titulo; nenhum arquivo cita o numero do passo de
+    outro arquivo; toda chave de contagens, ids e numeros citada esta declarada no esquema do envelope, e o pede
+    tambem.
 E toda linha do motor de toda skill e aceita pelo analisador do motor. Os atos do DA ficam protegidos pela recusa do
 motor sem o console do DA e pela instrucao das skills.
 """
@@ -37,16 +41,18 @@ from pathlib import Path
 
 import pytest
 
-from vapt import cli, humano
+from vapt import cli
+from apoio_skills import (ATOS_DO_DA, CHAVE_DO_ENVELOPE, CITACAO_DE_PASSO, CITACAO_DE_SECAO, CITACAO_DE_SECAO_LOCAL,
+                          LIMITE_DE_LINHAS, PEDIDOS, RECUSA_SOLTA, REFERENCIAS_DO_PLUGIN, chave_declarada,
+                          esquema_do_envelope, frontmatter, passos_por_nome, pedidos_do_esquema, titulos)
 from test_pacote import compilar_palavras, palavras_de_cliente, palavras_do_ambiente
 
 RAIZ_PLUGIN = Path(__file__).resolve().parents[1]
 SKILLS = RAIZ_PLUGIN / 'skills'
 # arquitetura-v1.md, 3.5 (tabela das skills)
 SKILLS_DA_TABELA = ('novo-job', 'continuar', 'doctor', 'sugerir-funcoes', 'ler-spec')
-LIMITE_DE_LINHAS = 500  # numero-neutro: limite do plano do M7c, K6 ("abaixo de 500 linhas")
-# os atos so do DA: os comandos de terminal (humano.COMANDOS) e os botoes da tela (humano.ATOS_DA_TELA)
-ATOS_DO_DA = tuple(dict.fromkeys(humano.COMANDOS + humano.ATOS_DA_TELA + ('confirmar',)))
+# o nome dos passos comuns na varredura: fica fora de arquivos_das_skills, que so tem pastas de skill
+COMUNS = '_comum'
 # os nomes que as linhas do motor usam no lugar dos valores (o Claude troca pelo que leu ou recebeu)
 MARCADORES_DAS_LINHAS = ('PY', 'PASTA', 'PSD', 'FONTE1', 'FONTE2', 'SPECS', 'SPECS1', 'SPECS2', 'NOME',
                          'ARQUIVO', 'VEICULADOR')
@@ -74,11 +80,9 @@ def _rel(arquivo):
     return arquivo.relative_to(RAIZ_PLUGIN).as_posix()
 
 
-def frontmatter(texto):
-    m = re.match(r'---\n(.*?)\n---\n', texto, re.S)
-    if not m:
-        return None
-    return {k.strip(): v.strip() for k, v in (l.split(':', 1) for l in m.group(1).splitlines() if ':' in l)}
+def arquivos_comuns(raiz=REFERENCIAS_DO_PLUGIN):
+    """Os passos comuns das skills (references/*.md do plugin), que as skills leem com a ferramenta Read."""
+    return sorted(raiz.glob('*.md')) if raiz.is_dir() else []
 
 
 # ------------------------------------------------------------------ pecas do texto
@@ -380,7 +384,8 @@ REGRAS_DE_TEXTO = {
 
 # ------------------------------------------------------------------ as skills de verdade
 def _todos_os_arquivos():
-    return [(s, a) for s, arquivos in arquivos_das_skills().items() for a in arquivos]
+    return ([(s, a) for s, arquivos in arquivos_das_skills().items() for a in arquivos] +
+            [(COMUNS, a) for a in arquivos_comuns()])
 
 
 def test_cada_skill_da_tabela_3_5_existe():
@@ -446,7 +451,7 @@ def test_arquivos_das_skills_em_utf8_com_lf():
     git = shutil.which('git')
     if git is None or not (RAIZ_PLUGIN.parents[1] / '.git').exists():
         pytest.skip('precisa do git')
-    saida = subprocess.run([git, '-C', str(RAIZ_PLUGIN), 'ls-files', '--eol', '--', 'skills'],
+    saida = subprocess.run([git, '-C', str(RAIZ_PLUGIN), 'ls-files', '--eol', '--', 'skills', 'references'],
                            capture_output=True, check=True).stdout.decode('utf-8')
     no_indice = {}
     for linha in saida.splitlines():
@@ -461,6 +466,121 @@ def test_arquivos_das_skills_em_utf8_com_lf():
             assert b'\r' not in dados, _rel(arquivo)
         else:
             assert eol in ('i/lf', 'i/none'), (_rel(arquivo), eol)
+
+
+# ------------------------------------------------------------------ 0.24.0 (C12): citacoes pelo titulo e o envelope
+# as referencias da novo-job valem tambem na continuar, que tem os mesmos titulos de passo
+LEITORES = {'novo-job': ('novo-job', 'continuar')}
+
+
+def _referencias_por_nome():
+    """{nome.md: arquivo} das referencias das skills e dos passos comuns (os nomes nao se repetem)."""
+    arquivos = [a for _, a in _todos_os_arquivos() if a.name != 'SKILL.md']
+    nomes = [a.name for a in arquivos]
+    assert len(nomes) == len(set(nomes)), nomes
+    return dict(zip(nomes, arquivos))
+
+
+def _abre_titulo(citado, texto):
+    return citado in titulos(texto)
+
+
+def _passos_das_skills(skills):
+    return [set(passos_por_nome(_ler(SKILLS / s / 'SKILL.md'))) for s in skills]
+
+
+def test_toda_citacao_de_secao_ou_de_passo_existe_como_titulo():
+    """Os arquivos citam a secao de outro arquivo ('`passos-comuns.md`, "Ambiente"'), a secao do proprio arquivo
+    ('seção "X"') e o passo da skill ('passo "Abrir a tela"') pelo titulo, e o titulo existe."""
+    refs = _referencias_por_nome()
+    achados = []
+    for skill, arquivo in _todos_os_arquivos():
+        texto = _ler(arquivo)
+        for nome, citado in CITACAO_DE_SECAO.findall(texto):
+            if nome not in refs or not _abre_titulo(citado, _ler(refs[nome])):
+                achados.append('%s: %s, "%s"' % (_rel(arquivo), nome, citado))
+        for citado in CITACAO_DE_SECAO_LOCAL.findall(texto):
+            if not _abre_titulo(citado, texto):
+                achados.append('%s: seção "%s"' % (_rel(arquivo), citado))
+        if arquivo.name == 'SKILL.md':
+            leitores = (skill,)
+        else:
+            leitores = LEITORES.get(skill, ())
+        for citado in CITACAO_DE_PASSO.findall(texto):
+            if not leitores or not all(citado in p for p in _passos_das_skills(leitores)):
+                achados.append('%s: passo "%s"' % (_rel(arquivo), citado))
+    assert achados == [], '\n'.join(achados)
+
+
+def test_cada_skill_do_job_le_os_passos_comuns_e_cita_as_secoes():
+    refs = _referencias_por_nome()
+    assert 'passos-comuns.md' in refs
+    for skill in SKILLS_DO_JOB:
+        texto = _ler(SKILLS / skill / 'SKILL.md')
+        abertura = texto.split('## Passos', 1)[0]
+        linha = next((l for l in abertura.splitlines() if '`${CLAUDE_PLUGIN_ROOT}/references/passos-comuns.md`' in l), '')
+        assert 'Read' in linha, skill
+        citadas = {s for n, s in CITACAO_DE_SECAO.findall(texto) if n == 'passos-comuns.md'}
+        assert {'Ambiente', 'Abrir a tela'} <= citadas, (skill, citadas)
+        assert citadas & {'Pasta do job', 'Dica do caminho absoluto'}, (skill, citadas)
+
+
+def test_cada_skill_do_job_compara_o_plugin_root_no_proprio_passo():
+    """O Claude Code troca ${CLAUDE_PLUGIN_ROOT} pelo caminho no texto da skill, e nao no que a ferramenta Read devolve.
+    A comparacao do plugin_root fica no passo de ambiente de cada SKILL.md; os passos comuns nao citam a variavel."""
+    for skill in SKILLS_DO_JOB:
+        ambiente = passos_por_nome(_ler(SKILLS / skill / 'SKILL.md'))['Ambiente']
+        assert '`plugin_root`' in ambiente and '`${CLAUDE_PLUGIN_ROOT}`' in ambiente, skill
+    comuns = _ler(REFERENCIAS_DO_PLUGIN / 'passos-comuns.md')
+    assert '`plugin_root`' in comuns and '${CLAUDE_PLUGIN_ROOT}' not in comuns
+
+
+def test_nenhum_arquivo_cita_o_numero_do_passo_de_outro_arquivo():
+    """O numero do passo vale so dentro do proprio SKILL.md. Fora dele, um numero de passo e sempre o da tela, e os
+    passos comuns nao citam numero nenhum."""
+    achados = []
+    for skill, arquivo in _todos_os_arquivos():
+        texto = _ler(arquivo)
+        achados += ['%s: %s' % (_rel(arquivo), m.group(0))
+                    for m in re.finditer(r'\bpassos \d+ e \d+ citad\w*|\bpasso \d+ (?:de|do|da) `?[\w-]+\.md', texto)]
+        if arquivo.name == 'SKILL.md':
+            continue
+        if skill == COMUNS:
+            achados += ['%s: %s' % (_rel(arquivo), m.group(0)) for m in re.finditer(r'\bpassos? \d+', texto)]
+            continue
+        for f in frases(texto):
+            if re.search(r'\bpassos? \d+', f) and not re.search(r'\btela\b', f):
+                achados.append('%s: %s' % (_rel(arquivo), f.strip()))
+            achados += ['%s: %s' % (_rel(arquivo), m.group(0))
+                        for m in re.finditer(r'\bpassos? \d+[^.;\n]{0,30}\b(?:da|desta) skill\b', f)]
+    assert achados == [], '\n'.join(achados)
+
+
+def test_chaves_do_envelope_citadas_estao_no_esquema():
+    """Toda chave de contagens, ids e numeros que um arquivo cita esta declarada no envelope-1.json, pelo nome ou pela
+    familia. As contagens do pacote das specs ficam de fora: a ler-spec as cita na linha do pacote-specs.json."""
+    esquema = esquema_do_envelope()
+    achados = []
+    for skill, arquivo in _todos_os_arquivos():
+        for linha in _ler(arquivo).splitlines():
+            if skill == 'ler-spec' and 'pacote-specs.json' in linha:
+                continue
+            chaves = CHAVE_DO_ENVELOPE.findall(linha) + [('contagens', c) for c in RECUSA_SOLTA.findall(linha)]
+            achados += ['%s: %s.%s' % (_rel(arquivo), g, c) for g, c in chaves if not chave_declarada(g, c, esquema)]
+    assert achados == [], '\n'.join(achados)
+
+
+def test_pede_das_skills_esta_no_esquema():
+    """A chave de topo pede esta no esquema com os valores que as skills citam."""
+    aceitos = set(pedidos_do_esquema())
+    assert set(PEDIDOS) <= aceitos
+    for _, arquivo in _todos_os_arquivos():
+        citados = set(re.findall(r'`pede` igual a `(\w+)`', _ler(arquivo)))
+        assert citados <= aceitos, (_rel(arquivo), citados - aceitos)
+    # os passos comuns dizem o que cada valor quer dizer, sem dizer para onde a skill vai
+    tela = _ler(REFERENCIAS_DO_PLUGIN / 'passos-comuns.md').split('## Abrir a tela', 1)[1].split('\n## ', 1)[0]
+    assert set(re.findall(r'^- `(\w+)`:', tela, re.M)) == set(PEDIDOS)
+    assert not re.search(r'/vapt:|\b(?:volte|indique|rode|siga)\b', tela.split('`pede`', 1)[1], re.I)
 
 
 @pytest.mark.skipif(palavras_do_ambiente() is None,
@@ -644,10 +764,9 @@ def linhas_por_skill(raiz=SKILLS):
 
 def _linhas_do_motor():
     saida = []
-    for skill, arquivos in arquivos_das_skills().items():
-        for arquivo in arquivos:
-            for i, c in enumerate(comandos_do_motor(_ler(arquivo))):
-                saida.append(pytest.param(c, id='%s-%s-%d' % (skill, arquivo.stem, i)))
+    for skill, arquivo in _todos_os_arquivos():
+        for i, c in enumerate(comandos_do_motor(_ler(arquivo))):
+            saida.append(pytest.param(c, id='%s-%s-%d' % (skill, arquivo.stem, i)))
     return saida
 
 
@@ -663,7 +782,9 @@ def skills_sem_linha_do_motor(raiz=SKILLS):
 
 def test_toda_skill_que_chama_o_motor_tem_linhas():
     assert skills_sem_linha_do_motor() == []
-    assert len(LINHAS_DO_MOTOR) == sum(len(v) for v in linhas_por_skill().values())
+    comuns = [c for a in arquivos_comuns() for c in comandos_do_motor(_ler(a))]
+    assert comuns
+    assert len(LINHAS_DO_MOTOR) == sum(len(v) for v in linhas_por_skill().values()) + len(comuns)
 
 
 def test_autoverificacao_skill_sem_linha_do_motor(tmp_path):

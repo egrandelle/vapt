@@ -13,6 +13,10 @@ processo de fundo, pelo servidor da tela (vapt.tela.servidor), nunca este comand
   - espera a linha de aviso do fundo ("pronto" ou "recusado <motivo>") por no maximo tela.partida_max_s e volta. A
     janela fica aberta com o DA; o fundo sai sozinho quando ele a fecha, e o perfil temporario e apagado.
 
+Quando a tela nao abre, o envelope leva pede (vapt.resultado.PEDIDOS) pelo motivo, em PEDE_DA_RECUSA: 'seguir_job'
+quando as fases do job precisam rodar de novo, 'doctor' quando a instalacao precisa ser conferida. Os outros motivos
+saem sem pede, e a skill segue pelo o_que_fazer.
+
 O token da entrada e a sessao do cookie nunca passam por aqui: nascem no processo de fundo e vao so ao Chromium que ele
 abre. A saida, o envelope e os eventos levam so fatos sem segredo (tela aberta, o job, o motivo da recusa).
 
@@ -29,7 +33,7 @@ import sys
 import threading
 from pathlib import Path
 
-from vapt import limites, rastro
+from vapt import caminhos_do_job, limites, rastro
 from vapt.resultado import Codigo, Resultado
 
 O_QUE_FAZER_ABERTA = ('A tela de briefing abriu numa janela do navegador do Vapt. O que o DA escolhe nela fica '
@@ -64,6 +68,12 @@ O_QUE_FAZER_RECUSA = {
 }
 CODIGO_DA_RECUSA = {'tela_nao_respondeu': Codigo.ORCAMENTO, 'erro_interno': Codigo.ERRO_INTERNO,
                     'uso': Codigo.ERRO_INTERNO, 'job_ocupado': Codigo.OCUPADO}
+# o pede do envelope por motivo: seguir_job onde o texto pede para seguir o job, doctor onde pede o doctor. Os motivos
+# fora daqui (nao_e_job, job_ocupado, briefing_invalido, entrada_alterada_fora_do_motor e uso) saem sem pede
+PEDE_DA_RECUSA = {'sem_briefing': 'seguir_job', 'briefing_rascunho': 'seguir_job',
+                  'briefing_desatualizado': 'seguir_job', 'briefing_com_problema': 'seguir_job',
+                  'fases_desatualizadas': 'seguir_job', 'sem_chromium_com_janela': 'doctor',
+                  'chromium_nao_abriu': 'doctor', 'tela_nao_respondeu': 'doctor', 'erro_interno': 'doctor'}
 
 
 # variaveis do ambiente de quem chama que o fundo recebe: so as do sistema, do usuario e das pastas que o Windows, o
@@ -191,14 +201,13 @@ def _encerrar(proc, pasta):
 
 def _tirar_trava_dos_mortos(pasta, mortos):
     from vapt.job import nucleo
-    trava = Path(pasta) / nucleo.ARQUIVO_TRAVA
     try:
-        dono = int(trava.read_text(encoding='ascii').strip())
+        dono = nucleo.pid_da_trava(pasta)
     except (OSError, ValueError):
         return
     if dono in mortos:
         try:
-            trava.unlink()
+            (Path(pasta) / caminhos_do_job.TRAVA).unlink()
         except OSError as e:
             rastro.registrar('trava_dos_mortos_nao_saiu', e, pasta, pular_ausente=True)
 
@@ -206,16 +215,16 @@ def _tirar_trava_dos_mortos(pasta, mortos):
 def _recusa(pasta, motivo, linhas=None):
     codigo = CODIGO_DA_RECUSA.get(motivo, Codigo.RECUSADO)
     situacao = 'recusado' if codigo == Codigo.RECUSADO or codigo == Codigo.OCUPADO else 'erro'
+    efetivo = motivo if motivo in O_QUE_FAZER_RECUSA else 'erro_interno'
     return Resultado(comando='tela abrir', codigo=int(codigo), situacao=situacao, fase='tela', pasta_job=pasta,
-                     o_que_fazer=O_QUE_FAZER_RECUSA.get(motivo, O_QUE_FAZER_RECUSA['erro_interno']),
+                     o_que_fazer=O_QUE_FAZER_RECUSA[efetivo], pede=PEDE_DA_RECUSA.get(efetivo),
                      contagens={'recusa_%s' % motivo: 1},
                      linhas_humanas=linhas or ['A tela não abriu (%s).' % motivo])
 
 
 def _abrir(args):
-    from vapt.job import nucleo
     pasta = Path(args.job).resolve()
-    if not (pasta / nucleo.ARQUIVO_ESTADO).is_file():
+    if not caminhos_do_job.eh_job(pasta):
         return Resultado(comando='tela abrir', codigo=int(Codigo.USO), situacao='erro',
                          o_que_fazer=O_QUE_FAZER_RECUSA['nao_e_job'], linhas_humanas=['A pasta não é um job.'])
     if not _janela_presente():

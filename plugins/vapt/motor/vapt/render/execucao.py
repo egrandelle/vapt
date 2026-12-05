@@ -28,9 +28,9 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from vapt import __version__, arquivos, contratos, limites, plataforma, rastro
+from vapt import __version__, arquivos, arquivos_do_job, caminhos_do_job, contratos, limites, plataforma, rastro
 from vapt.chromium import navegador, servidor
-from vapt.fontes import conferencia, medicao
+from vapt.fontes import conferencia, faces_do_disco, medicao
 from vapt.render import contrato as mod_contrato
 from vapt.render import texto as mod_texto
 from vapt.render.filho import CodigoFilho
@@ -42,7 +42,7 @@ MODULO_PILHAS = 'vapt.render.filho_pilhas'
 ARQUIVO_PILHAS = Path('render') / 'pilhas.json'
 PASTA_ASSETS = Path('render') / 'assets'
 PASTA_TRABALHO = Path('render') / '.trabalho'
-PASTA_ENTRADA = 'entrada/'
+PASTA_ENTRADA = caminhos_do_job.PREFIXO_ENTRADA
 # 03/12: o formato de familia sem confirmacao fica sem arte (sem_familia_confirmada)
 MOTIVO_SEM_FAMILIA = 'familia_sem_confirmacao'
 CODIGOS_FILHO = {CodigoFilho.ARGUMENTOS: 'argumentos', CodigoFilho.RECUSADO: 'recusado', CodigoFilho.MEMORIA: 'memoria',
@@ -132,8 +132,8 @@ def resolver_pilhas(pasta, contrato, plat):
     faltam = [e for e in pilhas if not valido(e['chave'])]
     do_cache = len(pilhas) - len(faltam)
     if faltam:
-        kv = next((pasta / rel for rel in sorted(contratos.ler(pasta / 'estado.json', 'estado/1')['entradas'])
-                   if rel.startswith('entrada/kv')), None)
+        rel = caminhos_do_job.rel_do_kv(arquivos_do_job.ler_estado(pasta)['entradas'])
+        kv = pasta / rel if rel else None
         if kv is None or not kv.is_file():
             raise ErroRender('O KV do job não está mais na pasta do job, e as pilhas não estão no cache.',
                              'kv_ausente', o_que_fazer='Restaure entrada/kv do job para o render compor as pilhas.')
@@ -186,7 +186,8 @@ def _compor_pilhas(pasta, contrato, plat, kv, saida, faltam, indice, indice_arq,
 # ------------------------------------------------------------------ texto no Chromium
 def bytes_das_faces(pasta, contrato, estado):
     """{face_id: (bytes servidos, mime)}; os bytes vem de entrada/fontes/ (colecao: emenda do diretorio)."""
-    por_sha = {reg['sha256']: rel for rel, reg in estado['entradas'].items() if rel.startswith(conferencia.PASTA_ENTRADA)}
+    por_sha = {reg['sha256']: rel for rel, reg in estado['entradas'].items()
+               if rel.startswith(caminhos_do_job.PREFIXO_FONTES)}
     servidos = {}
     for f in contrato['faces']:
         rel = por_sha.get(f['sha256'])
@@ -314,7 +315,7 @@ def compor(pasta_job, contrato, arq_contrato, mapa_pilhas, pdfs, paginas, plat, 
     if r.situacao != 'ok' or r.codigo != 0:
         raise _falha_filho(r, 'composicao')
     res = arquivos.ler_json(saida / 'saida.json')
-    master = (saida / 'master.png').read_bytes()
+    master = (saida / caminhos_do_job.NOME_MASTER).read_bytes()
     cob = (saida / 'coberturas.npz') if (saida / 'coberturas.npz').is_file() else None
     return master, res, cob, r.pico_bytes
 
@@ -391,9 +392,9 @@ def montar_contrato(pasta, formato=mod_contrato.FORMATO_ORIGEM, funcoes=None):
 def _gravar_parada(pasta, formato, e):
     """render/<formato>/parada.json com o motivo, o codigo e as medidas de toda parada (decisoes-v1.md, 131)."""
     try:
-        destino = Path(pasta).resolve() / 'render' / str(formato)
+        destino = Path(pasta).resolve() / caminhos_do_job.render_do_formato(formato)
         destino.mkdir(parents=True, exist_ok=True)
-        arquivos.gravar_json_atomico(destino / 'parada.json', {
+        arquivos.gravar_json_atomico(destino / caminhos_do_job.NOME_PARADA, {
             'formato': str(formato), 'quando': agora(), 'motivo': e.motivo, 'codigo': int(e.codigo),
             'mensagem': str(e), 'o_que_fazer': e.o_que_fazer, 'medidas': e.medidas})
     except OSError:
@@ -416,7 +417,7 @@ def renderizar(pasta_job, *, disparo, aceites=(), plat=None, funcoes=None, guard
     except ErroRender as e:
         _gravar_parada(pasta_job, formato, e)
         raise
-    velha = Path(pasta_job).resolve() / 'render' / str(formato) / 'parada.json'
+    velha = Path(pasta_job).resolve() / caminhos_do_job.render_do_formato(formato) / caminhos_do_job.NOME_PARADA
     if velha.is_file():
         arquivos.tornar_gravavel(velha)
         velha.unlink()
@@ -459,7 +460,7 @@ def _renderizar(pasta_job, *, disparo, aceites=(), plat=None, funcoes=None, guar
     tempos = {}
     pasta = Path(pasta_job).resolve()
     plat = plat or plataforma.obter()
-    estado = contratos.ler(pasta / 'estado.json', 'estado/1')
+    estado = arquivos_do_job.ler_estado(pasta)
     contrato, bloqueios, confirmar = montar_contrato(pasta, formato, funcoes)
     if bloqueios:
         raise ErroRender('O render tem bloqueio: %s.' % ', '.join(sorted({b['codigo'] for b in bloqueios})),
@@ -482,7 +483,7 @@ def _renderizar(pasta_job, *, disparo, aceites=(), plat=None, funcoes=None, guar
     etapa('texto')
     t2 = time.perf_counter()
     servidos = bytes_das_faces(pasta, contrato, estado)
-    prefixo = 'dsd-%s' % estado['job_id'][:8]  # numero-neutro: prefixo curto do job no nome da familia
+    prefixo = faces_do_disco.prefixo_do_job(estado['job_id'])
     pdfs, paginas, cdp, cache, versao_chromium = texto_no_chromium(contrato, servidos, prefixo)
     tempos['chromium'] = round(time.perf_counter() - t2, 3)
     if cdp['diverge'] or cdp['sem_resposta'] or cdp['faces_nao_carregadas']:
@@ -504,7 +505,7 @@ def _renderizar(pasta_job, *, disparo, aceites=(), plat=None, funcoes=None, guar
 
     etapa('composicao')
     t3 = time.perf_counter()
-    leitura = [pasta / PASTA_ASSETS, pasta / 'entrada' / 'campanha']
+    leitura = [pasta / PASTA_ASSETS, pasta / caminhos_do_job.CAMPANHA]
     if contrato['documento'].get('perfil'):
         leitura.append((pasta / contrato['documento']['perfil']['arquivo']).parent)
     from vapt import ds
@@ -544,7 +545,7 @@ def _renderizar(pasta_job, *, disparo, aceites=(), plat=None, funcoes=None, guar
                              o_que_fazer='O "Salvar e seguir" do DA, na tela, deriva de novo; se continuar, mande o '
                                          'render.json para a Trezion.')
     etapa('gravacao')
-    destino = pasta / 'render' / formato
+    destino = pasta / caminhos_do_job.render_do_formato(formato)
 
     fora, varridos = conferencia.varrer_fontes_fora_da_entrada(pasta)
     pdfs_job, varridos_pdf = varrer_pdfs_no_job(pasta)
@@ -568,7 +569,7 @@ def _renderizar(pasta_job, *, disparo, aceites=(), plat=None, funcoes=None, guar
                        'margem_regiao': limites.obter('render.margem_regiao_px').citacao(),
                        'cor': par.para_json()},
         'contrato_sha256': arquivos.sha256_arquivo(arq_contrato),
-        'master': {'arquivo': 'render/%s/master.png' % formato, 'sha256': arquivos.sha256_bytes(master),
+        'master': {'arquivo': caminhos_do_job.master(formato).as_posix(), 'sha256': arquivos.sha256_bytes(master),
                    'largura': saida['master']['largura'], 'altura': saida['master']['altura'],
                    'modo': saida['master']['modo']},
         'fontes': [{'face_id': fid, 'sha256': por_id[fid]['sha256'], 'nome_ps': por_id[fid]['nome_ps'],
@@ -598,12 +599,11 @@ def _renderizar(pasta_job, *, disparo, aceites=(), plat=None, funcoes=None, guar
         'tempos': dict(tempos, filho=saida.get('tempos')), 'tempo_s': round(time.perf_counter() - t0, 3),
     }
     if formato != mod_contrato.FORMATO_ORIGEM:
-        from vapt.derivacao import nucleo as nd
-        arq_d = pasta / nd.PASTA / ('%s.json' % formato)
-        d = contratos.ler(arq_d, nd.ESQUEMA)
+        arq_d = arquivos_do_job.caminho_derivacao(pasta, formato)
+        d = arquivos_do_job.ler_derivacao(pasta, formato, exigir=True)
         # impressao_formato: a do contrato, que e o que o portao e a aprovacao comparam (M7b, A2); o sha do arquivo e o
         # do briefing ficam como registro
-        rel['derivacao'] = {'arquivo': '%s/%s.json' % (nd.PASTA.as_posix(), formato),
+        rel['derivacao'] = {'arquivo': caminhos_do_job.derivacao(formato).as_posix(),
                             'sha256': arquivos.sha256_arquivo(arq_d), 'caminho': d['caminho'],
                             'impressao_formato': contrato['origem'].get('derivacao_impressao'),
                             'briefing_sha256': d['briefing_sha256'], 'briefing_origem': d['briefing_origem'],
@@ -613,12 +613,13 @@ def _renderizar(pasta_job, *, disparo, aceites=(), plat=None, funcoes=None, guar
                          medidas={'varredura': rel['varredura']})
     contratos.validar(rel, ESQUEMA_RENDER)
     # grava em temporario e so promove depois da varredura: master e render.json saem juntos ou nao saem
-    tmp_master, tmp_rel = destino / (arquivos.PREFIXO_TEMPORARIO + 'master.png'), destino / (arquivos.PREFIXO_TEMPORARIO + 'render.json')
+    tmp_master = destino / (arquivos.PREFIXO_TEMPORARIO + caminhos_do_job.NOME_MASTER)
+    tmp_rel = destino / (arquivos.PREFIXO_TEMPORARIO + caminhos_do_job.NOME_RENDER)
     try:
         arquivos.gravar_bytes_atomico(tmp_master, master)
         arquivos.gravar_json_atomico(tmp_rel, rel)
-        os.replace(tmp_master, destino / 'master.png')
-        os.replace(tmp_rel, destino / 'render.json')
+        os.replace(tmp_master, destino / caminhos_do_job.NOME_MASTER)
+        os.replace(tmp_rel, destino / caminhos_do_job.NOME_RENDER)
     finally:
         for t in (tmp_master, tmp_rel):
             if t.exists():

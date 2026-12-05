@@ -31,7 +31,7 @@ import hashlib
 import time
 from pathlib import Path
 
-from vapt import rastro
+from vapt import caminhos_do_job, rastro
 from vapt.resultado import Codigo, Resultado
 
 COMANDO_PACOTE = 'sugestao pacote'
@@ -81,10 +81,9 @@ def registrar(subparsers):
 
 
 def _pacote(args):
-    from vapt.job import nucleo
     from vapt.sugestao import pacote
     pasta = Path(args.job).resolve()
-    if not (pasta / nucleo.ARQUIVO_ESTADO).is_file():
+    if not caminhos_do_job.eh_job(pasta):
         return Resultado(comando=COMANDO_PACOTE, codigo=int(Codigo.USO), situacao='erro',
                          o_que_fazer='Passe a pasta de um job do Vapt.', linhas_humanas=['A pasta não é um job.'])
     inicio = time.monotonic()
@@ -111,10 +110,9 @@ def _pacote(args):
 
 
 def _importar(args):
-    from vapt.job import nucleo
     from vapt.sugestao import importar
     pasta = Path(args.job).resolve()
-    if not (pasta / nucleo.ARQUIVO_ESTADO).is_file():
+    if not caminhos_do_job.eh_job(pasta):
         return Resultado(comando=COMANDO_IMPORTAR, codigo=int(Codigo.USO), situacao='erro',
                          o_que_fazer='Passe a pasta de um job do Vapt.', linhas_humanas=['A pasta não é um job.'])
     inicio = time.monotonic()
@@ -170,11 +168,10 @@ def _referencia_do_acerto(pasta, laudo, args):
 
 
 def _acerto(args):
-    from vapt import contratos
-    from vapt.job import nucleo
+    from vapt import arquivos_do_job, contratos
     from vapt.sugestao import acerto
     pasta = Path(args.job).resolve()
-    if not (pasta / nucleo.ARQUIVO_ESTADO).is_file():
+    if not caminhos_do_job.eh_job(pasta):
         return Resultado(comando=COMANDO_ACERTO, codigo=int(Codigo.USO), situacao='erro',
                          o_que_fazer='Passe a pasta de um job do Vapt.', linhas_humanas=['A pasta não é um job.'])
     inicio = time.monotonic()
@@ -182,7 +179,7 @@ def _acerto(args):
     def tempo():
         return {'tempo_s': round(time.monotonic() - inicio, 3)}  # numero-neutro: milissegundos
     try:
-        laudo = contratos.ler(pasta / 'laudo' / 'laudo.json', 'laudo/1')
+        laudo = arquivos_do_job.ler_laudo(pasta)
     except contratos.ErroContrato:
         return _recusa_acerto(pasta, 'sem_laudo', tempo())
     try:

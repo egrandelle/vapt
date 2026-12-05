@@ -9,10 +9,10 @@ processo principal.
 import shutil
 from pathlib import Path
 
-from vapt import contratos, limites, plataforma, rastro
+from vapt import arquivos_do_job, caminhos_do_job, contratos, limites, plataforma, rastro
 
 MODULO_FILHO = 'vapt.fontes.filho'
-ESQUEMA = 'leitura-fonte/1'
+ESQUEMA = arquivos_do_job.ESQUEMA_LEITURA_FONTE
 
 
 def orcamento_bytes(n_bytes):
@@ -47,7 +47,7 @@ def ler(caminho, pasta_saida, pasta_trabalho, *, plat=None):
            '--orcamento-bytes', str(orc)]
     r = plat.executar_isolado(cmd, orc, float(limites.valor('fontes.tempo_max_s')), pasta_trabalho)
     shutil.rmtree(pasta_trabalho, ignore_errors=True)
-    arq = pasta_saida / 'leitura.json'
+    arq = pasta_saida / caminhos_do_job.NOME_LEITURA_FONTE
     if r.situacao == 'recusado':
         return _recusa('plataforma', r.motivo or 'isolador indisponível')
     if arq.is_file():

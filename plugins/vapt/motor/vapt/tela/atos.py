@@ -33,9 +33,9 @@ def _chaves(dados, *nomes):
 
 
 def _laudo(pasta):
-    from vapt import contratos
+    from vapt import arquivos_do_job, contratos
     try:
-        return contratos.ler(Path(pasta) / 'laudo' / 'laudo.json', 'laudo/1')
+        return arquivos_do_job.ler_laudo(pasta)
     except (contratos.ErroContrato, OSError, ValueError):
         return None
 

@@ -33,7 +33,7 @@ import json
 import math
 from pathlib import Path
 
-from vapt import contratos, limites, rastro
+from vapt import arquivos_do_job, contratos, limites, rastro
 from vapt.briefing import modelo as mb
 from vapt.derivacao import impressao as mi
 from vapt.derivacao import nucleo as nd
@@ -143,11 +143,6 @@ def _derivacao_confere(pasta, formato, gravada):
         return False
     novo = json.loads(json.dumps(r['formatos'][formato]))
     return _sem_carimbo(novo) == _sem_carimbo(gravada)
-
-
-def ler_derivacao(pasta, formato):
-    arq = Path(pasta) / nd.PASTA / ('%s.json' % formato)
-    return contratos.ler(arq, nd.ESQUEMA) if arq.is_file() else None
 
 
 def mesclas_sem_fundo(pedacos, regs, ja_tem_embaixo=False):
@@ -403,7 +398,7 @@ def _efeitos_partidos(entradas, regs):
 def montar(pasta_job, formato):
     """(contrato, bloqueios, pede_confirmacao) do formato derivado, como vapt.render.contrato.montar."""
     pasta = Path(pasta_job).resolve()
-    d = ler_derivacao(pasta, formato)
+    d = arquivos_do_job.ler_derivacao(pasta, formato)
     if d is None:
         return None, [_bloqueio('formato_sem_derivacao')], []
     if d['situacao'] != 'derivado':
@@ -423,7 +418,7 @@ def montar(pasta_job, formato):
     fora_da_escala = _caixas_conferem(d)
     if fora_da_escala:
         return None, [_bloqueio('caixa_fora_da_escala', elementos=fora_da_escala)], confirmar
-    laudo = contratos.ler(pasta / mb.ARQUIVO_LAUDO, 'laudo/1')
+    laudo = arquivos_do_job.ler_laudo(pasta)
     camadas_laudo = mb.camadas_do_laudo(laudo)
     resolvidas, _e, _i = mb.resolver(laudo, briefing)
     elemento_de = {}
@@ -504,7 +499,7 @@ def montar(pasta_job, formato):
                 novo.update(quebras_do_texto_editado(el, e['layer_id']))
                 novo = _com_alinhamento(novo, el, e['layer_id'], registros)
                 if faces_do_job is None:
-                    faces_do_job = mc.faces_do_job(pasta, contratos.ler(pasta / 'estado.json', 'estado/1'))
+                    faces_do_job = mc.faces_do_job(pasta, arquivos_do_job.ler_estado(pasta))
                 for ch in caracteres_fora_da_face(novo, faces_do_job):
                     if ch not in fora_da_fonte.setdefault(el['id'], []):
                         fora_da_fonte[el['id']].append(ch)

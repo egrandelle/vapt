@@ -13,10 +13,10 @@ Comandos (fases da esteira, com --job):
 import argparse
 from pathlib import Path
 
-from vapt import arquivos, contratos
+from vapt import arquivos, arquivos_do_job, caminhos_do_job, contratos
 from vapt.resultado import Codigo, Resultado
 
-ARQUIVO_LAUDO_FONTES = Path('laudo') / 'laudo-fontes.json'
+ARQUIVO_LAUDO_FONTES = caminhos_do_job.LAUDO_FONTES
 MENSAGENS_RECUSA = {
     'pacote': 'O arquivo é um pacote (zip, tar ou comprimido). Fonte entra solta, um arquivo por face.',
     'type1': 'Fonte Type 1 fica fora da v1.',
@@ -106,7 +106,7 @@ def bloqueio_da_conferencia(conf):
 def _conferir(args):
     from vapt.fontes import conferencia
     pasta = Path(args.job).resolve()
-    if not (pasta / 'estado.json').is_file() or not (pasta / 'laudo' / 'laudo.json').is_file():
+    if not caminhos_do_job.eh_job(pasta) or not (pasta / caminhos_do_job.LAUDO).is_file():
         return _uso('fontes conferir', 'A conferência só funciona numa pasta de job com laudo/laudo.json; a '
                                          'leitura vem antes (/vapt:continuar).')
     conf = conferencia.conferir(pasta, usar_chromium=not args.sem_chromium)
@@ -133,13 +133,13 @@ def _laudo(args):
     from vapt.sugestao import pacote
     pasta = Path(args.job).resolve()
     arq_conf = pasta / conferencia.ARQUIVO
-    arq_laudo = pasta / 'laudo' / 'laudo.json'
+    arq_laudo = pasta / caminhos_do_job.LAUDO
     if not arq_conf.is_file() or not arq_laudo.is_file():
         return _uso('fontes laudo', 'A segunda passada precisa de laudo/laudo.json e fontes/conferencia.json.')
-    laudo = contratos.ler(arq_laudo, 'laudo/1')
+    laudo = arquivos_do_job.ler_laudo(pasta)
     conf = contratos.ler(arq_conf, conferencia.ESQUEMA)
     novo = segunda.aplicar_conferencia(laudo, conf, arquivos.sha256_arquivo(arq_conf), arquivos.sha256_arquivo(arq_laudo))
-    contratos.gravar(pasta / ARQUIVO_LAUDO_FONTES, novo, 'laudo/1')
+    arquivos_do_job.gravar_laudo_fontes(pasta, novo)
     res = novo['resumo']
     bloqueio = res['por_situacao']['bloqueante'] > 0 or res.get('bloqueios_documento', 0) > 0
     return Resultado(comando='fontes laudo', situacao='ok_com_bloqueio' if bloqueio else 'ok', fase='laudo-fontes',

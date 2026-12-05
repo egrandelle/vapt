@@ -19,7 +19,7 @@ Regras:
 
 Funcao pura dos dados do laudo e do rascunho: nao abre PSD, fonte nem imagem.
 """
-from vapt import contratos
+from vapt import caminhos_do_job, contratos
 from vapt.briefing import modelo as mb
 
 ESQUEMA_BRIEFING = 'briefing/1'
@@ -245,13 +245,14 @@ _LAUDOS_GUARDADOS = 16  # numero-neutro: so limita a memoria do processo; uma te
 
 def _laudo_das_sugestoes(pasta):
     """(sha256 do KV, frozenset dos layer_id) do laudo do job, lidos e validados uma vez por versao do arquivo."""
-    arq = pasta / 'laudo' / 'laudo.json'
+    from vapt import arquivos_do_job
+    arq = pasta / caminhos_do_job.LAUDO
     st = arq.stat()
     chave = (st.st_mtime_ns, st.st_size)
     guardado = _LAUDO_DAS_SUGESTOES.get(str(arq))
     if guardado is not None and guardado[0] == chave:
         return guardado[1], guardado[2]
-    laudo = contratos.ler(arq, 'laudo/1')
+    laudo = arquivos_do_job.ler_laudo(pasta)
     sha, ids = (laudo.get('origem') or {}).get('sha256'), frozenset(mb.camadas_do_laudo(laudo))
     if len(_LAUDO_DAS_SUGESTOES) >= _LAUDOS_GUARDADOS:
         _LAUDO_DAS_SUGESTOES.clear()
@@ -272,10 +273,11 @@ def sugestoes_na_tela(pasta):
     import json
     from pathlib import Path
 
+    from vapt import arquivos_do_job
     from vapt.sugestao import importar
     pasta = Path(pasta)
     try:
-        estado = contratos.ler(pasta / 'estado.json', 'estado/1')
+        estado = arquivos_do_job.ler_estado(pasta)
     except (contratos.ErroContrato, OSError, ValueError):
         return _sem_sugestao()
     arq = pasta / importar.ARQUIVO_VALIDADAS

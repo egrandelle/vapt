@@ -19,7 +19,7 @@ novo da o mesmo resultado.
 """
 from pathlib import Path
 
-from vapt import PASTA_PLUGIN, __version__, contratos, rastro
+from vapt import PASTA_PLUGIN, __version__, arquivos_do_job, caminhos_do_job, contratos, rastro
 from vapt.arquivos import PREFIXO_TEMPORARIO, eh_arquivo_do_sistema, sha256_arquivo
 from vapt.specs import leitura as mod_leitura
 from vapt.specs import modelo
@@ -27,10 +27,10 @@ from vapt.specs import modelo
 ESQUEMA = modelo.ESQUEMA
 ESQUEMA_CONFIRMACOES = 'spec-confirmacoes/1'
 ESQUEMA_MAPEAMENTO = 'mapeamento-specs/1'
-ARQUIVO_RASCUNHO = Path('specs') / 'rascunho.json'
-ARQUIVO_FORMATOS = Path('specs') / 'formatos-do-job.json'
-ARQUIVO_CONFIRMACOES = Path('specs') / 'confirmacoes.json'
-ARQUIVO_MAPEAMENTO = Path('sugestoes') / 'mapeamento-specs.json'
+ARQUIVO_RASCUNHO = caminhos_do_job.RASCUNHO_SPECS
+ARQUIVO_FORMATOS = caminhos_do_job.FORMATOS_DO_JOB
+ARQUIVO_CONFIRMACOES = caminhos_do_job.CONFIRMACOES_SPECS
+ARQUIVO_MAPEAMENTO = caminhos_do_job.MAPEAMENTO_SPECS
 PASTA_BRUTO = Path('specs') / 'bruto'
 PASTA_TRABALHO = Path('specs') / '.trabalho'
 PASTA_BIBLIOTECA = PASTA_PLUGIN / 'biblioteca-specs'
@@ -51,7 +51,7 @@ def id_da_folha(sha256, rel):
 
 def folhas_do_job(pasta):
     """[(caminho relativo, id do veiculador)] das folhas em entrada/specs/, em ordem."""
-    base = Path(pasta) / 'entrada' / 'specs'
+    base = Path(pasta) / caminhos_do_job.ENTRADA_SPECS
     if not base.is_dir():
         return []
     saida = []
@@ -206,7 +206,7 @@ def montar(pasta, *, plat=None, biblioteca=None, agora=None, job_id=None):
     anterior = None
     if (pasta / ARQUIVO_RASCUNHO).is_file():
         try:
-            anterior = contratos.ler(pasta / ARQUIVO_RASCUNHO, ESQUEMA)
+            anterior = arquivos_do_job.ler_rascunho_specs(pasta)
         except contratos.ErroContrato as e:
             rastro.registrar('rascunho_anterior_fora_do_contrato', e, pasta)
             anterior = None
@@ -236,7 +236,7 @@ def _limpar_trabalho(pasta):
 def gravar(pasta, rascunho):
     """Grava o rascunho e os formatos do job (so confirmados). Devolve os formatos do job."""
     pasta = Path(pasta)
-    contratos.gravar(pasta / ARQUIVO_RASCUNHO, rascunho, ESQUEMA)
+    arquivos_do_job.gravar_rascunho_specs(pasta, rascunho)
     formatos = modelo.formatos_do_job(rascunho)
     contratos.gravar(pasta / ARQUIVO_FORMATOS, formatos, ESQUEMA)
     return formatos
@@ -248,7 +248,7 @@ def importar(pasta, *, plat=None, biblioteca=None):
 
     from vapt.sugestao import specs as pacote_specs
     pasta = Path(pasta).resolve()
-    estado = contratos.ler(pasta / 'estado.json', 'estado/1')
+    estado = arquivos_do_job.ler_estado(pasta)
     agora = datetime.now().astimezone().isoformat(timespec='seconds')
     rascunho, info = montar(pasta, plat=plat, biblioteca=biblioteca, agora=agora, job_id=estado['job_id'])
     formatos = gravar(pasta, rascunho)

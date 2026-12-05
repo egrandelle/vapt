@@ -32,21 +32,20 @@ Tambem daqui: conteudo_para_resultado(laudo), que monta o Resultado.conteudo que
 """
 from pathlib import Path
 
-from vapt import contratos, rastro
+from vapt import arquivos_do_job, caminhos_do_job, contratos, rastro
 from vapt.sugestao import miniaturas as mod_miniaturas
 from vapt.sugestao import segredos
 
 CONTRATO = 'pacote-modelo/2'
 CONTRATO_ANTIGO = 'pacote-modelo/1'
-ARQUIVO_PACOTE = Path('sugestoes') / 'pacote-modelo.json'
+ARQUIVO_PACOTE = caminhos_do_job.PACOTE_MODELO
 # o que o Claude escreve em sugestoes/ sobre o KV do job: as duas primeiras saem quando o laudo nao e mais do KV
-ESCRITOS_DO_CLAUDE = (Path('sugestoes') / 'sugestoes.json', Path('sugestoes') / 'sugestoes-validadas.json',
-                      Path('sugestoes') / 'mapeamento-specs.json')
+ESCRITOS_DO_CLAUDE = (caminhos_do_job.SUGESTOES, caminhos_do_job.SUGESTOES_VALIDADAS, caminhos_do_job.MAPEAMENTO_SPECS)
 EVENTO_EXPOSTO = 'pacote_modelo_exposto'
 # o rascunho das specs (vapt.specs.importar.ARQUIVO_RASCUNHO, teste de igualdade): com ele, o pacote das specs existe
-ARQUIVO_RASCUNHO_SPECS = Path('specs') / 'rascunho.json'
+ARQUIVO_RASCUNHO_SPECS = caminhos_do_job.RASCUNHO_SPECS
 # o mapeamento do Claude (vapt.specs.importar.ARQUIVO_MAPEAMENTO, teste de igualdade), entrada da fase specs
-ARQUIVO_MAPEAMENTO = Path('sugestoes') / 'mapeamento-specs.json'
+ARQUIVO_MAPEAMENTO = caminhos_do_job.MAPEAMENTO_SPECS
 
 
 def textos_da_camada(camada):
@@ -192,8 +191,8 @@ def gravar_pacote(pasta_job, *, detector=None):
     """Le estado.json e laudo/laudo.json do job, refaz sugestoes/miniaturas/ e grava sugestoes/pacote-modelo.json, o
     arquivo do DA com os achados e o registro do que foi exposto. Devolve (caminho do pacote, numero de achados)."""
     pasta_job = Path(pasta_job)
-    estado = contratos.ler(pasta_job / 'estado.json', 'estado/1')
-    laudo = contratos.ler(pasta_job / 'laudo' / 'laudo.json', 'laudo/1')
+    estado = arquivos_do_job.ler_estado(pasta_job)
+    laudo = arquivos_do_job.ler_laudo(pasta_job)
     detector = detector or segredos.detector_padrao()
     # primeiro sem miniatura, so para saber quais camadas o detector bloqueia: elas nunca vao para a pasta
     _rascunho, achados = montar_pacote(laudo, job_id=estado.get('job_id'), detector=detector)
@@ -229,7 +228,7 @@ def refazer_pacotes(pasta_job):
     miniaturas some e nao ha pacote-modelo. Devolve as contagens do que foi feito."""
     from vapt.sugestao import specs as pacote_specs
     pasta_job = Path(pasta_job)
-    estado = contratos.ler(pasta_job / 'estado.json', 'estado/1')
+    estado = arquivos_do_job.ler_estado(pasta_job)
     r = {'camadas': 0, 'miniaturas': 0, 'segredos_bloqueados': 0, 'pacote_modelo': 0,
          'pacote_specs': 0, 'sugestoes_apagadas': 0}
     if _laudo_do_kv(pasta_job, estado):
@@ -295,21 +294,18 @@ def _refazer_fase_specs(pasta_job, job_id):
 
 def _kv_do_estado(estado):
     """sha256 da entrada do KV no estado.json (entrada/kv.psd ou entrada/kv.psb), ou None."""
-    for rel, info in (estado.get('entradas') or {}).items():
-        if rel.startswith('entrada/kv.') and isinstance(info, dict):
-            return info.get('sha256')
-    return None
+    return caminhos_do_job.sha_do_kv(estado)
 
 
 def _laudo_do_kv(pasta_job, estado):
     """O laudo do job existe e e do KV que esta no estado.json agora (sem KV registrado, vale o laudo que houver)."""
-    arq = Path(pasta_job) / 'laudo' / 'laudo.json'
+    arq = Path(pasta_job) / caminhos_do_job.LAUDO
     if not arq.is_file():
         return False
     kv = _kv_do_estado(estado)
     if kv is None:
         return True
-    laudo = contratos.ler(arq, 'laudo/1')
+    laudo = arquivos_do_job.ler_laudo(pasta_job)
     return (laudo.get('origem') or {}).get('sha256') == kv
 
 
@@ -362,7 +358,6 @@ def _conteudo_mexido(pasta_job, estado):
     do M7c, E1) e o pacote gravado antes da 0.23.0, com o campo modo_dados. O pacote sem laudo do KV ou sem rascunho
     tambem conta como mexido: refazer o apaga."""
     from vapt import arquivos
-    from vapt.specs import importar
     from vapt.sugestao import specs as pacote_specs
     detector = segredos.detector_padrao()
     job_id = estado.get('job_id')
@@ -370,7 +365,7 @@ def _conteudo_mexido(pasta_job, estado):
     if arq.is_file():
         if not _laudo_do_kv(pasta_job, estado):
             return 'conteudo'
-        laudo = contratos.ler(pasta_job / 'laudo' / 'laudo.json', 'laudo/1')
+        laudo = arquivos_do_job.ler_laudo(pasta_job)
         indice = None
         if (pasta_job / mod_miniaturas.ARQUIVO_INDICE).is_file():
             indice = arquivos.ler_json(pasta_job / mod_miniaturas.ARQUIVO_INDICE)
@@ -382,7 +377,7 @@ def _conteudo_mexido(pasta_job, estado):
     if arq_specs.is_file():
         if not (pasta_job / ARQUIVO_RASCUNHO_SPECS).is_file():
             return 'conteudo'
-        rascunho = contratos.ler(pasta_job / ARQUIVO_RASCUNHO_SPECS, importar.ESQUEMA)
+        rascunho = arquivos_do_job.ler_rascunho_specs(pasta_job)
         esperado, _achados = pacote_specs.montar_pacote(rascunho, job_id=job_id, detector=detector)
         if not _bytes_do_motor(arq_specs, esperado):
             return 'conteudo'
@@ -421,7 +416,7 @@ def conferir_pacotes(pasta_job):
     Devolve True quando mexeu em alguma coisa."""
     pasta_job = Path(pasta_job)
     try:
-        estado = contratos.ler(pasta_job / 'estado.json', 'estado/1')
+        estado = arquivos_do_job.ler_estado(pasta_job)
         motivo = _precisa_refazer(pasta_job, estado)
         if motivo is None:
             return False

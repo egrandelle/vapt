@@ -31,7 +31,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
-from vapt import contratos, limites
+from vapt import arquivos_do_job, caminhos_do_job, contratos, limites
 from vapt.arquivos import EXTENSOES_PSD, tem_assinatura_psd
 from vapt.resultado import Codigo
 
@@ -93,7 +93,7 @@ def listar_corpus(raiz):
 
 def achar_laudo(pasta):
     """O laudo que `ler --saida <pasta>` grava: <pasta>/laudo.json (ou <pasta>/laudo/laudo.json)."""
-    for caminho in (Path(pasta) / 'laudo.json', Path(pasta) / 'laudo' / 'laudo.json'):
+    for caminho in (Path(pasta) / caminhos_do_job.NOME_LAUDO, Path(pasta) / caminhos_do_job.LAUDO):
         if caminho.is_file():
             return caminho
     return None
@@ -111,7 +111,7 @@ def ler_laudo(caminho):
     if caminho is None:
         return None, 'sem_laudo', 'a leitura não deixou laudo.json'
     try:
-        laudo = contratos.ler(caminho, 'laudo/1')
+        laudo = contratos.ler(caminho, arquivos_do_job.ESQUEMA_LAUDO)
     except contratos.ErroContrato as e:
         return None, 'laudo_invalido', 'laudo.json não vale contra laudo/1 (campo %s)' % (e.onde or '?')
     return laudo, 'ok', None
@@ -310,8 +310,8 @@ def _rodar_motor(argumentos, cwd, python=None):
 
 PASTA_DO_JOB = 'job'
 ARQUIVO_FONTE = 'fonte-autoteste.ttf'
-ARQUIVOS_DO_JOB_VARRIDOS = ('estado.json', 'log/eventos.jsonl', 'sugestoes/pacote-modelo.json',
-                            'sugestoes/pacote-specs.json')
+ARQUIVOS_DO_JOB_VARRIDOS = (caminhos_do_job.ESTADO, caminhos_do_job.LOG.as_posix(),
+                            caminhos_do_job.PACOTE_MODELO.as_posix(), caminhos_do_job.PACOTE_SPECS.as_posix())
 # PORTAO e FASE_FALHOU de fase depois do ler sao esperados: a fonte gerada nao casa com a do KV do corpus
 CODIGOS_DE_FALHA_DA_PROXIMA = (int(Codigo.ERRO_INTERNO), int(Codigo.AUDITORIA))
 
@@ -399,7 +399,7 @@ def verificar_job(item, pasta, python=None):
         except OSError:
             pass
     blocos = saidas + erros + gravados
-    tem_laudo = (job / 'laudo' / 'laudo.json').is_file()
+    tem_laudo = (job / caminhos_do_job.LAUDO).is_file()
     resultado.update({
         'segredos': contar_segredos(blocos), 'fonte': contar_fonte(blocos, fonte),
         'codigo_criar': cod_criar, 'codigo_proxima': cod_prox, 'codigo_pacote': cod_pacote,
@@ -412,7 +412,7 @@ def verificar_job(item, pasta, python=None):
 def auditoria_dos_filhos(pasta, laudo):
     """Alarmes do gancho de auditoria em todos os filhos da leitura (bruto/*/estrutura.json e recusas)."""
     filhos, instalados, bloqueios = 0, 0, 0
-    for est in sorted((Path(pasta) / 'bruto').glob('*/estrutura.json')):
+    for est in sorted((Path(pasta) / caminhos_do_job.PASTA_BRUTO).glob('*/' + caminhos_do_job.NOME_ESTRUTURA)):
         try:
             dados = json.loads(est.read_text(encoding='utf-8'))
         except (OSError, ValueError):

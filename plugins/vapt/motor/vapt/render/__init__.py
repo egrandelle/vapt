@@ -21,6 +21,7 @@ com a mesma conferencia, e grava briefing/linkados-confirmados.json com a trava 
 """
 from pathlib import Path
 
+from vapt import caminhos_do_job
 from vapt.resultado import Codigo, Resultado
 
 O_QUE_FAZER_OK = ('O master está em render/origem/master.png e o registro em render/origem/render.json. Confira o '
@@ -87,7 +88,7 @@ def _render(args):
         disparo = humano.exigir('render')
     except humano.ErroHumano as e:
         return _recusa_terminal('render', pasta, str(e))
-    if not (pasta / 'estado.json').is_file():
+    if not caminhos_do_job.eh_job(pasta):
         return Resultado(comando='render', codigo=int(Codigo.USO), situacao='erro', pasta_job=pasta,
                          o_que_fazer='O render só funciona numa pasta de job do Vapt.',
                          linhas_humanas=['A pasta não é um job do Vapt.'])
@@ -146,7 +147,7 @@ def _render(args):
 
 def _parou(e, pasta):
     from vapt.job import nucleo
-    if (pasta / 'estado.json').is_file():
+    if caminhos_do_job.eh_job(pasta):
         nucleo.registrar_evento(pasta, 'render_parou', motivo=e.motivo, codigo=int(e.codigo))
     situacao = 'bloqueado' if e.motivo in ('bloqueio', 'pede_decisao_do_da') else 'erro'
     return Resultado(comando='render', codigo=int(e.codigo), situacao=situacao, fase='render',

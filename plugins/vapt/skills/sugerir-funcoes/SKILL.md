@@ -8,6 +8,8 @@ disable-model-invocation: false
 
 Esta skill roda quando o DA escreve no chat "quero sugestões". Você lê o pacote que o motor preparou, sugere uma função e uma alternativa para cada camada ou grupo, e o motor confere o que você escreveu. A tela mostra cada sugestão ao lado da função, com a fonte "sugestão do Claude". Nada muda no que o DA já fez: a sugestão só vira função com o clique dele em "Usar".
 
+Antes de começar, leia com a ferramenta Read os passos comuns das skills do Vapt, em `${CLAUDE_PLUGIN_ROOT}/references/passos-comuns.md`. Os passos abaixo citam as seções dele pelo título.
+
 Antes de sugerir, leia com a ferramenta Read a lista de funções: `${CLAUDE_PLUGIN_ROOT}/skills/sugerir-funcoes/references/taxonomia-funcoes.md`. Ela traz o id de cada função e a regra de rotular por grupo.
 
 ## Regras desta skill
@@ -24,9 +26,9 @@ Antes de sugerir, leia com a ferramenta Read a lista de funções: `${CLAUDE_PLU
 
 ## Passos
 
-1. **Ambiente.** Leia `${CLAUDE_PLUGIN_DATA}/interpretador.json` com a ferramenta Read. Se ele não existir, rode a skill `/vapt:doctor`, que prepara o ambiente: se ela terminar com o ambiente pronto, volte ao começo deste passo uma vez só; se o `interpretador.json` ainda faltar ou o `plugin_root` ainda diferir, diga ao DA que é caso para avisar a Trezion e pare. Se ela não terminar com o ambiente pronto, pare. Guarde o campo `python`, chamado de PY abaixo. Compare o campo `plugin_root` com `${CLAUDE_PLUGIN_ROOT}`, sem diferenciar maiúsculas de minúsculas nem barra normal de barra invertida. Se forem diferentes, o plugin foi atualizado depois do último preparo: rode a skill `/vapt:doctor` do mesmo jeito e, se ela terminar com o ambiente pronto, volte ao começo deste passo uma vez só; se o `interpretador.json` ainda faltar ou o `plugin_root` ainda diferir, diga ao DA que é caso para avisar a Trezion e pare. Se ela não terminar com o ambiente pronto, pare.
+1. **Ambiente.** Siga `passos-comuns.md`, "Ambiente": leia `${CLAUDE_PLUGIN_DATA}/interpretador.json` com a ferramenta Read e guarde o campo `python`, chamado de PY abaixo. Compare o campo `plugin_root` com `${CLAUDE_PLUGIN_ROOT}`, que é a raiz do plugin; se forem diferentes, faça o que a seção diz.
 
-2. **Pasta do job.** Se a pasta do job, chamada de PASTA, não veio como argumento ($0) nem apareceu antes nesta conversa, não pergunte: use a subpasta `output-vapt` da pasta de trabalho desta sessão (o diretório de trabalho que você tem no ambiente), pelo caminho absoluto, que é onde o `/vapt:novo-job` cria o job. Não liste nem leia essa pasta. Só se o motor disser, no passo 3, que ela não é um job do Vapt, peça ao DA o caminho absoluto, completo, desde o disco. Explique a dica: no Windows, no Explorador de Arquivos, clique com o botão direito na pasta e escolha "Copiar como caminho" (em versões antigas, segure Shift antes do clique); no Mac, no Finder, clique com o botão direito na pasta, segure Option e escolha "Copiar como nome de caminho". Depois ele cola aqui no chat. Peça sempre o caminho absoluto da pasta do job; nunca peça nem aceite um caminho relativo. Se o DA mandar um caminho que não começa no disco, peça de novo com a dica.
+2. **Pasta do job.** A pasta pode vir como argumento: $0. Siga `passos-comuns.md`, "Pasta do job". A primeira chamada do motor é a do passo 3. Chamamos essa pasta de PASTA.
 
 3. **Pacote de agora.** O motor confere o pacote e refaz o que não acompanha o job. Rode, com timeout de 600000 ms:
 
@@ -87,10 +89,13 @@ Antes de sugerir, leia com a ferramenta Read a lista de funções: `${CLAUDE_PLU
    - se a tela está aberta no passo "Funções", ela avisa "Chegaram as sugestões" com o botão "Mostrar", e o que ele já escolheu não muda;
    - que a miniatura leva só camada sem texto, mas uma letra desenhada em pixel ou em forma vetorial o Vapt não enxerga como texto, e ela pode ter ido na imagem.
 
-   Não liste no chat os nomes das camadas nem os textos da peça; o DA vê tudo na tela. Se o DA fechou a tela, abra-a com timeout de 600000 ms:
+   Não liste no chat os nomes das camadas nem os textos da peça; o DA vê tudo na tela. Se o DA fechou a tela, abra-a como diz `passos-comuns.md`, "Abrir a tela", com timeout de 600000 ms:
 
    ```
    "PY" -I -B -m vapt --envelope tela abrir --job "PASTA"
    ```
 
-   Se o `codigo` não for `0`, explique ao DA o `o_que_fazer` em linguagem simples, sem passar comando a ele; quando ele pede o doctor, rode a skill `/vapt:doctor`, e quando diz que uma fase está desatualizada, indique a skill `/vapt:continuar`.
+   Se o `codigo` não for `0`, explique ao DA o `o_que_fazer` em linguagem simples, sem passar comando a ele. Depois, decida pela chave `pede` do envelope:
+   - `pede` igual a `seguir_job`: indique a skill `/vapt:continuar`, que roda as fases do job e abre a tela;
+   - `pede` igual a `doctor`: rode a skill `/vapt:doctor`;
+   - sem `pede`: pare.

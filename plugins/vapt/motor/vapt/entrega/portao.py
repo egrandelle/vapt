@@ -27,7 +27,7 @@ Funcao pura dos arquivos do job: nao grava nada.
 import json
 from pathlib import Path
 
-from vapt import arquivos, contratos, humano
+from vapt import arquivos, arquivos_do_job, caminhos_do_job, contratos, humano
 from vapt.briefing import modelo as mb
 from vapt.entrega import aprovacao as mod_aprovacao
 from vapt.entrega import codificar
@@ -142,10 +142,8 @@ def proposta_sem_confirmacao(pasta, formato):
     familia_sem_confirmacao. Sem derivacao
     legivel, ou na derivacao que nao e proposta (o briefing sem as familias da tela), False. A confirmacao do modo de
     teste conta aqui (a proposta a leva): a entrega a recusa a parte, pela origem gravada no briefing."""
-    from vapt.derivacao import nucleo as nd
-    arq = Path(pasta) / nd.PASTA / ('%s.json' % formato)
     try:
-        d = contratos.ler(arq, nd.ESQUEMA) if arq.is_file() else None
+        d = arquivos_do_job.ler_derivacao(pasta, formato)
     except contratos.ErroContrato:
         d = None
     return derivacao_sem_confirmacao(d)
@@ -195,9 +193,8 @@ def confirmacao_de_teste(pasta):
 
 
 def kv_atual(pasta):
-    estado = contratos.ler(Path(pasta) / 'estado.json', 'estado/1')
-    rel_kv = next((r for r in sorted(estado['entradas']) if r.startswith('entrada/kv')), None)
-    return estado['job_id'], (estado['entradas'][rel_kv]['sha256'] if rel_kv else None)
+    estado = arquivos_do_job.ler_estado(pasta)
+    return estado['job_id'], caminhos_do_job.sha_do_kv(estado)
 
 
 def impressao_do_formato(pasta, briefing, formato):
@@ -205,9 +202,8 @@ def impressao_do_formato(pasta, briefing, formato):
     spec de agora (vapt.derivacao.nucleo.impressao_de_agora). None sem derivacao legivel. A derivacao mexida ou a
     entrada do formato mudada dao outra impressao; a mudanca do briefing fora do formato, nao."""
     from vapt.derivacao import nucleo as nd
-    arq = Path(pasta) / nd.PASTA / ('%s.json' % formato)
     try:
-        d = contratos.ler(arq, nd.ESQUEMA) if arq.is_file() else None
+        d = arquivos_do_job.ler_derivacao(pasta, formato)
     except contratos.ErroContrato:
         d = None
     return nd.impressao_de_agora(pasta, d, briefing) if d is not None else None
@@ -217,8 +213,9 @@ def hashes_do_formato(pasta, formato, impressao):
     """Os HASHES da aprovacao medidos agora (vapt.entrega.aprovacao), sem refazer contrato nem arquivo final: a
     impressao dada e o sha256 do master, do render.json e do contrato (None quando falta). A tela mede com eles a
     aprovacao que caiu (vapt.entrega.nucleo_aprovar.situacao; M7b, B4)."""
-    base = Path(pasta) / 'render' / formato
-    arq_master, arq_rel, arq_contrato = base / 'master.png', base / 'render.json', base / 'contrato.json'
+    base = Path(pasta) / caminhos_do_job.render_do_formato(formato)
+    arq_master = base / caminhos_do_job.NOME_MASTER
+    arq_rel, arq_contrato = base / caminhos_do_job.NOME_RENDER, base / caminhos_do_job.NOME_CONTRATO_RENDER
     return {'impressao_formato': impressao,
             'master_sha256': arquivos.sha256_arquivo(arq_master) if arq_master.is_file() else None,
             'render_json_sha256': arquivos.sha256_arquivo(arq_rel) if arq_rel.is_file() else None,
@@ -228,8 +225,8 @@ def hashes_do_formato(pasta, formato, impressao):
 def _render_do_formato(pasta, formato, job_id, kv, impressao):
     """(atual, rel, falhas) dos arquivos de render/<formato>/: atual = os hashes medidos agora (None quando falta)."""
     from vapt.render import execucao
-    base = Path(pasta) / 'render' / formato
-    arq_rel, arq_contrato = base / 'render.json', base / 'contrato.json'
+    base = Path(pasta) / caminhos_do_job.render_do_formato(formato)
+    arq_rel, arq_contrato = base / caminhos_do_job.NOME_RENDER, base / caminhos_do_job.NOME_CONTRATO_RENDER
     atual = hashes_do_formato(pasta, formato, impressao)
     if None in (atual['master_sha256'], atual['render_json_sha256'], atual['contrato_sha256']):
         return atual, None, [_falha('sem_master')]

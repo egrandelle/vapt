@@ -43,7 +43,7 @@ import io
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from vapt import arquivos, contratos, limites
+from vapt import arquivos, caminhos_do_job, contratos, limites
 
 DESCRICOES = {
     'formato_inexistente': 'O briefing não tem este formato.',
@@ -402,7 +402,7 @@ def arquivo_final(pasta, formato, sentido=None):
     e = _entradas(pasta, formato, sentido)
     fmt, tipos, teto, borda, params = e['fmt'], e['tipos'], e['teto'], e['borda'], e['params']
     rot, sentido = fmt['rotacao'], e['sentido']
-    arq = pasta / 'render' / formato / 'master.png'
+    arq = pasta / caminhos_do_job.master(formato)
     if not arq.is_file():
         raise ErroCodificar('sem_master')
     try:

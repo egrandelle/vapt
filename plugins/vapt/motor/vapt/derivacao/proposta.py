@@ -1029,9 +1029,7 @@ def _caixas_editadas(ctx, elementos):
 def _medidas_editadas(ctx, elementos):
     """(por_el {id do elemento: [(layer_id, chave)]}, medidas {chave: medida}, motivo da falta de todas ou None) do
     texto editado de cada elemento (_caixas_editadas)."""
-    from pathlib import Path
-
-    from vapt import contratos
+    from vapt import arquivos_do_job, contratos
     from vapt.briefing import modelo as mb
     from vapt.derivacao import medida_quebras
     from vapt.derivacao import quebras as mq
@@ -1055,7 +1053,7 @@ def _medidas_editadas(ctx, elementos):
     medidas, motivo = {}, None
     pasta = ctx.get('pasta')
     try:
-        estado = contratos.ler(Path(pasta) / 'estado.json', 'estado/1') if pasta else None
+        estado = arquivos_do_job.ler_estado(pasta) if pasta else None
         if estado is None:
             motivo = 'sem_job'
         else:
@@ -1104,9 +1102,7 @@ def _alinhamentos_medidos(ctx, elementos, por_el, medidas_ed):
     o texto do KV e medido aqui (derivacao.medida_quebras.medir_alinhados), com as quebras que o render aplica, e a
     caixa medida (caixa_doc, no documento) e a caixa validada do render. Sem medida, a camada fica so com a
     justificacao: o render desenha o texto como o KV e registra (texto_alinhado_sem_medida)."""
-    from pathlib import Path
-
-    from vapt import contratos
+    from vapt import arquivos_do_job, contratos
     from vapt.briefing import modelo as mb
     from vapt.derivacao import medida_quebras
     from vapt.derivacao import quebras as mq
@@ -1130,7 +1126,7 @@ def _alinhamentos_medidos(ctx, elementos, por_el, medidas_ed):
     if pedidos:
         pasta = ctx.get('pasta')
         try:
-            estado = contratos.ler(Path(pasta) / 'estado.json', 'estado/1') if pasta else None
+            estado = arquivos_do_job.ler_estado(pasta) if pasta else None
             if estado is None:
                 motivo = 'sem_job'
             else:
@@ -1355,18 +1351,14 @@ def _conhecidos_gravados(ctx, comp):
     """Os formatos da composicao sem arquivo de edicao gravado (o briefing da 0.9.6) que ja tinham a derivacao gravada
     nesta familia (revisao da 0.10.0, a migracao): o arquivo de edicao sai deles, e o irmao novo copia o layout. Le so
     o JSON das derivacoes do job; sem pasta (a derivacao so em memoria) ou sem derivacao gravada, None."""
-    from pathlib import Path
-
-    from vapt import contratos
-    from vapt.derivacao import nucleo as nd
+    from vapt import arquivos_do_job, contratos
     pasta = ctx.get('pasta')
     if not pasta:
         return None
     saida = []
     for fid in comp['formatos']:
-        arq = Path(pasta) / nd.PASTA / ('%s.json' % fid)
         try:
-            d = contratos.ler(arq, nd.ESQUEMA) if arq.is_file() else None
+            d = arquivos_do_job.ler_derivacao(pasta, fid)
         except (contratos.ErroContrato, OSError, ValueError) as e:
             rastro.registrar('derivacao_gravada_ilegivel', e, pasta)
             d = None

@@ -95,7 +95,7 @@ from pathlib import Path
 from typing import Callable
 from urllib.parse import unquote
 
-from vapt import rastro
+from vapt import caminhos_do_job, rastro
 from vapt.chromium.servidor import CACHE_CONTROLE, _iguais
 
 COOKIE = 'dsd_tela'
@@ -531,8 +531,8 @@ class ServidorTela:
         if not b or formato not in {f.get('id') for f in b.get('formatos') or []}:
             return None
         if nome == 'render':
-            base = Path('render') / formato
-            bruto = self._ler_no_job(base / 'render.json')
+            base = caminhos_do_job.render_do_formato(formato)
+            bruto = self._ler_no_job(base / caminhos_do_job.NOME_RENDER)
             if bruto is None:
                 return None
             try:
@@ -541,7 +541,7 @@ class ServidorTela:
                 return None
             if rel.get('job_id') != self.job_id or (rel.get('formato') or {}).get('chave') != formato:
                 return None
-            esperado, extensao, arq = rel['master']['sha256'], 'png', base / 'master.png'
+            esperado, extensao, arq = rel['master']['sha256'], 'png', base / caminhos_do_job.NOME_MASTER
         else:
             with self._trava:
                 mostrado = self._finais.get(formato)

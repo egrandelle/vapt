@@ -2,6 +2,26 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.24.0 (05/12/2026): um dono para os arquivos do job e um passo a passo comum para as skills
+
+A análise do codebase de 04/12 achou os caminhos dos arquivos do job escritos à mão em muitos lugares e os passos das skills copiados em quatro arquivos. Esta versão junta cada coisa num lugar só. O motor faz o mesmo de antes.
+
+- Nada muda para o DA. Os arquivos gravados, as mensagens, os códigos de saída e a tela continuam os mesmos. Jobs antigos continuam abrindo.
+- O caminho de cada arquivo do job (`estado.json`, o laudo, o log, as estruturas das camadas, as leituras das fontes, o rascunho de specs, a derivação e o master de cada formato e os outros) fica escrito num lugar só: `vapt/caminhos_do_job.py`. Esse arquivo também acha o KV do job, que antes era procurado em cinco cópias.
+- A leitura e a gravação do estado, do laudo, das estruturas, das leituras das fontes, do rascunho de specs e da derivação de cada formato passam por `vapt/arquivos_do_job.py`, sempre com o mesmo esquema de antes.
+- As faces das fontes gravadas no job são montadas por `vapt/fontes/faces_do_disco.py`. Antes, a medida das quebras, o render e a tela tinham cada um a sua cópia, e os ids `f01`, `f02` precisavam bater entre elas.
+- A regressão lê o laudo e procura as estruturas pelos mesmos nomes. Ela continua lendo os bytes crus do estado, do log e dos pacotes.
+- O envelope do motor ganha uma chave nova, `pede`. Ela só aparece quando a tela recusa abrir ou quando o motor tem um erro interno. `seguir_job` quer dizer que as fases do job precisam rodar de novo. `doctor` quer dizer que a instalação precisa ser conferida. Sem `pede`, a linha do envelope sai igual à de antes.
+- O esquema `envelope-1.json` passa a declarar as chaves que as skills leem em `contagens`, `ids` e `numeros`, uma a uma ou por família. As outras contagens seguem abertas. Ele não ficou mais estrito: toda chave que passava antes continua passando.
+- Os passos comuns das skills continuar, ler-spec, novo-job e sugerir-funcoes (o ambiente, a pasta do job, a dica do caminho absoluto, abrir a tela e as regras de leitura) ficam em `references/passos-comuns.md`. Cada skill lê esse arquivo no começo.
+- A skill continuar decide a recusa da tela pela chave `pede`. Antes, ela decidia pela frase do `o_que_fazer`. A sugerir-funcoes também decide pelo `pede`: com `seguir_job`, ela indica `/vapt:continuar`. A novo-job e a ler-spec explicam e param, como antes.
+- Nos motivos de briefing (sem briefing, briefing em rascunho, desatualizado ou com problema), a continuar segue o job uma vez e abre a tela de novo. Antes, um passo mandava parar nesses casos e uma regra mandava seguir. Se a tela recusar de novo com o mesmo pedido, a skill explica e para.
+- A skill novo-job deixa de citar uma frase que o envelope nunca trazia na recusa da pasta que não está vazia.
+- Cada skill compara o `plugin_root` do ambiente com a raiz do plugin no próprio passo de ambiente. O Claude só recebe a raiz do plugin já trocada pelo caminho no texto da skill, e não no arquivo de passos comuns.
+- Quando o motor registra uma falha engolida no log do job, a linha de rastro pode ganhar um quadro a mais no traceback, o do arquivo novo que lê o estado ou o laudo. O evento, o onde e o tipo do erro ficam iguais.
+- Os testes das skills passam a conferir o comportamento: os passos pelo nome, os comandos que cada skill pode chamar e as chaves citadas, que precisam existir no esquema. Eles deixam de conferir o número do passo e a frase exata, salvo as frases que são regra do produto e as citações do envelope.
+- O `motor_versao` dos perfis da biblioteca de specs continua em 0.22.0. Atualizar o plugin não pede para importar as specs de novo.
+
 ## 0.23.1 (04/12/2026): as falhas engolidas deixam rastro
 
 A análise do codebase de 04/12 achou exceções que o motor engolia sem nenhum registro. Esta versão registra cada uma delas e não muda o que o motor faz.

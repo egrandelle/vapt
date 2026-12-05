@@ -12,11 +12,11 @@ numero do trecho; o DA confirma. Por isso:
 """
 from pathlib import Path
 
-from vapt import contratos
+from vapt import arquivos_do_job, caminhos_do_job, contratos
 from vapt.sugestao import segredos
 
 CONTRATO = 'pacote-specs/1'
-ARQUIVO_PACOTE = Path('sugestoes') / 'pacote-specs.json'
+ARQUIVO_PACOTE = caminhos_do_job.PACOTE_SPECS
 
 
 def campos_do_mapeamento():
@@ -106,14 +106,13 @@ def refazer_pacote(pasta_job, *, job_id=None, detector=None):
     """Refaz sugestoes/pacote-specs.json a partir do rascunho gravado (specs/rascunho.json), sem ler as folhas de
     novo (M7c, S2: o "sugestao pacote" e a conferencia refazem os dois pacotes). Sem rascunho, o pacote das
     specs nao existe: o que sobrou e apagado. Devolve (caminho ou None, numero de achados)."""
-    from vapt.specs import importar
     pasta_job = Path(pasta_job)
-    arq = pasta_job / importar.ARQUIVO_RASCUNHO
+    arq = pasta_job / caminhos_do_job.RASCUNHO_SPECS
     if not arq.is_file():
         try:
             (pasta_job / ARQUIVO_PACOTE).unlink()
         except FileNotFoundError:
             pass
         return None, 0
-    rascunho = contratos.ler(arq, importar.ESQUEMA)
+    rascunho = arquivos_do_job.ler_rascunho_specs(pasta_job)
     return gravar_pacote(pasta_job, rascunho, job_id=job_id, detector=detector, comando='sugestao pacote')

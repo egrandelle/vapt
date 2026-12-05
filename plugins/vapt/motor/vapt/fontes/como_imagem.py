@@ -30,9 +30,9 @@ Regras:
 import copy
 from pathlib import Path
 
-from vapt import arquivos, contratos, rastro
+from vapt import arquivos, arquivos_do_job, caminhos_do_job, contratos, rastro
 
-ARQUIVO = Path('briefing') / 'texto-como-imagem.json'
+ARQUIVO = caminhos_do_job.TEXTO_COMO_IMAGEM
 ESQUEMA = 'texto-como-imagem/1'
 COMANDO = 'fonte como imagem'
 # os motivos da face sem arquivo que a declaracao do DA resolve
@@ -65,20 +65,17 @@ def ler(pasta):
         return None
 
 
-def _laudo_sha(pasta):
-    arq = Path(pasta) / 'laudo' / 'laudo.json'
-    return arquivos.sha256_arquivo(arq) if arq.is_file() else None
+_laudo_sha = arquivos_do_job.laudo_sha256
 
 
 def _kv_sha(pasta):
     """O sha256 do PSD de entrada/kv/ no estado do job, ou None."""
     try:
-        estado = contratos.ler(Path(pasta) / 'estado.json', 'estado/1')
+        estado = arquivos_do_job.ler_estado(pasta)
     except (contratos.ErroContrato, OSError, ValueError) as e:
         rastro.registrar('estado_ilegivel', e, pasta, pular_ausente=True)
         return None
-    rel = next((r for r in sorted(estado['entradas']) if r.startswith('entrada/kv')), None)
-    return estado['entradas'][rel]['sha256'] if rel else None
+    return caminhos_do_job.sha_do_kv(estado)
 
 
 def vale_para(declaracao, kv_sha):
@@ -203,7 +200,7 @@ def aplicar(conf, declaracao):
 
 # ------------------------------------------------------------------ o que o DA pode declarar agora
 def _pixels_por_camada(pasta, laudo):
-    est = Path(pasta) / 'laudo' / 'bruto' / laudo['origem']['sha256'] / 'estrutura.json'
+    est = arquivos_do_job.caminho_estrutura(pasta, laudo['origem']['sha256'])
     try:
         regs = arquivos.ler_json(est).get('camadas') or [] if est.is_file() else []
     except (OSError, ValueError) as e:
@@ -223,7 +220,7 @@ def declaraveis(pasta):
         return []
     base = remover(conf)
     try:
-        laudo = contratos.ler(Path(pasta) / 'laudo' / 'laudo.json', 'laudo/1')
+        laudo = arquivos_do_job.ler_laudo(pasta)
     except (contratos.ErroContrato, OSError, ValueError) as e:
         rastro.registrar('laudo_ilegivel', e, pasta, pular_ausente=True)
         return []
@@ -262,7 +259,7 @@ def gravar(pasta, nome_ps, acao, *, disparo):
         raise ErroComoImagem('acao_invalida')
     pasta = Path(pasta).resolve()
     with nucleo.Trava(pasta):
-        estado = contratos.ler(pasta / 'estado.json', 'estado/1')
+        estado = arquivos_do_job.ler_estado(pasta)
         sha = _laudo_sha(pasta)
         kv_sha = _kv_sha(pasta)
         em_dia = {f: nucleo.fase_valida(pasta, f) for f in FASES}
@@ -315,9 +312,9 @@ def reaplicar(pasta, em_dia):
     if em_dia.get('fontes'):
         nucleo.renovar_fase(pasta, 'fontes', bloqueio=mod_fontes.bloqueio_da_conferencia(novo))
     if em_dia.get('laudo-fontes'):
-        laudo = contratos.ler(pasta / 'laudo' / 'laudo.json', 'laudo/1')
+        laudo = arquivos_do_job.ler_laudo(pasta)
         lf = segunda.aplicar_conferencia(laudo, novo, arquivos.sha256_arquivo(arq_conf), sha)
-        contratos.gravar(pasta / mod_fontes.ARQUIVO_LAUDO_FONTES, lf, 'laudo/1')
+        arquivos_do_job.gravar_laudo_fontes(pasta, lf)
         nucleo.renovar_fase(pasta, 'laudo-fontes')
     if em_dia.get('ds'):
         try:

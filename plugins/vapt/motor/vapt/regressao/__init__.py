@@ -21,7 +21,7 @@ import os
 import time
 from pathlib import Path
 
-from vapt import PASTA_PLUGIN, __version__, contratos, limites
+from vapt import PASTA_PLUGIN, __version__, caminhos_do_job, contratos, limites
 from vapt.resultado import Codigo, Resultado
 from vapt.regressao import comparar, executar, mapeamento, relatorio
 
@@ -31,7 +31,7 @@ CODIGO_PIOROU = getattr(Codigo, 'REGRESSAO_PIOROU', Codigo.FASE_FALHOU)
 
 def ler_base(linha_de_base, slug):
     """Forma normalizada da linha de base de um slug, ou None se nao ha laudo legivel."""
-    caminho = Path(linha_de_base) / slug / 'laudo.json'
+    caminho = Path(linha_de_base) / slug / caminhos_do_job.NOME_LAUDO
     if not caminho.is_file():
         return None
     try:
@@ -56,7 +56,7 @@ def execucao_da_base(linha_de_base):
 
 def slugs_da_base(linha_de_base):
     pasta = Path(linha_de_base)
-    return sorted(p.name for p in pasta.iterdir() if p.is_dir() and (p / 'laudo.json').is_file())
+    return sorted(p.name for p in pasta.iterdir() if p.is_dir() and (p / caminhos_do_job.NOME_LAUDO).is_file())
 
 
 def normalizar_retorno(retorno):

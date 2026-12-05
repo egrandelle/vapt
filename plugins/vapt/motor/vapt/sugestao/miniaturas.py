@@ -32,12 +32,12 @@ import re
 import shutil
 from pathlib import Path
 
-from vapt import arquivos, contratos
+from vapt import arquivos, arquivos_do_job, caminhos_do_job
 from vapt.sugestao import segredos
 
 PASTA = Path('sugestoes') / 'miniaturas'
 ARQUIVO_INDICE = PASTA / 'indice.json'
-ORIGEM = Path('laudo') / 'miniaturas'
+ORIGEM = caminhos_do_job.MINIATURAS_DO_LAUDO
 
 TIPOS_FOLHA = ('pixel', 'forma')
 TIPO_SMART_EMBUTIDO = 'smart_embutido'
@@ -139,7 +139,7 @@ class _Contexto:
         if not isinstance(pasta, str):
             return False
         partes = pasta.split('/')
-        if len(partes) != 2 or partes[0] != 'bruto' or not _SHA256.match(partes[1]):  # numero-neutro: pasta bruto e sha do smart object
+        if len(partes) != 2 or partes[0] != caminhos_do_job.PASTA_BRUTO or not _SHA256.match(partes[1]):  # numero-neutro: pasta bruto e sha do smart object
             return False
         sha = partes[1]
         if so.get('sha256') != sha:
@@ -149,9 +149,9 @@ class _Contexto:
         return self._estruturas[sha]
 
     def _ler_estrutura_limpa(self, sha):
-        base = self.pasta_laudo / 'bruto'
+        base = self.pasta_laudo / caminhos_do_job.PASTA_BRUTO
         pasta = base / sha
-        arq = pasta / 'estrutura.json'
+        arq = pasta / caminhos_do_job.NOME_ESTRUTURA
         try:
             if base.is_symlink() or pasta.is_symlink() or arq.is_symlink() or not arq.is_file():
                 return False
@@ -284,12 +284,12 @@ def gravar_miniaturas(pasta_job, *, laudo=None, bloqueados=(), detector=None):
     destino = pasta_job / PASTA
     _apagar(destino)
     if laudo is None:
-        laudo = contratos.ler(pasta_job / 'laudo' / 'laudo.json', 'laudo/1')
+        laudo = arquivos_do_job.ler_laudo(pasta_job)
     pasta_origem = pasta_job / ORIGEM
     indice = {'miniaturas': []}
     try:
         for lid in camadas_permitidas(laudo, bloqueados=bloqueados, detector=detector,
-                                      pasta_laudo=pasta_job / 'laudo'):
+                                      pasta_laudo=pasta_job / caminhos_do_job.PASTA_LAUDO):
             origem = _origem_valida(pasta_origem, lid)
             if origem is None:
                 continue

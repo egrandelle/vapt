@@ -42,11 +42,11 @@ fica salvo sozinho, a cada mudanca, neste arquivo. Regras:
 import copy
 from pathlib import Path
 
-from vapt import arquivos, contratos
+from vapt import arquivos, arquivos_do_job, caminhos_do_job, contratos
 
 ESQUEMA = 'rascunho-tela/1'
 ARQUIVO = Path('briefing') / 'rascunho.json'
-ARQUIVO_LAUDO = Path('laudo') / 'laudo.json'
+ARQUIVO_LAUDO = caminhos_do_job.LAUDO
 # o que a pagina manda; o resto (esquema, origem, atualizado_em) e do servidor. Os campos do passo 2 e do Design
 # system (vapt.tela.funcoes) sao opcionais: o rascunho so com as familias continua valendo
 CAMPOS_DA_PAGINA = ('job_id', 'laudo_sha256', 'familias')
@@ -80,10 +80,7 @@ class ErroRascunho(Exception):
         self.motivo = motivo
 
 
-def laudo_sha256(pasta):
-    """Hash do laudo do job agora, ou None quando o job ainda nao tem laudo."""
-    arq = Path(pasta) / ARQUIVO_LAUDO
-    return arquivos.sha256_arquivo(arq) if arq.is_file() else None
+laudo_sha256 = arquivos_do_job.laudo_sha256
 
 
 def ler(pasta, laudo_atual):

@@ -132,6 +132,66 @@ def test_envelope_nao_aceita_nome_de_arquivo_em_ids():
         contratos.validar(_envelope(ids={'arquivo': 'kv final.psd'}), 'envelope/1')
 
 
+# ------------------------------------------------------------------ o esquema e o dono do contrato do envelope (0.24.0)
+# os valores de contagens, ids e numeros do esquema de antes da 0.24.0, copiados: as chaves declaradas aceitam o mesmo
+VALORES_DE_ANTES = {'contagens': {'type': 'integer'},
+                    'ids': {'oneOf': [{'type': 'integer'}, {'type': 'string', 'pattern': '^[0-9a-f]{8,64}$'},
+                                      {'type': 'array', 'items': {'type': 'integer'}}]},
+                    'numeros': {'type': ['number', 'null']}}
+AMOSTRAS = (0, 7, -1, 1.5, None, True, 'ab' * 8, 'AB' * 8, 'kv.psd', [1, 2], [1, 'a'], {}, float('inf'))
+
+
+def _resolver(esquema, no):
+    ref = no['$ref']
+    assert ref.startswith('#/$defs/'), ref
+    return esquema['$defs'][ref[len('#/$defs/'):]]
+
+
+@pytest.mark.parametrize('campo', sorted(VALORES_DE_ANTES))
+def test_envelope_declara_as_chaves_sem_ficar_mais_estrito(campo):
+    """Cada chave declarada (properties) e cada familia (patternProperties) resolve para o mesmo valor do
+    additionalProperties, que e o valor de antes. Nenhum envelope de antes deixa de valer."""
+    esquema = contratos.carregar_esquema('envelope/1')
+    bloco = esquema['properties'][campo]
+    assert bloco['propertyNames'] == {'pattern': '^[a-z][a-z0-9_]*$'}
+    assert _resolver(esquema, bloco['additionalProperties']) == VALORES_DE_ANTES[campo]
+    declaradas = list(bloco.get('properties', {}).values()) + list(bloco.get('patternProperties', {}).values())
+    assert declaradas
+    for no in declaradas:
+        assert no == bloco['additionalProperties']
+    chaves = list(bloco.get('properties', {})) + ['%sx' % p.lstrip('^') for p in bloco.get('patternProperties', {})]
+    validador = validator_for(VALORES_DE_ANTES[campo])(VALORES_DE_ANTES[campo])
+    for chave in chaves + ['chave_que_nenhuma_skill_le']:
+        for valor in AMOSTRAS:
+            antes = validador.is_valid(valor)
+            try:
+                contratos.validar(_envelope(**{campo: {chave: valor}}), 'envelope/1')
+                agora = True
+            except ErroContrato:
+                agora = False
+            assert agora is antes, (campo, chave, valor)
+
+
+def test_envelope_pede_so_aceita_os_pedidos_do_motor():
+    from vapt import resultado
+    esquema = contratos.carregar_esquema('envelope/1')
+    assert esquema['properties']['pede']['enum'] == list(resultado.PEDIDOS)
+    assert 'pede' not in esquema['required']
+    for pede in resultado.PEDIDOS:
+        contratos.validar(_envelope(pede=pede), 'envelope/1')
+    for ruim in ('x', None, ''):
+        with pytest.raises(ErroContrato):
+            contratos.validar(_envelope(pede=ruim), 'envelope/1')
+
+
+def test_situacao_do_esquema_e_a_do_resultado():
+    from vapt import resultado
+    from vapt.sugestao import envelope
+    esquema = contratos.carregar_esquema('envelope/1')
+    assert esquema['properties']['situacao']['enum'] == list(resultado.SITUACOES)
+    assert envelope.SITUACOES is resultado.SITUACOES
+
+
 # ------------------------------------------------------------------ arquivos de antes da 0.23.0 (decisoes-v1.md, 229)
 def test_briefing_antigo_com_modo_dados_continua_valido():
     import test_derivacao_apoio as ap

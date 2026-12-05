@@ -15,19 +15,19 @@ import shutil
 import subprocess
 import time
 import uuid
-from datetime import datetime
 from pathlib import Path
 
-from vapt import __version__, contratos, rastro
+from vapt import __version__, arquivos_do_job, caminhos_do_job, contratos, rastro
 from vapt.arquivos import (PREFIXO_TEMPORARIO, eh_arquivo_de_fonte, eh_arquivo_do_sistema, gravar_bytes_atomico,
                                sha256_arquivo, sha256_caminho, tem_assinatura_psd, tornar_gravavel, tornar_somente_leitura)
 from vapt.job.fases import ESTEIRA, FASES_M1, FIM, SE_A_FASE_FALHA, validar_esteira  # noqa: F401 - FASES_M1 para os testes
 from vapt.resultado import Codigo, Resultado
 
-ESQUEMA_ESTADO = 'estado/1'
-ARQUIVO_ESTADO = 'estado.json'
-ARQUIVO_TRAVA = '.vapt.trava'
-PASTAS_DO_JOB = ('entrada', 'laudo', 'log')
+# 0.24.0: os caminhos e o esquema vem do dono dos arquivos do job (vapt.caminhos_do_job e vapt.arquivos_do_job)
+ESQUEMA_ESTADO = arquivos_do_job.ESQUEMA_ESTADO
+ARQUIVO_ESTADO = caminhos_do_job.ESTADO
+ARQUIVO_TRAVA = caminhos_do_job.TRAVA
+PASTAS_DO_JOB = caminhos_do_job.PASTAS_INICIAIS
 
 
 class ErroJob(Exception):
@@ -40,8 +40,7 @@ class ErroJob(Exception):
         self.situacao = situacao
 
 
-def agora():
-    return datetime.now().astimezone().isoformat(timespec='seconds')
+agora = arquivos_do_job.agora
 
 
 # ------------------------------------------------------------------ estado, trava e log
@@ -58,22 +57,15 @@ def conferir_job(pasta):
 
 def ler_estado(pasta):
     conferir_job(pasta)
-    return contratos.ler(caminho_estado(pasta), ESQUEMA_ESTADO)
+    return arquivos_do_job.ler_estado(pasta)
 
 
 def gravar_estado(pasta, estado):
     estado['atualizado_em'] = agora()
-    contratos.gravar(caminho_estado(pasta), estado, ESQUEMA_ESTADO)
+    arquivos_do_job.gravar_estado(pasta, estado)
 
 
-def registrar_evento(pasta, evento, **campos):
-    """Acrescenta uma linha a log/eventos.jsonl. So eventos, codigos e numeros; nunca texto de peca."""
-    linha = {'quando': agora(), 'evento': evento}
-    linha.update({k: v for k, v in campos.items() if v is not None})
-    log = Path(pasta) / 'log'
-    log.mkdir(exist_ok=True)
-    with open(log / 'eventos.jsonl', 'a', encoding='utf-8') as f:
-        f.write(json.dumps(linha, ensure_ascii=False) + '\n')
+registrar_evento = arquivos_do_job.registrar_evento
 
 
 class Trava:
@@ -104,6 +96,11 @@ class Trava:
         except FileNotFoundError:
             pass
         return False
+
+
+def pid_da_trava(pasta):
+    """O PID gravado na trava do job. Levanta OSError sem a trava e ValueError com conteudo que nao e numero."""
+    return int((Path(pasta) / ARQUIVO_TRAVA).read_text(encoding='ascii').strip())
 
 
 # ------------------------------------------------------------------ entradas congeladas
@@ -279,7 +276,7 @@ def conferir_entradas(pasta, estado):
         elif sha256_arquivo(p) != reg['sha256']:
             problemas.append(rel)
     conhecidos = set(estado['entradas'])
-    for arq in _arquivos_de(pasta / 'entrada'):
+    for arq in _arquivos_de(pasta / caminhos_do_job.PASTA_ENTRADA):
         rel = arq.relative_to(pasta).as_posix()
         if rel not in conhecidos and not arq.name.startswith(PREFIXO_TEMPORARIO):
             problemas.append(rel)
@@ -472,8 +469,8 @@ def criar(pasta, psd, *, campanha=None, specs=None, fases=ESTEIRA, fontes=None):
             raise ErroJob('A pasta de campanha não foi encontrada.', o_que_fazer='Confira o caminho passado em --campanha.')
         arquivos = _sem_arquivos_do_sistema(_arquivos_de(origem), ignorados)
         _recusar_fontes(arquivos)
-        extras.extend(('entrada/campanha/%s' % a.relative_to(origem).as_posix(), a) for a in arquivos)
-    extras.extend(('entrada/specs/%s' % rel, a) for rel, a in _folhas_de_spec_oferecidas(specs, ignorados))
+        extras.extend((caminhos_do_job.PREFIXO_CAMPANHA + a.relative_to(origem).as_posix(), a) for a in arquivos)
+    extras.extend((caminhos_do_job.PREFIXO_SPECS + rel, a) for rel, a in _folhas_de_spec_oferecidas(specs, ignorados))
     nao_fonte = [0]
     oferecidas = _arquivos_de_fonte_oferecidos(fontes, ignorados, nao_fonte)
 
@@ -489,12 +486,13 @@ def criar(pasta, psd, *, campanha=None, specs=None, fases=ESTEIRA, fontes=None):
         raise
     shutil.rmtree(pasta / 'fontes', ignore_errors=True)
     entradas = {}
-    rel_kv = 'entrada/kv%s' % extensao
+    rel_kv = caminhos_do_job.PREFIXO_KV + extensao
     entradas[rel_kv] = _copiar_congelado(psd, pasta / rel_kv)
     for rel, arq in extras:
         entradas[rel] = _copiar_congelado(arq, pasta / rel)
     for nome, arq in oferecidas:
-        entradas['entrada/fontes/%s' % nome] = _copiar_congelado(arq, pasta / 'entrada' / 'fontes' / nome)
+        rel = caminhos_do_job.PREFIXO_FONTES + nome
+        entradas[rel] = _copiar_congelado(arq, pasta / rel)
 
     instante = agora()
     estado = {'esquema': ESQUEMA_ESTADO, 'job_id': uuid.uuid4().hex, 'criado_em': instante, 'atualizado_em': instante,
@@ -541,15 +539,15 @@ def trocar_entrada(pasta, rel, novo, fases=ESTEIRA, acrescentar=False):
     with Trava(pasta):
         estado = ler_estado(pasta)
         rel = Path(rel).as_posix()
-        if not rel.startswith('entrada/') or '..' in Path(rel).parts:
+        if not rel.startswith(caminhos_do_job.PREFIXO_ENTRADA) or '..' in Path(rel).parts:
             raise ErroJob('O caminho da entrada tem de começar com entrada/.', codigo=Codigo.USO,
                           o_que_fazer='Use o caminho relativo à pasta do job, por exemplo entrada/kv.psd.')
         rel = _folha_de_spec_alvo(estado, rel, acrescentar)
-        de_fonte = rel.startswith('entrada/fontes/')
+        de_fonte = rel.startswith(caminhos_do_job.PREFIXO_FONTES)
         if de_fonte and (len(Path(rel).parts) != 3 or Path(rel).name.startswith(PREFIXO_TEMPORARIO)):  # numero-neutro: entrada/fontes/<arquivo>
             raise ErroJob('A fonte entra direto em entrada/fontes/, sem subpasta.', codigo=Codigo.USO,
                           o_que_fazer='Use entrada/fontes/<nome do arquivo>.')
-        if rel not in estado['entradas'] and not de_fonte and not rel.startswith(('entrada/campanha/', 'entrada/specs/')):
+        if rel not in estado['entradas'] and not de_fonte and not rel.startswith((caminhos_do_job.PREFIXO_CAMPANHA, PREFIXO_SPECS)):
             raise ErroJob('Só dá para trocar uma entrada que já existe ou acrescentar em entrada/campanha, '
                           'entrada/specs ou entrada/fontes.',
                           codigo=Codigo.USO, o_que_fazer='Confira o caminho pelas entradas do estado do job.')
@@ -568,7 +566,8 @@ def trocar_entrada(pasta, rel, novo, fases=ESTEIRA, acrescentar=False):
             raise ErroJob('O arquivo novo é um arquivo de fonte, ou um pacote com fonte dentro. Fonte só entra em '
                           'entrada/fontes/.',
                           o_que_fazer='Troque a fonte pelo caminho entrada/fontes/<nome do arquivo>.')
-        if rel.startswith('entrada/kv') and (Path(rel).suffix.lower() != novo.suffix.lower() or not tem_assinatura_psd(novo)):
+        if (rel.startswith(caminhos_do_job.PREFIXO_KV)
+                and (Path(rel).suffix.lower() != novo.suffix.lower() or not tem_assinatura_psd(novo))):
             raise ErroJob('O KV novo tem de ser do mesmo tipo do anterior (%s).' % Path(rel).suffix,
                           o_que_fazer='Salve o KV no mesmo formato ou crie um job novo.')
         _invalidar_entrega(pasta)  # antes de mexer na entrada: arquivo da entrega aberto recusa com a entrada intacta
@@ -583,7 +582,7 @@ def trocar_entrada(pasta, rel, novo, fases=ESTEIRA, acrescentar=False):
         return estado, avaliacao
 
 
-PREFIXO_SPECS = 'entrada/specs/'
+PREFIXO_SPECS = caminhos_do_job.PREFIXO_SPECS
 
 
 def _folha_de_spec_alvo(estado, rel, acrescentar):
@@ -617,7 +616,7 @@ def remover_entrada(pasta, rel, fases=ESTEIRA):
         estado = ler_estado(pasta)
         rel = Path(rel).as_posix()
         partes = Path(rel).parts
-        if not rel.startswith('entrada/fontes/') or len(partes) != 3 or '..' in partes:  # numero-neutro: entrada/fontes/<arquivo>
+        if not rel.startswith(caminhos_do_job.PREFIXO_FONTES) or len(partes) != 3 or '..' in partes:  # numero-neutro: entrada/fontes/<arquivo>
             raise ErroJob('Só dá para remover um arquivo de fonte, direto em entrada/fontes/.', codigo=Codigo.USO,
                           o_que_fazer='Use entrada/fontes/<nome do arquivo>, com o nome exato do arquivo no job.')
         if rel not in estado['entradas']:
@@ -646,7 +645,7 @@ def invalidar_render(pasta):
     e por hash). A aprovacao e a previa caem junto, e a entrega atual vai para entrega/anteriores/ (_invalidar_entrega).
     Devolve quantos formatos perderam o master."""
     n = 0
-    raiz = Path(pasta) / 'render'
+    raiz = Path(pasta) / caminhos_do_job.PASTA_RENDER
     if not raiz.is_dir():
         _invalidar_entrega(pasta)
         return 0
@@ -654,7 +653,7 @@ def invalidar_render(pasta):
         if not formato.is_dir():
             continue
         apagou = False
-        for nome in ('master.png', 'render.json'):
+        for nome in (caminhos_do_job.NOME_MASTER, caminhos_do_job.NOME_RENDER):
             arq = formato / nome
             if arq.exists():
                 tornar_gravavel(arq)
@@ -882,11 +881,11 @@ def _resultado(estado, pasta, situacao, codigo, fase, rodadas, linhas, envelope_
         for k, v in pendentes[0][1].get('contagens', {}).items():
             contagens.setdefault(k, v)
     recomendacao = None
-    if situacao == 'concluido' and (Path(pasta) / 'laudo' / 'laudo.json').is_file():
+    if situacao == 'concluido' and (Path(pasta) / caminhos_do_job.LAUDO).is_file():
         # preparo do PSD antes da rotulagem (decisoes-v1.md, 99): so contagens, nada de nome
         from vapt.laudo import preparo
         try:
-            cont_preparo = preparo.contar(contratos.ler(Path(pasta) / 'laudo' / 'laudo.json', 'laudo/1'))
+            cont_preparo = preparo.contar(arquivos_do_job.ler_laudo(pasta))
         except contratos.ErroContrato as e:
             rastro.registrar('laudo_fora_do_contrato_no_preparo', e, pasta)
             cont_preparo = None

@@ -33,10 +33,10 @@ Quando a recusa é de folha de spec, explique só o que o `o_que_fazer` traz: em
 O envelope desta fase traz só contagens.
 - `contagens.faces` e `contagens.arquivos`: quantas faces e quantos arquivos de fonte o Vapt leu; `contagens.arquivos_recusados`: arquivos que ficaram de fora.
 - `contagens.camadas`, `contagens.camadas_ok`, `contagens.camadas_aviso` e `contagens.camadas_bloqueantes`: como saiu cada par de camada de texto e fonte.
-- `contagens.sem_par`: camadas de texto sem a face no job. Ou o arquivo da fonte está faltando, ou veio outra face da mesma família, com outro peso. O Vapt nunca põe uma face de outro peso no lugar. O DA traz o arquivo certo (passo 6 da skill). Sem o arquivo, o DA pode decidir na tela, no passo 1, usar o texto dessa fonte como imagem; essa decisão é só dele, por clique, e o Claude não a faz.
+- `contagens.sem_par`: camadas de texto sem a face no job. Ou o arquivo da fonte está faltando, ou veio outra face da mesma família, com outro peso. O Vapt nunca põe uma face de outro peso no lugar. O DA traz o arquivo certo (veja o passo "Trocar uma fonte ou uma folha" da skill). Sem o arquivo, o DA pode decidir na tela, no passo 1, usar o texto dessa fonte como imagem; essa decisão é só dele, por clique, e o Claude não a faz.
 - `contagens.glifos_faltando`: quantos caracteres do texto a fonte enviada não cobre. O DA confere se o arquivo é a versão certa.
 - `contagens.larguras_divergentes`: linhas em que a largura medida passou do limite contra a caixa do PSD (`numeros.largura_erro_max_pct` é a maior diferença, em porcentagem). Pode ser outra versão da fonte ou um ajuste manual no PSD. Quem decide é o DA.
-- `contagens.camadas_bloqueantes` maior que zero também cobre dois arquivos com o mesmo nome PostScript: o Vapt não escolhe qual vale, e o DA tira o que não vale (passo 6 da skill).
+- `contagens.camadas_bloqueantes` maior que zero também cobre dois arquivos com o mesmo nome PostScript: o Vapt não escolhe qual vale, e o DA tira o que não vale (veja o passo "Trocar uma fonte ou uma folha" da skill).
 - `contagens.chromium_feito` igual a 0, ou o navegador sem resposta sobre a face: a medição no navegador não rodou. Rode a skill `/vapt:doctor`.
 - `contagens.cache_provado` igual a 0: o teste de cache do navegador não provou nada, e a contagem de cópias da fonte no cache fica sem prova. Diga isso ao DA.
 - `contagens.fontes_fora_da_entrada` maior que zero: há arquivo de fonte na pasta do job fora da entrada de fontes. Diga isso ao DA.
@@ -58,7 +58,7 @@ O envelope desta fase traz só contagens.
 ## Fase `specs` (o rascunho das specs do veiculador)
 
 - `contagens.folhas`, `contagens.formatos`, `contagens.circuitos` e `contagens.veiculadores`: o que o Vapt achou nas folhas. `contagens.folhas_recusadas`: folhas fora dos formatos aceitos.
-- `contagens.folhas` igual a zero: o job está sem folha de spec e, por isso, sem nenhum formato. As famílias do passo 4 só aparecem depois que o DA escrever a largura e a altura de cada formato na tela, no passo 1, em "Valores de spec", ou mandar a folha para você acrescentar ao job. Diga isso a ele com essas palavras. `contagens.formatos_digitados`: quantos formatos o DA já escreveu na tela.
+- `contagens.folhas` igual a zero: o job está sem folha de spec e, por isso, sem nenhum formato. As famílias do passo 4 da tela só aparecem depois que o DA escrever a largura e a altura de cada formato na tela, no passo 1, em "Valores de spec", ou mandar a folha para você acrescentar ao job. Diga isso a ele com essas palavras. `contagens.formatos_digitados`: quantos formatos o DA já escreveu na tela.
 - `contagens.valores_rascunho`: valores tirados da folha que esperam a confirmação do DA; `contagens.valores_confirmados`: os que o DA já confirmou.
 - `contagens.divergencias`: campos em que duas partes da folha dizem valores diferentes. O Vapt não escolhe, e você não recomenda nenhum. O DA escolhe na tela.
 - `contagens.recortes`: páginas escaneadas, sem texto. Os valores delas ainda não têm botão na tela. Por enquanto, o DA traz a mesma folha com texto (PDF com camada de texto, HTML salvo, CSV ou texto do e-mail) para você acrescentar ao job.
@@ -67,8 +67,8 @@ O envelope desta fase traz só contagens.
 
 ## Portão e tela
 
-Um `portao` (`codigo` 10) quer dizer que o próximo passo é do DA. Explique o `o_que_fazer` sem comando e abra a tela (passo 7 da skill). O DA resolve o portão com um clique, e depois você roda `job proxima` de novo, se ele pedir.
+Um `portao` (`codigo` 10) quer dizer que o próximo passo é do DA. Explique o `o_que_fazer` sem comando e abra a tela (veja o passo "Abrir a tela" da skill). O DA resolve o portão com um clique, e depois você roda `job proxima` de novo, se ele pedir.
 
 ## Fim das fases (`concluido`)
 
-Com a `situacao` `concluido`, e já no `ok` da fase `specs`, o `o_que_fazer` traz o texto final do motor. Esse texto é escrito para você e resume o que falta ao DA na tela. Não repasse esse texto ao DA. Diga a ele que a leitura, as fontes, o design system e o rascunho das specs estão prontos e abra a tela (passo 7 da skill): a confirmação das specs, o render e a aprovação são cliques dele na tela. A entrega dos arquivos finais chega no próximo marco do Vapt.
+Com a `situacao` `concluido`, e já no `ok` da fase `specs`, o `o_que_fazer` traz o texto final do motor. Esse texto é escrito para você e resume o que falta ao DA na tela. Não repasse esse texto ao DA. Diga a ele que a leitura, as fontes, o design system e o rascunho das specs estão prontos e abra a tela (veja o passo "Abrir a tela" da skill): a confirmação das specs, o render e a aprovação são cliques dele na tela. A entrega dos arquivos finais chega no próximo marco do Vapt.

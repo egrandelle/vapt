@@ -25,11 +25,11 @@ import hashlib
 import json
 from pathlib import Path
 
-from vapt import contratos, limites, rastro
+from vapt import arquivos_do_job, caminhos_do_job, contratos, limites, rastro
 
 ESQUEMA_MANIFESTO = 'manifesto-licenca/1'
-ARQUIVO_MANIFESTO = Path('manifesto-licenca.json')
-PASTA_FONTES = 'entrada/fontes/'
+ARQUIVO_MANIFESTO = caminhos_do_job.MANIFESTO_LICENCA
+PASTA_FONTES = caminhos_do_job.PREFIXO_FONTES
 FRASE_RESPONSABILIDADE = ('Toda fonte enviada pela agência é tratada como fonte com direito de uso, e a responsabilidade '
                           'pela licença é da agência ou do usuário (decisoes-v1.md, arquitetura nº 19). Este manifesto '
                           'é só registro: não bloqueia, não avisa e não libera o job, e não é parecer jurídico.')
@@ -184,7 +184,7 @@ def manifesto(pasta, job_id, quando):
     from vapt.fontes import conferencia
     pasta = Path(pasta)
     try:
-        entradas = contratos.ler(pasta / 'estado.json', 'estado/1')['entradas']
+        entradas = arquivos_do_job.ler_estado(pasta)['entradas']
     except (OSError, contratos.ErroContrato) as e:
         rastro.registrar('estado_ilegivel_no_manifesto', e, pasta, pular_ausente=True)
         entradas = {}

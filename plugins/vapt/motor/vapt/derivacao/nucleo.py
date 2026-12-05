@@ -22,7 +22,7 @@ import math
 from datetime import datetime
 from pathlib import Path
 
-from vapt import __version__, arquivos, contratos, limites, rastro
+from vapt import __version__, arquivos, arquivos_do_job, caminhos_do_job, contratos, limites, rastro
 from vapt.briefing import modelo as mb
 from vapt.derivacao import elementos as mod_elementos
 from vapt.derivacao import escala as mod_escala
@@ -32,7 +32,7 @@ from vapt.derivacao import quebras as mod_quebras
 from vapt.derivacao import solver as mod_solver
 from vapt.derivacao import validacao as mod_validacao
 
-ESQUEMA = 'derivacao/1'
+ESQUEMA = arquivos_do_job.ESQUEMA_DERIVACAO
 CASAS_PX = 4  # numero-neutro: casas decimais das caixas em px; tira o ruido de ponto flutuante
 CASAS_ESCALA = 6  # numero-neutro: casas decimais das escalas
 # origem da caixa de cada elemento, pelo caminho do formato (a galeria e as edicoes do DA: vapt.derivacao.proposta)
@@ -45,7 +45,7 @@ MOTIVO_SPEC_POR_CONFIRMAR = 'spec_por_confirmar'
 # base da mestre sairia do valor sem confirmacao, e o formato espera com ela, sem galeria nem proposta
 MOTIVO_MESTRE_POR_CONFIRMAR = 'mestre_por_confirmar'
 MOTIVOS_POR_CONFIRMAR = (MOTIVO_SPEC_POR_CONFIRMAR, MOTIVO_MESTRE_POR_CONFIRMAR)
-PASTA = Path('derivacao')
+PASTA = caminhos_do_job.PASTA_DERIVACAO
 ARQUIVO_DEVOLUCOES = PASTA / 'devolucoes.json'
 FASES_DA_DERIVACAO = ('ler', 'fontes', 'laudo-fontes', 'ds', 'specs')
 O_QUE_FAZER = {
@@ -157,7 +157,7 @@ def _caixas_como_imagem(ctx, lids, doc, caixa, s):
 
 def _laudo_da_derivacao(pasta):
     from vapt.fontes import como_imagem
-    laudo = contratos.ler(Path(pasta) / mb.ARQUIVO_LAUDO, 'laudo/1')
+    laudo = arquivos_do_job.ler_laudo(pasta)
     return laudo, vista_como_imagem(laudo, como_imagem.camadas(pasta))
 
 
@@ -174,7 +174,7 @@ def preparar(pasta, partida=False, briefing=None):
     from vapt.job import fases as mod_fases
     from vapt.job import nucleo
     pasta = Path(pasta).resolve()
-    estado = contratos.ler(pasta / 'estado.json', 'estado/1')
+    estado = arquivos_do_job.ler_estado(pasta)
     if nucleo.conferir_entradas(pasta, estado):
         raise ErroDerivacao('Uma entrada congelada do job mudou fora do motor.', 'entrada_alterada_fora_do_motor')
     avaliacao, _d = nucleo.avaliar(pasta, estado, mod_fases.ESTEIRA)
@@ -799,22 +799,21 @@ def derivar(pasta, so=None):
     res = mod_impressao.resolvido(ctx['briefing'], ctx['resolvidas'], specs)
     todos = {}
     for f in ctx['briefing']['formatos']:
-        arq = pasta / PASTA / ('%s.json' % f['id'])
         if f['id'] in r['formatos']:
             todos[f['id']] = r['formatos'][f['id']]
-        elif arq.is_file():
-            try:
-                d = contratos.ler(arq, ESQUEMA)
-            except contratos.ErroContrato as e:
-                rastro.registrar('derivacao_gravada_fora_do_contrato', e, pasta)
-                continue
-            if d.get('impressao_formato') == mod_impressao.impressao(d, res, f['id']):
-                todos[f['id']] = d
+            continue
+        try:
+            d = arquivos_do_job.ler_derivacao(pasta, f['id'])
+        except contratos.ErroContrato as e:
+            rastro.registrar('derivacao_gravada_fora_do_contrato', e, pasta)
+            continue
+        if d is not None and d.get('impressao_formato') == mod_impressao.impressao(d, res, f['id']):
+            todos[f['id']] = d
     inventario = _inventario(r['kv'], todos)
     (pasta / PASTA).mkdir(parents=True, exist_ok=True)
     for k, d in r['formatos'].items():
         d['inventario_entre_formatos'] = 'igual' if inventario['iguais_entre_formatos'] else 'diferente'
-        contratos.gravar(pasta / PASTA / ('%s.json' % k), d, ESQUEMA)
+        arquivos_do_job.gravar_derivacao(pasta, k, d)
     dev = {'esquema': ESQUEMA_DEVOLUCOES, 'job_id': ctx['estado']['job_id'], 'gerado_em': agora(),
            'briefing_sha256': ctx['briefing_sha256'], 'devolucoes': _devolucoes(todos), 'inventario': inventario}
     contratos.gravar(pasta / ARQUIVO_DEVOLUCOES, dev, ESQUEMA_DEVOLUCOES)
@@ -830,7 +829,7 @@ def impressao_de_agora(pasta, d, briefing=None):
         briefing = mb.ler(pasta) if briefing is None else briefing
         if briefing is None or not any(f['id'] == d['formato']['id'] for f in briefing['formatos']):
             return None
-        laudo = contratos.ler(pasta / mb.ARQUIVO_LAUDO, 'laudo/1')
+        laudo = arquivos_do_job.ler_laudo(pasta)
         specs, _arq = mod_formatos.specs_do_job(pasta)
     except (contratos.ErroContrato, mod_formatos.ErroFormatos) as e:
         rastro.registrar('impressao_sem_leitura', e, pasta, pular_ausente=True)
@@ -843,9 +842,9 @@ def conferir_layout(pasta, formato):
     """Releitura do layout gravado (derivacao/<formato>.json) contra o briefing gravado no disco agora: a funcao
     resolvida e a regra de cada elemento tem de ser as que o layout aplicou. Devolve as validacoes que reprovam."""
     pasta = Path(pasta).resolve()
-    d = contratos.ler(pasta / PASTA / ('%s.json' % formato), ESQUEMA)
+    d = arquivos_do_job.ler_derivacao(pasta, formato, exigir=True)
     briefing = mb.ler(pasta)
-    laudo = contratos.ler(pasta / mb.ARQUIVO_LAUDO, 'laudo/1')
+    laudo = arquivos_do_job.ler_laudo(pasta)
     esperado = esperado_do_briefing(laudo, briefing, d['elementos'])
     ruins = []
     for e in d['elementos']:

@@ -33,7 +33,7 @@ import json
 import os
 from pathlib import Path
 
-from vapt import contratos, rastro
+from vapt import arquivos_do_job, contratos, rastro
 
 ESQUEMA = 'medicoes-sugestao/1'
 ARQUIVO = Path('medicoes') / 'sugestao.json'
@@ -274,7 +274,7 @@ def gravar(pasta, medicao):
     inclusive). A outra referencia fica como veio. O arquivo que nao se le recomeca."""
     from vapt.briefing import modelo as mb
     pasta = Path(pasta)
-    job_id = contratos.ler(pasta / 'estado.json', 'estado/1')['job_id']
+    job_id = arquivos_do_job.ler_estado(pasta)['job_id']
     arq = pasta / ARQUIVO
     dados = None
     if arq.is_file():
@@ -310,7 +310,7 @@ def ao_salvar(pasta, briefing, conteudo=None):
     confirmado e guarda em medicoes/sugestao.json. Engole todo erro: a medicao nunca interrompe o salvar e nunca
     chega ao DA."""
     try:
-        laudo = contratos.ler(Path(pasta) / 'laudo' / 'laudo.json', 'laudo/1')
+        laudo = arquivos_do_job.ler_laudo(pasta)
         ler = (conteudo or {}).get('sugestoes')
         tela = ler() if callable(ler) else None
         m = medir(pasta, laudo, referencia_do_briefing(laudo, briefing), referencia='briefing',

@@ -17,7 +17,7 @@ texto literal do trecho), modelo (os 4 niveis), importar (o job), confirmar (o D
 import argparse
 from pathlib import Path
 
-from vapt import contratos
+from vapt import arquivos_do_job, caminhos_do_job, contratos
 from vapt.resultado import Codigo, Resultado
 
 # 0.9.2: sem folha, o DA escreve os formatos na tela (vapt.specs.digitados)
@@ -91,7 +91,7 @@ def _contagens(rascunho, info):
 def _importar(args):
     from vapt.specs import importar
     pasta = Path(args.job).resolve()
-    if not (pasta / 'estado.json').is_file():
+    if not caminhos_do_job.eh_job(pasta):
         return _uso('spec importar', 'A importação só funciona numa pasta de job do Vapt.', pasta)
     try:
         rascunho, formatos, info = importar.importar(pasta)
@@ -133,7 +133,7 @@ def _confirmar(args):
                          o_que_fazer=humano.o_que_fazer('spec confirmar'), pasta_job=pasta,
                          contagens={'recusa_%s' % e: 1},
                          linhas_humanas=[humano.linha_recusa('spec confirmar')])
-    if not (pasta / 'estado.json').is_file():
+    if not caminhos_do_job.eh_job(pasta):
         return _uso('spec confirmar', 'A confirmação só funciona numa pasta de job do Vapt.', pasta)
     novas, rascunho, formatos, info = confirmar.sessao(pasta, disparo=disparo, filtro_formato=args.formato,
                                                        filtro_campo=args.campo)
@@ -157,11 +157,11 @@ def _validar(args):
         if not caminho.is_file():
             return _uso('validar', 'O job não tem specs/formatos-do-job.json: a fase specs vem antes, e o DA confirma '
                                    'os valores na tela do Vapt.', pasta)
-        doc, contra = contratos.ler(caminho, 'spec/1'), 'formatos_do_job'
+        doc, contra = contratos.ler(caminho, arquivos_do_job.ESQUEMA_SPEC), 'formatos_do_job'
     else:
         pasta = None
         from vapt.specs import modelo
-        doc = modelo.completar_documento(contratos.ler(Path(args.perfil), 'spec/1'))
+        doc = modelo.completar_documento(contratos.ler(Path(args.perfil), modelo.ESQUEMA))
         contra = 'perfil' if doc['tipo'] == 'perfil' else ('rascunho' if doc['tipo'] == 'rascunho' else 'formatos_do_job')
     try:
         rel = validar.validar(arquivo, doc, args.formato, contra, condicao=args.condicao)

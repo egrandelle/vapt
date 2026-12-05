@@ -46,7 +46,7 @@ import math
 import re
 from pathlib import Path
 
-from vapt import limites, rastro
+from vapt import caminhos_do_job, limites, rastro
 from vapt.derivacao import escala
 from vapt.resultado import Codigo
 
@@ -991,7 +991,8 @@ def formatos_sem_medida(pasta):
     """Os formatos do rascunho das specs com a medida divergente, sem a escolha do DA e por isso sem chave (revisao
     dos becos, D2): [{'valor_id', 'leituras': [texto de cada medida], 'texto'}], na ordem da folha. Vazio sem rascunho
     legivel."""
-    doc = _ler(Path(pasta) / 'specs' / 'rascunho.json', 'spec/1')
+    from vapt import arquivos_do_job
+    doc = _ler(Path(pasta) / caminhos_do_job.RASCUNHO_SPECS, arquivos_do_job.ESQUEMA_RASCUNHO_SPECS)
     saida = []
     for f in (doc or {}).get('formatos') or []:
         dim = (f.get('campos') or {}).get('dimensao') or {}
@@ -1011,9 +1012,10 @@ def formatos_sem_tipo(pasta):
     """0.15.0: os formatos do job cuja folha nao diz o tipo de arquivo (vapt.specs.confirmar.formatos_sem_tipo), com o
     nome para o DA (a medida) e o que ele ja escolheu: [{'chave', 'nome', 'tipos', 'texto'}], na ordem da folha. Sem
     o tipo, o arquivo final nao sai e o formato nao pode ser aprovado. Vazio sem rascunho legivel."""
+    from vapt import arquivos_do_job
     from vapt.specs import confirmar as mod_confirmar
     from vapt.specs import modelo as mod_modelo
-    doc = _ler(Path(pasta) / 'specs' / 'rascunho.json', 'spec/1')
+    doc = _ler(Path(pasta) / caminhos_do_job.RASCUNHO_SPECS, arquivos_do_job.ESQUEMA_RASCUNHO_SPECS)
     if doc is None:
         return []
     por_chave = {f.get('chave'): f for f in doc.get('formatos') or []}
@@ -1367,6 +1369,7 @@ def quadros_na_tela(laudo, briefing):
 def lido(pasta, estado_job, laudo, briefing, formatos, faces_servidas):
     """Passo 1: o que o motor leu do job, com as decisoes do DA que ja tem botao (linkados e valores de spec;
     decisoes-v1.md, 159) e as paradas em texto simples."""
+    from vapt import arquivos_do_job
     from vapt.job import fases as mod_fases
     from vapt.job import nucleo
     from vapt.specs import confirmar as mod_confirmar
@@ -1382,7 +1385,7 @@ def lido(pasta, estado_job, laudo, briefing, formatos, faces_servidas):
                            'motivos': [m.get('descricao') or m.get('regra') for m in c.get('motivos') or []]}
                           for c in laudo['camadas'] if c.get('situacao') == 'bloqueante']
     linkados = linkados_na_tela(pasta, laudo)
-    doc = _ler(pasta / 'specs' / 'rascunho.json', 'spec/1')
+    doc = _ler(pasta / caminhos_do_job.RASCUNHO_SPECS, arquivos_do_job.ESQUEMA_RASCUNHO_SPECS)
     specs = {'confirmados': 0, 'rascunhos': 0, 'divergentes': 0, 'registros': 0, 'pendentes': 0, 'tem_rascunho': doc
              is not None}
     if doc is not None:
@@ -1419,7 +1422,7 @@ def lido(pasta, estado_job, laudo, briefing, formatos, faces_servidas):
         specs['formatos'], specs['lista'], specs['sem_medida'], specs['sem_tipo'],
         tipos_da_folha(doc) if doc is not None else {},
         confirmados_por_grupo(doc, {x['formato'] for x in specs['sem_medida']}) if doc is not None else {})
-    lf = _ler(pasta / 'laudo' / 'laudo-fontes.json', 'laudo/1')
+    lf = _ler(pasta / caminhos_do_job.LAUDO_FONTES, arquivos_do_job.ESQUEMA_LAUDO)
     usadas = (lf or laudo).get('fontes_usadas') or []
     nomes = {c['identidade']['layer_id']: c.get('nome') or '' for c in laudo['camadas']}
     return {'bloqueios': bloqueios, 'camadas_bloqueadas': camadas_bloqueadas, 'linkados': linkados, 'specs': specs,
@@ -1609,20 +1612,11 @@ def fontes_do_job(pasta, estado_job):
     'familia', 'estilo', 'nome_ps'}], as faces de casamento.montar_faces que sao servidas)."""
     import hashlib
 
-    from vapt import arquivos, contratos
+    from vapt import arquivos
     from vapt.chromium import servidor
-    from vapt.fontes import casamento, conferencia
+    from vapt.fontes import casamento, conferencia, faces_do_disco
     from vapt.tela import estatico
-    leituras, por_sha = [], {}
-    for rel, reg in sorted((estado_job.get('entradas') or {}).items()):
-        if not rel.startswith(conferencia.PASTA_ENTRADA):
-            continue
-        arq = Path(pasta) / 'fontes' / 'bruto' / reg['sha256'] / 'leitura.json'
-        if arq.is_file():
-            leitura = contratos.ler(arq, 'leitura-fonte/1')
-            if leitura.get('situacao') == 'lida':
-                leituras.append((reg['sha256'], leitura))
-                por_sha[reg['sha256']] = rel
+    leituras, por_sha = faces_do_disco.leituras_gravadas(pasta, estado_job.get('entradas') or {})
     servidos, lista, faces = {}, [], []
     for f in casamento.montar_faces(leituras):
         rel = por_sha.get(f['sha256'])
@@ -1644,9 +1638,9 @@ def assets_das_camadas(pasta, laudo):
     """({id: (bytes, 'image/png')}, {layer_id: id}): o PNG dos pixels proprios de cada camada do KV, pelo
     pixels.asset_sha256 da estrutura/1 do leitor; um id por sha256, na ordem das camadas. Bytes conferidos pelo
     sha256 e pela assinatura do PNG, nunca decodificados."""
-    from vapt import arquivos
+    from vapt import arquivos, arquivos_do_job
     sha_kv = laudo['origem']['sha256']
-    estrutura = Path(pasta) / 'laudo' / 'bruto' / sha_kv / 'estrutura.json'
+    estrutura = arquivos_do_job.caminho_estrutura(pasta, sha_kv)
     try:
         regs = arquivos.ler_json(estrutura).get('camadas') or [] if estrutura.is_file() else []
     except (OSError, ValueError):
@@ -1663,7 +1657,7 @@ def assets_das_camadas(pasta, laudo):
 
     def _ler(s):
         try:
-            dados = (Path(pasta) / 'laudo' / 'assets' / ('%s.png' % s)).read_bytes()
+            dados = (Path(pasta) / caminhos_do_job.ASSETS_DO_LAUDO / ('%s.png' % s)).read_bytes()
         except OSError:
             return None
         if not dados.startswith(ASSINATURA_PNG) or arquivos.sha256_bytes(dados) != s:
@@ -2344,11 +2338,11 @@ def _render_do_formato(pasta, fid, job_id, impressao, atual):
     ('' quando ilegivel; None sem parada). O portao confere o resto (o contrato refeito) no aprovar."""
     from vapt import contratos
     from vapt.render import execucao
-    base = Path(pasta) / 'render' / fid
+    base = Path(pasta) / caminhos_do_job.render_do_formato(fid)
     rel = None
     if atual['render_json_sha256'] is not None and atual['master_sha256'] is not None:
         try:
-            rel = contratos.ler(base / 'render.json', execucao.ESQUEMA_RENDER)
+            rel = contratos.ler(base / caminhos_do_job.NOME_RENDER, execucao.ESQUEMA_RENDER)
         except (contratos.ErroContrato, OSError, ValueError):
             rel = None
     em_dia = rel is not None and impressao is not None and rel['formato']['chave'] == fid and \
@@ -2356,10 +2350,10 @@ def _render_do_formato(pasta, fid, job_id, impressao, atual):
         rel['contrato_sha256'] == atual['contrato_sha256'] and \
         (rel.get('derivacao') or {}).get('impressao_formato') == impressao
     parada = None
-    if (base / 'parada.json').is_file():
+    if (base / caminhos_do_job.NOME_PARADA).is_file():
         try:
             from vapt import arquivos
-            dados = arquivos.ler_json(base / 'parada.json')
+            dados = arquivos.ler_json(base / caminhos_do_job.NOME_PARADA)
             parada = dados.get('motivo') if isinstance(dados, dict) and isinstance(dados.get('motivo'), str) else ''
         except (OSError, ValueError):
             parada = ''
@@ -2504,7 +2498,7 @@ def _painel_e_aprovacoes(pasta, lidas=None):
     (entrega.nucleo_aprovar.situacao), medidos com os mesmos hashes (o master e lido uma vez). No job com decisao do DA
     (o que o modo de teste da tela recusa), a aprovacao do modo de teste conta como caida (revisao do M7b, fase B).
     lidas: um dict que recebe {formato: derivacao gravada ou None}, para a previa do layout salvo (montar)."""
-    from vapt import contratos
+    from vapt import arquivos_do_job, contratos
     from vapt.briefing import modelo as mb
     from vapt.derivacao import galeria as mg
     from vapt.derivacao import nucleo as nd
@@ -2532,9 +2526,8 @@ def _painel_e_aprovacoes(pasta, lidas=None):
         params = {}
     derivacoes, hashes = {}, {}
     for f in fs:
-        arq = pasta / nd.PASTA / ('%s.json' % f['id'])
         try:
-            d = contratos.ler(arq, nd.ESQUEMA) if arq.is_file() else None
+            d = arquivos_do_job.ler_derivacao(pasta, f['id'])
         except contratos.ErroContrato:
             d = None
         derivacoes[f['id']] = d

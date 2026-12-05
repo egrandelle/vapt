@@ -333,6 +333,8 @@ Quem monta: `vapt.sugestao.envelope.montar(resultado, *, com_conteudo=None, dete
 
 Enquanto `vapt.sugestao.envelope` não existe, a CLI usa `cli.envelope_minimo`, que sempre devolve o envelope sem `conteudo` e sem `modo_dados`.
 
+Desde a 0.24.0, o dono do contrato do envelope é o esquema `envelope-1.json`. Ele declara a chave `pede` e as chaves de `contagens`, `ids` e `numeros`. A seção 0.24.0, no fim deste documento, diz quem monta e quem confere.
+
 Contratos da saída e da regressão: `segredos-bloqueados/1` (`sugestoes/segredos-bloqueados.json`, só para o DA), `pacote-modelo/1` (`sugestoes/pacote-modelo.json`) e `regressao/1` (`<saida>/regressao-<data>.json`).
 
 ## 10. Interface de plataforma (`vapt/plataforma`)
@@ -491,7 +493,7 @@ Trocar, acrescentar ou remover fonte invalida só `fontes` e, em cadeia, `laudo-
 
 `fontes/conferencia.json` (`conferencia-fontes/1`): `faces[]` com `id`, `nome_ps`, `nomes_ps`, `familia`, `estilo`, `formato`, `sha256`, `indice`, `versao_name`, `peso_declarado`, `us_weight_class`, `metricas` {`unidades_por_em`, `ascender`, `descender`, `cap_height`, `x_height`, `entrelinha_tipo`}, `usada`, `carregada`, `face_cdp_confere`, `instalada_mesmo_nome`, `situacao` (`ok`, `aviso`, `bloqueante`) e `motivos[]` ({`codigo`, `situacao`, `descricao`, `medida`, `limite`}); `camadas[]`, um por par (camada, nome PostScript do PSD), com `layer_id`, `nome_ps`, `face_id` (ou null), `metodo_casamento`, `glifos_faltando`, `largura_erro_max_pct`, `largura_erro_pct` (com sinal), `face_cdp_confere`, `situacao`, `decisao` e `motivos[]`; `arquivos[]` (sha256, formato, aceito ou recusado e o motivo); `cache`; `varredura`; `chromium` (versão, Playwright, respostas por rota); `resumo` só com números. Sem texto de peça e sem caminho de arquivo de fonte. A situação da camada é a pior entre os motivos técnicos e a da face.
 
-Sem manifesto de licença: o `manifesto-licenca.json` e os esquemas `manifesto-licenca/1` e `licencas-fontes/1` saíram (`decisoes-v1.md`, nº 19). O sha256, o formato e o nome PostScript de cada arquivo já ficam em `fontes/conferencia.json` (`arquivos[]` e `faces[]`).
+A conferência das fontes não grava manifesto de licença (`decisoes-v1.md`, nº 19). O sha256, o formato e o nome PostScript de cada arquivo ficam em `fontes/conferencia.json` (`arquivos[]` e `faces[]`). O esquema `licencas-fontes/1` saiu. O `manifesto-licenca.json` (`manifesto-licenca/1`) voltou no M6 como registro da entrega, sem portão: quem grava é `entrega/validar.py:781` (`validar.gravar`, depois da troca da pasta de entrega), com o caminho e o esquema de `entrega/relatorio.py` (`ARQUIVO_MANIFESTO` e `ESQUEMA_MANIFESTO`). Ver a seção do M6.
 
 Envelope de `fontes conferir`: só contagens (`faces`, `faces_bloqueantes`, `camadas_bloqueantes`, `sem_par`, `glifos_faltando`, `larguras_divergentes`, `cdp_confere`, `cdp_diverge`, `copias_no_cache`, `chromium_feito`, `fontes_fora_da_entrada` e outras), `ids.conferencia_sha256` e `numeros.largura_erro_max_pct`, em qualquer modo; nunca byte, miniatura de glifo ou caminho de fonte.
 
@@ -2984,3 +2986,167 @@ Testes:
 - Os testes "sem gravar nada" (`test_tela_palco._fotografia`, `test_entrega_validar._foto`) não mudam, porque o caminho normal não dispara nenhum alvo.
 
 `motor_versao` dos perfis em `biblioteca-specs/` fica em 0.22.0 (`test_versao.py::MOTOR_VERSAO_DOS_PERFIS`). Só o `plugin.json` sobe para 0.23.1.
+
+## 0.24.0: um dono para os arquivos do job e um passo a passo comum para as skills
+
+Caso: a análise só de leitura de 04/12 (relatório `relatorio-codebase-vapt-2026-12-04.md`, fora do repositório) pediu os consertos C7 e C12. Na C7, cada arquivo do job passa a ter um caminho declarado num lugar só, um leitor e um gravador. Na C12, os passos comuns das skills ficam num arquivo só, e o envelope ganha um código para a skill decidir. O relatório é de antes da 0.23.0 e da 0.23.1, e cada ponto foi conferido no código da 0.23.1 (HEAD 686cba5). A crítica do relatório acrescentou dois pontos: a regressão lê à mão o laudo, o log e o pacote do modelo (entra na C7), e este documento precisa dizer quem é o dono do contrato do envelope (item e).
+
+O que fica igual: os mesmos arquivos gravados com os mesmos bytes, os mesmos retornos, os mesmos códigos de saída, as mesmas mensagens ao DA, a mesma ordem de efeitos e os mesmos eventos no log. O envelope só ganha a chave nova `pede`. Jobs antigos continuam abrindo, porque nenhum caminho, esquema nem valor gravado mudou.
+
+### (a) `vapt/caminhos_do_job.py`: os caminhos
+
+Só usa `pathlib`. Não importa nada de `vapt` e não lê nada no import. Por isso `rastro`, `job/fases` e os pacotes que os filhos sob o gancho carregam podem importá-lo no topo.
+
+Os valores são os de antes, byte a byte:
+
+- Raiz do job: `ESTADO` (`estado.json`), `TRAVA` (`.vapt.trava`), `LOG` (`log/eventos.jsonl`), `PASTAS_INICIAIS` (`entrada`, `laudo`, `log`) e `MANIFESTO_LICENCA` (`manifesto-licenca.json`).
+- Entrada: `PASTA_ENTRADA`, `PREFIXO_ENTRADA` (`entrada/`), `PREFIXO_KV` (`entrada/kv`), `GLOB_KV` (`kv.*`), `PADRAO_KV` (`entrada/kv.*`), `CAMPANHA`, `PREFIXO_CAMPANHA` (`entrada/campanha/`), `ENTRADA_FONTES`, `PREFIXO_FONTES` (`entrada/fontes/`), `ENTRADA_SPECS` e `PREFIXO_SPECS` (`entrada/specs/`).
+- Laudo: `PASTA_LAUDO`, `NOME_LAUDO`, `LAUDO` (`laudo/laudo.json`) e `LAUDO_FONTES` (`laudo/laudo-fontes.json`). Os nomes relativos à pasta do laudo valem também para o `ler --saida`: `PASTA_BRUTO`, `PASTA_MINIATURAS`, `PASTA_ASSETS` e `NOME_ESTRUTURA`. Deles saem `MINIATURAS_DO_LAUDO`, `ASSETS_DO_LAUDO` e `PADRAO_ESTRUTURAS` (`laudo/bruto/*/estrutura.json`).
+- Fontes: `BRUTO_FONTES` (`fontes/bruto`), `NOME_LEITURA_FONTE` (`leitura.json`) e `CONFERENCIA_FONTES` (`fontes/conferencia.json`).
+- Design system e cor: `DS`, `LIMITES_DS` e `PARAMETROS_COR`.
+- Specs: `RASCUNHO_SPECS`, `FORMATOS_DO_JOB` e `CONFIRMACOES_SPECS`.
+- Sugestões: `SUGESTOES`, `SUGESTOES_VALIDADAS`, `MAPEAMENTO_SPECS`, `PACOTE_MODELO` e `PACOTE_SPECS`.
+- Briefing: `BRIEFING` (`briefing/briefing-confirmado.json`), `TEXTO_COMO_IMAGEM` e `FORMATOS_DIGITADOS`.
+- Derivação e render, um arquivo por formato: `PASTA_DERIVACAO` (`derivacao`) e `PASTA_RENDER` (`render`). Os nomes relativos à pasta do render do formato: `NOME_MASTER` (`master.png`), `NOME_RENDER` (`render.json`), `NOME_CONTRATO_RENDER` (`contrato.json`) e `NOME_PARADA` (`parada.json`).
+
+Funções puras:
+
+- `eh_job(pasta)`: `estado.json` existe como arquivo. Troca o teste escrito à mão em `rastro`, `render`, `derivacao`, `briefing`, `specs`, `entrega`, `sugestao`, `tela` e `cli`. As mensagens de "a pasta não é um job" não mudaram.
+- `estrutura_no_laudo(sha)` e `estrutura(sha)`: `bruto/<sha>/estrutura.json`, relativo à pasta do laudo e à pasta do job.
+- `leitura_fonte(sha)`: `fontes/bruto/<sha>/leitura.json`.
+- `derivacao(formato)`: `derivacao/<formato>.json`. `render_do_formato(formato)`: `render/<formato>`. `master(formato)`: `render/<formato>/master.png`. O texto gravado no `render.json` (`master.arquivo` e `derivacao.arquivo`) sai do `as_posix()` deles, igual ao de antes.
+- `rel_do_kv(entradas)`, `sha_do_kv(estado)` e `rels_de_fonte(entradas)`. `rel_do_kv` e `sha_do_kv` trocam as cópias da busca do KV (`entrega/portao`, `render/contrato`, `render/execucao`, `sugestao/pacote._kv_do_estado`, `sugestao/importar` e `fontes/como_imagem`). `sha_do_kv` tolera `entradas` ausente e a informação que não é dict, como `pacote._kv_do_estado`. O resultado é o mesmo de antes em todo `estado.json`: `criar` grava só `entrada/kv.psd` ou `entrada/kv.psb`, e `trocar_entrada` não cria outra chave que comece com `entrada/kv`.
+
+As constantes de feature viram apelidos destes valores, com os nomes de antes. Exemplos: `job/nucleo.ARQUIVO_ESTADO`, `ARQUIVO_TRAVA` e `PASTAS_DO_JOB`, `ds.ARQUIVO_DS`, `ARQUIVO_LIMITES`, `ARQUIVO_PARAMETROS`, `ARQUIVO_CONFERENCIA` e `ARQUIVO_LAUDO`, `specs/importar.ARQUIVO_RASCUNHO`, `ARQUIVO_FORMATOS`, `ARQUIVO_CONFIRMACOES` e `ARQUIVO_MAPEAMENTO`, `sugestao/pacote.ARQUIVO_PACOTE`, `sugestao/specs.ARQUIVO_PACOTE`, `sugestao/miniaturas.ORIGEM`, `briefing/modelo.ARQUIVO`, `fontes/como_imagem.ARQUIVO`, `specs/digitados.ARQUIVO`, `fontes.ARQUIVO_LAUDO_FONTES`, `fontes/conferencia.ARQUIVO` e `PASTA_ENTRADA`, `tela/rascunho.ARQUIVO_LAUDO`, `entrega/relatorio.ARQUIVO_MANIFESTO`, `derivacao/nucleo.PASTA`, `job/nucleo.PREFIXO_SPECS`, `render/execucao.PASTA_ENTRADA` e `sugestao/importar.ARQUIVO_SUGESTOES` e `ARQUIVO_VALIDADAS`. `sugestao/pacote.ESCRITOS_DO_CLAUDE` é montado com `SUGESTOES`, `SUGESTOES_VALIDADAS` e `MAPEAMENTO_SPECS`. `specs/importar.PASTA_BRUTO` fica local, porque é `specs/bruto`, outro arquivo.
+
+`job/fases.py` monta as cadeias das entradas de cada fase com essas constantes e o texto idêntico. As cadeias são chave do hash gravado no `estado.json`, e um teste prende a lista literal da 0.23.1.
+
+### (b) `vapt/arquivos_do_job.py`: os leitores e os gravadores
+
+Importa só `json`, `datetime`, `pathlib`, `vapt.arquivos`, `vapt.contratos` e `vapt.caminhos_do_job`. Não lê nada no import.
+
+- Esquemas: `ESQUEMA_ESTADO` (`estado/1`), `ESQUEMA_LAUDO` (`laudo/1`), `ESQUEMA_ESTRUTURA` (`estrutura/1`), `ESQUEMA_LEITURA_FONTE` (`leitura-fonte/1`), `ESQUEMA_CONFERENCIA_FONTES` (`conferencia-fontes/1`), `ESQUEMA_DERIVACAO` (`derivacao/1`) e `ESQUEMA_SPEC` (`spec/1`, igual a `specs/modelo.ESQUEMA`, preso por teste). `ESQUEMA_RASCUNHO_SPECS` é o mesmo `ESQUEMA_SPEC`. Viram apelidos: `fontes/leitura.ESQUEMA`, `fontes/conferencia.ESQUEMA`, `ds.ESQUEMA_CONFERENCIA` e `derivacao/nucleo.ESQUEMA`. `specs/__init__` lê `formatos-do-job.json` com `ESQUEMA_SPEC` e o perfil com `specs/modelo.ESQUEMA`. `specs/modelo.ESQUEMA` fica literal, preso por teste. `fontes/filho.ESQUEMA_LEITURA` fica local no filho e é conferido pelo texto.
+- `agora()` e `registrar_evento(pasta, evento, **campos)`: os corpos de antes de `job/nucleo`. `nucleo.agora` e `nucleo.registrar_evento` viram apelidos. A linha do log sai com os mesmos bytes.
+- `ler_estado(pasta)` e `gravar_estado(pasta, estado)`. O dono não chama `conferir_job` e não carimba a hora. `job/nucleo.ler_estado` continua conferindo o job e levantando o mesmo `ErroJob`, e `nucleo.gravar_estado` continua carimbando `atualizado_em`.
+- `ler_laudo(pasta)`, `gravar_laudo(pasta_laudo, laudo)` e `gravar_laudo_fontes(pasta, laudo)`. `gravar_laudo` recebe a pasta do laudo, inclusive a de `ler --saida`.
+- `sha256_do_job(pasta, rel)` e `laudo_sha256(pasta)`: None sem o arquivo. `tela/rascunho.laudo_sha256`, `briefing/modelo._sha` e `fontes/como_imagem._laudo_sha` passam a ser essas funções.
+- `caminho_estrutura(pasta, sha)` e `ler_estrutura(pasta, sha)`.
+- `ler_leitura_fonte(pasta, sha)`: None sem o arquivo. Com o arquivo fora do contrato, levanta `ErroContrato`, como antes.
+- `ler_rascunho_specs(pasta)` e `gravar_rascunho_specs(pasta, rascunho)`.
+- `caminho_derivacao(pasta, formato)`, `ler_derivacao(pasta, formato, exigir=False)` e `gravar_derivacao(pasta, formato, d)`. Sem o arquivo, `ler_derivacao` devolve None, como os leitores com `is_file()` de antes. Com `exigir`, levanta o `ErroContrato` de `contratos.ler`, como `derivacao/nucleo.conferir_layout` e `render/execucao` faziam. Passam por ele `briefing/salvar`, `derivacao/nucleo`, `derivacao/proposta`, `entrega/portao`, `entrega/validar`, `render/derivado`, `render/execucao` e `tela/estado`. `render/derivado.ler_derivacao` sai, porque só o próprio módulo a usava.
+
+Regras do dono:
+
+- Os leitores só leem e levantam o erro de antes. O `try`, o rastro e o valor padrão ficam no chamador.
+- O dono chama `contratos.ler(caminho, esquema)` e `contratos.gravar(caminho, dados, esquema)` pelo atributo do módulo e com os argumentos posicionais, nunca por `from vapt.contratos import ler` nem com `esquema=`. Vários testes trocam `contratos.ler` por monkeypatch, um deles por `lambda arq, esq` (`test_entrega_relatorio.py`). `arquivos.sha256_arquivo` também é chamado pelo atributo.
+- Os leitores sem esquema ficam sem esquema e fora do dono, com o caminho vindo de `caminhos_do_job`: `tela/rascunho._laudo`, `fontes/como_imagem._pixels_por_camada`, `tela/estado.assets_das_camadas`, `sugestao/miniaturas._ler_estrutura_limpa`, `briefing/modelo.formatos_das_specs` e `arquivo_de_specs`, `derivacao/formatos.specs_do_job` e `chaves_por_confirmar`.
+
+Rastro: quando um leitor do dono falha dentro de um `try` que registra rastro (0.23.1), o traceback ganha um quadro de `arquivos_do_job.py` entre o chamador e `contratos`. O evento, o `onde` e o `tipo` ficam iguais, e `quadros[0]` continua no chamador (`rastro.py`, `test_rastro_render_entrega.py`, `test_rastro_nucleo.py`). A lista de quadros já mudava com qualquer edição de linha, então isso não quebra o contrato do log.
+
+### (c) `vapt/fontes/faces_do_disco.py`: as faces gravadas no job
+
+Importa `caminhos_do_job`, `arquivos_do_job` e `fontes.casamento`. Não importa `conferencia` nem `chromium`.
+
+- `leituras_gravadas(pasta, entradas)`: o laço que estava igual em três cópias (`derivacao/medida_quebras._faces`, `render/contrato.faces_do_job` e `tela/estado.fontes_do_job`). Percorre `sorted(entradas.items())` com o prefixo `entrada/fontes/`, lê `leitura.json` só quando o arquivo existe e aceita só a situação `lida`. Devolve `(leituras, por_sha)`.
+- `faces_gravadas(pasta, entradas)`: `(casamento.montar_faces(leituras), por_sha)`. Os ids `f01`, `f02` saem na mesma ordem da conferência.
+- `prefixo_do_job(job_id)`: `dsd-` e os 8 primeiros caracteres do `job_id`.
+- Quem passa as entradas decide o rigor: a medida e o render passam `estado['entradas']`, e a tela passa `estado_job.get('entradas') or {}`.
+
+Diferenças que ficam de propósito:
+
+- `fontes/conferencia` monta as faces pelo retorno de `leitura.ler`. Ela produz os ids, e `leitura.ler` pode deixar `lida` no disco e devolver recusa.
+- `render/execucao.bytes_das_faces` fica com a ordem do dict, a leitura dupla e os `ErroRender` `fonte_ausente` e `fonte_nao_servivel`.
+- `tela/estado.fontes_do_job` fica só com as faces servíveis, o sha dos bytes servidos e `estatico.familia_css`.
+- `derivacao/medida_quebras._servidos` e `bytes_para_servir` (em `fontes/conferencia`) ficam como estão.
+
+Um teste de paridade (`test_caminhos_paridade.py`) confere, num job com fontes do repositório, que os ids e os shas de `faces_gravadas` batem com os de `fontes/conferencia.json`.
+
+### (d) Quem importa o dono e os filhos sob o gancho
+
+O grafo fica `caminhos_do_job` <- `rastro` <- `arquivos` <- `contratos` <- `arquivos_do_job` <- pacotes de feature. O pacote `vapt/job` não serve de dono, porque `job/nucleo` importa `fontes`, `entrega` e `laudo.preparo` e `job/fases` importa `ds.silhueta` e `specs.importar`. Esses imports continuam dentro de função.
+
+Os nomes dos módulos não colidem com variáveis locais. `pasta_job` é parâmetro de cerca de 35 funções, e `caminhos` e `faces` são variáveis locais em `fontes/conferencia`, `sugestao/pacote`, `tela/estado` e `derivacao/medida_quebras`. Um teste por `ast` confere que nenhuma função do motor tem variável local, parâmetro ou alvo de atribuição chamado `caminhos_do_job`, `arquivos_do_job` ou `faces_do_disco`. Os três são importados sempre como módulo: `from vapt import caminhos_do_job, arquivos_do_job` e `from vapt.fontes import faces_do_disco`.
+
+Filhos sob o gancho de auditoria (`leitor/filho.py`, `render/filho.py`, `render/filho_pilhas.py`, `cor/filho.py`, `specs/filho.py`, `fontes/filho.py` e `ds/silhueta_filho.py`):
+
+- Os filhos não mudam e ficam com os nomes locais: `estrutura.json` em `leitor/filho.py`, `miniaturas/` e `assets/` em `leitor/pixels.py`, `fontes/filho.ARQUIVO_LEITURA` e `ESQUEMA_LEITURA` e `render/filho.ARQUIVO_MASTER`. Um teste confere pelo texto, sem importar os filhos, que esses nomes batem com `caminhos_do_job` e `arquivos_do_job`. O `recusa.json` do `leitor/filho.py` é arquivo da pasta de saída do filho e fica fora do dono.
+- Os pacotes que os filhos carregam antes do gancho podem importar `caminhos_do_job` no topo.
+- `leitor`, `fontes`, `ds` e `specs` já carregavam `contratos` no topo. Neles, `arquivos_do_job` pode entrar no topo, carregado antes do gancho e sem ler nada.
+- `render/__init__` e `cor/__init__` não importam `arquivos_do_job` nem `contratos`. A regra existe pelo custo do import do pacote. `render/__init__` importa só `caminhos_do_job` no topo. Um teste num subprocesso `-I` confere que `import vapt.render` e `import vapt.cor` não carregam `vapt.contratos`, `vapt.arquivos_do_job` nem `jsonschema`. O teste olha o pacote e não o filho: os filhos do render e da cor carregam `contratos` e `jsonschema` (por `vapt.leitor` e por `cor/filho.importar_bibliotecas`), e com eles `arquivos_do_job`. Tudo isso entra antes do gancho, e nada lê arquivo no import.
+
+`job/nucleo` ganha `pid_da_trava(pasta)` ao lado de `Trava`, com a expressão que estava copiada em `tela/__init__` e `tela/tarefas`. A `Trava` fica no `nucleo`.
+
+### Quem é dono de cada arquivo do job
+
+| Arquivo | Caminho | Leitor e gravador |
+|---|---|---|
+| `estado.json` | `caminhos_do_job.ESTADO` | `arquivos_do_job.ler_estado` e `gravar_estado`; `job/nucleo.ler_estado` e `gravar_estado` por cima, com a conferência do job e o carimbo da hora |
+| `.vapt.trava` | `TRAVA` | `job/nucleo.Trava` e `pid_da_trava` |
+| `log/eventos.jsonl` | `LOG` | `arquivos_do_job.registrar_evento`; `rastro.registrar` segue com o gravador próprio, no mesmo caminho |
+| `laudo/laudo.json` | `LAUDO` | `arquivos_do_job.ler_laudo`, `gravar_laudo` e `laudo_sha256` |
+| `laudo/laudo-fontes.json` | `LAUDO_FONTES` | `arquivos_do_job.gravar_laudo_fontes` |
+| `laudo/bruto/<sha>/estrutura.json` | `estrutura(sha)` | grava o filho do leitor; lê `arquivos_do_job.ler_estrutura` |
+| `fontes/bruto/<sha>/leitura.json` | `leitura_fonte(sha)` | grava o filho das fontes; lê `arquivos_do_job.ler_leitura_fonte` e `faces_do_disco` |
+| `specs/rascunho.json` | `RASCUNHO_SPECS` | `arquivos_do_job.ler_rascunho_specs` e `gravar_rascunho_specs` |
+| `fontes/conferencia.json` | `CONFERENCIA_FONTES` | `fontes/conferencia` |
+| `ds/design-system.json`, `ds/limites.json`, `parametros/cor.json` | `DS`, `LIMITES_DS`, `PARAMETROS_COR` | `ds` |
+| `specs/formatos-do-job.json`, `specs/confirmacoes.json` | `FORMATOS_DO_JOB`, `CONFIRMACOES_SPECS` | `specs` |
+| `sugestoes/mapeamento-specs.json`, `pacote-modelo.json`, `pacote-specs.json` | `MAPEAMENTO_SPECS`, `PACOTE_MODELO`, `PACOTE_SPECS` | `sugestao` e `specs/importar` |
+| `briefing/briefing-confirmado.json` | `BRIEFING` | `briefing/modelo` (`ARQUIVO`) |
+| `briefing/texto-como-imagem.json` | `TEXTO_COMO_IMAGEM` | `fontes/como_imagem` |
+| `briefing/formatos-digitados.json` | `FORMATOS_DIGITADOS` | `specs/digitados` |
+| `manifesto-licenca.json` | `MANIFESTO_LICENCA` | grava `entrega/validar.gravar`; esquema em `entrega/relatorio` |
+| `sugestoes/sugestoes.json`, `sugestoes-validadas.json` | `SUGESTOES`, `SUGESTOES_VALIDADAS` | `sugestao/importar` (`ARQUIVO_SUGESTOES`, `ARQUIVO_VALIDADAS`) |
+| `derivacao/<formato>.json` | `derivacao(formato)` | `arquivos_do_job.ler_derivacao` e `gravar_derivacao`; só `derivacao/nucleo` grava |
+| `render/<formato>/master.png`, `render.json` | `master(formato)`, `render_do_formato(formato)` e `NOME_RENDER` | grava `render/execucao`; o esquema do `render.json` fica em `render/execucao.ESQUEMA_RENDER` |
+| `render/<formato>/contrato.json`, `parada.json` | `NOME_CONTRATO_RENDER`, `NOME_PARADA` | grava `render/contrato.gravar` e `render/execucao` |
+
+Ficam com o módulo de feature, sem constante no dono, os arquivos que já tinham dono único: `briefing/historico`, o `briefing/rascunho.json` da tela, `rotulagem/briefing-rascunho.json`, `medicoes/`, `briefing/aprovacao.json`, `entrega/previa`, `sugestoes/miniaturas`, `sugestoes/segredos-bloqueados.json`, `briefing/linkados-confirmados.json` (`render/contrato`), `specs/bruto` e `specs/.trabalho` (`specs/importar`).
+
+Regressão: `ARQUIVOS_DO_JOB_VARRIDOS` sai de `caminhos_do_job`, com as mesmas quatro strings. `achar_laudo` testa `NOME_LAUDO` e depois `LAUDO`, na mesma ordem. `auditoria_dos_filhos` usa `PASTA_BRUTO` e `NOME_ESTRUTURA`, e `regressao/__init__` usa `NOME_LAUDO`. A varredura continua lendo os bytes crus do estado, do log e dos pacotes, porque precisa do arquivo inteiro, e `ler_json` fica sem esquema.
+
+### (e) O envelope: o dono do contrato e a chave `pede`
+
+O dono do contrato do envelope é o esquema `schemas/envelope-1.json`. Este documento descreve o envelope (seção 9), e o esquema decide. `vapt/sugestao/envelope.py` é o único montador e validador (`cli.MODULO_ENVELOPE`), e `cli.envelope_minimo` é a reserva.
+
+- `resultado.PEDIDOS = ('seguir_job', 'doctor')`. `Resultado.pede` (None por padrão) é o último campo do dataclass, para não mudar a ordem dos campos posicionais, e `__post_init__` recusa um valor fora de `PEDIDOS`.
+- `sugestao/envelope.campos_fixos` põe `pede` depois de `segredos_bloqueados`, só com valor válido. `montar` acrescenta `conteudo` depois. Sem `pede`, a linha sai com os mesmos bytes de antes. `envelope_seguro` e `cli.envelope_minimo` fazem o mesmo.
+- `sugestao/envelope.SITUACOES` passa a ser `resultado.SITUACOES`. Um teste confere que o enum de `situacao` do esquema é igual a essa tupla.
+- `tela/__init__.PEDE_DA_RECUSA`, pelo motivo efetivo da recusa (o motivo quando ele está em `O_QUE_FAZER_RECUSA`, senão `erro_interno`):
+  - `seguir_job`: `sem_briefing`, `briefing_rascunho`, `briefing_desatualizado`, `briefing_com_problema` e `fases_desatualizadas`;
+  - `doctor`: `sem_chromium_com_janela`, `chromium_nao_abriu`, `tela_nao_respondeu` e `erro_interno`;
+  - sem `pede`: `nao_e_job`, `job_ocupado`, `briefing_invalido`, `entrada_alterada_fora_do_motor` e `uso`.
+- `cli.py`: o envelope do `except Exception` sai com `pede='doctor'`. O `_ErroArgumento` e o `SystemExit` saem sem `pede`.
+- Os envelopes das fases e do `job proxima` não ganham `pede`. `job/nucleo._resultado` não copia o `pede` da fase.
+- `envelope-1.json` declara `pede` no topo, como enum, e as chaves que as skills leem em `contagens`, `ids` e `numeros`, uma a uma ou por família, por `$defs` (`contagem`, `id` e `numero`). Em cada um dos três objetos, `additionalProperties`, `properties` e `patternProperties` apontam para o mesmo `$ref`. Por isso o esquema não ficou mais estrito: toda chave que passava continua passando, e as contagens seguem abertas. `propertyNames` e `modo_dados` ficam. O esquema é draft 2020-12, e `contratos.validar` resolve `#/$defs/...`, como em `estado-1.json`. Nenhum código lê o esquema por estrutura.
+
+Ficam para depois: um código para "a pasta não é um job", para a pasta não vazia no `job criar`, para a folha repetida no `trocar-entrada` e uma chave com a fase do bloqueio.
+
+### (f) As skills: `references/passos-comuns.md`
+
+O arquivo novo `plugins/vapt/references/passos-comuns.md` guarda os passos comuns das skills continuar, ler-spec, novo-job e sugerir-funcoes, com as seções "Ambiente", "Pasta do job", "Dica do caminho absoluto", "Abrir a tela" e "Regras de leitura". As seções são citadas pelo título, e o arquivo não cita número de passo de nenhuma skill. A pasta `references` já estava em `PASTAS_DO_PLUGIN`, e o marketplace publica `plugins/vapt` inteiro. O doctor fica fora.
+
+- Cada skill lê o arquivo com Read na abertura. A ferramenta Read devolve o texto cru, sem a troca de `${CLAUDE_PLUGIN_ROOT}` que o Claude Code faz no texto da skill. Por isso a comparação do `plugin_root` com `${CLAUDE_PLUGIN_ROOT}` fica no passo de ambiente de cada SKILL.md, e o `passos-comuns.md` diz só o que fazer quando eles diferem, sem citar a variável. Um teste confere isso por skill. Ela guarda a frase mínima do PY e do `interpretador.json`, a linha `tela abrir` no próprio passo, "só pelo envelope", a proibição "Nunca leia" e as três razões da leitura, porque os testes conferem isso por skill.
+- "Abrir a tela" traz só a linha do motor e o significado de `pede`. Cada skill diz o que faz:
+  - continuar: `seguir_job` volta ao passo das fases do motor uma vez só; se a tela recusar de novo com o mesmo `pede`, ela explica e para. `doctor` roda `/vapt:doctor`. Sem `pede`, vale o que o `o_que_fazer` cita. Muda de propósito um caso: nos motivos de briefing, a continuar segue o job e abre a tela de novo. Antes, o passo da tela mandava parar e a regra 24 mandava seguir.
+  - sugerir-funcoes: `seguir_job` indica `/vapt:continuar`, porque ela não roda `job proxima`. `doctor` roda `/vapt:doctor`.
+  - novo-job e ler-spec: explicam e param, como antes.
+- As citações "dica do passo 2" e "dica do passo 3" passam a citar a seção "Dica do caminho absoluto". `regras-do-modelo.md` e `fluxo.md` citam "Trocar uma fonte ou uma folha" e "Abrir a tela" pelo nome.
+- A novo-job deixa de citar a frase "A pasta do job já existe e não está vazia", que fica nas linhas humanas e nunca vai ao envelope. Ela passa a citar a recusa do `job criar` com o `o_que_fazer` que pede uma pasta nova ou vazia. O motor não muda.
+
+Testes das skills: `testes/apoio_skills.py` reúne os ajudantes (frontmatter, linhas do motor, passos pelo nome, texto com os comuns, limite de linhas, travessão), `LEGIVEIS_NO_JOB` e a única versão de `ATOS_DO_DA` (`humano.COMANDOS`, `humano.ATOS_DA_TELA` e `confirmar`, sem `registrar` e `escolher`). `humano.py` não muda. Os testes conferem os passos pelo nome, as linhas do motor dentro dos `SUBCOMANDOS_PERMITIDOS` de cada skill, a decisão por `pede` na continuar e na sugerir-funcoes, a guarda de uma vez só, que toda seção citada existe, que nenhum arquivo cita "passo N" de outro e que toda chave `contagens.X`, `ids.X` e `numeros.X` citada está no esquema. O `passos-comuns.md` entra nas regras de texto, no UTF-8 com LF e no analisador das linhas do motor, e fica fora de `arquivos_das_skills`. Ficam os testes de código do envelope da ler-spec (`codigo` 20 com `contagens.codigo_da_fase` 3) e da continuar (as chaves citadas) e as frases que são regra do produto.
+
+### O que fica de fora
+
+- Os textos de referência gravados em arquivos de saída ficam literais: `derivacao/solver.FONTE_DA`, `laudo/fontes.FONTE_COMO_IMAGEM` e o `fontes/conferencia.json` de `laudo/fontes`, o `metricas_origem` de `ds/tokens`, `entrega/validar.FONTE_TEXTO_COMO_IMAGEM`, `FONTE_FOLHA` e `FONTE_BORDA` e as fontes dos campos de `entrega/relatorio` (`specs/formatos-do-job.json` e `render.json`). Eles são dado gravado e não montam caminho. `ds/__init__` troca o texto que cita o laudo, e ele sai idêntico.
+- `specs/leitura.py` fica com `leitura.json`, porque é a leitura da folha em `specs/bruto`, outro arquivo. `render/autoteste` fica com `contrato.json`, porque é o contrato do autoteste numa pasta temporária fora do job.
+- O glob `kv.*` do leitor fica, porque olha o disco e exige um KV só. O caminho passa a vir de `caminhos_do_job`.
+- Os cerca de 10 lugares que tomam `laudo['origem']['sha256']` como o KV ficam, porque perguntam de qual KV o laudo é.
+- O par `rascunho.ler(pasta, rascunho.laudo_sha256(pasta))`, repetido na tela, fica.
+- `tela/servidor._job_do_da` segue lendo os arquivos do briefing crus, inclusive `briefing/modo-dados.json`.
+- Os acessos dos testes a `estado.json` e ao log pelo caminho literal ficam.
+- O prefixo `dsd-autoteste` e as cópias de `familia_css` ficam.
+
+Testes novos: `test_arquivos_do_job.py` (constantes e apelidos do `job/nucleo` iguais aos valores de antes, cadeias das fases iguais à lista literal, erros de `ler_estado` e de `ler_derivacao`, `registrar_evento` com a hora fixada nos dois lados e os mesmos bytes, a busca do KV contra as cópias antigas, as faces contra o laço antigo, os módulos carregados num subprocesso `-I` e o teste por `ast` dos nomes) e `test_caminhos_paridade.py` (os apelidos de feature e os esquemas apelidados, a varredura por `ast`, os nomes locais dos filhos e a paridade das faces). A varredura monta a lista dos nomes a partir de `caminhos_do_job`: cada constante com extensão entra com o caminho inteiro e com o nome sem a pasta. Ela confere também os esquemas de `arquivos_do_job` nas chamadas de `contratos.ler` e `contratos.gravar`. As exceções ficam numa tabela do teste, por arquivo, texto e número de usos, cada uma com o motivo: os textos gravados e os arquivos de outro dono com o mesmo nome.
+
+`motor_versao` dos perfis em `biblioteca-specs/` fica em 0.22.0 (`test_versao.py::MOTOR_VERSAO_DOS_PERFIS`). Só o `plugin.json` sobe para 0.24.0.

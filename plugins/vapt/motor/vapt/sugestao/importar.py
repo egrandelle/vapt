@@ -35,11 +35,11 @@ import json
 import re
 from pathlib import Path
 
-from vapt import contratos, rastro
+from vapt import arquivos_do_job, caminhos_do_job, contratos, rastro
 
 CONTRATO = 'sugestoes/1'
-ARQUIVO_SUGESTOES = Path('sugestoes') / 'sugestoes.json'
-ARQUIVO_VALIDADAS = Path('sugestoes') / 'sugestoes-validadas.json'
+ARQUIVO_SUGESTOES = caminhos_do_job.SUGESTOES
+ARQUIVO_VALIDADAS = caminhos_do_job.SUGESTOES_VALIDADAS
 EVENTO = 'sugestoes_importadas'
 LIMITE_BYTES = 1 << 20  # numero-neutro: so limita a leitura; uma sugestao por camada cabe com folga
 CAMPOS_DO_ARQUIVO = ('esquema', 'pacote_sha256', 'sugestoes')
@@ -198,7 +198,7 @@ def _conferir_pacote(pasta_job, estado, citado):
     """(laudo, None) quando o pacote citado e o de agora e do KV de agora; senao (None, codigo)."""
     from vapt.sugestao import pacote
     arq = pasta_job / pacote.ARQUIVO_PACOTE
-    arq_laudo = pasta_job / 'laudo' / 'laudo.json'
+    arq_laudo = pasta_job / caminhos_do_job.LAUDO
     if arq.is_symlink() or not arq.is_file() or not arq_laudo.is_file():
         return None, 'sem_pacote'
     bruto = arq.read_bytes()
@@ -207,12 +207,12 @@ def _conferir_pacote(pasta_job, estado, citado):
     try:
         p = json.loads(bruto.decode('utf-8'))
         contratos.validar(p, pacote.CONTRATO)
-        laudo = contratos.ler(arq_laudo, 'laudo/1')
+        laudo = arquivos_do_job.ler_laudo(pasta_job)
     except (ValueError, UnicodeDecodeError, contratos.ErroContrato) as e:
         rastro.registrar('pacote_citado_ilegivel', e, pasta_job)
         return None, 'pacote_velho'
     sha_laudo = (laudo.get('origem') or {}).get('sha256')
-    kv = pacote._kv_do_estado(estado)  # noqa: SLF001 - a mesma regra do KV que o pacote usa
+    kv = caminhos_do_job.sha_do_kv(estado)
     if p.get('arquivo_sha256') != sha_laudo or (kv is not None and kv != sha_laudo):
         return None, 'pacote_velho'
     return laudo, None
@@ -234,7 +234,7 @@ def importar(pasta_job):
     'recusadas': {codigo: n}, 'gravou': bool}. So grava quando ha ao menos uma aceita; a recusa deixa o arquivo
     validado anterior como estava."""
     pasta_job = Path(pasta_job)
-    estado = contratos.ler(pasta_job / 'estado.json', 'estado/1')
+    estado = arquivos_do_job.ler_estado(pasta_job)
     dados, codigo = _ler_sugestoes(pasta_job)
     if codigo is None:
         codigo = _conferir_arquivo(dados)

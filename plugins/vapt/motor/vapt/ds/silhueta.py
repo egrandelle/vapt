@@ -23,7 +23,7 @@ import json
 import shutil
 from pathlib import Path
 
-from vapt import __version__, arquivos, contratos, limites, rastro
+from vapt import __version__, arquivos, caminhos_do_job, contratos, limites, rastro
 
 ESQUEMA = 'silhueta/1'
 PASTA = Path('ds') / 'silhuetas'
@@ -157,7 +157,7 @@ def preparar(pasta_job, estrutura, *, plat=None):
     resumo = {'pedidas': len(pedidas), 'gravadas': 0, 'sem_silhueta': [], 'motivo': None}
     if not pedidas:
         return resumo
-    pasta_assets = pasta_job / 'laudo' / 'assets'
+    pasta_assets = pasta_job / caminhos_do_job.ASSETS_DO_LAUDO
     presentes = {}
     for sha in pedidas:
         caminho = pasta_assets / ('%s.png' % sha)

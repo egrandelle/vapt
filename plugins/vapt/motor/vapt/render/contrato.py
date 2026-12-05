@@ -26,8 +26,8 @@ import hashlib
 import json
 from pathlib import Path
 
-from vapt import arquivos, contratos, limites, rastro
-from vapt.fontes import casamento, conferencia
+from vapt import arquivos, arquivos_do_job, caminhos_do_job, contratos, limites, rastro
+from vapt.fontes import casamento, conferencia, faces_do_disco
 
 ESQUEMA = 'composicao/1'
 FORMATO_ORIGEM = 'origem'
@@ -109,25 +109,17 @@ def _registro(codigo, layer_id=None, **medidas):
 
 # ------------------------------------------------------------------ leitura dos arquivos do job
 def estrutura_do_documento(pasta_job, laudo):
-    caminho = Path(pasta_job) / 'laudo' / 'bruto' / laudo['origem']['sha256'] / 'estrutura.json'
+    sha = laudo['origem']['sha256']
+    caminho = arquivos_do_job.caminho_estrutura(pasta_job, sha)
     if not caminho.is_file():
         return None, None
-    return contratos.ler(caminho, 'estrutura/1'), caminho
+    return arquivos_do_job.ler_estrutura(pasta_job, sha), caminho
 
 
 def faces_do_job(pasta_job, estado):
     """As faces do job como a conferencia montou (mesma ordem e mesmos ids), a partir das leituras gravadas pela
     fase fontes em fontes/bruto/<sha256>/leitura.json. O processo principal nao abre o arquivo de fonte."""
-    leituras = []
-    for rel, reg in sorted(estado['entradas'].items()):
-        if not rel.startswith(conferencia.PASTA_ENTRADA):
-            continue
-        arq = Path(pasta_job) / 'fontes' / 'bruto' / reg['sha256'] / 'leitura.json'
-        if arq.is_file():
-            leitura = contratos.ler(arq, 'leitura-fonte/1')
-            if leitura.get('situacao') == 'lida':
-                leituras.append((reg['sha256'], leitura))
-    return casamento.montar_faces(leituras)
+    return faces_do_disco.faces_gravadas(pasta_job, estado['entradas'])[0]
 
 
 def linkados_confirmados(pasta_job, laudo_sha256=None, kv_sha256=None):
@@ -289,9 +281,9 @@ def montar(pasta_job, *, funcoes=None, formato=FORMATO_ORIGEM):
     Devolve (contrato, bloqueios, pede_confirmacao): bloqueios param o render; pede_confirmacao sao decisoes que o
     DA confirma no terminal (divergencia de largura)."""
     pasta_job = Path(pasta_job).resolve()
-    estado = contratos.ler(pasta_job / 'estado.json', 'estado/1')
-    laudo_arq = pasta_job / 'laudo' / 'laudo.json'
-    laudo = contratos.ler(laudo_arq, 'laudo/1')
+    estado = arquivos_do_job.ler_estado(pasta_job)
+    laudo_arq = pasta_job / caminhos_do_job.LAUDO
+    laudo = arquivos_do_job.ler_laudo(pasta_job)
     bloqueios, confirmar, registros = [], [], []
     # o render so vale com as fases de que depende validas contra as entradas atuais (troca de entrada sem job
     # proxima deixa o laudo, a conferencia ou o design system velhos)
@@ -302,8 +294,7 @@ def montar(pasta_job, *, funcoes=None, formato=FORMATO_ORIGEM):
     invalidas = sorted(f for f in FASES_DO_RENDER if f in avaliacao and not avaliacao[f][0])
     if invalidas:
         bloqueios.append(_bloqueio('fases_desatualizadas', fases=invalidas))
-    rel_kv = next((r for r in sorted(estado['entradas']) if r.startswith('entrada/kv')), None)
-    kv_atual = estado['entradas'][rel_kv]['sha256'] if rel_kv else None
+    kv_atual = caminhos_do_job.sha_do_kv(estado)
     if kv_atual != laudo['origem']['sha256']:
         bloqueios.append(_bloqueio('laudo_de_outro_kv'))
     laudo_sha = arquivos.sha256_arquivo(laudo_arq)
@@ -368,7 +359,7 @@ def montar(pasta_job, *, funcoes=None, formato=FORMATO_ORIGEM):
         else:
             for ps in sorted({r.get('fonte_ps') for c in textos for r in c['texto']['runs'] if r.get('fonte_ps')}):
                 pares[ps] = casamento.casar(ps, faces)[0]
-            shas = {reg['sha256'] for rel, reg in estado['entradas'].items() if rel.startswith(conferencia.PASTA_ENTRADA)}
+            shas = {estado['entradas'][rel]['sha256'] for rel in caminhos_do_job.rels_de_fonte(estado['entradas'])}
             if any(f['sha256'] not in shas for f in pares.values() if f is not None):
                 bloqueios.append(_bloqueio('arquivo_de_fonte_fora_do_job'))
             ids_textos = {c['layer_id'] for c in textos}
@@ -457,7 +448,7 @@ def montar(pasta_job, *, funcoes=None, formato=FORMATO_ORIGEM):
                 bloqueios.append(_bloqueio('linkado_confirmado_no_modo_de_teste', layer_id=lid))
                 continue
             reg_entrada = estado['entradas'].get(c['arquivo'])
-            if not c['arquivo'].startswith('entrada/campanha/') or reg_entrada is None or \
+            if not c['arquivo'].startswith(caminhos_do_job.PREFIXO_CAMPANHA) or reg_entrada is None or \
                     reg_entrada['sha256'] != c['sha256']:
                 bloqueios.append(_bloqueio('linkado_confirmado_mudou', layer_id=lid))
                 continue
@@ -527,6 +518,7 @@ def montar(pasta_job, *, funcoes=None, formato=FORMATO_ORIGEM):
 
 
 def gravar(pasta_job, contrato):
-    destino = Path(pasta_job) / 'render' / contrato['formato']['chave'] / 'contrato.json'
+    destino = Path(pasta_job) / caminhos_do_job.render_do_formato(contrato['formato']['chave']) / \
+        caminhos_do_job.NOME_CONTRATO_RENDER
     contratos.gravar(destino, contrato, ESQUEMA)
     return destino

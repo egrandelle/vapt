@@ -28,7 +28,7 @@ import shutil
 import time
 from pathlib import Path
 
-from vapt import arquivos, contratos, limites, plataforma
+from vapt import arquivos, arquivos_do_job, caminhos_do_job, contratos, limites, plataforma
 from vapt.leitor import cabecalho
 from vapt.resultado import Codigo, Resultado
 
@@ -148,7 +148,7 @@ def interpretar(r, pasta_saida, orcamento):
     """Le o disco do filho e decide. Devolve dict com codigo, estrutura, recusa, pico_bytes e tempo_s."""
     out = {'codigo': Codigo.OK, 'estrutura': None, 'recusa': None, 'pico_bytes': r.pico_bytes, 'tempo_s': r.tempo_s,
            'situacao_filho': r.situacao}
-    arq_est, arq_rec = pasta_saida / 'estrutura.json', pasta_saida / 'recusa.json'
+    arq_est, arq_rec = pasta_saida / caminhos_do_job.NOME_ESTRUTURA, pasta_saida / 'recusa.json'
     if r.situacao == 'recusado':
         out['codigo'] = Codigo.NAO_DISPONIVEL
         out['recusa'] = {'tipo': 'plataforma', 'etapa': 'isolador', 'motivo': r.motivo or 'isolador indisponível'}
@@ -159,7 +159,7 @@ def interpretar(r, pasta_saida, orcamento):
         out['codigo'] = CODIGOS_FILHO_RECUSA.get(rec['codigo'], Codigo.RECUSADO)
         return out
     if arq_est.is_file():
-        est = contratos.ler(arq_est, 'estrutura/1')
+        est = contratos.ler(arq_est, arquivos_do_job.ESQUEMA_ESTRUTURA)
         pp = est.get('prova_pixel') or {}
         if r.situacao == 'ok' and r.codigo == 0:
             out['estrutura'] = est
@@ -261,7 +261,8 @@ def ler(psd, pasta_laudo, *, plat=None, pasta_campanha=None, nome_origem=None, t
     if pasta_campanha is not None:
         pasta_campanha = Path(pasta_campanha).resolve()
     pasta_laudo.mkdir(parents=True, exist_ok=True)
-    for sub in ('bruto', 'miniaturas', 'assets', '.trabalho'):  # saidas do proprio leitor, refeitas a cada leitura
+    for sub in (caminhos_do_job.PASTA_BRUTO, caminhos_do_job.PASTA_MINIATURAS, caminhos_do_job.PASTA_ASSETS,
+                '.trabalho'):  # saidas do proprio leitor, refeitas a cada leitura
         shutil.rmtree(pasta_laudo / sub, ignore_errors=True)
     sha = arquivos.sha256_arquivo(psd)
     n_bytes = psd.stat().st_size
@@ -274,7 +275,7 @@ def ler(psd, pasta_laudo, *, plat=None, pasta_campanha=None, nome_origem=None, t
         contador[0] += 1
         return pasta_laudo / '.trabalho' / str(contador[0])
 
-    principal = _rodar_filho(psd, pasta_laudo / 'bruto' / sha, trabalho(), orc, 0, prof_max, plat,
+    principal = _rodar_filho(psd, pasta_laudo / caminhos_do_job.PASTA_BRUTO / sha, trabalho(), orc, 0, prof_max, plat,
                              tempo_max_s=tempo_max_s)
     picos.append(principal['pico_bytes'])
     # alarme do gancho de auditoria em qualquer filho (documento ou smart object) decide o codigo da leitura
@@ -309,7 +310,7 @@ def ler(psd, pasta_laudo, *, plat=None, pasta_campanha=None, nome_origem=None, t
             # O teto de memoria de cada filho continua sendo o orcamento inteiro.
             resultados = _rodar_em_paralelo(
                 [(orcamento_bytes(item['tamanho_dados'], 0), (lambda it=item, o=orc, pt=pt: _rodar_filho(
-                    psd, pasta_laudo / 'bruto' / it['sha256'], pt, o, prof, prof_max, plat,
+                    psd, pasta_laudo / caminhos_do_job.PASTA_BRUTO / it['sha256'], pt, o, prof, prof_max, plat,
                     recorte=(it['deslocamento_dados'], it['tamanho_dados']), sem_composicao=True,
                     tempo_max_s=tempo_max_s)))
                  for item, orc, pt in pedidos])
@@ -318,7 +319,8 @@ def ler(psd, pasta_laudo, *, plat=None, pasta_campanha=None, nome_origem=None, t
                 picos.append(res['pico_bytes'])
                 alarme = alarme or res['codigo'] == Codigo.AUDITORIA
                 aninhadas[item['sha256']] = {'estrutura': res['estrutura'], 'recusa': res['recusa'],
-                                             'pasta': 'bruto/%s' % item['sha256'], 'motivo': None}
+                                             'pasta': '%s/%s' % (caminhos_do_job.PASTA_BRUTO, item['sha256']),
+                                             'motivo': None}
                 if res['recusa']:
                     for lid in item.get('layer_ids') or [None]:
                         recusas.append(dict(res['recusa'], layer_id=lid, etapa='smart_object_%s' % res['recusa']['etapa']))
@@ -337,23 +339,23 @@ def ler(psd, pasta_laudo, *, plat=None, pasta_campanha=None, nome_origem=None, t
     # depois de montar: a recusa da composicao nasce no laudo e recebe os limites e a decisao como as outras
     for rec in laudo['recusas']:
         anotar_limites(rec, bool(teto_memoria_bytes), bool(tempo_max_s))
-    contratos.gravar(pasta_laudo / 'laudo.json', laudo, 'laudo/1')
+    arquivos_do_job.gravar_laudo(pasta_laudo, laudo)
     codigo = Codigo.AUDITORIA if alarme else principal['codigo']
     return codigo, laudo, {'recursos': recursos, 'aninhadas': len(aninhadas)}
 
 
 def _organizar_imagens(pasta_laudo, sha, aninhadas):
-    bruto = pasta_laudo / 'bruto'
-    mini_origem = bruto / sha / 'miniaturas'
+    bruto = pasta_laudo / caminhos_do_job.PASTA_BRUTO
+    mini_origem = bruto / sha / caminhos_do_job.PASTA_MINIATURAS
     if mini_origem.is_dir():
-        destino = pasta_laudo / 'miniaturas'
+        destino = pasta_laudo / caminhos_do_job.PASTA_MINIATURAS
         _limpar(destino)
         for p in mini_origem.iterdir():
             os.replace(p, destino / p.name)
-    destino_assets = pasta_laudo / 'assets'
+    destino_assets = pasta_laudo / caminhos_do_job.PASTA_ASSETS
     destino_assets.mkdir(exist_ok=True)
     for s in [sha] + [k for k, v in aninhadas.items() if v.get('pasta')]:
-        pa = bruto / s / 'assets'
+        pa = bruto / s / caminhos_do_job.PASTA_ASSETS
         if pa.is_dir():
             for p in pa.iterdir():
                 os.replace(p, destino_assets / p.name)
@@ -397,12 +399,12 @@ def _executar(args):
         return _uso(erro)
     if args.job:
         pasta_job = Path(args.job).resolve()
-        candidatos = sorted((pasta_job / 'entrada').glob('kv.*'))
+        candidatos = sorted((pasta_job / caminhos_do_job.PASTA_ENTRADA).glob(caminhos_do_job.GLOB_KV))
         if len(candidatos) != 1:
             return _uso('A pasta do job precisa ter um único entrada/kv.psd ou entrada/kv.psb.')
         psd = candidatos[0]
-        pasta_laudo = pasta_job / 'laudo'
-        campanha = pasta_job / 'entrada' / 'campanha'
+        pasta_laudo = pasta_job / caminhos_do_job.PASTA_LAUDO
+        campanha = pasta_job / caminhos_do_job.CAMPANHA
     else:
         if not args.psd or not args.saida:
             return _uso('Falta a pasta do job, ou o PSD com a pasta de saída do laudo.')

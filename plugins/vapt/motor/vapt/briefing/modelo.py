@@ -18,10 +18,10 @@ import platform as _platform
 from datetime import datetime
 from pathlib import Path
 
-from vapt import arquivos, contratos
+from vapt import arquivos, arquivos_do_job, caminhos_do_job, contratos
 
 ESQUEMA = 'briefing/1'
-ARQUIVO = Path('briefing') / 'briefing-confirmado.json'
+ARQUIVO = caminhos_do_job.BRIEFING
 PASTA_HISTORICO = Path('briefing') / 'historico'
 ARQUIVO_RASCUNHO = Path('rotulagem') / 'briefing-rascunho.json'
 PASTA_RASCUNHO_NO_JOB = 'rotulagem'
@@ -48,11 +48,11 @@ CLASSES = {
     'ajuste_global': 'global', 'estrutura': 'global', 'fora_da_peca': 'fora', 'indeterminado': 'indeterminado',
 }
 INVERSA_DECISAO_10 = {FUNCAO_ESTRUTURA: FUNCAO_FORA, FUNCAO_FORA: FUNCAO_ESTRUTURA}
-ARQUIVO_FORMATOS = Path('specs') / 'formatos-do-job.json'
-ARQUIVO_RASCUNHO_SPECS = Path('specs') / 'rascunho.json'
-ARQUIVO_DS = Path('ds') / 'design-system.json'
-ARQUIVO_CONFERENCIA = Path('fontes') / 'conferencia.json'
-ARQUIVO_LAUDO = Path('laudo') / 'laudo.json'
+ARQUIVO_FORMATOS = caminhos_do_job.FORMATOS_DO_JOB
+ARQUIVO_RASCUNHO_SPECS = caminhos_do_job.RASCUNHO_SPECS
+ARQUIVO_DS = caminhos_do_job.DS
+ARQUIVO_CONFERENCIA = caminhos_do_job.CONFERENCIA_FONTES
+ARQUIVO_LAUDO = caminhos_do_job.LAUDO
 
 DESCRICOES = {
     'pendente_obrigatorio': 'Há decisão obrigatória pendente ou sem valor no briefing.',
@@ -120,9 +120,7 @@ def _erro(codigo, onde=None, **medidas):
     return e
 
 
-def _sha(pasta, rel):
-    arq = Path(pasta) / rel
-    return arquivos.sha256_arquivo(arq) if arq.is_file() else None
+_sha = arquivos_do_job.sha256_do_job
 
 
 def arquivo_de_specs(pasta):
@@ -477,8 +475,8 @@ def importar_teste(pasta, arquivo):
     cabecalho dos arquivos do job de agora. Recusa (ErroBriefing) o briefing que nao passa no esquema ou na
     conferencia, e nunca grava por cima de um briefing confirmado pelo DA."""
     pasta = Path(pasta).resolve()
-    estado = contratos.ler(pasta / 'estado.json', 'estado/1')
-    laudo = contratos.ler(pasta / ARQUIVO_LAUDO, 'laudo/1')
+    estado = arquivos_do_job.ler_estado(pasta)
+    laudo = arquivos_do_job.ler_laudo(pasta)
     dados = arquivos.ler_json(arquivo)
     if not isinstance(dados, dict):
         raise ErroBriefing('O arquivo do briefing não é um objeto JSON.', codigo='uso')
@@ -564,8 +562,8 @@ def conferir_para_entrega(pasta):
     if desatualizado(pasta, b):
         return False, 'briefing_desatualizado'
     try:
-        estado = contratos.ler(Path(pasta) / 'estado.json', 'estado/1')
-        laudo = contratos.ler(Path(pasta) / ARQUIVO_LAUDO, 'laudo/1')
+        estado = arquivos_do_job.ler_estado(pasta)
+        laudo = arquivos_do_job.ler_laudo(pasta)
     except (contratos.ErroContrato, OSError):
         return False, 'briefing_desatualizado'
     if conferir(laudo, b, estado['job_id']):
@@ -596,8 +594,8 @@ def rascunho(pasta):
     (situacao pendente), um item por grupo do topo do quadro e por camada desenhavel, e a sugestao citada da regra da
     decisao 10 nas cobertas. Nao grava: devolve o dicionario e as contagens."""
     pasta = Path(pasta).resolve()
-    estado = contratos.ler(pasta / 'estado.json', 'estado/1')
-    laudo = contratos.ler(pasta / ARQUIVO_LAUDO, 'laudo/1')
+    estado = arquivos_do_job.ler_estado(pasta)
+    laudo = arquivos_do_job.ler_laudo(pasta)
     pend = {'valor': None, 'situacao': 'pendente', 'origem': {'tipo': 'da', 'ref': None}}
     funcoes, cobertas, grupos = [], [], set()
     for c in laudo['camadas']:

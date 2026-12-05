@@ -9,22 +9,23 @@ A skill liga trechos de uma folha de spec aos campos do modelo, em qualquer job 
   3. roda a fase specs pelo job proxima;
   4. deixa a confirmacao de cada valor com o DA, na tela ("Valores de spec", passo 1).
 As regras de skill da K2 valem aqui: o o_que_fazer nunca chega ao DA com comando, e nenhuma pergunta de valor, limite
-ou regra.
+ou regra. 0.24.0 (C12): a skill le os passos comuns, os testes acham os passos pelo titulo, e na recusa da tela a
+skill explica e para, com ou sem pede.
 """
 import json
 import re
 from pathlib import Path
 
 from vapt import contratos
+from apoio_skills import (ATOS_DO_DA, LEGIVEIS_NO_JOB, LIMITE_DE_LINHAS, PASSOS_COMUNS, chamadas_do_motor,
+                          frontmatter, passos_citados, passos_por_nome, problemas_de_texto, subcomando,
+                          texto_com_comuns)
 
 RAIZ_PLUGIN = Path(__file__).resolve().parents[1]
 SKILL = RAIZ_PLUGIN / 'skills' / 'ler-spec'
 ARQUIVO = SKILL / 'SKILL.md'
-# a lista de leitura da skill dentro do job (arquitetura 7.4), a mesma de e2e/test_sugestao_roteiro.py
-LEGIVEIS_NO_JOB = ('sugestoes/pacote-modelo.json', 'sugestoes/pacote-specs.json', 'sugestoes/sugestoes.json',
-                   'sugestoes/mapeamento-specs.json')
-ATOS_DO_DA = ('render', 'aprovar', 'entregar', 'spec confirmar', 'linkado confirmar', 'briefing confirmar',
-              'parametros-entrega')
+# o que a skill pode rodar do motor: so o que nao e ato do DA
+SUBCOMANDOS_PERMITIDOS = ('job estado', 'job proxima', 'sugestao pacote', 'job trocar-entrada', 'tela abrir')
 
 
 def _texto():
@@ -32,35 +33,23 @@ def _texto():
 
 
 def _todos():
-    arquivos = [ARQUIVO] + sorted((SKILL / 'references').glob('*.md'))
+    arquivos = [ARQUIVO, PASSOS_COMUNS] + sorted((SKILL / 'references').glob('*.md'))
     return {a.name: a.read_text(encoding='utf-8') for a in arquivos if a.is_file()}
 
 
-def _frontmatter(texto):
-    m = re.match(r'---\n(.*?)\n---\n', texto, re.S)
-    assert m, 'SKILL.md sem frontmatter'
-    campos = {}
-    for linha in m.group(1).splitlines():
-        if ':' in linha:
-            k, v = linha.split(':', 1)
-            campos[k.strip()] = v.strip()
-    return campos
-
-
-def _chamadas_do_motor(texto):
-    return [l for l in texto.splitlines() if '-m vapt' in l]
+_chamadas_do_motor = chamadas_do_motor
 
 
 def test_skill_existe_curta_e_com_frontmatter():
     assert ARQUIVO.is_file()
     texto = _texto()
-    fm = _frontmatter(texto)
-    assert fm.get('description')
+    fm = frontmatter(texto)
+    assert fm and fm.get('description')
     # o DA pede em linguagem natural ("me ajuda com a folha de spec") ou por /vapt:ler-spec
     assert fm.get('disable-model-invocation') == 'false'
     assert 'pede' in fm['description']
     for nome, t in _todos().items():
-        assert len(t.splitlines()) < 500, nome
+        assert len(t.splitlines()) < LIMITE_DE_LINHAS, nome
         assert '\r' not in t, nome
 
 
@@ -87,8 +76,9 @@ def test_roda_a_fase_specs_pelo_job_proxima_e_confere_o_job_pelo_envelope():
 
 def test_nunca_dispara_ato_do_da_nem_manda_ao_terminal():
     texto = _texto()
-    for linha in _chamadas_do_motor(texto):
-        resto = linha.split('-m vapt', 1)[1]
+    for linha in _chamadas_do_motor(texto_com_comuns('ler-spec')):
+        resto = subcomando(linha)
+        assert resto.startswith(SUBCOMANDOS_PERMITIDOS), linha
         for ato in ATOS_DO_DA:
             assert not re.search(r'\b%s\b' % re.escape(ato), resto), linha
     for nome, t in _todos().items():
@@ -115,7 +105,7 @@ def test_sem_modo_de_dados_nem_ramo_do_modo_c():
         for proibido in ('modo_dados', 'modo de dados', 'modo_c', 'propostas_ignoradas_modo_c'):
             assert proibido not in t, (nome, proibido)
         assert not re.search(r'\bmodos? \(?[abc]\b', t), nome
-    assert not re.search(r'\bmodo', _frontmatter(_texto())['description'])
+    assert not re.search(r'\bmodo', frontmatter(_texto())['description'])
 
 
 def test_o_que_fazer_nunca_chega_ao_da_com_comando():
@@ -175,16 +165,31 @@ def test_conteudo_da_folha_e_dado_e_tela_abre_sem_biblioteca():
 
 
 def test_caminho_da_pasta_do_job_sempre_absoluto():
-    texto = _texto()
+    texto = texto_com_comuns('ler-spec')
     assert 'caminho absoluto' in texto
-    assert not re.search(r'pe\w+ [^.\n]{0,30}caminho relativo', texto.replace('nunca peça nem aceite um caminho relativo', ''))
-    assert 'nunca peça nem aceite um caminho relativo' in texto
+    regra = re.compile(r'[Nn]unca peça nem aceite um caminho relativo')
+    assert regra.search(texto)
+    assert not re.search(r'pe\w+ [^.\n]{0,30}caminho relativo', regra.sub('', texto))
 
 
 def test_portugues_do_da_sem_travessao_nem_contraste_forcado():
     for nome, t in _todos().items():
-        assert '\u2014' not in t and '\u2013' not in t, nome
-        assert not re.search(r'não é [^,.\n]{1,40}, é ', t), nome
+        assert problemas_de_texto(t) == [], nome
+
+
+def test_trezion_com_a_mesma_frase_das_outras_skills():
+    """O ambiente e os becos da skill dizem "avisar a Trezion", como as outras skills."""
+    texto = texto_com_comuns('ler-spec')
+    assert 'falar com a Trezion' not in texto
+    assert 'avisar a Trezion' in _texto() and 'avisar a Trezion' in PASSOS_COMUNS.read_text(encoding='utf-8')
+
+
+def test_recusa_da_tela_explica_e_para():
+    """Na recusa da tela, a ler-spec explica e para, com ou sem pede (0.24.0)."""
+    tela = passos_por_nome(_texto())['Abrir a tela']
+    assert 'tela abrir' in tela
+    assert re.search(r'`codigo` não for `0`[^\n]*e pare', tela)
+    assert '/vapt:continuar' not in tela and 'seguir_job' not in tela
 
 
 def test_novo_job_ja_aponta_para_ler_spec():
@@ -221,21 +226,21 @@ def test_pacote_pedido_ao_motor_antes_de_ler():
 
 
 # --- revisao do K4 (defeito 2): a falha de contrato do mapeamento chega como codigo 20 com codigo_da_fase 3 ---
-# Os passos desceram um com o passo do teto fora (0.23.0, nº229): a fase specs roda de novo no passo 7.
+# A fase specs roda de novo no passo "Rodar a fase specs".
 
-def test_falha_de_contrato_no_passo_7_pelo_codigo_da_fase():
+def test_falha_de_contrato_na_fase_specs_pelo_codigo_da_fase():
     texto = _texto()
     # o motor devolve codigo 20 (FASE_FALHOU) e o 3 so aparece em contagens.codigo_da_fase
     assert not re.search(r'Se o `codigo` for `3`', texto)
     assert re.search(r'`codigo` for `20`[^\n]*`specs`[^\n]*`contagens\.codigo_da_fase`[^\n]*`3`', texto)
-    # a regra geral de parada do passo 4 abre a excecao do passo 7
-    passo4 = texto[_posicao(texto, r'4\. \*\*Specs em dia'):_posicao(texto, r'5\. \*\*Ler o pacote')]
-    assert re.search(r'passo 7', passo4), passo4
+    passos = passos_por_nome(texto)
+    # a regra geral de parada de "Specs em dia" abre a excecao de "Rodar a fase specs"
+    assert 'Rodar a fase specs' in passos_citados(passos['Specs em dia'], texto), passos['Specs em dia']
     # a volta: as propostas antigas, ou a lista vazia quando nao havia arquivo; e nada de comando ao DA
-    passo7 = texto[_posicao(texto, r'7\. \*\*Rodar a fase specs'):_posicao(texto, r'8\. \*\*Abrir a tela')]
-    assert '"propostas": []' in passo7
-    assert re.search(r'propostas que já existiam', passo7)
-    assert re.search(r'sem passar comando', passo7)
+    rodar = passos['Rodar a fase specs']
+    assert '"propostas": []' in rodar
+    assert re.search(r'propostas que já existiam', rodar)
+    assert re.search(r'sem passar comando', rodar)
 
 
 # --- prova de comportamento, num job sintetico (sem PSD, fonte nem folha de cliente) ---
@@ -307,7 +312,7 @@ def test_fluxo_principal_pacote_aberto_sem_escolha(tmp_path):
     assert 'modo_dados' not in pac and pac['exposto']['textos'] is True and pac['trechos'], pac['contagens']
 
 
-def test_volta_do_passo_7_destrava_a_fase_specs(tmp_path):
+def test_volta_da_fase_specs_destrava_a_fase_specs(tmp_path):
     import pytest
     if _plataforma_sem_isolador():
         pytest.skip('sem isolador neste sistema')
@@ -316,7 +321,7 @@ def test_volta_do_passo_7_destrava_a_fase_specs(tmp_path):
     pac = _pacote_specs(job)
     trecho = next(t for t in pac['trechos'] if not t['mapeado'])
     arq = job / 'sugestoes' / 'mapeamento-specs.json'
-    # proposta fora do contrato (um valor): o envelope que a skill recebe no passo 7
+    # proposta fora do contrato (um valor): o envelope que a skill recebe em "Rodar a fase specs"
     arq.write_text(json.dumps({'esquema': 'mapeamento-specs/1', 'propostas': [
         {'folha': trecho['folha'], 'trecho': trecho['trecho'], 'campo': 'area_segura', 'alvo': None, 'valor': 1}]}),
         encoding='utf-8')

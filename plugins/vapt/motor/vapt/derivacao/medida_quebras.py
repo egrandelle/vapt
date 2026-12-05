@@ -40,11 +40,11 @@ import threading
 from collections import OrderedDict
 from pathlib import Path
 
-from vapt import arquivos, contratos
+from vapt import arquivos
 from vapt.briefing import modelo as mb
 from vapt.chromium import navegador, servidor
 from vapt.derivacao import quebras as mq
-from vapt.fontes import casamento, conferencia, medicao
+from vapt.fontes import casamento, conferencia, faces_do_disco, medicao
 
 CACHE_MAX = 512  # numero-neutro: medidas guardadas no processo (cada uma e um dicionario pequeno)
 INTERVALO_SERVIDOR_ABERTO_S = 0.01  # numero-neutro: intervalo de consulta do servidor da pagina, so com o aberto
@@ -98,17 +98,7 @@ def _guardar(chave, medida):
 
 
 def _faces(pasta, estado):
-    leituras, por_sha = [], {}
-    for rel, reg in sorted(estado['entradas'].items()):
-        if not rel.startswith(conferencia.PASTA_ENTRADA):
-            continue
-        arq = Path(pasta) / 'fontes' / 'bruto' / reg['sha256'] / 'leitura.json'
-        if arq.is_file():
-            leitura = contratos.ler(arq, 'leitura-fonte/1')
-            if leitura.get('situacao') == 'lida':
-                leituras.append((reg['sha256'], leitura))
-                por_sha[reg['sha256']] = rel
-    return casamento.montar_faces(leituras), por_sha
+    return faces_do_disco.faces_gravadas(pasta, estado['entradas'])
 
 
 def _conferir(url_entrada, familias, servidos):
@@ -204,7 +194,7 @@ def _na_pagina(textos, faces, servidos, estado):
             ps = r.get('fonte_ps')
             if ps and ps not in pares:
                 pares[ps] = casamento.casar(ps, faces)[0]
-    prefixo = 'dsd-%s' % estado['job_id'][:8]  # numero-neutro: prefixo curto do job no nome da familia
+    prefixo = faces_do_disco.prefixo_do_job(estado['job_id'])
     pagina, plano = medicao.montar(textos, pares, faces, prefixo)
     larguras, tintas, motivo = {}, {}, None
     if not servidos:

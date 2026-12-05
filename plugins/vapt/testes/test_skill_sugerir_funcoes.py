@@ -12,7 +12,8 @@ Os lembretes de transcricao e de /feedback, /bug e /share sairam (nº229, 7); fi
 A taxonomia vai em references/taxonomia-funcoes.md (versao de 29/10/2026, com a revisao da no 12), sem exemplo de cliente.
 
 O teste de comportamento roda as linhas exatas da skill num job sintetico (laudo e miniatura inventados; nenhum PSD,
-fonte ou imagem de cliente).
+fonte ou imagem de cliente). 0.24.0 (C12): a skill le os passos comuns, os testes acham os passos pelo titulo, e a
+recusa da tela e decidida pela chave pede do envelope.
 """
 import hashlib
 import json
@@ -27,17 +28,17 @@ import pytest
 
 from vapt import contratos
 from vapt.sugestao import pacote
+from apoio_skills import (ATOS_DO_DA, LEGIVEIS_NO_JOB, LIMITE_DE_LINHAS, PASSOS_COMUNS, chamadas_do_motor,
+                          frontmatter, passos_citados, passos_por_nome, problemas_de_texto, subcomando,
+                          texto_com_comuns)
 from test_sugestao_apoio import camada, laudo
 
 RAIZ_PLUGIN = Path(__file__).resolve().parents[1]
 SKILL = RAIZ_PLUGIN / 'skills' / 'sugerir-funcoes'
 ARQ = SKILL / 'SKILL.md'
-# a lista de leitura da skill dentro do job (arquitetura 7.4), a mesma de e2e/test_sugestao_roteiro.py
-LEGIVEIS_NO_JOB = ('sugestoes/pacote-modelo.json', 'sugestoes/pacote-specs.json', 'sugestoes/sugestoes.json',
-                   'sugestoes/mapeamento-specs.json')
 TAXONOMIA = SKILL / 'references' / 'taxonomia-funcoes.md'
+# o que a skill pode rodar do motor: so o que nao e ato do DA. A sugerir-funcoes nunca roda as fases do job
 SUBCOMANDOS_PERMITIDOS = ('sugestao pacote', 'sugestao importar', 'tela abrir')
-ATOS_DO_DA = ('render', 'aprovar', 'entregar', 'confirmar', 'parametros-entrega', 'registrar', 'escolher')
 # os nomes de cliente ficam fora do repositorio: quem confere e o test_pacote, com a lista de
 # VAPT_PALAVRAS_PROIBIDAS
 
@@ -47,23 +48,11 @@ def _texto():
 
 
 def _todos():
-    arquivos = [ARQ] + sorted((SKILL / 'references').glob('*.md'))
+    arquivos = [ARQ, PASSOS_COMUNS] + sorted((SKILL / 'references').glob('*.md'))
     return {a.name: a.read_text(encoding='utf-8') for a in arquivos if a.is_file()}
 
 
-def _frontmatter(texto):
-    m = re.match(r'---\n(.*?)\n---\n', texto, re.S)
-    assert m, 'SKILL.md sem frontmatter'
-    return {k.strip(): v.strip() for k, v in (l.split(':', 1) for l in m.group(1).splitlines() if ':' in l)}
-
-
-def _passos(texto):
-    partes = re.split(r'\n(?=\d+\. \*\*)', texto.split('## Passos', 1)[1])
-    return {int(p.split('.', 1)[0]): p for p in partes if re.match(r'\d+\. \*\*', p)}
-
-
-def _chamadas_do_motor(texto):
-    return [l for l in texto.splitlines() if '-m vapt' in l]
+_chamadas_do_motor = chamadas_do_motor
 
 
 def _posicao(texto, padrao):
@@ -79,7 +68,7 @@ def _funcoes():
 # ------------------------------------------------------------------ texto da skill
 def test_skill_existe_curta_e_roda_so_quando_o_da_pede():
     assert ARQ.is_file() and TAXONOMIA.is_file()
-    fm = _frontmatter(_texto())
+    fm = frontmatter(_texto())
     # o DA pede em linguagem natural ("quero sugestoes"): a skill pode ser chamada pelo modelo
     assert fm.get('disable-model-invocation') == 'false'
     desc = fm.get('description', '')
@@ -87,7 +76,7 @@ def test_skill_existe_curta_e_roda_so_quando_o_da_pede():
     assert re.search(r'só quando o DA pede', desc)
     assert not re.search(r'\bmodo', desc)
     for nome, t in _todos().items():
-        assert len(t.splitlines()) < 500, nome
+        assert len(t.splitlines()) < LIMITE_DE_LINHAS, nome
         assert '\r' not in t, nome
 
 
@@ -106,8 +95,9 @@ def test_toda_chamada_do_motor_sem_teto_e_com_o_python_do_interpretador():
 
 
 def test_roda_so_subcomandos_que_nao_sao_ato_do_da():
-    for linha in _chamadas_do_motor(_texto()):
-        resto = linha.split('-m vapt --envelope', 1)[1].strip()
+    # as linhas da skill e as dos passos comuns, que ela le na abertura
+    for linha in _chamadas_do_motor(texto_com_comuns('sugerir-funcoes')):
+        resto = subcomando(linha)
         assert resto.startswith(SUBCOMANDOS_PERMITIDOS), linha
         for ato in ATOS_DO_DA:
             assert not re.search(r'\b%s\b' % re.escape(ato), resto), linha
@@ -221,8 +211,7 @@ def test_sem_lembretes_de_transcricao_nem_de_comandos():
     """0.23.0 (nº229, 7): os lembretes de transcricao e de /feedback, /bug e /share sairam, com o passo Fim. A skill
     termina na tela."""
     texto = _texto()
-    passos = _passos(texto)
-    assert 'tela abrir' in passos[max(passos)]
+    assert 'tela abrir' in passos_por_nome(texto)['A tela']
     for item in ('transcri', '/feedback', '/bug', '/share'):
         assert item not in texto, item
 
@@ -230,23 +219,33 @@ def test_sem_lembretes_de_transcricao_nem_de_comandos():
 def test_avisa_a_letra_desenhada_que_pode_ir_na_miniatura():
     """decisoes-v1.md, 190 (Q7) e 192, mantidas pela 229 (2): a miniatura leva so camada sem texto, mas a letra
     desenhada em pixel ou em forma vetorial pode ir na imagem, e o DA fica sabendo, sem citar modo."""
-    texto = _texto()
-    passos = _passos(texto)
-    tela = passos[max(passos)]
+    tela = passos_por_nome(_texto())['A tela']
     assert re.search(r'miniatura leva só camada sem texto[^\n]*letra desenhada em pixel ou em forma vetorial'
                      r'[^\n]*pode ter ido na imagem', tela)
 
 
 def test_caminho_da_pasta_do_job_sempre_absoluto():
-    texto = _texto()
+    texto = texto_com_comuns('sugerir-funcoes')
     assert 'caminho absoluto' in texto
-    assert 'nunca peça nem aceite um caminho relativo' in texto
+    assert re.search(r'[Nn]unca peça nem aceite um caminho relativo', texto)
 
 
 def test_portugues_do_da_sem_travessao_nem_contraste_forcado():
     for nome, t in _todos().items():
-        assert '\u2014' not in t and '\u2013' not in t, nome
-        assert not re.search(r'não é [^,.\n]{1,40}, é ', t), nome
+        assert problemas_de_texto(t) == [], nome
+
+
+def test_recusa_da_tela_decide_pela_chave_pede():
+    """0.24.0 (C12): a recusa da tela e decidida pela chave pede, e nao pela frase do o_que_fazer. A sugerir-funcoes
+    nunca roda as fases do job: com seguir_job ela indica /vapt:continuar; com doctor, roda o /vapt:doctor."""
+    texto = _texto()
+    tela = passos_por_nome(texto)['A tela']
+    assert not re.search(r'desatualizad', tela)
+    seguir = next(l for l in tela.splitlines() if '`pede` igual a `seguir_job`' in l)
+    assert '/vapt:continuar' in seguir and not passos_citados(seguir, texto)
+    doctor = next(l for l in tela.splitlines() if '`pede` igual a `doctor`' in l)
+    assert '/vapt:doctor' in doctor
+    assert re.search(r'sem `pede`[^\n]*pare', tela)
 
 
 def test_outras_skills_apontam_para_sugerir_funcoes():

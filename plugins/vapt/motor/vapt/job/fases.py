@@ -13,11 +13,16 @@ Uma Fase e um passo que o motor roda sozinho (tipo "fase") ou um portao humano (
   - bloqueio_persiste: a fase que termina com bloqueio (envelope ok_com_bloqueio) grava o bloqueio no estado, e ele
     continua no job estado e em todo job proxima seguinte ate a fase rodar de novo sem bloqueio (o DA troca ou
     remove a entrada, ou libera pela entrada propria). Enquanto houver bloqueio, o job nao fica concluido.
+
+As cadeias de entradas, saidas e refeitas vem de vapt.caminhos_do_job (0.24.0). O texto delas e chave do hash gravado
+no estado.json, e por isso um teste prende a lista literal (test_arquivos_do_job.py).
 """
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+
+from vapt import caminhos_do_job
 
 
 @dataclass(frozen=True)
@@ -69,8 +74,8 @@ SE_A_FASE_FALHA = ('Peça ao Claude para seguir o job; se a falha voltar, peça 
 FASES_M1 = (
     Fase(id='ler', tipo='fase', descricao='Leitura isolada do PSD e laudo',
          # entrada/campanha: o laudo propoe o casamento de cada smart object linkado com os arquivos dela
-         entradas=('entrada/kv.*', 'entrada/campanha'), saidas=('laudo/laudo.json',),
-         refeitas=('sugestoes/pacote-modelo.json',),
+         entradas=(caminhos_do_job.PADRAO_KV, caminhos_do_job.CAMPANHA), saidas=(caminhos_do_job.LAUDO.as_posix(),),
+         refeitas=(caminhos_do_job.PACOTE_MODELO.as_posix(),),
          comando=comando_motor('ler'),
          o_que_fazer='A leitura do PSD falhou. ' + SE_A_FASE_FALHA + ' Se o arquivo foi recusado, salve o PSD de novo '
                      'no Photoshop e peça ao Claude para trocar a entrada do job.'),
@@ -86,10 +91,10 @@ def _fase_ds(anteriores):
     """Fase ds (M2): design system da peca e limites do job. Vem depois de ler e, quando a esteira tem, da
     conferencia de fontes; sem fontes/conferencia.json, sai com a pendencia "fontes nao conferidas"."""
     return Fase(id='ds', tipo='fase', descricao='Design system da peça e limites do job',
-                entradas=('laudo/laudo.json', 'laudo/bruto/*/estrutura.json', 'fontes/conferencia.json',
-                          'parametros/cor.json'),
+                entradas=(caminhos_do_job.LAUDO.as_posix(), caminhos_do_job.PADRAO_ESTRUTURAS,
+                          caminhos_do_job.CONFERENCIA_FONTES.as_posix(), caminhos_do_job.PARAMETROS_COR.as_posix()),
                 depende_de=tuple(f.id for f in anteriores if f.id in ('ler', 'fontes')),
-                saidas=('ds/design-system.json', 'ds/limites.json'),
+                saidas=(caminhos_do_job.DS.as_posix(), caminhos_do_job.LIMITES_DS.as_posix()),
                 # o preparo das silhuetas (0.10.0, decisao 199): o job de antes nunca as gravou, e a fase so roda de
                 # novo quando o hash dela muda (vapt.ds.silhueta.hash_do_preparo)
                 externas=(('externa:preparo-silhueta', lambda: _silhueta().hash_do_preparo()),),
@@ -104,8 +109,8 @@ FASE_FONTES = Fase(
     id='fontes', tipo='fase', descricao='Conferência das fontes contra os arquivos enviados',
     # a declaracao do DA de texto como imagem (0.9.1) tambem e entrada: a conferencia a aplica. Sem o arquivo, o hash e
     # None nos dois lados, e o job de antes nao fica desatualizado
-    entradas=('entrada/fontes', 'briefing/texto-como-imagem.json'), depende_de=('ler',),
-    saidas=('fontes/conferencia.json',),
+    entradas=(caminhos_do_job.ENTRADA_FONTES, caminhos_do_job.TEXTO_COMO_IMAGEM.as_posix()), depende_de=('ler',),
+    saidas=(caminhos_do_job.CONFERENCIA_FONTES.as_posix(),),
     comando=comando_motor('fontes', 'conferir'),
     # arquivo faltando, nome sem par, glifo faltando e fallback param o job (arquitetura-v1.md, 4.5); divergencia
     # de largura pede decisao do DA. Os dois casos ficam no estado ate a fase rodar sem bloqueio. Licenca nao entra
@@ -114,7 +119,7 @@ FASE_FONTES = Fase(
     o_que_fazer='A conferência de fontes falhou. ' + SE_A_FASE_FALHA)
 FASE_LAUDO_FONTES = Fase(
     id='laudo-fontes', tipo='fase', descricao='Segunda passada do laudo com a conferência de fontes (regra B3)',
-    depende_de=('ler', 'fontes'), saidas=('laudo/laudo-fontes.json',),
+    depende_de=('ler', 'fontes'), saidas=(caminhos_do_job.LAUDO_FONTES.as_posix(),),
     comando=comando_motor('fontes', 'laudo'),
     o_que_fazer='A segunda passada do laudo falhou. ' + SE_A_FASE_FALHA)
 
@@ -135,9 +140,10 @@ FASE_SPECS = Fase(
     id='specs', tipo='fase', descricao='Rascunho das specs do veiculador a partir das folhas',
     # 0.9.2: os formatos que o DA digita na tela, sem folha de spec (vapt.specs.digitados), tambem sao entrada. Sem o
     # arquivo, o hash e None nos dois lados, e o job de antes nao fica desatualizado
-    entradas=('entrada/specs', 'specs/confirmacoes.json', 'sugestoes/mapeamento-specs.json',
-              'briefing/formatos-digitados.json'),
-    saidas=('specs/rascunho.json', 'specs/formatos-do-job.json'), refeitas=('sugestoes/pacote-specs.json',),
+    entradas=(caminhos_do_job.ENTRADA_SPECS, caminhos_do_job.CONFIRMACOES_SPECS.as_posix(),
+              caminhos_do_job.MAPEAMENTO_SPECS.as_posix(), caminhos_do_job.FORMATOS_DIGITADOS.as_posix()),
+    saidas=(caminhos_do_job.RASCUNHO_SPECS.as_posix(), caminhos_do_job.FORMATOS_DO_JOB.as_posix()),
+    refeitas=(caminhos_do_job.PACOTE_SPECS.as_posix(),),
     comando=comando_motor('spec', 'importar'),
     externas=(('externa:biblioteca-specs', lambda: _specs_importar().hash_da_biblioteca()),
               ('externa:limites-specs', lambda: _specs_importar().hash_dos_limites())),

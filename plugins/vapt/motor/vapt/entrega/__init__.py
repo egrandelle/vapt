@@ -41,6 +41,7 @@ arquivo que reprova em aprovados, nenhum arquivo de fonte) e o manifesto da raiz
 """
 from pathlib import Path
 
+from vapt import caminhos_do_job
 from vapt.resultado import Codigo, Resultado
 
 O_QUE_FAZER_RECUSA = ('A entrega foi recusada. Veja o código de cada formato; com o briefing de teste, a entrega fica '
@@ -135,7 +136,7 @@ def _aprovar(args):
         disparo = humano.exigir('aprovar')
     except humano.ErroHumano as e:
         return _recusa_terminal('aprovar', pasta, str(e))
-    if not (pasta / 'estado.json').is_file():
+    if not caminhos_do_job.eh_job(pasta):
         return _sem_job('aprovar', pasta)
     formatos = list(dict.fromkeys(args.formato))
     # o mesmo nucleo do ato de aprovar da tela (M7b, B4): conferir, previa, pergunta sem a trava, confirmar
@@ -194,7 +195,7 @@ def _entregar(args):
         disparo = humano.exigir('entregar')
     except humano.ErroHumano as e:
         return _recusa_terminal('entregar', pasta, str(e))
-    if not (pasta / 'estado.json').is_file():
+    if not caminhos_do_job.eh_job(pasta):
         return _sem_job('entregar', pasta)
     try:
         with nucleo.Trava(pasta):
@@ -310,7 +311,7 @@ def _parametros_entrega(args):
         disparo = humano.exigir('parametros-entrega')
     except humano.ErroHumano as e:
         return _recusa_terminal('parametros-entrega', pasta, str(e))
-    if not (pasta / 'estado.json').is_file():
+    if not caminhos_do_job.eh_job(pasta):
         return _sem_job('parametros-entrega', pasta)
     valores, limpar = _pedido_de_parametros(args)
     if not valores and not limpar:
@@ -369,7 +370,7 @@ def _parametros_entrega(args):
 def _conferir_entrega(args):
     from vapt.entrega import validar
     pasta = Path(args.job).resolve()
-    if not (pasta / 'estado.json').is_file():
+    if not caminhos_do_job.eh_job(pasta):
         return _sem_job('conferir-entrega', pasta)
     s = validar.conferir_entrega(pasta)
     cont = {'arquivos': s['arquivos'], 'conferem': s['conferem'], 'arquivos_de_fonte': s['arquivos_de_fonte']}

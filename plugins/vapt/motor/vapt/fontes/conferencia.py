@@ -22,13 +22,13 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 
-from vapt import arquivos, contratos, limites, plataforma
+from vapt import arquivos, arquivos_do_job, caminhos_do_job, contratos, limites, plataforma
 from vapt.chromium import navegador, servidor
-from vapt.fontes import casamento, leitura, medicao
+from vapt.fontes import casamento, faces_do_disco, leitura, medicao
 
-ESQUEMA = 'conferencia-fontes/1'
-ARQUIVO = Path('fontes') / 'conferencia.json'
-PASTA_ENTRADA = 'entrada/fontes/'
+ESQUEMA = arquivos_do_job.ESQUEMA_CONFERENCIA_FONTES
+ARQUIVO = caminhos_do_job.CONFERENCIA_FONTES
+PASTA_ENTRADA = caminhos_do_job.PREFIXO_FONTES
 # o perfil do Chromium fica numa pasta temporaria curta da maquina, criada e apagada pelo motor (navegador.perfil_curto)
 PERFIL_TEMPORARIO = 'pasta temporaria curta do motor, apagada no fim'
 LINK_CONTROLE = '<link rel="stylesheet" href="%s">' % servidor.ROTA_CONTROLE
@@ -140,12 +140,12 @@ def bytes_para_servir(dados, face):
 # ------------------------------------------------------------------ conferencia
 def _ler_arquivos(pasta_job, estado, plat):
     """Le cada arquivo de entrada/fontes/ no filho. Devolve (leituras [(sha, leitura)], arquivos, caminhos)."""
-    bruto = pasta_job / 'fontes' / 'bruto'
+    bruto = pasta_job / caminhos_do_job.BRUTO_FONTES
     trabalho = pasta_job / 'fontes' / '.trabalho'
     shutil.rmtree(bruto, ignore_errors=True)
     shutil.rmtree(trabalho, ignore_errors=True)
     leituras, saida, caminhos = [], [], {}
-    rels = sorted(r for r in estado['entradas'] if r.startswith(PASTA_ENTRADA))
+    rels = caminhos_do_job.rels_de_fonte(estado['entradas'])
     for n, rel in enumerate(rels, 1):
         sha = estado['entradas'][rel]['sha256']
         caminho = pasta_job / rel
@@ -182,9 +182,9 @@ def conferir(pasta_job, *, plat=None, usar_chromium=True, cache_control='no-stor
     """Roda a conferencia e grava fontes/conferencia.json. Devolve a conferencia."""
     pasta_job = Path(pasta_job).resolve()
     plat = plat or plataforma.obter()
-    estado = contratos.ler(pasta_job / 'estado.json', 'estado/1')
-    laudo_arq = pasta_job / 'laudo' / 'laudo.json'
-    laudo = contratos.ler(laudo_arq, 'laudo/1')
+    estado = arquivos_do_job.ler_estado(pasta_job)
+    laudo_arq = pasta_job / caminhos_do_job.LAUDO
+    laudo = arquivos_do_job.ler_laudo(pasta_job)
     leituras, arqs, caminhos = _ler_arquivos(pasta_job, estado, plat)
     faces = casamento.montar_faces(leituras)
     servidos = {}
@@ -205,7 +205,7 @@ def conferir(pasta_job, *, plat=None, usar_chromium=True, cache_control='no-stor
         face, metodo, n = casamento.casar(ps, faces)
         pares[ps], metodos[ps], n_cands[ps] = face, metodo, n
 
-    prefixo = 'dsd-%s' % estado['job_id'][:8]  # numero-neutro: prefixo curto do job no nome da familia
+    prefixo = faces_do_disco.prefixo_do_job(estado['job_id'])
     pagina, plano = medicao.montar(camadas_texto, pares, faces, prefixo)
     chromium = {'feito': False, 'motivo': None, 'versao': None, 'playwright': navegador.versao_playwright()}
     resposta = None

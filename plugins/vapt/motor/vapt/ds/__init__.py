@@ -20,7 +20,7 @@ que devolve as cores convertidas; as metricas da fonte chegam prontas na confere
 """
 from pathlib import Path
 
-from vapt import __version__, contratos, limites
+from vapt import __version__, arquivos_do_job, caminhos_do_job, contratos, limites
 from vapt import cor as mod_cor
 from vapt.arquivos import sha256_arquivo
 from vapt.ds import silhueta as mod_silhueta
@@ -31,12 +31,12 @@ from vapt.resultado import Codigo, Resultado
 ESQUEMA_DS = 'design-system/1'
 ESQUEMA_LIMITES = 'limites/1'
 ESQUEMA_PARAMETROS = 'ds-parametros-cor/1'
-ESQUEMA_CONFERENCIA = 'conferencia-fontes/1'
-ARQUIVO_DS = Path('ds') / 'design-system.json'
-ARQUIVO_LIMITES = Path('ds') / 'limites.json'
-ARQUIVO_PARAMETROS = Path('parametros') / 'cor.json'
-ARQUIVO_CONFERENCIA = Path('fontes') / 'conferencia.json'
-ARQUIVO_LAUDO = Path('laudo') / 'laudo.json'
+ESQUEMA_CONFERENCIA = arquivos_do_job.ESQUEMA_CONFERENCIA_FONTES
+ARQUIVO_DS = caminhos_do_job.DS
+ARQUIVO_LIMITES = caminhos_do_job.LIMITES_DS
+ARQUIVO_PARAMETROS = caminhos_do_job.PARAMETROS_COR
+ARQUIVO_CONFERENCIA = caminhos_do_job.CONFERENCIA_FONTES
+ARQUIVO_LAUDO = caminhos_do_job.LAUDO
 TIPOS_CANDIDATOS_SUJEITO = ('pixel', 'smart_embutido')
 # limites do registro que o ds cita no limites.json do job
 LIMITES_DO_JOB = ('cor.intent_saida', 'cor.compensacao_ponto_preto', 'cor.saida_perfil_embutido',
@@ -63,10 +63,10 @@ class ErroDs(Exception):
 
 # ------------------------------------------------------------------ entradas
 def _ler_estrutura(pasta_bruta):
-    caminho = pasta_bruta / 'estrutura.json'
+    caminho = pasta_bruta / caminhos_do_job.NOME_ESTRUTURA
     if not caminho.is_file():
         return None
-    return contratos.ler(caminho, 'estrutura/1')
+    return contratos.ler(caminho, arquivos_do_job.ESQUEMA_ESTRUTURA)
 
 
 def ler_conferencia(pasta):
@@ -172,7 +172,7 @@ def _sujeitos(camadas, laudo_por_id, pasta_laudo):
             continue
         # com mascara raster ativa, o leitor grava o alfa visivel (alfa vezes mascara): ele decide o recorte
         sha_alfa = px.get('alfa_visivel_sha256') or px['asset_sha256']
-        caminho = pasta_laudo / 'assets' / ('%s.png' % sha_alfa)
+        caminho = pasta_laudo / caminhos_do_job.PASTA_ASSETS / ('%s.png' % sha_alfa)
         item = {'camada': lid, 'tipo': tipo, 'asset_sha256': px['asset_sha256'],
                 'alfa': 'alfa_visivel_com_mascara' if px.get('alfa_visivel_sha256') else 'alfa_da_camada'}
         from PIL import Image
@@ -214,7 +214,8 @@ def _referencias_do_psd(tipografia, medidas, arquivo_sha256):
         refs.append({'id': 'psd.folga_tinta_min', 'valor': v, 'unidade': 'px do documento', 'camada': lid,
                      'nota': 'Menor distância da tinta de uma camada visível até a borda da área de referência.'})
     for r in refs:
-        r.update(fonte={'arquivo': 'laudo/laudo.json', 'arquivo_sha256': arquivo_sha256, 'camada': r.pop('camada')},
+        r.update(fonte={'arquivo': caminhos_do_job.LAUDO.as_posix(), 'arquivo_sha256': arquivo_sha256,
+                        'camada': r.pop('camada')},
                  situacao='referencia_do_psd', efeito='registra', piso=False)
     return refs
 
@@ -242,7 +243,7 @@ def montar(pasta_laudo, laudo, estrutura, conferencia, parametros, *, sha_confer
     """Monta (design_system, limites) a partir das entradas ja lidas e validadas."""
     pasta_laudo = Path(pasta_laudo)
     sha = laudo['origem']['sha256']
-    pasta_bruta = pasta_laudo / 'bruto' / sha
+    pasta_bruta = pasta_laudo / caminhos_do_job.PASTA_BRUTO / sha
     doc = estrutura['documento']
     icc, indisponivel = _icc(pasta_bruta, doc)
     camadas = estrutura['camadas']
@@ -321,11 +322,11 @@ def executar_montar(pasta, com_silhuetas=False):
     if not caminho_laudo.is_file():
         raise ErroDs('O laudo do job ainda não existe.', o_que_fazer='A leitura vem antes. Peça ao Claude para '
                                                                   'seguir o job (/vapt:continuar).')
-    laudo = contratos.ler(caminho_laudo, 'laudo/1')
+    laudo = arquivos_do_job.ler_laudo(pasta)
     sha = laudo['origem']['sha256']
     pasta_laudo = caminho_laudo.parent
-    caminho_estrutura = pasta_laudo / 'bruto' / sha / 'estrutura.json'
-    estrutura = _ler_estrutura(caminho_estrutura.parent)
+    caminho_estrutura = arquivos_do_job.caminho_estrutura(pasta, sha)
+    estrutura = arquivos_do_job.ler_estrutura(pasta, sha) if caminho_estrutura.is_file() else None
     if estrutura is None:
         raise ErroDs('A leitura do documento não deixou a estrutura bruta: o arquivo foi recusado na leitura.',
                      o_que_fazer='Veja as recusas no laudo e peça ao Claude para trocar o KV do job '

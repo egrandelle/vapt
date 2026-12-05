@@ -9,6 +9,9 @@
    nunca os repassa ao DA (no 159).
 4. Nenhuma chamada do motor leva --teto-modo-dados (o teto saiu na 0.23.0, nº229) nem --biblioteca (a biblioteca da
    agencia saiu na 0.19.0, nº213); a skill nunca pergunta valor, limite ou regra.
+5. 0.24.0 (C12): a skill le os passos comuns e decide a recusa da tela pela chave pede do envelope, e nao pela frase do
+   o_que_fazer. Com seguir_job ela volta as fases do motor uma vez so; com doctor, roda o /vapt:doctor. Os testes
+   acham os passos pelo titulo.
 """
 import json
 import re
@@ -16,8 +19,10 @@ import subprocess
 import sys
 from pathlib import Path
 
-from vapt import contratos, humano
+from vapt import contratos
 from vapt.job import nucleo
+from apoio_skills import (ATOS_DO_DA, LIMITE_DE_LINHAS, PASSOS_COMUNS, chamadas_do_motor, frontmatter,
+                          passos_citados, passos_por_nome, problemas_de_texto, subcomando, texto_com_comuns)
 
 RAIZ_PLUGIN = Path(__file__).resolve().parents[1]
 SKILL = RAIZ_PLUGIN / 'skills' / 'continuar'
@@ -31,33 +36,21 @@ def _texto():
 
 
 def _textos():
-    arquivos = [ARQ] + sorted((SKILL / 'references').glob('*.md'))
+    arquivos = [ARQ, PASSOS_COMUNS] + sorted((SKILL / 'references').glob('*.md'))
     return {a.name: a.read_text(encoding='utf-8') for a in arquivos if a.is_file()}
 
 
-def _frontmatter(texto):
-    m = re.match(r'---\n(.*?)\n---\n', texto, re.S)
-    assert m, 'SKILL.md sem frontmatter'
-    return dict(l.split(':', 1) for l in m.group(1).splitlines() if ':' in l)
-
-
-def _passos(texto):
-    """{numero: texto do passo} pelos itens '<n>. **Titulo.**' da secao Passos."""
-    partes = re.split(r'\n(?=\d+\. \*\*)', texto.split('## Passos', 1)[1])
-    return {int(p.split('.', 1)[0]): p for p in partes if re.match(r'\d+\. \*\*', p)}
-
-
-def _chamadas_do_motor(texto):
-    return [l for l in texto.splitlines() if '-m vapt' in l]
+_chamadas_do_motor = chamadas_do_motor
 
 
 def test_skill_existe_curta_e_com_descricao():
     texto = _texto()
-    meta = _frontmatter(texto)
-    assert 'description' in meta and re.search(r'continu|retom', meta['description'], re.I)
-    assert meta.get('disable-model-invocation', '').strip() in ('true', 'false')
-    assert len(texto.splitlines()) < 500
-    assert '\r' not in texto
+    meta = frontmatter(texto)
+    assert meta and 'description' in meta and re.search(r'continu|retom', meta['description'], re.I)
+    assert meta.get('disable-model-invocation', '') in ('true', 'false')
+    for nome, t in _textos().items():
+        assert len(t.splitlines()) < LIMITE_DE_LINHAS, nome
+        assert '\r' not in t, nome
 
 
 def test_estado_vem_do_envelope_e_nunca_do_arquivo():
@@ -80,11 +73,12 @@ def test_toda_chamada_do_motor_sem_teto():
 
 
 def test_so_roda_o_que_nao_e_ato_do_da():
-    for l in _chamadas_do_motor(_texto()):
-        resto = l.split('-m vapt --envelope', 1)[1].strip()
+    # as linhas da skill e as dos passos comuns, que ela le na abertura
+    for l in _chamadas_do_motor(texto_com_comuns('continuar')):
+        resto = subcomando(l)
         assert resto.startswith(SUBCOMANDOS_PERMITIDOS), l
-        for ato in humano.COMANDOS:
-            assert ' %s ' % ato not in ' %s ' % resto.split('"')[0], l
+        for ato in ATOS_DO_DA:
+            assert ' %s ' % ato not in ' %s ' % resto, l
 
 
 def test_fase_do_motor_roda_e_clique_do_da_reabre_a_tela():
@@ -98,22 +92,19 @@ def test_fase_do_motor_roda_e_clique_do_da_reabre_a_tela():
     assert re.search(r'clique[^.\n]*DA[^.\n]*tela|clique dele na tela', texto)
 
 
-def test_passos_alinhados_com_as_referencias_do_novo_job():
-    """A skill usa o fluxo.md e o regras-do-modelo.md do novo-job, que citam 'passo 6' e 'passo 7 da skill'. Os
-    mesmos numeros aqui dizem a mesma coisa: o passo 6 troca o arquivo e o passo 7 abre a tela. Com o passo do teto fora
-    (0.23.0, nº229), a pasta do job e o passo 2."""
+def test_passos_pelo_titulo_e_referencias_do_novo_job():
+    """A skill usa o fluxo.md e o regras-do-modelo.md do novo-job, que citam os passos "Trocar uma fonte ou uma folha"
+    e "Abrir a tela" pelo titulo. A continuar tem esses passos, com o que eles fazem."""
     texto = _texto()
-    passos = _passos(texto)
-    assert 'Pasta do job' in passos[2] and 'biblioteca' not in passos[2].lower()
-    assert 'trocar-entrada' in passos[6] and 'remover-entrada' in passos[6]
-    assert 'tela abrir' in passos[7]
-    assert any('job proxima' in l for l in passos[5].splitlines())
-    assert 'os passos 6 e 7 citados nelas' in texto
-    refs = RAIZ_PLUGIN / 'skills' / 'novo-job' / 'references'
-    citados = set()
-    for ref in ('regras-do-modelo.md', 'fluxo.md'):
-        citados |= set(re.findall(r'passo (\d) da skill', (refs / ref).read_text(encoding='utf-8')))
-    assert citados == {'6', '7'}, citados
+    passos = passos_por_nome(texto)
+    assert 'biblioteca' not in passos['Pasta do job'].lower()
+    assert 'job estado' in passos['Estado']
+    assert any('job proxima' in l for l in passos['Fases do motor'].splitlines())
+    trocar = passos['Trocar uma fonte ou uma folha']
+    assert 'trocar-entrada' in trocar and 'remover-entrada' in trocar
+    assert 'tela abrir' in passos['Abrir a tela']
+    # o aviso de que os numeros dos passos batem com os do novo-job saiu: a citacao e pelo titulo
+    assert not re.search(r'passos \d+ e \d+ citados', texto)
     for ref in ('regras-do-modelo.md', 'fluxo.md', 'glossario.md'):
         assert '${CLAUDE_PLUGIN_ROOT}/skills/novo-job/references/%s' % ref in texto
 
@@ -127,10 +118,11 @@ def test_caminhos_do_plugin_so_pela_raiz_e_referencias_existem():
     for m in re.finditer(r'(\S*)skills/', texto):
         assert m.group(1).endswith('${CLAUDE_PLUGIN_ROOT}/'), m.group(0)
     assert '${CLAUDE_PLUGIN_DATA}/interpretador.json' in texto
+    assert '${CLAUDE_PLUGIN_ROOT}/references/passos-comuns.md' in texto
 
 
 def test_pasta_do_job_so_por_caminho_absoluto():
-    texto = _texto()
+    texto = texto_com_comuns('continuar')
     assert 'caminho absoluto' in texto and 'Copiar como caminho' in texto
     assert re.search(r'nunca[^.\n]*caminho relativo', texto, re.I)
 
@@ -171,15 +163,14 @@ def test_fim_sem_lembretes_de_transcricao_nem_de_comandos():
     """0.23.0 (nº229, 7): os lembretes de transcricao e de /feedback, /bug e /share sairam; a informacao fica so na
     arquitetura, 7.5. O fim segue com o proximo marco da entrega."""
     texto = _texto()
-    assert 'próximo marco' in _passos(texto)[max(_passos(texto))]
+    assert 'próximo marco' in passos_por_nome(texto)['Fim']
     for item in ('/feedback', '/bug', '/share', 'transcri'):
         assert item not in texto, item
 
 
 def test_texto_sem_travessao_sem_meia_risca_e_sem_contraste_forcado():
     for nome, t in _textos().items():
-        assert '\u2014' not in t and '\u2013' not in t, nome
-        assert not re.search(r'não é [^,.\n]{1,40}, é ', t), nome
+        assert problemas_de_texto(t) == [], nome
 
 
 def _rodar(*argumentos):
@@ -228,15 +219,42 @@ def test_bloqueio_com_fase_do_motor_pendente_traz_a_fase_pendente():
     assert nucleo.bloqueios_pendentes(estado, avaliacao, nucleo.ESTEIRA)
 
 
-def test_passo_4_roda_as_fases_pendentes_antes_de_tratar_o_bloqueio():
-    """Revisao K2: o ramo de bloqueio do passo 4 so vale com as fases em dia (fases_validas igual a fases). Com fase
-    do motor pendente, a skill segue o passo 5 mesmo com bloqueio, e nunca explica o bloqueio pela fase pendente. Os
-    numeros desceram um com o passo do teto fora (0.23.0, nº229)."""
-    passos = _passos(_texto())
-    assert not re.search(r'nula quando as fases estão em dia\)', passos[3])
-    ramos = [l for l in passos[4].splitlines() if l.lstrip().startswith('- ')]
+def test_decidir_roda_as_fases_pendentes_antes_de_tratar_o_bloqueio():
+    """Revisao K2: o ramo de bloqueio de "Decidir" so vale com as fases em dia (fases_validas igual a fases). Com fase
+    do motor pendente, a skill segue para as fases do motor mesmo com bloqueio, e nunca explica o bloqueio pela fase
+    pendente."""
+    texto = _texto()
+    passos = passos_por_nome(texto)
+    assert not re.search(r'nula quando as fases estão em dia\)', passos['Estado'])
+    ramos = [l for l in passos['Decidir'].splitlines() if l.lstrip().startswith('- ')]
     pendente = [i for i, l in enumerate(ramos) if '`contagens.fases_validas`' in l and 'menor' in l]
     bloqueio = [i for i, l in enumerate(ramos) if '`contagens.bloqueios_pendentes`' in l and 'maior que zero' in l]
     assert pendente and bloqueio and pendente[0] < bloqueio[0]
-    assert 'passo 5' in ramos[pendente[0]] and re.search(r'mesmo com bloqueio', ramos[pendente[0]])
+    assert 'Fases do motor' in passos_citados(ramos[pendente[0]], texto)
+    assert re.search(r'mesmo com bloqueio', ramos[pendente[0]])
     assert re.search(r'`contagens.fases_validas`[^\n]*igual[^\n]*`contagens.fases`', ramos[bloqueio[0]])
+
+
+def test_recusa_da_tela_decide_pela_chave_pede():
+    """0.24.0 (C12): a recusa da tela e decidida pela chave pede do envelope, e nao pela frase do o_que_fazer. Com
+    seguir_job, a skill volta as fases do motor uma vez so: se a tela recusar de novo com o mesmo pede, ela explica e
+    para. Sem a guarda, o sem_briefing viraria laco (o job proxima sai concluido e a tela recusa de novo)."""
+    texto = _texto()
+    tela = passos_por_nome(texto)['Abrir a tela']
+    assert not re.search(r'desatualizad', tela)
+    seguir = next(l for l in tela.splitlines() if '`pede` igual a `seguir_job`' in l)
+    assert 'Fases do motor' in passos_citados(seguir, texto)
+    assert re.search(r'uma vez só', seguir)
+    assert re.search(r'recusar de novo com o mesmo `pede`[^\n]*pare', seguir)
+    doctor = next(l for l in tela.splitlines() if '`pede` igual a `doctor`' in l)
+    assert '/vapt:doctor' in doctor
+    assert re.search(r'sem `pede`[^\n]*pare', tela)
+
+
+def test_regra_dos_comandos_decide_primeiro_por_pede():
+    """A regra dos comandos da skill decide primeiro pelo pede; sem ele, vale o que o o_que_fazer cita."""
+    regras = _texto().split('## Regras desta skill', 1)[1].split('## Passos', 1)[0]
+    regra = next(l for l in regras.splitlines() if '`pede`' in l)
+    assert re.search(r'`pede`[^\n]*`seguir_job`[^\n]*`doctor`[^\n]*[Ss]em `pede`', regra)
+    assert '/vapt:doctor' in regra
+    assert 'cita uma skill do Vapt' in regras

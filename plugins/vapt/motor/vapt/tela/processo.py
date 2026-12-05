@@ -33,7 +33,7 @@ import os
 import sys
 from pathlib import Path
 
-from vapt import rastro
+from vapt import caminhos_do_job, rastro
 from vapt.resultado import Codigo
 
 PRONTO = 'pronto'
@@ -182,7 +182,7 @@ def _registrar_recusa(pasta, **campos):
     """Evento tela_recusou no log do job, so quando a pasta e um job (codigos e nomes de excecao, sem texto)."""
     from vapt.job import nucleo
     try:
-        if (pasta / nucleo.ARQUIVO_ESTADO).is_file():
+        if caminhos_do_job.eh_job(pasta):
             nucleo.registrar_evento(pasta, 'tela_recusou', **campos)
     except OSError:
         pass

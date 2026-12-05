@@ -218,21 +218,20 @@ def contexto(pasta, formato):
     formato, o master aberto, o render.json, os parametros de cor do job e a derivacao (None sem ela)."""
     from PIL import Image
     from vapt.briefing import modelo as mb
-    from vapt.derivacao import nucleo as nd
+    from vapt import arquivos_do_job, caminhos_do_job
     from vapt.entrega import portao
     from vapt.render import execucao
     pasta = Path(pasta).resolve()
     fmt = next(f for f in mb.ler(pasta)['formatos'] if f['id'] == formato)
-    base = pasta / 'render' / formato
-    with Image.open(io.BytesIO((base / 'master.png').read_bytes())) as img:
+    base = pasta / caminhos_do_job.render_do_formato(formato)
+    with Image.open(io.BytesIO((base / caminhos_do_job.NOME_MASTER).read_bytes())) as img:
         img.load()
         master = img.copy()
-    arq_der = pasta / nd.PASTA / ('%s.json' % formato)
     return {'formato': fmt, 'spec': codificar.spec_confirmada(pasta, fmt.get('chave')),
             'parametros': portao.parametros_de_entrega(pasta).get(formato) or {}, 'master': master,
-            'render': contratos.ler(base / 'render.json', execucao.ESQUEMA_RENDER),
+            'render': contratos.ler(base / caminhos_do_job.NOME_RENDER, execucao.ESQUEMA_RENDER),
             'cor': codificar.parametros_de_cor(pasta),
-            'derivacao': contratos.ler(arq_der, nd.ESQUEMA) if arq_der.is_file() else None,
+            'derivacao': arquivos_do_job.ler_derivacao(pasta, formato),
             'arquivo_specs': mb.ARQUIVO_FORMATOS.as_posix()}
 
 

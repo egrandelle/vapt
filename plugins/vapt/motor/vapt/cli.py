@@ -18,8 +18,8 @@ import io
 import json
 import sys
 
-from vapt import __version__, rastro
-from vapt.resultado import Codigo, Resultado
+from vapt import __version__, caminhos_do_job, rastro
+from vapt.resultado import PEDIDOS, Codigo, Resultado
 
 # modulo -> subcomandos que ele registra (usados so para o aviso de "nao disponivel" se o modulo faltar)
 COMPONENTES = (
@@ -95,11 +95,16 @@ def montar_analisador():
 
 
 def envelope_minimo(resultado):
-    """Envelope sem conteudo. Usado quando o modulo de envelope nao esta instalado."""
-    return {'esquema': 'envelope/1', 'comando': resultado.comando, 'fase': resultado.fase,
-            'situacao': resultado.situacao, 'codigo': int(resultado.codigo), 'o_que_fazer': resultado.o_que_fazer,
-            'contagens': dict(resultado.contagens), 'ids': dict(resultado.ids), 'numeros': dict(resultado.numeros),
-            'segredos_bloqueados': 0}
+    """Envelope sem conteudo. Usado quando o modulo de envelope nao esta instalado. Leva pede como
+    sugestao.envelope.campos_fixos: depois de segredos_bloqueados e so com valor de PEDIDOS."""
+    env = {'esquema': 'envelope/1', 'comando': resultado.comando, 'fase': resultado.fase,
+           'situacao': resultado.situacao, 'codigo': int(resultado.codigo), 'o_que_fazer': resultado.o_que_fazer,
+           'contagens': dict(resultado.contagens), 'ids': dict(resultado.ids), 'numeros': dict(resultado.numeros),
+           'segredos_bloqueados': 0}
+    pede = getattr(resultado, 'pede', None)
+    if pede in PEDIDOS:
+        env['pede'] = pede
+    return env
 
 
 def _modulo_envelope():
@@ -155,7 +160,7 @@ def _conferir_pacotes(args):
         return
     try:
         pasta = Path(pasta).resolve()
-        if not (pasta / 'estado.json').is_file():
+        if not caminhos_do_job.eh_job(pasta):
             return
         from vapt.sugestao import pacote
         pacote.conferir_pacotes(pasta)
@@ -216,7 +221,7 @@ def principal(argv=None):
         resultado = Resultado(comando='vapt', codigo=int(Codigo.ERRO_INTERNO), situacao='erro',
                               o_que_fazer='Erro interno do motor (%s). Peça ao Claude para conferir a instalação '
                                           'do Vapt (/vapt:doctor); se o erro voltar, avise a Trezion.'
-                                          % type(e).__name__)
+                                          % type(e).__name__, pede='doctor')
     imprimir_envelope(resultado)
     return int(resultado.codigo)
 

@@ -209,6 +209,61 @@ def test_envelope_sem_modo_dados_vale_e_o_antigo_tambem():
     contratos.validar(dict(env, modo_dados='c'), 'envelope/1')
 
 
+def _campos_fixos_de_antes(resultado):
+    """O corpo de envelope.campos_fixos antes da 0.24.0, copiado: sem a chave pede."""
+    situacao = resultado.situacao if resultado.situacao in envelope.SITUACOES else 'erro'
+    codigo = resultado.codigo if envelope._inteiro(resultado.codigo) else int(Codigo.ERRO_INTERNO)
+    return {'esquema': envelope.CONTRATO,
+            'comando': envelope._texto_fixo(resultado.comando, envelope._COMANDO) or 'vapt',
+            'fase': envelope._texto_fixo(resultado.fase, envelope._FASE),
+            'situacao': situacao, 'codigo': int(codigo),
+            'o_que_fazer': resultado.o_que_fazer if isinstance(resultado.o_que_fazer, str) else None,
+            'contagens': envelope._contagens(resultado.contagens), 'ids': envelope._ids(resultado.ids),
+            'numeros': envelope._numeros(resultado.numeros), 'segredos_bloqueados': 0}
+
+
+def _resultados_sem_pede(pasta_job):
+    laudo, _, _ = laudo_cheio_de_conteudo()
+    return [_resultado(laudo), _resultado(laudo, pasta_job=pasta_job), Resultado(comando='teste'),
+            Resultado(comando='Comando Estranho', fase='Fase/1', codigo=int(Codigo.RECUSADO), situacao='recusado',
+                      contagens={'ok': 2, 'Chave Ruim': 3, 'flag': True}, ids={'caminho': CAMINHO_CLIENTE},
+                      numeros={'nan': float('nan')})]
+
+
+def test_sem_pede_a_linha_e_a_de_antes(tmp_path, monkeypatch):
+    """Sem pede, a linha impressa tem os mesmos bytes que a do campos_fixos de antes da 0.24.0."""
+    for r in _resultados_sem_pede(tmp_path):
+        assert envelope.para_linha(envelope.campos_fixos(r)) == envelope.para_linha(_campos_fixos_de_antes(r))
+        assert 'pede' not in envelope.envelope_seguro(r)
+        agora, _ = _imprimir(r, gravar_bloqueios=False)
+        with monkeypatch.context() as m:
+            m.setattr(envelope, 'campos_fixos', _campos_fixos_de_antes)
+            antes, _ = _imprimir(r, gravar_bloqueios=False)
+        assert agora == antes
+
+
+def test_com_pede_a_chave_vem_depois_dos_segredos_e_antes_do_conteudo(tmp_path):
+    laudo, _, _ = laudo_cheio_de_conteudo()
+    for pede in ('seguir_job', 'doctor'):
+        linha, env = _imprimir(_resultado(laudo, pasta_job=tmp_path, pede=pede), gravar_bloqueios=False)
+        assert list(env)[-3:] == ['segredos_bloqueados', 'pede', 'conteudo']
+        assert env['pede'] == pede
+        assert linha.index('"segredos_bloqueados"') < linha.index('"pede"') < linha.index('"conteudo"')
+        _, env = _imprimir(_resultado(laudo, pede=pede))
+        assert list(env)[-2:] == ['segredos_bloqueados', 'pede']
+        seguro = envelope.envelope_seguro(_resultado(laudo, pede=pede))
+        assert list(seguro)[-2:] == ['segredos_bloqueados', 'pede']
+        contratos.validar(seguro, 'envelope/1')
+
+
+def test_pede_fora_dos_pedidos_nao_sai():
+    r = Resultado(comando='teste')
+    for ruim in ('x', '', 3):
+        r.pede = ruim  # o Resultado recusa no construtor; aqui o campo foi trocado depois
+        _, env = _imprimir(r)
+        assert 'pede' not in env
+
+
 def test_falha_interna_devolve_envelope_seguro(tmp_path):
     laudo, textos, _ = laudo_cheio_de_conteudo()
 

@@ -2,6 +2,7 @@
 """Subcomandos "vapt job ...": criar, proxima, estado, trocar-entrada e remover-entrada."""
 from pathlib import Path
 
+from vapt import caminhos_do_job
 from vapt.job import nucleo
 from vapt.job.nucleo import ErroJob
 from vapt.resultado import Codigo, Resultado
@@ -71,7 +72,7 @@ def _criar(args):
         return _erro('job criar', e)
     return Resultado(comando='job criar', situacao='ok', o_que_fazer=estado['proxima']['o_que_fazer'],
                      contagens={'entradas': len(estado['entradas']),
-                                'fontes': sum(1 for r in estado['entradas'] if r.startswith('entrada/fontes/'))},
+                                'fontes': len(caminhos_do_job.rels_de_fonte(estado['entradas']))},
                      ids={'job_id': estado['job_id']},
                      pasta_job=_abs(args.pasta), linhas_humanas=['Job criado em %s' % args.pasta])
 

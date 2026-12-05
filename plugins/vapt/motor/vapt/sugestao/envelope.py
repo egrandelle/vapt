@@ -4,7 +4,12 @@
 arquitetura-v1.md, 5.10 e 7.4; docs/m1-interfaces.md, secao 9.
 
 O envelope leva o comando, a fase, a situacao, o codigo, o "o que fazer", as contagens, os ids e os numeros
-do proprio motor, e o numero de segredos bloqueados (decisao 229).
+do proprio motor, e o numero de segredos bloqueados (decisao 229). Quando o Resultado traz pede
+(vapt.resultado.PEDIDOS), a chave vem depois de segredos_bloqueados; sem pede, a chave nao existe e a linha sai igual a
+de antes da 0.24.0.
+
+O dono do contrato e o esquema envelope-1.json. Este modulo e o unico montador e validador; cli.envelope_minimo e a
+reserva para quando ele falta.
 
 O campo conteudo existe sempre que o comando tem job (resultado.pasta_job), mesmo vazio, como no modo (a) de antes
 da 0.23.0. Ele leva as camadas (layer_id, nome, tipo, situacao, textos) e as miniaturas: so caminhos em
@@ -25,7 +30,7 @@ import re
 import sys
 from pathlib import Path
 
-from vapt import rastro
+from vapt import rastro, resultado as mod_resultado
 from vapt.resultado import Codigo
 from vapt.sugestao import segredos
 
@@ -33,7 +38,7 @@ CONTRATO = 'envelope/1'
 TIPOS_CAMADA = ('texto', 'forma', 'pixel', 'cor_solida', 'preenchimento', 'ajuste', 'grupo', 'prancheta',
                 'smart_embutido', 'smart_linkado', 'outro')
 SITUACOES_CAMADA = ('lida', 'degradada', 'bloqueante')
-SITUACOES = ('ok', 'ok_com_bloqueio', 'portao', 'concluido', 'erro', 'recusado', 'bloqueado', 'nao_disponivel')
+SITUACOES = mod_resultado.SITUACOES
 _CHAVE = re.compile(r'^[a-z][a-z0-9_]*$')
 _HEX = re.compile(r'^[0-9a-f]{8,64}$')
 _COMANDO = re.compile(r'^[a-z][a-z -]*$')
@@ -94,13 +99,17 @@ def campos_fixos(resultado):
     """Os campos que todo envelope tem, ja limpos para valer contra envelope/1."""
     situacao = resultado.situacao if resultado.situacao in SITUACOES else 'erro'
     codigo = resultado.codigo if _inteiro(resultado.codigo) else int(Codigo.ERRO_INTERNO)
-    return {'esquema': CONTRATO,
-            'comando': _texto_fixo(resultado.comando, _COMANDO) or 'vapt',
-            'fase': _texto_fixo(resultado.fase, _FASE),
-            'situacao': situacao, 'codigo': int(codigo),
-            'o_que_fazer': resultado.o_que_fazer if isinstance(resultado.o_que_fazer, str) else None,
-            'contagens': _contagens(resultado.contagens), 'ids': _ids(resultado.ids),
-            'numeros': _numeros(resultado.numeros), 'segredos_bloqueados': 0}
+    env = {'esquema': CONTRATO,
+           'comando': _texto_fixo(resultado.comando, _COMANDO) or 'vapt',
+           'fase': _texto_fixo(resultado.fase, _FASE),
+           'situacao': situacao, 'codigo': int(codigo),
+           'o_que_fazer': resultado.o_que_fazer if isinstance(resultado.o_que_fazer, str) else None,
+           'contagens': _contagens(resultado.contagens), 'ids': _ids(resultado.ids),
+           'numeros': _numeros(resultado.numeros), 'segredos_bloqueados': 0}
+    pede = getattr(resultado, 'pede', None)
+    if pede in mod_resultado.PEDIDOS:
+        env['pede'] = pede
+    return env
 
 
 # ------------------------------------------------------------------ conteudo

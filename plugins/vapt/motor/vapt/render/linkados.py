@@ -15,7 +15,7 @@ fixture_de_teste, gravada em confirmado_por.origem).
 """
 from pathlib import Path
 
-from vapt import arquivos, contratos, humano
+from vapt import arquivos, arquivos_do_job, caminhos_do_job, contratos, humano
 from vapt.render import contrato as mod_contrato
 
 
@@ -25,7 +25,7 @@ class ErroLinkado(Exception):
 
 def pendentes(pasta):
     """[(camada do laudo, candidatos)] dos linkados do laudo, com os candidatos da proposta do leitor."""
-    laudo = contratos.ler(Path(pasta) / 'laudo' / 'laudo.json', 'laudo/1')
+    laudo = arquivos_do_job.ler_laudo(pasta)
     out = []
     for c in laudo['camadas']:
         so = c.get('smart_object') or {}
@@ -37,7 +37,7 @@ def pendentes(pasta):
 
 def _gravar(pasta, laudo, itens):
     dados = {'esquema': mod_contrato.ESQUEMA_LINKADOS,
-             'laudo_sha256': arquivos.sha256_arquivo(Path(pasta) / 'laudo' / 'laudo.json'),
+             'laudo_sha256': arquivos.sha256_arquivo(Path(pasta) / caminhos_do_job.LAUDO),
              'kv_sha256': laudo['origem']['sha256'], 'linkados': itens}
     contratos.gravar(Path(pasta) / mod_contrato.ARQUIVO_LINKADOS, dados, mod_contrato.ESQUEMA_LINKADOS)
     return dados
@@ -50,8 +50,8 @@ def confirmar(pasta, unique_id, arquivo, *, disparo):
     humano.conferir(disparo, 'linkado confirmar')
     pasta = Path(pasta).resolve()
     with nucleo.Trava(pasta):
-        estado = contratos.ler(pasta / 'estado.json', 'estado/1')
-        if not arquivo.startswith('entrada/campanha/') or arquivo not in estado['entradas']:
+        estado = arquivos_do_job.ler_estado(pasta)
+        if not arquivo.startswith(caminhos_do_job.PREFIXO_CAMPANHA) or arquivo not in estado['entradas']:
             raise ErroLinkado('O arquivo confirmado tem de ser uma entrada congelada de entrada/campanha/.')
         laudo, lista = pendentes(pasta)
         camadas = [c for c, _cands in lista if c['smart_object']['unique_id'] == unique_id]
@@ -76,7 +76,7 @@ def sessao(pasta, *, disparo, saida=print):
     """Pergunta, linkado por linkado, qual arquivo da campanha vale. Devolve (dados gravados, novos)."""
     humano.conferir(disparo, 'linkado confirmar')
     pasta = Path(pasta).resolve()
-    if not (pasta / 'estado.json').is_file():
+    if not caminhos_do_job.eh_job(pasta):
         raise ErroLinkado('A confirmação só funciona numa pasta de job do Vapt.')
     _laudo, lista = pendentes(pasta)
     if not lista:
@@ -102,7 +102,7 @@ def sessao(pasta, *, disparo, saida=print):
             if r == 'pular':
                 break
             if r.isdigit() and 1 <= int(r) <= len(cands):
-                dados = confirmar(pasta, so['unique_id'], 'entrada/' + cands[int(r) - 1]['arquivo'], disparo=disparo)
+                dados = confirmar(pasta, so['unique_id'], caminhos_do_job.PREFIXO_ENTRADA + cands[int(r) - 1]['arquivo'], disparo=disparo)
                 novos += 1
                 break
             saida('Responda com o número de um arquivo da lista ou "pular".')

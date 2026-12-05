@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
 """Rastro das falhas que o motor engole: uma linha por falha, sem mudar o que o motor faz.
 
-Destino: com job (a pasta tem estado.json), <job>/log/eventos.jsonl, o mesmo arquivo de
-job.nucleo.registrar_evento. Sem job, rastro.jsonl na pasta da variavel VAPT_RASTRO_SEM_JOB; com o valor
-'desligado' nada grava; vazia ou ausente, vale a pasta de dados do plugin, e fora dela nada grava. O
-rastro.jsonl para de crescer em LIMITE_BYTES_SEM_JOB.
+Destino: com job (a pasta tem estado.json, vapt.caminhos_do_job.eh_job), <job>/log/eventos.jsonl
+(vapt.caminhos_do_job.LOG), o mesmo arquivo de vapt.arquivos_do_job.registrar_evento. O rastro tem o gravador
+proprio do log, porque arquivos_do_job importa contratos, que importa arquivos, que importa o rastro. Sem job,
+rastro.jsonl na pasta da variavel VAPT_RASTRO_SEM_JOB; com o valor 'desligado' nada grava; vazia ou ausente, vale a
+pasta de dados do plugin, e fora dela nada grava. O rastro.jsonl para de crescer em LIMITE_BYTES_SEM_JOB.
 
 Formato: um objeto JSON por linha, com as chaves quando, evento, onde (modulo:funcao do try), tipo, causa
 (so quando ha), quadros ([arquivo relativo, linha, funcao] do traceback, sem ler o codigo-fonte) e motor.
@@ -22,9 +23,9 @@ import traceback
 from datetime import datetime
 from pathlib import Path
 
-from vapt import PASTA_MOTOR, __version__
+from vapt import PASTA_MOTOR, __version__, caminhos_do_job
 
-ARQUIVO_JOB = Path('log') / 'eventos.jsonl'
+ARQUIVO_JOB = caminhos_do_job.LOG
 ARQUIVO_SEM_JOB = 'rastro.jsonl'
 VARIAVEL_SEM_JOB = 'VAPT_RASTRO_SEM_JOB'
 DESLIGADO = 'desligado'
@@ -62,7 +63,7 @@ def _pasta_de_dados():
 
 
 def _destino(pasta):
-    if pasta is not None and (Path(pasta) / 'estado.json').is_file():
+    if pasta is not None and caminhos_do_job.eh_job(pasta):
         destino = Path(pasta) / ARQUIVO_JOB
         destino.parent.mkdir(exist_ok=True)
         return destino
