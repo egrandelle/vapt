@@ -24,6 +24,7 @@ nome de arquivo, texto da folha) a pagina poe so por textContent.
 """
 from pathlib import Path
 
+from vapt.tela.estado import ESCREVA_OS_FORMATOS
 from vapt.vocabulario import motivos as vmot
 
 SIM = 'Confirmar'
@@ -717,6 +718,9 @@ def _atos_da_estrutura(pasta, conteudo):
 MOTIVO_RASCUNHO_GRAVANDO = ('As suas últimas escolhas ainda estão sendo salvas no rascunho. Espere o selo dizer Salvo '
                             'no rascunho e clique de novo em Salvar e seguir.')
 SEM_FAMILIAS = 'As famílias ainda não foram montadas. '
+# decisao 232 (7), 0.25.1: o job sem formato, na dica do rodape e na recusa do "Salvar e seguir", com a mesma frase do
+# que fazer (vapt.tela.estado ESCREVA_OS_FORMATOS)
+SEM_FORMATOS_NO_JOB = 'O job ainda não tem formato com medida em pixels. ' + ESCREVA_OS_FORMATOS
 # decisao 232: textos que so a pagina mostra e que vao a ela na tabela de vapt.tela.vocabulario_da_pagina. A
 # familia com um formato a espera de um valor de spec (o da mestre, no segundo) e o job sem formato, na dica do rodape
 DICAS_DA_PAGINA = {
@@ -725,12 +729,11 @@ DICAS_DA_PAGINA = {
     'familia_sem_spec_da_mestre': ('O formato da mestre desta família espera a confirmação de um valor de spec. '
                                    'Confirme os valores dele em Valores de spec, no passo 1, e depois confirme a '
                                    'família.'),
-    'dica_sem_formatos': ('O job ainda não tem formato com medida em pixels. Escreva os formatos no passo 1, em '
-                          'Valores de spec.'),
+    'dica_sem_formatos': SEM_FORMATOS_NO_JOB,
 }
 MOTIVOS_DO_SALVAR = {
     'sem_rascunho': MOTIVO_RASCUNHO_GRAVANDO,
-    'sem_formatos': 'O job ainda não tem formato com medida em pixels. Veja Valores de spec, no passo 1.',
+    'sem_formatos': SEM_FORMATOS_NO_JOB,
     'formato_sem_medida': 'Um formato da folha tem duas medidas e espera a sua escolha em Valores de spec, no passo 1.',
     'rotacao_sem_escolha': 'Escolha o giro de cada formato no passo 1.',
     'formato_com_spec_por_confirmar': ('Um formato de uma família espera a confirmação de um valor de spec. Confirme '

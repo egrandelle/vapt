@@ -77,7 +77,8 @@ def _distancia(kv, f, a, b):
     diag = math.hypot(f['largura'], f['altura'])
     ca = {e['id']: e['caixa'] for e in a['elementos']}
     cb = {e['id']: e['caixa'] for e in b['elementos']}
-    ds = [math.dist(_centro(ca[e['id']]), _centro(cb[e['id']])) / diag for e in kv['elementos'] if ms.conteudo(e)]
+    ds = [math.dist(_centro(ca[e['id']]), _centro(cb[e['id']])) / diag
+          for e in kv['elementos'] if ms.conteudo_da_derivacao(e)]
     return sum(ds) / len(ds)
 
 
@@ -93,7 +94,7 @@ def _violacoes(kv, f, v):
     piso = limites.valor('derivacao.escala_conteudo_min_da_regra')
     ruins = []
     for e in kv['elementos']:
-        if not ms.conteudo(e):
+        if not ms.conteudo_da_derivacao(e):
             continue
         c = cx[e['id']]['caixa']
         if c[0] < -TOL or c[1] < -TOL or c[2] > W + TOL or c[3] > H + TOL:

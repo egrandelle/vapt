@@ -75,7 +75,7 @@ def _layout(edicoes, fid='h1'):
     f = next(x for x in ctx['briefing']['formatos'] if x['id'] == fid)
     cf = mg.contexto_do_formato(ctx, proposta.mestre_do_membro(ctx, kv, f, antes[fid]), f, specs={})
     extra = {'kv_por_id': {e['id']: e for e in kv['elementos']},
-             'conteudo': [e['id'] for e in kv['elementos'] if mod_solver.conteudo(e)],
+             'conteudo': [e['id'] for e in kv['elementos'] if mod_solver.conteudo_da_derivacao(e)],
              'kv_caixas': {e['id']: [float(x) for x in e['caixa']] for e in kv['elementos']},
              'kv_tamanho': (float(kv['largura']), float(kv['altura']))}
     return proposta.layout_do_membro(cf, antes[fid]['elementos'], edicoes, **extra)
@@ -160,7 +160,7 @@ def _layout_de(elementos, edicoes, fid='h1'):
     f = next(x for x in ctx['briefing']['formatos'] if x['id'] == fid)
     cf = mg.contexto_do_formato(ctx, proposta.mestre_do_membro(ctx, kv, f, antes[fid]), f, specs={})
     extra = {'kv_por_id': {e['id']: e for e in kv['elementos']},
-             'conteudo': [e['id'] for e in kv['elementos'] if mod_solver.conteudo(e)],
+             'conteudo': [e['id'] for e in kv['elementos'] if mod_solver.conteudo_da_derivacao(e)],
              'kv_caixas': {e['id']: [float(x) for x in e['caixa']] for e in kv['elementos']},
              'kv_tamanho': (float(kv['largura']), float(kv['altura']))}
     return proposta.layout_do_membro(cf, elementos, edicoes, **extra)

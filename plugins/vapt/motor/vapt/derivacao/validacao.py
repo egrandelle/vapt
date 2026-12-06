@@ -24,7 +24,8 @@ Funcao pura das caixas.
 """
 from vapt import limites
 from vapt.derivacao import escala as mod_escala
-from vapt.derivacao.solver import CLASSES_AREA_SEGURA, FONTE_MESTRE, conteudo, objeto_solto, par_que_nao_sobrepoe
+from vapt.derivacao.solver import (CLASSES_AREA_SEGURA, FONTE_MESTRE, conteudo_da_derivacao, objeto_solto,
+                                   par_que_nao_sobrepoe)
 
 FONTE_FUNDO = {'tipo': 'decisao', 'ref': 'decisoes-v1.md, n 202: a foto de fundo fica atrás do conteúdo'}
 
@@ -198,12 +199,12 @@ def validar(formato, areas, elementos, caixas, escalas, kv_elementos, esperado, 
     for a in ids:
         ea, ca = por_id[a]
         ka = kv_elementos.get(a)
-        if not (ea.get('opaco') and ea.get('z') and ka is not None) or conteudo(ea):
+        if not (ea.get('opaco') and ea.get('z') and ka is not None) or conteudo_da_derivacao(ea):
             continue
         for b in ids:
             eb, cb = por_id[b]
             kb = kv_elementos.get(b)
-            if b == a or b in fundo or not conteudo(eb) or not eb.get('z') or kb is None or \
+            if b == a or b in fundo or not conteudo_da_derivacao(eb) or not eb.get('z') or kb is None or \
                     not ea['z'][0] > eb['z'][1]:
                 continue
             area_f, area_k = _area(cb), _area(kb['caixa'])
@@ -226,7 +227,7 @@ def validar(formato, areas, elementos, caixas, escalas, kv_elementos, esperado, 
                 continue
             for b in ids:
                 eb, cb = por_id[b]
-                if b in fundo or not (conteudo(eb) or objeto_solto(eb)) or not eb.get('z') or \
+                if b in fundo or not (conteudo_da_derivacao(eb) or objeto_solto(eb)) or not eb.get('z') or \
                         not ea['z'][0] > eb['z'][1]:
                     continue
                 if _sobrepoe(ca, cb, tol_col):

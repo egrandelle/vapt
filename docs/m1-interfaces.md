@@ -3300,15 +3300,17 @@ Prova de que cada esquema aceita e recusa o mesmo (`test_esquemas_ref.py`):
 
 O código mantém o que cada lugar mostra hoje. O dono guarda as duas formas onde elas diferem.
 
+O Duda respondeu às dez em 06/12 (nº232, 7). Sete ficam como estão. Três mudam na 0.25.1: o grupo do ícone de CTA na taxonomia, os três textos do job sem formato e o nome do "conteúdo" do solver. Cada uma traz a resposta ao lado.
+
 - A função `indeterminado` se chama "indeterminado" nos botões e na lista, "Outra função: <camada>" no Design system e "a camada sem função definida" no histórico de mudanças. A `fora_da_peca` se chama "fora da peça" na tela e "a camada fora da peça" no histórico. Devem ter o mesmo nome?
 - As frases da galeria e da transferência de família usam nomes curtos diferentes dos da tela em 11 funções, por exemplo "a chamada" (tela: CTA), "a marca" (logo principal), "os logos" (logo de parceiro) e "a foto" (sujeito). O véu, o ajuste, a estrutura, fora da peça e indeterminado viram "o elemento". Manter? Essas frases entram nos registros da derivação: mudar muda a impressão dos jobs existentes, e os formatos aprovados pedem confirmação de novo.
 - Na frase das relações quebradas da família, sujeito, grafismo e véu viram "a forma". Na galeria, os mesmos aparecem como "a foto" e "o grafismo". Manter os dois jeitos?
-- O ícone de CTA está no grupo Marca no passo 2, no código e na regra do esticar. A taxonomia da skill sugerir-funcoes o põe em Conteúdo. Qual dos dois vale?
+- O ícone de CTA está no grupo Marca no passo 2, no código e na regra do esticar. A taxonomia da skill sugerir-funcoes o põe em Conteúdo. Qual dos dois vale? Resposta: Marca. A taxonomia muda na 0.25.1.
 - O gabarito das sugestões tem 20 funções e não tem `ajuste_global`. Ele deve ganhar essa função?
 - O tipo jpg é "JPEG" na tela e nas confirmações, e "JPG" no texto gravado do valor de spec que vem da tela. O "JPG" entra na impressão da confirmação: trocar muda os jobs existentes. Manter os dois?
 - O título do botão Confirmar família e a recusa do Salvar e seguir descrevem o valor de spec por confirmar com frases diferentes. Devem ser a mesma frase?
-- O job sem formato tem três textos: a dica do rodapé, a recusa do Salvar e seguir e o curto do passo 3. Unificar?
-- Na tela, "conteúdo" são as funções de texto e de marca. No solver da derivação, "conteúdo" também inclui o sujeito e o indeterminado. Manter a diferença?
+- O job sem formato tem três textos: a dica do rodapé, a recusa do Salvar e seguir e o curto do passo 3. Unificar? Resposta: sim, com "Escreva os formatos no passo 1, em Valores de spec.". Feito na 0.25.1.
+- Na tela, "conteúdo" são as funções de texto e de marca. No solver da derivação, "conteúdo" também inclui o sujeito e o indeterminado. Manter a diferença? Resposta: a diferença fica, e a função do solver ganha nome próprio na 0.25.1.
 - O item de edição do rascunho aceita um elemento com qualquer id do padrão e recusa chave solta. O do briefing só aceita `el<n>` e deixa passar chave solta. Manter a diferença de rigor?
 
 ### O que fica de fora
@@ -3320,8 +3322,8 @@ O código mantém o que cada lugar mostra hoje. O dono guarda as duas formas ond
 - Os passos da tela (`PASSOS`, `NOMES_PASSOS`, o `tela.html` e os "passo N" dos textos), os tipos de camada, os rótulos das âncoras, os sentidos e os giros, `SELOS`, `SELOS_CURTOS`, `ATOS_DA_ESTRUTURA`, `ESCOLHAS_DA_PAGINA`, `NOMES_DO_QUE_FALTA`, os filtros da cópia e a situação `devolvido` da derivação.
 - O espelho dos digitados no `tela.js` (os códigos e as regex `DIGITADOS_*`), que roda a cada tecla. Os códigos ganham o teste de paridade com `digitados.MENSAGENS`.
 - O jpg e o png com outros papéis: `specs/extrair.MIME_POR_NOME`, `specs/validar`, `FORMATOS_LINKADO` de `render/contrato` e `render/filho`, e `servidor.ASSINATURAS_IMAGEM`. As frases escritas à mão com "Escolha JPEG ou PNG" também ficam.
-- Os literais de função usados como regra: `solver.conteudo` e `objeto_solto`, `galeria.FUNCOES_SECUNDARIAS`, o `'cta'` e o `'icone_de_cta'` da galeria e os de `elementos.py` e `validacao.py`.
-- O texto de `taxonomia-funcoes.md`, o exemplo do SKILL.md da sugerir-funcoes e a ajuda do esticar no `tela.html`.
+- Os literais de função usados como regra: `solver.conteudo` (`conteudo_da_derivacao` desde a 0.25.1) e `objeto_solto`, `galeria.FUNCOES_SECUNDARIAS`, o `'cta'` e o `'icone_de_cta'` da galeria e os de `elementos.py` e `validacao.py`.
+- O texto de `taxonomia-funcoes.md` (o grupo do ícone de CTA mudou na 0.25.1), o exemplo do SKILL.md da sugerir-funcoes e a ajuda do esticar no `tela.html`.
 - O set literal das funções que esticam em `test_esticar_edicao.py`, que é a foto da regra.
 - O enum de `situacao` do `envelope-1.json`, que já tem teste de paridade com `resultado.SITUACOES`.
 - Os enums do meio do Disparo nos esquemas, como `confirmacao.meio` de `spec-1` e `meio` de `spec-confirmacoes-1`. Cada esquema aceita um grupo diferente de meios, e um `$ref` comum mudaria o que ele aceita. No Python, o meio já vem de `vori`.
@@ -3329,3 +3331,20 @@ O código mantém o que cada lugar mostra hoje. O dono guarda as duas formas ond
 Testes novos: `test_vocabulario.py` (ids únicos e ordem B, os donos comparados valor a valor com uma foto escrita da 0.24.0, cada consumidor em Python comparado com a entrada da foto que leva o nome dele, o subprocesso dos imports e o teste de AST), `test_contratos_ref.py`, `test_esquemas_ref.py` (com a paridade de `vocabulario-1.json` e `edicao-1.json` com os donos) e `test_tela_vocabulario.py` (a meta servida em `/` igual a `da_pagina()`, a contagem `estatico` igual, a tabela contra a foto da 0.24.0, toda chave citada e usada, os códigos do espelho dos digitados, os valores de `acao` do item de edição, as varreduras de texto sobre a tabela e a página com a meta vazia). Os testes de texto passam a comparar com uma foto escrita da 0.24.0, e não com a cópia em Python que agora deriva do mesmo dono.
 
 `motor_versao` dos perfis em `biblioteca-specs/` fica em 0.22.0 (`test_versao.py::MOTOR_VERSAO_DOS_PERFIS`). Só o `plugin.json` sobe para 0.25.0.
+
+## 0.25.1: três respostas do Duda sobre os vocabulários (nº232, 7)
+
+Caso: o Duda respondeu em 06/12 às dez perguntas da 0.25.0. Sete ficam como estão. Três mudam aqui. Nenhum job muda: os mesmos arquivos gravados, os mesmos hashes e a mesma derivação.
+
+O que muda:
+
+- `tela/estado.py` ganha `ESCREVA_OS_FORMATOS`, com o texto `'Escreva os formatos no passo 1, em Valores de spec.'`. É o dono da frase do job sem formato. `CURTO_SEM_FORMATOS` passa a ser essa frase sem o ponto final, porque a página põe o ponto quando mostra o curto.
+- `tela/atos.py` importa a constante no topo e monta `SEM_FORMATOS_NO_JOB`: a primeira frase de antes, "O job ainda não tem formato com medida em pixels.", e depois `ESCREVA_OS_FORMATOS`. `DICAS_DA_PAGINA['dica_sem_formatos']` usa essa constante, e o texto da dica fica igual. `MOTIVOS_DO_SALVAR['sem_formatos']` também usa: a recusa troca "Veja Valores de spec, no passo 1." pela frase nova. Importar `atos` passa a carregar `estado`, e não há ciclo.
+- `tela/vocabulario_da_pagina.da_pagina()` ganha a chave `textos.escreva_os_formatos`. O `tela.js` lê essa chave em `ESCREVA_OS_FORMATOS` e a usa na lista das Famílias, onde a frase estava escrita à mão.
+- Nenhum dos três textos é gravado no job, entra em hash ou vai ao log. A recusa só vai no corpo da resposta 403. A contagem e `briefing/salvar` registram só os códigos.
+- `skills/sugerir-funcoes/references/taxonomia-funcoes.md`: o ícone de CTA sai de Conteúdo e abre Marca, na ordem dos botões do passo 2. O id e o texto da função ficam iguais. Nenhum código do motor lê os grupos do arquivo.
+- `derivacao/solver.py`: `conteudo` vira `conteudo_da_derivacao`, com uma docstring que explica a diferença de propósito para `vf.CONTEUDO_DA_TELA`. Os chamadores mudam o nome: `validacao`, `galeria`, `familia`, `proposta` e `tela/edicao`. O nome antigo não fica como apelido. Os nomes de restrição (`escala_minima_de_conteudo`, `escala_de_conteudo`), as chaves `'conteudo'` dos registros e as refs de limites ficam como estão, porque entram nos hashes. As seções anteriores deste arquivo citam `solver.conteudo`, e o nome novo vale para elas.
+
+Testes novos: `test_job_sem_formato_diz_a_mesma_frase_nos_tres_textos` (`test_tela_vocabulario.py`, com a chave nova na foto da tabela) e `test_grupo_da_taxonomia_bate_com_a_classe_do_dono` (`test_skill_sugerir_funcoes.py`, que exige o grupo de cada função igual à classe dela em `vf.CLASSE`). `test_taxonomia_tem_o_rotulo_da_tela_em_cada_id` passa a comparar com a ordem dos grupos da tela. Os testes da derivação e da tela que chamavam `solver.conteudo` passam a chamar o nome novo.
+
+`motor_versao` dos perfis em `biblioteca-specs/` fica em 0.22.0. Só o `plugin.json` sobe para 0.25.1.

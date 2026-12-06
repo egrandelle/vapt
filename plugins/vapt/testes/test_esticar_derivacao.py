@@ -412,7 +412,7 @@ def _pisos_antiga(cf, col, fundo=()):
     saida = {}
     for e in cf['kv']['elementos']:
         k, r = e['id'], cf['regras'].get(e['id'])
-        if k not in col['caixas'] or not r or not mod_solver.conteudo(e) or k in fundo:
+        if k not in col['caixas'] or not r or not mod_solver.conteudo_da_derivacao(e) or k in fundo:
             continue
         g, m = col['geometrias'].get(k) or col['caixas'][k], e['caixa']
         if m[2] > m[0]:

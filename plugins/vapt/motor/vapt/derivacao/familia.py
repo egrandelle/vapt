@@ -497,7 +497,7 @@ def extrair_modelo(referencia, elementos, *, intencoes=(), grupos=(), silhuetas=
         x = {'id': k, 'classe': e.get('classe'), 'funcao': e.get('funcao'), 'z': z, 'caixa': _f(e['caixa']),
              'caixa_asset': _f(e.get('caixa_asset') or e['caixa']), 'sangra': sangra,
              'ancora_ds': [ANCORA_DO_DS.get(v) for v in ds],
-             'conteudo': bool(mod_solver.conteudo(e)) and not de_fundo}
+             'conteudo': bool(mod_solver.conteudo_da_derivacao(e)) and not de_fundo}
         if e.get('geometria') is not None:
             x['geometria'] = _f(e['geometria'])
         if e.get('recorte') is not None:

@@ -168,7 +168,7 @@ def _juntar(rotulos):
 
 def em_fluxo(e):
     """Elemento que a galeria reposiciona: conteudo ou objeto solto que nao sangra."""
-    return (mod_solver.conteudo(e) or mod_solver.objeto_solto(e)) and not any(e['sangra'].values())
+    return (mod_solver.conteudo_da_derivacao(e) or mod_solver.objeto_solto(e)) and not any(e['sangra'].values())
 
 
 def _piso_com_folga(cf, e, regra=None):
@@ -403,7 +403,7 @@ def regras_relativas(an, regras, regra_ref):
     (o legal de regra constante) crescia muitas vezes a regra dele e prendia o titulo."""
     saida = []
     for a in an['atomos']:
-        rs = [regras[el['id']] for el in a['els'] if mod_solver.conteudo(el) and regras.get(el['id'])]
+        rs = [regras[el['id']] for el in a['els'] if mod_solver.conteudo_da_derivacao(el) and regras.get(el['id'])]
         saida.append(max(rs) / regra_ref if rs and regra_ref else 1.0)
     return saida
 
@@ -489,7 +489,7 @@ def vizinhos_135(cf, fundo=()):
 
 def _vizinhos(cf, fundo):
     colados = {e['id'] for e, _l in cf['an']['colados']}
-    cont = [e for e in cf['kv']['elementos'] if mod_solver.conteudo(e) and e['id'] not in colados and
+    cont = [e for e in cf['kv']['elementos'] if mod_solver.conteudo_da_derivacao(e) and e['id'] not in colados and
             e['id'] not in fundo]
     saida = []
     for a in cont:
@@ -1191,14 +1191,14 @@ def tirados(kv):
         O que sangra em dois lados opostos atravessa a peca (o filete entre o texto e a arte) e fica.
     So a funcao grafismo: a imagem, o sujeito, o fundo e o veu nunca saem. Na calibracao de 23/11, o DA tirou esses
     grafismos em todos os formatos que diagramou de novo."""
-    cont = [e for e in kv['elementos'] if mod_solver.conteudo(e) and em_fluxo(e)]
+    cont = [e for e in kv['elementos'] if mod_solver.conteudo_da_derivacao(e) and em_fluxo(e)]
     if not cont:
         return []
     cz = _uniao([e['caixa'] for e in cont])
     frac = limites.valor('derivacao.galeria_arte_sob_conteudo_min')
     saida = []
     for e in kv['elementos']:
-        if e['funcao'] != 'grafismo' or mod_solver.conteudo(e):
+        if e['funcao'] != 'grafismo' or mod_solver.conteudo_da_derivacao(e):
             continue
         c, sg = e['caixa'], e['sangra']
         a = _area(c)
@@ -1257,7 +1257,7 @@ def arte_parcial(kv):
     melhor = None
     for e in kv['elementos']:
         sg = e['sangra']
-        if mod_solver.conteudo(e) or e['classe'] != 'base' or not any(sg.values()) or all(sg.values()):
+        if mod_solver.conteudo_da_derivacao(e) or e['classe'] != 'base' or not any(sg.values()) or all(sg.values()):
             continue
         c = e['caixa']
         area = (c[2] - c[0]) * (c[3] - c[1])
@@ -1316,7 +1316,7 @@ def _contexto(ctx, kv, formato, specs=None, arquivo_specs=None, params=None):
     bf = mod_formatos.base_do_formato(formato, areas, params['base']['valor'])
     bm = (float(kv['largura']), float(kv['altura']))
     regras = {e['id']: mod_escala.escala(e['regra'], bm, bf) for e in kv['elementos']}
-    rc = [regras[e['id']] for e in kv['elementos'] if mod_solver.conteudo(e) and regras[e['id']]]
+    rc = [regras[e['id']] for e in kv['elementos'] if mod_solver.conteudo_da_derivacao(e) and regras[e['id']]]
     an = analisar(kv)
     an['rel_regra'] = regras_relativas(an, regras, statistics.median(rc) if rc else 1.0)
     base_q = (areas.get('area_segura') or areas.get('area_util') or {}).get('caixa') or [0.0, 0.0, W, H]
@@ -1718,7 +1718,7 @@ def _menor_sobre_a_regra(cf, v):
     """A menor escala sobre a regra verdadeira entre os blocos de conteudo do fluxo da candidata (inf sem nenhum)."""
     esc = _escalas(cf['kv'], v['caixas'])
     rs = [esc[e['id']] / cf['regras'][e['id']] for e in cf['kv']['elementos']
-          if em_fluxo(e) and mod_solver.conteudo(e) and cf['regras'].get(e['id'])]
+          if em_fluxo(e) and mod_solver.conteudo_da_derivacao(e) and cf['regras'].get(e['id'])]
     return min(rs) if rs else math.inf
 
 
@@ -1952,7 +1952,7 @@ def _linha_da_base(cf, idxs, s, q, p=None, teto=None, rm=None, s_col=None):
         k = min(1.0, (fim - x0) / tot) if tot > 0 else 1.0
         if k < 1.0 and len(linha) > 1 and not all(
                 ss[n] * k >= _piso_com_folga(cf, el) for n, j in enumerate(linha) for el in at[j]['els']
-                if cf['regras'].get(el['id']) and mod_solver.conteudo(el)):
+                if cf['regras'].get(el['id']) and mod_solver.conteudo_da_derivacao(el)):
             continue
         break
     ss, ws, hs, vao = [x * k for x in ss], [x * k for x in ws], [x * k for x in hs], vao * k
@@ -2221,7 +2221,8 @@ def _gerar(cf, p, s_viz, fator, forcada, quadro=None):
             return None
         m = None
         for a in an2_['atomos']:
-            rs = [cf['regras'][el['id']] for el in a['els'] if mod_solver.conteudo(el) and cf['regras'].get(el['id'])]
+            rs = [cf['regras'][el['id']] for el in a['els']
+                  if mod_solver.conteudo_da_derivacao(el) and cf['regras'].get(el['id'])]
             rel_a = max(rs) / r if rs and r else 1.0
             m = esc[1] * a['peso'] / rel_a if m is None else max(m, esc[1] * a['peso'] / rel_a)
         return m
@@ -2295,7 +2296,7 @@ def _gerar(cf, p, s_viz, fator, forcada, quadro=None):
         else:
             rels = an.get('rel_regra') or [1.0] * len(an['atomos'])
             pisos = [_piso_com_folga(cf, el) / rels[j] for j in pede_linha for el in an['atomos'][j]['els']
-                     if cf['regras'].get(el['id']) and mod_solver.conteudo(el) and rels[j]]
+                     if cf['regras'].get(el['id']) and mod_solver.conteudo_da_derivacao(el) and rels[j]]
             piso_lin = min(r, max(pisos)) if pisos else None
             lo, melhor = _bisseccao(min(r, max([t0] + pisos)), r, None, None)
             if melhor is None:
@@ -2326,7 +2327,7 @@ def _gerar(cf, p, s_viz, fator, forcada, quadro=None):
         s_min = 0.0
         for a in an2_['atomos']:
             for el in a['els']:
-                if cf['regras'][el['id']] and mod_solver.conteudo(el):
+                if cf['regras'][el['id']] and mod_solver.conteudo_da_derivacao(el):
                     s_min = max(s_min, _piso_com_folga(cf, el) / a['peso'])
         return (max(esc[1], s_min) if esc[4] else esc[1]), bool(esc[4]) and esc[1] < s_min
 
@@ -2523,7 +2524,7 @@ def falhas_previstas(cf, caixas, sangra=None, fundo=()):
     esc = _escalas(kv, caixas)
     n = 0
     for e in kv['elementos']:
-        if not mod_solver.conteudo(e):
+        if not mod_solver.conteudo_da_derivacao(e):
             continue
         c, sg = caixas[e['id']], sangra.get(e['id'], e['sangra'])
         r = cf['regras'][e['id']]
@@ -2563,7 +2564,7 @@ def nota(cf, v, falhas):
     fx = cf['_figura']
     satura = limites.valor('derivacao.galeria_nota_satura')
     tit = limites.valor('derivacao.galeria_titulo_sobre_outros_max')
-    fluxo = [e for e in kv['elementos'] if em_fluxo(e) and mod_solver.conteudo(e)]
+    fluxo = [e for e in kv['elementos'] if em_fluxo(e) and mod_solver.conteudo_da_derivacao(e)]
     fora_da_razao = {e['id'] for e, _l in cf['an']['colados']}
     fora_da_razao |= {el['id'] for i, _l in v.get('faixas') or () for el in cf['an']['atomos'][i]['els']}
     logs, rels, razoes = [], [], []
@@ -2909,7 +2910,7 @@ def _relacoes_de_fundo(cf, caixas, cont, tol):
     fundo_min = limites.valor('derivacao.bloco_fundo_fracao')
     quebradas, pela_caixa = [], []
     for b in kv['elementos']:
-        if mod_solver.conteudo(b) or b['classe'] != 'base' or b['id'] not in caixas:
+        if mod_solver.conteudo_da_derivacao(b) or b['classe'] != 'base' or b['id'] not in caixas:
             continue
         kb = b['caixa']
         pares = [c for c in cont if _sobra(c['caixa'][0], c['caixa'][2], kb[0], kb[2]) > 0 and
@@ -2955,7 +2956,7 @@ def _conferir(cf, caixas, sangra, apagados=(), com_validacoes=False, geometria=N
     # decisao 222: (sx, sy) de cada elemento; fora dos esticados, (s, s) com o s de antes
     xy = _escalas_xy(kv, geo, est) if est else {k: (v, v) for k, v in esc.items()}
     eixos = {k: xy[k] for k in est if k in xy}
-    cont = [e for e in els if mod_solver.conteudo(e)]
+    cont = [e for e in els if mod_solver.conteudo_da_derivacao(e)]
     fora, fora_seg, abaixo, sobre, perto = [], [], [], [], []
     for e in cont:
         c = caixas[e['id']]
@@ -3132,7 +3133,7 @@ def _avisos_de_elemento(cf, caixas, sangra, esc, eixos=None):
             corpo = float(e['corpo_px']) * esc[e['id']] * float(e.get('escala_na_mestre') or 1.0)
             if corpo < corpo_min:
                 pequenos.append((corpo, e))
-        if mod_solver.conteudo(e) or not any(sangra.get(e['id'], e['sangra']).values()):
+        if mod_solver.conteudo_da_derivacao(e) or not any(sangra.get(e['id'], e['sangra']).values()):
             continue
         c = caixas[e['id']]
         area = max(0.0, c[2] - c[0]) * max(0.0, c[3] - c[1])
@@ -3200,7 +3201,7 @@ def distancia(cf, a, b):
     fora = set(_fundo_de(cf, a['p'])) | set(_fundo_de(cf, b['p']))
     ds = []
     for e in cf['kv']['elementos']:
-        if mod_solver.conteudo(e) and e['id'] not in fora:
+        if mod_solver.conteudo_da_derivacao(e) and e['id'] not in fora:
             ca, cb = a['caixas'][e['id']], b['caixas'][e['id']]
             ds.append(math.hypot((ca[0] + ca[2] - cb[0] - cb[2]) / 2.0, (ca[1] + ca[3] - cb[1] - cb[3]) / 2.0) / diag)  # numero-neutro: centro
     return statistics.mean(ds) if ds else 0.0
@@ -3221,7 +3222,7 @@ def _distancia_max(cf, a, b):
     ca = {e['id']: e['caixa'] for e in a['elementos']}
     cb = {e['id']: e['caixa'] for e in b['elementos']}
     ds = [math.hypot((x[0] + x[2] - y[0] - y[2]) / 2.0, (x[1] + x[3] - y[1] - y[3]) / 2.0) / diag  # numero-neutro: centro
-          for e in cf['kv']['elementos'] if mod_solver.conteudo(e) and e['id'] in ca and e['id'] in cb
+          for e in cf['kv']['elementos'] if mod_solver.conteudo_da_derivacao(e) and e['id'] in ca and e['id'] in cb
           for x, y in ((ca[e['id']], cb[e['id']]),)]
     return max(ds) if ds else 0.0
 

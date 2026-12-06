@@ -294,7 +294,7 @@ def test_arredondamento_das_caixas_nao_fura_o_piso():
         assert all(x['codigo'] != 'abaixo_do_piso_da_regra' for x in v['falhas_obrigatorias']), v['id']
         cx = {e['id']: e for e in v['elementos']}
         for e in kv['elementos']:
-            if ms.conteudo(e):
+            if ms.conteudo_da_derivacao(e):
                 regra = mesc.escala(e['regra'], (kv['largura'], kv['altura']), (f['largura'], f['altura']))
                 assert cx[e['id']]['escala'] >= piso * regra, (v['id'], e['id'])
 
@@ -412,7 +412,7 @@ def test_legal_de_regra_constante_nao_prende_o_titulo():
         vs = mg.variantes(ctx, kv, f)
         for v in vs:
             rel = {e['funcao']: e['escala'] / e['escala_regra'] for e in v['elementos']
-                   if e['escala_regra'] and ms.conteudo(e)}
+                   if e['escala_regra'] and ms.conteudo_da_derivacao(e)}
             assert all(rel['titulo'] >= x - FOLGA for k, x in rel.items() if k != 'titulo'), (fid, v['id'], rel)
             if v is vs[0]:
                 assert rel['titulo'] >= 0.8 - FOLGA, (fid, rel)
@@ -465,7 +465,7 @@ def test_arte_livre_nao_passa_por_baixo_do_conteudo():
         cx = {e['id']: e['caixa'] for e in v['elementos']}
         arte = cx['el80']
         for e in kv['elementos']:
-            if mg.em_fluxo(e) and ms.conteudo(e):
+            if mg.em_fluxo(e) and ms.conteudo_da_derivacao(e):
                 c = cx[e['id']]
                 inter = max(0.0, min(c[2], arte[2]) - max(c[0], arte[0])) * \
                     max(0.0, min(c[3], arte[3]) - max(c[1], arte[1]))

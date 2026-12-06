@@ -1096,7 +1096,7 @@ class Editor:
         self.kw = {'specs': specs, 'arquivo_specs': arquivo_specs, 'params': params}
         self.por_formato = {f['id']: f for f in ctx['briefing']['formatos']}
         self.kv_por_id = {e['id']: e for e in kv['elementos']}
-        self.conteudo = [e['id'] for e in kv['elementos'] if mod_solver.conteudo(e)]
+        self.conteudo = [e['id'] for e in kv['elementos'] if mod_solver.conteudo_da_derivacao(e)]
         self.kv_caixas = {e['id']: [float(x) for x in e['caixa']] for e in kv['elementos']}
         self.kv_tamanho = (float(kv['largura']), float(kv['altura']))
         self.nomes = estado._nomes(laudo)

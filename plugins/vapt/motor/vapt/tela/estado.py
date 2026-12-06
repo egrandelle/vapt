@@ -1881,7 +1881,12 @@ NOMES_DAS_FUNCOES = dict(vf.ROTULO)
 MOTIVO_SEM_FORMATOS = 'sem_formatos'
 MOTIVO_PASSO_2_INCOMPLETO = 'passo_2_incompleto'
 CURTO_PASSO_2 = 'Escolha o que falta em Funções ou no Design system'
-CURTO_SEM_FORMATOS = 'Escreva os formatos com medida em pixels no passo 1'
+# decisao 232 (7), 0.25.1: o job sem formato com medida em pixels diz o que fazer numa frase so, com dono aqui. Ela
+# vai no aviso curto do passo 3, na recusa do "Salvar e seguir", na dica do rodape (vapt.tela.atos) e na lista das
+# Familias do tela.js (pela tabela de vapt.tela.vocabulario_da_pagina)
+ESCREVA_OS_FORMATOS = 'Escreva os formatos no passo 1, em Valores de spec.'
+# o curto vai sem o ponto final: a pagina o poe
+CURTO_SEM_FORMATOS = ESCREVA_OS_FORMATOS[:-1]
 CURTO_CONFERENCIA = 'Confira as funções das camadas em Funções'
 AGUARDA_QUADRO = 'O PSD tem pranchetas. Escolha no passo 1 de qual prancheta a peça sai, e as famílias aparecem aqui.'
 # specs sem nenhum formato em pixels (revisao do M7a): o passo 3 e a lista do que falta dizem o que falta e o que fazer

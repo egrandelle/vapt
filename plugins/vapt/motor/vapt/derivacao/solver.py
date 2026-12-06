@@ -43,9 +43,15 @@ ATIVA = 1e-5  # numero-neutro: folga (em unidades do maior lado do formato, um c
 CONFERE = 1e-9  # numero-neutro: folga numerica do vertice refeito contra as obrigatorias
 
 
-def conteudo(e):
-    """Conteudo da peca: texto, marca e sujeito (decisoes-v1.md, 96), e o indeterminado com tinta (o DA nao disse o
-    que e: pode ser um logo; revisao 2 do M5, B4)."""
+# A diferenca de proposito com o "conteudo" da tela fica registrada em decisoes-v1.md, item 232 (7).
+def conteudo_da_derivacao(e):
+    """Conteudo da peca para a derivacao: texto, marca e sujeito (decisoes-v1.md, 96), e o indeterminado com tinta (o
+    DA nao disse o que e: pode ser um logo; revisao 2 do M5, B4).
+
+    Entra o elemento de classe texto ou marca e o de funcao sujeito ou indeterminado. O "conteudo" da tela
+    (CONTEUDO_DA_TELA, em vapt.vocabulario.funcoes_de_camada) tem so as funcoes de texto e de marca. A diferenca e de
+    proposito: a derivacao protege tambem o sujeito e o indeterminado. Por isso a funcao tem nome proprio. Os nomes
+    de restricao e as chaves 'conteudo' dos registros ficam como estao, porque entram nos hashes."""
     return e.get('classe') in ('texto', 'marca') or e.get('funcao') in ('sujeito', 'indeterminado')
 
 
@@ -59,7 +65,8 @@ def objeto_solto(e):
 
 def par_que_nao_sobrepoe(a, b):
     """Par que entra no "nao sobrepor" e na colisao: conteudo com conteudo, ou conteudo com objeto solto."""
-    return (conteudo(a) or objeto_solto(a)) and (conteudo(b) or objeto_solto(b)) and (conteudo(a) or conteudo(b))
+    return (conteudo_da_derivacao(a) or objeto_solto(a)) and (conteudo_da_derivacao(b) or objeto_solto(b)) and \
+        (conteudo_da_derivacao(a) or conteudo_da_derivacao(b))
 
 
 def membro_no_formato(e, m, x0, y0, s, U):
@@ -543,7 +550,7 @@ def resolver(elementos, mestre, formato, areas, regras, pisos=None, fundo=()):
             continue
         # so entre conteudo e objeto solto (o titulo e os icones): entre textos, a razao de corpo e as ancoras ja dao o
         # espaco, como nos formatos que o DA aprovou
-        if not ((conteudo(a) and objeto_solto(b)) or (objeto_solto(a) and conteudo(b))):
+        if not ((conteudo_da_derivacao(a) and objeto_solto(b)) or (objeto_solto(a) and conteudo_da_derivacao(b))):
             continue
         ca, cb = a['caixa'], b['caixa']
         for eixo, (k0, k1), (o0, o1) in (('x', (0, 2), (1, 3)), ('y', (1, 3), (0, 2))):
@@ -592,7 +599,7 @@ def resolver(elementos, mestre, formato, areas, regras, pisos=None, fundo=()):
     fonte_piso = {'tipo': 'limite', 'ref': 'derivacao.escala_conteudo_min_da_regra'}
     fonte_forte = {'tipo': 'limite', 'ref': 'derivacao.escala_conteudo_forte_da_regra'}
     for i, e in enumerate(elementos):
-        if conteudo(e) and regras[i]:
+        if conteudo_da_derivacao(e) and regras[i]:
             piso_i = piso_c * regras[i] if pisos is None or pisos[i] is None else pisos[i]
             obrigatoria('escala_minima_de_conteudo:%s' % e['id'], escala(i) - piso_i, 'ge', fonte_piso, [e['id']])
             outra('escala_de_conteudo:%s' % e['id'], escala(i) - forte_c * regras[i], 'strong', fonte_forte, [e['id']],
@@ -605,13 +612,13 @@ def resolver(elementos, mestre, formato, areas, regras, pisos=None, fundo=()):
     fonte_d = {'tipo': 'limite', 'ref': 'derivacao.distancia_entre_linhas_min'}
     vistos = set()
     for i, a in enumerate(elementos):
-        if not conteudo(a) or a['id'] in fundo:
+        if not conteudo_da_derivacao(a) or a['id'] in fundo:
             continue
         ca = a['caixa']
         for eixo, (k0, k1), (o0, o1) in (('x', (0, 2), (1, 3)), ('y', (1, 3), (0, 2))):
             melhor = None
             for j, b in enumerate(elementos):
-                if j == i or not conteudo(b) or b['id'] in fundo:
+                if j == i or not conteudo_da_derivacao(b) or b['id'] in fundo:
                     continue
                 cb = b['caixa']
                 if min(ca[o1], cb[o1]) - max(ca[o0], cb[o0]) <= 0:

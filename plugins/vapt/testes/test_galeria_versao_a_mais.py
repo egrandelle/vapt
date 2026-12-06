@@ -238,7 +238,7 @@ def test_respiro_lateral_da_peca_em_pe_sai_do_conteudo_do_kv():
     assert cf['quadro_do_fluxo'] == [m, cf['quadro'][1], W - m, cf['quadro'][3]]
     v1 = mg.variantes(ctx, kv, fs['alto'], **KW)[0]
     fluxo = [e for e in v1['elementos'] if mg.em_fluxo(next(x for x in kv['elementos'] if x['id'] == e['id']))
-             and ms.conteudo(e)]
+             and ms.conteudo_da_derivacao(e)]
     assert fluxo
     assert min(e['caixa'][0] for e in fluxo) >= m - TOL_PX, v1['id']
     assert max(e['caixa'][2] for e in fluxo) <= W - m + TOL_PX, v1['id']
@@ -310,7 +310,7 @@ def test_respiro_lateral_do_deitado_sai_da_largura_do_conteudo_do_kv():
         assert cf['quadro_do_fluxo'] == [m, cf['quadro'][1], W - m, cf['quadro'][3]], fid
         for v in mg.variantes(ctx, kv, f, **KW):
             fluxo = [e for e in v['elementos'] if mg.em_fluxo(next(x for x in kv['elementos'] if x['id'] == e['id']))
-                     and ms.conteudo(e)]
+                     and ms.conteudo_da_derivacao(e)]
             x0, x1 = min(e['caixa'][0] for e in fluxo), max(e['caixa'][2] for e in fluxo)
             if x0 >= m - TOL_PX and x1 <= W - m + TOL_PX:
                 vistos += 1
@@ -343,7 +343,7 @@ def test_legal_colado_do_deitado_fica_na_margem_de_antes():
         assert cf['quadro_do_fluxo'][0] > cf['quadro'][0] + TOL_PX, (fid, cf['quadro_do_fluxo'], cf['quadro'])
         for v in mg.variantes(ctx, kv, f, **KW):
             c = next(e['caixa'] for e in v['elementos'] if e['id'] == legal['id'])
-            resto = [e['caixa'][0] for e in v['elementos'] if e['id'] != legal['id'] and ms.conteudo(e)
+            resto = [e['caixa'][0] for e in v['elementos'] if e['id'] != legal['id'] and ms.conteudo_da_derivacao(e)
                      and mg.em_fluxo(next(x for x in kv['elementos'] if x['id'] == e['id']))]
             if abs(min(resto) - cf['quadro_do_fluxo'][0]) > TOL_PX:
                 continue
@@ -576,7 +576,7 @@ def test_versao_com_a_chamada_e_o_destaque_na_base():
         topo = min(cx[cta][1], destaque[1])
         linha = {cta, numero, texto}
         for e in kv['elementos']:
-            if e['id'] not in linha and mg.em_fluxo(e) and ms.conteudo(e):
+            if e['id'] not in linha and mg.em_fluxo(e) and ms.conteudo_da_derivacao(e):
                 assert cx[e['id']][3] <= topo + TOL_PX, (fid, e['id'])
 
 
@@ -647,7 +647,7 @@ def _media_do_deslocamento(cf, a, b):
     cb = {e['id']: e['caixa'] for e in b['elementos']}
     ds = [math.hypot((ca[k][0] + ca[k][2] - cb[k][0] - cb[k][2]) / 2.0,
                      (ca[k][1] + ca[k][3] - cb[k][1] - cb[k][3]) / 2.0) / diag
-          for k in (e['id'] for e in cf['kv']['elementos'] if ms.conteudo(e))]
+          for k in (e['id'] for e in cf['kv']['elementos'] if ms.conteudo_da_derivacao(e))]
     return sum(ds) / len(ds)
 
 
@@ -1117,7 +1117,7 @@ CAMADAS_FIM = [(1, 'pixel', [0, 0, 1080, 1920], None), (2, 'pixel', [700, 100, 9
 
 def _sobre_a_regra(v):
     return {e['funcao']: e['escala'] / e['escala_regra'] for e in v['elementos']
-            if e['escala_regra'] and ms.conteudo(e)}
+            if e['escala_regra'] and ms.conteudo_da_derivacao(e)}
 
 
 @pytest.mark.parametrize('camadas', [CAMADAS_BASE, CAMADAS_BASE_LONGE, CAMADAS_LINHA_LARGA, CAMADAS_ARTE_A_DIREITA,
@@ -1774,13 +1774,13 @@ def test_versao_de_fundo_com_o_texto_de_uma_versao_com_banda_e_repetida(monkeypa
     assert not mg._fundo_de(cf, banda['p']) and mg._fundo_de(cf, fundo['p'])
     gemea = dict(fundo, caixas=dict(fundo['caixas']), nota=banda['nota'] + 1.0)
     for e in kv['elementos']:
-        if ms.conteudo(e) and e['id'] != fig:
+        if ms.conteudo_da_derivacao(e) and e['id'] != fig:
             gemea['caixas'][e['id']] = list(banda['caixas'][e['id']])
     duplicada = limites.valor('derivacao.galeria_duplicada_distancia_max')
     diag = math.hypot(cf['W'], cf['H'])
     ca, cb = gemea['caixas'][fig], banda['caixas'][fig]
     so_a_foto = math.hypot((ca[0] + ca[2] - cb[0] - cb[2]) / 2.0, (ca[1] + ca[3] - cb[1] - cb[3]) / 2.0) / diag
-    n = sum(1 for e in kv['elementos'] if ms.conteudo(e))
+    n = sum(1 for e in kv['elementos'] if ms.conteudo_da_derivacao(e))
     assert so_a_foto / n >= duplicada, so_a_foto / n  # o caso: com a foto na media, a de fundo nao era repetida
     assert mg.distancia(cf, gemea, banda) < duplicada
     fin = real(cf, [(gemea, dict(of, descricao='outra frase')), (banda, ob)], 4, 3)
@@ -2132,7 +2132,7 @@ def test_versao_de_fundo_fica_quando_a_gemea_com_banda_nao_entra(caso):
     fv, of = por_id[fundos[0]]
     f = dict(fv, caixas=dict(fv['caixas']), nota=a['nota'] - 0.5)
     for e in kv['elementos']:
-        if ms.conteudo(e) and e['id'] != fig:
+        if ms.conteudo_da_derivacao(e) and e['id'] != fig:
             f['caixas'][e['id']] = list(b['caixas'][e['id']])
     a = dict(a, nota=a['nota'] + 1.0)
     b = dict(b, nota=f['nota'] - 0.5)
@@ -2168,7 +2168,7 @@ def test_versao_de_fundo_volta_quando_o_teto_tira_a_gemea_com_banda():
     fv, of = por_id[fundos[0]]
     f = dict(fv, caixas=dict(fv['caixas']), nota=9.0)
     for e in kv['elementos']:
-        if ms.conteudo(e) and e['id'] != fig:
+        if ms.conteudo_da_derivacao(e) and e['id'] != fig:
             f['caixas'][e['id']] = list(b['caixas'][e['id']])
     A, C, D, B = ((dict(v, nota=n), o) for (v, o), n in (((a, oa), 10.0), ((c, oc), 8.0), ((d, od), 7.0),
                                                           ((b, ob), 6.0)))
@@ -2845,7 +2845,8 @@ def test_foto_na_banda_de_lado_do_deitado_fica_na_margem_de_antes(sujeito):
                 assert c[2] >= qm[2] - TOL_PX, (fid, mg._id(p), c, qm)
                 if sujeito is SUJEITO_LONGE_DA_BORDA:
                     assert abs(c[2] - qm[2]) <= TOL_PX, (fid, mg._id(p), c, qm)
-            fluxo = [e for e in kv['elementos'] if mg.em_fluxo(e) and ms.conteudo(e) and e['id'] in v['caixas']]
+            fluxo = [e for e in kv['elementos']
+                     if mg.em_fluxo(e) and ms.conteudo_da_derivacao(e) and e['id'] in v['caixas']]
             assert fluxo
             x0 = min(v['caixas'][e['id']][0] for e in fluxo)
             x1 = max(v['caixas'][e['id']][2] for e in fluxo)
@@ -2980,7 +2981,7 @@ def _nota_previa(cf, v):
 
 def _x_do_fluxo(kv, v):
     """(comeco, fim) em x do conteudo do fluxo de uma versao da galeria (depois do solver)."""
-    fluxo = [e['caixa'] for e in v['elementos'] if ms.conteudo(e) and
+    fluxo = [e['caixa'] for e in v['elementos'] if ms.conteudo_da_derivacao(e) and
              mg.em_fluxo(next(x for x in kv['elementos'] if x['id'] == e['id']))]
     return min(c[0] for c in fluxo), max(c[2] for c in fluxo)
 

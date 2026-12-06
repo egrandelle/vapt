@@ -508,7 +508,7 @@ def _modelo(ctx, cf, lay, edicoes, fid):
             item['de_fundo'] = True
         if geo != caixa:
             item['geometria'] = geo
-        if (de_fundo or not mod_solver.conteudo(e)) and any(sangra.values()):
+        if (de_fundo or not mod_solver.conteudo_da_derivacao(e)) and any(sangra.values()):
             item['recorte'] = list(caixa)
             partes = mod_silhueta.partes_do_elemento(ctx, e, canvas)
             if len(partes) == 1 and partes[0][1] is not None:
@@ -537,7 +537,7 @@ def _pisos(cf, col, fundo=(), esticados=()):
     saida = {}
     for e in cf['kv']['elementos']:
         k, r = e['id'], cf['regras'].get(e['id'])
-        if k not in col['caixas'] or not r or not mod_solver.conteudo(e) or k in fundo:
+        if k not in col['caixas'] or not r or not mod_solver.conteudo_da_derivacao(e) or k in fundo:
             continue
         g, m = col['geometrias'].get(k) or col['caixas'][k], e['caixa']
         if k in esticados:
@@ -801,7 +801,7 @@ def layout_da_familia(ctx, kv, familia, *, derivados, versoes=None, tintas=None,
             cache[('cf', fid, ref)] = mg.contexto_do_formato(ctx, mestre, por_id[fid], **kw)
         return cache[('cf', fid, ref)]
     extra = {'kv_por_id': {e['id']: e for e in kv['elementos']},
-             'conteudo': [e['id'] for e in kv['elementos'] if mod_solver.conteudo(e)],
+             'conteudo': [e['id'] for e in kv['elementos'] if mod_solver.conteudo_da_derivacao(e)],
              'kv_caixas': {e['id']: [float(x) for x in e['caixa']] for e in kv['elementos']},
              'kv_tamanho': (float(kv['largura']), float(kv['altura']))}
     cf_ref = contexto(ref)

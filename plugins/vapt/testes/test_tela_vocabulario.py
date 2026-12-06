@@ -26,6 +26,7 @@ import test_tela_servidor as tts
 from vapt.specs import digitados
 from vapt.tela import atos as ta
 from vapt.tela import edicao
+from vapt.tela import estado as te
 from vapt.tela import estatico
 from vapt.tela import servidor as ts
 from vapt.tela import vocabulario_da_pagina as vp
@@ -78,6 +79,8 @@ TEXTO_FAMILIA_SEM_SPEC_DA_MESTRE = ('O formato da mestre desta família espera a
                                     'família.')
 TEXTO_DICA_SEM_FORMATOS = ('O job ainda não tem formato com medida em pixels. Escreva os formatos no passo 1, em '
                            'Valores de spec.')
+# 0.25.1 (decisao 232, 7): a frase do que fazer no job sem formato, a mesma nos tres textos
+TEXTO_ESCREVA_OS_FORMATOS = 'Escreva os formatos no passo 1, em Valores de spec.'
 # os 3 textos que saem do tela.js (linhas 281, 282 e 289 da 0.24.0) e passam a viver em atos.DICAS_DA_PAGINA
 DICAS_DA_PAGINA_0240 = (TEXTO_FAMILIA_SEM_SPEC, TEXTO_FAMILIA_SEM_SPEC_DA_MESTRE, TEXTO_DICA_SEM_FORMATOS)
 FOTO_0240 = {
@@ -117,6 +120,8 @@ FOTO_0240 = {
         'dica_giro': 'Escolha o giro de cada formato no passo 1.',
         'dica_sem_familias': 'As famílias ainda não foram montadas. ',
         'dica_sem_formatos': TEXTO_DICA_SEM_FORMATOS,
+        # 0.25.1: a frase que o tela.js tinha na lista das Familias (linha 3281 da 0.25.0)
+        'escreva_os_formatos': TEXTO_ESCREVA_OS_FORMATOS,
         'familia_sem_spec': TEXTO_FAMILIA_SEM_SPEC,
         'familia_sem_spec_da_mestre': TEXTO_FAMILIA_SEM_SPEC_DA_MESTRE,
     },
@@ -228,6 +233,25 @@ def test_dicas_da_pagina_sao_os_tres_textos_do_tela_js():
     d = ta.DICAS_DA_PAGINA
     valores = list(d.values()) if isinstance(d, dict) else list(d)
     assert sorted(valores) == sorted(DICAS_DA_PAGINA_0240)
+
+
+def test_job_sem_formato_diz_a_mesma_frase_nos_tres_textos():
+    """0.25.1 (decisao 232, 7): a dica do rodape, a recusa do "Salvar e seguir" e o aviso curto do passo 3 dizem a
+    frase de vapt.tela.estado, e a pagina poe o ponto final no curto."""
+    assert te.ESCREVA_OS_FORMATOS == TEXTO_ESCREVA_OS_FORMATOS
+    assert ta.DICAS_DA_PAGINA['dica_sem_formatos'] == TEXTO_DICA_SEM_FORMATOS
+    assert ta.MOTIVOS_DO_SALVAR['sem_formatos'] == TEXTO_DICA_SEM_FORMATOS
+    assert te.CURTO_SEM_FORMATOS + '.' == TEXTO_ESCREVA_OS_FORMATOS
+    assert not te.CURTO_SEM_FORMATOS.endswith('.')
+    assert ta.motivo_do_salvar([{'codigo': 'sem_formatos'}]) == TEXTO_DICA_SEM_FORMATOS
+    assert _tabela()['textos']['escreva_os_formatos'] == TEXTO_ESCREVA_OS_FORMATOS
+    # o tela.js le a frase da tabela e poe o ponto final no curto
+    js = _js()
+    assert 'V.textos.escreva_os_formatos' in js
+    assert "m.curto ? m.curto + '.' : m.texto" in js
+    # a lista das Familias, o quarto lugar, usa a const: nenhuma copia da frase escrita a mao no js
+    assert 'Escreva os formatos' not in js
+    assert js.count('ESCREVA_OS_FORMATOS') >= 2
 
 
 # ------------------------------------------------------------------ o tela.js e a tabela

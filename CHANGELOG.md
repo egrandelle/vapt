@@ -2,6 +2,16 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.25.1 (06/12/2026): três respostas do Duda sobre os vocabulários
+
+A 0.25.0 deixou dez perguntas sobre nomes que divergiam entre as cópias. O Duda respondeu às dez em 06/12 (decisão 232, item 7). Sete ficam como estão. Três mudam nesta versão.
+
+- O job sem formato com medida em pixels passa a dizer o que fazer com a mesma frase nos quatro lugares: "Escreva os formatos no passo 1, em Valores de spec." A dica do rodapé fica igual. A recusa do Salvar e seguir guarda a primeira frase e troca a segunda por essa. O aviso curto do passo 3 e a lista das Famílias também usam essa frase. A frase tem um dono só, em `vapt.tela.estado`.
+- A lista de funções da skill sugerir-funcoes põe o ícone de CTA em Marca, o mesmo grupo dos botões do passo 2. O id e o texto da função não mudam.
+- No motor, a função do solver que diz o que é conteúdo para a derivação ganha um nome próprio, `conteudo_da_derivacao`. Ela continua incluindo o sujeito e o indeterminado. A derivação faz o mesmo de antes.
+- Nenhum job muda. Os arquivos gravados, os hashes e a derivação ficam iguais. Os textos que mudam só aparecem na tela e na resposta da recusa, e nenhum deles é gravado.
+- O `motor_versao` dos perfis da biblioteca de specs continua em 0.22.0. Atualizar o plugin não pede para importar as specs de novo.
+
 ## 0.25.0 (05/12/2026): um dono para cada vocabulário
 
 A análise do codebase de 04/12 achou as mesmas listas copiadas em muitos lugares: os nomes das funções de camada, as regras de escala, a origem do Disparo, os tipos de arquivo e os códigos de motivo. Uma cópia podia mudar e a outra ficar para trás. Esta versão dá um dono a cada lista. O motor faz o mesmo de antes.

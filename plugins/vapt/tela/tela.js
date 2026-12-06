@@ -286,6 +286,8 @@
   const DICA_P2 = 'Faltam escolhas nas funções ou no design system.';
   // as dicas que o servidor tambem diz vem da tabela (vapt.tela.atos DICAS_DA_PAGINA e MOTIVOS_DO_SALVAR)
   const DICA_SEM_FORMATOS = V.textos.dica_sem_formatos;
+  // 0.25.1 (decisao 232): a frase do que fazer no job sem formato, a mesma do aviso curto e da recusa do servidor
+  const ESCREVA_OS_FORMATOS = V.textos.escreva_os_formatos;
   const DICA_QUADRO = 'Escolha a prancheta da peça no passo 1.';
   const DICA_GIRO = V.textos.dica_giro;
   const DICA_MEDIDA = 'Escolha a medida do formato com duas medidas no passo 1.';
@@ -3278,7 +3280,7 @@
     const lista = [{ nome: 'Formatos com medida em pixels', feito: nFormatos > 0,
       estado: nFormatos ? plural(nFormatos, 'formato no job', 'formatos no job') :
         (l.specs.folhas ? 'As folhas não trazem medida em pixels. Veja Valores de spec, no passo 1.' :
-          'Escreva os formatos no passo 1, em Valores de spec.'),
+          ESCREVA_OS_FORMATOS),
       botao: l.specs.folhas ? 'Ir para Valores de spec' : 'Escrever os formatos',
       ir: l.specs.folhas ? { passo: 'lido', alvo: 'bloco-specs' } : { passo: 'lido', alvo: 'digitados', foco: 'digitados-campo' } }];
     if ((l.quadros || []).length) {

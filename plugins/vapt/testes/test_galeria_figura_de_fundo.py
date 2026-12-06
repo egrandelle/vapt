@@ -92,7 +92,8 @@ def test_conteudo_sobre_a_foto_sem_falha(kv_a):
         for v in [x for x in _de_fundo(kv_a['galerias'][fid]) if not x['falhas_obrigatorias']]:
             cx = {e['id']: e['caixa'] for e in v['elementos']}
             sobre = [e['id'] for e in kv['elementos']
-                     if e['id'] != FIG and ms.conteudo(e) and _inter(cx[e['id']], cx[FIG]) > FOLGA * _area(cx[e['id']])]
+                     if e['id'] != FIG and ms.conteudo_da_derivacao(e)
+                     and _inter(cx[e['id']], cx[FIG]) > FOLGA * _area(cx[e['id']])]
             assert sobre, (fid, v['id'])
 
 
@@ -230,7 +231,8 @@ def test_copia_da_familia_mantem_a_versao_de_fundo_limpa():
     assert copia['situacao'] in ('igual', 'ajustado'), copia['situacao']
     # o conteudo da copia fica sobre a foto, sem falha
     cx = copia['caixas_visiveis']
-    assert any(_inter(cx[e['id']], cx[FIG]) > 0 for e in kv['elementos'] if e['id'] != FIG and ms.conteudo(e))
+    assert any(_inter(cx[e['id']], cx[FIG]) > 0
+               for e in kv['elementos'] if e['id'] != FIG and ms.conteudo_da_derivacao(e))
     pr = {'familia': 'g', 'versao': vid, 'edicoes': 0, 'confirmada': False, 'confirmacao': None}
     for fid, lay in lays.items():
         novo = proposta._derivacao(ctx, kv, lay['cf'], r['formatos'][fid], lay, lay['caminho'], pr, 'da',

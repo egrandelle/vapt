@@ -276,13 +276,52 @@ def test_taxonomia_tem_versao_todas_as_funcoes_e_a_revisao_12():
     assert re.search(r'decisão 10', t) and re.search(r'decisão 11', t)
 
 
+def _ordem_da_tela():
+    """A ordem dos botoes do passo 2 como o DA os ve: os grupos de ROTULOS_DAS_CLASSES e, dentro de cada um, a ordem
+    de vf.FUNCOES (o filtro por classe do tela.js)."""
+    return [f for c, _r in vf.ROTULOS_DAS_CLASSES for f in vf.IDS if vf.CLASSE[f] == c]
+
+
+def _grupos_da_taxonomia():
+    """Cada titulo de secao da taxonomia com os ids das funcoes listadas nela, na ordem do arquivo."""
+    grupos, atual = {}, None
+    for linha in TAXONOMIA.read_text(encoding='utf-8').splitlines():
+        if linha.startswith('## '):
+            atual = linha[3:].strip()
+            grupos[atual] = []
+            continue
+        m = re.match(r'- \*\*[^*]+\*\* \(`([a-z_]+)`', linha)
+        if m:
+            assert atual is not None, linha
+            grupos[atual].append(m.group(1))
+    return {g: ids for g, ids in grupos.items() if ids}
+
+
+# o grupo da taxonomia e as classes de vf.CLASSE que ele junta
+CLASSES_DOS_GRUPOS = {'Base': ('base',), 'Conteúdo': ('texto',), 'Marca': ('marca',),
+                      'Outros': ('global', 'fora', 'indeterminado')}
+
+
 def test_taxonomia_tem_o_rotulo_da_tela_em_cada_id():
     """0.25.0 (C9): cada funcao da taxonomia, na ordem dos botoes do passo 2, leva em negrito o rotulo que o DA ve na
-    tela da 0.24.0."""
+    tela da 0.24.0. 0.25.1: a ordem e a dos grupos da tela, com o icone de CTA abrindo Marca."""
     itens = re.findall(r'^- \*\*([^*]+)\*\* \(`([a-z_]+)`', TAXONOMIA.read_text(encoding='utf-8'), re.M)
-    assert [i for _r, i in itens] == list(vf.IDS)
+    assert [i for _r, i in itens] == _ordem_da_tela()
+    assert sorted(i for _r, i in itens) == sorted(vf.IDS)
     assert {i: r for r, i in itens} == FOTO_0240
     assert dict(vf.ROTULO) == FOTO_0240
+
+
+def test_grupo_da_taxonomia_bate_com_a_classe_do_dono():
+    """0.25.1 (decisao 232, 7): o grupo de cada funcao na taxonomia e a classe dela em vf.CLASSE, sem excecao. O icone
+    de CTA fica em Marca, como na tela, no codigo e na regra do esticar."""
+    grupos = _grupos_da_taxonomia()
+    assert list(grupos) == list(CLASSES_DOS_GRUPOS)
+    for g, ids in grupos.items():
+        for f in ids:
+            assert vf.CLASSE[f] in CLASSES_DOS_GRUPOS[g], (g, f)
+    assert 'icone_de_cta' in grupos['Marca'] and 'icone_de_cta' not in grupos['Conteúdo']
+    assert vf.CLASSE['icone_de_cta'] == 'marca'
 
 
 def test_taxonomia_sem_exemplo_de_cliente():

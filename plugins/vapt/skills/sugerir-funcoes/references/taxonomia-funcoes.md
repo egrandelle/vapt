@@ -1,6 +1,6 @@
 # Funções de camada
 
-Cópia da lista de funções do Vapt, versão de 29/10/2026, com a revisão da decisão 12 (sujeito fica na lista, função nova "ajuste global", frase que pede uma ação conta como CTA e rotulagem por grupo). Os exemplos de peças de cliente da lista original ficaram de fora.
+Cópia da lista de funções do Vapt, versão de 29/10/2026, com a revisão da decisão 12 (sujeito fica na lista, função nova "ajuste global", frase que pede uma ação conta como CTA e rotulagem por grupo). Os exemplos de peças de cliente da lista original ficaram de fora. Em 06/12, o ícone de CTA passou de Conteúdo para Marca, o mesmo grupo da tela de briefing (decisão 232).
 
 Esta é a lista que o Vapt usa para dizer o que cada camada do KV faz na peça. Ela vale para qualquer marca. A sugestão do Claude é só uma sugestão: quem decide a função é o DA, na tela de briefing.
 
@@ -21,7 +21,6 @@ Entre crases está o id que vai no `sugestoes.json`. O arquivo aceita só esses 
 - **texto de apoio** (`texto_de_apoio`): subtítulo, complemento ou corpo.
 - **CTA** (`cta`): chamada para ação.
   - Vale também para uma frase que pede uma ação, mesmo sem botão e mesmo com URL dentro (decidido em 29/10).
-- **ícone de CTA** (`icone_de_cta`): ícone, seta ou botão ligado ao CTA.
 - **URL ou contato** (`url_ou_contato`): URL, @, telefone ou QR code.
 - **texto legal** (`texto_legal`): texto jurídico, condições ou advertência obrigatória.
 - **informação de evento** (`informacao_de_evento`): data, local, horário ou serviço.
@@ -29,6 +28,7 @@ Entre crases está o id que vai no `sugestoes.json`. O arquivo aceita só esses 
 
 ## Marca
 
+- **ícone de CTA** (`icone_de_cta`): ícone, seta ou botão ligado ao CTA.
 - **logo principal** (`logo_principal`): marca do anunciante.
 - **assinatura institucional** (`assinatura_institucional`): lockup de governo, ministério, holding ou assinatura da campanha.
   - Quando o anunciante é o governo, o DA decide em cada caso se o lockup é logo principal, assinatura ou parceiro (decisão 11). Nesse caso, sugira uma das três e deixe outra como alternativa.

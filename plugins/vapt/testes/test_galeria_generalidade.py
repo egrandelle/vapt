@@ -115,7 +115,7 @@ def test_nenhum_conteudo_coberto_pelo_sujeito_na_primeira_versao(galeria):
                 # conteudo sobre ela nao e defeito (test_galeria_figura_de_fundo)
                 continue
             for e in kv['elementos']:
-                if e['id'] == s or not ms.conteudo(e):
+                if e['id'] == s or not ms.conteudo_da_derivacao(e):
                     continue
                 assert _inter(cx[e['id']], cx[s]) <= FOLGA * _area(cx[e['id']]), (nome, f['id'], e['id'])
 
@@ -139,7 +139,7 @@ def test_nenhum_conteudo_abaixo_do_piso(galeria):
         for v in vs:
             cx = {e['id']: e for e in v['elementos']}
             for e in kv['elementos']:
-                if not ms.conteudo(e):
+                if not ms.conteudo_da_derivacao(e):
                     continue
                 regra = mesc.escala(e['regra'], (kv['largura'], kv['altura']), (f['largura'], f['altura']))
                 assert cx[e['id']]['escala'] >= piso * regra - FOLGA, (nome, f['id'], v['id'], e['id'])

@@ -48,6 +48,8 @@ def da_pagina():
             'dica_giro': atos.MOTIVOS_DO_SALVAR['rotacao_sem_escolha'],
             'dica_sem_familias': atos.SEM_FAMILIAS,
             'dica_sem_formatos': atos.DICAS_DA_PAGINA['dica_sem_formatos'],
+            # 0.25.1: a frase do que fazer no job sem formato, na lista das Famílias sem família nenhuma
+            'escreva_os_formatos': estado.ESCREVA_OS_FORMATOS,
             'familia_sem_spec': atos.DICAS_DA_PAGINA['familia_sem_spec'],
             'familia_sem_spec_da_mestre': atos.DICAS_DA_PAGINA['familia_sem_spec_da_mestre'],
         },
