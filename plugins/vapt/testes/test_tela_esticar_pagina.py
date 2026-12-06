@@ -33,7 +33,8 @@ from vapt.tela import rascunho as tr
 
 ALCA = 10  # numero-neutro: o lado do canto na tela (tela.js, ALCA)
 AO_LONGO, ATRAVES = 3 * ALCA, 2 * ALCA  # numero-neutro: a regra do tamanho das barrinhas (tela.js)
-FOLGA_ESCALA = 1e-4  # numero-neutro: a folga do arredondamento do fator (tela.js e vapt.tela.edicao)
+# a folga do arredondamento do fator: o dono e vapt.tela.edicao, e a pagina a recebe na tabela da meta vapt-vocabulario
+FOLGA_ESCALA = te_ed.FOLGA_ESCALA
 TELA = (2048, 720)  # numero-neutro: a tela do Duda (decisao 157), como test_tela_grupo
 SALVO = ('() => (document.documentElement.dataset.rascunho === "salvo" && '
          'document.documentElement.dataset.previa === "pronta") ? "1" : ""')
@@ -62,6 +63,19 @@ JS_LINHA = '''() => { const n = document.getElementById('ed-tamanho-eixos');
 JS_MENSAGEM = '() => document.getElementById("ed-mensagem").textContent'
 JS_PECA = '''i => { const p = document.querySelector('#palco .recorte[data-elemento="' + i + '"] .peca');
   const b = p.getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; }'''
+
+
+# ------------------------------------------------------------------ 0.25.0: a folga e a reserva da escala
+def test_folga_vem_da_tabela_e_a_reserva_da_escala_e_a_dos_limites():
+    """A folga do arredondamento chega na tabela da meta vapt-vocabulario (decisao 232). O ESCALA_PADRAO continua no
+    tela.js como reserva, para o estado sem escala_min ou escala_max, e e igual aos limites do Vapt."""
+    from vapt.tela import vocabulario_da_pagina as vp
+    js = (tp.PASTA_TELA / 'tela.js').read_text(encoding='utf-8')
+    assert vp.da_pagina()['folga_escala'] == te_ed.FOLGA_ESCALA == 1e-4
+    assert re.search(r'const FOLGA_ESCALA = V\.folga_escala;', js)
+    m = re.search(r'const ESCALA_PADRAO = \[([0-9.e+-]+), ([0-9.e+-]+)\];', js)
+    assert m, 'tela.js sem o ESCALA_PADRAO'
+    assert (float(m.group(1)), float(m.group(2))) == te_ed.limites_da_escala()
 
 
 # ------------------------------------------------------------------ 7.3.17 o destino da copia entre familias (antes da pagina do modulo: o Playwright sincrono

@@ -44,6 +44,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from vapt import arquivos, caminhos_do_job, contratos, limites
+from vapt.vocabulario import tipos_de_arquivo as vtip
 
 DESCRICOES = {
     'formato_inexistente': 'O briefing não tem este formato.',
@@ -68,7 +69,7 @@ DESCRICOES = {
                                   'borda (espessura e cor).',
     'borda_com_valor_desconhecido': 'O valor confirmado da borda tem espessura ou cor que o motor não sabe desenhar.',
 }
-MIME_PNG, MIME_JPEG = 'image/png', 'image/jpeg'
+MIME_PNG, MIME_JPEG = vtip.MIME[vtip.PNG], vtip.MIME[vtip.JPG]
 SUBAMOSTRAGEM_PILLOW = {'4:4:4': 0}  # valor do subsampling do Pillow para cada subamostragem
 # transposicao do Pillow (ROTATE_90 gira no sentido anti-horario) para cada (graus, sentido) do giro de entrega
 TRANSPOSICAO = {(90, 'horario'): 'ROTATE_270', (90, 'anti_horario'): 'ROTATE_90',  # numero-neutro: graus do giro
@@ -276,9 +277,9 @@ def _parametros_do_tipo(tipo):
     """Os parametros do encoder do tipo escolhido que vem dos limites do pacote e nao dependem dos bytes (o nivel do
     png; a subamostragem, o progressivo, o optimize e o buffer do jpg). A qualidade do jpg depende do master e fica de
     fora. {} para outro tipo."""
-    if tipo == 'png':
+    if tipo == vtip.PNG:
         return {'nivel_png': int(limites.valor('entrega.png_nivel_compressao'))}
-    if tipo == 'jpg':
+    if tipo == vtip.JPG:
         return {'subamostragem': limites.valor('entrega.jpeg_subamostragem'),
                 'progressivo': _sim('entrega.jpeg_progressivo'), 'optimize': _sim('entrega.jpeg_optimize'),
                 'buffer_bytes': int(limites.valor('entrega.jpeg_buffer_bytes'))}
@@ -305,16 +306,16 @@ def codificar(img, *, tipos_aceitos, teto=None, graus=0, sentido=None, cor_de_ac
             cabe = alvo is None or len(png) <= alvo
             medidas.update(escolha='png_sem_perda' if cabe else 'png_fora_do_teto_sem_jpeg_aceito', cabe_no_teto=cabe,
                            bytes=len(png))
-            parametros = dict(comum, tipo='png', **_parametros_do_tipo('png'))
-            return ArquivoFinal(dados=png, extensao='png', parametros=parametros, medidas=medidas)
+            parametros = dict(comum, tipo=vtip.PNG, **_parametros_do_tipo(vtip.PNG))
+            return ArquivoFinal(dados=png, extensao=vtip.PNG, parametros=parametros, medidas=medidas)
     q, dados, tentativas, cabe = buscar_qualidade(rgb, alvo)
     piso = limites.obter('entrega.jpeg_qualidade_piso_aviso').valor
     medidas.update(escolha='jpeg' if png is None else 'jpeg_png_nao_cabe', cabe_no_teto=cabe, bytes=len(dados),
                    tentativas={str(k): v for k, v in sorted(tentativas.items())},
                    abaixo_do_piso_de_qualidade=(piso is not None and q < piso),
                    sugestao_qualidade=(q if cabe else None))
-    parametros = dict(comum, tipo='jpg', qualidade=q, **_parametros_do_tipo('jpg'))
-    return ArquivoFinal(dados=dados, extensao='jpg', parametros=parametros, medidas=medidas)
+    parametros = dict(comum, tipo=vtip.JPG, qualidade=q, **_parametros_do_tipo(vtip.JPG))
+    return ArquivoFinal(dados=dados, extensao=vtip.JPG, parametros=parametros, medidas=medidas)
 
 
 # ------------------------------------------------------------------ o formato do job

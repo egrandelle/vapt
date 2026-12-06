@@ -46,7 +46,9 @@ LIMITE_GABARITO = 1 << 22  # numero-neutro: so limita a leitura; o gabarito da f
 _BLOCO = 1 << 20  # numero-neutro: tamanho do pedaco lido para o sha256
 
 # A ficha de rotulagem (as funcoes que o gabarito usa) para os ids do $defs.funcao do briefing/1, uma a uma. O "nao
-# sei" fica sem par: nem acerto nem erro. Funcao fora desta tabela tambem fica sem par.
+# sei" fica sem par: nem acerto nem erro. Funcao fora desta tabela tambem fica sem par. A tabela fica aqui porque
+# traduz os nomes da ficha. Os ids do lado direito sao os de vf.IDS (vapt.vocabulario.funcoes_de_camada), menos
+# ajuste_global, que a ficha nao tem, e um teste de paridade confere.
 FUNCOES_DO_GABARITO = {
     'fundo': 'fundo',
     'imagem': 'imagem',

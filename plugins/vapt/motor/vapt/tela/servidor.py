@@ -97,6 +97,8 @@ from urllib.parse import unquote
 
 from vapt import caminhos_do_job, rastro
 from vapt.chromium.servidor import CACHE_CONTROLE, _iguais
+from vapt.vocabulario import origem_do_disparo as vori
+from vapt.vocabulario import tipos_de_arquivo as vtip
 
 COOKIE = 'dsd_tela'
 METODOS = ('GET', 'POST')
@@ -119,6 +121,9 @@ BLOQUEADAS_NA_TAREFA = ('familia_previa', 'ato_pedir', 'ato_confirmar')
 CABECALHO_CSRF = 'X-Vapt-CSRF'
 TIPOS_JSON = ('application/json', 'application/json;charset=utf-8')
 META_CSRF = '<meta name="dsd-csrf" content="%s">'
+# decisao 232: a tabela dos rotulos e dos codigos que a pagina divide com o Vapt (vapt.tela.vocabulario_da_pagina),
+# posta uma vez na pagina, como o CSRF
+META_VOCABULARIO = '<meta name="vapt-vocabulario" content="%s">'
 RESPOSTA_CONFIRMAR = 'confirmar'
 # as chaves do dialogo de confirmacao, que so o servidor poe (o preparo de um ato nao as troca)
 CHAVES_DO_DIALOGO = ('pedido', 'titulo', 'texto', 'sim', 'nao')
@@ -149,7 +154,7 @@ ARQUIVO_MODO_ANTIGO = Path('briefing') / 'modo-dados.json'
 # as rotas de imagem do servidor que grava (M7b, B3): /render/<formato> (o master) e /final/<formato> (o arquivo final
 # que o portao gerou para a aprovacao). So estes dois tipos saem, e o conteudo e conferido pelos primeiros bytes
 ROTAS_DE_IMAGEM = ('render', 'final')
-MIME_IMAGEM = {'png': 'image/png', 'jpg': 'image/jpeg'}
+MIME_IMAGEM = {t: vtip.MIME[t] for t in (vtip.PNG, vtip.JPG)}
 ASSINATURAS_IMAGEM = {'png': b'\x89PNG\r\n\x1a\n', 'jpg': b'\xff\xd8\xff'}  # numero-neutro: assinaturas dos formatos
 # contagem por rota servida; as recusas tem contagem propria
 ROTAS = ('entrar', 'pagina', 'estatico', 'controle', 'estado', 'saude', 'previa', 'asset', 'fonte', 'rascunho_lido',
@@ -389,13 +394,19 @@ class ServidorTela:
             from vapt.tela import cronometro, tarefas
             self.tarefas = tarefas.Tarefas(self.pasta)
             self.cronometro = cronometro.Cronometro(self.pasta, self.job_id, relogio=relogio,
-                                                    origem=modelo.ORIGEM_FIXTURE if self.modo_teste else 'da',
+                                                    origem=modelo.ORIGEM_FIXTURE if self.modo_teste
+                                                    else vori.ORIGEM_DA,
                                                     confirmada=self._confirmada_na_tela)
         if '/' in self.estaticos:
+            from vapt.tela import vocabulario_da_pagina
             # o token CSRF vai so na pagina, na meta dsd-csrf (vazia no servidor so de leitura)
             pagina, tipo = self.estaticos['/']
             meta_vazia = (META_CSRF % '').encode('ascii')
-            self.estaticos['/'] = (pagina.replace(meta_vazia, (META_CSRF % (self.csrf or '')).encode('ascii'), 1), tipo)
+            pagina = pagina.replace(meta_vazia, (META_CSRF % (self.csrf or '')).encode('ascii'), 1)
+            # decisao 232: a tabela vai na meta vapt-vocabulario, com e sem escrita. Nenhum pedido a mais: a contagem
+            # por rota, que o evento tela_fechada grava, fica igual
+            voc_vazia = (META_VOCABULARIO % '').encode('ascii')
+            self.estaticos['/'] = (pagina.replace(voc_vazia, vocabulario_da_pagina.meta(), 1), tipo)
         self.token = secrets.token_hex(16)  # numero-neutro: bytes de entropia do token
         self.sessao = secrets.token_hex(16)  # numero-neutro: idem
         self.marcador_controle = secrets.token_hex(32).encode('ascii')  # numero-neutro: bytes de entropia do marcador
@@ -779,7 +790,7 @@ class ServidorTela:
         from vapt.briefing import modelo
         if not callable(self.editar):
             return None
-        origem = modelo.ORIGEM_FIXTURE if self.modo_teste else 'da'
+        origem = modelo.ORIGEM_FIXTURE if self.modo_teste else vori.ORIGEM_DA
         # as edicoes que o rascunho ja tem da familia: o tamanho gravado fora dos limites (a tela de antes do D3) nunca
         # trava a previa (revisao 1 da fase D)
         antes = self._edicoes_gravadas(dados.get('familia') if isinstance(dados, dict) else None)

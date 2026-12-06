@@ -106,6 +106,13 @@ def test_tela_trata_a_familia_da_mestre_por_confirmar_como_a_spec_por_confirmar(
 def test_botao_da_familia_desliga_tambem_com_a_mestre_por_confirmar():
     """O tela.js desliga "Confirmar familia" pelos dois motivos, com o texto da mestre no segundo."""
     from vapt.tela import estatico
+    from vapt.tela import vocabulario_da_pagina as vp
     js = (estatico.PASTA_TELA / 'tela.js').read_text(encoding='utf-8')
-    assert "'mestre_por_confirmar'" in js and "'spec_por_confirmar'" in js
-    assert 'FAMILIA_SEM_SPEC_DA_MESTRE' in js
+    # 0.25.0: os dois codigos chegam na tabela da meta vapt-vocabulario, e o tela.js nao guarda copia deles
+    assert 'V.codigos.MESTRE_POR_CONFIRMAR' in js and 'V.codigos.SPEC_POR_CONFIRMAR' in js
+    assert "'mestre_por_confirmar'" not in js and "'spec_por_confirmar'" not in js
+    assert 'FAMILIA_SEM_SPEC_DA_MESTRE' in js and 'V.textos.familia_sem_spec_da_mestre' in js
+    tabela = vp.da_pagina()
+    assert tabela['codigos']['SPEC_POR_CONFIRMAR'] == nd.MOTIVO_SPEC_POR_CONFIRMAR == 'spec_por_confirmar'
+    assert tabela['codigos']['MESTRE_POR_CONFIRMAR'] == nd.MOTIVO_MESTRE_POR_CONFIRMAR == 'mestre_por_confirmar'
+    assert _sem_travessao(tabela['textos']['familia_sem_spec_da_mestre'])

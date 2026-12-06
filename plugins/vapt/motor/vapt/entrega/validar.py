@@ -57,6 +57,7 @@ from pathlib import Path
 from vapt import arquivos, contratos, humano, limites, rastro
 from vapt.entrega import codificar
 from vapt.entrega import relatorio as mod_relatorio
+from vapt.vocabulario import tipos_de_arquivo as vtip
 
 ESQUEMA = 'relatorio-entrega/1'
 PASTA_ENTREGA = Path('entrega')
@@ -292,7 +293,7 @@ def _escolha_e_qualidade(final):
     itens = [_item('escolha_do_tipo', m.get('escolha') or 'escolha_desconhecida',
                    {'tipo': 'limite', 'limite': nivel.citacao(), 'regra': 'proposta-m6, seção 3 (format choice)'},
                    situacao='registra', tipo=p.get('tipo'), png_bytes=m.get('png_bytes'), alvo_bytes=m.get('alvo_bytes'))]
-    if p.get('tipo') == 'jpg':
+    if p.get('tipo') == vtip.JPG:
         piso = limites.obter('entrega.jpeg_qualidade_piso_aviso')
         fonte = {'tipo': 'limite', 'limite': piso.citacao(),
                  'busca': [limites.obter('entrega.jpeg_qualidade_min').citacao(),
@@ -405,11 +406,11 @@ def _arquivo_do_master(final, img, ctx):
     except (codificar.ErroCodificar, KeyError, TypeError) as e:
         return [_item('arquivo_do_master', 'transformacao_impossivel', FONTE_COR,
                       motivo=getattr(e, 'codigo', type(e).__name__))], None
-    if p.get('tipo') == 'png':
+    if p.get('tipo') == vtip.PNG:
         ok = img is not None and img.mode == 'RGB' and img.size == esperado.size and img.tobytes() == esperado.tobytes()
         return [_item('arquivo_do_master', None if ok else 'pixels_diferentes_do_master', FONTE_COR,
                       comparacao='pixels_exatos')], (img if ok else None)
-    if p.get('tipo') == 'jpg':
+    if p.get('tipo') == vtip.JPG:
         try:
             refeito = codificar._jpeg(esperado, p['qualidade'], gravados=p)
         except (codificar.ErroCodificar, KeyError, TypeError, ValueError) as e:

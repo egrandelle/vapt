@@ -262,11 +262,17 @@ def _js():
 def test_pagina_traduz_as_regras_os_tipos_e_as_fases_do_motor():
     from vapt.derivacao import escala
     from vapt.laudo import TIPOS
+    from vapt.tela import vocabulario_da_pagina as vp
     js = _js()
-    bloco = re.search(r'const REGRAS = \{([^}]*)\}', js)
-    assert bloco, 'tela.js sem o mapa REGRAS'
-    for r in escala.REGRAS:
-        assert re.search(r'(?<![\w])%s:' % r, bloco.group(1)), r
+    # 0.25.0: o mapa REGRAS do tela.js e montado da tabela da meta vapt-vocabulario; a tabela tem toda regra do Vapt,
+    # com o rotulo e o texto em portugues
+    assert 'const REGRAS = ' in js and re.search(r'\bV\.regras\b', js), 'tela.js sem o mapa REGRAS da tabela'
+    assert not re.search(r"const REGRAS = \{[^}]*:\s*'", js)
+    regras = vp.da_pagina()['regras']
+    assert [r['id'] for r in regras] == list(escala.REGRAS)
+    for r in regras:
+        assert r['rotulo'] and r['texto'] and '_' not in r['rotulo'] + r['texto'], r
+    # os tipos de camada ficam no tela.js
     bloco = re.search(r'const TIPOS = \{([^}]*)\}', js)
     assert bloco, 'tela.js sem o mapa TIPOS'
     for t in set(TIPOS.values()) | {'smart_embutido', 'smart_linkado', 'ajuste', 'outro'}:

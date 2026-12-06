@@ -29,7 +29,7 @@
     "parametros": {"type": "object", "required": ["faixa", "base", "mestres_max"]},
     "briefing_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "O briefing gravado quando o formato foi derivado (so registro: a cadeia render, contrato, portao e aprovacao le impressao_formato; M7b, A2)"},
     "impressao_formato": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "A impressao do formato (vapt.derivacao.impressao; M7b, A2): o sha256 da derivacao sem gerado_em, briefing_sha256, inventario_entre_formatos e ela mesma, e de tudo o que alimenta o formato no briefing, no laudo e na folha de spec. Fora do required: a derivacao gravada antes do M7b le e cai como desatualizada"},
-    "briefing_origem": {"enum": ["da", "fixture_de_teste"]},
+    "briefing_origem": {"$ref": "urn:vapt:schema:vocabulario:1#/$defs/origem_do_disparo"},
     "laudo_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
     "portao_fontes": {"enum": ["passa", "decisao_do_da", "bloqueado", "nao_conferido"]},
     "fora_da_peca": {"type": "array", "items": {"type": "integer"}},
@@ -90,7 +90,7 @@
     "apagados_pelo_da": {
       "type": "array",
       "description": "Elementos que o DA tirou da familia no palco (decisoes-v1.md, 169): saem do formato e nao reprovam o inventario.",
-      "items": {"type": "object", "required": ["elemento", "layer_ids", "origem"], "properties": {"origem": {"enum": ["da", "fixture_de_teste"]}}}
+      "items": {"type": "object", "required": ["elemento", "layer_ids", "origem"], "properties": {"origem": {"$ref": "urn:vapt:schema:vocabulario:1#/$defs/origem_do_disparo"}}}
     }
   }
 }

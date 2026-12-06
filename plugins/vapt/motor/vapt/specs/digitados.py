@@ -34,6 +34,7 @@ from pathlib import Path
 
 from vapt import arquivos_do_job, caminhos_do_job, contratos, limites, rastro
 from vapt.specs import modelo
+from vapt.vocabulario import origem_do_disparo as vori
 
 ARQUIVO = caminhos_do_job.FORMATOS_DIGITADOS
 ESQUEMA = 'formatos-digitados/1'
@@ -41,7 +42,7 @@ ESQUEMA = 'formatos-digitados/1'
 COMANDO = 'formatos digitados'
 ACOES = ('acrescentar', 'remover')
 VEICULADOR = modelo.VEICULADOR_DIGITADO
-ORIGEM_DA = 'da'
+ORIGEM_DA = vori.ORIGEM_DA
 # os textos que o DA le na tela, na hora (o espelho da pagina usa estes mesmos, por na_tela). {campo} e trocado pelo
 # valor do erro
 MENSAGENS = {

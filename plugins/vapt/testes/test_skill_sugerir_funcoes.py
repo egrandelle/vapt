@@ -28,6 +28,7 @@ import pytest
 
 from vapt import contratos
 from vapt.sugestao import pacote
+from vapt.vocabulario import funcoes_de_camada as vf
 from apoio_skills import (ATOS_DO_DA, LEGIVEIS_NO_JOB, LIMITE_DE_LINHAS, PASSOS_COMUNS, chamadas_do_motor,
                           frontmatter, passos_citados, passos_por_nome, problemas_de_texto, subcomando,
                           texto_com_comuns)
@@ -37,6 +38,15 @@ RAIZ_PLUGIN = Path(__file__).resolve().parents[1]
 SKILL = RAIZ_PLUGIN / 'skills' / 'sugerir-funcoes'
 ARQ = SKILL / 'SKILL.md'
 TAXONOMIA = SKILL / 'references' / 'taxonomia-funcoes.md'
+# o FUNCOES do tela.js na 0.24.0 (git show 66b50ab): o rotulo que o DA ve em cada botao do passo 2
+FOTO_0240 = {
+    'fundo': 'fundo', 'imagem': 'imagem', 'sujeito': 'sujeito', 'veu_de_legibilidade': 'véu de legibilidade',
+    'grafismo': 'grafismo', 'titulo': 'título', 'texto_de_apoio': 'texto de apoio', 'cta': 'CTA',
+    'url_ou_contato': 'URL ou contato', 'texto_legal': 'texto legal', 'informacao_de_evento': 'informação de evento',
+    'destaque_numerico': 'destaque numérico', 'icone_de_cta': 'ícone de CTA', 'logo_principal': 'logo principal',
+    'assinatura_institucional': 'assinatura institucional', 'selo': 'selo', 'logo_de_parceiro': 'logo de parceiro',
+    'ajuste_global': 'ajuste global', 'estrutura': 'estrutura', 'fora_da_peca': 'fora da peça',
+    'indeterminado': 'indeterminado'}
 # o que a skill pode rodar do motor: so o que nao e ato do DA. A sugerir-funcoes nunca roda as fases do job
 SUBCOMANDOS_PERMITIDOS = ('sugestao pacote', 'sugestao importar', 'tela abrir')
 # os nomes de cliente ficam fora do repositorio: quem confere e o test_pacote, com a lista de
@@ -62,7 +72,7 @@ def _posicao(texto, padrao):
 
 
 def _funcoes():
-    return contratos.carregar_esquema('briefing/1')['$defs']['funcao']['enum']
+    return vf.IDS
 
 
 # ------------------------------------------------------------------ texto da skill
@@ -264,6 +274,15 @@ def test_taxonomia_tem_versao_todas_as_funcoes_e_a_revisao_12():
     assert re.search(r'pede uma ação[^\n]*CTA|CTA[^\n]*pede uma ação', t)
     assert re.search(r'[Rr]otular por grupo', t)
     assert re.search(r'decisão 10', t) and re.search(r'decisão 11', t)
+
+
+def test_taxonomia_tem_o_rotulo_da_tela_em_cada_id():
+    """0.25.0 (C9): cada funcao da taxonomia, na ordem dos botoes do passo 2, leva em negrito o rotulo que o DA ve na
+    tela da 0.24.0."""
+    itens = re.findall(r'^- \*\*([^*]+)\*\* \(`([a-z_]+)`', TAXONOMIA.read_text(encoding='utf-8'), re.M)
+    assert [i for _r, i in itens] == list(vf.IDS)
+    assert {i: r for r, i in itens} == FOTO_0240
+    assert dict(vf.ROTULO) == FOTO_0240
 
 
 def test_taxonomia_sem_exemplo_de_cliente():

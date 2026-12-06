@@ -110,7 +110,7 @@
               "ocupa_canvas": {"type": "boolean"},
               "sugestao_da_regra": {"oneOf": [{"type": "null"}, {
                 "type": "object",
-                "properties": {"funcao": {"enum": ["estrutura", "fora_da_peca"]}, "regra": {"const": "decisao-10"}}
+                "properties": {"funcao": {"$ref": "urn:vapt:schema:vocabulario:1#/$defs/funcao_da_decisao_10"}, "regra": {"const": "decisao-10"}}
               }]}
             }
           }]

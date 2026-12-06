@@ -280,10 +280,7 @@
           ],
           "properties": {
             "origem": {
-              "enum": [
-                "da",
-                "fixture_de_teste"
-              ]
+              "$ref": "urn:vapt:schema:vocabulario:1#/$defs/origem_do_disparo"
             },
             "meio": {
               "enum": [
@@ -542,113 +539,51 @@
         },
         "acao": {
           "description": "0.15.0: devolver traz de volta o grafismo que a versao da galeria tirou (decisoes-v1.md, 204). 215: caixa e a posicao e o tamanho copiados do layout de outra familia; so o servidor a grava. 222: esticar achata ou estica um elemento so, em cada eixo (fator_x, fator_y), em volta do ponto fixo fx, fy; so imagem, grafismo, forma, fundo e sujeito.",
-          "enum": [
-            "mover",
-            "escalar",
-            "texto",
-            "apagar",
-            "alinhar",
-            "alinhar_texto",
-            "devolver",
-            "caixa",
-            "esticar"
-          ]
+          "$ref": "urn:vapt:schema:edicao:1#/$defs/acao"
         },
         "caixa": {
           "description": "215: a caixa de geometria do elemento copiada de outra familia, em fracao do arquivo de edicao (x0/W, y0/H, x1/W, y1/H), 10 casas. So em caixa.",
-          "type": "array",
-          "minItems": 4,
-          "maxItems": 4,
-          "items": {
-            "type": "number"
-          }
+          "$ref": "urn:vapt:schema:edicao:1#/$defs/caixa"
         },
         "doc": {
           "description": "215: a caixa do elemento na mestre de onde a caixa saiu, em px do documento. A caixa vai a mestre de agora pela mesma transformacao. So em caixa.",
-          "type": "array",
-          "minItems": 4,
-          "maxItems": 4,
-          "items": {
-            "type": "number"
-          }
+          "$ref": "urn:vapt:schema:edicao:1#/$defs/doc"
         },
         "arquivo": {
           "description": "215: o arquivo de edicao da familia em que a caixa foi copiada. Em outro arquivo a caixa fica sem efeito. So em caixa.",
-          "type": "string",
-          "pattern": "^[a-z0-9][a-z0-9-]*$"
+          "$ref": "urn:vapt:schema:edicao:1#/$defs/arquivo"
         },
         "medida": {
           "description": "215: a composicao W x H do arquivo de edicao na hora da copia. Com outra medida a caixa fica sem efeito. So em caixa.",
-          "type": "array",
-          "minItems": 2,
-          "maxItems": 2,
-          "items": {
-            "type": "number",
-            "exclusiveMinimum": 0
-          }
+          "$ref": "urn:vapt:schema:edicao:1#/$defs/medida"
         },
         "sangra": {
           "description": "215: os lados em que o elemento copiado sangra. So em caixa.",
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "esq",
-            "topo",
-            "dir",
-            "base"
-          ],
-          "properties": {
-            "esq": {
-              "type": "boolean"
-            },
-            "topo": {
-              "type": "boolean"
-            },
-            "dir": {
-              "type": "boolean"
-            },
-            "base": {
-              "type": "boolean"
-            }
-          }
+          "$ref": "urn:vapt:schema:edicao:1#/$defs/sangra"
         },
         "sangria_do_da": {
           "description": "215: os lados que o DA deixou o elemento passar da borda na familia de origem. So em caixa.",
-          "type": "array",
-          "uniqueItems": true,
-          "maxItems": 4,
-          "items": {
-            "enum": [
-              "esq",
-              "topo",
-              "dir",
-              "base"
-            ]
-          }
+          "$ref": "urn:vapt:schema:edicao:1#/$defs/sangria_do_da"
         },
         "do_da": {
           "description": "215: o elemento foi decisao do DA na familia de origem. So em caixa.",
-          "const": true
+          "$ref": "urn:vapt:schema:edicao:1#/$defs/do_da"
         },
         "piso_do_da": {
           "description": "215: o piso furado do elemento ja era decisao do DA na familia de origem; so esse piso continua decisao do DA aqui. So em caixa.",
-          "const": true
+          "$ref": "urn:vapt:schema:edicao:1#/$defs/piso_do_da"
         },
         "fundo": {
           "description": "215: o elemento e a figura de fundo (n 202) do layout copiado. So em caixa.",
-          "const": true
+          "$ref": "urn:vapt:schema:edicao:1#/$defs/fundo"
         },
         "esticado": {
           "description": "222: o elemento copiado estava esticado na familia de origem; a escala vai por eixo. So em caixa.",
-          "const": true
+          "$ref": "urn:vapt:schema:edicao:1#/$defs/esticado"
         },
         "alinhamento": {
           "description": "0.12.0: o alinhamento das linhas do texto escolhido pelo DA (todas as linhas do elemento; a linha mais larga fica no lugar). So em alinhar_texto.",
-          "enum": [
-            "esquerda",
-            "centro",
-            "direita"
-          ]
+          "$ref": "urn:vapt:schema:edicao:1#/$defs/alinhamento"
         },
         "dx": {
           "type": "number"
@@ -662,13 +597,11 @@
         },
         "fator_x": {
           "description": "222: o fator da largura no esticar (1 nao muda). So em esticar.",
-          "type": "number",
-          "exclusiveMinimum": 0
+          "$ref": "urn:vapt:schema:edicao:1#/$defs/fator_x"
         },
         "fator_y": {
           "description": "222: o fator da altura no esticar (1 nao muda). So em esticar.",
-          "type": "number",
-          "exclusiveMinimum": 0
+          "$ref": "urn:vapt:schema:edicao:1#/$defs/fator_y"
         },
         "texto": {
           "type": "string",
@@ -689,21 +622,11 @@
         },
         "alvo": {
           "description": "O alinhamento no quadro (M7b, D2): a linha da caixa do elemento, ou da caixa que junta o grupo, que encosta na mesma linha do quadro de cada membro da familia. So em alinhar.",
-          "enum": [
-            "margem_esquerda",
-            "centro_horizontal",
-            "margem_direita",
-            "topo",
-            "centro_vertical",
-            "base"
-          ]
+          "$ref": "urn:vapt:schema:edicao:1#/$defs/alvo"
         },
         "referencia": {
           "description": "O quadro do alinhamento (M7b, D2): a margem de cada membro ou a area segura dele. So em alinhar.",
-          "enum": [
-            "margem",
-            "area_segura"
-          ]
+          "$ref": "urn:vapt:schema:edicao:1#/$defs/referencia"
         },
         "elementos": {
           "description": "O grupo (M7b, D1 e D2): os elementos escolhidos juntos no palco, que andam, escalam ou alinham como um so; o elemento da edicao e o primeiro. Com ele, fx e fy sao fracoes da caixa que junta o grupo no formato. So em mover, escalar e alinhar.",
@@ -718,166 +641,16 @@
       },
       "allOf": [
         {
-          "if": {
-            "properties": {
-              "acao": {
-                "enum": [
-                  "texto",
-                  "apagar",
-                  "alinhar_texto",
-                  "devolver",
-                  "caixa"
-                ]
-              }
-            }
-          },
-          "then": {
-            "not": {
-              "required": [
-                "elementos"
-              ]
-            }
-          }
+          "$ref": "urn:vapt:schema:edicao:1#/$defs/regra_elementos"
         },
         {
-          "if": {
-            "properties": {
-              "acao": {
-                "const": "caixa"
-              }
-            }
-          },
-          "then": {
-            "required": [
-              "caixa",
-              "doc",
-              "arquivo",
-              "medida",
-              "sangra"
-            ]
-          },
-          "else": {
-            "not": {
-              "anyOf": [
-                {
-                  "required": [
-                    "caixa"
-                  ]
-                },
-                {
-                  "required": [
-                    "doc"
-                  ]
-                },
-                {
-                  "required": [
-                    "arquivo"
-                  ]
-                },
-                {
-                  "required": [
-                    "medida"
-                  ]
-                },
-                {
-                  "required": [
-                    "sangra"
-                  ]
-                },
-                {
-                  "required": [
-                    "sangria_do_da"
-                  ]
-                },
-                {
-                  "required": [
-                    "do_da"
-                  ]
-                },
-                {
-                  "required": [
-                    "piso_do_da"
-                  ]
-                },
-                {
-                  "required": [
-                    "fundo"
-                  ]
-                },
-                {
-                  "required": [
-                    "esticado"
-                  ]
-                }
-              ]
-            }
-          }
+          "$ref": "urn:vapt:schema:edicao:1#/$defs/regra_caixa"
         },
         {
-          "if": {
-            "properties": {
-              "acao": {
-                "const": "esticar"
-              }
-            }
-          },
-          "then": {
-            "required": [
-              "fator_x",
-              "fator_y"
-            ],
-            "not": {
-              "anyOf": [
-                {
-                  "required": [
-                    "fator"
-                  ]
-                },
-                {
-                  "required": [
-                    "elementos"
-                  ]
-                }
-              ]
-            }
-          },
-          "else": {
-            "not": {
-              "anyOf": [
-                {
-                  "required": [
-                    "fator_x"
-                  ]
-                },
-                {
-                  "required": [
-                    "fator_y"
-                  ]
-                }
-              ]
-            }
-          }
+          "$ref": "urn:vapt:schema:edicao:1#/$defs/regra_esticar"
         },
         {
-          "if": {
-            "properties": {
-              "acao": {
-                "const": "alinhar_texto"
-              }
-            }
-          },
-          "then": {
-            "required": [
-              "alinhamento"
-            ]
-          },
-          "else": {
-            "not": {
-              "required": [
-                "alinhamento"
-              ]
-            }
-          }
+          "$ref": "urn:vapt:schema:edicao:1#/$defs/regra_alinhar_texto"
         },
         {
           "if": {
@@ -923,74 +696,15 @@
           }
         },
         {
-          "if": {
-            "properties": {
-              "acao": {
-                "const": "alinhar"
-              }
-            }
-          },
-          "then": {
-            "required": [
-              "alvo",
-              "referencia"
-            ]
-          },
-          "else": {
-            "not": {
-              "anyOf": [
-                {
-                  "required": [
-                    "alvo"
-                  ]
-                },
-                {
-                  "required": [
-                    "referencia"
-                  ]
-                }
-              ]
-            }
-          }
+          "$ref": "urn:vapt:schema:edicao:1#/$defs/regra_alinhar"
         }
       ]
     },
     "funcao": {
-      "enum": [
-        "fundo",
-        "imagem",
-        "sujeito",
-        "veu_de_legibilidade",
-        "grafismo",
-        "titulo",
-        "texto_de_apoio",
-        "cta",
-        "icone_de_cta",
-        "url_ou_contato",
-        "texto_legal",
-        "informacao_de_evento",
-        "destaque_numerico",
-        "logo_principal",
-        "assinatura_institucional",
-        "selo",
-        "logo_de_parceiro",
-        "ajuste_global",
-        "estrutura",
-        "fora_da_peca",
-        "indeterminado"
-      ]
+      "$ref": "urn:vapt:schema:vocabulario:1#/$defs/funcao"
     },
     "regra": {
-      "enum": [
-        "largura",
-        "altura",
-        "lado_curto",
-        "lado_longo",
-        "raiz_area",
-        "constante",
-        "contain",
-        "cover"
-      ]
+      "$ref": "urn:vapt:schema:vocabulario:1#/$defs/regra_de_escala"
     },
     "ancora_x": {
       "enum": [

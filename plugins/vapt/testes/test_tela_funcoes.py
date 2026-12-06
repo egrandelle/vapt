@@ -31,6 +31,8 @@ from vapt.derivacao import escala
 from vapt.tela import funcoes as tf
 from vapt.tela import rascunho as tr
 from vapt.tela import servidor as ts
+from vapt.vocabulario import funcoes_de_camada as vf
+from vapt.vocabulario import regras_de_escala as vreg
 
 PROIBIDOS = ('—', '–', 'grupo', 'Grupo', 'decisão 10', '_')
 
@@ -60,12 +62,35 @@ def _f(funcao, obs=None):
     return {'funcao': funcao, 'observacao': obs}
 
 
+def _inline(no):
+    """O no do esquema com o $ref URN trocado pelas chaves do no citado (0.25.0: vocabulario-1.json e edicao-1.json),
+    na posicao do $ref. Um no sem $ref URN volta como esta."""
+    ref = no.get('$ref', '') if isinstance(no, dict) else ''
+    if not ref.startswith('urn:vapt:schema:'):
+        return no
+    base, _, ponteiro = ref.partition('#')
+    nome, versao = base[len('urn:vapt:schema:'):].rsplit(':', 1)
+    alvo = contratos.carregar_esquema('%s/%s' % (nome, versao))
+    for parte in [p for p in ponteiro.split('/') if p]:
+        alvo = alvo[parte.replace('~1', '/').replace('~0', '~')]
+    saida = {}
+    for k, v in no.items():
+        if k == '$ref':
+            saida.update(_inline(alvo))
+        else:
+            saida[k] = v
+    return saida
+
+
 # ------------------------------------------------------------------ opcoes do esquema, sem valor inicial
 def test_opcoes_saem_do_esquema_do_briefing():
+    # 0.25.0: as funcoes e as regras saem dos donos (vapt.vocabulario); o esquema as cita por $ref
     esq = contratos.carregar_esquema('briefing/1')
     o = tf.opcoes()
-    assert [f['id'] for f in o['funcoes']] == esq['$defs']['funcao']['enum']
-    assert o['regras'] == esq['$defs']['regra']['enum'] and set(o['regras']) == set(escala.REGRAS)
+    assert [f['id'] for f in o['funcoes']] == list(vf.IDS) == _inline(esq['$defs']['funcao'])['enum']
+    assert o['regras'] == list(vreg.IDS) == _inline(esq['$defs']['regra'])['enum']
+    assert set(o['regras']) == set(escala.REGRAS)
+    assert {f['id']: f['classe'] for f in o['funcoes']} == vf.CLASSE
     assert o['ancora_x'] == ['esquerda', 'centro', 'direita'] and o['ancora_y'] == ['topo', 'meio', 'base']
     assert o['cobertas'] == ['aceita', 'inverte']
     # 0.15.0: o empate das margens da ancora sugerida pelo KV e o limite da familia no motor
@@ -79,8 +104,8 @@ def test_esquema_do_rascunho_aceita_exatamente_as_opcoes_do_briefing():
     o = tf.opcoes()
     r = contratos.carregar_esquema(tr.ESQUEMA)
     defs = r['$defs']
-    assert defs['funcao']['enum'] == [f['id'] for f in o['funcoes']]
-    assert defs['regra']['enum'] == o['regras']
+    assert _inline(defs['funcao'])['enum'] == [f['id'] for f in o['funcoes']]
+    assert _inline(defs['regra'])['enum'] == o['regras']
     assert defs['ancora_x']['enum'] == o['ancora_x'] and defs['ancora_y']['enum'] == o['ancora_y']
     assert r['properties']['cobertas']['additionalProperties']['enum'] == o['cobertas']
     # nenhum campo do passo 2 tem valor padrao no esquema

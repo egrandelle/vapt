@@ -78,7 +78,7 @@
       "required": ["arquivo", "origem", "faces", "caidas", "camadas", "rebaixados"],
       "properties": {
         "arquivo": {"const": "briefing/texto-como-imagem.json"},
-        "origem": {"enum": ["da", "fixture_de_teste"]},
+        "origem": {"$ref": "urn:vapt:schema:vocabulario:1#/$defs/origem_do_disparo"},
         "faces": {"type": "array", "items": {"type": "string"}},
         "caidas": {"type": "array", "items": {"type": "string"}},
         "camadas": {"type": "array", "items": {"type": "integer"}},

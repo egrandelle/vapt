@@ -27,10 +27,12 @@ import copy
 from pathlib import Path
 
 from vapt import arquivos_do_job, contratos, rastro
+from vapt.vocabulario import motivos as vmot
+from vapt.vocabulario import origem_do_disparo as vori
 
 COMANDO = 'briefing confirmar'
-ORIGEM_DA = 'da'
-ORIGEM_FIXTURE = 'fixture_de_teste'
+ORIGEM_DA = vori.ORIGEM_DA
+ORIGEM_FIXTURE = vori.ORIGEM_FIXTURE
 REF_RASCUNHO = 'rascunho da tela'
 CAMPOS_DO_RASCUNHO = ('funcoes', 'cobertas', 'regras_escala', 'regras_indeterminado', 'ancoras')
 PASTA_MUDANCAS = Path('briefing') / 'historico' / 'mudancas'
@@ -185,7 +187,7 @@ def pendencias(pasta, conteudo, origem=None, detalhes=None):
         # a confirmacao vale so para os formatos que a familia tinha quando o DA confirmou (revisao do M7a)
         if not f or not rascunho.confirmada_para(f, fam['formatos'], fam.get('pecas'), fam.get('pecas_sem_edicao')) or \
                 (f.get('confirmacao') or {}).get('origem') not in origens:
-            saida.append({'codigo': 'familia_sem_confirmacao', 'familia': gid})
+            saida.append({'codigo': vmot.FAMILIA_SEM_CONFIRMACAO, 'familia': gid})
             continue
         fora = f['versao'] is not None and f['versao'] not in fam['versoes']
         if not callable(editar) and fora:
@@ -220,7 +222,7 @@ def pendencias(pasta, conteudo, origem=None, detalhes=None):
     # o gravado de outra versao do laudo, das specs, do design system ou das fontes nao entra aqui: montar parte da
     # retomada (mb.base_da_tela), com os formatos das specs de agora, e nunca carimba os formatos velhos como atuais
     try:
-        b = montar(pasta, conteudo, dados, origem=origem or ORIGEM_DA, meio='tela', por={'usuario': None, 'maquina': None},
+        b = montar(pasta, conteudo, dados, origem=origem or ORIGEM_DA, meio=vori.MEIO_TELA, por={'usuario': None, 'maquina': None},
                    quando=mb.agora())
         contratos.validar(b, mb.ESQUEMA)
     except (contratos.ErroContrato, KeyError, TypeError, ValueError):

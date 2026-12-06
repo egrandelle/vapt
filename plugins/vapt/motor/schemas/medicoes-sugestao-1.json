@@ -14,7 +14,7 @@
     "gabarito": {"$ref": "#/$defs/referencia"}
   },
   "$defs": {
-    "funcao": {"description": "Igual ao $defs.funcao do briefing/1 (teste de igualdade)", "enum": ["fundo", "imagem", "sujeito", "veu_de_legibilidade", "grafismo", "titulo", "texto_de_apoio", "cta", "icone_de_cta", "url_ou_contato", "texto_legal", "informacao_de_evento", "destaque_numerico", "logo_principal", "assinatura_institucional", "selo", "logo_de_parceiro", "ajuste_global", "estrutura", "fora_da_peca", "indeterminado"]},
+    "funcao": {"description": "Igual ao $defs.funcao do briefing/1 (teste de igualdade)", "$ref": "urn:vapt:schema:vocabulario:1#/$defs/funcao"},
     "funcao_ou_nulo": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/funcao"}]},
     "fracao": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
     "contagem": {"type": "integer", "minimum": 0},

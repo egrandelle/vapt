@@ -17,7 +17,7 @@
         "properties": {
           "largura": {"type": "integer", "minimum": 1},
           "altura": {"type": "integer", "minimum": 1},
-          "origem": {"enum": ["da", "fixture_de_teste"]},
+          "origem": {"$ref": "urn:vapt:schema:vocabulario:1#/$defs/origem_do_disparo"},
           "decidido_por": {"$ref": "#/$defs/por"}
         }
       }
@@ -31,7 +31,7 @@
           "acao": {"enum": ["acrescentar", "remover"]},
           "largura": {"type": "integer", "minimum": 1},
           "altura": {"type": "integer", "minimum": 1},
-          "origem": {"enum": ["da", "fixture_de_teste"]},
+          "origem": {"$ref": "urn:vapt:schema:vocabulario:1#/$defs/origem_do_disparo"},
           "por": {"$ref": "#/$defs/por"}
         }
       }

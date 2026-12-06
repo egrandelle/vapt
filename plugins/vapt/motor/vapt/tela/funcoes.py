@@ -21,6 +21,8 @@ Funcao pura dos dados do laudo e do rascunho: nao abre PSD, fonte nem imagem.
 """
 from vapt import caminhos_do_job, contratos
 from vapt.briefing import modelo as mb
+from vapt.vocabulario import funcoes_de_camada as vf
+from vapt.vocabulario import regras_de_escala as vreg
 
 ESQUEMA_BRIEFING = 'briefing/1'
 CHAVES_DO_PASSO = ('funcoes', 'cobertas', 'design', 'design_camadas')
@@ -42,9 +44,11 @@ def opcoes():
         return _sem_nulo(no['allOf'][1]['properties']['valor']['enum'])
     ancora = props['ancoras']['items']['properties']
     from vapt import limites
+    # decisao 232: as funcoes e as regras saem dos donos em vapt.vocabulario, na ordem dos botoes. O esquema cita os
+    # mesmos valores por $ref, e um teste de paridade amarra os dois
     return {'funcoes': [{'id': f, 'classe': mb.CLASSES.get(f), 'geometria': f not in mb.SEM_GEOMETRIA}
-                        for f in esq['$defs']['funcao']['enum']],
-            'regras': list(esq['$defs']['regra']['enum']),
+                        for f in vf.IDS],
+            'regras': list(vreg.IDS),
             'ancora_x': valores(ancora['x']), 'ancora_y': valores(ancora['y']),
             # 0.15.0 (decisoes-v1.md, 206): a ancora sugerida pelo KV segue a regra da familia (vapt.derivacao.familia.
             # _ancora): a borda mais perto, ou o centro quando as duas margens empatam ate esta fracao do lado maior

@@ -905,10 +905,7 @@
               ],
               "properties": {
                 "funcao": {
-                  "enum": [
-                    "estrutura",
-                    "fora_da_peca"
-                  ]
+                  "$ref": "urn:vapt:schema:vocabulario:1#/$defs/funcao_da_decisao_10"
                 },
                 "regra": {
                   "const": "decisao-10"

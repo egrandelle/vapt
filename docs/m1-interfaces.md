@@ -2433,7 +2433,7 @@ Servidor:
 
 Página (`tela.js`):
 - `aplicarEstado` copia `e.confirmadas` para `estado.confirmadas`.
-- `FUNCOES_QUE_VIAJAM`: `titulo`, `texto_de_apoio`, `cta`, `icone_de_cta`, `destaque_numerico`, `informacao_de_evento`, `url_ou_contato` e `grafismo`, os nomes de `$defs.funcao` do `briefing/1` (nº219, 5). As outras funções nunca viajam. Os textos ficam em `OFERTAS_TITULO`, `OFERTA_NOTA` e `OFERTA_BOTAO`.
+- `FUNCOES_QUE_VIAJAM`: `titulo`, `texto_de_apoio`, `cta`, `icone_de_cta`, `destaque_numerico`, `informacao_de_evento`, `url_ou_contato` e `grafismo`, os nomes de `$defs.funcao` do `briefing/1` (nº219, 5). As outras funções nunca viajam. Os textos ficam em `OFERTAS_TITULO`, `OFERTA_NOTA` e `OFERTA_BOTAO`. Desde a 0.25.0, o dono da lista é `vapt.vocabulario.funcoes_de_camada.QUE_VIAJAM` (apelido `vf`), na mesma ordem, e o `tela.js` a recebe pela meta `vapt-vocabulario` (`funcoes_que_viajam`). Um assert no dono confere que ela tem as mesmas funções marcadas com `viaja`.
 - `confirmadasNaPagina` (um `Set`): `depoisDoAto.familia(dados)` acrescenta `dados.familia`. O ato "Confirmar família" só relê o rascunho, e `estado.confirmadas` vem da montagem. `sincronizarConfirmacoes` já tira da página a confirmação que o servidor tirou.
 - `grupoDoEstado(gid)` acha o grupo e o id da orientação dele em `estado.orientacoes`. `foraDoC(gid)`: `fora_do_c !== false`; sem o campo, fora. `proporcaoDa(gid)`: largura sobre altura da composição do arquivo de edição, em pé.
 - `origemConfirmada(gid)`: `f.confirmada` no rascunho e `gid` em `estado.confirmadas` ou em `confirmadasNaPagina`.
@@ -2525,7 +2525,7 @@ Contrato:
 
 Quem pode esticar (`tela.edicao.recusa_do_esticar(el)` → `None` ou a frase; `pode_esticar(el)`):
 - Estica o elemento de classe `base` (fundo, imagem, sujeito, véu de legibilidade, grafismo). A camada de ajuste (`ajuste_global`) e as classes `fora` não contam como membro de bloco: foto ou fundo com ajuste por cima estica.
-- Não esticam, na ordem: marca (`logo_principal`, `assinatura_institucional`, `selo`, `logo_de_parceiro`; basta um membro), frase `TEXTO_ESTICAR_MARCA`; `icone_de_cta` (E1), `TEXTO_ESTICAR_ICONE`; texto (função de classe `texto`, `el['texto']` ou `el['texto_como_imagem']`), `TEXTO_ESTICAR_TEXTO`; `indeterminado` (E2), `TEXTO_ESTICAR_SEM_FUNCAO`; o resto, `TEXTO_ESTICAR_OUTRO`.
+- Não esticam, na ordem: marca (`logo_principal`, `assinatura_institucional`, `selo`, `logo_de_parceiro`; basta um membro), frase `TEXTO_ESTICAR_MARCA`; `icone_de_cta` (E1), `TEXTO_ESTICAR_ICONE`; texto (função de classe `texto`, `el['texto']` ou `el['texto_como_imagem']`), `TEXTO_ESTICAR_TEXTO`; `indeterminado` (E2), `TEXTO_ESTICAR_SEM_FUNCAO`; o resto, `TEXTO_ESTICAR_OUTRO`. Desde a 0.25.0, a classe de cada função vem de `vapt.vocabulario.funcoes_de_camada.CLASSE` (apelido `vf`; `briefing/modelo.CLASSES` é `dict(vf.CLASSE)`), e `tela/edicao.FUNCOES_DA_MARCA` é derivada dela: as funções de classe `marca` menos `FUNCOES_DO_ICONE`, na ordem dos botões do passo 2. A tupla é a mesma de antes.
 - A regra é conferida em quatro lugares, com a mesma função: a página (`estado.edicao.esticar`); a prévia (`Editor._layouts`: o `esticar` recusado sai das edições aceitas e vira `recusas: [{'elemento', 'acao': 'esticar', 'texto'}]`); a derivação (`proposta.sem_esticar_recusado(kv, edicoes)`, chamada em `layout_da_familia` logo depois de `edicoes_efetivas`, tira o `esticar` e a `caixa` com `esticado` de quem não pode; o elemento volta à caixa da versão); e o "Salvar e seguir" (`briefing.salvar.pendencias` ignora a recusa do `esticar`, que nunca vira `texto_sem_caractere`; o layout que mudou com isso cai em `layout_diferente_do_confirmado`).
 
 Conta (`tela/edicao.py`):
@@ -3150,3 +3150,182 @@ Testes das skills: `testes/apoio_skills.py` reúne os ajudantes (frontmatter, li
 Testes novos: `test_arquivos_do_job.py` (constantes e apelidos do `job/nucleo` iguais aos valores de antes, cadeias das fases iguais à lista literal, erros de `ler_estado` e de `ler_derivacao`, `registrar_evento` com a hora fixada nos dois lados e os mesmos bytes, a busca do KV contra as cópias antigas, as faces contra o laço antigo, os módulos carregados num subprocesso `-I` e o teste por `ast` dos nomes) e `test_caminhos_paridade.py` (os apelidos de feature e os esquemas apelidados, a varredura por `ast`, os nomes locais dos filhos e a paridade das faces). A varredura monta a lista dos nomes a partir de `caminhos_do_job`: cada constante com extensão entra com o caminho inteiro e com o nome sem a pasta. Ela confere também os esquemas de `arquivos_do_job` nas chamadas de `contratos.ler` e `contratos.gravar`. As exceções ficam numa tabela do teste, por arquivo, texto e número de usos, cada uma com o motivo: os textos gravados e os arquivos de outro dono com o mesmo nome.
 
 `motor_versao` dos perfis em `biblioteca-specs/` fica em 0.22.0 (`test_versao.py::MOTOR_VERSAO_DOS_PERFIS`). Só o `plugin.json` sobe para 0.24.0.
+
+## 0.25.0: um dono para cada vocabulário (nº232)
+
+Caso: o conserto C9 da análise só de leitura de 04/12 (relatório `relatorio-codebase-vapt-2026-12-04.md`, fora do repositório). Cada vocabulário compartilhado ganha um dono. Os outros lugares derivam dele: o Python por import, o `tela.js` pela tabela da página e os esquemas por `$ref`. Onde não dá para derivar, entra um teste de paridade. O relatório é de antes da 0.22.1, e cada ponto foi conferido no código da 0.24.0 (HEAD 66b50ab). O bug do `rotacao`, que o relatório punha no C9, já saiu na 0.22.1.
+
+O que fica igual: os mesmos arquivos gravados com os mesmos bytes, os mesmos retornos, os mesmos códigos de saída, o mesmo envelope, as mesmas mensagens e os mesmos eventos no log. A tela mostra os mesmos textos, rótulos e opções, na mesma ordem. Cada esquema aceita e recusa os mesmos documentos de antes, com a mesma mensagem. Nenhum hash lê os bytes de um esquema ou de um vocabulário: os hashes das fases, a impressão da derivação, o registro, o contrato do render e a sha de guarda ficam iguais, e `GALERIA_VERSAO` continua o literal `'0.20.3'`. Jobs antigos continuam validando e abrindo.
+
+### Quem é dono de cada vocabulário
+
+| Vocabulário | Dono (módulo, nome e apelido) | Quem deriva |
+|---|---|---|
+| As 21 funções de camada: id, classe, rótulo, rótulo com artigo, nome curto e se viaja | `vapt/vocabulario/funcoes_de_camada.py`, `FUNCOES` e as tabelas que saem dela, apelido `vf` | Import: `briefing/modelo` (`FUNCAO_FORA`, `FUNCAO_ESTRUTURA`, `FUNCAO_INDETERMINADO`, `FUNCAO_AJUSTE`, `SEM_GEOMETRIA`, `INVERSA_DECISAO_10` e `CLASSES`), `render/contrato.FUNCAO_FORA`, `laudo/__init__`, `tela/estado.NOMES_DAS_FUNCOES`, `derivacao/diferenca` (`ROTULO`, `ROTULO_GERAL` e `NOME_GERAL`), `derivacao/galeria` (`ROTULO` e `ROTULO_GERAL`), `tela/edicao.FUNCOES_DA_MARCA`, `tela/funcoes.opcoes` e `sugestao/importar.funcoes_da_taxonomia`. Tabela da página: `FUNCOES`, `CLASSES_FUNCAO`, `INVERSA`, `CONTEUDO` e `FUNCOES_QUE_VIAJAM` do `tela.js`. `$ref`: `funcao` e `funcao_da_decisao_10` de `vocabulario-1.json`. Paridade: `sugestao/acerto.FUNCOES_DO_GABARITO`, os ids e o rótulo em negrito de `taxonomia-funcoes.md`, as classes de `tela.css` (`[data-classe]`) e os enums de `vocabulario-1.json` |
+| As 8 regras de escala: id, rótulo e texto | `vapt/vocabulario/regras_de_escala.py`, `REGRAS`, apelido `vreg` | Import: `derivacao/escala.REGRAS` (`vreg.IDS`), `derivacao/diferenca.REGRAS` (`dict(vreg.ROTULO)`) e as regras de `tela/funcoes.opcoes`. Tabela da página: `REGRAS` e `REGRAS_TEXTO` do `tela.js`. `$ref`: `regra_de_escala`. Paridade: o enum de `vocabulario-1.json` |
+| A origem do Disparo e o meio | `vapt/vocabulario/origem_do_disparo.py`, `ORIGEM_DA`, `ORIGEM_FIXTURE`, `ORIGENS`, `MEIO_TERMINAL`, `MEIO_TELA`, `MEIO_MEDICAO`, `MEIO_IMPORTAR_TESTE` e `disparo_de_teste`, apelido `vori` | Import: `humano` (pelo nome das constantes), `briefing/modelo`, `briefing/salvar`, `specs/modelo` e `specs/confirmar` (o `por` e o `meio` da confirmação do valor de spec), `fontes/como_imagem`, `render/contrato`, `specs/digitados`, `derivacao/proposta.ORIGENS_DO_APAGADO`, `tela/estado.origem_da_versao`, `tela/servidor`, `tela/edicao`, `entrega/portao` e `entrega/nucleo_aprovar`. `$ref`: `origem_do_disparo` e `origem_do_disparo_ou_nulo`. Paridade: os enums de `vocabulario-1.json` |
+| Os tipos de arquivo da entrega | `vapt/vocabulario/tipos_de_arquivo.py`, `JPG`, `PNG`, `TIPOS`, `MIME`, `NA_TELA`, `NA_FOLHA` e `COMBINACOES`, apelido `vtip` | Import: `specs/confirmar.TIPOS_MIME`, `tela/estado.TIPOS_NA_TELA`, `specs/modelo.TIPOS_DA_TELA`, `tela/servidor.MIME_IMAGEM`, `entrega/codificar` e `entrega/validar`. Tabela da página: `TIPOS_DE_ARQUIVO` e `NOMES_DOS_TIPOS` do `tela.js`. `$ref`: `tipo_de_arquivo` e `tipo_de_arquivo_ou_nulo`. Paridade: os enums de `vocabulario-1.json` |
+| Os códigos de motivo que cruzam pacotes | `vapt/vocabulario/motivos.py`, `SPEC_POR_CONFIRMAR`, `MESTRE_POR_CONFIRMAR`, `FAMILIA_SEM_CONFIRMACAO`, `FORMATO_DEVOLVIDO`, `QUEBRA_SEM_MEDIDA`, `QUADRO_SEM_ESCOLHA`, `FALTA_SENTIDO`, os 5 avisos da galeria, `MARCAS_DA_GALERIA` e `MARCA_GERAL`, apelido `vmot` | Import: `derivacao/nucleo`, `derivacao/proposta`, `derivacao/galeria`, `render/execucao`, `render/derivado`, `briefing/modelo`, `briefing/salvar`, `entrega/portao`, `tela/estado`, `tela/atos`, `tela/tarefas`, `tela/edicao`, `tela/ato_aprovar` e `tela/ato_render`. Tabela da página: `codigos`, `marcas_da_galeria` e `marca_geral` |
+| Os códigos e os textos que só a tela usa | O módulo da tela que os emite, sem apelido: `servidor.MOTIVO_COPIA_MUDOU`; `estado.FALTA_CONFIRMAR_A_FAMILIA`, `MOTIVO_SEM_FORMATOS`, `MOTIVO_PASSO_2_INCOMPLETO`, `SITUACAO_APROVADO` e `SITUACAO_SEM_DERIVACAO`; `atos.SEM_FAMILIAS`, `MOTIVOS_DO_SALVAR['rotacao_sem_escolha']` e `DICAS_DA_PAGINA`; `tarefas.TAREFA_PREPARO`, `SITUACOES_VIVAS` e `SITUACAO_FEITA`; `edicao.FOLGA_ESCALA`; `diferenca.ALINHAMENTOS_DO_TEXTO` | Tabela da página: `codigos`, `textos`, `tarefas_vivas`, `alinhamentos_do_texto` e `folga_escala` |
+| O item de edição comum ao briefing e ao rascunho da tela | `motor/schemas/edicao-1.json` (`urn:vapt:schema:edicao:1`), as 16 propriedades e as 5 regras | `$ref`: `briefing-1.json` e `rascunho-tela-1.json`. Paridade: o enum de `acao` com `tela/edicao.ACOES`, e os valores de `acao` escritos no `tela.js` (o item montado, `edicaoDe` e as comparações) contidos em `tela/edicao.ACOES` (`test_tela_vocabulario.py`). Esses ficam no JS porque rodam a cada gesto. As diferenças ficam declaradas em `test_esquemas_ref.py` |
+| Os enums dos esquemas | `motor/schemas/vocabulario-1.json` (`urn:vapt:schema:vocabulario:1`) | `$ref`: 34 nós em 21 esquemas. Paridade: os donos em Python (`test_esquemas_ref.py`) |
+| Os códigos do espelho dos digitados | `specs/digitados.MENSAGENS` | Paridade: os literais comparados com `e.codigo` no `tela.js` (`test_tela_vocabulario.py`). O espelho roda a cada tecla e fica no JS |
+
+### (a) Os donos em `vapt/vocabulario`
+
+O pacote novo `vapt/vocabulario` tem o `__init__.py` vazio. Os donos só importam a biblioteca padrão (`typing`). Eles não importam `contratos`, `jsonschema` nem pacote de feature, e um teste num subprocesso confere que `import vapt.vocabulario.*` só carrega `vapt` e `vapt.vocabulario`. Os donos são `.py` porque `regressao/executar.vocabulario_do_motor` monta o vocabulário da regressão com as constantes de texto dos `.py`. A 0.25.0 soma 20 palavras a esse vocabulário, quase todas chaves de `da_pagina()`, como `funcoes_que_viajam` e `tarefas_vivas`. Todas têm mais de 4 letras. A varredura só consulta o vocabulário para o termo curto, abaixo de `regressao.varredura_min_caracteres` (4), e por isso o resultado dela não muda. A URN de `contratos` fica em bytes para não somar `urn` e `schema`: `urn` tem 3 letras e mudaria a contagem de um termo curto do corpus.
+
+Os módulos antigos guardam o nome que já tinham como apelido do dono. Exemplos: `briefing/modelo.ORIGEM_FIXTURE`, `specs/digitados.ORIGEM_DA`, `humano.MEIO_MEDICAO` e `derivacao/nucleo.MOTIVO_SPEC_POR_CONFIRMAR`. Assim os mais de 60 chamadores e os testes não mudam.
+
+`funcoes_de_camada.py` (`vf`):
+
+- `Funcao(NamedTuple)`: `id`, `classe`, `rotulo`, `com_artigo`, `curto` (texto ou None) e `viaja`.
+- `FUNCOES` fica na ordem B, a ordem dos botões do passo 2: `fundo`, `imagem`, `sujeito`, `veu_de_legibilidade`, `grafismo`, `titulo`, `texto_de_apoio`, `cta`, `icone_de_cta`, `url_ou_contato`, `texto_legal`, `informacao_de_evento`, `destaque_numerico`, `logo_principal`, `assinatura_institucional`, `selo`, `logo_de_parceiro`, `ajuste_global`, `estrutura`, `fora_da_peca` e `indeterminado`.
+- Exporta `IDS`; `FORA`, `ESTRUTURA`, `INDETERMINADO` e `AJUSTE`; `SEM_GEOMETRIA` (`FORA`, `ESTRUTURA` e `AJUSTE`); `DECISAO_10` (`ESTRUTURA` e `FORA`) e `INVERSA_DECISAO_10`; `CLASSE`, `ROTULO` e `COM_ARTIGO`; `CURTO`, só com as 16 funções que têm nome curto; `COM_ARTIGO_GERAL` (`'um elemento'`), `NOME_GERAL` (`'outra função'`) e `CURTO_GERAL` (`'o elemento'`); `ROTULOS_DAS_CLASSES`, na ordem base, texto, marca, global, fora e indeterminado; `CONTEUDO_DA_TELA`, as funções de texto e de marca na ordem B; e `QUE_VIAJAM`, na ordem da nº219. Um assert confere que `QUE_VIAJAM` tem as mesmas funções marcadas com `viaja`.
+- `briefing/modelo.CLASSES` passa a ser `dict(vf.CLASSE)`, e a ordem das chaves vai da ordem A para a ordem B. No motor só há `.get`, `[]` e `set` sobre `CLASSES`. Nos testes, os laços que o percorrem (`test_derivacao.py`, com `sorted`, e `test_esticar_edicao.py`) dão o mesmo resultado em qualquer ordem.
+- `derivacao/galeria.ROTULO` é `dict(vf.CURTO)`, e as frases saem com os mesmos bytes. `familia._rotulo` não muda.
+- `tela/edicao.FUNCOES_DA_MARCA` passa a ser derivada: as funções de classe `marca` menos `FUNCOES_DO_ICONE`, na ordem B. A tupla é a mesma de antes.
+- `sugestao/acerto.FUNCOES_DO_GABARITO` fica, porque é uma tradução. Ela ganha um teste de paridade com `vf.IDS`.
+
+`regras_de_escala.py` (`vreg`): `Regra(id, rotulo, texto)`, na ordem `largura`, `altura`, `lado_curto`, `lado_longo`, `raiz_area`, `constante`, `contain` e `cover`, a mesma de `escala.REGRAS` e do enum. Os rótulos vêm de `diferenca.REGRAS`, e os textos vêm de `REGRAS_TEXTO` do `tela.js`. Exporta `IDS`, `ROTULO` e `TEXTO`.
+
+`origem_do_disparo.py` (`vori`):
+
+- `ORIGEM_DA` (`'da'`), `ORIGEM_FIXTURE` (`'fixture_de_teste'`) e `ORIGENS`. `MEIO_TERMINAL`, `MEIO_TELA`, `MEIO_MEDICAO` e `MEIO_IMPORTAR_TESTE` (`'importar_teste'`).
+- `disparo_de_teste(por)`: `por.get('meio') == MEIO_MEDICAO or por.get('origem', ORIGEM_DA) != ORIGEM_DA`. Troca a expressão que estava copiada em `entrega/portao` e `entrega/nucleo_aprovar._de_teste`. `_de_teste` continua e chama o dono.
+- Cada outro ponto guarda a sua polaridade, `!= ORIGEM_DA` ou `== ORIGEM_FIXTURE`. O mapeamento do rascunho para o Disparo também fica como estava: em `tela/estado` ele dá `ORIGEM_FIXTURE` quando a origem é `ORIGEM_FIXTURE` e `ORIGEM_DA` nos outros casos, e em `briefing/salvar` ele dá `ORIGEM_DA` quando a origem é `ORIGEM_DA` e `ORIGEM_FIXTURE` nos outros casos. Juntar os dois mudaria o resultado com a origem `rascunho` ou ausente.
+- `ORIGEM_RASCUNHO` fica em `briefing/modelo`. `derivacao/proposta.ORIGEM_DA` fica, com um comentário, porque é a `origem_geometria`.
+
+`tipos_de_arquivo.py` (`vtip`):
+
+- `JPG` (`'jpg'`), `PNG` (`'png'`) e `TIPOS = (JPG, PNG)`. Essa ordem decide a ordem gravada.
+- `MIME`, `NA_TELA` (`{'jpg': 'JPEG', 'png': 'PNG'}`), `NA_FOLHA` (`{'jpg': 'JPG', 'png': 'PNG'}`) e `COMBINACOES` (`(JPG,)`, `(PNG,)` e `(JPG, PNG)`). `NA_FOLHA` entra na impressão da confirmação e por isso não muda.
+- `tela/servidor.MIME_IMAGEM` sai do dono com a ordem de antes, `png` e depois `jpg`, porque `test_tela_imagens` compara o dict.
+
+`motivos.py` (`vmot`) guarda só os códigos que cruzam pacotes. O `'aprovado'` de `tela/estado` que lê `aprov.get('situacao')` é a situação do arquivo de aprovação, outro vocabulário, e fica literal.
+
+### (b) Os apelidos e o teste de AST
+
+Cada dono tem um nome próprio e um apelido fixo: `from vapt.vocabulario import funcoes_de_camada as vf`, e do mesmo jeito `regras_de_escala as vreg`, `origem_do_disparo as vori`, `tipos_de_arquivo as vtip` e `motivos as vmot`. Também vale importar as constantes pelo nome, por exemplo `from vapt.vocabulario.origem_do_disparo import ORIGEM_DA`. Todo import novo fica no topo do módulo. Os imports dentro de função que já existiam de propósito (a CLI rápida e os filhos) ficam.
+
+Motivo: os nomes curtos `origem`, `motivos`, `tipos`, `regras` e `funcoes` são variáveis locais justo nas linhas que a troca edita. Exemplos: `tela/servidor` (a `origem` do cronômetro), `tela/estado.origem_da_versao`, a função de `tela/estado` que devolve `familia_sem_confirmacao` com `motivos` local (um import com esse nome daria `UnboundLocalError`), o parâmetro `origem` de `edicao.previa` e `edicao._layouts`, `tipos` em `specs/modelo`, `specs/confirmar`, `entrega/codificar` e `entrega/validar`, e `origem`, `tipos` e `regras` em `derivacao/galeria`. Em `laudo/__init__`, `regras` já é o módulo `vapt.laudo.regras`. Nenhum dos cinco apelidos existe hoje no pacote. `vt` existe em `tela/edicao` e por isso ficou de fora.
+
+`test_vocabulario.py` confere por `ast`, sobre `motor/vapt`, no molde do teste da 0.24.0:
+
+- todo import de `vapt.vocabulario.<modulo>` usa o apelido fixo ou importa só constantes pelo nome;
+- nenhuma função, parâmetro, laço, `except` ou import local liga `vf`, `vreg`, `vori`, `vtip` ou `vmot`;
+- casos sintéticos provam que o detector pega a colisão.
+
+### (c) A tabela da página: a meta `vapt-vocabulario`
+
+A tabela vai ao `tela.js` numa meta posta na página uma vez, quando o servidor abre, como a meta `dsd-csrf`. Ela não vai por uma rota nova.
+
+- `tela.html` ganha `<meta name="vapt-vocabulario" content="">` logo depois da meta `dsd-csrf`.
+- O módulo novo `vapt/tela/vocabulario_da_pagina.py` tem `da_pagina()`, que devolve um dict, e `meta()`, que devolve os bytes `('<meta name="vapt-vocabulario" content="%s">' % html.escape(json.dumps(da_pagina(), ensure_ascii=True, separators=(',', ':')), quote=True)).encode('ascii')`. O nome evita confusão com `vapt.vocabulario`. Os imports dos módulos da tela ficam dentro de `da_pagina`.
+- `servidor.ServidorTela.__init__`, no bloco que já troca a meta `dsd-csrf`, troca também a meta vazia pela `meta()`. Isso vale com e sem escrita. `estatico.py` e as rotas não mudam, e `estatico.arquivos()['/']` continua igual ao `tela.html`, como `test_tela_palco.py` exige.
+- Por que uma meta: um `/vocabulario.js` seria um pedido estático a mais em cada página aberta. A contagem por rota (`servidor.contagem['estatico']`) vai ao evento `tela_fechada` como `pedidos_estatico` (`tela/processo.py`), e o log do job mudaria. O estático também sai com `Cache-Control: no-store` e não fica em cache. A meta não cria pedido, rota nem contagem. `test_contadores_por_rota` continua com `(1, 1, 1, 2, 1)` e serve de guarda.
+- A CSP não muda, porque uma meta não é script. O import dos módulos custa cerca de 0,1 s na abertura, e a montagem do estado já os carrega. Nada vai no `/api/estado` nem a cada tecla.
+
+Chaves de `da_pagina()`:
+
+- `funcoes`: `[{id, classe, rotulo}]` na ordem B. `classes`: `vf.ROTULOS_DAS_CLASSES`. `inversa_decisao_10`. `conteudo`: `vf.CONTEUDO_DA_TELA`. `funcoes_que_viajam`: `vf.QUE_VIAJAM`.
+- `regras`: `[{id, rotulo, texto}]`. `tipos_de_arquivo`: `{combinacoes, na_tela}`.
+- `codigos`: `SPEC_POR_CONFIRMAR`, `MESTRE_POR_CONFIRMAR`, `FAMILIA_SEM_CONFIRMACAO`, `FORMATO_DEVOLVIDO`, `QUEBRA_SEM_MEDIDA`, `QUADRO_SEM_ESCOLHA` e `FALTA_SENTIDO`, de `vmot`; `SEM_FORMATOS`, `PASSO_2_INCOMPLETO`, `SITUACAO_APROVADO` e `SITUACAO_SEM_DERIVACAO`, de `tela/estado`; `TAREFA_PREPARO` e `TAREFA_FEITA`, de `tela/tarefas`. Não há código para `parou`: o `tela.js` nunca compara a situação da tarefa com `'parou'`. Os `'parou'` que ele tem são valor de `data-estado-ato` e tipo de mensagem, e ficam literais.
+- `tarefas_vivas`.
+- `textos`: `copia_mudou`, `painel_falta_familia`, `dica_giro`, `dica_sem_familias`, `dica_sem_formatos`, `familia_sem_spec` e `familia_sem_spec_da_mestre`. Os três textos que só existiam no `tela.js` passam para `tela/atos.DICAS_DA_PAGINA`, byte a byte.
+- `marcas_da_galeria`, `marca_geral`, `alinhamentos_do_texto` e `folga_escala`.
+
+No `tela.js`:
+
+- Logo depois de `const raiz`, no começo do IIFE, a página lê a meta com `JSON.parse` dentro de um `try` e guarda o resultado em `V`. Sem `V`, o selo mostra "A tela não conseguiu ler o estado do job.", `raiz.dataset.pronto` vira `'erro'` e o IIFE sai antes de qualquer constante que leia `V`.
+- `FUNCOES`, `CLASSES_FUNCAO`, `INVERSA`, `CONTEUDO`, `FUNCOES_QUE_VIAJAM`, `REGRAS`, `REGRAS_TEXTO`, `TIPOS_DE_ARQUIVO`, `NOMES_DOS_TIPOS`, `MSG_COPIA_MUDOU`, `MOTIVO_SEM_SPEC`, `MOTIVO_SEM_SPEC_DA_MESTRE`, `FAMILIA_SEM_SPEC`, `FAMILIA_SEM_SPEC_DA_MESTRE`, `DICA_SEM_FORMATOS`, `DICA_GIRO`, `DICA_SEM_FAMILIAS`, `PAINEL_FALTA_FAMILIA`, `NOME_PREPARO`, `SITUACOES_VIVAS`, `MARCAS`, `MARCA_GERAL`, `ROTULO_ALINHAMENTO` e `FOLGA_ESCALA` guardam os nomes e passam a vir de `V`. Os literais de código comparados no meio do arquivo passam a ler `V.codigos`.
+- A constante `SITUACOES`, que só tinha a declaração, sai.
+- Ficam no JS: `DICA_QUADRO`, `DICA_MEDIDA`, os `AVISO_*`, `SELO_CLIQUE_RECUSADO` e `ESCALA_PADRAO`, que é a reserva e ganha um teste de paridade com os limites.
+- Os botões do passo 2 continuam vindo de `p2idx.opcoes`, na ordem B.
+
+### (d) Como o `$ref` entre esquemas é resolvido
+
+Os dois esquemas de definições, `vocabulario-1.json` e `edicao-1.json`, seguem a convenção de `test_contratos.py`: draft 2020-12, `$id` (`urn:vapt:schema:vocabulario:1` e `urn:vapt:schema:edicao:1`), `type: object`, `required: [esquema]`, `properties.esquema` com `const` e `additionalProperties: false`. Por isso eles entram em `listar_esquemas`, mesmo sem nenhum arquivo do job que os use. Cada `$defs` de `vocabulario-1.json` tem só a chave `enum`: `funcao` (as 21, na ordem B), `funcao_da_decisao_10`, `regra_de_escala`, `origem_do_disparo`, `origem_do_disparo_ou_nulo`, `tipo_de_arquivo` e `tipo_de_arquivo_ou_nulo`. `edicao-1.json` tem as 16 propriedades (`acao`, `caixa`, `doc`, `arquivo`, `medida`, `sangra`, `sangria_do_da`, `do_da`, `piso_do_da`, `fundo`, `esticado`, `fator_x`, `fator_y`, `alinhamento`, `alvo` e `referencia`) e as 5 regras (`regra_elementos`, `regra_caixa`, `regra_esticar`, `regra_alinhar` e `regra_alinhar_texto`). Um script tirou esses nós de `briefing-1.json`, só com as chaves de validação, sem `description`, `title` nem `$comment`. Ninguém os escreveu à mão.
+
+As refs são sempre URN absolutas, como `urn:vapt:schema:vocabulario:1#/$defs/funcao`. Uma ref relativa não resolve contra uma base `urn`.
+
+`vapt/contratos`:
+
+- `carregar_esquema` não muda e devolve o dict cru.
+- `URN`, com o valor `'urn:vapt:schema:'`, e `_refs_urn(no)`, que acha todo `$ref` que começa com a URN. A constante sai de bytes (`b'urn:vapt:schema:'.decode('ascii')`), e `_URN_DO_ESQUEMA` sai de `re.escape(URN)`, para que nenhuma constante de texto leve `urn` ao vocabulário da regressão.
+- `citados(nome_versao)`, com cache: o fecho das refs URN, ordenado e sem o próprio esquema. Cada citado sai de `carregar_esquema`. Uma ref fora do padrão ou um esquema que falta levanta `ErroContrato(nome, 'o esquema cita <ref>, que não está em motor/schemas')`.
+- `_registro(nome_versao)`, com cache: `Registry().with_resources(...)` com o `$id` e o conteúdo do esquema e dos citados, e depois `.crawl()`. Em seguida, `resolver.lookup` de cada ref URN e de cada ref local. Um `Unresolvable` vira `ErroContrato` na montagem. Assim uma ref que falta ou um ponteiro errado falha ali, e o `_WrappedReferencingError` nunca escapa do `validar`.
+- `_validador(nome_versao)`: `validator_for(esq)(esq, registry=_registro(nome_versao))`. Com um registro próprio, o `jsonschema` junta as especificações e não busca nada fora.
+- `validador_de_parte(nome_versao, ponteiro)`: `_validador(nome).evolve(schema=...)`, com o nó do esquema cru no ponteiro. O `evolve` guarda o resolver da raiz e o registro.
+- `contratos` não importa `vapt.vocabulario`. O `referencing` já vem com o `jsonschema`, e a lista de módulos carregados de `test_arquivos_do_job.py` fica igual.
+
+Filhos sob o gancho de auditoria: o código deles não muda. `leitor`, `cor`, `specs`, `fontes` e `ds/silhueta` já chamam `carregar_esquema` e `_validador` antes do gancho, e só gravam `estrutura/1`, `recusa/1`, `conversao-cor/1`, `leitura-folha/1`, `leitura-fonte/1` e `silhueta/1`. Nenhum desses esquemas recebe `$ref`, e `citados()` de cada um é vazio (`test_contratos_ref.py`). `render/filho` e `filho_pilhas` não usam `contratos`. Um teste num subprocesso monta o `_validador` de todos os esquemas, liga um `sys.addaudithook` que anota `open`, `urllib.Request` e `socket.connect`, faz as lookups e as validações das sondas e confere que não houve nenhum evento.
+
+Custo: o processo que valida um esquema com `$ref` paga uma vez o `check_schema` de `vocabulario-1.json` e, quando ele é citado, o de `edicao-1.json`.
+
+### (e) Quando usar `$ref`, e as diferenças declaradas
+
+Regra: o `$ref` só entra onde o nó tem as mesmas chaves de validação do nó citado, na mesma ordem. Ele fica na posição exata da chave que substitui, e a `description` local fica ao lado. Assim o aceite e a mensagem do `best_match` ficam iguais.
+
+São 76 `$ref` URN. Destes, 34 nós citam `vocabulario-1.json` e 42 citam `edicao-1.json`: as 16 propriedades e as 5 regras do item de edição, no briefing e no rascunho. A lista:
+
+- `briefing-1`: `$defs.funcao` e `$defs.regra` (os `$ref` locais para eles continuam valendo), `composicoes.items.confirmacao.oneOf[1].origem` e, em `edicoes.items`, as 16 propriedades e as 5 regras, cada uma no seu índice do `allOf` (0 a 4).
+- `rascunho-tela-1`: `$defs.funcao`, `$defs.regra`, `$defs.familia.confirmacao.origem` e, em `$defs.edicao`, as 16 propriedades e os índices 0, 1, 2, 3 (`alinhar_texto`) e 7 (`alinhar`) do `allOf`.
+- `sugestoes-1`: `funcao` e `alternativa`. `medicoes-sugestao-1`: `$defs.funcao`, com a `description` ao lado.
+- `laudo-1`, `pacote-modelo-1` e `pacote-modelo-2`: a `funcao` da sugestão da regra vira `funcao_da_decisao_10`.
+- `aprovacao-1`: `extensao`. `aprovacao-2`: `extensao` e `aprovado_por.origem`. `relatorio-entrega-1`: `extensao`, como `tipo_de_arquivo_ou_nulo`. `spec-confirmacoes-1`: `tipos.items` e `por`.
+- `origem_do_disparo` em `conferencia-fontes-1`, `derivacao-1` (2), `formatos-digitados-1` (2), `linkados-confirmados-1`, `medicoes-tela-1`, `parametros-entrega-1` (4), `render-1`, `spec-1` (`oneOf[1].por`) e `texto-como-imagem-1` (2). `origem_do_disparo_ou_nulo` em `manifesto-licenca-1`.
+
+Ficam inline: o `$defs/origem.tipo`, o `cabecalho.origem` e a origem da quebra do briefing; a raiz do rascunho; a `origem_geometria` e `quebras_origem`; o mapeamento de `spec-1`; a `funcao` de `derivacao-1`, que é uma string sem enum (um `$ref` ali recusaria documentos que passam hoje); o `elemento` e o `elementos` do item de edição; e os 6 esquemas dos filhos.
+
+O item de edição ganha um `$ref` por propriedade (16) e um por regra (5). Cada arquivo guarda a própria ordem do `allOf` (no briefing 0 a 4, no rascunho 0, 1, 2, 7 e 3 para as mesmas regras) e as próprias descrições. Um `$ref` do item inteiro mudaria o que cada esquema aceita. As diferenças que ficam locais e declaradas no teste:
+
+- no rascunho: `additionalProperties: false`, as propriedades `dx`, `dy`, `fator`, `texto`, `fx` e `fy`, as regras de `mover`, `escalar` e `texto`, o `elemento` e o `elementos` pelo `$defs/id` e a ordem do `allOf`;
+- no briefing: o padrão `^el[0-9]+$` do elemento;
+- a ordem das propriedades: no rascunho, `alinhamento` vem antes de `fator_x`. Isso não muda a validação.
+
+`tela/funcoes.opcoes` e `sugestao/importar`, que liam o enum do esquema cru, passam a ler do dono em Python e não seguem o `$ref`. O teste de paridade amarra `vapt.vocabulario` a `vocabulario-1.json`.
+
+Prova de que cada esquema aceita e recusa o mesmo (`test_esquemas_ref.py`):
+
+1. Estrutural. `canon(x)` tira `description`, `title`, `$comment`, `examples`, `default`, `deprecated`, `readOnly` e `writeOnly`, guarda a ordem das chaves e faz `json.dumps(ensure_ascii=False, separators=(',', ':'))`. `inline(x)` troca cada nó com `$ref` URN pelas chaves do nó citado, já com o inline dele, na posição do `$ref`. O teste confere que `sha256(canon(inline(agora)))` é igual a `IMPRESSOES_0240[nome]` nos 21 esquemas. Os valores foram tirados uma vez, com `git show 66b50ab:<caminho>` e o mesmo `canon`, e ficam escritos no teste. Isso basta porque o `best_match` ordena pelo caminho da instância, pela força da palavra-chave e pelo tipo, e não olha o caminho do esquema. O erro que vem do `$ref` guarda o validador da palavra-chave interna, e no empate fica o primeiro erro, na mesma ordem.
+2. Diferencial por nó. Cada nó com `$ref` URN, pelo `validador_de_parte`, contra o nó citado validado sozinho. As sondas são todos os valores dos enums mais `None`, `''`, `'x'`, `0`, `[]`, `{}`, `'DA'`, `'jpeg'` e `'rascunho'`. A validade e a mensagem ficam iguais.
+3. Paridade dos donos com `vocabulario-1.json`, e de `acao` de `edicao-1.json` com `tela/edicao.ACOES`.
+4. As diferenças declaradas do item de edição. Depois do inline, as chaves de `properties` se comparam como conjunto, e o `allOf` pelo `canon` de cada regra. O que sobra é exatamente a lista declarada.
+5. Documentos reais: os testes que já gravam e leem os arquivos do job, mais `test_entrega_relatorio`, que passa pelo `manifesto-licenca`.
+
+`test_contratos_ref.py` confere que toda ref, local e URN, de todo esquema resolve no `_registro`; que uma ref ausente e um ponteiro inexistente, num esquema temporário com `PASTA_ESQUEMAS` trocado, dão `ErroContrato` (com `cache_clear` de `carregar_esquema`, `citados`, `_registro` e `_validador` antes e depois); que `citados()` dos 6 esquemas dos filhos é vazio; e o subprocesso com o gancho de auditoria.
+
+### Perguntas ao Duda
+
+O código mantém o que cada lugar mostra hoje. O dono guarda as duas formas onde elas diferem.
+
+- A função `indeterminado` se chama "indeterminado" nos botões e na lista, "Outra função: <camada>" no Design system e "a camada sem função definida" no histórico de mudanças. A `fora_da_peca` se chama "fora da peça" na tela e "a camada fora da peça" no histórico. Devem ter o mesmo nome?
+- As frases da galeria e da transferência de família usam nomes curtos diferentes dos da tela em 11 funções, por exemplo "a chamada" (tela: CTA), "a marca" (logo principal), "os logos" (logo de parceiro) e "a foto" (sujeito). O véu, o ajuste, a estrutura, fora da peça e indeterminado viram "o elemento". Manter? Essas frases entram nos registros da derivação: mudar muda a impressão dos jobs existentes, e os formatos aprovados pedem confirmação de novo.
+- Na frase das relações quebradas da família, sujeito, grafismo e véu viram "a forma". Na galeria, os mesmos aparecem como "a foto" e "o grafismo". Manter os dois jeitos?
+- O ícone de CTA está no grupo Marca no passo 2, no código e na regra do esticar. A taxonomia da skill sugerir-funcoes o põe em Conteúdo. Qual dos dois vale?
+- O gabarito das sugestões tem 20 funções e não tem `ajuste_global`. Ele deve ganhar essa função?
+- O tipo jpg é "JPEG" na tela e nas confirmações, e "JPG" no texto gravado do valor de spec que vem da tela. O "JPG" entra na impressão da confirmação: trocar muda os jobs existentes. Manter os dois?
+- O título do botão Confirmar família e a recusa do Salvar e seguir descrevem o valor de spec por confirmar com frases diferentes. Devem ser a mesma frase?
+- O job sem formato tem três textos: a dica do rodapé, a recusa do Salvar e seguir e o curto do passo 3. Unificar?
+- Na tela, "conteúdo" são as funções de texto e de marca. No solver da derivação, "conteúdo" também inclui o sujeito e o indeterminado. Manter a diferença?
+- O item de edição do rascunho aceita um elemento com qualquer id do padrão e recusa chave solta. O do briefing só aceita `el<n>` e deixa passar chave solta. Manter a diferença de rigor?
+
+### O que fica de fora
+
+- O objeto do Disparo repetido em `aprovacao-2`, `linkados-confirmados-1` e `parametros-entrega-1`, os `$defs/por` de `formatos-digitados-1` e `texto-como-imagem-1`, o `decidido_por` de `manifesto-licenca-1` e o `aprovado_por` e o `entregue_por` de `aprovacao-1` e `relatorio-entrega-1`. São candidatos a um `$defs` comum numa versão seguinte.
+- Os padrões repetidos nos esquemas: `job_id`, `sha256`, instante, sangria, alinhamento, a situação da cópia, `rotacao` e `citacao_limite`.
+- Os outros vocabulários com o valor `'da'`: a `origem_geometria`, a origem da quebra (`da` e `proposta`) e a origem de decisão `{'tipo': 'da'}` de `tela/funcoes` e `briefing/modelo`. A origem `'vapt'` do apagado, que só existe no estado da prévia.
+- O mapeamento do rascunho para o Disparo em `tela/estado` e `briefing/salvar`, cada um com a sua polaridade.
+- Os passos da tela (`PASSOS`, `NOMES_PASSOS`, o `tela.html` e os "passo N" dos textos), os tipos de camada, os rótulos das âncoras, os sentidos e os giros, `SELOS`, `SELOS_CURTOS`, `ATOS_DA_ESTRUTURA`, `ESCOLHAS_DA_PAGINA`, `NOMES_DO_QUE_FALTA`, os filtros da cópia e a situação `devolvido` da derivação.
+- O espelho dos digitados no `tela.js` (os códigos e as regex `DIGITADOS_*`), que roda a cada tecla. Os códigos ganham o teste de paridade com `digitados.MENSAGENS`.
+- O jpg e o png com outros papéis: `specs/extrair.MIME_POR_NOME`, `specs/validar`, `FORMATOS_LINKADO` de `render/contrato` e `render/filho`, e `servidor.ASSINATURAS_IMAGEM`. As frases escritas à mão com "Escolha JPEG ou PNG" também ficam.
+- Os literais de função usados como regra: `solver.conteudo` e `objeto_solto`, `galeria.FUNCOES_SECUNDARIAS`, o `'cta'` e o `'icone_de_cta'` da galeria e os de `elementos.py` e `validacao.py`.
+- O texto de `taxonomia-funcoes.md`, o exemplo do SKILL.md da sugerir-funcoes e a ajuda do esticar no `tela.html`.
+- O set literal das funções que esticam em `test_esticar_edicao.py`, que é a foto da regra.
+- O enum de `situacao` do `envelope-1.json`, que já tem teste de paridade com `resultado.SITUACOES`.
+- Os enums do meio do Disparo nos esquemas, como `confirmacao.meio` de `spec-1` e `meio` de `spec-confirmacoes-1`. Cada esquema aceita um grupo diferente de meios, e um `$ref` comum mudaria o que ele aceita. No Python, o meio já vem de `vori`.
+
+Testes novos: `test_vocabulario.py` (ids únicos e ordem B, os donos comparados valor a valor com uma foto escrita da 0.24.0, cada consumidor em Python comparado com a entrada da foto que leva o nome dele, o subprocesso dos imports e o teste de AST), `test_contratos_ref.py`, `test_esquemas_ref.py` (com a paridade de `vocabulario-1.json` e `edicao-1.json` com os donos) e `test_tela_vocabulario.py` (a meta servida em `/` igual a `da_pagina()`, a contagem `estatico` igual, a tabela contra a foto da 0.24.0, toda chave citada e usada, os códigos do espelho dos digitados, os valores de `acao` do item de edição, as varreduras de texto sobre a tabela e a página com a meta vazia). Os testes de texto passam a comparar com uma foto escrita da 0.24.0, e não com a cópia em Python que agora deriva do mesmo dono.
+
+`motor_versao` dos perfis em `biblioteca-specs/` fica em 0.22.0 (`test_versao.py::MOTOR_VERSAO_DOS_PERFIS`). Só o `plugin.json` sobe para 0.25.0.

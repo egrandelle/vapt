@@ -26,6 +26,7 @@ plano: o portao com aprovacao=True recusa a aprovacao do modo de teste e nao ser
 from pathlib import Path
 
 from vapt import contratos
+from vapt.vocabulario import origem_do_disparo as vori
 
 ERRO_FALHA = 'formato_com_falha'
 ERRO_MUDOU = 'mudou_durante_a_confirmacao'
@@ -120,8 +121,7 @@ def _motivos(campos):
 def _de_teste(por):
     """O registro da aprovacao saiu do modo de teste da tela (o mesmo criterio do portao da entrega, aprovacao_de_teste;
     o registro de antes da origem gravada conta como do DA)."""
-    from vapt import humano
-    return por.get('meio') == humano.MEIO_MEDICAO or por.get('origem', humano.ORIGEM_DA) != humano.ORIGEM_DA
+    return vori.disparo_de_teste(por)
 
 
 def sentido_de_teste(params, fid):

@@ -37,11 +37,15 @@ import time
 from pathlib import Path
 
 from vapt import rastro
+from vapt.vocabulario import motivos as vmot
 
 ARQUIVO_MARCADOR = Path('render') / 'em-andamento.json'
 ESQUEMA_MARCADOR = 'tela-tarefa/1'
 ID_TAREFA = re.compile(r'^[0-9a-f]{32}$')
-SITUACOES = ('na_fila', 'rodando', 'feita', 'cancelada', 'parou')
+# decisao 232: a pagina le as vivas e a feita na tabela de vapt.tela.vocabulario_da_pagina
+SITUACOES_VIVAS = ('na_fila', 'rodando')
+SITUACAO_FEITA = 'feita'
+SITUACOES = SITUACOES_VIVAS + (SITUACAO_FEITA, 'cancelada', 'parou')
 MOTIVO_JANELA_FECHADA = 'janela_fechada'
 MOTIVO_PARADO = 'parado'  # o motivo do ErroRender que o render levanta quando pedem a parada entre etapas
 TAREFA_PREPARO = 'preparo'  # o nome da tarefa do preparo de um pedido (servidor.Ato.preparar; M7b, B2)
@@ -92,7 +96,7 @@ TEXTOS_POR_MOTIVO = {
     # o ato de aprovar (M7b, B4)
     'formato_com_falha': 'Um dos formatos ainda não pode ser aprovado. Ele precisa de um render novo ou de um ajuste '
                          'antes. Nada mudou no job.',
-    'falta_sentido': 'Um formato vai girado para o veículo. Escolha para que lado ele gira antes de aprovar.',
+    vmot.FALTA_SENTIDO: 'Um formato vai girado para o veículo. Escolha para que lado ele gira antes de aprovar.',
     'sentido_recusado': 'O lado do giro escolhido não serve para este formato. Nada mudou no job.',
     'mudou_durante_a_confirmacao': 'Um formato mudou depois que a confirmação abriu. Nada foi gravado. Peça a '
                                    'aprovação de novo.',
@@ -102,8 +106,8 @@ TEXTOS_POR_MOTIVO = {
     'derivacao_velha': 'A família de um formato precisa ser salva de novo. Clique em Salvar e seguir e peça o render '
                        'de novo. Nada mudou no job.',
     # 03/12: todos os formatos pedidos estao em familia sem confirmacao; o preparo para sem dialogo
-    'familia_sem_confirmacao': 'Os formatos pedidos não estão numa família confirmada. Confirme a família, clique em '
-                               'Salvar e seguir e peça o render de novo. Nada foi renderizado.',
+    vmot.FAMILIA_SEM_CONFIRMACAO: ('Os formatos pedidos não estão numa família confirmada. Confirme a família, '
+                                   'clique em Salvar e seguir e peça o render de novo. Nada foi renderizado.'),
     'texto_editado_cortado': 'O render de um formato parou porque um texto passou da borda dele. Volte à família, '
                              'ajuste o texto e peça o render de novo. Os formatos prontos ficaram renderizados.',
     'tinta_fora_da_caixa_validada': 'O render de um formato parou porque um texto saiu do lugar que a família mostra. '
@@ -138,7 +142,7 @@ SEM_ARTE = ('O formato {formatos} fica sem arte porque a família dele não est�
             'deles, clique em Salvar e seguir e peça o render de novo.')
 NADA_RENDERIZADO = 'Nada foi renderizado.'
 # todos os formatos pedidos cairam: o preparo para sem dialogo, com os formatos na resposta
-TEXTOS_POR_MOTIVO_COM_FORMATO['familia_sem_confirmacao'] = tuple('%s %s' % (x, NADA_RENDERIZADO) for x in SEM_ARTE)
+TEXTOS_POR_MOTIVO_COM_FORMATO[vmot.FAMILIA_SEM_CONFIRMACAO] = tuple('%s %s' % (x, NADA_RENDERIZADO) for x in SEM_ARTE)
 
 
 def texto_sem_arte(nomes):
@@ -187,11 +191,11 @@ TEXTOS_DA_FALHA_DO_APROVAR = {
     # decisoes-v1.md, n 225 (resposta 6 do Duda, 03/12): a frase do painel (vapt.tela.estado.FALTA_CONFIRMAR_A_FAMILIA),
     # com os formatos. Ela vem antes das outras do mesmo formato (PRIMEIRA_FALHA_DO_APROVAR): o render novo nao sai
     # antes da confirmacao
-    'familia_sem_confirmacao': (
+    vmot.FAMILIA_SEM_CONFIRMACAO: (
         'Falta confirmar a família do formato {formatos}. Depois, clique em Salvar e seguir.',
         'Falta confirmar a família dos formatos {formatos}. Depois, clique em Salvar e seguir.'),
 }
-PRIMEIRA_FALHA_DO_APROVAR = 'familia_sem_confirmacao'
+PRIMEIRA_FALHA_DO_APROVAR = vmot.FAMILIA_SEM_CONFIRMACAO
 FALHA_DO_APROVAR = (
     'O formato {formatos} ainda não pode ser aprovado. Ele precisa de um render novo ou de um ajuste antes.',
     'Os formatos {formatos} ainda não podem ser aprovados. Eles precisam de um render novo ou de um ajuste antes.')

@@ -25,7 +25,7 @@
           "decidido_por": {"type": "object", "additionalProperties": false,
                            "properties": {"usuario": {"type": ["string", "null"]}, "maquina": {"type": ["string", "null"]},
                                           "meio": {"enum": ["tela", "medicao"]}, "quando": {"type": "string"},
-                                          "origem": {"enum": ["da", "fixture_de_teste", null]}}}
+                                          "origem": {"$ref": "urn:vapt:schema:vocabulario:1#/$defs/origem_do_disparo_ou_nulo"}}}
         }
       }
     },

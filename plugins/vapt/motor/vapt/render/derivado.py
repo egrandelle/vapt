@@ -38,14 +38,15 @@ from vapt.briefing import modelo as mb
 from vapt.derivacao import impressao as mi
 from vapt.derivacao import nucleo as nd
 from vapt.render import contrato as mc
+from vapt.vocabulario import motivos as vmot
 
 # 0.9.6: o texto editado que passa da borda do formato, na familia que o DA confirmou: o render corta na borda
 CORTADO_PELO_DA = 'texto_editado_cortado_pelo_da'
 DESCRICOES = {
     'formato_sem_derivacao': 'O formato não tem derivacao/<formato>.json. O "Salvar e seguir" do DA, na tela, '
                              'deriva os formatos.',
-    'formato_devolvido': 'A derivação devolveu este formato ao DA (veja derivacao/devolucoes.json): não há layout '
-                         'para renderizar.',
+    vmot.FORMATO_DEVOLVIDO: 'A derivação devolveu este formato ao DA (veja derivacao/devolucoes.json): não há '
+                            'layout para renderizar.',
     'texto_editado_fora_da_fonte': 'O texto editado na tela tem caractere que a fonte do job não tem, e o render não '
                                    'desenha o texto sem ele. Troque o caractere na tela ou envie a fonte que o tenha.',
     'derivacao_desatualizada': 'A derivação gravada não é a que o briefing, as specs, os parâmetros e os limites de agora '
@@ -402,7 +403,7 @@ def montar(pasta_job, formato):
     if d is None:
         return None, [_bloqueio('formato_sem_derivacao')], []
     if d['situacao'] != 'derivado':
-        return None, [_bloqueio('formato_devolvido', motivo=d['devolucao']['motivo'])], []
+        return None, [_bloqueio(vmot.FORMATO_DEVOLVIDO, motivo=d['devolucao']['motivo'])], []
     briefing = mb.ler(pasta)
     bloqueios, confirmar = [], []
     if briefing is None or mb.desatualizado(pasta, briefing):

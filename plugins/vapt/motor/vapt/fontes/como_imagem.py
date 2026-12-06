@@ -31,6 +31,7 @@ import copy
 from pathlib import Path
 
 from vapt import arquivos, arquivos_do_job, caminhos_do_job, contratos, rastro
+from vapt.vocabulario import origem_do_disparo as vori
 
 ARQUIVO = caminhos_do_job.TEXTO_COMO_IMAGEM
 ESQUEMA = 'texto-como-imagem/1'
@@ -41,7 +42,7 @@ DECISAO = 'texto_como_imagem_do_da'
 MOTIVO = 'texto_como_imagem'
 REGISTRO_RENDER = 'texto_como_imagem_por_decisao_do_da'
 ACOES = ('declarar', 'desfazer')
-ORIGEM_DA = 'da'
+ORIGEM_DA = vori.ORIGEM_DA
 # as fases que o ato refaz no proprio processo, na ordem da esteira
 FASES = ('fontes', 'laudo-fontes', 'ds')
 DESCRICAO_MOTIVO = ('O DA decidiu, na tela, que esta camada vai como imagem: os pixels do PSD, sem a fonte. O texto '
@@ -192,7 +193,7 @@ def aplicar(conf, declaracao):
         item['situacao'] = conferencia.pior(item['motivos'])
     origens = {f.get('origem') for f in efetivas}
     novo['texto_como_imagem'] = {
-        'arquivo': ARQUIVO.as_posix(), 'origem': ORIGEM_DA if origens <= {ORIGEM_DA} else 'fixture_de_teste',
+        'arquivo': ARQUIVO.as_posix(), 'origem': ORIGEM_DA if origens <= {ORIGEM_DA} else vori.ORIGEM_FIXTURE,
         'faces': [f['nome_ps'] for f in efetivas], 'caidas': caidas, 'camadas': alvo, 'rebaixados': rebaixados}
     novo['resumo'] = _resumo(novo, len(alvo))
     return novo

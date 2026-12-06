@@ -31,6 +31,7 @@ from vapt.derivacao import impressao as mod_impressao
 from vapt.derivacao import quebras as mod_quebras
 from vapt.derivacao import solver as mod_solver
 from vapt.derivacao import validacao as mod_validacao
+from vapt.vocabulario import motivos as vmot
 
 ESQUEMA = arquivos_do_job.ESQUEMA_DERIVACAO
 CASAS_PX = 4  # numero-neutro: casas decimais das caixas em px; tira o ruido de ponto flutuante
@@ -40,10 +41,10 @@ ORIGEM_GEOMETRIA = {'transform': 'transformacao', 'solver': 'regra', 'mestre_pro
 ESQUEMA_DEVOLUCOES = 'devolucoes/1'
 # o formato da folha com um valor que a derivacao le (formatos.CAMPOS_DO_LAYOUT) a espera da confirmacao do DA
 # (revisao dos becos, A1): sem galeria nem proposta
-MOTIVO_SPEC_POR_CONFIRMAR = 'spec_por_confirmar'
+MOTIVO_SPEC_POR_CONFIRMAR = vmot.SPEC_POR_CONFIRMAR
 # o formato que deriva de uma mestre propria cujo formato tem valor de spec a espera do DA (revisao dos becos, D3): a
 # base da mestre sairia do valor sem confirmacao, e o formato espera com ela, sem galeria nem proposta
-MOTIVO_MESTRE_POR_CONFIRMAR = 'mestre_por_confirmar'
+MOTIVO_MESTRE_POR_CONFIRMAR = vmot.MESTRE_POR_CONFIRMAR
 MOTIVOS_POR_CONFIRMAR = (MOTIVO_SPEC_POR_CONFIRMAR, MOTIVO_MESTRE_POR_CONFIRMAR)
 PASTA = caminhos_do_job.PASTA_DERIVACAO
 ARQUIVO_DEVOLUCOES = PASTA / 'devolucoes.json'
@@ -66,12 +67,13 @@ O_QUE_FAZER = {
     'mestre_propria_incompleta': 'A mestre própria não traz caixa para todos os elementos da mestre do KV.',
     'formato_sem_folha': 'O formato não tem folha de spec no job (a chave não está nas specs). Confira a chave ou '
                          'acrescente a folha; um formato só de medição é marcado sem_folha no briefing.',
-    'spec_por_confirmar': 'Um valor de spec deste formato (a medida, a faixa, a área útil ou a área segura) ainda '
-                          'espera a sua confirmação. Confirme os valores dele em Valores de spec, no passo 1, e o '
-                          'Vapt monta a peça com os valores confirmados.',
-    'mestre_por_confirmar': 'O formato da mestre desta família ainda espera a confirmação de um valor de spec (a '
-                            'medida, a faixa, a área útil ou a área segura). Confirme os valores dele em Valores de '
-                            'spec, no passo 1, e o Vapt monta as peças da família com os valores confirmados.',
+    vmot.SPEC_POR_CONFIRMAR: 'Um valor de spec deste formato (a medida, a faixa, a área útil ou a área segura) '
+                             'ainda espera a sua confirmação. Confirme os valores dele em Valores de spec, no '
+                             'passo 1, e o Vapt monta a peça com os valores confirmados.',
+    vmot.MESTRE_POR_CONFIRMAR: 'O formato da mestre desta família ainda espera a confirmação de um valor de spec '
+                               '(a medida, a faixa, a área útil ou a área segura). Confirme os valores dele em '
+                               'Valores de spec, no passo 1, e o Vapt monta as peças da família com os valores '
+                               'confirmados.',
     'dimensao_diferente_da_folha': 'A largura e a altura do formato no briefing não são as da folha de spec da chave.',
     'ajuste_global_sem_aplicar': 'Há ajuste global que atua também sobre conteúdo (texto, marca ou sujeito) embaixo dele. '
                                  'O render ainda não aplica ajuste ao formato inteiro; prepare o PSD (decisão 99).',
@@ -81,7 +83,7 @@ O_QUE_FAZER = {
                               'ou num grupo) ou reveja as funções.',
     'bloco_com_regras_diferentes': 'Um bloco rígido tem membros com regras de escala diferentes e o briefing não dá a '
                                    'regra do bloco (decisão 100).',
-    'quebra_sem_medida': 'Há quebra aprovada para a família deste formato, e a largura das linhas juntadas não foi '
+    vmot.QUEBRA_SEM_MEDIDA: 'Há quebra aprovada para a família deste formato, e a largura das linhas juntadas não foi '
                          'medida (a medida roda no Chromium com a fonte do job). O "Salvar e seguir" do DA, na tela, '
                          'deriva de novo; se a medida faltar outra vez, peça ao Claude para conferir a instalação do '
                          'Vapt (/vapt:doctor).',
@@ -496,7 +498,7 @@ def derivar_formato(ctx, kv, mestres, formato, specs, arquivo_specs, params):
                                            chave_da_mestre=m['por_confirmar']['chave']))
     m, sem_medida = _com_quebras(ctx, m, formato, W, H)
     if sem_medida:
-        return _devolver(saida, _devolucao('quebra_sem_medida', camadas=sem_medida))
+        return _devolver(saida, _devolucao(vmot.QUEBRA_SEM_MEDIDA, camadas=sem_medida))
     saida['mestre'] = {'id': m['id'], 'tipo': m['tipo'], 'largura': m['largura'], 'altura': m['altura']}
     saida['familia'] = fam
     regras = []

@@ -72,55 +72,11 @@
         },
         "funcao": {
           "description": "Igual ao $defs.funcao do briefing/1 (teste de igualdade)",
-          "enum": [
-            "fundo",
-            "imagem",
-            "sujeito",
-            "veu_de_legibilidade",
-            "grafismo",
-            "titulo",
-            "texto_de_apoio",
-            "cta",
-            "icone_de_cta",
-            "url_ou_contato",
-            "texto_legal",
-            "informacao_de_evento",
-            "destaque_numerico",
-            "logo_principal",
-            "assinatura_institucional",
-            "selo",
-            "logo_de_parceiro",
-            "ajuste_global",
-            "estrutura",
-            "fora_da_peca",
-            "indeterminado"
-          ]
+          "$ref": "urn:vapt:schema:vocabulario:1#/$defs/funcao"
         },
         "alternativa": {
           "description": "Outra funcao do mesmo enum, diferente da sugestao",
-          "enum": [
-            "fundo",
-            "imagem",
-            "sujeito",
-            "veu_de_legibilidade",
-            "grafismo",
-            "titulo",
-            "texto_de_apoio",
-            "cta",
-            "icone_de_cta",
-            "url_ou_contato",
-            "texto_legal",
-            "informacao_de_evento",
-            "destaque_numerico",
-            "logo_principal",
-            "assinatura_institucional",
-            "selo",
-            "logo_de_parceiro",
-            "ajuste_global",
-            "estrutura",
-            "fora_da_peca",
-            "indeterminado"
-          ]
+          "$ref": "urn:vapt:schema:vocabulario:1#/$defs/funcao"
         }
       }
     }

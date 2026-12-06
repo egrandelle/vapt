@@ -19,7 +19,7 @@
         "properties": {
           "nome_ps": {"type": "string", "minLength": 1},
           "camadas": {"type": "array", "items": {"type": "integer"}},
-          "origem": {"enum": ["da", "fixture_de_teste"]},
+          "origem": {"$ref": "urn:vapt:schema:vocabulario:1#/$defs/origem_do_disparo"},
           "decidido_por": {"$ref": "#/$defs/por"}
         }
       }
@@ -32,7 +32,7 @@
         "properties": {
           "acao": {"enum": ["declarar", "desfazer"]},
           "nome_ps": {"type": "string", "minLength": 1},
-          "origem": {"enum": ["da", "fixture_de_teste"]},
+          "origem": {"$ref": "urn:vapt:schema:vocabulario:1#/$defs/origem_do_disparo"},
           "por": {"$ref": "#/$defs/por"}
         }
       }

@@ -19,35 +19,33 @@ from datetime import datetime
 from pathlib import Path
 
 from vapt import arquivos, arquivos_do_job, caminhos_do_job, contratos
+from vapt.vocabulario import funcoes_de_camada as vf
+from vapt.vocabulario import motivos as vmot
+from vapt.vocabulario import origem_do_disparo as vori
 
 ESQUEMA = 'briefing/1'
 ARQUIVO = caminhos_do_job.BRIEFING
 PASTA_HISTORICO = Path('briefing') / 'historico'
 ARQUIVO_RASCUNHO = Path('rotulagem') / 'briefing-rascunho.json'
 PASTA_RASCUNHO_NO_JOB = 'rotulagem'
-ORIGEM_FIXTURE = 'fixture_de_teste'
-ORIGEM_DA = 'da'
+ORIGEM_FIXTURE = vori.ORIGEM_FIXTURE
+ORIGEM_DA = vori.ORIGEM_DA
 ORIGEM_RASCUNHO = 'rascunho'
 # ids que o motor ou o Windows ja usam: derivacao/devolucoes.json, render/origem/ e os nomes de dispositivo
 IDS_DO_MOTOR = ('devolucoes', 'origem')
 IDS_DO_WINDOWS = tuple(['con', 'prn', 'aux', 'nul'] + ['com%d' % k for k in range(1, 10)] +  # numero-neutro: com1 a com9
                        ['lpt%d' % k for k in range(1, 10)])  # numero-neutro: lpt1 a lpt9
-FUNCAO_FORA = 'fora_da_peca'
-FUNCAO_ESTRUTURA = 'estrutura'
-FUNCAO_INDETERMINADO = 'indeterminado'
-FUNCAO_AJUSTE = 'ajuste_global'
+FUNCAO_FORA = vf.FORA
+FUNCAO_ESTRUTURA = vf.ESTRUTURA
+FUNCAO_INDETERMINADO = vf.INDETERMINADO
+FUNCAO_AJUSTE = vf.AJUSTE
 TIPOS_SEM_DESENHO = ('grupo', 'prancheta')
 # funcoes sem geometria propria: nao pedem regra de escala nem ancora
-SEM_GEOMETRIA = (FUNCAO_FORA, FUNCAO_ESTRUTURA, FUNCAO_AJUSTE)
-# classe de cada funcao (taxonomia-funcoes.md): decide as restricoes e as validacoes que valem para o elemento
-CLASSES = {
-    'fundo': 'base', 'imagem': 'base', 'sujeito': 'base', 'veu_de_legibilidade': 'base', 'grafismo': 'base',
-    'titulo': 'texto', 'texto_de_apoio': 'texto', 'cta': 'texto', 'url_ou_contato': 'texto', 'texto_legal': 'texto',
-    'informacao_de_evento': 'texto', 'destaque_numerico': 'texto', 'icone_de_cta': 'marca',
-    'logo_principal': 'marca', 'assinatura_institucional': 'marca', 'selo': 'marca', 'logo_de_parceiro': 'marca',
-    'ajuste_global': 'global', 'estrutura': 'global', 'fora_da_peca': 'fora', 'indeterminado': 'indeterminado',
-}
-INVERSA_DECISAO_10 = {FUNCAO_ESTRUTURA: FUNCAO_FORA, FUNCAO_FORA: FUNCAO_ESTRUTURA}
+SEM_GEOMETRIA = vf.SEM_GEOMETRIA
+# classe de cada funcao (taxonomia-funcoes.md): decide as restricoes e as validacoes que valem para o elemento.
+# Vem do dono, vapt.vocabulario.funcoes_de_camada, na ordem dos botoes do passo 2
+CLASSES = dict(vf.CLASSE)
+INVERSA_DECISAO_10 = vf.INVERSA_DECISAO_10
 ARQUIVO_FORMATOS = caminhos_do_job.FORMATOS_DO_JOB
 ARQUIVO_RASCUNHO_SPECS = caminhos_do_job.RASCUNHO_SPECS
 ARQUIVO_DS = caminhos_do_job.DS
@@ -59,7 +57,7 @@ DESCRICOES = {
     'indeterminado_sem_observacao': 'Camada ou grupo com função "indeterminado" sem a observação do DA.',
     'camada_inexistente': 'O briefing cita uma camada que o laudo não tem.',
     'quadro_invalido': 'O quadro escolhido não é um dos quadros do laudo.',
-    'quadro_sem_escolha': 'O laudo tem quadros, e o briefing não diz de qual quadro a peça sai (decisão 1).',
+    vmot.QUADRO_SEM_ESCOLHA: 'O laudo tem quadros, e o briefing não diz de qual quadro a peça sai (decisão 1).',
     'camada_sem_funcao': 'Há camada visível no quadro escolhido sem função, nem por grupo nem por exceção.',
     'coberta_sem_decisao': 'Há camada coberta no KV sem a decisão do DA sobre a função da regra da decisão 10.',
     'regra_de_escala_faltando': 'Há função usada no quadro escolhido sem regra de escala escolhida pelo DA.',
@@ -188,7 +186,7 @@ def resolver(laudo, briefing):
     if quadros:
         d = briefing['quadro']
         if not _decisao_valida(d):
-            erros.append(_erro('quadro_sem_escolha', '/quadro'))
+            erros.append(_erro(vmot.QUADRO_SEM_ESCOLHA, '/quadro'))
         elif d['valor'] not in quadros:
             erros.append(_erro('quadro_invalido', '/quadro'))
         else:
@@ -431,7 +429,7 @@ def conferir(laudo, briefing, job_id=None):
                           (x['identidade']['layer_id'] == el['layer_id'] or el['layer_id'] in (x.get('caminho_ids') or []))]
                 if len(textos) > 1:
                     erros.append(_erro('quebras_da_mestre_propria_ambiguas', '/mestres/%d' % k, layer_id=el['layer_id']))
-    if not raizes and not any(e['codigo'] in ('camada_sem_funcao', 'coberta_sem_decisao', 'quadro_sem_escolha',
+    if not raizes and not any(e['codigo'] in ('camada_sem_funcao', 'coberta_sem_decisao', vmot.QUADRO_SEM_ESCOLHA,
                                               'quadro_invalido') for e in erros):
         erros.append(_erro('mestre_sem_elemento'))
     for raiz, funcao in sorted(raizes.items()):
@@ -483,7 +481,7 @@ def importar_teste(pasta, arquivo):
     dados = dict(dados)
     dados.setdefault('esquema', ESQUEMA)
     dados['job_id'] = dados.get('job_id') or estado['job_id']
-    dados['cabecalho'] = dict(hashes_atuais(pasta), origem=ORIGEM_FIXTURE, meio='importar_teste', por=_quem(),
+    dados['cabecalho'] = dict(hashes_atuais(pasta), origem=ORIGEM_FIXTURE, meio=vori.MEIO_IMPORTAR_TESTE, por=_quem(),
                               quando=agora(), importado_sha256=arquivos.sha256_arquivo(arquivo))
     try:
         contratos.validar(dados, ESQUEMA, origem=str(arquivo))

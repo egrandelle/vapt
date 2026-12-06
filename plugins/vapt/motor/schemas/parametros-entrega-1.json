@@ -21,7 +21,7 @@
               "confirmado_por": {"type": "object", "required": ["meio", "quando"],
                                  "properties": {"usuario": {"type": ["string", "null"]}, "maquina": {"type": ["string", "null"]},
                                                 "meio": {"enum": ["terminal", "tela", "medicao"]}, "quando": {"type": "string"},
-                                                "origem": {"enum": ["da", "fixture_de_teste"]}}}
+                                                "origem": {"$ref": "urn:vapt:schema:vocabulario:1#/$defs/origem_do_disparo"}}}
             }
           },
           "condicao": {
@@ -31,7 +31,7 @@
               "confirmado_por": {"type": "object", "required": ["meio", "quando"],
                                  "properties": {"usuario": {"type": ["string", "null"]}, "maquina": {"type": ["string", "null"]},
                                                 "meio": {"enum": ["terminal", "tela", "medicao"]}, "quando": {"type": "string"},
-                                                "origem": {"enum": ["da", "fixture_de_teste"]}}}
+                                                "origem": {"$ref": "urn:vapt:schema:vocabulario:1#/$defs/origem_do_disparo"}}}
             }
           },
           "borda_1px": {
@@ -41,7 +41,7 @@
               "confirmado_por": {"type": "object", "required": ["meio", "quando"],
                                  "properties": {"usuario": {"type": ["string", "null"]}, "maquina": {"type": ["string", "null"]},
                                                 "meio": {"enum": ["terminal", "tela", "medicao"]}, "quando": {"type": "string"},
-                                                "origem": {"enum": ["da", "fixture_de_teste"]}}}
+                                                "origem": {"$ref": "urn:vapt:schema:vocabulario:1#/$defs/origem_do_disparo"}}}
             }
           },
           "cor_de_achatamento": {
@@ -51,7 +51,7 @@
               "confirmado_por": {"type": "object", "required": ["meio", "quando"],
                                  "properties": {"usuario": {"type": ["string", "null"]}, "maquina": {"type": ["string", "null"]},
                                                 "meio": {"enum": ["terminal", "tela", "medicao"]}, "quando": {"type": "string"},
-                                                "origem": {"enum": ["da", "fixture_de_teste"]}}}
+                                                "origem": {"$ref": "urn:vapt:schema:vocabulario:1#/$defs/origem_do_disparo"}}}
             }
           }
         }

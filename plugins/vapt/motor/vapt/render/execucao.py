@@ -35,6 +35,7 @@ from vapt.render import contrato as mod_contrato
 from vapt.render import texto as mod_texto
 from vapt.render.filho import CodigoFilho
 from vapt.resultado import Codigo
+from vapt.vocabulario import motivos as vmot
 
 ESQUEMA_RENDER = 'render/1'
 MODULO_FILHO = 'vapt.render.filho'
@@ -44,7 +45,7 @@ PASTA_ASSETS = Path('render') / 'assets'
 PASTA_TRABALHO = Path('render') / '.trabalho'
 PASTA_ENTRADA = caminhos_do_job.PREFIXO_ENTRADA
 # 03/12: o formato de familia sem confirmacao fica sem arte (sem_familia_confirmada)
-MOTIVO_SEM_FAMILIA = 'familia_sem_confirmacao'
+MOTIVO_SEM_FAMILIA = vmot.FAMILIA_SEM_CONFIRMACAO
 CODIGOS_FILHO = {CodigoFilho.ARGUMENTOS: 'argumentos', CodigoFilho.RECUSADO: 'recusado', CodigoFilho.MEMORIA: 'memoria',
                  CodigoFilho.AUDITORIA: 'auditoria', CodigoFilho.BUG: 'bug'}
 

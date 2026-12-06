@@ -333,6 +333,6 @@ def test_esquemas_do_rascunho_e_do_briefing(ed, vale):
     except contratos.ErroContrato:
         ok = False
     assert ok is vale
-    item = contratos.carregar_esquema('briefing/1')['properties']['composicoes']['items']['properties']['edicoes'][
-        'items']
-    assert _vale(ed, item) is vale
+    # o item do briefing cita o edicao-1.json por $ref: quem valida e o validador da parte, com o registro do contrato
+    item = contratos.validador_de_parte('briefing/1', '/properties/composicoes/items/properties/edicoes/items')
+    assert (not list(item.iter_errors(ed))) is vale

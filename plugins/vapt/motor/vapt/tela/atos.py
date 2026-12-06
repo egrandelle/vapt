@@ -24,6 +24,8 @@ nome de arquivo, texto da folha) a pagina poe so por textContent.
 """
 from pathlib import Path
 
+from vapt.vocabulario import motivos as vmot
+
 SIM = 'Confirmar'
 NAO = 'Cancelar'
 
@@ -715,6 +717,17 @@ def _atos_da_estrutura(pasta, conteudo):
 MOTIVO_RASCUNHO_GRAVANDO = ('As suas últimas escolhas ainda estão sendo salvas no rascunho. Espere o selo dizer Salvo '
                             'no rascunho e clique de novo em Salvar e seguir.')
 SEM_FAMILIAS = 'As famílias ainda não foram montadas. '
+# decisao 232: textos que so a pagina mostra e que vao a ela na tabela de vapt.tela.vocabulario_da_pagina. A
+# familia com um formato a espera de um valor de spec (o da mestre, no segundo) e o job sem formato, na dica do rodape
+DICAS_DA_PAGINA = {
+    'familia_sem_spec': ('Um formato desta família espera a confirmação de um valor de spec. Confirme os valores '
+                         'dele em Valores de spec, no passo 1, e depois confirme a família.'),
+    'familia_sem_spec_da_mestre': ('O formato da mestre desta família espera a confirmação de um valor de spec. '
+                                   'Confirme os valores dele em Valores de spec, no passo 1, e depois confirme a '
+                                   'família.'),
+    'dica_sem_formatos': ('O job ainda não tem formato com medida em pixels. Escreva os formatos no passo 1, em '
+                          'Valores de spec.'),
+}
 MOTIVOS_DO_SALVAR = {
     'sem_rascunho': MOTIVO_RASCUNHO_GRAVANDO,
     'sem_formatos': 'O job ainda não tem formato com medida em pixels. Veja Valores de spec, no passo 1.',
@@ -739,7 +752,7 @@ MOTIVOS_DO_SALVAR = {
 }
 ORDEM_DO_SALVAR = ('rascunho_de_outro_laudo', 'sem_rascunho', 'sem_formatos', 'formato_sem_medida',
                    'rotacao_sem_escolha', 'briefing_com_problema',
-                   'formato_com_spec_por_confirmar', 'familia_sem_confirmacao', 'versao_que_a_familia_nao_tem',
+                   'formato_com_spec_por_confirmar', vmot.FAMILIA_SEM_CONFIRMACAO, 'versao_que_a_familia_nao_tem',
                    'edicao_invalida', 'texto_sem_caractere', 'alinhamento_recusado', 'layout_diferente_do_confirmado',
                    'briefing_invalido')
 
@@ -764,7 +777,7 @@ def motivo_do_salvar(pend, detalhes=None):
             continue
         if codigo == 'rascunho_de_outro_laudo':
             return servidor.MOTIVO_PSD_RELIDO
-        if codigo == 'familia_sem_confirmacao':
+        if codigo == vmot.FAMILIA_SEM_CONFIRMACAO:
             n = sum(1 for p in pend if p['codigo'] == codigo)
             return 'Falta confirmar 1 família para salvar.' if n == 1 else \
                 'Falta confirmar %d famílias para salvar.' % n

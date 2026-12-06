@@ -1,0 +1,333 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:vapt:schema:edicao:1",
+  "title": "Partes comuns do item de edicao (edicao/1)",
+  "description": "As propriedades e as regras do item de edicao que briefing/1 e rascunho-tela/1 validam igual, citadas por $ref (decisao 232). Tirado por script de briefing-1.json da 0.24.0, so com as chaves de validacao. Nenhum arquivo do job usa este contrato.",
+  "type": "object",
+  "required": [
+    "esquema"
+  ],
+  "properties": {
+    "esquema": {
+      "const": "edicao/1"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "acao": {
+      "enum": [
+        "mover",
+        "escalar",
+        "texto",
+        "apagar",
+        "alinhar",
+        "alinhar_texto",
+        "devolver",
+        "caixa",
+        "esticar"
+      ]
+    },
+    "caixa": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "type": "number"
+      }
+    },
+    "doc": {
+      "type": "array",
+      "minItems": 4,
+      "maxItems": 4,
+      "items": {
+        "type": "number"
+      }
+    },
+    "arquivo": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "medida": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "number",
+        "exclusiveMinimum": 0
+      }
+    },
+    "sangra": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "esq",
+        "topo",
+        "dir",
+        "base"
+      ],
+      "properties": {
+        "esq": {
+          "type": "boolean"
+        },
+        "topo": {
+          "type": "boolean"
+        },
+        "dir": {
+          "type": "boolean"
+        },
+        "base": {
+          "type": "boolean"
+        }
+      }
+    },
+    "sangria_do_da": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 4,
+      "items": {
+        "enum": [
+          "esq",
+          "topo",
+          "dir",
+          "base"
+        ]
+      }
+    },
+    "do_da": {
+      "const": true
+    },
+    "piso_do_da": {
+      "const": true
+    },
+    "fundo": {
+      "const": true
+    },
+    "esticado": {
+      "const": true
+    },
+    "fator_x": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "fator_y": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "alinhamento": {
+      "enum": [
+        "esquerda",
+        "centro",
+        "direita"
+      ]
+    },
+    "alvo": {
+      "enum": [
+        "margem_esquerda",
+        "centro_horizontal",
+        "margem_direita",
+        "topo",
+        "centro_vertical",
+        "base"
+      ]
+    },
+    "referencia": {
+      "enum": [
+        "margem",
+        "area_segura"
+      ]
+    },
+    "regra_elementos": {
+      "if": {
+        "properties": {
+          "acao": {
+            "enum": [
+              "texto",
+              "apagar",
+              "alinhar_texto",
+              "devolver",
+              "caixa"
+            ]
+          }
+        }
+      },
+      "then": {
+        "not": {
+          "required": [
+            "elementos"
+          ]
+        }
+      }
+    },
+    "regra_caixa": {
+      "if": {
+        "properties": {
+          "acao": {
+            "const": "caixa"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "caixa",
+          "doc",
+          "arquivo",
+          "medida",
+          "sangra"
+        ]
+      },
+      "else": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "caixa"
+              ]
+            },
+            {
+              "required": [
+                "doc"
+              ]
+            },
+            {
+              "required": [
+                "arquivo"
+              ]
+            },
+            {
+              "required": [
+                "medida"
+              ]
+            },
+            {
+              "required": [
+                "sangra"
+              ]
+            },
+            {
+              "required": [
+                "sangria_do_da"
+              ]
+            },
+            {
+              "required": [
+                "do_da"
+              ]
+            },
+            {
+              "required": [
+                "piso_do_da"
+              ]
+            },
+            {
+              "required": [
+                "fundo"
+              ]
+            },
+            {
+              "required": [
+                "esticado"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "regra_esticar": {
+      "if": {
+        "properties": {
+          "acao": {
+            "const": "esticar"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "fator_x",
+          "fator_y"
+        ],
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "fator"
+              ]
+            },
+            {
+              "required": [
+                "elementos"
+              ]
+            }
+          ]
+        }
+      },
+      "else": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "fator_x"
+              ]
+            },
+            {
+              "required": [
+                "fator_y"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "regra_alinhar": {
+      "if": {
+        "properties": {
+          "acao": {
+            "const": "alinhar"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "alvo",
+          "referencia"
+        ]
+      },
+      "else": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "alvo"
+              ]
+            },
+            {
+              "required": [
+                "referencia"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "regra_alinhar_texto": {
+      "if": {
+        "properties": {
+          "acao": {
+            "const": "alinhar_texto"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "alinhamento"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "alinhamento"
+          ]
+        }
+      }
+    }
+  }
+}

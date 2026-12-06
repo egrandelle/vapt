@@ -21,6 +21,8 @@ import re
 
 from vapt import limites
 from vapt.specs import extrair
+from vapt.vocabulario import origem_do_disparo as vori
+from vapt.vocabulario import tipos_de_arquivo as vtip
 
 ESQUEMA = 'spec/1'
 NIVEIS = ('folha', 'veiculador', 'circuito', 'formato')
@@ -240,7 +242,7 @@ def valor_digitado_na_tela(ident, largura, altura, confirmacao):
 
 # 0.15.0: o tipo de arquivo que o DA escolhe na tela quando a folha nao diz (acao escolher_tipos): o nome na acao e o
 # texto que o extrator da folha le (o mesmo caminho do valor da folha)
-TIPOS_DA_TELA = {'jpg': 'JPG', 'png': 'PNG'}
+TIPOS_DA_TELA = dict(vtip.NA_FOLHA)
 
 
 def valor_tipos_escolhido_na_tela(ident, tipos, confirmacao):
@@ -1020,7 +1022,8 @@ def aplicar_acoes(doc, acoes):
             if fmt is None or not sem_tipos_da_folha(doc, fmt):
                 ignoradas += 1
                 continue
-            conf = {'por': acao.get('por', 'da'), 'meio': acao.get('meio', 'tela'), 'em': acao['em'], 'leitura': None}
+            conf = {'por': acao.get('por', vori.ORIGEM_DA), 'meio': acao.get('meio', vori.MEIO_TELA), 'em': acao['em'],
+                    'leitura': None}
             fmt['campos']['tipos_aceitos'] = valor_tipos_escolhido_na_tela('%s/tipos_aceitos' % fmt['id'],
                                                                            acao['tipos'], conf)
             aplicadas += 1
@@ -1032,7 +1035,8 @@ def aplicar_acoes(doc, acoes):
         reg, campo, v = alvo
         # quem e o meio vem da acao: o terminal (por da, meio terminal) ou o botao da tela (meio tela; no modo de
         # teste da tela, por fixture_de_teste e meio medicao)
-        conf = {'por': acao.get('por', 'da'), 'meio': acao.get('meio', 'terminal'), 'em': acao['em'], 'leitura': None}
+        conf = {'por': acao.get('por', vori.ORIGEM_DA), 'meio': acao.get('meio', vori.MEIO_TERMINAL), 'em': acao['em'],
+                'leitura': None}
         if acao['acao'] == 'confirmar' and v.get('valor') is not None:
             v.update(situacao='confirmado', confirmacao=conf)
         elif acao['acao'] == 'escolher_leitura' and v.get('leituras') and 0 <= acao['leitura'] < len(v['leituras']):
@@ -1082,7 +1086,8 @@ def _digitar(montagem, acao):
     v = valor_digitado(ident, acao['campo'], acao['texto'], folha['id'], recorte)
     if v['valor'] is None:
         return False
-    v.update(situacao='confirmado', confirmacao={'por': 'da', 'meio': 'terminal', 'em': acao['em'], 'leitura': None})
+    v.update(situacao='confirmado',
+             confirmacao={'por': vori.ORIGEM_DA, 'meio': vori.MEIO_TERMINAL, 'em': acao['em'], 'leitura': None})
     if acao['campo'] == 'restricao':
         destino['restricoes'].append(v)
     else:

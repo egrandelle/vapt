@@ -28,13 +28,15 @@ from pathlib import Path
 
 from vapt import arquivos, arquivos_do_job, caminhos_do_job, contratos, limites, rastro
 from vapt.fontes import casamento, conferencia, faces_do_disco
+from vapt.vocabulario import funcoes_de_camada as vf
+from vapt.vocabulario import origem_do_disparo as vori
 
 ESQUEMA = 'composicao/1'
 FORMATO_ORIGEM = 'origem'
 ARQUIVO_LINKADOS = Path('briefing') / 'linkados-confirmados.json'
 ESQUEMA_LINKADOS = 'linkados-confirmados/1'
 TIPOS_SEM_DESENHO = ('group', 'artboard')
-FUNCAO_FORA = 'fora_da_peca'
+FUNCAO_FORA = vf.FORA
 MODOS_ACEITOS = ('RGB',)
 BITS_ACEITOS = (8,)  # numero-neutro: a v1 compoe documentos de 8 bits por canal (o corpus inteiro)
 OPACIDADE_CHEIA = 255.0  # numero-neutro: opacidade de 8 bits do PSD
@@ -87,8 +89,8 @@ DESCRICOES_BLOQUEIO = {
 FASES_DO_RENDER = ('ler', 'fontes', 'laudo-fontes', 'ds')
 FORMATOS_LINKADO = ('image/png', 'image/jpeg')
 # a origem do Disparo nas confirmacoes (vapt.humano): so a do DA vale para o render
-ORIGEM_DA = 'da'
-ORIGEM_FIXTURE = 'fixture_de_teste'
+ORIGEM_DA = vori.ORIGEM_DA
+ORIGEM_FIXTURE = vori.ORIGEM_FIXTURE
 
 
 class ErroContrato(Exception):

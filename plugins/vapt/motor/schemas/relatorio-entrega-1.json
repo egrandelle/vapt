@@ -36,7 +36,7 @@
           "mime": {"type": ["string", "null"]},
           "largura": {"type": ["integer", "null"]},
           "altura": {"type": ["integer", "null"]},
-          "extensao": {"enum": ["jpg", "png", null]},
+          "extensao": {"$ref": "urn:vapt:schema:vocabulario:1#/$defs/tipo_de_arquivo_ou_nulo"},
           "parametros_encoder": {"type": "object"},
           "medidas_encoder": {"type": "object"},
           "verificacoes": {

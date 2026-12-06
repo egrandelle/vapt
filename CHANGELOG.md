@@ -2,6 +2,18 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.25.0 (05/12/2026): um dono para cada vocabulário
+
+A análise do codebase de 04/12 achou as mesmas listas copiadas em muitos lugares: os nomes das funções de camada, as regras de escala, a origem do Disparo, os tipos de arquivo e os códigos de motivo. Uma cópia podia mudar e a outra ficar para trás. Esta versão dá um dono a cada lista. O motor faz o mesmo de antes.
+
+- Nada muda para o DA. Os arquivos gravados, as mensagens, o log e a tela continuam iguais. A tela mostra os mesmos textos e rótulos, na mesma ordem.
+- As funções de camada, as regras de escala, a origem do Disparo, os tipos de arquivo e os códigos de motivo ganham um dono em `vapt/vocabulario`. Os outros módulos passam a ler deles e guardam os nomes de antes.
+- A tela recebe os rótulos e os códigos uma vez, numa meta da página, quando o servidor abre. Ela não faz nenhum pedido a mais, e nada muda a cada tecla.
+- Os esquemas usam `vocabulario-1.json` e `edicao-1.json` por `$ref`. A lista das funções, das regras, das origens e dos tipos fica escrita uma vez, e o item de edição comum ao briefing e ao rascunho da tela também.
+- Jobs antigos validam igual. Cada esquema aceita e recusa os mesmos documentos de antes, com as mesmas mensagens.
+- Onde duas cópias mostravam nomes diferentes para a mesma coisa, cada lugar continua mostrando o que mostrava. O dono guarda os dois nomes, e a escolha fica para o Duda.
+- O `motor_versao` dos perfis da biblioteca de specs continua em 0.22.0. Atualizar o plugin não pede para importar as specs de novo.
+
 ## 0.24.0 (05/12/2026): um dono para os arquivos do job e um passo a passo comum para as skills
 
 A análise do codebase de 04/12 achou os caminhos dos arquivos do job escritos à mão em muitos lugares e os passos das skills copiados em quatro arquivos. Esta versão junta cada coisa num lugar só. O motor faz o mesmo de antes.

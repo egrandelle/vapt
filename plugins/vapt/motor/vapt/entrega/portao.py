@@ -27,10 +27,12 @@ Funcao pura dos arquivos do job: nao grava nada.
 import json
 from pathlib import Path
 
-from vapt import arquivos, arquivos_do_job, caminhos_do_job, contratos, humano
+from vapt import arquivos, arquivos_do_job, caminhos_do_job, contratos
 from vapt.briefing import modelo as mb
 from vapt.entrega import aprovacao as mod_aprovacao
 from vapt.entrega import codificar
+from vapt.vocabulario import motivos as vmot
+from vapt.vocabulario import origem_do_disparo as vori
 
 ARQUIVO_PARAMETROS = Path('parametros') / 'entrega.json'
 ESQUEMA_PARAMETROS = 'parametros-entrega/1'
@@ -58,7 +60,7 @@ DESCRICOES = {
     'contrato_desatualizado': 'O contrato montado de novo, com os arquivos de agora, não é o que o render usou: o DA '
                               'renderiza o formato de novo, com um clique na tela.',
     'aceites_diferentes': 'As decisões que o contrato de agora pede ao DA não são as que ele aceitou no render.',
-    'familia_sem_confirmacao': 'O formato não está numa família confirmada pelo DA na tela ("Confirmar família").',
+    vmot.FAMILIA_SEM_CONFIRMACAO: 'O formato não está numa família confirmada pelo DA na tela ("Confirmar família").',
     'proposta_sem_confirmacao': 'O formato sai de uma proposta do motor que o DA não confirmou na tela.',
     'sem_aprovacao': 'O formato não tem aprovação do DA (um clique dele na tela do Vapt).',
     'aprovacao_invalida': 'briefing/aprovacao.json não segue o contrato aprovacao/2.',
@@ -110,7 +112,7 @@ def conferir_familia(pasta, briefing, formato):
     falha (revisao do M7a)."""
     falhas = []
     if familia_sem_confirmacao(briefing, formato):
-        falhas.append(_falha('familia_sem_confirmacao'))
+        falhas.append(_falha(vmot.FAMILIA_SEM_CONFIRMACAO))
     if proposta_sem_confirmacao(pasta, formato):
         falhas.append(_falha('proposta_sem_confirmacao'))
     return falhas
@@ -132,7 +134,7 @@ def familia_sem_confirmacao(briefing, formato, *, so_do_da=True):
         return True
     # para a entrega, so a confirmacao do DA na janela da tela vale (a do modo de teste, fixture_de_teste e medicao,
     # nao)
-    return so_do_da and (conf.get('origem') != 'da' or conf.get('meio') != 'tela')
+    return so_do_da and (conf.get('origem') != vori.ORIGEM_DA or conf.get('meio') != vori.MEIO_TELA)
 
 
 def proposta_sem_confirmacao(pasta, formato):
@@ -323,7 +325,7 @@ def conferir(pasta, formatos=None, *, origem=True, aprovacao=True, final=True, s
         elif execucao.sem_familia_confirmada(pasta, fid, briefing=b):
             # decisoes-v1.md, n 225 (resposta 6 do Duda, 03/12): o aprovar segue a regra do render (com as excecoes
             # dele) e recusa o formato de familia sem confirmacao, como o painel diz antes do clique
-            falhas.append(_falha('familia_sem_confirmacao'))
+            falhas.append(_falha(vmot.FAMILIA_SEM_CONFIRMACAO))
         atual, _rel, f_render = _render_do_formato(pasta, fid, job_id, kv, impressao_do_formato(pasta, b, fid))
         falhas += f_render
         arq_final, recusa = None, None
@@ -355,7 +357,7 @@ def _conferir_aprovacao(aprov, erro, formato, job_id, atual, final):
     # a aprovacao do modo de teste da tela nunca vale para a entrega (M7b, B4; a critica do plano): o meio e a origem
     # gravados vao nas medidas. O registro de antes da origem gravada (o do terminal) conta como do DA
     por = reg.get('aprovado_por') or {}
-    if por.get('meio') == humano.MEIO_MEDICAO or por.get('origem', humano.ORIGEM_DA) != humano.ORIGEM_DA:
+    if vori.disparo_de_teste(por):
         return [_falha('aprovacao_de_teste', meio=por.get('meio'), origem=por.get('origem'))]
     campos = mod_aprovacao.diferencas(reg, job_id, atual, final)
     return [_falha('aprovacao_caiu', campos=campos)] if campos else []

@@ -25,22 +25,15 @@ ENTRADA_GERAL). Impressao igual nao da item. Funcao pura: nao le arquivo.
 import json
 
 from vapt.derivacao import impressao as mi
+from vapt.vocabulario import funcoes_de_camada as vf
+from vapt.vocabulario import regras_de_escala as vreg
 
-# o nome de cada funcao com o artigo, como a tela as mostra (tela.js FUNCOES)
-ROTULO = {'fundo': 'o fundo', 'imagem': 'a imagem', 'sujeito': 'o sujeito',
-          'veu_de_legibilidade': 'o véu de legibilidade', 'grafismo': 'o grafismo', 'titulo': 'o título',
-          'texto_de_apoio': 'o texto de apoio', 'cta': 'o CTA', 'url_ou_contato': 'a URL ou contato',
-          'texto_legal': 'o texto legal', 'informacao_de_evento': 'a informação de evento',
-          'destaque_numerico': 'o destaque numérico', 'icone_de_cta': 'o ícone de CTA',
-          'logo_principal': 'o logo principal', 'assinatura_institucional': 'a assinatura institucional',
-          'selo': 'o selo', 'logo_de_parceiro': 'o logo de parceiro', 'indeterminado': 'a camada sem função definida',
-          'ajuste_global': 'o ajuste global', 'estrutura': 'a estrutura', 'fora_da_peca': 'a camada fora da peça'}
-ROTULO_GERAL = 'um elemento'
-NOME_GERAL = 'outra função'
-# as regras de escala em portugues (tela.js REGRAS; derivacao/escala.py REGRAS)
-REGRAS = {'largura': 'pela largura', 'altura': 'pela altura', 'lado_curto': 'pelo lado menor',
-          'lado_longo': 'pelo lado maior', 'raiz_area': 'pela área', 'constante': 'tamanho fixo',
-          'contain': 'cabe inteiro na peça', 'cover': 'cobre a peça inteira'}
+# o nome de cada funcao com o artigo, nas frases do historico de mudancas (dono: vapt.vocabulario.funcoes_de_camada)
+ROTULO = dict(vf.COM_ARTIGO)
+ROTULO_GERAL = vf.COM_ARTIGO_GERAL
+NOME_GERAL = vf.NOME_GERAL
+# as regras de escala em portugues (dono: vapt.vocabulario.regras_de_escala)
+REGRAS = dict(vreg.ROTULO)
 REGRA_GERAL = 'outra regra'
 ANCORAS = {'esquerda': 'esquerda', 'centro': 'centro', 'direita': 'direita', 'topo': 'topo', 'meio': 'meio',
            'base': 'base'}
@@ -49,7 +42,7 @@ ORIGENS = {'da': 'da sua edição', 'regra': 'das regras', 'transformacao': 'da 
            'galeria': 'da versão da galeria', 'sugestao_citada': 'da sugestão citada',
            'familia': 'do layout que você aprovou no arquivo de edição'}
 ORIGEM_GERAL = 'de outra origem'
-# 0.12.0: o alinhamento das linhas do texto, como a tela o diz
+# 0.12.0: o alinhamento das linhas do texto, como a tela o diz. Na 0.25.0 este e o dono, e a tabela da pagina le daqui
 ALINHAMENTOS_DO_TEXTO = {'esquerda': 'à esquerda', 'centro': 'ao centro', 'direita': 'à direita'}
 CAMINHOS = {'transform': 'da escala do KV', 'solver': 'das regras', 'mestre_propria': 'da sua mestre',
             'galeria': 'da versão da galeria', 'familia': 'do layout que você aprovou no arquivo de edição',

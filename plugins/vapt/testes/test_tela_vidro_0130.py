@@ -30,6 +30,7 @@ import test_tela_revisao_092 as rv
 import test_tela_revisao_093 as r93
 from vapt.tela import estado as te
 from vapt.tela import servidor as ts
+from vapt.vocabulario import funcoes_de_camada as vf
 from sinteticos import kv_a_b as kv
 from test_tela_palco import job_palco  # noqa: F401 - a fixture do PSD com o fundo que sangra
 from test_tela_galeria import job_galeria  # noqa: F401 - a galeria com a faixa 1920x192 (revisao da 0.13.0)
@@ -457,6 +458,22 @@ JS_ETIQUETAS = '''() => Array.from(document.querySelectorAll("#palco .etiqueta")
   })'''
 COR_DA_CLASSE = {'base': '--c-img', 'texto': '--c-txt', 'marca': '--c-brand', 'global': '--c-all', 'fora': '--c-all',
                  'indeterminado': '--c-all'}
+
+
+def test_cor_da_classe_cobre_as_classes_do_dono():
+    """0.25.0 (decisao 232): as classes das funcoes tem dono em vapt.vocabulario.funcoes_de_camada. Toda classe do
+    dono tem a cor dela no tela.css ([data-classe]), e o tela.css nao pinta classe que o dono nao tem."""
+    classes = [c for c, _rotulo in vf.ROTULOS_DAS_CLASSES]
+    assert set(classes) == set(vf.CLASSE.values())
+    assert set(COR_DA_CLASSE) == set(classes)
+    css = (PASTA_TELA / 'tela.css').read_text(encoding='utf-8')
+    no_css = {}
+    regra = r'((?:\[data-classe="[a-z_]+"\](?:,\s*)?)+)\s*\{\s*--cor-classe:\s*var\((--[a-z-]+)\)'
+    for seletores, cor in re.findall(regra, css):
+        for classe in re.findall(r'\[data-classe="([a-z_]+)"\]', seletores):
+            assert classe not in no_css, classe
+            no_css[classe] = cor
+    assert no_css == COR_DA_CLASSE
 
 
 def test_lupa_ponto_nas_etiquetas_e_quadro_do_palco(base, pw, tmp_path):

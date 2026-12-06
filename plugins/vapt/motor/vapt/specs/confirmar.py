@@ -18,6 +18,8 @@ from pathlib import Path
 
 from vapt import arquivos_do_job, caminhos_do_job, contratos, rastro
 from vapt.specs import importar, modelo
+from vapt.vocabulario import origem_do_disparo as vori
+from vapt.vocabulario import tipos_de_arquivo as vtip
 
 COMANDO = 'spec confirmar'  # o comando humano do Disparo (vapt.humano.COMANDOS), no terminal e na tela
 SAIR = ('s', 'sair')
@@ -100,7 +102,7 @@ class Sessao:
                 return r
 
     def _acao(self, **campos):
-        campos.update(por='da', meio='terminal', em=_agora())
+        campos.update(por=vori.ORIGEM_DA, meio=vori.MEIO_TERMINAL, em=_agora())
         self.novas.append(campos)
 
     def divergente(self, r, campo, v, doc):
@@ -305,7 +307,7 @@ def formatos_sem_tipo(doc):
     return saida
 
 
-TIPOS_MIME = (('jpg', 'image/jpeg'), ('png', 'image/png'))
+TIPOS_MIME = tuple((t, vtip.MIME[t]) for t in vtip.TIPOS)
 
 
 def escolher_tipos_da_tela(pasta, chaves, tipos, *, disparo):

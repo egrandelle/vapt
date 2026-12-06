@@ -27,6 +27,7 @@ import pytest
 
 from vapt import cli, contratos, humano
 from vapt.sugestao import importar, pacote
+from vapt.vocabulario import funcoes_de_camada as vf
 from test_sugestao_apoio import camada, laudo, segredos_falsos
 
 OFERTA = 'Oferta Ficticia Coral'
@@ -101,12 +102,14 @@ def _numeros(valor, chave=None):
 
 
 # ------------------------------------------------------------------ esquema
-def test_esquema_usa_as_funcoes_do_briefing():
-    briefing = contratos.carregar_esquema('briefing/1')['$defs']['funcao']['enum']
+def test_esquema_usa_as_funcoes_do_dono():
+    # a paridade do esquema com o dono fica em test_esquemas_ref; aqui, o que a funcao e a alternativa aceitam
     esq = contratos.carregar_esquema('sugestoes/1')
-    item = esq['$defs']['sugestao']['properties']
-    assert item['funcao']['enum'] == briefing and item['alternativa']['enum'] == briefing
-    assert importar.funcoes_da_taxonomia() == tuple(briefing)
+    for campo in ('funcao', 'alternativa'):
+        parte = contratos.validador_de_parte('sugestoes/1', '/$defs/sugestao/properties/%s' % campo)
+        assert all(parte.is_valid(f) for f in vf.IDS), campo
+        assert not any(parte.is_valid(ruim) for ruim in ('Titulo', '', None, 'nao-sei')), campo
+    assert importar.funcoes_da_taxonomia() == tuple(vf.IDS)
     assert esq['$defs']['sugestao']['additionalProperties'] is False and esq['additionalProperties'] is False
 
 

@@ -23,6 +23,7 @@ from vapt.derivacao import formatos as mfmt
 from vapt.derivacao import nucleo as nd
 from vapt.derivacao import solver as msol
 from vapt.derivacao import validacao as mval
+from vapt.vocabulario import regras_de_escala as vreg
 
 FUNCOES_COM_GEOMETRIA = sorted(f for f, c in mb.CLASSES.items() if c in ('base', 'texto', 'marca'))
 
@@ -48,7 +49,8 @@ def test_regras_de_escala_seguem_a_pesquisa():
     assert mesc.escala('contain', m, f) == 1.5 and mesc.escala('cover', m, f) == 2.0
     with pytest.raises(ValueError):
         mesc.escala('pelo_nome_da_camada', m, f)
-    assert set(mesc.REGRAS) == set(contratos.carregar_esquema('briefing/1')['$defs']['regra']['enum'])
+    assert tuple(mesc.REGRAS) == vreg.IDS == ('largura', 'altura', 'lado_curto', 'lado_longo', 'raiz_area',
+                                               'constante', 'contain', 'cover')
 
 
 def test_orientacao_e_troca_forte():

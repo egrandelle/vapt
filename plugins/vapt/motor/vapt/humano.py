@@ -52,6 +52,8 @@ import sys
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from vapt.vocabulario.origem_do_disparo import MEIO_MEDICAO, MEIO_TELA, MEIO_TERMINAL, ORIGEM_DA, ORIGEM_FIXTURE
+
 # variaveis que o Claude Code poe no ambiente dos processos que ele abre (ferramentas Bash e PowerShell)
 VARIAVEIS_DO_CLAUDE = ('CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_PID', 'AI_AGENT')
 # comandos de terminal que so partem do DA: o motor recusa cada um sem console do DA (exigir), e as skills instruem o
@@ -94,11 +96,6 @@ TEXTO_MOTIVO = {
     'cadeia_de_processos_ilegivel': ('O sistema não deixou ler os processos pais deste terminal, e sem isso o '
                                      'Vapt não confirma que o comando não veio do Claude.'),
 }
-MEIO_TERMINAL = 'terminal'
-MEIO_TELA = 'tela'
-MEIO_MEDICAO = 'medicao'
-ORIGEM_DA = 'da'
-ORIGEM_FIXTURE = 'fixture_de_teste'
 _SELOS = {}
 # sessoes da tela abertas neste processo: chave -> modo de teste (so o servidor da tela abre e fecha)
 _SESSOES_TELA = {}

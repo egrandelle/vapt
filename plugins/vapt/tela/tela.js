@@ -41,6 +41,17 @@
    specs, e a tela que nao conseguiu se atualizar) ficam numa faixa logo abaixo do topo. */
 (function () {
   const raiz = document.documentElement;
+  /* 0.25.0 (decisao 232): os rotulos, os codigos e os textos que a tela divide com o Vapt chegam na meta
+     vapt-vocabulario, que o servidor preenche uma vez ao abrir (vapt/tela/vocabulario_da_pagina.py). Sem ela a tela
+     para antes de montar qualquer coisa */
+  const metaVoc = document.querySelector('meta[name="vapt-vocabulario"]');
+  let V = null;
+  try { V = JSON.parse(metaVoc ? metaVoc.content : ''); } catch (e) { V = null; }
+  if (!V || typeof V !== 'object') {
+    document.getElementById('selo').textContent = 'A tela não conseguiu ler o estado do job.';
+    raiz.dataset.pronto = 'erro';
+    return;
+  }
   const SELOS = {
     proposta: 'Primeira tentativa: proposta, não aprovada',
     escala_pura: 'Escala pura, medida',
@@ -52,15 +63,13 @@
   const SELOS_CURTOS = { proposta: 'Proposta', escala_pura: 'Escala pura', devolvido: 'Sem proposta ainda',
     galeria: 'Versões para escolher' };
   const SELO_VARIANTE = 'proposta, não aprovada';
-  /* as marcas discretas da variante: o codigo do aviso do motor vira um nome curto; o texto inteiro vai no title */
-  const MARCAS = {
-    texto_abaixo_de_8px: 'Texto pequeno', fundo_pouco_visivel: 'Fundo cortado', grafismo_acima_da_regra: 'Grafismo grande',
-    sangria_da_arte_mudou: 'Sangria muda', conteudo_nao_cabe: 'Conteúdo apertado'
-  };
+  /* as marcas discretas da variante: o codigo do aviso do motor vira um nome curto; o texto inteiro vai no title. Os
+     codigos e os nomes vem da tabela (vapt/vocabulario/motivos.py MARCAS_DA_GALERIA e MARCA_GERAL) */
+  const MARCAS = V.marcas_da_galeria;
   const MARCA_FALHA = 'Pede ajuste';
   /* M7b, D5: o piso que o DA furou com a edicao dele; o valor vai no texto, e a marca nao e de alerta */
   const MARCA_DO_DA = 'Decisão do DA';
-  const MARCA_GERAL = 'Atenção';
+  const MARCA_GERAL = V.marca_geral;
   const APOIO = 'apoio de desenho, não gravado';
   const SEM_REGRA = 'sem regra';
   const POR = { camada: 'da própria camada', grupo: 'herdada da pasta', decisao_10: 'pela sugestão para camada coberta' };
@@ -73,42 +82,29 @@
   // a consulta leve do sha256 das sugestoes, so com o passo 2 aberto
   const SUGESTOES_MS = 3000;
   const SO_PARA_VER = 'Nesta janela a tela só mostra. As escolhas ficam para a janela que o Vapt abre para você.';
-  const SITUACOES = { derivado: 'proposta', devolvido: 'sem proposta ainda' };
-  /* as funcoes do briefing (briefing/modelo.py CLASSES) com acento, para o DA; o id cru nunca vai a tela */
-  const FUNCOES = {
-    fundo: 'fundo', imagem: 'imagem', sujeito: 'sujeito', veu_de_legibilidade: 'véu de legibilidade',
-    grafismo: 'grafismo', titulo: 'título', texto_de_apoio: 'texto de apoio', cta: 'CTA',
-    url_ou_contato: 'URL ou contato', texto_legal: 'texto legal', informacao_de_evento: 'informação de evento',
-    destaque_numerico: 'destaque numérico', icone_de_cta: 'ícone de CTA', logo_principal: 'logo principal',
-    assinatura_institucional: 'assinatura institucional', selo: 'selo', logo_de_parceiro: 'logo de parceiro',
-    ajuste_global: 'ajuste global', estrutura: 'estrutura', fora_da_peca: 'fora da peça', indeterminado: 'indeterminado'
-  };
-  /* os identificadores do motor em portugues para o DA (derivacao/escala.py REGRAS; laudo TIPOS) */
-  const REGRAS = {
-    largura: 'pela largura', altura: 'pela altura', lado_curto: 'pelo lado menor', lado_longo: 'pelo lado maior',
-    raiz_area: 'pela área', constante: 'tamanho fixo', contain: 'cabe inteiro na peça', cover: 'cobre a peça inteira'
-  };
+  /* as funcoes de camada com acento, para o DA; o id cru nunca vai a tela. A tabela vem de
+     vapt/vocabulario/funcoes_de_camada.py (ROTULO) */
+  const FUNCOES = {};
+  V.funcoes.forEach(function (f) { FUNCOES[f.id] = f.rotulo; });
+  /* os identificadores do motor em portugues para o DA. As regras de escala e o que cada uma faz, em palavras de
+     designer, vem de vapt/vocabulario/regras_de_escala.py (ROTULO e TEXTO); os tipos de camada sao os do laudo */
+  const REGRAS = {};
+  const REGRAS_TEXTO = {};
+  V.regras.forEach(function (r) { REGRAS[r.id] = r.rotulo; REGRAS_TEXTO[r.id] = r.texto; });
   const TIPOS = {
     texto: 'texto', forma: 'forma', pixel: 'imagem', cor_solida: 'cor sólida', preenchimento: 'preenchimento',
     grupo: 'pasta de camadas', prancheta: 'prancheta', smart_embutido: 'objeto inteligente embutido',
     smart_linkado: 'objeto inteligente linkado', ajuste: 'camada de ajuste', outro: 'outro tipo'
-  };
-  /* o que cada regra faz, em palavras de designer (derivacao/escala.py) */
-  const REGRAS_TEXTO = {
-    largura: 'Acompanha a largura da peça.', altura: 'Acompanha a altura da peça.',
-    lado_curto: 'Acompanha o lado menor da peça.', lado_longo: 'Acompanha o lado maior da peça.',
-    raiz_area: 'Acompanha a área da peça.', constante: 'Fica sempre do mesmo tamanho.',
-    contain: 'Cabe inteiro na peça, sem corte.', cover: 'Cobre a peça inteira e pode ser cortado.'
   };
   const ANCORA_X = { esquerda: 'à esquerda', centro: 'no centro', direita: 'à direita' };
   const ANCORA_Y = { topo: 'No topo', meio: 'No meio', base: 'Na base' };
   /* 0.15.0: a ancora dita como o ponto do elemento que fica preso, para nao ser lida como o lugar no quadro */
   const PRESO_Y = { topo: 'pelo alto,', meio: 'pelo meio,', base: 'pela base,' };
   const ANCORA_EXPLICA = 'O ponto do elemento que fica preso quando o formato muda. O lugar dele já vem do KV.';
-  /* as classes do briefing (briefing/modelo.py CLASSES) como grupos de botoes do passo 2 */
-  const CLASSES_FUNCAO = [['base', 'Imagem e fundo'], ['texto', 'Texto'], ['marca', 'Marca'],
-    ['global', 'Da peça inteira'], ['fora', 'Fora da peça'], ['indeterminado', 'Outra função']];
-  const INVERSA = { estrutura: 'fora_da_peca', fora_da_peca: 'estrutura' };
+  /* as classes das funcoes como grupos de botoes do passo 2, e a inversa da decisao 10. As duas vem da tabela
+     (vapt/vocabulario/funcoes_de_camada.py ROTULOS_DAS_CLASSES e INVERSA_DECISAO_10) */
+  const CLASSES_FUNCAO = V.classes;
+  const INVERSA = V.inversa_decisao_10;
   /* 0.9.2 (A2): o Design system vem antes das Famílias, porque as famílias dependem dele */
   const PASSOS = { lido: 1, funcoes: 2, design: 3, pecas: 4, formatos: 5 };
   const NOMES_PASSOS = { lido: 'O que eu li', funcoes: 'Funções', design: 'Design system', pecas: 'Famílias',
@@ -186,9 +182,8 @@
     return 'O layout copiado do ' + orig + ' era do ' + arquivo + ' e deixou de valer aqui, porque o arquivo de ' +
       'edição ou a medida mudou. Use Desfazer para tirar a cópia, ou copie de novo.';
   }
-  // a mesma frase de vapt.tela.servidor.MOTIVO_COPIA_MUDOU: a gravacao recusada porque a copia mudou no servidor
-  const MSG_COPIA_MUDOU = 'O layout copiado desta família mudou no Vapt enquanto você editava. A tela mostra agora ' +
-    'o que está gravado.';
+  // a gravacao recusada porque a copia mudou no servidor. A frase vem da tabela (vapt.tela.servidor.MOTIVO_COPIA_MUDOU)
+  const MSG_COPIA_MUDOU = V.textos.copia_mudou;
   // os atos que mudam a estrutura da familia: com a janela deles aberta, nada vai ao rascunho sozinho (decisao 215, M5)
   const ATOS_DA_ESTRUTURA = ['familia_arquivo', 'familia_separar', 'familia_juntar', 'familia_copiar'];
   /* edicao por familia (fatia 4) */
@@ -215,7 +210,8 @@
     area_segura: ', pela área segura de cada arquivo desta família.' };
   /* 0.12.0: o alinhamento das linhas do texto (os tres botoes depois de Quebrar linha) e como a tela o diz */
   const ALINHAR_TEXTO = { 'ed-tx-esquerda': 'esquerda', 'ed-tx-centro': 'centro', 'ed-tx-direita': 'direita' };
-  const ROTULO_ALINHAMENTO = { esquerda: 'à esquerda', centro: 'ao centro', direita: 'à direita' };
+  // os nomes dos alinhamentos vem da tabela (vapt.derivacao.diferenca.ALINHAMENTOS_DO_TEXTO)
+  const ROTULO_ALINHAMENTO = V.alinhamentos_do_texto;
   const ALINHAR_TEXTO_TITULO = { esquerda: 'Alinhar o texto à esquerda', centro: 'Alinhar o texto ao centro',
     direita: 'Alinhar o texto à direita' };
   const ALINHAR_SO_UM = 'Para alinhar o texto, escolha um elemento só.';
@@ -264,31 +260,34 @@
   const FATOR_IGUAL = 0.001;
   const CASAS_FRACAO = 1e6;
   /* M7b, D3: o tamanho por numero. Os limites vem do Vapt (estado.edicao, tela.escala_min e tela.escala_max); a
-     folga cobre o arredondamento do fator em 6 casas (vapt.tela.edicao.FOLGA_ESCALA) */
+     folga cobre o arredondamento do fator em 6 casas e vem da tabela (vapt.tela.edicao.FOLGA_ESCALA). ESCALA_PADRAO
+     fica como reserva para o estado sem os limites */
   const ESCALA_PADRAO = [0.25, 10];
-  const FOLGA_ESCALA = 1e-4;
+  const FOLGA_ESCALA = V.folga_escala;
   const POR_CENTO = 100;
   const CASAS_TAMANHO = 10; // o tamanho aparece com uma casa depois da virgula, so quando ela nao e zero
-  const CONTEUDO = ['titulo', 'texto_de_apoio', 'cta', 'icone_de_cta', 'url_ou_contato', 'texto_legal',
-    'informacao_de_evento', 'destaque_numerico', 'logo_principal', 'assinatura_institucional', 'selo', 'logo_de_parceiro'];
+  // as funcoes de texto e de marca, que ficam por cima do fundo (vapt/vocabulario/funcoes_de_camada.py CONTEUDO_DA_TELA)
+  const CONTEUDO = V.conteudo;
   const SELO_CONFIRMADA = 'Família confirmada';
   // a marca curta da familia que mudou de formatos, na lista das familias (a frase inteira vem do servidor)
   const MINI_MUDOU = 'Mudou, confirme de novo';
-  // o motivo do motor para o formato com valor de spec a espera do DA (vapt.derivacao.nucleo.MOTIVO_SPEC_POR_CONFIRMAR)
-  const MOTIVO_SEM_SPEC = 'spec_por_confirmar';
-  // o formato que deriva da mestre propria cujo formato espera a spec (vapt.derivacao.nucleo.MOTIVO_MESTRE_POR_CONFIRMAR)
-  const MOTIVO_SEM_SPEC_DA_MESTRE = 'mestre_por_confirmar';
-  const FAMILIA_SEM_SPEC = 'Um formato desta família espera a confirmação de um valor de spec. Confirme os valores dele em Valores de spec, no passo 1, e depois confirme a família.';
-  const FAMILIA_SEM_SPEC_DA_MESTRE = 'O formato da mestre desta família espera a confirmação de um valor de spec. Confirme os valores dele em Valores de spec, no passo 1, e depois confirme a família.';
+  /* o motivo do motor para o formato com valor de spec a espera do DA, e para o formato que deriva da mestre propria
+     cujo formato espera a spec. Os codigos vem da tabela (vapt/vocabulario/motivos.py SPEC_POR_CONFIRMAR e
+     MESTRE_POR_CONFIRMAR), e as frases do title tambem (vapt.tela.atos.DICAS_DA_PAGINA) */
+  const MOTIVO_SEM_SPEC = V.codigos.SPEC_POR_CONFIRMAR;
+  const MOTIVO_SEM_SPEC_DA_MESTRE = V.codigos.MESTRE_POR_CONFIRMAR;
+  const FAMILIA_SEM_SPEC = V.textos.familia_sem_spec;
+  const FAMILIA_SEM_SPEC_DA_MESTRE = V.textos.familia_sem_spec_da_mestre;
   /* Salvar e seguir (decisao 167): so com todas as familias confirmadas; depois, o proximo passo em palavras */
   const SALVAR = 'Salvar e seguir';
   const SALVO = 'Briefing salvo';
   const DICA_SO_VER = 'Nesta janela nada é gravado.';
   const DICA_PRONTA = 'Tudo confirmado. Pode salvar.';
   const DICA_P2 = 'Faltam escolhas nas funções ou no design system.';
-  const DICA_SEM_FORMATOS = 'O job ainda não tem formato com medida em pixels. Escreva os formatos no passo 1, em Valores de spec.';
+  // as dicas que o servidor tambem diz vem da tabela (vapt.tela.atos DICAS_DA_PAGINA e MOTIVOS_DO_SALVAR)
+  const DICA_SEM_FORMATOS = V.textos.dica_sem_formatos;
   const DICA_QUADRO = 'Escolha a prancheta da peça no passo 1.';
-  const DICA_GIRO = 'Escolha o giro de cada formato no passo 1.';
+  const DICA_GIRO = V.textos.dica_giro;
   const DICA_MEDIDA = 'Escolha a medida do formato com duas medidas no passo 1.';
   /* decisao 209 (completa a 205): sem o tipo de arquivo o briefing salva, mas o formato nao sai nem e aprovado no
      passo 5; a dica avisa antes, sem travar o botao (o servidor nao recusa salvar por isso) */
@@ -296,8 +295,9 @@
     return 'Pode salvar. Para aprovar no passo 5, escolha o tipo de arquivo ' +
       (n === 1 ? 'de 1 formato' : 'de ' + n + ' formatos') + ' no passo 1, em Formatos do job.';
   }
-  /* revisao 0.9.3: sem familia, o motivo do servidor ao lado do botao */
-  const DICA_SEM_FAMILIAS = 'As famílias ainda não foram montadas. ';
+  /* revisao 0.9.3: sem familia, o motivo do servidor ao lado do botao. O comeco da frase vem da tabela
+     (vapt.tela.atos.SEM_FAMILIAS) */
+  const DICA_SEM_FAMILIAS = V.textos.dica_sem_familias;
   const DICA_GRAVANDO = 'Salvando as suas escolhas. As famílias aparecem logo depois.';
   /* curto para caber em duas linhas no rodape a 1280 px (revisao do M7b, fase B) */
   const AVISO_SALVO = 'O briefing está salvo. Cada formato parte agora das famílias que você confirmou. ' +
@@ -1509,8 +1509,9 @@
      final sai em JPEG ou PNG, e sem isso o formato nao pode ser aprovado. O DA escolhe para todos de uma vez ou para
      cada formato; o motor confere e grava na confirmacao da janela (ato spec_tipos). Decisao 209: a escolha fica na
      coluna Tipo da tabela "Formatos do job" (montarFormatos) */
-  const TIPOS_DE_ARQUIVO = [['jpg'], ['png'], ['jpg', 'png']];
-  const NOMES_DOS_TIPOS = { jpg: 'JPEG', png: 'PNG' };
+  // as escolhas e o nome de cada tipo vem da tabela (vapt/vocabulario/tipos_de_arquivo.py COMBINACOES e NA_TELA)
+  const TIPOS_DE_ARQUIVO = V.tipos_de_arquivo.combinacoes;
+  const NOMES_DOS_TIPOS = V.tipos_de_arquivo.na_tela;
   function nomeDosTipos(ts) { return ts.map(function (t) { return NOMES_DOS_TIPOS[t]; }).join(' e '); }
   function mesmosTipos(a, b) {
     return a.length === b.length && b.every(function (t) { return a.indexOf(t) >= 0; });
@@ -2396,7 +2397,7 @@
      na lista do servidor */
   function pendenciaDaEspera() {
     const m = esperaDoServidor();
-    if (!m || m.codigo === 'sem_formatos' || m.codigo === 'quadro_sem_escolha') return [];
+    if (!m || m.codigo === V.codigos.SEM_FORMATOS || m.codigo === V.codigos.QUADRO_SEM_ESCOLHA) return [];
     // o motivo sem lugar na tela (a regra de bloco, revisao adversarial 0.9.3, D2) leva as Familias, onde a espera
     // diz que o Claude resolve
     return [{ texto: m.curto ? m.curto + '.' : m.texto, detalhe: m.texto, ir: irDoMotivo(m) || { passo: 'pecas' },
@@ -3152,7 +3153,7 @@
     const av = document.getElementById('aviso-design');
     if (!av) return;
     const m = esperaDoServidor();
-    const aqui = !!(m && m.passo === 'design' && m.codigo !== 'passo_2_incompleto');
+    const aqui = !!(m && m.passo === 'design' && m.codigo !== V.codigos.PASSO_2_INCOMPLETO);
     av.textContent = aqui ? m.texto : '';
     av.hidden = !aqui;
     Array.from(document.querySelectorAll('#resumo-design article.funcao-ds')).forEach(function (a) {
@@ -3315,7 +3316,7 @@
     // revisao 0.9.3: a pagina com o passo 2 completo e o servidor dizendo que falta escolha: o estado e pedido de novo
     // uma vez (o estado que a pagina tem pode ser de antes da ultima gravacao); a lista ja mostra o que o servidor diz
     const m = esperaDoServidor();
-    if (m && m.codigo === 'passo_2_incompleto' && escrita && !(p2idx.opcoes && pendenciasP2().length) && !esperaReconferida) {
+    if (m && m.codigo === V.codigos.PASSO_2_INCOMPLETO && escrita && !(p2idx.opcoes && pendenciasP2().length) && !esperaReconferida) {
       esperaReconferida = true;
       refazerPasso3().catch(function () { return null; });
     }
@@ -3545,9 +3546,9 @@
      Os apagados de uma familia confirmada viram oferta nas outras: um bloco abaixo dos cartoes, "Do que voce ja
      confirmou", uma oferta por familia de origem, com a miniatura do cartao do palco sem os elementos, a frase com os
      nomes do palco e o botao "Apagar aqui tambem". O clique grava apagados comuns, como se o DA tivesse apagado a mao;
-     a galeria, os ids das versoes e os arquivos do job nao mudam. Nada e automatico */
-  const FUNCOES_QUE_VIAJAM = ['titulo', 'texto_de_apoio', 'cta', 'icone_de_cta', 'destaque_numerico',
-    'informacao_de_evento', 'url_ou_contato', 'grafismo'];
+     a galeria, os ids das versoes e os arquivos do job nao mudam. Nada e automatico. As funcoes que viajam vem da
+     tabela (vapt/vocabulario/funcoes_de_camada.py QUE_VIAJAM) */
+  const FUNCOES_QUE_VIAJAM = V.funcoes_que_viajam;
   const OFERTAS_TITULO = 'Do que você já confirmou';
   const OFERTA_NOTA = 'Saem de todos os arquivos desta família.';
   const OFERTA_BOTAO = 'Apagar aqui também';
@@ -5048,7 +5049,7 @@
      familia nao monta o layout dele, e a marca nunca vira "Aprovado por você" */
   function membroSemLayout(m) {
     return m.situacao === 'devolvido' || m.falhas.some(function (f) {
-      return f.codigo === 'formato_devolvido' || f.codigo === 'quebra_sem_medida';
+      return f.codigo === V.codigos.FORMATO_DEVOLVIDO || f.codigo === V.codigos.QUEBRA_SEM_MEDIDA;
     });
   }
   function atualizarBotaoFamilia() {
@@ -6992,8 +6993,9 @@
      Todo texto do job entra por textContent; as caixas vao pelo CSSOM, em % do tamanho do master. */
   const pn = { escolhido: null, marcados: new Set(), ocupado: false, acompanhando: null };
   const ESPERA_TAREFA_MS = 400;
-  const NOME_PREPARO = 'preparo';
-  const SITUACOES_VIVAS = ['na_fila', 'rodando'];
+  // o nome da tarefa de preparo e as situacoes da tarefa que ainda corre vem da tabela (vapt/tela/tarefas.py)
+  const NOME_PREPARO = V.codigos.TAREFA_PREPARO;
+  const SITUACOES_VIVAS = V.tarefas_vivas;
   const PAINEL_VAZIO = 'Os formatos aparecem aqui depois que você salva o briefing.';
   const PAINEL_SO_VER = 'Nesta janela a tela só mostra. O render e a aprovação ficam para a janela que o Vapt abre para você.';
   const PEDE_RENDER = 'Pede render';
@@ -7047,7 +7049,7 @@
     const partes = [plural(fs.length, 'formato', 'formatos')];
     const pede = n(function (f) { return f.pede_render; });
     const podem = n(function (f) { return f.pode_aprovar; });
-    const aprovados = n(function (f) { return f.situacao === 'aprovado'; });
+    const aprovados = n(function (f) { return f.situacao === V.codigos.SITUACAO_APROVADO; });
     if (pede) partes.push(pede === 1 ? '1 pede render' : pede + ' pedem render');
     if (podem) partes.push(podem === 1 ? '1 pode ser aprovado' : podem + ' podem ser aprovados');
     if (aprovados) partes.push(aprovados === 1 ? '1 aprovado' : aprovados + ' aprovados');
@@ -7143,9 +7145,10 @@
   const PAINEL_MARQUE = 'Marque na lista os formatos que você quer aprovar.';
   const PAINEL_NADA_A_APROVAR = 'Nenhum formato está pronto para aprovar. Renderize os formatos primeiro.';
   const PAINEL_FORMATO_SEM_APROVAR = 'Este formato ainda não pode ser aprovado. Veja o motivo ao lado.';
-  // 03/12 (n 225): a frase do motor para o formato de familia sem confirmacao (vapt.tela.estado.FALTA_CONFIRMAR_A_FAMILIA).
-  // Com o render desligado, "Renderize os formatos primeiro" mandaria o DA a um botao travado
-  const PAINEL_FALTA_FAMILIA = 'Falta confirmar a família. Depois, clique em Salvar e seguir.';
+  // 03/12 (n 225): a frase do motor para o formato de familia sem confirmacao, que vem da tabela
+  // (vapt.tela.estado.FALTA_CONFIRMAR_A_FAMILIA). Com o render desligado, "Renderize os formatos primeiro" mandaria o
+  // DA a um botao travado
+  const PAINEL_FALTA_FAMILIA = V.textos.painel_falta_familia;
   function atualizarBotoesDoPainel() {
     const fs = formatosDoPainel();
     const ocupado = pn.ocupado || tarefaViva(estado && estado.tarefa);
@@ -7178,7 +7181,7 @@
     // revisao do 0.9.2: o botao desligado diz por que, no title (o mesmo texto vale para o leitor de tela)
     const algumAprova = podem.length > 0;
     // nada pede render e algum formato espera a confirmacao da familia: o title manda confirmar, nao renderizar
-    const nadaAprova = !afetados.length && fs.some(function (f) { return f.situacao === 'familia_sem_confirmacao'; }) ?
+    const nadaAprova = !afetados.length && fs.some(function (f) { return f.situacao === V.codigos.FAMILIA_SEM_CONFIRMACAO; }) ?
       PAINEL_FALTA_FAMILIA : PAINEL_NADA_A_APROVAR;
     // ligado, o title diz o que "todos" quer dizer: os que pedem render; o renderizado e o aprovado ficam como estao
     r.title = !r.disabled ? 'Renderiza ' + (afetados.length === 1 ? 'o formato que pede' : 'os ' + afetados.length +
@@ -7247,7 +7250,7 @@
       quadro.dataset.pronto = '1';
     }
     function comPrevia() {
-      if (f.situacao === 'sem_derivacao') { pronto(IMAGEM_SEM); return; }
+      if (f.situacao === V.codigos.SITUACAO_SEM_DERIVACAO) { pronto(IMAGEM_SEM); return; }
       const mini = el('div', null, 'mini-palco ad-previa');
       mini.style.width = quadro.style.width;
       mini.style.height = quadro.style.height;
@@ -7503,8 +7506,8 @@
       return acompanhar(r.tarefa);
     }).then(function (v) {
       esconderTarefa();
-      if (v.situacao !== 'feita') {
-        if (v.motivo === 'falta_sentido' && v.resposta && v.resposta.sem_sentido) {
+      if (v.situacao !== V.codigos.TAREFA_FEITA) {
+        if (v.motivo === V.codigos.FALTA_SENTIDO && v.resposta && v.resposta.sem_sentido) {
           return escolherSentido(v.resposta.sem_sentido).then(function (escolhas) {
             if (!escolhas) { raiz.dataset.estadoAto = 'cancelado'; return null; }
             seguir = { formatos: dados.formatos, sentidos: Object.assign({}, dados.sentidos || {}, escolhas) };
@@ -7525,10 +7528,10 @@
         }).then(function (fim) {
           esconderTarefa();
           mensagemDoPainel(textoDoFim(fim), fim.situacao);
-          if (fim.situacao === 'feita' && nome === 'aprovar') pn.marcados.clear();
+          if (fim.situacao === V.codigos.TAREFA_FEITA && nome === 'aprovar') pn.marcados.clear();
           // o painel redesenhado com o estado novo antes de dizer que o ato acabou
           return recarregarEstado().then(function () {
-            raiz.dataset.estadoAto = fim.situacao === 'feita' ? 'feito' : fim.situacao;
+            raiz.dataset.estadoAto = fim.situacao === V.codigos.TAREFA_FEITA ? 'feito' : fim.situacao;
           });
         });
       });

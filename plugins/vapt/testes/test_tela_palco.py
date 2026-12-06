@@ -37,6 +37,7 @@ import pytest
 import test_derivacao_apoio as ap
 import test_fontes_apoio as fap
 import test_render_apoio as rap
+import test_tela_vocabulario as tvoc
 from conftest import RAIZ_PLUGIN
 from vapt import limites
 from vapt.derivacao import escala
@@ -44,6 +45,7 @@ from vapt.derivacao import nucleo as nd
 from vapt.tela import estado as te
 from vapt.tela import estatico
 from vapt.tela import servidor as ts
+from vapt.tela import vocabulario_da_pagina as vp
 
 NOME_FORM = '<form action=/api/aprovar>'
 NOME_IMG = '<img src=x onerror="document.title=1">'
@@ -210,16 +212,23 @@ def test_devolvido_na_tela_nao_pede_mestre_propria_nem_mostra_identificador():
 
 
 def test_tela_nao_diz_volta_ao_da_e_da_nome_a_toda_funcao():
-    # decisao 164: nenhum formato volta ao DA; a tela nunca diz isso ao designer
+    # decisao 164: nenhum formato volta ao DA; a tela nunca diz isso ao designer. Desde a 0.25.0 os textos que a tela
+    # divide com o Vapt chegam na tabela da meta vapt-vocabulario, e a varredura le a tabela tambem
     js = (PASTA_TELA / 'tela.js').read_text(encoding='utf-8')
+    tabela = vp.da_pagina()
     textos = [js, (PASTA_TELA / 'tela.html').read_text(encoding='utf-8')] + [str(v) for v in te.ROTULOS.values()]
+    textos += tvoc.textos(tabela)
     assert not any(re.search(r'volta ao DA', t, re.IGNORECASE) for t in textos)
-    # toda funcao do briefing tem nome com acento na tela, nunca o id cru com o sublinhado trocado
+    # toda funcao do briefing tem nome com acento na tela, nunca o id cru com o sublinhado trocado: os nomes vem da
+    # tabela, e o tela.js nao tem mais o bloco com os literais
     from vapt.briefing import modelo as mb
-    bloco = re.search(r'const FUNCOES = \{(.*?)\};', js, re.DOTALL).group(1)
-    chaves = set(re.findall(r'([a-z_]+):', bloco))
-    assert set(mb.CLASSES) <= chaves, sorted(set(mb.CLASSES) - chaves)
-    assert "titulo: 'título'" in bloco
+    assert not re.search(r"const FUNCOES = \{[^}]*:\s*'", js)
+    assert "titulo: 'título'" not in js
+    rotulos = {f['id']: f['rotulo'] for f in tabela['funcoes']}
+    assert set(mb.CLASSES) <= set(rotulos), sorted(set(mb.CLASSES) - set(rotulos))
+    foto = {i: r for i, _classe, r in tvoc.FUNCOES_0240}
+    assert {i: rotulos[i] for i in mb.CLASSES} == {i: foto[i] for i in mb.CLASSES}
+    assert rotulos['titulo'] == 'título'
 
 
 def test_textos_da_tela_sem_travessao_e_sem_html_de_cliente():
@@ -246,6 +255,10 @@ def test_textos_da_tela_sem_travessao_e_sem_html_de_cliente():
     assert not re.search(r'<[^>]+\son[a-z]+=', html)
     for t in (te.ROTULOS.values()):
         assert '—' not in t and '–' not in t
+    # 0.25.0: os textos que sairam do tela.js para a tabela da meta vapt-vocabulario
+    for t in tvoc.textos(vp.da_pagina()):
+        assert '—' not in t and '–' not in t, t
+        assert not re.search(r'não é [^,.]{1,40}, é ', t), t
 
 
 def test_montar_passa_a_pasta_do_job_a_palcos_salvos(job_palco, monkeypatch):

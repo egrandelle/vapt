@@ -14,7 +14,6 @@ janela (modo de teste).
 Tudo sintetico: o KV A de sinteticos.kv_a_b com o circulo solto (um grafismo que a galeria tira, decisao 204), em
 seis formatos de cinco familias, numa pasta temporaria; os apagados sao escolhidos aqui. Nenhum job real.
 """
-import json
 import re
 import time
 from pathlib import Path
@@ -35,6 +34,8 @@ from vapt.tela import edicao
 from vapt.tela import estado as te
 from vapt.tela import rascunho as tr
 from vapt.tela import servidor as ts
+from vapt.tela import vocabulario_da_pagina as vp
+from vapt.vocabulario import funcoes_de_camada as vf
 from sinteticos import kv_a_b as KA
 
 PLAT = plataforma.obter()
@@ -146,14 +147,15 @@ def _sem(pos, fora):
 
 # ------------------------------------------------------------------ as funcoes que viajam
 def test_funcoes_que_viajam_sao_as_da_resposta_do_duda():
+    # 0.25.0: o dono e vapt.vocabulario.funcoes_de_camada; a tela le a lista da tabela da meta vapt-vocabulario
+    assert set(vf.QUE_VIAJAM) == VIAJAM and len(vf.QUE_VIAJAM) == len(VIAJAM)
+    assert set(vf.QUE_VIAJAM) == {f.id for f in vf.FUNCOES if f.viaja}
+    assert vp.da_pagina()['funcoes_que_viajam'] == list(vf.QUE_VIAJAM)
     texto = TELA_JS.read_text(encoding='utf-8')
-    m = re.search(r'const FUNCOES_QUE_VIAJAM = \[(.*?)\];', texto, re.S)
-    assert m, 'FUNCOES_QUE_VIAJAM fora da tela'
-    assert set(re.findall(r"'([a-z_]+)'", m.group(1))) == VIAJAM
-    # toda funcao do esquema do briefing tem lugar: ou viaja, ou nunca viaja
-    esquema = json.loads((Path(__file__).resolve().parent.parent / 'motor' / 'schemas' / 'briefing-1.json')
-                         .read_text(encoding='utf-8'))
-    assert set(esquema['$defs']['funcao']['enum']) == VIAJAM | NAO_VIAJAM and not VIAJAM & NAO_VIAJAM
+    assert re.search(r'const FUNCOES_QUE_VIAJAM = V\.funcoes_que_viajam;', texto), 'FUNCOES_QUE_VIAJAM fora da tabela'
+    assert not re.search(r"const FUNCOES_QUE_VIAJAM = \[", texto)
+    # toda funcao tem lugar: ou viaja, ou nunca viaja
+    assert set(vf.IDS) == VIAJAM | NAO_VIAJAM and not VIAJAM & NAO_VIAJAM
 
 
 # ------------------------------------------------------------------ a oferta, a ordem, o clique e o Desfazer

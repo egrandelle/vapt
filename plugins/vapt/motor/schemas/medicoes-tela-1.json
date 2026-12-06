@@ -32,7 +32,7 @@
         "id": {"description": "A janela da sessao: cada gravacao troca so a sessao da propria janela, e duas janelas abertas no mesmo job guardam as duas (revisao 2 do M7b, fase C). A sessao gravada antes da revisao nao tem.", "type": "string", "pattern": "^[0-9a-f]{16}$"},
         "aberta_em": {"description": "Quando a janela da tela abriu.", "type": "string"},
         "ultima_atividade_em": {"$ref": "#/$defs/quando"},
-        "origem": {"enum": ["da", "fixture_de_teste"]},
+        "origem": {"$ref": "urn:vapt:schema:vocabulario:1#/$defs/origem_do_disparo"},
         "ativo_s": {"description": "A soma do tempo ativo das familias nesta sessao.", "$ref": "#/$defs/tempo"},
         "total_s": {"description": "Da abertura da janela ate o ultimo clique ou tecla.", "$ref": "#/$defs/tempo"},
         "familias": {

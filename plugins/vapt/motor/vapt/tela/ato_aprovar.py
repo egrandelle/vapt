@@ -33,6 +33,7 @@ pela medida dele.
 from pathlib import Path
 
 from vapt.tela import ato_render, tarefas
+from vapt.vocabulario import motivos as vmot
 
 COMANDO = 'aprovar'
 COMANDO_SENTIDO = 'parametros-entrega'
@@ -40,7 +41,7 @@ TITULO = 'Aprovar os arquivos finais'
 SIM = 'Confirmar'
 NAO = 'Cancelar'
 MOTIVO_FALHA = 'formato_com_falha'
-MOTIVO_SEM_SENTIDO = 'falta_sentido'
+MOTIVO_SEM_SENTIDO = vmot.FALTA_SENTIDO
 MOTIVO_SENTIDO_RECUSADO = 'sentido_recusado'
 MOTIVO_MUDOU = 'mudou_durante_a_confirmacao'
 ORDEM_DOS_SENTIDOS = ('horario', 'anti_horario')

@@ -86,6 +86,9 @@ import threading
 import time
 
 from vapt import limites
+from vapt.vocabulario import funcoes_de_camada as vf
+from vapt.vocabulario import motivos as vmot
+from vapt.vocabulario import origem_do_disparo as vori
 
 # 0.15.0 (decisoes-v1.md, 204): devolver traz de volta o grafismo que a versao da galeria tirou. Ela so vale no
 # layout da familia (vapt.derivacao.proposta.edicoes_efetivas), que a troca pelos apagar dos tirados que ficam fora
@@ -95,9 +98,10 @@ from vapt import limites
 ACOES = ('mover', 'escalar', 'texto', 'apagar', 'alinhar', 'alinhar_texto', 'devolver', 'caixa', 'esticar')
 ACOES_DO_GRUPO = ('mover', 'escalar', 'alinhar')  # M7b, D1 e D2: as acoes que levam a lista do grupo
 # decisao 222: quem pode achatar ou esticar (recusa_do_esticar). A marca da decisao 1 do Duda; o icone de CTA tambem
-# nao estica (emenda do Duda), com a frase dele
-FUNCOES_DA_MARCA = ('logo_principal', 'assinatura_institucional', 'selo', 'logo_de_parceiro')
+# nao estica (emenda do Duda), com a frase dele. A marca sao as funcoes da classe marca do dono (vapt.vocabulario),
+# menos o icone, na ordem dos botoes
 FUNCOES_DO_ICONE = ('icone_de_cta',)
+FUNCOES_DA_MARCA = tuple(f for f in vf.IDS if vf.CLASSE[f] == 'marca' and f not in FUNCOES_DO_ICONE)
 CLASSES_QUE_ESTICAM = ('base',)
 CLASSES_SEM_DESENHO = ('global', 'fora')  # ajuste_global e estrutura entram como membro de bloco e nao contam
 TEXTO_ESTICAR_TEXTO = ('Texto não achata nem estica, para a letra não deformar. Para mudar o tamanho, puxe um canto '
@@ -1336,7 +1340,7 @@ class Editor:
             return TEXTO_ALINHAR_SEM_FONTE
         return None
 
-    def previa(self, dados, origem='da', antes=None):
+    def previa(self, dados, origem=vori.ORIGEM_DA, antes=None):
         """{'familia', 'versao', 'membros': [{'formato', 'palco', 'falhas', 'decisoes_do_da', 'avisos',
         'validacoes_reprovadas', 'situacao', 'sangria_do_da': {id: [lados]}, 'quadro': {'margem', 'area_segura'}}],
         'apagados',
@@ -1469,7 +1473,7 @@ class Editor:
                 'copiados': list((lays.get(ref) or {}).get('copiados') or []),
                 'tempo_ms': round((time.perf_counter() - inicio) * POR_MS, CASAS_MS)}
 
-    def _layouts(self, dados, origem='da', antes=None):
+    def _layouts(self, dados, origem=vori.ORIGEM_DA, antes=None):
         """A conta da previa ate o layout da familia (proposta.layout_da_familia), sem o palco: {'lays', 'ctx',
         'viva', 'aceitas', 'recusas', 'quebras', 'tintas', 'ref', 'derivados', 'brutos'}, ou None quando os dados nao
         seguem o formato (conferir). A previa e a copia do layout de outra familia (decisao 215) partem desta."""
@@ -1646,7 +1650,7 @@ class Editor:
                                        r_o['derivados'][ref_o], r_o['aceitas'])
         viva = None
         for _vez in range(2):  # numero-neutro: a derivacao do destino e refeita uma vez
-            viva = self._viva(destino, qs, eds_t, 'da')
+            viva = self._viva(destino, qs, eds_t, vori.ORIGEM_DA)
             ctx_d = viva['ctx'] if viva else self.ctx
             derivados_d = viva['derivados'] if viva else self.derivados
             novas = proposta.quebras_neutras(ctx_d, self.kv, qs, eds_t, formato_d, derivados_d.get(ref_d))
@@ -1726,7 +1730,7 @@ class Editor:
             m = self._devolvido(fid, viva)
             if erro:
                 m['falhas'].append({'codigo': 'erro_na_copia', 'texto': TEXTO_ERRO_NA_COPIA})
-            elif sem_arquivo and m['falhas'][0]['codigo'] == 'formato_devolvido':
+            elif sem_arquivo and m['falhas'][0]['codigo'] == vmot.FORMATO_DEVOLVIDO:
                 m['avisos'].append({'codigo': 'familia_sem_arquivo_de_edicao', 'texto': TEXTO_SEM_ARQUIVO_DE_EDICAO})
             return dict(m, arquivo_de_edicao=False, frases=[f['texto'] for f in m['falhas']], ajustes=[])
         W, H = d['formato']['composicao']
@@ -1748,9 +1752,9 @@ class Editor:
         d = (viva['derivados'] if viva else self.derivados)[fid]
         W, H = d['formato']['composicao']
         if viva and viva.get('sem_medida') and proposta.usa_galeria(d):
-            falha = {'codigo': 'quebra_sem_medida', 'texto': TEXTO_QUEBRA_SEM_MEDIDA}
+            falha = {'codigo': vmot.QUEBRA_SEM_MEDIDA, 'texto': TEXTO_QUEBRA_SEM_MEDIDA}
         else:
-            falha = {'codigo': 'formato_devolvido',
+            falha = {'codigo': vmot.FORMATO_DEVOLVIDO,
                      'texto': estado.texto_da_devolucao((d.get('devolucao') or {}).get('motivo'), 0)}
         return {'formato': fid, 'palco': estado.palco(d, self.kv, self.laudo, self.base), 'falhas': [falha],
                 'decisoes_do_da': [], 'avisos': [], 'validacoes_reprovadas': [], 'situacao': 'devolvido',

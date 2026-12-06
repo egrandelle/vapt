@@ -1,0 +1,87 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:vapt:schema:vocabulario:1",
+  "title": "Vocabulario comum dos esquemas (vocabulario/1)",
+  "description": "Definicoes que os outros esquemas citam por $ref, com a URN absoluta (decisao 232). Os valores saem dos donos em vapt/vocabulario; test_esquemas_ref.py confere a paridade. Nenhum arquivo do job usa este contrato.",
+  "type": "object",
+  "required": [
+    "esquema"
+  ],
+  "properties": {
+    "esquema": {
+      "const": "vocabulario/1"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "funcao": {
+      "enum": [
+        "fundo",
+        "imagem",
+        "sujeito",
+        "veu_de_legibilidade",
+        "grafismo",
+        "titulo",
+        "texto_de_apoio",
+        "cta",
+        "icone_de_cta",
+        "url_ou_contato",
+        "texto_legal",
+        "informacao_de_evento",
+        "destaque_numerico",
+        "logo_principal",
+        "assinatura_institucional",
+        "selo",
+        "logo_de_parceiro",
+        "ajuste_global",
+        "estrutura",
+        "fora_da_peca",
+        "indeterminado"
+      ]
+    },
+    "funcao_da_decisao_10": {
+      "enum": [
+        "estrutura",
+        "fora_da_peca"
+      ]
+    },
+    "regra_de_escala": {
+      "enum": [
+        "largura",
+        "altura",
+        "lado_curto",
+        "lado_longo",
+        "raiz_area",
+        "constante",
+        "contain",
+        "cover"
+      ]
+    },
+    "origem_do_disparo": {
+      "enum": [
+        "da",
+        "fixture_de_teste"
+      ]
+    },
+    "origem_do_disparo_ou_nulo": {
+      "enum": [
+        "da",
+        "fixture_de_teste",
+        null
+      ]
+    },
+    "tipo_de_arquivo": {
+      "enum": [
+        "jpg",
+        "png"
+      ]
+    },
+    "tipo_de_arquivo_ou_nulo": {
+      "enum": [
+        "jpg",
+        "png",
+        null
+      ]
+    }
+  }
+}

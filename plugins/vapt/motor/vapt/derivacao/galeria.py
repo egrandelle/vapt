@@ -74,6 +74,8 @@ from vapt.derivacao import nucleo as mod_nucleo
 from vapt.derivacao import silhueta as mod_silhueta
 from vapt.derivacao import solver as mod_solver
 from vapt.derivacao import validacao as mod_validacao
+from vapt.vocabulario import funcoes_de_camada as vf
+from vapt.vocabulario import motivos as vmot
 
 # decisoes-v1.md, n 218 (7): a versao da galeria que a confirmacao da familia leva. Sobe (para a versao do plugin da
 # release) quando uma mudanca do motor muda, para algum KV, o que a tela mostra como layout da familia antes de o DA
@@ -110,12 +112,10 @@ VOLTAS_135 = 3  # numero-neutro: voltas do ponto fixo do vao da 135
 # os blocos que crescem menos que o conteudo (derivacao.galeria_expoente_secundario)
 FUNCOES_SECUNDARIAS = ('logo_principal', 'logo_de_parceiro', 'assinatura_institucional', 'selo', 'url_ou_contato',
                        'texto_legal')
-ROTULO = {'titulo': 'o título', 'texto_de_apoio': 'o texto', 'cta': 'a chamada', 'url_ou_contato': 'o contato',
-          'texto_legal': 'o legal', 'informacao_de_evento': 'a informação', 'destaque_numerico': 'o destaque',
-          'icone_de_cta': 'o ícone', 'logo_principal': 'a marca', 'assinatura_institucional': 'a assinatura',
-          'selo': 'o selo', 'logo_de_parceiro': 'os logos', 'grafismo': 'o grafismo', 'sujeito': 'a foto',
-          'imagem': 'a imagem', 'fundo': 'o fundo'}
-ROTULO_GERAL = 'o elemento'
+# o nome curto de cada funcao, nas frases da galeria e da transferencia de familia (dono:
+# vapt.vocabulario.funcoes_de_camada); a funcao sem nome curto sai como ROTULO_GERAL
+ROTULO = dict(vf.CURTO)
+ROTULO_GERAL = vf.CURTO_GERAL
 # a concordancia de "inteiro" com o artigo do rotulo (a frase da relacao de fundo quebrada, decisao 199, 3)
 INTEIRO = {'o': 'inteiro', 'a': 'inteira', 'os': 'inteiros', 'as': 'inteiras'}
 # M7b, D5: os pisos que a decisao do DA fura sem pedir ajuste (133 e 135); o resto das falhas continua falha
@@ -3145,17 +3145,17 @@ def _avisos_de_elemento(cf, caixas, sangra, esc, eixos=None):
     avisos = []
     if pequenos:
         corpo, e = min(pequenos, key=lambda x: x[0])
-        avisos.append(_item('texto_abaixo_de_8px', '%s fica com corpo de %s px, abaixo de %s px.'
+        avisos.append(_item(vmot.TEXTO_ABAIXO_DE_8PX, '%s fica com corpo de %s px, abaixo de %s px.'
                              % (_maiuscula(_rotulo(e)), _numero(corpo), _numero(corpo_min)),
                              [x[1]['id'] for x in pequenos], menor_corpo_px=round(corpo, 1)))
     if fundos:
         fr = min(x[0] for x in fundos)
-        avisos.append(_item('fundo_pouco_visivel', 'Só %d%% do fundo aparece no formato, menos de %d%%.'
+        avisos.append(_item(vmot.FUNDO_POUCO_VISIVEL, 'Só %d%% do fundo aparece no formato, menos de %d%%.'
                              % (round(fr * 100), round(vis_min * 100)), [x[1]['id'] for x in fundos],  # numero-neutro: porcentagem
                              fracao_visivel=round(fr, 3)))  # numero-neutro: casas da medida
     if grafismos:
         r = max(x[0] for x in grafismos)
-        avisos.append(_item('grafismo_acima_da_regra', 'O grafismo fica com %s vezes a escala da regra dele.' % _numero(r),
+        avisos.append(_item(vmot.GRAFISMO_ACIMA_DA_REGRA, 'O grafismo fica com %s vezes a escala da regra dele.' % _numero(r),
                              [x[1]['id'] for x in grafismos], vezes_a_regra=round(r, 2)))
     return avisos
 
@@ -3177,7 +3177,7 @@ def _avisos_da_variante(cf, v):
     # a figura de fundo que passa a sangrar (n 202) nao e a arte da parte livre: o aviso e so da arte
     arte = sorted(k for k in v['sangra'] if k not in _fundo_de(cf, v['p']))
     if arte:
-        avisos.append(_item('sangria_da_arte_mudou', 'A arte vira um bloco na parte livre e muda os lados em que sangra.',
+        avisos.append(_item(vmot.SANGRIA_DA_ARTE_MUDOU, 'A arte vira um bloco na parte livre e muda os lados em que sangra.',
                              arte))
     q = v['s_fit'] / cf['regra_ref'] if cf['regra_ref'] else 1.0
     piso = limites.valor('derivacao.escala_conteudo_min_da_regra')
@@ -3185,7 +3185,7 @@ def _avisos_da_variante(cf, v):
     # O piso por bloco sobe o conteudo ao minimo (_gerar): a frase diz a escala que a versao mostra, nao a que cabia
     if q < piso:
         pct = round(piso * 100)  # numero-neutro: porcentagem
-        avisos.append(_item('conteudo_nao_cabe', 'O conteúdo fica no mínimo de %d%% da escala prevista e passa do espaço '
+        avisos.append(_item(vmot.CONTEUDO_NAO_CABE, 'O conteúdo fica no mínimo de %d%% da escala prevista e passa do espaço '
                              'livre. Vale ver se algum texto secundário pode sair.' % pct, [],
                              fracao_que_cabe=round(q, 3)))  # numero-neutro: casas da medida
     return avisos

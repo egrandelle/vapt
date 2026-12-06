@@ -17,6 +17,7 @@ from fractions import Fraction
 
 from vapt import limites
 from vapt.laudo import efeitos_1260, quadros as mod_quadros, regras
+from vapt.vocabulario import funcoes_de_camada as vf
 
 FONTE_DECISAO_10 = {'arquivo': 'decisoes-v1.md', 'secao': '29/10, respostas ao teste do corpus, 10'}
 FONTE_SMART = {'arquivo': 'pesquisa/corpus-testes.md', 'secao': '4, item 4'}
@@ -59,7 +60,7 @@ def _coberta(reg, lim_cob, lim_ocupa):
     ocupa = _atinge(px.get('px_visiveis'), px.get('px_area_ref'), fcan, lim_ocupa.valor)
     sugestao = None
     if coberta:
-        sugestao = {'funcao': 'estrutura' if ocupa else 'fora_da_peca', 'regra': 'decisao-10', 'fonte': FONTE_DECISAO_10}
+        sugestao = {'funcao': vf.ESTRUTURA if ocupa else vf.FORA, 'regra': 'decisao-10', 'fonte': FONTE_DECISAO_10}
     return {'coberta': coberta, 'fracao_coberta': fc, 'ocupa_canvas': ocupa, 'fracao_canvas': fcan,
             'sugestao_da_regra': sugestao, 'limites': [lim_cob.citacao(), lim_ocupa.citacao()]}
 

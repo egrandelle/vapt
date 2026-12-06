@@ -26,6 +26,7 @@ import json
 from pathlib import Path
 
 from vapt.tela import tarefas
+from vapt.vocabulario import motivos as vmot
 
 COMANDO = 'render'
 TAREFA_PEDIDO = tarefas.TAREFA_PREPARO
@@ -35,7 +36,7 @@ NAO = 'Cancelar'
 MOTIVO_BLOQUEADO = 'formato_bloqueado'
 MOTIVO_MUDOU = 'contrato_mudou'
 # 03/12: todos os formatos pedidos estao em familia sem confirmacao (vapt.render.execucao.MOTIVO_SEM_FAMILIA)
-MOTIVO_SEM_FAMILIA = 'familia_sem_confirmacao'
+MOTIVO_SEM_FAMILIA = vmot.FAMILIA_SEM_CONFIRMACAO
 # 0.9.6 (aprovacao soberana): o texto editado que passa da borda nao bloqueia mais o contrato; ele sai cortado na
 # borda, com o registro texto_editado_cortado_pelo_da (vapt.render.derivado.montar). O preparo nao tem mais o
 # motivo texto_passa_da_borda

@@ -49,6 +49,10 @@ from pathlib import Path
 from vapt import caminhos_do_job, limites, rastro
 from vapt.derivacao import escala
 from vapt.resultado import Codigo
+from vapt.vocabulario import funcoes_de_camada as vf
+from vapt.vocabulario import motivos as vmot
+from vapt.vocabulario import origem_do_disparo as vori
+from vapt.vocabulario import tipos_de_arquivo as vtip
 
 ESQUEMA = 'tela-estado/1'
 SEM_FAMILIA = 'sem_familia'
@@ -1003,7 +1007,7 @@ def formatos_sem_medida(pasta):
     return saida
 
 
-TIPOS_NA_TELA = {'jpg': 'JPEG', 'png': 'PNG'}
+TIPOS_NA_TELA = dict(vtip.NA_TELA)
 FALTA_TIPO_DE_ARQUIVO = ('A folha de spec não diz o tipo de arquivo deste formato. Escolha JPEG ou PNG em O que eu '
                          'li, nos valores de spec, para poder aprovar.')
 
@@ -1591,7 +1595,7 @@ def faltam(lido_, formatos, variantes=None, familias=None, confirmadas=(), arqui
             continue
         if d['situacao'] == 'devolvido' and not (fid in resolvidos and variantes.get(fid)):
             motivo = (d.get('devolucao') or {}).get('motivo')
-            if fid in pendentes and motivo == 'mestre_por_confirmar':
+            if fid in pendentes and motivo == vmot.MESTRE_POR_CONFIRMAR:
                 # o formato espera a spec do formato da mestre, que tem o item dele com a chave da folha
                 itens.append({'texto': MESTRE_POR_CONFIRMAR_FALTA, 'detalhe': fid, 'ir': {'passo': 'lido'}})
                 continue
@@ -1772,7 +1776,8 @@ MOTIVOS_DA_CONFERENCIA = {
                            'escolha a função delas de novo.'),
     'quadro_invalido': ('A prancheta escolhida não existe no PSD lido agora. Escolha de novo a prancheta da peça no '
                         'passo 1.'),
-    'quadro_sem_escolha': 'O PSD tem pranchetas, e a peça ainda não diz de qual delas sai. Escolha a prancheta no passo 1.',
+    vmot.QUADRO_SEM_ESCOLHA: ('O PSD tem pranchetas, e a peça ainda não diz de qual delas sai. Escolha a prancheta '
+                              'no passo 1.'),
     'camada_sem_funcao': 'A camada {camadas} ainda não tem função. Em Funções, escolha a função dela.',
     'coberta_sem_decisao': ('A camada {camadas} fica coberta por outra no KV e ainda espera a sua decisão. Em Funções, '
                             'decida o que fazer com ela.'),
@@ -1827,7 +1832,7 @@ MOTIVOS_DA_CONFERENCIA = {
 }
 DESTINO_DO_MOTIVO = {
     'pendente_obrigatorio': 'lido', 'indeterminado_sem_observacao': 'funcoes', 'camada_inexistente': 'funcoes',
-    'quadro_invalido': 'lido', 'quadro_sem_escolha': 'lido', 'camada_sem_funcao': 'funcoes',
+    'quadro_invalido': 'lido', vmot.QUADRO_SEM_ESCOLHA: 'lido', 'camada_sem_funcao': 'funcoes',
     'coberta_sem_decisao': 'funcoes', 'regra_de_escala_faltando': 'design', 'ancora_faltando': 'design',
     'formato_repetido': 'lido', 'mestre_invalida': 'pecas', 'job_diferente': 'lido',
     'camada_sem_tinta_sem_bloco': 'funcoes', 'mestre_sem_elemento': 'funcoes', 'bloco_com_regras_diferentes': 'design',
@@ -1843,7 +1848,7 @@ CURTO_DO_MOTIVO = {
     'indeterminado_sem_observacao': 'Escreva a observação da camada indeterminada',
     'camada_inexistente': 'Confira as camadas em Funções',
     'quadro_invalido': 'Escolha de novo a prancheta no passo 1',
-    'quadro_sem_escolha': 'Escolha a prancheta no passo 1',
+    vmot.QUADRO_SEM_ESCOLHA: 'Escolha a prancheta no passo 1',
     'camada_sem_funcao': 'Escolha a função da camada em Funções',
     'coberta_sem_decisao': 'Decida o que fazer com a camada coberta',
     'regra_de_escala_faltando': 'Escolha o tamanho da função no Design system',
@@ -1869,17 +1874,12 @@ CURTO_DO_MOTIVO = {
     'formato_em_duas_composicoes': 'Confirme de novo as famílias do formato',
     'formato_id_reservado': 'Peça ao Claude para trocar o nome do formato',
 }
-# o nome de cada funcao para o DA, como a pagina (tela/tela.js, FUNCOES)
-NOMES_DAS_FUNCOES = {
-    'fundo': 'fundo', 'imagem': 'imagem', 'sujeito': 'sujeito', 'veu_de_legibilidade': 'véu de legibilidade',
-    'grafismo': 'grafismo', 'titulo': 'título', 'texto_de_apoio': 'texto de apoio', 'cta': 'CTA',
-    'url_ou_contato': 'URL ou contato', 'texto_legal': 'texto legal', 'informacao_de_evento': 'informação de evento',
-    'destaque_numerico': 'destaque numérico', 'icone_de_cta': 'ícone de CTA', 'logo_principal': 'logo principal',
-    'assinatura_institucional': 'assinatura institucional', 'selo': 'selo', 'logo_de_parceiro': 'logo de parceiro',
-    'ajuste_global': 'ajuste global', 'estrutura': 'estrutura', 'fora_da_peca': 'fora da peça',
-    'indeterminado': 'indeterminado',
-}
-# o passo 2 com escolha faltando e as specs sem formato: a espera leva ao passo do primeiro que falta
+# o nome de cada funcao para o DA, o mesmo dos botoes da pagina (decisao 232: o dono e vapt.vocabulario)
+NOMES_DAS_FUNCOES = dict(vf.ROTULO)
+# o passo 2 com escolha faltando e as specs sem formato: a espera leva ao passo do primeiro que falta. Os codigos vao
+# a pagina na tabela de vapt.tela.vocabulario_da_pagina (decisao 232)
+MOTIVO_SEM_FORMATOS = 'sem_formatos'
+MOTIVO_PASSO_2_INCOMPLETO = 'passo_2_incompleto'
 CURTO_PASSO_2 = 'Escolha o que falta em Funções ou no Design system'
 CURTO_SEM_FORMATOS = 'Escreva os formatos com medida em pixels no passo 1'
 CURTO_CONFERENCIA = 'Confira as funções das camadas em Funções'
@@ -2000,11 +2000,11 @@ def espera_e_motivo(pasta, ctx):
     from vapt.briefing import modelo as mb
     from vapt.tela import funcoes, rascunho
     if not ctx['briefing']['formatos']:
-        return SEM_FORMATOS, _motivo('sem_formatos', SEM_FORMATOS, CURTO_SEM_FORMATOS, 'lido')
+        return SEM_FORMATOS, _motivo(MOTIVO_SEM_FORMATOS, SEM_FORMATOS, CURTO_SEM_FORMATOS, 'lido')
     erros = mb.conferir(ctx['laudo'], ctx['briefing'], ctx['estado']['job_id'])
     if not erros:
         return None, None
-    quadro = next((e for e in erros if e['codigo'] in ('quadro_sem_escolha', 'quadro_invalido')), None)
+    quadro = next((e for e in erros if e['codigo'] in (vmot.QUADRO_SEM_ESCOLHA, 'quadro_invalido')), None)
     if quadro is not None:
         return AGUARDA_QUADRO, motivo_da_conferencia([quadro], ctx['laudo'])
     dados, _de_outro = rascunho.ler(pasta, rascunho.laudo_sha256(pasta))
@@ -2013,7 +2013,7 @@ def espera_e_motivo(pasta, ctx):
         primeira = pend[0]
         passo = 'funcoes' if primeira['tipo'] in ('funcao', 'coberta') else 'design'
         f = primeira.get('funcao')
-        return AGUARDA_PASSO_2, _motivo('passo_2_incompleto', AGUARDA_PASSO_2, CURTO_PASSO_2, passo,
+        return AGUARDA_PASSO_2, _motivo(MOTIVO_PASSO_2_INCOMPLETO, AGUARDA_PASSO_2, CURTO_PASSO_2, passo,
                                         funcoes=[f] if f else [])
     # o motivo vem da conferencia do briefing com o passo 2 do rascunho por cima (o ctx pode ser o de antes dele)
     conferido = conferencia_do_passo_2(pasta, ctx)
@@ -2103,31 +2103,34 @@ def palco_do_documento(laudo, base, resolvidas, quadro):
 
 
 # ------------------------------------------------------------------ painel de situacao por formato (M7b, B5)
+# as situacoes que a pagina compara (decisao 232: vao a ela na tabela de vapt.tela.vocabulario_da_pagina)
+SITUACAO_SEM_DERIVACAO = 'sem_derivacao'
+SITUACAO_APROVADO = 'aprovado'
 # a situacao de cada formato, como a tela a nomeia (o codigo nunca vai a tela)
 ROTULOS_DA_SITUACAO = {
-    'sem_derivacao': 'Sem layout',
+    SITUACAO_SEM_DERIVACAO: 'Sem layout',
     'derivado': 'Layout pronto',
     'pede_render': 'Render interrompido',
     'desatualizado': 'Render desatualizado',
     'renderizado': 'Renderizado',
-    'aprovado': 'Aprovado',
+    SITUACAO_APROVADO: 'Aprovado',
     'aprovacao_caida': 'Aprovação caiu',
     # decisoes-v1.md, n 225 (resposta 7 do Duda, 03/12): o formato de familia sem confirmacao tem rotulo proprio, no
     # lugar de "Layout pronto", "Render desatualizado", "Renderizado" ou "Aprovado"
-    'familia_sem_confirmacao': 'Falta confirmar a família',
+    vmot.FAMILIA_SEM_CONFIRMACAO: 'Falta confirmar a família',
 }
 # o motivo de cada situacao numa frase simples para o DA
 MOTIVOS_DO_PAINEL = {
-    'sem_derivacao': 'Este formato ainda não tem layout. Ele espera uma decisão sua em Famílias.',
+    SITUACAO_SEM_DERIVACAO: 'Este formato ainda não tem layout. Ele espera uma decisão sua em Famílias.',
     'derivado': 'O layout está pronto. Falta o render.',
     'pede_render': 'O render deste formato foi interrompido. Ele pede render de novo.',
     'desatualizado': 'O briefing mudou depois do último render. Este formato pede render de novo.',
     'renderizado': 'O render está em dia. Confira o arquivo final e aprove.',
-    'aprovado': 'O arquivo final está aprovado.',
+    SITUACAO_APROVADO: 'O arquivo final está aprovado.',
     'aprovacao_caida': 'A aprovação deste formato caiu.',
     # 03/12 (n 225): o render pula o formato, e o aprovar e a entrega o recusam. A familia confirmada so chega a
     # derivacao no "Salvar e seguir"
-    'familia_sem_confirmacao': 'Falta confirmar a família. Depois, clique em Salvar e seguir.',
+    vmot.FAMILIA_SEM_CONFIRMACAO: 'Falta confirmar a família. Depois, clique em Salvar e seguir.',
 }
 # 0.9.6: o formato sem layout cuja familia o DA ja confirmou, com o motivo real
 SEM_LAYOUT_GRAVADO = ('A família deste formato está confirmada, mas o layout dele não foi gravado. Clique em Salvar e '
@@ -2166,7 +2169,7 @@ AVISO_TEXTO_CORTADO = 'O texto que você editou sai cortado na borda do formato.
 PEDE_RENDER_DEPOIS_DA_QUEDA = 'Ele pede render antes de uma nova aprovação.'
 # 03/12 (decisao do Duda): o formato de familia sem confirmacao, que o render pula, nao pede render no painel nem
 # pode ser aprovado (n 225, resposta 6)
-FALTA_CONFIRMAR_A_FAMILIA = MOTIVOS_DO_PAINEL['familia_sem_confirmacao']
+FALTA_CONFIRMAR_A_FAMILIA = MOTIVOS_DO_PAINEL[vmot.FAMILIA_SEM_CONFIRMACAO]
 APROVE_DE_NOVO = 'Confira o arquivo final e aprove de novo.'
 RENDER_PAROU_POR_PROBLEMA = 'O último render deste formato parou por um problema. Ele pede render de novo.'
 SEM_AFETADOS_REGISTRADOS = 'Esta versão não registrou os formatos afetados.'
@@ -2196,11 +2199,11 @@ def _data_texto(quando):
 def origem_da_versao(entrada):
     """A origem de uma versao do historico em palavras (ORIGENS_DA_VERSAO)."""
     origem, meio = entrada.get('origem'), entrada.get('meio')
-    if origem == 'fixture_de_teste' or meio in ('medicao', 'importar_teste'):
+    if origem == vori.ORIGEM_FIXTURE or meio in (vori.MEIO_MEDICAO, vori.MEIO_IMPORTAR_TESTE):
         return ORIGENS_DA_VERSAO['teste']
-    if origem == 'da' and meio == 'tela':
+    if origem == vori.ORIGEM_DA and meio == vori.MEIO_TELA:
         return ORIGENS_DA_VERSAO['tela']
-    if origem == 'da':
+    if origem == vori.ORIGEM_DA:
         return ORIGENS_DA_VERSAO['fora']
     return ORIGENS_DA_VERSAO['sem_registro']
 
@@ -2369,7 +2372,7 @@ def motivo_sem_layout(d, confirmada):
     if motivo in (nd.MOTIVO_SPEC_POR_CONFIRMAR, nd.MOTIVO_MESTRE_POR_CONFIRMAR):
         return texto_da_devolucao(motivo)
     if not confirmada:
-        return MOTIVOS_DO_PAINEL['sem_derivacao']
+        return MOTIVOS_DO_PAINEL[SITUACAO_SEM_DERIVACAO]
     if d is None:
         return SEM_LAYOUT_GRAVADO
     from vapt import __version__
@@ -2383,7 +2386,7 @@ def motivo_sem_layout(d, confirmada):
                 if r.get('codigo') == 'familia_sem_arquivo_de_edicao'}
     if codigos & {'erro_na_proposta', 'erro_na_galeria'}:
         return SEM_LAYOUT_ERRO
-    if 'quebra_sem_medida' in codigos:
+    if vmot.QUEBRA_SEM_MEDIDA in codigos:
         return SEM_LAYOUT_QUEBRA
     return SEM_LAYOUT_MOTIVO_DO_MOTOR
 
@@ -2440,17 +2443,17 @@ def _situacao_do_formato(derivado, aprov, em_dia, tem_render, parada, sem_layout
     sem confirmacao (vapt.render.execucao.sem_familia_confirmada); o render o pula, o aprovar e a entrega o recusam
     (03/12), e o formato com layout fica em familia_sem_confirmacao, que nao pede render nem deixa aprovar."""
     if not derivado:
-        return 'sem_derivacao', False, sem_layout or MOTIVOS_DO_PAINEL['sem_derivacao']
+        return SITUACAO_SEM_DERIVACAO, False, sem_layout or MOTIVOS_DO_PAINEL[SITUACAO_SEM_DERIVACAO]
     if sem_familia:
         # n 225 (respostas 6 e 7 do Duda, 03/12): o painel segue a regra do render, antes da aprovacao e do render
         # em dia. A aprovacao gravada fica suspensa (o registro nao sai) e so vale de novo com a familia confirmada;
         # a que caiu diz a queda antes da frase
         if aprov.get('situacao') == 'caiu':
             motivos = ' '.join(aprov.get('motivos') or [MOTIVOS_DO_PAINEL['aprovacao_caida']])
-            return 'familia_sem_confirmacao', False, '%s %s' % (motivos, FALTA_CONFIRMAR_A_FAMILIA)
-        return 'familia_sem_confirmacao', False, FALTA_CONFIRMAR_A_FAMILIA
+            return vmot.FAMILIA_SEM_CONFIRMACAO, False, '%s %s' % (motivos, FALTA_CONFIRMAR_A_FAMILIA)
+        return vmot.FAMILIA_SEM_CONFIRMACAO, False, FALTA_CONFIRMAR_A_FAMILIA
     if aprov.get('situacao') == 'aprovado':
-        return 'aprovado', False, MOTIVOS_DO_PAINEL['aprovado']
+        return SITUACAO_APROVADO, False, MOTIVOS_DO_PAINEL[SITUACAO_APROVADO]
     if aprov.get('situacao') == 'caiu':
         motivos = ' '.join(aprov.get('motivos') or [MOTIVOS_DO_PAINEL['aprovacao_caida']])
         return 'aprovacao_caida', not em_dia, \
@@ -2562,7 +2565,7 @@ def _painel_e_aprovacoes(pasta, lidas=None):
         mudou = mudancas.get(fid)
         # a aprovacao suspensa pela familia sem confirmacao (n 225) tambem foi dada depois da mudanca
         if mudou is not None and aprov.get('situacao') == 'aprovado' and \
-                situacao in ('aprovado', 'familia_sem_confirmacao'):
+                situacao in (SITUACAO_APROVADO, vmot.FAMILIA_SEM_CONFIRMACAO):
             mudou = None  # o DA aprovou o formato depois da mudanca
         elif mudou is not None and aprov.get('quando'):
             # a aprovacao que caiu por outro motivo depois da versao: a mudanca ja tinha sido vista e aprovada

@@ -26,7 +26,7 @@
           "arquivo_entregue": {"type": "object", "additionalProperties": false, "required": ["sha256", "bytes", "extensao"],
                                "properties": {"sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
                                               "bytes": {"type": "integer", "minimum": 0},
-                                              "extensao": {"enum": ["jpg", "png"]}}},
+                                              "extensao": {"$ref": "urn:vapt:schema:vocabulario:1#/$defs/tipo_de_arquivo"}}},
           "parametros_encoder": {"type": "object"},
           "aprovado_por": {"type": "object", "required": ["meio", "quando"],
                            "properties": {"usuario": {"type": ["string", "null"]}, "maquina": {"type": ["string", "null"]},

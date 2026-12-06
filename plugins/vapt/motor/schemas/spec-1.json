@@ -512,7 +512,7 @@
               ],
               "properties": {
                 "por": {
-                  "enum": ["da", "fixture_de_teste"]
+                  "$ref": "urn:vapt:schema:vocabulario:1#/$defs/origem_do_disparo"
                 },
                 "meio": {
                   "enum": ["terminal", "tela", "medicao"]

@@ -50,6 +50,8 @@ arquivos do job pelo contexto da derivacao: nao abre PSD, fonte nem imagem.
 import copy
 
 from vapt import rastro
+from vapt.vocabulario import motivos as vmot
+from vapt.vocabulario import origem_do_disparo as vori
 
 # os motivos da devolucao que a galeria resolve (decisoes-v1.md, 164 e 166): a troca de orientacao, a proporcao fora
 # da faixa e o layout do motor que reprova numa validacao obrigatoria (o formato que precisa de ajuste; previa igual
@@ -59,6 +61,7 @@ MOTIVOS_DA_GALERIA = ('troca_forte_de_orientacao', 'troca_de_orientacao_quadrado
                       'validacao_obrigatoria_reprovou')
 ORIGEM_POR_CAMINHO = {'galeria': 'galeria', 'transform': 'transformacao', 'solver': 'regra', 'mestre_propria': 'da',
                       'familia': 'familia'}
+# a origem_geometria da caixa que o DA mexeu (derivacao-1). E outro vocabulario, separado da origem do Disparo
 ORIGEM_DA = 'da'
 # decisao 199 (etapa E4): o arquivo que sai da copia do layout aprovado no arquivo de edicao da familia
 CAMINHO_FAMILIA = 'familia'
@@ -66,7 +69,8 @@ CODIGO_TRANSFERENCIA = 'transferencia'
 CASAS_REGISTRO = 6  # numero-neutro: casas das medidas do registro da copia (o arredondamento, nao uma regra)
 # 0.9.6: a familia confirmada pelo DA com aviso da conferencia (aprovacao soberana): o registro leva os valores
 CODIGO_APROVADO_COM_AVISO = 'aprovado_pelo_da_com_aviso'
-ORIGENS_DO_APAGADO = ('da', 'fixture_de_teste')
+# a origem do Disparo que marca o apagado (dono: vapt.vocabulario.origem_do_disparo)
+ORIGENS_DO_APAGADO = vori.ORIGENS
 QUEBRAS_DO_TEXTO_EDITADO = 'do_texto_editado'
 
 
@@ -999,7 +1003,7 @@ def _origem_do_apagado(ctx, comp):
     if conf.get('origem') in ORIGENS_DO_APAGADO:
         return conf['origem']
     o = ctx['briefing']['cabecalho']['origem']
-    return o if o in ORIGENS_DO_APAGADO else ORIGEM_DA
+    return o if o in ORIGENS_DO_APAGADO else vori.ORIGEM_DA
 
 
 def _quebras_do_editado(ctx, x, fid):
@@ -1421,9 +1425,9 @@ def aplicar(ctx, kv, resultados, derivar_um, *, specs, arquivo_specs, params):
                 d_ref['registros'].append({'codigo': 'erro_na_galeria', 'medidas': {'erro': erro_galeria}})
                 motivo_ref = 'erro_na_galeria'
             elif sem_medida:
-                d_ref['registros'].append({'codigo': 'quebra_sem_medida', 'medidas': {'camadas': sem_medida}})
+                d_ref['registros'].append({'codigo': vmot.QUEBRA_SEM_MEDIDA, 'medidas': {'camadas': sem_medida}})
                 galeria = None
-                motivo_ref = 'quebra_sem_medida'
+                motivo_ref = vmot.QUEBRA_SEM_MEDIDA
         # a medida das linhas do DA do texto editado (0.9.6; decisao 196), no arquivo de edicao, com a quebra dele:
         # a mesma tinta vale, escalada, em todo arquivo da familia
         tintas = tintas_editadas(ctx, kv, comp['edicoes'], ref) if comp['edicoes'] else {}

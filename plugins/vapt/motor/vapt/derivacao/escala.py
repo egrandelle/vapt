@@ -10,8 +10,10 @@ da base do calculo na mestre (wm, hm) e no formato (wf, hf):
 import math
 
 from vapt import limites
+from vapt.vocabulario import regras_de_escala as vreg
 
-REGRAS = ('largura', 'altura', 'lado_curto', 'lado_longo', 'raiz_area', 'constante', 'contain', 'cover')
+# dono: vapt.vocabulario.regras_de_escala
+REGRAS = vreg.IDS
 ORIENTACOES = ('horizontal', 'quadrado', 'vertical')
 
 

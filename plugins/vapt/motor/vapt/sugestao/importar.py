@@ -36,6 +36,7 @@ import re
 from pathlib import Path
 
 from vapt import arquivos_do_job, caminhos_do_job, contratos, rastro
+from vapt.vocabulario import funcoes_de_camada as vf
 
 CONTRATO = 'sugestoes/1'
 ARQUIVO_SUGESTOES = caminhos_do_job.SUGESTOES
@@ -55,8 +56,8 @@ class _JsonRuim(ValueError):
 
 
 def funcoes_da_taxonomia():
-    """As funcoes do $defs.funcao do briefing/1, na ordem do esquema."""
-    return tuple(contratos.carregar_esquema('briefing/1')['$defs']['funcao']['enum'])
+    """As funcoes de camada do dono, vapt.vocabulario.funcoes_de_camada, na ordem do $defs.funcao do briefing/1."""
+    return tuple(vf.IDS)
 
 
 def _sem_repetida(pares):

@@ -28,6 +28,7 @@ from conftest import RAIZ_PLUGIN
 from vapt import cli, contratos, humano
 from vapt.sugestao import acerto
 from vapt.sugestao import importar as si
+from vapt.vocabulario import funcoes_de_camada as vf
 from test_sugestao_apoio import camada, laudo
 
 NOME_GRUPO = 'Grupo Ficticio Turquesa'
@@ -59,7 +60,6 @@ SUGESTOES = [{'layer_id': 10, 'funcao': 'fundo', 'alternativa': 'grafismo'},
 
 # ------------------------------------------------------------------ esquema e tabela
 def test_tabela_de_equivalencia_inteira_e_so_com_ids_do_esquema():
-    enum = contratos.carregar_esquema('briefing/1')['$defs']['funcao']['enum']
     # a ficha de rotulagem: as funcoes, escritas uma a uma, e o "nao sei"
     esperado = {'fundo': 'fundo', 'imagem': 'imagem', 'sujeito': 'sujeito', 'veu-legibilidade': 'veu_de_legibilidade',
                 'grafismo': 'grafismo', 'titulo': 'titulo', 'texto-apoio': 'texto_de_apoio', 'cta': 'cta',
@@ -69,7 +69,8 @@ def test_tabela_de_equivalencia_inteira_e_so_com_ids_do_esquema():
                 'selo': 'selo', 'logo-parceiro': 'logo_de_parceiro', 'estrutura': 'estrutura',
                 'fora-da-peca': 'fora_da_peca', 'indeterminado': 'indeterminado', 'nao-sei': None}
     assert acerto.FUNCOES_DO_GABARITO == esperado
-    assert all(v in enum for v in esperado.values() if v is not None)
+    # a tabela e traducao e fica no acerto; os ids sao os do dono, na ordem, sem o ajuste global, que a ficha nao tem
+    assert list(esperado.values()) == [f for f in vf.IDS if f != vf.AJUSTE] + [None]
     assert acerto.traduzir('info-evento') == 'informacao_de_evento'
     assert acerto.traduzir('logo-parceiro') == 'logo_de_parceiro'
     for sem_par in ('nao-sei', '', None, 'funcao-inventada', 7):
@@ -82,7 +83,9 @@ def test_esquema_da_medicao():
     camada_med = esq['$defs']['camada']
     assert set(camada_med['properties']) == {'layer_id', 'funcao', 'sugestao', 'alternativa'}
     assert camada_med['additionalProperties'] is False
-    assert esq['$defs']['funcao']['enum'] == contratos.carregar_esquema('briefing/1')['$defs']['funcao']['enum']
+    funcao = contratos.validador_de_parte(acerto.ESQUEMA, '/$defs/funcao')
+    assert all(funcao.is_valid(f) for f in vf.IDS)
+    assert not any(funcao.is_valid(ruim) for ruim in ('Titulo', '', 'nao-sei'))
 
 
 # ------------------------------------------------------------------ a conta
