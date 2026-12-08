@@ -7,40 +7,15 @@ global aplicado ao formato inteiro ou devolvido, e as contagens de preparo do PS
 """
 import math
 
-import test_derivacao_apoio as ap
+import pytest
+
+from apoio import derivacao as ap
+from apoio import blocos as ablo
 from vapt import limites
 from vapt.briefing import modelo as mb
 from vapt.derivacao import elementos as mel
 from vapt.derivacao import nucleo as nd
 from vapt.derivacao import validacao as mval
-
-
-def camada(lid, tipo, caixa, blend='NORMAL', mascara=None, ajuste=None, pais=(), corpo=None):
-    c = ap.camada(lid, tipo, caixa if caixa else [0, 0, 0, 0], pais=pais, corpo=corpo)
-    if not caixa:
-        c['geometria']['caixa_tinta'] = None
-    c['aparencia'].update(blend=blend, mascara=mascara or {'raster': False}, ajuste=ajuste, clipping=False)
-    return c
-
-
-def mascara(caixa, fundo=0):
-    return {'raster': True, 'desativada': False, 'caixa': caixa, 'cor_fundo': fundo}
-
-
-def cena():
-    """KV 400x200 de baixo para cima: fundo, duas imagens que se sobrepoem (garrafa e liquido), uma luz em tela sobre
-    elas, um ajuste com mascara sobre a garrafa, titulo, texto de apoio e logo."""
-    camadas = [camada(1, 'pixel', [0, 0, 400, 200]),
-               camada(2, 'smart_embutido', [250, 40, 330, 190]),
-               camada(3, 'pixel', [260, 100, 320, 180]),
-               camada(4, 'smart_embutido', [200, 0, 400, 120], blend='SCREEN'),
-               camada(5, 'ajuste', None, mascara=mascara([255, 60, 325, 170]), ajuste={'tipo': 'curves'}),
-               camada(10, 'texto', [20, 20, 220, 60], corpo=40),
-               camada(20, 'texto', [20, 100, 200, 120], corpo=16),
-               camada(30, 'smart_embutido', [340, 150, 390, 190])]
-    funcoes = {1: 'fundo', 2: 'imagem', 3: 'imagem', 4: 'imagem', 5: 'imagem', 10: 'titulo', 20: 'texto_de_apoio',
-               30: 'logo_principal'}
-    return ap.laudo(400, 200, camadas), funcoes
 
 
 def _ctx(laudo, funcoes, formatos=None, regras_bloco=None, **k):
@@ -58,7 +33,7 @@ def _el(d, ident):
 
 # ------------------------------------------------------------------ 95
 def test_95_cena_sobreposta_vira_bloco_com_o_ajuste_e_a_luz():
-    laudo, funcoes = cena()
+    laudo, funcoes = ablo.cena()
     res, _e, info = mb.resolver(laudo, ap.briefing(funcoes=funcoes))
     m = mel.montar(laudo, res, None)
     blocos = [e for e in m['elementos'] if len(e['layer_ids']) > 1]
@@ -71,9 +46,9 @@ def test_95_cena_sobreposta_vira_bloco_com_o_ajuste_e_a_luz():
 
 def test_95_luz_do_canvas_inteiro_so_puxa_o_que_esta_embaixo():
     """No KV B, uma luz em tela do canvas inteiro puxava para o bloco os icones que ficam acima dela."""
-    laudo, funcoes = cena()
-    laudo['camadas'].insert(1, camada(8, 'smart_embutido', [0, 0, 400, 200], blend='SCREEN'))
-    laudo['camadas'].insert(6, camada(9, 'smart_embutido', [20, 150, 60, 190]))
+    laudo, funcoes = ablo.cena()
+    laudo['camadas'].insert(1, ablo.camada(8, 'smart_embutido', [0, 0, 400, 200], blend='SCREEN'))
+    laudo['camadas'].insert(6, ablo.camada(9, 'smart_embutido', [20, 150, 60, 190]))
     funcoes = {**funcoes, 8: 'imagem', 9: 'grafismo'}
     res, _e, _i = mb.resolver(laudo, ap.briefing(funcoes=funcoes))
     m = mel.montar(laudo, res, None)
@@ -82,7 +57,7 @@ def test_95_luz_do_canvas_inteiro_so_puxa_o_que_esta_embaixo():
 
 
 def test_95_bloco_anda_com_uma_escala_e_um_deslocamento():
-    laudo, funcoes = cena()
+    laudo, funcoes = ablo.cena()
     r = nd.derivar_em_memoria(_ctx(laudo, funcoes), specs={})
     d = r['formatos']['perto']
     assert d['situacao'] == 'derivado', d['devolucao']
@@ -103,9 +78,11 @@ def test_95_bloco_anda_com_uma_escala_e_um_deslocamento():
 
 
 def test_95_camada_sem_tinta_que_nao_cobre_bloco_e_erro_no_conferir():
-    laudo, funcoes = cena()
+    laudo, funcoes = ablo.cena()
     # ajuste abaixo de tudo: nao ha elemento de cena embaixo dele para atuar
-    laudo['camadas'].insert(0, camada(6, 'ajuste', None, mascara=mascara([20, 20, 60, 40]), ajuste={'tipo': 'curves'}))
+    laudo['camadas'].insert(0,
+                            ablo.camada(6, 'ajuste', None, mascara=ablo.mascara([20, 20, 60, 40]),
+                                        ajuste={'tipo': 'curves'}))
     funcoes = {**funcoes, 6: 'imagem'}
     b = ap.briefing(funcoes=funcoes, ancoras={**ap.ANCORAS, 'imagem': ('direita', 'meio')})
     res, _e, _i = mb.resolver(laudo, b)
@@ -116,11 +93,11 @@ def test_95_camada_sem_tinta_que_nao_cobre_bloco_e_erro_no_conferir():
 
 def test_95_mesclagem_dentro_do_bloco_fica_na_pilha_do_bloco_e_partida_devolve():
     # a luz em tela logo acima da cena fica no bloco, sem outro elemento entre ela e o que ela pega: deriva
-    laudo, funcoes = cena()
+    laudo, funcoes = ablo.cena()
     d = nd.derivar_em_memoria(_ctx(laudo, funcoes), specs={})['formatos']['perto']
     assert d['situacao'] == 'derivado', d['devolucao']
     # o logo entre a cena e a luz na pilha: o render nao compoe o bloco numa pilha so, e o formato volta ao DA
-    laudo, funcoes = cena()
+    laudo, funcoes = ablo.cena()
     logo = next(c for c in laudo['camadas'] if c['identidade']['layer_id'] == 30)
     laudo['camadas'].remove(logo)
     laudo['camadas'].insert(3, logo)
@@ -131,7 +108,7 @@ def test_95_mesclagem_dentro_do_bloco_fica_na_pilha_do_bloco_e_partida_devolve()
 
 # ------------------------------------------------------------------ 96
 def test_96_nao_sobrepor_so_entre_conteudo():
-    laudo, funcoes = cena()
+    laudo, funcoes = ablo.cena()
     r = nd.derivar_em_memoria(_ctx(laudo, funcoes), specs={})
     d = r['formatos']['perto']
     pares = [x['elementos'] for x in d['restricoes'] if x['nome'].startswith('nao_sobrepor')]
@@ -188,14 +165,17 @@ def test_98_margem_da_mestre_e_minimo_obrigatorio_para_texto_e_marca():
 
 # ------------------------------------------------------------------ 99
 def test_99_ajuste_global_com_conteudo_embaixo_devolve_e_sobre_a_cena_entra_no_bloco():
-    laudo, funcoes = cena()
+    laudo, funcoes = ablo.cena()
     # ajuste global no topo, acima do texto: o render nao aplica sobre o formato inteiro -> devolve
-    laudo['camadas'].append(camada(90, 'ajuste', None, mascara=mascara([0, 0, 0, 0], fundo=255), ajuste={'tipo': 'curves'}))
+    laudo['camadas'].append(ablo.camada(90, 'ajuste', None, mascara=ablo.mascara([0, 0, 0, 0], fundo=255),
+                                        ajuste={'tipo': 'curves'}))
     r = nd.derivar_em_memoria(_ctx(laudo, {**funcoes, 90: 'ajuste_global'}), specs={})
     assert r['formatos']['perto']['devolucao']['motivo'] == 'ajuste_global_sem_aplicar'
     # o mesmo ajuste logo acima da cena (abaixo do texto) entra no bloco da cena
-    laudo, funcoes = cena()
-    laudo['camadas'].insert(5, camada(90, 'ajuste', None, mascara=mascara([0, 0, 0, 0], fundo=255), ajuste={'tipo': 'curves'}))
+    laudo, funcoes = ablo.cena()
+    laudo['camadas'].insert(5,
+                            ablo.camada(90, 'ajuste', None, mascara=ablo.mascara([0, 0, 0, 0], fundo=255),
+                                        ajuste={'tipo': 'curves'}))
     r = nd.derivar_em_memoria(_ctx(laudo, {**funcoes, 90: 'ajuste_global'}), specs={})
     d = r['formatos']['perto']
     assert d['situacao'] == 'derivado', d['devolucao']
@@ -204,8 +184,10 @@ def test_99_ajuste_global_com_conteudo_embaixo_devolve_e_sobre_a_cena_entra_no_b
 
 def test_99_preparo_conta_ajustes_mesclagens_cores_mascaradas_e_aglomerados():
     from vapt.laudo import preparo
-    laudo, _f = cena()
-    laudo['camadas'].insert(4, camada(7, 'cor_solida', [255, 50, 300, 120], mascara=mascara([255, 50, 300, 120])))
+    laudo, _f = ablo.cena()
+    laudo['camadas'].insert(4,
+                            ablo.camada(7, 'cor_solida', [255, 50, 300, 120],
+                                        mascara=ablo.mascara([255, 50, 300, 120])))
     c = preparo.contar(laudo)
     assert c == {'ajustes_com_mascara': 1, 'mesclagens': 1, 'cores_solidas_mascaradas_sobre_imagem': 1,
                  'aglomerados_sobrepostos': 1, 'camadas_em_aglomerados': 4}
@@ -230,4 +212,187 @@ def test_validacao_de_colisao_so_entre_conteudo():
     assert not mval.reprovadas(val)
 
 
-from test_derivacao_job import job_der  # noqa: E402,F401  (fixture do job sintetico)
+def _pilha_partida(logo_entre=True, funcao_ajuste='imagem'):
+    camadas = [ablo.camada(1, 'pixel', [0, 0, 400, 200]), ablo.camada(2, 'smart_embutido', [250, 40, 330, 190])]
+    logo = ablo.camada(30, 'smart_embutido', [20, 150, 70, 190])
+    if logo_entre:
+        camadas.append(logo)
+    camadas += [ablo.camada(5, 'ajuste', None, mascara=ablo.mascara([255, 60, 325, 170]), ajuste={'tipo': 'curves'}),
+                ablo.camada(10, 'texto', [20, 20, 220, 60], corpo=40)]
+    if not logo_entre:
+        camadas.append(logo)
+    funcoes = {1: 'fundo', 2: 'imagem', 30: 'logo_principal', 5: funcao_ajuste, 10: 'titulo'}
+    return ap.laudo(400, 200, camadas), funcoes
+
+
+def _grupo(blend_grupo):
+    camadas = [ablo.camada(1, 'pixel', [0, 0, 400, 200]), ablo.camada(2, 'pixel', [100, 60, 200, 160]),
+               ablo.camada(40, 'grupo', [300, 60, 380, 180], blend=blend_grupo),
+               ablo.camada(41, 'pixel', [300, 60, 380, 180], pais=(40,)),
+               ablo.camada(42, 'ajuste', None, ajuste={'tipo': 'curves'}, pais=(40,)),
+               ablo.camada(10, 'texto', [20, 20, 220, 50],
+                           corpo=30), ablo.camada(30, 'smart_embutido', [20, 150, 70, 190])]
+    return ap.laudo(400, 200, camadas), {1: 'fundo', 2: 'imagem', 40: 'imagem', 10: 'titulo', 30: 'logo_principal'}
+
+
+@pytest.mark.parametrize('funcao_ajuste', ['imagem', 'ajuste_global'])
+def test_a1_ajuste_do_bloco_separado_por_outro_elemento_devolve(funcao_ajuste):
+    laudo, funcoes = _pilha_partida(True, funcao_ajuste)
+    d = ablo.derivar(laudo, ablo.briefing(funcoes, regras_bloco={1: 'cover'}))
+    assert d['situacao'] == 'devolvido' and d['devolucao']['motivo'] == 'bloco_partido_na_pilha', d['devolucao']
+    partidos = d['devolucao']['medidas']['blocos']
+    assert partidos and partidos[0]['separadores'] == [30] and partidos[0]['efeitos'] == [5]
+
+
+def test_a1_bloco_inteiro_na_pilha_deriva():
+    laudo, funcoes = _pilha_partida(False)
+    d = ablo.derivar(laudo, ablo.briefing(funcoes, regras_bloco={1: 'cover'}))
+    assert d['situacao'] == 'derivado', d['devolucao']
+    assert any({1, 2, 5} <= set(e['layer_ids']) for e in d['elementos'])
+
+
+@pytest.mark.parametrize('caixa', [[0, 0, 400, 200], [200, 0, 400, 200]])
+def test_a2_ajuste_global_com_tinta_sobre_conteudo_devolve_sem_elemento_solto(caixa):
+    camadas = [ablo.camada(1, 'pixel', [0, 0, 400, 200]), ablo.camada(2, 'smart_embutido', [250, 40, 330, 190]),
+               ablo.camada(10, 'texto', [20, 20, 220, 60],
+                           corpo=40), ablo.camada(30, 'smart_embutido', [340, 150, 390, 190]),
+               ablo.camada(90, 'cor_solida', caixa, mascara=ablo.mascara(caixa), blend='MULTIPLY')]
+    funcoes = {1: 'fundo', 2: 'imagem', 10: 'titulo', 30: 'logo_principal', 90: 'ajuste_global'}
+    laudo = ap.laudo(400, 200, camadas)
+    b = ablo.briefing(funcoes, regras_bloco={1: 'cover'})
+    m = ablo.mestre(laudo, b)
+    assert not any(e['classe'] == 'global' for e in m['elementos'])
+    assert m['ajuste_global_sobre_conteudo'] == [90]
+    assert 'ancora_faltando' not in ablo.codigos(laudo, b)
+    d = ablo.derivar(laudo, b)
+    assert d['devolucao']['motivo'] == 'ajuste_global_sem_aplicar', d['devolucao']
+
+
+def test_a2_ajuste_global_com_tinta_so_sobre_a_cena_entra_no_bloco():
+    camadas = [ablo.camada(1, 'pixel', [0, 0, 400, 200]), ablo.camada(2, 'smart_embutido', [250, 40, 330, 190]),
+               ablo.camada(90, 'cor_solida', [200, 0, 400, 200], mascara=ablo.mascara([200, 0, 400, 200]),
+                           blend='MULTIPLY'),
+               ablo.camada(10, 'texto', [20, 20, 220, 60],
+                           corpo=40), ablo.camada(30, 'smart_embutido', [340, 150, 390, 190])]
+    funcoes = {1: 'fundo', 2: 'imagem', 10: 'titulo', 30: 'logo_principal', 90: 'ajuste_global'}
+    laudo = ap.laudo(400, 200, camadas)
+    d = ablo.derivar(laudo, ablo.briefing(funcoes, regras_bloco={1: 'cover'}))
+    assert d['situacao'] == 'derivado', d['devolucao']
+    assert any(90 in e['layer_ids'] and 2 in e['layer_ids'] for e in d['elementos'])
+
+
+def test_a2_render_nao_tem_mais_o_bloqueio_morto_do_ajuste_global():
+    from vapt.render import derivado
+    assert 'ajuste_global_sem_aplicar_no_formato' not in derivado.DESCRICOES
+
+
+@pytest.mark.parametrize('f5', ['imagem', 'ajuste_global'])
+def test_a4_ajuste_clipado_so_atua_na_base_do_clip(f5):
+    camadas = [ablo.camada(1, 'pixel', [0, 0, 400, 200]), ablo.camada(2, 'pixel', [10, 10, 60, 60]),
+               ablo.camada(30, 'smart_embutido', [20, 150, 70, 190]), ablo.camada(3, 'pixel', [300, 60, 380, 180]),
+               ablo.camada(5, 'ajuste', None,
+                           ajuste={'tipo': 'curves'}), ablo.camada(10, 'texto', [70, 20, 290, 60], corpo=40)]
+    camadas[4]['aparencia']['clipping'] = True
+    funcoes = {1: 'fundo', 2: 'grafismo', 30: 'logo_principal', 3: 'imagem', 5: f5, 10: 'titulo'}
+    laudo = ap.laudo(400, 200, camadas)
+    m = ablo.mestre(laudo, ablo.briefing(funcoes))
+    el3 = next(e for e in m['elementos'] if 3 in e['layer_ids'])
+    assert set(el3['layer_ids']) == {3, 5}
+    assert m['ajuste_global_sobre_conteudo'] == [] and m['sem_bloco'] == []
+    assert ablo.derivar(laudo, ablo.briefing(funcoes))['situacao'] == 'derivado'
+
+
+def test_m1_ajuste_em_grupo_em_passagem_atua_no_que_esta_embaixo_do_grupo():
+    laudo, funcoes = _grupo('PASS_THROUGH')
+    m = ablo.mestre(laudo, ablo.briefing(funcoes))
+    el = next(e for e in m['elementos'] if 41 in e['layer_ids'])
+    assert {1, 2, 41, 42} <= set(el['layer_ids'])
+
+
+def test_m1_ajuste_em_grupo_isolado_fica_no_grupo():
+    laudo, funcoes = _grupo('NORMAL')
+    m = ablo.mestre(laudo, ablo.briefing(funcoes))
+    el = next(e for e in m['elementos'] if 41 in e['layer_ids'])
+    assert set(el['layer_ids']) == {41, 42}
+
+
+def test_a5_texto_clipado_num_membro_anda_e_e_validado_com_o_bloco():
+    # o texto fica logo acima da imagem 2 (a base do clip) e a imagem 3 se sobrepoe a 2: bloco [2, 3] com o texto
+    camadas = [ablo.camada(1, 'pixel', [0, 0, 400, 200]), ablo.camada(3, 'pixel', [300, 60, 380, 180]),
+               ablo.camada(2, 'pixel', [10, 10, 390, 120]), ablo.camada(10, 'texto', [20, 20, 220, 60], corpo=40),
+               ablo.camada(30, 'smart_embutido', [20, 150, 70, 190])]
+    camadas[3]['aparencia']['clipping'] = True
+    funcoes = {1: 'fundo', 2: 'imagem', 3: 'imagem', 10: 'titulo', 30: 'logo_principal'}
+    laudo = ap.laudo(400, 200, camadas)
+    b = ablo.briefing(funcoes, formatos=[ap.formato('f', 760, 240)], regras_bloco={2: 'contain'},
+                      familias={'faixa': ap.decisao(4.0)})
+    m = ablo.mestre(laudo, b)
+    bloco = next(e for e in m['elementos'] if 2 in e['layer_ids'])
+    assert 10 in bloco['layer_ids'] and not any(e['id'] == 'el10' for e in m['elementos'])
+    d = ablo.derivar(laudo, b)
+    if d['situacao'] == 'derivado':
+        nomes = [v['nome'] for v in d['validacoes'] if 'el2' in v['elementos']]
+        assert 'membro_dentro_da_area_segura' in nomes or 'membro_dentro_do_canvas' in nomes
+    else:
+        assert (d['devolucao']['restricao'] or {}).get('nome', '').startswith('membro_dentro'), d['devolucao']
+
+
+def test_m3_preparo_mede_por_prancheta():
+    from vapt.laudo import preparo
+
+    def tela(dx, k):
+        return [ablo.camada(k, 'pixel', [dx, 0, dx + 400, 200]),
+                ablo.camada(k + 1, 'smart_embutido', [dx + 20, 150, dx + 70, 190]),
+                ablo.camada(k + 2, 'smart_embutido', [dx + 300, 20, dx + 380, 60]),
+                ablo.camada(k + 3, 'texto', [dx + 20, 20, dx + 220, 60], corpo=40)]
+    camadas = tela(0, 1) + tela(400, 11) + tela(800, 21)
+    for k, c in enumerate(camadas):
+        c['quadro'] = 'q%d' % (k // 4)
+    tres = ap.laudo(1200, 200, camadas, quadros=[{'id': 'q%d' % k, 'regra': 'pranchetas',
+                                                   'caixa': [400 * k, 0, 400 * k + 400, 200]} for k in range(3)])
+    c = preparo.contar(tres)
+    assert c['aglomerados_sobrepostos'] == 0 and preparo.recomendacao(c) is None
+
+
+def test_b2_origem_da_funcao_e_a_do_maior_membro():
+    # a camada de menor id do bloco tem a funcao pelo grupo; o maior membro (o fundo) tem a funcao na propria camada
+    camadas = [ablo.camada(50, 'pixel', [0, 0, 400, 200]), ablo.camada(0, 'grupo', [250, 40, 330, 190]),
+               ablo.camada(2, 'smart_embutido', [250, 40, 330, 190], pais=(0,)),
+               ablo.camada(4, 'smart_embutido', [200, 0, 400, 120], blend='SCREEN'),
+               ablo.camada(10, 'texto', [20, 20, 220, 60], corpo=40)]
+    laudo = ap.laudo(400, 200, camadas)
+    d = ablo.derivar(laudo, ablo.briefing({50: 'fundo', 0: 'imagem', 4: 'imagem', 10: 'titulo'},
+                                          regras_bloco={50: 'cover'}))
+    assert d['situacao'] == 'derivado', d['devolucao']
+    bl = next(e for e in d['elementos'] if 50 in e['layer_ids'])
+    assert bl['layer_ids'][0] == 2 and bl['raiz'] == 50 and bl['origem_funcao'] == 'camada'
+
+
+def test_b3_desempate_do_maior_membro_pela_ordem_da_pilha():
+    # luz em tela e fundo com a mesma area: vale o de baixo na pilha (o fundo), qualquer que seja o id
+    camadas = [ablo.camada(9, 'pixel', [0, 0, 400, 200]), ablo.camada(1, 'pixel', [0, 0, 400, 200], blend='SCREEN'),
+               ablo.camada(10, 'texto', [20, 20, 220, 60], corpo=40)]
+    laudo = ap.laudo(400, 200, camadas)
+    m = ablo.mestre(laudo, ablo.briefing({9: 'fundo', 1: 'imagem', 10: 'titulo'}))
+    bl = next(e for e in m['elementos'] if 9 in e['layer_ids'])
+    assert bl['raiz'] == 9 and bl['funcao'] == 'fundo'
+
+
+def test_ajuste_do_bloco_trocado_para_texto_nao_vai_a_fora_do_canvas():
+    laudo, funcoes = ablo.cena()
+    m = ablo.mestre(laudo, ablo.briefing({**funcoes, 5: 'cta'}))
+    assert 5 not in m['fora_do_canvas']
+    assert any(5 in e['layer_ids'] and 2 in e['layer_ids'] for e in m['elementos'])
+
+
+def test_texto_clipado_fora_da_base_sai_do_formato_e_nao_entra_no_bloco():
+    """Achado ao rodar de novo o e8 com o clipping no laudo (escrito depois da correcao): o texto clipado numa base que
+    ele nao toca nao tem tinta visivel; ia para fora_do_canvas e tambem para o bloco da base."""
+    camadas = [ablo.camada(1, 'pixel', [0, 0, 400, 200]), ablo.camada(2, 'pixel', [10, 10, 390, 120]),
+               ablo.camada(3, 'pixel', [300, 60, 380, 180]), ablo.camada(10, 'texto', [20, 20, 220, 60], corpo=40),
+               ablo.camada(30, 'smart_embutido', [20, 150, 70, 190])]
+    camadas[3]['aparencia']['clipping'] = True
+    laudo = ap.laudo(400, 200, camadas)
+    m = ablo.mestre(laudo, ablo.briefing({1: 'fundo', 2: 'imagem', 3: 'imagem', 10: 'titulo', 30: 'logo_principal'}))
+    assert m['fora_do_canvas'] == [10]
+    assert not any(10 in e['layer_ids'] for e in m['elementos'])

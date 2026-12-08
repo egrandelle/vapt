@@ -16,7 +16,7 @@ import numpy as np
 import pytest
 
 import familia_geometria as G
-import test_derivacao_apoio as ap
+from apoio import derivacao as ap
 from vapt import arquivos, contratos, limites, plataforma
 from vapt.derivacao import familia as F
 from vapt.derivacao import galeria as mg

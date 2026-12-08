@@ -16,7 +16,8 @@ import time
 
 import pytest
 
-import test_derivacao_apoio as ap
+from apoio import derivacao as ap
+from apoio import galeria as agal
 from vapt import limites
 from vapt.derivacao import escala as mesc
 from vapt.derivacao import galeria as mg
@@ -25,40 +26,6 @@ from vapt.derivacao import solver as ms
 
 ORCAMENTO_S = 2.0
 FOLGA = 1e-6
-REGRAS = {'fundo': 'raiz_area', 'sujeito': 'altura', 'titulo': 'altura', 'texto_de_apoio': 'altura', 'cta': 'altura',
-          'grafismo': 'altura', 'logo_principal': 'altura', 'texto_legal': 'altura'}
-
-
-def kv_a():
-    cams = [ap.camada(1, 'pixel', [0, 0, 1920, 1080]), ap.camada(2, 'pixel', [1180, 140, 1820, 1080]),
-            ap.camada(3, 'texto', [120, 160, 1020, 420], corpo=120), ap.camada(4, 'texto', [120, 470, 940, 560], corpo=40),
-            ap.camada(5, 'pixel', [120, 620, 300, 760]), ap.camada(6, 'pixel', [340, 620, 520, 760]),
-            ap.camada(7, 'pixel', [560, 620, 740, 760]), ap.camada(8, 'texto', [120, 820, 480, 900], corpo=44),
-            ap.camada(9, 'pixel', [120, 940, 420, 1020])]
-    funcoes = {1: 'fundo', 2: 'sujeito', 3: 'titulo', 4: 'texto_de_apoio', 5: 'grafismo', 6: 'grafismo', 7: 'grafismo',
-               8: 'cta', 9: 'logo_principal'}
-    ancoras = {'fundo': ('centro', 'meio'), 'sujeito': ('direita', 'base'), 'titulo': ('esquerda', 'topo'),
-               'texto_de_apoio': ('esquerda', 'meio'), 'grafismo': ('esquerda', 'meio'), 'cta': ('esquerda', 'meio'),
-               'logo_principal': ('esquerda', 'base')}
-    formatos = [('v1080x1920', 1080, 1920), ('m300x600', 300, 600), ('s160x600', 160, 600), ('q1080', 1080, 1080),
-                ('r300x250', 300, 250), ('w970x250', 970, 250), ('b728x90', 728, 90)]
-    return ap.laudo(1920, 1080, cams), funcoes, ancoras, formatos
-
-
-def kv_b():
-    cams = [ap.camada(1, 'pixel', [0, 0, 1080, 1920]), ap.camada(2, 'pixel', [390, 100, 690, 200]),
-            ap.camada(3, 'texto', [100, 300, 980, 700], corpo=150), ap.camada(4, 'texto', [140, 760, 940, 880], corpo=44),
-            ap.camada(5, 'pixel', [240, 960, 840, 1080]), ap.camada(6, 'pixel', [240, 1110, 840, 1230]),
-            ap.camada(7, 'pixel', [240, 1260, 840, 1380]), ap.camada(8, 'pixel', [240, 1410, 840, 1530]),
-            ap.camada(9, 'texto', [300, 1620, 780, 1720], corpo=50), ap.camada(10, 'texto', [60, 1868, 1020, 1892], corpo=12)]
-    funcoes = {1: 'fundo', 2: 'logo_principal', 3: 'titulo', 4: 'texto_de_apoio', 5: 'grafismo', 6: 'grafismo',
-               7: 'grafismo', 8: 'grafismo', 9: 'cta', 10: 'texto_legal'}
-    ancoras = {'fundo': ('centro', 'meio'), 'logo_principal': ('centro', 'topo'), 'titulo': ('centro', 'topo'),
-               'texto_de_apoio': ('centro', 'meio'), 'grafismo': ('centro', 'meio'), 'cta': ('centro', 'meio'),
-               'texto_legal': ('centro', 'base')}
-    formatos = [('h1920', 1920, 1080), ('h1280', 1280, 720), ('w970x250', 970, 250), ('b728x90', 728, 90),
-                ('q1080', 1080, 1080), ('r300x250', 300, 250)]
-    return ap.laudo(1080, 1920, cams), funcoes, ancoras, formatos
 
 
 # os formatos devolvidos de cada KV e os que a galeria de antes (ate 19/11) abria com uma versao sem falha
@@ -78,8 +45,8 @@ def _inter(a, b):
 
 @pytest.fixture(scope='module', params=['A', 'B'])
 def galeria(request):
-    laudo, funcoes, ancoras, fmts = {'A': kv_a, 'B': kv_b}[request.param]()
-    b = ap.briefing(funcoes=funcoes, regras=REGRAS, ancoras=ancoras,
+    laudo, funcoes, ancoras, fmts = {'A': agal.kv_a, 'B': agal.kv_b}[request.param]()
+    b = ap.briefing(funcoes=funcoes, regras=agal.REGRAS, ancoras=ancoras,
                     formatos=[ap.formato(i, w, h) for i, w, h in fmts])
     ctx = nd.contexto(laudo, b)
     r = nd.derivar_em_memoria(ctx, specs={})

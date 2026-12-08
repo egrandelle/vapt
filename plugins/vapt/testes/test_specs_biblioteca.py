@@ -9,7 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from conftest import RAIZ_PLUGIN, psd_minimo
+from apoio.job import RAIZ_PLUGIN
+
+from apoio.material import psd_minimo
 from vapt import contratos
 from vapt.job import nucleo
 from vapt.specs import importar, modelo

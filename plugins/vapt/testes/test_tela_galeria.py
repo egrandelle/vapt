@@ -21,19 +21,14 @@ import re
 
 import pytest
 
-import test_derivacao_apoio as ap
-import test_fontes_apoio as fap
-import test_tela_palco as tp
+from apoio import leitura as alei
+from apoio import pagina as apag
+from apoio.galeria import NOTA
 from vapt.tela import estado as te
 from vapt.tela import servidor as ts
 
 APOIO = 'apoio de desenho, não gravado'
-NOTA = 'Escolha uma versão para começar. Nada é gravado nesta versão da tela.'
 SELO_PROPOSTA = 'proposta, não aprovada'
-# vertical e vertical2: proporcao 2,0 e 1,82, o mesmo grupo (derivacao.grupo_proporcao_dif_max); quadrado e faixa
-# tambem voltam da derivacao (troca para o quadrado; proporcao longe da do KV)
-FORMATOS = [('mesma', 640, 320), ('vertical', 160, 320), ('vertical2', 176, 320), ('quadrado', 320, 320),
-            ('faixa', 1920, 192)]
 DEVOLVIDOS = ('vertical', 'vertical2', 'quadrado', 'faixa')
 # decisao 199: a galeria so no arquivo de edicao de cada familia (o vertical2, o maior do grupo vertical); o vertical
 # copia o layout aprovado nele e nao tem galeria propria
@@ -44,36 +39,10 @@ FALHA_INJETADA = {'codigo': 'distancia_menor_que_na_mestre', 'texto': 'O título
 
 
 @pytest.fixture(scope='module')
-def job_galeria(tmp_path_factory):
-    from vapt import contratos
-    from vapt.briefing import modelo as mb
-    from vapt.job import nucleo
-    from vapt.render import autoteste
-    base = tmp_path_factory.mktemp('galeria')
-    fontes = base / 'origem-fontes'
-    fap.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
-    job = base / 'job'
-    nucleo.criar(job, tp._psd_hostil(base / 'origem' / 'kv.psd', autoteste.NOME_PS), fontes=[fontes])
-    r = nucleo.proxima(job, todas=True)
-    assert r.codigo == 0, (r.situacao, r.linhas_humanas)
-    laudo = contratos.ler(job / 'laudo' / 'laudo.json', 'laudo/1')
-    ids = {c['nome']: c['identidade']['layer_id'] for c in laudo['camadas']}
-    funcoes = {ids['fundo-sintetico']: 'fundo', ids[tp.NOME_FORM]: 'titulo', ids['quadrado-sintetico']: 'logo_principal',
-               ids[tp.NOME_APOIO]: 'texto_de_apoio', ids['solto-sintetico']: 'fora_da_peca'}
-    b = ap.briefing(funcoes=funcoes, formatos=[ap.formato(i, w, h) for i, w, h in FORMATOS])
-    b.pop('cabecalho')
-    b.pop('job_id')
-    arq = base / 'fixture.json'
-    arq.write_text(json.dumps(b), encoding='utf-8')
-    mb.importar_teste(job, arq)
-    return job
-
-
-@pytest.fixture(scope='module')
 def conteudo(job_galeria):
-    antes = tp._fotografia(job_galeria)
+    antes = alei.fotografia(job_galeria)
     c = te.montar(job_galeria)
-    assert tp._fotografia(job_galeria) == antes  # so previa: nada gravado
+    assert alei.fotografia(job_galeria) == antes  # so previa: nada gravado
     return c
 
 
@@ -147,50 +116,14 @@ def test_grupo_de_devolvidos_tem_a_galeria_so_no_arquivo_de_edicao(conteudo):
     assert not membros['vertical']['arquivo_de_edicao']
 
 
-def test_rotulo_do_elemento_fantasma_sem_o_aviso_repetido():
-    js = (tp.PASTA_TELA / 'tela.js').read_text(encoding='utf-8')
-    corpo = re.search(r'function rotuloElemento\(e\) \{(.*?)\n  \}', js, re.DOTALL).group(1)
-    assert 'APOIO' not in corpo
-    assert js.count("'apoio de desenho, não gravado'") == 1
-    assert NOTA in (tp.PASTA_TELA / 'tela.html').read_text(encoding='utf-8')
-
-
 # ------------------------------------------------------------------ no Chromium sem janela
-def _abrir(pg, estado, fid):
-    o, g, _co = tp._onde(estado, fid)
-    tp._clicar_aba(pg, 'orientacoes', o['rotulo'])
-    tp._clicar_grupo(pg, g['id'])
-    # 0.10.0 (decisao 199): a familia abre sempre no arquivo de edicao, e as fichas sairam. O formato pedido que nao e
-    # o arquivo de edicao fica na faixa "Como fica em cada arquivo"; o palco e o do arquivo de edicao da familia
-    tp._esperar(pg, '() => document.getElementById("palco").dataset.pronto || ""')
-    # revisao da 0.10.0: o cabecalho diz a medida para o DA; o id do arquivo fica no data-atributo
-    ref = pg.evaluate('() => document.querySelector("#cabecalho-familia .cabecalho-arquivo").dataset.formato')
-    assert tp._no_palco(pg) == ref and fid in [x['id'] for c in g['composicoes'] for x in c['formatos']]
-    return ref
-
-
-def _trocar_para(srv, job, conteudo, gid, fid):
-    """0.10.0 (decisao 199): o teste que edita um formato que nao e o arquivo de edicao da familia troca o arquivo de
-    edicao para ele antes de abrir a pagina, como o ato "Trocar arquivo de edicao" da janela (so sem edicao)."""
-    from vapt import humano
-    from vapt.tela import rascunho as tr_
-    fam = conteudo['familias'][gid]
-    if fam.get('arquivo_de_edicao') == fid:
-        return
-    d = humano.exigir_tela(tr_.COMANDO_TROCAR_ARQUIVO, srv._sessao_humana, confirmado=True)
-    tr_.trocar_arquivo(job, gid, fid, disparo=d, job_id=srv.job_id, laudo_atual=srv.laudo_sha256,
-                       formatos=fam['formatos'])
-
-
-def _variante_no_palco(pg):
-    return pg.evaluate('() => document.getElementById("palco").dataset.variante || ""')
 
 
 def test_galeria_no_palco_do_chromium(job_galeria, conteudo):
     from playwright.sync_api import sync_playwright
 
     from vapt.chromium import navegador
-    antes = tp._fotografia(job_galeria)
+    antes = alei.fotografia(job_galeria)
     c = copy.deepcopy(conteudo)
     # decisao 199: a galeria do grupo vertical fica no arquivo de edicao (o vertical2)
     vs = c['previas']['vertical2']['galeria']['variantes']
@@ -210,12 +143,12 @@ def test_galeria_no_palco_do_chromium(job_galeria, conteudo):
     navegador.apontar_playwright()
     pedidos = []
     with ts.ServidorTela(c) as srv, sync_playwright() as pw:
-        nav, pg = tp._pagina_da_tela(pw, srv, 2048, 720)  # numero-neutro: a tela do Duda (decisao 157)
+        nav, pg = apag.pagina_da_tela(pw, srv, 2048, 720)  # numero-neutro: a tela do Duda (decisao 157)
         pg.on('request', lambda r: pedidos.append(r.url))
         try:
-            _abrir(pg, c['estado'], 'vertical2')
+            apag.abrir(pg, c['estado'], 'vertical2')
             # o grupo devolvido no trilho: o selo das versoes, nunca "sem proposta ainda"
-            selos = tp._textos(pg, '#composicoes [role=tab][aria-selected=true] .mini-selo')
+            selos = apag.textos(pg, '#composicoes [role=tab][aria-selected=true] .mini-selo')
             assert selos == ['Versões para escolher'], selos
             assert not pg.evaluate('() => document.getElementById("galeria").hidden')
             cartoes = pg.evaluate('() => Array.from(document.querySelectorAll("#variantes [role=tab]")).map(b => ['
@@ -231,7 +164,7 @@ def test_galeria_no_palco_do_chromium(job_galeria, conteudo):
                                '.getAttribute("title")') == AVISO_INJETADO['texto']
             assert pg.evaluate('() => document.getElementById("nota-galeria").textContent') == NOTA
             # a primeira variante ja no palco: selo de proposta, sem fantasma
-            assert _variante_no_palco(pg) == vs[0]['id']
+            assert apag.variante_no_palco(pg) == vs[0]['id']
             selo = pg.evaluate('() => document.getElementById("selo-palco").textContent')
             assert SELO_PROPOSTA in selo and 'Sem proposta' not in selo
             assert pg.evaluate('() => document.querySelectorAll("#palco .fantasma").length') == 0
@@ -240,43 +173,43 @@ def test_galeria_no_palco_do_chromium(job_galeria, conteudo):
             assert pg.evaluate('() => document.querySelectorAll("#palco .peca").length') > 0
             # clicar troca o palco
             pg.evaluate('() => document.querySelector("#variantes [role=tab]:nth-child(2)").click()')
-            tp._esperar(pg, '() => document.getElementById("palco").dataset.pronto || ""')
-            assert _variante_no_palco(pg) == vs[1]['id']
+            apag.esperar(pg, '() => document.getElementById("palco").dataset.pronto || ""')
+            assert apag.variante_no_palco(pg) == vs[1]['id']
             assert vs[1]['descricao'] in pg.evaluate('() => document.getElementById("variante-palco").textContent')
             assert AVISO_INJETADO['texto'] in pg.evaluate('() => document.getElementById("variante-palco").textContent')
             assert SELO_PROPOSTA in pg.evaluate('() => document.getElementById("selo-palco").textContent')
             # pelo teclado: seta para baixo leva a proxima
             pg.evaluate('() => document.querySelector("#variantes [aria-selected=true]").focus()')
             pg.keyboard.press('ArrowDown')
-            tp._esperar(pg, '() => document.getElementById("palco").dataset.pronto || ""')
-            assert _variante_no_palco(pg) == vs[2]['id']
+            apag.esperar(pg, '() => document.getElementById("palco").dataset.pronto || ""')
+            assert apag.variante_no_palco(pg) == vs[2]['id']
             assert pg.evaluate('() => document.activeElement.dataset.variante') == vs[2]['id']
             # decisao 199: o outro arquivo do grupo nao abre mais no palco pela ficha (ele copia o arquivo de edicao e
             # aparece em "Como fica em cada arquivo", na etapa da tela); o clique na ficha saiu deste teste
-            texto = pg.evaluate(tp.JS_TEXTO_DA_MOLDURA)
-            assert not tp.IDENTIFICADOR.findall(texto), tp.IDENTIFICADOR.findall(texto)
+            texto = pg.evaluate(apag.JS_TEXTO_DA_MOLDURA)
+            assert not apag.IDENTIFICADOR.findall(texto), apag.IDENTIFICADOR.findall(texto)
             # a faixa abre na primeira versao sem falha, nunca numa que pede ajuste quando ha outra limpa
-            _abrir(pg, c['estado'], 'faixa')
-            assert _variante_no_palco(pg) == vf[1]['id']
+            apag.abrir(pg, c['estado'], 'faixa')
+            assert apag.variante_no_palco(pg) == vf[1]['id']
             assert pg.evaluate('() => document.querySelector("#variantes [role=tab]:nth-child(1) .marca-aviso.forte")'
                                '.textContent') == 'Pede ajuste'
             assert pg.evaluate('() => document.querySelectorAll("#palco .fantasma").length') == 0
             # o formato sem proposta nem versoes: fantasmas e o aviso uma vez so no palco
-            _abrir(pg, c['estado'], 'quadrado')
+            apag.abrir(pg, c['estado'], 'quadrado')
             assert pg.evaluate('() => document.getElementById("galeria").hidden')
-            assert _variante_no_palco(pg) == ''
+            assert apag.variante_no_palco(pg) == ''
             assert pg.evaluate('() => document.querySelectorAll("#palco .rotulo.fantasma").length') > 1
             assert pg.evaluate('() => document.getElementById("palco").textContent').count(APOIO) == 1
-            assert not any(APOIO in t for t in tp._textos(pg, '#palco .etiqueta'))
-            texto = pg.evaluate(tp.JS_TEXTO_DA_MOLDURA)
-            assert not tp.IDENTIFICADOR.findall(texto), tp.IDENTIFICADOR.findall(texto)
+            assert not any(APOIO in t for t in apag.textos(pg, '#palco .etiqueta'))
+            texto = pg.evaluate(apag.JS_TEXTO_DA_MOLDURA)
+            assert not apag.IDENTIFICADOR.findall(texto), apag.IDENTIFICADOR.findall(texto)
             assert pg.evaluate('() => document.querySelectorAll("form, [onerror]").length') == 0
         finally:
             nav.close()
         contagem, origem = dict(srv.contagem), srv.origem
     assert pedidos and all(u.startswith(origem + '/') for u in pedidos), pedidos
     assert contagem['nao_encontrado'] == 0 and contagem['proibido'] == 0 and contagem['sem_cookie'] == 0
-    assert tp._fotografia(job_galeria) == antes
+    assert alei.fotografia(job_galeria) == antes
 
 
 def test_versao_n_e_uma_so_porque_so_o_arquivo_de_edicao_tem_galeria(job_galeria, monkeypatch):
@@ -292,3 +225,14 @@ def test_versao_n_e_uma_so_porque_so_o_arquivo_de_edicao_tem_galeria(job_galeria
     assert 'galeria' not in previas['vertical']
     vs = previas['vertical2']['galeria']['variantes']
     assert [v['ordem'] for v in vs] == list(range(1, len(vs) + 1))
+
+
+def test_a_impressao_da_familia_conta_so_se_ha_galeria():
+    """A lista de versoes da galeria nova depende da medida do conteudo: a quebra de linha aprovada pelo DA troca a
+    lista depois do "Salvar e seguir" (o roteiro do editor de mestre, test_editor_mestre). A impressao da familia
+    (vapt.tela.estado.impressao_das_pecas) conta so se a galeria existe; a lista trocada nao derruba a familia."""
+    from vapt.tela import estado as te
+    formatos = {'f1': {'situacao': 'derivado'}}
+    antes = te.impressao_das_pecas(['f1'], formatos, ['a', 'b', 'c'])
+    assert te.impressao_das_pecas(['f1'], formatos, ['a', 'b__c', 'd']) == antes
+    assert te.impressao_das_pecas(['f1'], formatos, []) != antes

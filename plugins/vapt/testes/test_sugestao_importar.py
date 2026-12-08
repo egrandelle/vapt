@@ -14,7 +14,6 @@ vale agora e a instrucao da skill, e o importador recusa o arquivo que cita um p
 
 Tudo sintetico: laudo, estado e miniaturas inventados na hora; nenhum PSD ou fonte e aberto.
 """
-import hashlib
 import io
 import json
 import os
@@ -25,68 +24,15 @@ from contextlib import redirect_stdout
 
 import pytest
 
+from apoio.sugestao import segredos_falsos
+from apoio import sugestao_importar as asim
 from vapt import cli, contratos, humano
 from vapt.sugestao import importar, pacote
 from vapt.vocabulario import funcoes_de_camada as vf
-from test_sugestao_apoio import camada, laudo, segredos_falsos
-
-OFERTA = 'Oferta Ficticia Coral'
-NOME_GRUPO = 'Grupo Ficticio Marfim'
-
-
-def _estado():
-    return {'esquema': 'estado/1', 'job_id': '0' * 32, 'criado_em': '2026-10-29T10:00:00-03:00',
-            'atualizado_em': '2026-10-29T10:00:00-03:00', 'motor_versao': '0.1.0', 'entradas': {}, 'fases': {},
-            'proxima': {'tipo': 'concluido', 'fase': None, 'o_que_fazer': 'nada'}}
-
-
-def _laudo(segredo=None):
-    nome_logo = 'Logo Ficticio' if segredo is None else 'Logo %s' % segredo
-    return laudo([camada(10, NOME_GRUPO, tipo='grupo'),
-                  camada(11, 'Fundo Ficticio', pai_id=10),
-                  camada(12, 'Titulo Ficticio', tipo='texto', texto=OFERTA, pai_id=10),
-                  camada(13, nome_logo)])
-
-
-def _job(tmp_path, segredo=None):
-    job = tmp_path / 'job'
-    la = _laudo(segredo)
-    estado = _estado()
-    estado['entradas'] = {'entrada/kv.psd': {'sha256': la['origem']['sha256'], 'bytes': 1234,
-                                             'congelada_em': '2026-10-29T10:00:00-03:00'}}
-    contratos.gravar(job / 'estado.json', estado, 'estado/1')
-    contratos.gravar(job / 'laudo' / 'laudo.json', la, 'laudo/1')
-    pacote.refazer_pacotes(job)
-    return job
-
-
-def _sha_pacote(job):
-    return hashlib.sha256((job / 'sugestoes' / 'pacote-modelo.json').read_bytes()).hexdigest()
-
-
-def _sugestoes(job, itens, **extra):
-    dados = {'esquema': 'sugestoes/1', 'pacote_sha256': _sha_pacote(job), 'sugestoes': itens}
-    dados.update(extra)
-    return dados
-
-
-def _escrever(job, dados):
-    arq = job / 'sugestoes' / 'sugestoes.json'
-    arq.parent.mkdir(parents=True, exist_ok=True)
-    texto = dados if isinstance(dados, str) else json.dumps(dados, ensure_ascii=False)
-    arq.write_text(texto, encoding='utf-8')
-    return arq
-
-
-VALIDAS = [{'layer_id': 10, 'funcao': 'grafismo', 'alternativa': 'estrutura'},
-           {'layer_id': 12, 'funcao': 'titulo', 'alternativa': 'texto_de_apoio'},
-           {'layer_id': 13, 'funcao': 'logo_principal', 'alternativa': 'selo'}]
-
-ARQ_VALIDADAS = ('sugestoes', 'sugestoes-validadas.json')
 
 
 def _validadas(job):
-    return job.joinpath(*ARQ_VALIDADAS)
+    return job.joinpath(*asim.ARQ_VALIDADAS)
 
 
 def _numeros(valor, chave=None):
@@ -114,11 +60,11 @@ def test_esquema_usa_as_funcoes_do_dono():
 
 
 def test_esquema_recusa_geometria_campo_extra_e_texto():
-    base = {'esquema': 'sugestoes/1', 'pacote_sha256': 'a' * 64, 'sugestoes': [dict(VALIDAS[0])]}
+    base = {'esquema': 'sugestoes/1', 'pacote_sha256': 'a' * 64, 'sugestoes': [dict(asim.VALIDAS[0])]}
     contratos.validar(base, 'sugestoes/1')
     for ruim in ({'caixa': [0, 0, 10, 10]}, {'escala': 1.5}, {'motivo': 'texto livre'}, {'funcao': 'Titulo'},
                  {'layer_id': 1.5}, {'layer_id': True}):
-        item = dict(VALIDAS[0], **ruim)
+        item = dict(asim.VALIDAS[0], **ruim)
         with pytest.raises(contratos.ErroContrato):
             contratos.validar(dict(base, sugestoes=[item]), 'sugestoes/1')
     with pytest.raises(contratos.ErroContrato):
@@ -129,16 +75,16 @@ def test_esquema_recusa_geometria_campo_extra_e_texto():
 
 # ------------------------------------------------------------------ importador
 def test_sugestao_valida_grava_o_arquivo_validado(tmp_path):
-    job = _job(tmp_path)
-    _escrever(job, _sugestoes(job, VALIDAS))
+    job = asim.job(tmp_path)
+    asim.escrever(job, asim.sugestoes(job, asim.VALIDAS))
     r = importar.importar(job)
     assert set(r) == {'situacao', 'recusa', 'aceitas', 'recusadas', 'gravou'}
     assert r['situacao'] == 'ok' and r['recusa'] is None and r['gravou'] is True
     assert r['aceitas'] == 3 and r['recusadas'] == {}
     v = contratos.ler(_validadas(job), 'sugestoes/1')
-    assert 'modo_dados' not in v and v['pacote_sha256'] == _sha_pacote(job)
-    assert v['arquivo_sha256'] == _laudo()['origem']['sha256'] and v['job_id'] == '0' * 32
-    assert v['sugestoes'] == sorted(VALIDAS, key=lambda i: i['layer_id'])
+    assert 'modo_dados' not in v and v['pacote_sha256'] == asim.sha_pacote(job)
+    assert v['arquivo_sha256'] == asim.laudo_do_job()['origem']['sha256'] and v['job_id'] == '0' * 32
+    assert v['sugestoes'] == sorted(asim.VALIDAS, key=lambda i: i['layer_id'])
     # nenhum numero alem dos ids
     assert {k for k, _ in _numeros(v)} == {'layer_id'}
 
@@ -159,8 +105,8 @@ def test_sugestao_valida_grava_o_arquivo_validado(tmp_path):
     ('logo_principal', 'item_invalido'),
 ])
 def test_sugestao_ruim_e_recusada_e_as_outras_seguem(tmp_path, ruim, codigo):
-    job = _job(tmp_path)
-    _escrever(job, _sugestoes(job, VALIDAS[:2] + [ruim]))
+    job = asim.job(tmp_path)
+    asim.escrever(job, asim.sugestoes(job, asim.VALIDAS[:2] + [ruim]))
     r = importar.importar(job)
     assert r['situacao'] == 'ok' and r['aceitas'] == 2 and r['recusadas'] == {codigo: 1}, r
     v = contratos.ler(_validadas(job), 'sugestoes/1')
@@ -168,16 +114,16 @@ def test_sugestao_ruim_e_recusada_e_as_outras_seguem(tmp_path, ruim, codigo):
 
 
 def test_duas_sugestoes_no_mesmo_alvo_recusam_as_duas(tmp_path):
-    job = _job(tmp_path)
-    _escrever(job, _sugestoes(job, VALIDAS + [{'layer_id': 12, 'funcao': 'cta', 'alternativa': 'titulo'}]))
+    job = asim.job(tmp_path)
+    asim.escrever(job, asim.sugestoes(job, asim.VALIDAS + [{'layer_id': 12, 'funcao': 'cta', 'alternativa': 'titulo'}]))
     r = importar.importar(job)
     assert r['aceitas'] == 2 and r['recusadas'] == {'alvo_repetido': 2}
     assert [i['layer_id'] for i in contratos.ler(_validadas(job), 'sugestoes/1')['sugestoes']] == [10, 13]
 
 
 def test_grupo_do_laudo_e_alvo_valido(tmp_path):
-    job = _job(tmp_path)
-    _escrever(job, _sugestoes(job, [{'layer_id': 10, 'funcao': 'estrutura', 'alternativa': 'grafismo'}]))
+    job = asim.job(tmp_path)
+    asim.escrever(job, asim.sugestoes(job, [{'layer_id': 10, 'funcao': 'estrutura', 'alternativa': 'grafismo'}]))
     assert importar.importar(job)['aceitas'] == 1
 
 
@@ -194,10 +140,10 @@ def test_grupo_do_laudo_e_alvo_valido(tmp_path):
     (lambda d: d.update(pacote_sha256='0' * 64), 'pacote_velho'),
 ])
 def test_arquivo_ruim_e_recusado_inteiro(tmp_path, mexer, codigo):
-    job = _job(tmp_path)
-    dados = _sugestoes(job, VALIDAS)
+    job = asim.job(tmp_path)
+    dados = asim.sugestoes(job, asim.VALIDAS)
     mexer(dados)
-    _escrever(job, dados)
+    asim.escrever(job, dados)
     r = importar.importar(job)
     assert r['situacao'] == 'recusado' and r['recusa'] == codigo and r['aceitas'] == 0, r
     assert not _validadas(job).exists()
@@ -206,35 +152,35 @@ def test_arquivo_ruim_e_recusado_inteiro(tmp_path, mexer, codigo):
 @pytest.mark.parametrize('texto', ['{"esquema": "sugestoes/1", "sugestoes": [', '{"a": NaN}',
                                    '{"esquema": "sugestoes/1", "esquema": "sugestoes/1"}', '[]'])
 def test_json_ruim_e_recusado(tmp_path, texto):
-    job = _job(tmp_path)
-    _escrever(job, texto)
+    job = asim.job(tmp_path)
+    asim.escrever(job, texto)
     r = importar.importar(job)
     assert r['situacao'] == 'recusado' and r['recusa'] in ('json_invalido', 'esquema')
     assert not _validadas(job).exists()
 
 
 def test_sem_arquivo_do_claude(tmp_path):
-    job = _job(tmp_path)
+    job = asim.job(tmp_path)
     r = importar.importar(job)
     assert r['situacao'] == 'recusado' and r['recusa'] == 'sem_sugestoes'
 
 
 def test_pacote_velho_depois_de_refeito_e_recusado(tmp_path):
-    job = _job(tmp_path)
-    dados = _sugestoes(job, VALIDAS)  # cita o pacote de antes da releitura
-    la = _laudo()
+    job = asim.job(tmp_path)
+    dados = asim.sugestoes(job, asim.VALIDAS)  # cita o pacote de antes da releitura
+    la = asim.laudo_do_job()
     la['camadas'][1]['nome'] = 'Fundo Ficticio Novo'
     contratos.gravar(job / 'laudo' / 'laudo.json', la, 'laudo/1')
     pacote.refazer_pacotes(job)
-    assert _sha_pacote(job) != dados['pacote_sha256']
-    _escrever(job, dados)
+    assert asim.sha_pacote(job) != dados['pacote_sha256']
+    asim.escrever(job, dados)
     r = importar.importar(job)
     assert r['recusa'] == 'pacote_velho' and not _validadas(job).exists()
 
 
 def test_pacote_de_outro_kv_e_recusado(tmp_path):
-    job = _job(tmp_path)
-    _escrever(job, _sugestoes(job, VALIDAS))
+    job = asim.job(tmp_path)
+    asim.escrever(job, asim.sugestoes(job, asim.VALIDAS))
     estado = json.loads((job / 'estado.json').read_text(encoding='utf-8'))
     estado['entradas']['entrada/kv.psd']['sha256'] = 'cd' * 32  # o KV foi trocado e o laudo ainda e do antigo
     contratos.gravar(job / 'estado.json', estado, 'estado/1')
@@ -242,22 +188,22 @@ def test_pacote_de_outro_kv_e_recusado(tmp_path):
 
 
 def test_sem_pacote_e_recusado(tmp_path):
-    job = _job(tmp_path)
-    _escrever(job, _sugestoes(job, VALIDAS))
+    job = asim.job(tmp_path)
+    asim.escrever(job, asim.sugestoes(job, asim.VALIDAS))
     (job / 'sugestoes' / 'pacote-modelo.json').unlink()
     assert importar.importar(job)['recusa'] == 'sem_pacote'
 
 
 def test_arquivo_grande_demais_e_recusado(tmp_path):
-    job = _job(tmp_path)
-    _escrever(job, ' ' * (importar.LIMITE_BYTES + 1))
+    job = asim.job(tmp_path)
+    asim.escrever(job, ' ' * (importar.LIMITE_BYTES + 1))
     assert importar.importar(job)['recusa'] == 'grande_demais'
 
 
 def test_atalho_no_lugar_do_arquivo_e_recusado(tmp_path):
-    job = _job(tmp_path)
+    job = asim.job(tmp_path)
     alvo = tmp_path / 'fora.json'
-    alvo.write_text(json.dumps(_sugestoes(job, VALIDAS)), encoding='utf-8')
+    alvo.write_text(json.dumps(asim.sugestoes(job, asim.VALIDAS)), encoding='utf-8')
     try:
         os.symlink(alvo, job / 'sugestoes' / 'sugestoes.json')
     except (OSError, NotImplementedError):
@@ -266,8 +212,9 @@ def test_atalho_no_lugar_do_arquivo_e_recusado(tmp_path):
 
 
 def test_registro_no_log_so_com_contagens(tmp_path):
-    job = _job(tmp_path)
-    _escrever(job, _sugestoes(job, VALIDAS[:2] + [{'layer_id': 99, 'funcao': 'cta', 'alternativa': 'titulo'}]))
+    job = asim.job(tmp_path)
+    asim.escrever(job,
+                  asim.sugestoes(job, asim.VALIDAS[:2] + [{'layer_id': 99, 'funcao': 'cta', 'alternativa': 'titulo'}]))
     importar.importar(job)
     eventos = [json.loads(x) for x in (job / 'log' / 'eventos.jsonl').read_text(encoding='utf-8').splitlines()]
     ev = [e for e in eventos if e['evento'] == importar.EVENTO][-1]
@@ -291,18 +238,18 @@ def test_importar_nao_e_ato_do_da():
 
 
 def test_pacote_pela_cli_devolve_o_sha256_do_pacote(tmp_path):
-    job = _job(tmp_path)
+    job = asim.job(tmp_path)
     codigo, env = _cli('--envelope', 'sugestao', 'pacote', '--job', str(job))
-    assert codigo == 0 and env['ids']['pacote_sha256'] == _sha_pacote(job)
+    assert codigo == 0 and env['ids']['pacote_sha256'] == asim.sha_pacote(job)
 
 
 def test_envelope_so_com_contagens_e_codigos(tmp_path):
     falsos = segredos_falsos()
     segredo = falsos['token do GitHub']
-    job = _job(tmp_path, segredo=segredo)
+    job = asim.job(tmp_path, segredo=segredo)
     ruim = {'layer_id': 13, 'funcao': 'cta', 'alternativa': 'titulo', 'nome': 'Logo %s' % segredo,
-            'texto': OFERTA}
-    _escrever(job, _sugestoes(job, VALIDAS[:2] + [ruim]))
+            'texto': asim.OFERTA}
+    asim.escrever(job, asim.sugestoes(job, asim.VALIDAS[:2] + [ruim]))
     codigo, env = _cli('--envelope', 'sugestao', 'importar', '--job', str(job))
     assert codigo == 0 and env['comando'] == 'sugestao importar' and env['situacao'] == 'ok'
     assert env['contagens'] == {'aceitas': 2, 'recusadas': 1, 'recusa_campo_extra': 1}
@@ -311,7 +258,7 @@ def test_envelope_so_com_contagens_e_codigos(tmp_path):
     tudo = '\n'.join([json.dumps(env, ensure_ascii=False), _validadas(job).read_text(encoding='utf-8'),
                       (job / 'log' / 'eventos.jsonl').read_text(encoding='utf-8')])
     # medicao "Segredo e fonte" (plano, secao 4): 0 ocorrencia do segredo, do nome e do texto
-    for proibido in (segredo, 'Logo', OFERTA, NOME_GRUPO, 'Titulo Ficticio'):
+    for proibido in (segredo, 'Logo', asim.OFERTA, asim.NOME_GRUPO, 'Titulo Ficticio'):
         assert proibido not in tudo, proibido
 
 
@@ -321,11 +268,11 @@ def test_medicao_segredo_em_todos_os_padroes(tmp_path, capsys):
     validado, no envelope e no log."""
     ocorrencias, casos = 0, 0
     for i, segredo in enumerate(segredos_falsos().values()):
-        job = _job(tmp_path / str(i), segredo=segredo)
-        itens = VALIDAS[:2] + [{'layer_id': 13, 'funcao': 'cta', 'alternativa': 'titulo', 'obs': segredo},
+        job = asim.job(tmp_path / str(i), segredo=segredo)
+        itens = asim.VALIDAS[:2] + [{'layer_id': 13, 'funcao': 'cta', 'alternativa': 'titulo', 'obs': segredo},
                                {'layer_id': 11, 'funcao': segredo, 'alternativa': 'fundo'},
                                {'layer_id': segredo, 'funcao': 'fundo', 'alternativa': 'imagem'}]
-        _escrever(job, _sugestoes(job, itens))
+        asim.escrever(job, asim.sugestoes(job, itens))
         codigo, env = _cli('--envelope', 'sugestao', 'importar', '--job', str(job))
         assert codigo == 0 and env['contagens']['aceitas'] == 2 and env['contagens']['recusadas'] == 3
         tudo = '\n'.join([json.dumps(env, ensure_ascii=False), _validadas(job).read_text(encoding='utf-8'),
@@ -338,8 +285,8 @@ def test_medicao_segredo_em_todos_os_padroes(tmp_path, capsys):
 
 
 def test_envelope_da_recusa_inteira(tmp_path):
-    job = _job(tmp_path)
-    _escrever(job, _sugestoes(job, VALIDAS, pacote_sha256='1' * 64))
+    job = asim.job(tmp_path)
+    asim.escrever(job, asim.sugestoes(job, asim.VALIDAS, pacote_sha256='1' * 64))
     codigo, env = _cli('--envelope', 'sugestao', 'importar', '--job', str(job))
     assert codigo == 3 and env['situacao'] == 'recusado'
     assert env['contagens'] == {'aceitas': 0, 'recusadas': 0, 'recusa_pacote_velho': 1}
@@ -361,16 +308,16 @@ def _pacote_antigo_do_modo_c(job):
 
 
 def test_cli_refaz_o_pacote_antigo_do_modo_c_e_recusa_o_sha_velho(tmp_path):
-    job = _job(tmp_path)
+    job = asim.job(tmp_path)
     _pacote_antigo_do_modo_c(job)
-    _escrever(job, _sugestoes(job, VALIDAS))  # cita o pacote antigo
+    asim.escrever(job, asim.sugestoes(job, asim.VALIDAS))  # cita o pacote antigo
     codigo, env = _cli('--envelope', 'sugestao', 'importar', '--job', str(job))
     assert codigo == 3 and env['contagens'].get('recusa_pacote_velho') == 1
     assert 'modo_dados' not in env and 'recusa_modo_c' not in env['contagens']
     assert not _validadas(job).exists()
     novo = contratos.ler(job / 'sugestoes' / 'pacote-modelo.json', 'pacote-modelo/2')
     assert 'modo_dados' not in novo and novo['exposto']['textos'] is True
-    _escrever(job, _sugestoes(job, VALIDAS))
+    asim.escrever(job, asim.sugestoes(job, asim.VALIDAS))
     codigo, env = _cli('--envelope', 'sugestao', 'importar', '--job', str(job))
     assert codigo == 0 and env['contagens']['aceitas'] == 3
 
@@ -382,8 +329,8 @@ def test_cli_fora_de_um_job(tmp_path):
 
 def test_tempo_do_sugestao_importar(tmp_path, capsys):
     """Medicao do plano (secao 4, Tempo): o sugestao importar pela linha de comando, com a partida do Python."""
-    job = _job(tmp_path)
-    _escrever(job, _sugestoes(job, VALIDAS))
+    job = asim.job(tmp_path)
+    asim.escrever(job, asim.sugestoes(job, asim.VALIDAS))
     inicio = time.monotonic()
     proc = subprocess.run([sys.executable, '-I', '-B', '-m', 'vapt', '--envelope', 'sugestao', 'importar',
                            '--job', str(job)], capture_output=True)
@@ -412,8 +359,8 @@ def _arquivo_cru(sha, sugestoes='[]', extra=None):
     ('[]', _aninhado(900)),
 ])
 def test_arquivo_muito_aninhado_e_recusado_inteiro(tmp_path, sugestoes, extra):
-    job = _job(tmp_path)
-    _escrever(job, _arquivo_cru(_sha_pacote(job), sugestoes, extra))
+    job = asim.job(tmp_path)
+    asim.escrever(job, _arquivo_cru(asim.sha_pacote(job), sugestoes, extra))
     r = importar.importar(job)
     assert r['situacao'] == 'recusado' and r['recusa'] in ('json_invalido', 'campo_extra'), r
     assert not _validadas(job).exists()
@@ -422,10 +369,10 @@ def test_arquivo_muito_aninhado_e_recusado_inteiro(tmp_path, sugestoes, extra):
 
 @pytest.mark.parametrize('niveis', [900, 5000])
 def test_item_muito_aninhado_nunca_derruba_o_importador(tmp_path, niveis):
-    job = _job(tmp_path)
-    itens = json.dumps(VALIDAS[:2])[:-1] + \
+    job = asim.job(tmp_path)
+    itens = json.dumps(asim.VALIDAS[:2])[:-1] + \
         ', {"layer_id": 13, "funcao": "cta", "alternativa": "titulo", "obs": %s}]' % _aninhado(niveis)
-    _escrever(job, _arquivo_cru(_sha_pacote(job), itens))
+    asim.escrever(job, _arquivo_cru(asim.sha_pacote(job), itens))
     r = importar.importar(job)
     if r['recusa'] is None:
         assert r['aceitas'] == 2 and r['recusadas'] == {'campo_extra': 1}, r
@@ -434,8 +381,8 @@ def test_item_muito_aninhado_nunca_derruba_o_importador(tmp_path, niveis):
 
 
 def test_cli_com_arquivo_muito_aninhado_sai_como_recusa(tmp_path):
-    job = _job(tmp_path)
-    _escrever(job, _arquivo_cru(_sha_pacote(job), '[' * 100000 + ']' * 100000))
+    job = asim.job(tmp_path)
+    asim.escrever(job, _arquivo_cru(asim.sha_pacote(job), '[' * 100000 + ']' * 100000))
     codigo, env = _cli('--envelope', 'sugestao', 'importar', '--job', str(job))
     assert codigo == 3 and env['situacao'] == 'recusado', env
     assert env['contagens'] == {'aceitas': 0, 'recusadas': 0, 'recusa_json_invalido': 1}

@@ -8,7 +8,6 @@ import sys
 import pytest
 
 from vapt.render import contrato as mc
-from test_derivacao_job import job_der  # noqa: F401  (fixture do job sintetico)
 
 pytestmark = pytest.mark.skipif(sys.platform != 'win32', reason='o isolador dos filhos roda no Windows')
 

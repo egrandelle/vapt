@@ -30,7 +30,6 @@ import contextlib
 import json
 import os
 import platform
-import shutil
 import sys
 import time
 from datetime import datetime
@@ -38,24 +37,26 @@ from pathlib import Path
 
 import pytest
 
-import test_derivacao_apoio as ap
-import test_fontes_apoio as fap
-import test_tela_ato_render as tar
-import test_tela_escrita as tte
-import test_tela_palco as tp
-import test_tela_servidor as tts
+from apoio import derivacao as ap
+from apoio import leitura as alei
+from apoio import job as ajob
+from apoio.derivacao import ROT0
+from apoio import material as amat
+from apoio import pagina as apag
+from apoio import ato_render as aren
+from apoio import servidor as asrv
+from apoio import aprovar as aapr
+from apoio import kv_hostil as ahos
+from apoio import partida as apar
 from vapt import arquivos, contratos
 from vapt.briefing import historico
 from vapt.briefing import modelo as mb
 from vapt.derivacao import nucleo as nd
 from vapt.entrega import aprovacao, nucleo_aprovar, portao
-from vapt.tela import atos as ta
 from vapt.tela import estado as te
-from vapt.tela import servidor as ts
 
 pytestmark = pytest.mark.skipif(sys.platform != 'win32', reason='o isolador dos filhos roda no Windows')
 
-ROT0 = {'graus': 0, 'sentido': None}
 HORIZONTAIS = [('h1', 640, 320), ('h2', 660, 320)]
 VERTICAIS = [('v1', 160, 320), ('v2', 166, 320)]
 QUADRADOS = [('q1', 320, 320), ('q2', 330, 330)]
@@ -63,8 +64,6 @@ FORMATOS = HORIZONTAIS + VERTICAIS + QUADRADOS
 IDS = [fid for fid, _w, _h in FORMATOS]
 AFETADOS = sorted(fid for fid, _w, _h in HORIZONTAIS)
 OUTROS = sorted(set(IDS) - set(AFETADOS))
-USADAS = {'fundo': ('cover', 'centro', 'meio'), 'titulo': ('raiz_area', 'esquerda', 'topo'),
-          'logo_principal': ('raiz_area', 'direita', 'base'), 'texto_de_apoio': ('raiz_area', 'esquerda', 'meio')}
 NOVA_FUNCAO = 'selo'  # a funcao certa do logo, que o DA corrige depois da aprovacao
 NOVA_REGRA = ('raiz_area', 'direita', 'base')
 FRASE_DA_TROCA = 'O logo principal agora \u00e9 o selo.'  # derivacao/diferenca.py, item de tipo funcao
@@ -76,13 +75,6 @@ JS_DIALOGO = '() => document.getElementById("confirmacao").open ? "1" : ""'
 JS_ATO = ('() => { const v = document.documentElement.dataset.estadoAto || "";'
           ' return ["parou", "erro", "cancelado"].includes(v) ? "erro" : v; }')
 SALVO = '() => document.documentElement.dataset.rascunho === "salvo" ? "1" : ""'
-PARADO = '() => ["pendente", "salvando"].includes(document.documentElement.dataset.rascunho) ? "" : "1"'
-
-
-def _campos(tipos):
-    return {'tipos_aceitos': {'id': 'tipos', 'valor': tipos, 'situacao': 'confirmado'},
-            'peso_max': {'id': 'peso', 'valor': {'alvo_bytes': 10 ** 6, 'reprova_acima_bytes': 10 ** 6 + 6000},
-                         'condicao': None, 'situacao': 'confirmado'}}
 
 
 @pytest.fixture(scope='module')
@@ -94,13 +86,13 @@ def modelo(tmp_path_factory):
     from vapt.render import autoteste
     base = tmp_path_factory.mktemp('laco')
     fontes = base / 'origem-fontes'
-    fap.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
+    ajob.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
     job = base / 'job'
-    nucleo.criar(job, tp._psd_hostil(base / 'origem' / 'kv.psd', autoteste.NOME_PS), fontes=[fontes])
+    nucleo.criar(job, amat.psd_hostil(base / 'origem' / 'kv.psd', autoteste.NOME_PS), fontes=[fontes])
     assert nucleo.proxima(job, todas=True).codigo == 0
     formatos = [ap.formato(i, w, h, rotacao=dict(ROT0)) for i, w, h in FORMATOS]
     arquivos.gravar_json_atomico(job / mb.ARQUIVO_FORMATOS, {'tipo': 'formatos_do_job', 'formatos': [
-        {'id': f['id'], 'chave': f['chave'], 'campos': _campos(['image/jpeg', 'image/png'])} for f in formatos]})
+        {'id': f['id'], 'chave': f['chave'], 'campos': aapr.campos(['image/jpeg', 'image/png'])} for f in formatos]})
     estado = nucleo.ler_estado(job)
     estado['fases']['specs']['hash_saidas'] = nucleo.hashes_das_saidas(
         job, next(f for f in mod_fases.ESTEIRA if f.id == 'specs'))
@@ -109,8 +101,8 @@ def modelo(tmp_path_factory):
     assert r.codigo == 0, (r.situacao, r.linhas_humanas)
     laudo = contratos.ler(job / 'laudo' / 'laudo.json', 'laudo/1')
     ids = {c['nome']: c['identidade']['layer_id'] for c in laudo['camadas']}
-    funcoes = {ids['fundo-sintetico']: 'fundo', ids[tp.NOME_FORM]: 'titulo',
-               ids['quadrado-sintetico']: 'logo_principal', ids[tp.NOME_APOIO]: 'texto_de_apoio', ids['solto-sintetico']: 'fora_da_peca'}
+    funcoes = {ids['fundo-sintetico']: 'fundo', ids[amat.NOME_FORM]: 'titulo',
+               ids['quadrado-sintetico']: 'logo_principal', ids[amat.NOME_APOIO]: 'texto_de_apoio', ids['solto-sintetico']: 'fora_da_peca'}
     b = ap.briefing(funcoes=funcoes, formatos=formatos)
     b.pop('cabecalho')
     b.pop('job_id')
@@ -122,22 +114,15 @@ def modelo(tmp_path_factory):
 
 @pytest.fixture
 def job(modelo, tmp_path):
-    destino = tmp_path / 'job'
-    shutil.copytree(modelo['job'], destino)
-    return destino
+    return ajob.copiar_job(modelo, tmp_path)
 
 
 # ------------------------------------------------------------------ as rotas da tela
-def _passo_2(funcoes):
-    return {'funcoes': {str(k): {'funcao': v, 'observacao': None} for k, v in funcoes.items()},
-            'design': {f: {'regra': r, 'x': x, 'y': y} for f, (r, x, y) in USADAS.items()}}
-
-
 def _ato(s, biscoito, nome, dados):
     """Pedido e Confirmar de um ato curto da janela; devolve o codigo do Confirmar."""
-    codigo, p = tte._pedir_ato(s, biscoito, nome=nome, dados=dados)
+    codigo, p = asrv.pedir_ato(s, biscoito, nome=nome, dados=dados)
     assert codigo == 200, (nome, codigo)
-    c2, _cab, corpo = tte._escrever(s, '/api/ato/confirmar', {'pedido': p['pedido'], 'resposta': 'confirmar'},
+    c2, _cab, corpo = asrv.escrever(s, '/api/ato/confirmar', {'pedido': p['pedido'], 'resposta': 'confirmar'},
                                     cookie=biscoito)
     assert c2 == 200, (nome, c2, corpo)
     return c2
@@ -145,31 +130,22 @@ def _ato(s, biscoito, nome, dados):
 
 def _ato_longo(s, biscoito, nome, dados):
     """Pedido (a tarefa do preparo) e Confirmar (a tarefa do ato) de um ato longo; devolve a vista da tarefa no fim."""
-    codigo, _c, corpo = tte._escrever(s, '/api/ato/pedir', {'ato': nome, 'dados': dados}, cookie=biscoito)
+    codigo, _c, corpo = asrv.escrever(s, '/api/ato/pedir', {'ato': nome, 'dados': dados}, cookie=biscoito)
     assert codigo == 202, (nome, codigo, corpo)  # numero-neutro: codigo HTTP
-    v = tar._esperar_fim(s, biscoito, json.loads(corpo)['tarefa'])
+    v = aren.esperar_fim(s, biscoito, json.loads(corpo)['tarefa'])
     assert v['situacao'] == 'feita', (nome, v)
-    codigo, fim = tar._confirmar(s, biscoito, v['resposta']['pedido'])
+    codigo, fim = aren.confirmar(s, biscoito, v['resposta']['pedido'])
     assert codigo == 202, (nome, codigo)  # numero-neutro: codigo HTTP
     assert fim['situacao'] == 'feita', (nome, json.dumps(fim, ensure_ascii=False))
     return fim
 
 
-def _familia_de(conteudo, fid):
-    return next(g for g, f in conteudo['familias'].items() if fid in f['formatos'])
-
-
-def _id_do_logo(conteudo, gid):
-    base = conteudo['editar']({'familia': gid, 'versao': None, 'edicoes': []})
-    return next(e['id'] for e in base['membros'][0]['palco']['elementos'] if e['funcao'] == 'logo_principal')
-
-
 def _escolhas(conteudo):
     """A versao e as edicoes de cada familia: nas familias vertical e quadrada, o logo apagado pelo DA."""
     escolhas = {}
-    sem_logo = {_familia_de(conteudo, 'v1'), _familia_de(conteudo, 'q1')}
+    sem_logo = {alei.familia_de(conteudo, 'v1'), alei.familia_de(conteudo, 'q1')}
     for gid, f in conteudo['familias'].items():
-        edicoes = [{'elemento': _id_do_logo(conteudo, gid), 'acao': 'apagar'}] if gid in sem_logo else []
+        edicoes = [{'elemento': ahos.logo(conteudo, gid), 'acao': 'apagar'}] if gid in sem_logo else []
         escolhas[gid] = {'versao': f['versoes'][0] if f['versoes'] else None, 'confirmada': False,
                          'edicoes': edicoes}
     return escolhas
@@ -186,8 +162,8 @@ def _preparar_pelas_rotas(s, biscoito, job, modelo, conteudo):
     """O briefing do DA pelas rotas que a pagina usa: o rascunho, as tres familias e o salvar."""
     escolhas = _escolhas(conteudo)
     corpo = dict({'job_id': s.job_id, 'laudo_sha256': s.laudo_sha256, 'familias': escolhas},
-                 **_passo_2(modelo['funcoes']))
-    assert tte._escrever(s, '/api/rascunho', corpo, cookie=biscoito)[0] == 200
+                 **apar.passo_2(modelo['funcoes']))
+    assert asrv.escrever(s, '/api/rascunho', corpo, cookie=biscoito)[0] == 200
     for gid, f in escolhas.items():
         _ato(s, biscoito, 'familia', {'familia': gid, 'versao': f['versao'], 'edicoes': f['edicoes'], 'quebras': []})
     _ato(s, biscoito, 'salvar', {'rascunho': _vista(job)})
@@ -265,22 +241,22 @@ def _clicar(pg, seletor):
 
 
 def _salvo(pg):
-    tp._esperar(pg, PARADO)
-    tp._esperar(pg, SALVO)
+    apag.esperar(pg, apag.PARADO)
+    apag.esperar(pg, SALVO)
 
 
 def _confirmar_na_janela(pg, seletor):
-    tp._esperar(pg, '() => document.querySelector(%s).disabled ? "" : "1"' % json.dumps(seletor))
+    apag.esperar(pg, '() => document.querySelector(%s).disabled ? "" : "1"' % json.dumps(seletor))
     _clicar(pg, seletor)
-    tp._esperar(pg, '() => document.getElementById("confirmacao").open ? "1" : ""')
+    apag.esperar(pg, '() => document.getElementById("confirmacao").open ? "1" : ""')
     pg.evaluate('''() => Array.from(document.querySelectorAll("#confirmacao button"))
         .find(b => b.textContent === "Confirmar").click()''')
-    tp._esperar(pg, '() => document.documentElement.dataset.estadoAto === "feito" ? "1" : ""')
+    apag.esperar(pg, '() => document.documentElement.dataset.estadoAto === "feito" ? "1" : ""')
 
 
 def _abrir_painel(pg):
     _clicar(pg, '#passos [data-passo=formatos]')
-    tp._esperar(pg, '() => document.documentElement.dataset.painel || ""', 'pronto')
+    apag.esperar(pg, '() => document.documentElement.dataset.painel || ""', 'pronto')
 
 
 def _situacoes_na_tela(pg):
@@ -293,15 +269,14 @@ def _o_que_mudou_na_tela(pg):
     saida = {}
     for fid in IDS:
         _clicar(pg, '.linha-formato[data-formato="%s"] .linha-abrir' % fid)
-        tp._esperar(pg, '() => document.getElementById("formato-detalhe").dataset.formato', fid)
-        saida[fid] = tp._textos(pg, '#formato-detalhe .mudou-item')
+        apag.esperar(pg, '() => document.getElementById("formato-detalhe").dataset.formato', fid)
+        saida[fid] = apag.textos(pg, '#formato-detalhe .mudou-item')
     return saida
 
 
 def _corrigir_na_pagina(pg, s, job, conteudo, modelo, medidas, entradas_antes):
     """O DA, na pagina: troca a funcao do logo, da a regra e a ancora da funcao nova, confirma as tres familias de novo
     e clica em "Salvar e seguir"."""
-    import test_tela_galeria as tg
     inicio = time.monotonic()
     _clicar(pg, '#passos [data-passo=funcoes]')
     _clicar(pg, '#arvore button[data-camada="%d"]' % modelo['logo'])
@@ -318,21 +293,21 @@ def _corrigir_na_pagina(pg, s, job, conteudo, modelo, medidas, entradas_antes):
     # decisoes-v1.md, 175: a mudanca do passo 2 tira a confirmacao de todas as familias
     inicio = time.monotonic()
     _clicar(pg, '#passos [data-passo=pecas]')
-    tp._esperar(pg, '() => document.getElementById("palco").dataset.pronto || ""')
+    apag.esperar(pg, '() => document.getElementById("palco").dataset.pronto || ""')
     for fid in ('h1', 'v1', 'q1'):
-        tg._abrir(pg, conteudo['estado'], fid)
-        tp._esperar(pg, '() => document.documentElement.dataset.previa === "pronta" ? "1" : ""')
+        apag.abrir(pg, conteudo['estado'], fid)
+        apag.esperar(pg, '() => document.documentElement.dataset.previa === "pronta" ? "1" : ""')
         _confirmar_na_janela(pg, '#confirmar-familia')
     medidas['confirmar_familias_s'] = time.monotonic() - inicio
     inicio = time.monotonic()
     # com as familias confirmadas de novo, a tela pede outro "Salvar e seguir": o botao ligado (correcao do D1)
-    tp._esperar(pg, '() => document.getElementById("salvar-seguir").disabled ? "" : "1"')
+    apag.esperar(pg, '() => document.getElementById("salvar-seguir").disabled ? "" : "1"')
     medidas['salvar_na_pagina'] = True
     # o clique do DA (o mesmo passo de test_editor_mestre). O estadoAto ja vem "feito" da ultima familia confirmada,
     # entao o fim do salvar e esperado no proprio job: a entrada nova do historico
     _confirmar_na_janela(pg, '#salvar-seguir')
     _esperar_entrada_nova(job, entradas_antes)
-    tp._esperar(pg, '() => document.getElementById("salvo").hidden ? "" : "1"')
+    apag.esperar(pg, '() => document.getElementById("salvo").hidden ? "" : "1"')
     medidas['salvar_s'] = time.monotonic() - inicio
 
 
@@ -340,16 +315,19 @@ def _esperar_entrada_nova(job, antes, teto_s=TETO_PREPARO_S):
     limite = time.monotonic() + teto_s
     while len(historico.ler(job)['entradas']) <= antes:
         assert time.monotonic() < limite, 'o "Salvar e seguir" nao gravou entrada nova no historico'
-        time.sleep(0.2)  # numero-neutro: intervalo de leitura do teste
+        # o disco, pela sondagem com teto do apoio; o servidor grava o historico antes de responder ao ato, entao
+        # depois do "feito" da janela isto ja nao espera
+        with contextlib.suppress(AssertionError):
+            apag.esperar_ate(lambda: len(historico.ler(job)['entradas']) > antes, max(0, limite - time.monotonic()))
 
 
 def _renderizar_afetados_na_pagina(pg, medidas):
     inicio = time.monotonic()
     _clicar(pg, '#renderizar-afetados')
-    tp._esperar(pg, JS_DIALOGO, teto_s=TETO_PREPARO_S)
-    lista = tp._textos(pg, '#confirmacao-extra li')
+    apag.esperar(pg, JS_DIALOGO, teto_s=TETO_PREPARO_S)
+    lista = apag.textos(pg, '#confirmacao-extra li')
     pg.evaluate('() => document.querySelector("#confirmacao [data-resposta=sim]").click()')
-    tp._esperar(pg, JS_ATO, 'feito', teto_s=TETO_RENDER_S)
+    apag.esperar(pg, JS_ATO, 'feito', teto_s=TETO_RENDER_S)
     medidas['render_afetados_s'] = time.monotonic() - inicio
     return lista
 
@@ -359,10 +337,10 @@ def _aprovar_na_pagina(pg, formatos, medidas):
     for fid in formatos:
         _clicar(pg, '.linha-formato[data-formato="%s"] .linha-marca' % fid)
     _clicar(pg, '#aprovar-marcados')
-    tp._esperar(pg, JS_DIALOGO, teto_s=TETO_PREPARO_S)
-    nomes = tp._textos(pg, '#confirmacao-extra .final-nome')
+    apag.esperar(pg, JS_DIALOGO, teto_s=TETO_PREPARO_S)
+    nomes = apag.textos(pg, '#confirmacao-extra .final-nome')
     pg.evaluate('() => document.querySelector("#confirmacao [data-resposta=sim]").click()')
-    tp._esperar(pg, JS_ATO, 'feito', teto_s=120)  # numero-neutro: teto do teste para a aprovacao
+    apag.esperar(pg, JS_ATO, 'feito', teto_s=120)  # numero-neutro: teto do teste para a aprovacao
     medidas['aprovar_afetados_s'] = time.monotonic() - inicio
     return nomes
 
@@ -374,13 +352,13 @@ def test_laco_de_correcao_pela_tela(job, modelo):
     from vapt.chromium import navegador
     medidas = {}
     conteudo = te.montar(job)
-    familias = {fid: _familia_de(conteudo, fid) for fid in IDS}
+    familias = {fid: alei.familia_de(conteudo, fid) for fid in IDS}
     assert len(set(familias.values())) == 3, conteudo['familias']  # numero-neutro: tres familias
     for grupo in (HORIZONTAIS, VERTICAIS, QUADRADOS):
         assert len({familias[fid] for fid, _w, _h in grupo}) == 1, (grupo, familias)
-    s = ts.ServidorTela(conteudo, pasta=job, modo_teste=True, atos=ta.atos_do_job(job, conteudo=conteudo)).iniciar()
+    s = asrv.servidor_tela(job, conteudo)
     try:
-        biscoito = tts._entrar(s)
+        biscoito = asrv.entrar(s)
         _preparar_pelas_rotas(s, biscoito, job, modelo, conteudo)
         # o logo so existe nos dois horizontais
         cadeia = _contar_cadeia(job, modelo['logo'])
@@ -406,10 +384,10 @@ def test_laco_de_correcao_pela_tela(job, modelo):
     # a correcao na pagina, com a tela reaberta (um servidor novo, montado do zero)
     conteudo = te.montar(job)
     navegador.apontar_playwright()
-    s = ts.ServidorTela(conteudo, pasta=job, modo_teste=True, atos=ta.atos_do_job(job, conteudo=conteudo)).iniciar()
+    s = asrv.servidor_tela(job, conteudo)
     try:
         with sync_playwright() as pw:
-            nav, pg = tp._pagina_da_tela(pw, s, 1600, 900)  # numero-neutro: janela do teste
+            nav, pg = apag.pagina_da_tela(pw, s, 1600, 900)  # numero-neutro: janela do teste
             try:
                 _abrir_painel(pg)
                 assert _situacoes_na_tela(pg) == {f: 'aprovado' for f in IDS}
@@ -488,10 +466,10 @@ def _corrigir_pelas_rotas(s, biscoito, job, modelo, escolhas):
     novo, pelas rotas que a pagina usa."""
     funcoes = dict(modelo['funcoes'])
     funcoes[modelo['logo']] = NOVA_FUNCAO
-    p2 = _passo_2(funcoes)
+    p2 = apar.passo_2(funcoes)
     p2['design'][NOVA_FUNCAO] = dict(zip(('regra', 'x', 'y'), NOVA_REGRA))
     corpo = dict({'job_id': s.job_id, 'laudo_sha256': s.laudo_sha256, 'familias': escolhas}, **p2)
-    assert tte._escrever(s, '/api/rascunho', corpo, cookie=biscoito)[0] == 200
+    assert asrv.escrever(s, '/api/rascunho', corpo, cookie=biscoito)[0] == 200
     for gid, f in escolhas.items():
         _ato(s, biscoito, 'familia', {'familia': gid, 'versao': f['versao'], 'edicoes': f['edicoes'], 'quebras': []})
 
@@ -503,10 +481,10 @@ def test_salvar_e_seguir_volta_depois_de_mudar_o_passo_2(job, modelo):
     correcao, ela dizia "Briefing salvo" e a pagina deixava o botao desligado."""
     from vapt.briefing import salvar
     conteudo = te.montar(job)
-    s = ts.ServidorTela(conteudo, pasta=job, modo_teste=True, atos=ta.atos_do_job(job, conteudo=conteudo)).iniciar()
+    s = asrv.servidor_tela(job, conteudo)
     try:
         with _preparo():
-            biscoito = tts._entrar(s)
+            biscoito = asrv.entrar(s)
             _corrigir_pelas_rotas(s, biscoito, job, modelo, _preparar_pelas_rotas(s, biscoito, job, modelo, conteudo))
             assert salvar.pendencias(job, conteudo) == []
             gravada = {x['layer_id']: x['funcao']['valor'] for x in mb.ler(job)['funcoes']}[modelo['logo']]
@@ -526,10 +504,10 @@ def test_o_que_mudou_bate_com_a_derivacao_gravada(job, modelo):
     afetado, o da troca de funcao. Antes da correcao, ele dizia que o formato voltou para o DA, que as caixas vinham da
     galeria e que o titulo, o logo e o apoio andaram ate 47 px."""
     conteudo = te.montar(job)
-    s = ts.ServidorTela(conteudo, pasta=job, modo_teste=True, atos=ta.atos_do_job(job, conteudo=conteudo)).iniciar()
+    s = asrv.servidor_tela(job, conteudo)
     try:
         with _preparo():
-            biscoito = tts._entrar(s)
+            biscoito = asrv.entrar(s)
             escolhas = _preparar_pelas_rotas(s, biscoito, job, modelo, conteudo)
             antes = {f: _derivacao_sem_funcao(job, f) for f in AFETADOS}
             _corrigir_pelas_rotas(s, biscoito, job, modelo, escolhas)

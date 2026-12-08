@@ -305,7 +305,7 @@ def _eventos_expostos(job):
 
 
 def _job_com_specs(kv_s2, nome):
-    import test_specs_apoio as apoio
+    from apoio import specs as apoio
     specs = kv_s2['pasta'] / ('specs-' + nome) / 'veiculo'
     specs.mkdir(parents=True)
     (specs / 'vertical.html').write_text(apoio.html_vertical(), encoding='utf-8')

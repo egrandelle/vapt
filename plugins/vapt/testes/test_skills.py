@@ -41,11 +41,11 @@ from pathlib import Path
 
 import pytest
 
-from vapt import cli
-from apoio_skills import (ATOS_DO_DA, CHAVE_DO_ENVELOPE, CITACAO_DE_PASSO, CITACAO_DE_SECAO, CITACAO_DE_SECAO_LOCAL,
+from apoio.skills import (ATOS_DO_DA, CHAVE_DO_ENVELOPE, CITACAO_DE_PASSO, CITACAO_DE_SECAO, CITACAO_DE_SECAO_LOCAL,
                           LIMITE_DE_LINHAS, PEDIDOS, RECUSA_SOLTA, REFERENCIAS_DO_PLUGIN, chave_declarada,
                           esquema_do_envelope, frontmatter, passos_por_nome, pedidos_do_esquema, titulos)
-from test_pacote import compilar_palavras, palavras_de_cliente, palavras_do_ambiente
+from apoio import sugestao as asug
+from vapt import cli
 
 RAIZ_PLUGIN = Path(__file__).resolve().parents[1]
 SKILLS = RAIZ_PLUGIN / 'skills'
@@ -583,13 +583,13 @@ def test_pede_das_skills_esta_no_esquema():
     assert not re.search(r'/vapt:|\b(?:volte|indique|rode|siga)\b', tela.split('`pede`', 1)[1], re.I)
 
 
-@pytest.mark.skipif(palavras_do_ambiente() is None,
+@pytest.mark.skipif(asug.palavras_do_ambiente() is None,
                     reason='defina VAPT_PALAVRAS_PROIBIDAS com o arquivo de palavras, fora do repositorio')
 def test_skills_sem_palavra_proibida():
-    palavras = palavras_do_ambiente()
+    palavras = asug.palavras_do_ambiente()
     # o motivo nunca repete a palavra achada, para a mensagem do teste nao virar ocorrencia
-    achados = [_rel(a) for _, a in _todos_os_arquivos() if palavras_de_cliente(_ler(a), palavras)
-               or palavras_de_cliente(_rel(a), palavras)]
+    achados = [_rel(a) for _, a in _todos_os_arquivos() if asug.palavras_de_cliente(_ler(a), palavras)
+               or asug.palavras_de_cliente(_rel(a), palavras)]
     assert achados == []
 
 
@@ -748,10 +748,10 @@ def test_autoverificacao_skill_da_tabela_faltando(tmp_path):
 
 
 def test_autoverificacao_palavras_proibidas_inventadas():
-    padroes = compilar_palavras(['Marca Inventada Zeta'], ['ZQX'])
-    assert palavras_de_cliente('Leia a peça da marca-inventada-zeta.', padroes)
-    assert palavras_de_cliente('O job ZQX abriu.', padroes)
-    assert palavras_de_cliente(_ler(SKILLS / 'doctor' / 'SKILL.md'), padroes) == []
+    padroes = asug.compilar_palavras(['Marca Inventada Zeta'], ['ZQX'])
+    assert asug.palavras_de_cliente('Leia a peça da marca-inventada-zeta.', padroes)
+    assert asug.palavras_de_cliente('O job ZQX abriu.', padroes)
+    assert asug.palavras_de_cliente(_ler(SKILLS / 'doctor' / 'SKILL.md'), padroes) == []
 
 
 # ------------------------------------------------------------------ as linhas do motor: analisador

@@ -21,18 +21,19 @@ import random
 
 import pytest
 
-import test_derivacao_apoio as ap
-from test_tela_grupo import HORIZONTAIS, REF, _caixas_da_previa, _familia, conteudo_grupo, job_grupo  # noqa: F401
+from apoio import derivacao as ap
+from apoio import leitura as alei
+from apoio import job as ajob
+from apoio import grupo as agru
+from apoio import kv_hostil as ahos
+from apoio import material as amat
+from apoio import servidor as asrv
 from vapt import contratos
 from vapt.briefing import modelo as mb
 from vapt.tela import edicao as ed
 from vapt.tela import rascunho as tr
 
 EXATO = 1e-9  # numero-neutro: folga do float nas contas exatas
-
-
-def _esticar(eid, kx, ky, **extra):
-    return dict({'elemento': eid, 'acao': 'esticar', 'fator_x': kx, 'fator_y': ky}, **extra)
 
 
 # ------------------------------------------------------------------ 1. os esquemas
@@ -62,19 +63,19 @@ CAIXA = {'elemento': 'el41', 'acao': 'caixa', 'caixa': [0.1, 0.1, 0.3, 0.2], 'do
 
 
 @pytest.mark.parametrize('edicao, vale', [
-    (_esticar('el41', 1.5, 1), True),
-    (_esticar('el41', 1.5, 1, fx=0, fy=0.5), True),
-    (_esticar('el41', 1, 0.3, fx=0.5, fy=1), True),
+    (alei.esticar('el41', 1.5, 1), True),
+    (alei.esticar('el41', 1.5, 1, fx=0, fy=0.5), True),
+    (alei.esticar('el41', 1, 0.3, fx=0.5, fy=1), True),
     ({'elemento': 'el41', 'acao': 'esticar', 'fator_y': 1}, False),
     ({'elemento': 'el41', 'acao': 'esticar', 'fator_x': 1.5}, False),
-    (_esticar('el41', 0, 1), False),
-    (_esticar('el41', -1, 1), False),
-    (_esticar('el41', 1.5, 1, elementos=['el41', 'el42']), False),
-    (_esticar('el41', 1.5, 1, fator=2), False),
+    (alei.esticar('el41', 0, 1), False),
+    (alei.esticar('el41', -1, 1), False),
+    (alei.esticar('el41', 1.5, 1, elementos=['el41', 'el42']), False),
+    (alei.esticar('el41', 1.5, 1, fator=2), False),
     ({'elemento': 'el41', 'acao': 'escalar', 'fator': 2, 'fator_x': 2}, False),
     ({'elemento': 'el41', 'acao': 'mover', 'dx': 0.1, 'dy': 0, 'fator_y': 2}, False),
     ({'elemento': 'el41', 'acao': 'escalar', 'fator': 2, 'esticado': True}, False),
-    (_esticar('el41', 1.5, 1, esticado=True), False),
+    (alei.esticar('el41', 1.5, 1, esticado=True), False),
     (dict(CAIXA, esticado=True), True),
     (dict(CAIXA), True),
 ])
@@ -88,11 +89,11 @@ C = [100.0, 50.0, 200.0, 150.0]
 
 
 @pytest.mark.parametrize('alca, edicao, esperado', [
-    ('e', _esticar('a', 1.5, 1, fx=0, fy=0.5), [100.0, 50.0, 250.0, 150.0]),
-    ('w', _esticar('a', 1.5, 1, fx=1, fy=0.5), [50.0, 50.0, 200.0, 150.0]),
-    ('s', _esticar('a', 1, 0.5, fx=0.5, fy=0), [100.0, 50.0, 200.0, 100.0]),
-    ('n', _esticar('a', 1, 2, fx=0.5, fy=1), [100.0, -50.0, 200.0, 150.0]),
-    ('meio', _esticar('a', 2, 0.5), [50.0, 75.0, 250.0, 125.0]),
+    ('e', alei.esticar('a', 1.5, 1, fx=0, fy=0.5), [100.0, 50.0, 250.0, 150.0]),
+    ('w', alei.esticar('a', 1.5, 1, fx=1, fy=0.5), [50.0, 50.0, 200.0, 150.0]),
+    ('s', alei.esticar('a', 1, 0.5, fx=0.5, fy=0), [100.0, 50.0, 200.0, 100.0]),
+    ('n', alei.esticar('a', 1, 2, fx=0.5, fy=1), [100.0, -50.0, 200.0, 150.0]),
+    ('meio', alei.esticar('a', 2, 0.5), [50.0, 75.0, 250.0, 125.0]),
 ])
 def test_aplicar_estica_em_volta_do_ponto_fixo(alca, edicao, esperado):
     depois, apagados, _t, mexidos = ed.aplicar({'a': list(C), 'b': [0.0, 0.0, 10.0, 10.0]}, [edicao], 400, 200)
@@ -106,7 +107,7 @@ def test_aplicar_recusa_acao_desconhecida():
 
 
 def test_escalar_depois_do_esticar_mantem_a_deformacao():
-    eds = [_esticar('a', 1.5, 1, fx=0, fy=0.5), {'elemento': 'a', 'acao': 'escalar', 'fator': 2.0}]
+    eds = [alei.esticar('a', 1.5, 1, fx=0, fy=0.5), {'elemento': 'a', 'acao': 'escalar', 'fator': 2.0}]
     c = ed.aplicar({'a': list(C)}, eds, 400, 200)[0]['a']
     assert c[2] - c[0] == pytest.approx(3 * (C[2] - C[0]), abs=EXATO)
     assert c[3] - c[1] == pytest.approx(2 * (C[3] - C[1]), abs=EXATO)
@@ -116,8 +117,8 @@ def test_escalar_depois_do_esticar_mantem_a_deformacao():
 
 # ------------------------------------------------------------------ 4 e 5. o tamanho por eixo e os limites
 def test_escalas_xy_e_escalas():
-    eds = [{'elemento': 'a', 'acao': 'escalar', 'fator': 2.0}, _esticar('a', 1.5, 0.5),
-           {'elemento': 'a', 'elementos': ['a', 'b'], 'acao': 'escalar', 'fator': 0.5}, _esticar('c', 1, 3)]
+    eds = [{'elemento': 'a', 'acao': 'escalar', 'fator': 2.0}, alei.esticar('a', 1.5, 0.5),
+           {'elemento': 'a', 'elementos': ['a', 'b'], 'acao': 'escalar', 'fator': 0.5}, alei.esticar('c', 1, 3)]
     assert ed.escalas_xy(eds) == {'a': pytest.approx((1.5, 0.5)), 'b': pytest.approx((0.5, 0.5)),
                                   'c': pytest.approx((1.0, 3.0))}
     # escalas() e o de antes: o tamanho proporcional, sem o esticar
@@ -132,15 +133,15 @@ def test_escalas_xy_e_escalas():
 
 
 @pytest.mark.parametrize('eds, fora', [
-    ([_esticar('a', 11, 1)], ['a']),
-    ([_esticar('a', 0.2, 1)], ['a']),
-    ([_esticar('a', 1, 0.2)], ['a']),
-    ([_esticar('a', 4, 1), {'elemento': 'a', 'acao': 'escalar', 'fator': 3}], ['a']),
-    ([_esticar('a', 0.3, 0.3), {'elemento': 'a', 'acao': 'escalar', 'fator': 6}], []),
-    ([_esticar('a', 10, 0.25)], []),
-    ([_esticar('a', 1e308, 1), _esticar('a', 1e-308, 1)], ['a']),
-    ([_esticar('a', 1, 1e-308), _esticar('a', 1, 1e308)], ['a']),
-    ([_esticar('a', 3, 1), _esticar('b', 0.5, 2)], []),
+    ([alei.esticar('a', 11, 1)], ['a']),
+    ([alei.esticar('a', 0.2, 1)], ['a']),
+    ([alei.esticar('a', 1, 0.2)], ['a']),
+    ([alei.esticar('a', 4, 1), {'elemento': 'a', 'acao': 'escalar', 'fator': 3}], ['a']),
+    ([alei.esticar('a', 0.3, 0.3), {'elemento': 'a', 'acao': 'escalar', 'fator': 6}], []),
+    ([alei.esticar('a', 10, 0.25)], []),
+    ([alei.esticar('a', 1e308, 1), alei.esticar('a', 1e-308, 1)], ['a']),
+    ([alei.esticar('a', 1, 1e-308), alei.esticar('a', 1, 1e308)], ['a']),
+    ([alei.esticar('a', 3, 1), alei.esticar('b', 0.5, 2)], []),
 ])
 def test_escala_fora_confere_cada_eixo(eds, fora):
     assert ed.escala_fora(eds) == fora
@@ -148,12 +149,12 @@ def test_escala_fora_confere_cada_eixo(eds, fora):
 
 def test_escala_fora_por_eixo_passa_o_que_ja_estava_gravado_fora():
     # o eixo ja gravado fora do limite passa enquanto nao vai mais longe dele; o outro eixo segue a regra
-    antes = [_esticar('a', 0.2, 1)]
+    antes = [alei.esticar('a', 0.2, 1)]
     assert ed.escala_fora(antes) == ['a']
     assert ed.escala_fora(antes, antes) == []
-    assert ed.escala_fora(antes + [_esticar('a', 1.1, 1.5)], antes) == []
-    assert ed.escala_fora(antes + [_esticar('a', 0.9, 1)], antes) == ['a']
-    assert ed.escala_fora(antes + [_esticar('a', 1, 11)], antes) == ['a']
+    assert ed.escala_fora(antes + [alei.esticar('a', 1.1, 1.5)], antes) == []
+    assert ed.escala_fora(antes + [alei.esticar('a', 0.9, 1)], antes) == ['a']
+    assert ed.escala_fora(antes + [alei.esticar('a', 1, 11)], antes) == ['a']
 
 
 def test_escala_fora_sem_esticar_e_a_de_antes():
@@ -204,7 +205,7 @@ def test_esticar_nao_encaixa_a_borda_que_anda():
     b = [203.0, 500.0, 253.0, 550.0]
     assert 3 < tol
     caixas = {'a': list(a), 'b': list(b)}
-    novas, _ap, _t, mexidos, alinhados = ed.editar(caixas, [_esticar('a', 1.5, 1, fx=0, fy=0.5)], W, H)
+    novas, _ap, _t, mexidos, alinhados = ed.editar(caixas, [alei.esticar('a', 1.5, 1, fx=0, fy=0.5)], W, H)
     assert novas['a'] == pytest.approx([100.0, 100.0, 250.0, 150.0], abs=EXATO)
     assert novas['b'] == b and alinhados == [] and mexidos == ['a']
     # o mover ate o mesmo lugar encaixa na linha do vizinho (o encaixe da 185 continua no mover)
@@ -217,15 +218,15 @@ def test_esticar_tira_so_a_intencao_do_eixo_que_mudou():
     alinhar = [{'elemento': 'a', 'acao': 'alinhar', 'alvo': 'margem_esquerda', 'referencia': 'margem'},
                {'elemento': 'a', 'acao': 'alinhar', 'alvo': 'topo', 'referencia': 'margem'}]
     assert {i['eixo'] for i in ed.intencoes(alinhar)} == {'x', 'y'}
-    assert [i['eixo'] for i in ed.intencoes(alinhar + [_esticar('a', 1.5, 1, fx=0, fy=0.5)])] == ['y']
-    assert [i['eixo'] for i in ed.intencoes(alinhar + [_esticar('a', 1, 0.8, fx=0.5, fy=0)])] == ['x']
-    assert ed.intencoes(alinhar + [_esticar('a', 1.2, 0.8)]) == []
-    assert len(ed.intencoes(alinhar + [_esticar('a', 1, 1)])) == 2
+    assert [i['eixo'] for i in ed.intencoes(alinhar + [alei.esticar('a', 1.5, 1, fx=0, fy=0.5)])] == ['y']
+    assert [i['eixo'] for i in ed.intencoes(alinhar + [alei.esticar('a', 1, 0.8, fx=0.5, fy=0)])] == ['x']
+    assert ed.intencoes(alinhar + [alei.esticar('a', 1.2, 0.8)]) == []
+    assert len(ed.intencoes(alinhar + [alei.esticar('a', 1, 1)])) == 2
 
 
 def test_esticar_nao_tira_o_elemento_do_grupo():
     g = [{'elemento': 'a', 'elementos': ['a', 'b', 'c'], 'acao': 'mover', 'dx': 0.0, 'dy': 0.1}]
-    assert ed.grupos(g + [_esticar('b', 1.5, 1, fx=0, fy=0.5)]) == ed.grupos(g) == [['a', 'b', 'c']]
+    assert ed.grupos(g + [alei.esticar('b', 1.5, 1, fx=0, fy=0.5)]) == ed.grupos(g) == [['a', 'b', 'c']]
 
 
 # ------------------------------------------------------------------ 9. quem pode esticar
@@ -299,11 +300,11 @@ def test_quem_pode_esticar_no_bloco(el, frase):
 # ------------------------------------------------------------------ 10 e 11. esticados e a caixa copiada
 def test_esticados():
     assert ed.esticados([]) == []
-    assert ed.esticados([_esticar('b', 1.5, 1), _esticar('a', 1, 2)]) == ['a', 'b']
-    assert ed.esticados([_esticar('a', 1.5, 1), dict(CAIXA, elemento='a')]) == []
+    assert ed.esticados([alei.esticar('b', 1.5, 1), alei.esticar('a', 1, 2)]) == ['a', 'b']
+    assert ed.esticados([alei.esticar('a', 1.5, 1), dict(CAIXA, elemento='a')]) == []
     assert ed.esticados([dict(CAIXA, elemento='a', esticado=True)]) == ['a']
-    assert ed.esticados([_esticar('a', 1.5, 1), {'elemento': 'a', 'acao': 'apagar'}]) == []
-    assert ed.esticados([_esticar('a', 1.5, 1), {'elemento': 'a', 'acao': 'escalar', 'fator': 2}]) == ['a']
+    assert ed.esticados([alei.esticar('a', 1.5, 1), {'elemento': 'a', 'acao': 'apagar'}]) == []
+    assert ed.esticados([alei.esticar('a', 1.5, 1), {'elemento': 'a', 'acao': 'escalar', 'fator': 2}]) == ['a']
     assert ed.esticados([{'elemento': 'a', 'acao': 'escalar', 'fator': 2}]) == []
 
 
@@ -387,37 +388,36 @@ def test_transformacao_da_copia_sem_esticado_e_a_de_antes():
 # ------------------------------------------------------------------ 13 e 14. a previa e o estado no job sintetico
 def _ids(conteudo):
     """{'titulo', 'circulo', 'fundo', 'garrafa', 'copo'}: os ids dos elementos do packshot sintetico."""
-    from test_tela_grupo import NOMES
     els = conteudo['estado']['funcoes']['palco_kv']['elementos']
     por_nome = {e['nome']: e['id'] for e in els}
-    return {k: por_nome[v] for k, v in NOMES.items()}
+    return {k: por_nome[v] for k, v in amat.NOMES.items()}
 
 
 def test_previa_estica_o_circulo_e_os_outros_arquivos_seguem(job_grupo, conteudo_grupo):  # noqa: F811
-    gid = _familia(conteudo_grupo)
+    gid = agru.familia(conteudo_grupo)
     circulo = _ids(conteudo_grupo)['circulo']
-    antes = _caixas_da_previa(conteudo_grupo['editar']({'familia': gid, 'versao': None, 'edicoes': []}))
+    antes = alei.caixas_da_previa(conteudo_grupo['editar']({'familia': gid, 'versao': None, 'edicoes': []}))
     r = conteudo_grupo['editar']({'familia': gid, 'versao': None,
-                                  'edicoes': [_esticar(circulo, 1.5, 1, fx=0, fy=0.5)]})
+                                  'edicoes': [alei.esticar(circulo, 1.5, 1, fx=0, fy=0.5)]})
     assert r is not None and r['recusas'] == []
-    depois = _caixas_da_previa(r)
-    a, d = antes[REF][circulo], depois[REF][circulo]
+    depois = alei.caixas_da_previa(r)
+    a, d = antes[agru.REF][circulo], depois[agru.REF][circulo]
     assert d[2] - d[0] == pytest.approx(1.5 * (a[2] - a[0]), abs=0.01)
     assert d[3] - d[1] == pytest.approx(a[3] - a[1], abs=0.01)
     assert d[0] == pytest.approx(a[0], abs=0.01)
     razao = (d[2] - d[0]) / (d[3] - d[1])
-    for fid, _w, _h in HORIZONTAIS:
-        if fid != REF:
+    for fid, _w, _h in agru.HORIZONTAIS:
+        if fid != agru.REF:
             c = depois[fid][circulo]
             assert (c[2] - c[0]) / (c[3] - c[1]) == pytest.approx(razao, abs=1e-3), fid
 
 
 def test_previa_estica_a_peca_do_circulo_junto(job_grupo, conteudo_grupo):  # noqa: F811
-    gid = _familia(conteudo_grupo)
+    gid = agru.familia(conteudo_grupo)
     circulo = _ids(conteudo_grupo)['circulo']
     r = conteudo_grupo['editar']({'familia': gid, 'versao': None,
-                                  'edicoes': [_esticar(circulo, 1.5, 1, fx=0, fy=0.5)]})
-    m = next(x for x in r['membros'] if x['formato'] == REF)
+                                  'edicoes': [alei.esticar(circulo, 1.5, 1, fx=0, fy=0.5)]})
+    m = next(x for x in r['membros'] if x['formato'] == agru.REF)
     el = next(e for e in m['palco']['elementos'] if e['id'] == circulo)
     pecas = [p for p in m['palco']['pecas'] if p['elemento'] == circulo]
     assert pecas
@@ -426,10 +426,10 @@ def test_previa_estica_a_peca_do_circulo_junto(job_grupo, conteudo_grupo):  # no
 
 
 def test_previa_recusa_o_esticar_do_titulo(job_grupo, conteudo_grupo):  # noqa: F811
-    gid = _familia(conteudo_grupo)
+    gid = agru.familia(conteudo_grupo)
     titulo = _ids(conteudo_grupo)['titulo']
     sem = conteudo_grupo['editar']({'familia': gid, 'versao': None, 'edicoes': []})
-    r = conteudo_grupo['editar']({'familia': gid, 'versao': None, 'edicoes': [_esticar(titulo, 1.5, 1)]})
+    r = conteudo_grupo['editar']({'familia': gid, 'versao': None, 'edicoes': [alei.esticar(titulo, 1.5, 1)]})
     assert r['recusas'] == [{'elemento': titulo, 'acao': 'esticar', 'texto': ed.TEXTO_ESTICAR_TEXTO}]
     assert ed.hash_dos_layouts(r) == ed.hash_dos_layouts(sem)
 
@@ -445,9 +445,8 @@ def test_estado_manda_quem_pode_esticar(conteudo_grupo):  # noqa: F811
 
 # ------------------------------------------------------------------ 15. o rascunho e o Editor.conferir
 def test_rascunho_e_previa_recusam_o_esticar_fora(job_grupo, conteudo_grupo):  # noqa: F811
-    import test_tela_grupo as tgr
     job = job_grupo['job']
-    gid = _familia(conteudo_grupo)
+    gid = agru.familia(conteudo_grupo)
     circulo = _ids(conteudo_grupo)['circulo']
     laudo = tr.laudo_sha256(job)
     job_id = conteudo_grupo['estado']['job_id']
@@ -457,19 +456,20 @@ def test_rascunho_e_previa_recusam_o_esticar_fora(job_grupo, conteudo_grupo):  #
                 'familias': {gid: {'versao': None, 'confirmada': False, 'edicoes': edicoes}}}
     try:
         with pytest.raises(tr.ErroRascunho) as erro:
-            tr.gravar(job, mandar([_esticar(circulo, 11.0, 1)]), job_id=job_id, laudo_atual=laudo,
+            tr.gravar(job, mandar([alei.esticar(circulo, 11.0, 1)]), job_id=job_id, laudo_atual=laudo,
                       origem='rascunho')
         assert erro.value.motivo == 'escala'
         assert not (job / tr.ARQUIVO).exists()
-        gravado = tr.gravar(job, mandar([_esticar(circulo, 10.0, 0.25, fx=0, fy=0.5)]), job_id=job_id,
+        gravado = tr.gravar(job, mandar([alei.esticar(circulo, 10.0, 0.25, fx=0, fy=0.5)]), job_id=job_id,
                             laudo_atual=laudo, origem='rascunho')
         assert gravado['familias'][gid]['edicoes'][0]['fator_x'] == 10.0
     finally:
-        tgr._limpar_rascunho(job)
+        ajob.limpar_rascunho(job)
     garrafa = _ids(conteudo_grupo)['garrafa']
-    grupo = _esticar(circulo, 1.5, 1, elementos=[circulo, garrafa])
+    grupo = alei.esticar(circulo, 1.5, 1, elementos=[circulo, garrafa])
     assert conteudo_grupo['editar']({'familia': gid, 'versao': None, 'edicoes': [grupo]}) is None
-    assert conteudo_grupo['editar']({'familia': gid, 'versao': None, 'edicoes': [_esticar(circulo, 0.1, 1)]}) is None
+    assert conteudo_grupo['editar']({'familia': gid, 'versao': None,
+                                     'edicoes': [alei.esticar(circulo, 0.1, 1)]}) is None
 
 
 # ------------------------------------------------------------------ 16. o palco por eixo
@@ -494,22 +494,20 @@ def test_mapear_vai_por_eixo():
 def test_salvar_nao_confunde_o_esticar_recusado_com_o_texto(tmp_path):
     import shutil
 
-    import test_tela_salvar as tts_
-    import test_tela_servidor as tts
     from vapt.briefing import salvar as bs
     from vapt.tela import estado as te
     modelo = _modelo_salvar(tmp_path)
     job = tmp_path / 'job-salvar'
     shutil.copytree(modelo['job'], job)
     conteudo = te.montar(job)
-    gv = tts_._familia_de(conteudo, 'v1')
-    titulo = tts_._titulo(conteudo, gv)
+    gv = alei.familia_de(conteudo, 'v1')
+    titulo = alei.titulo(conteudo, gv)
     base = conteudo['editar']({'familia': gv, 'versao': None, 'edicoes': []})
     apoio = next(e['id'] for e in base['membros'][0]['palco']['elementos'] if e['funcao'] == 'texto_de_apoio')
-    s = tts_._servidor(job, conteudo)
+    s = asrv.servidor_tela(job, conteudo)
     try:
-        biscoito = tts._entrar(s)
-        tts_._preparar_rascunho(job, modelo, s, biscoito, conteudo)
+        biscoito = asrv.entrar(s)
+        ahos.preparar_rascunho(job, modelo, s, biscoito, conteudo)
         assert bs.pendencias(job, conteudo) == []
     finally:
         s.parar()
@@ -517,7 +515,7 @@ def test_salvar_nao_confunde_o_esticar_recusado_com_o_texto(tmp_path):
     gravado = json.loads(arq.read_text(encoding='utf-8'))
     # o arquivo forjado: um esticar no titulo da familia confirmada, sem passar pela tela
     forjado = copy.deepcopy(gravado)
-    forjado['familias'][gv]['edicoes'].append(_esticar(titulo, 1.5, 1, fx=0, fy=0.5))
+    forjado['familias'][gv]['edicoes'].append(alei.esticar(titulo, 1.5, 1, fx=0, fy=0.5))
     arq.write_text(json.dumps(forjado), encoding='utf-8')
     codigos = [p for p in bs.pendencias(job, conteudo) if p.get('familia') == gv]
     assert not [p for p in codigos if p['codigo'] == 'texto_sem_caractere'], codigos
@@ -531,24 +529,22 @@ def test_salvar_nao_confunde_o_esticar_recusado_com_o_texto(tmp_path):
 
 def _modelo_salvar(tmp_path):
     """O job do test_tela_salvar (o fixture modelo, de escopo de modulo la), montado aqui."""
-    import test_fontes_apoio as fap
-    import test_tela_palco as tp
-    import test_tela_salvar as tts_
     from vapt.job import nucleo
     from vapt.render import autoteste
     base = tmp_path / 'modelo'
     fontes = base / 'origem-fontes'
-    fap.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
+    ajob.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
     job = base / 'job'
-    nucleo.criar(job, tp._psd_hostil(base / 'origem' / 'kv.psd', autoteste.NOME_PS), fontes=[fontes])
+    nucleo.criar(job, amat.psd_hostil(base / 'origem' / 'kv.psd', autoteste.NOME_PS), fontes=[fontes])
     r = nucleo.proxima(job, todas=True)
     assert r.codigo == 0, (r.situacao, r.linhas_humanas)
     laudo = contratos.ler(job / 'laudo' / 'laudo.json', 'laudo/1')
     ids = {c['nome']: c['identidade']['layer_id'] for c in laudo['camadas']}
-    funcoes = {ids['fundo-sintetico']: 'fundo', ids[tp.NOME_FORM]: 'titulo', ids['quadrado-sintetico']: 'logo_principal',
-               ids[tp.NOME_APOIO]: 'texto_de_apoio', ids['solto-sintetico']: 'fora_da_peca'}
+    funcoes = {ids['fundo-sintetico']: 'fundo', ids[amat.NOME_FORM]: 'titulo',
+               ids['quadrado-sintetico']: 'logo_principal',
+               ids[amat.NOME_APOIO]: 'texto_de_apoio', ids['solto-sintetico']: 'fora_da_peca'}
     b = ap.briefing(funcoes=funcoes, formatos=[ap.formato(i, w, h, rotacao={'graus': 0, 'sentido': None})
-                                               for i, w, h in tts_.FORMATOS])
+                                               for i, w, h in ahos.FORMATOS])
     b.pop('cabecalho')
     b.pop('job_id')
     arq = base / 'fixture.json'

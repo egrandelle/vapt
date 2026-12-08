@@ -17,6 +17,9 @@ Geradores:
 """
 from pathlib import Path
 
+from apoio import job as ajob
+from apoio import material as amat
+
 LARGURA, ALTURA = 540, 960
 FORMATOS = ['1080x1920', '1080x1080', '300x600', '970x250']
 # o papel de cada camada e o nome dela no PSD
@@ -39,9 +42,8 @@ def psd(destino, ps):
     from PIL import Image
     from psd_tools import PSDImage
 
-    import test_fontes_apoio as fap
-    import test_render_apoio as rap
-    import test_tela_palco as tp
+    from apoio import fontes as fap
+    from apoio import render as rap
     p = PSDImage.new('RGB', (LARGURA, ALTURA), color=(255, 255, 255))
     p.create_pixel_layer(Image.new('RGBA', (LARGURA, ALTURA), (0, 110, 60, 255)), name=NOMES['background'])
     g = p.create_group(name=NOMES['01'])
@@ -51,26 +53,26 @@ def psd(destino, ps):
                          left=0)
     g.create_pixel_layer(Image.new('RGBA', (220, 220), (0, 60, 160, 255)), name=NOMES['grafismo'], top=40, left=300)
     t1 = g.create_pixel_layer(Image.new('RGBA', (240, 40), (20, 20, 20, 255)), name=NOMES['titulo'], top=80, left=30)
-    fap._virar_texto(t1, [('HOAX', 0, 36.0, 0)], [ps], fap.largura('HOAX', 36.0, avancos=tp.AVANCOS), x=32.0, y=114.0)
+    fap.virar_texto(t1, [('HOAX', 0, 36.0, 0)], [ps], fap.largura('HOAX', 36.0, avancos=amat.AVANCOS), x=32.0, y=114.0)
     t2 = g.create_pixel_layer(Image.new('RGBA', (300, 30), (20, 20, 20, 255)), name=NOMES['apoio'], top=400, left=30)
-    fap._virar_texto(t2, [('VOX AH HOAX', 0, 20.0, 0)], [ps], fap.largura('VOX AH HOAX', 20.0, avancos=tp.AVANCOS),
+    fap.virar_texto(t2, [('VOX AH HOAX', 0, 20.0, 0)], [ps], fap.largura('VOX AH HOAX', 20.0, avancos=amat.AVANCOS),
                      x=32.0, y=424.0)
     g.create_pixel_layer(Image.new('RGBA', (140, 80), (255, 255, 255, 255)), name=NOMES['logo'], top=850, left=380)
     g2 = p.create_group(name=NOMES['02'])
     g2.create_pixel_layer(Image.new('RGBA', (LARGURA, ALTURA), (20, 40, 200, 255)), name=NOMES['outro'])
     g2.visible = False
-    return rap._salvar(p, destino)
+    return rap.salvar_psd(p, destino)
 
 
 def criar(base):
     """O job em base/job, com a folha portalteste.csv; devolve (job, {papel: layer_id}, laudo)."""
-    import test_fontes_apoio as fap
+    from apoio import fontes as fap
     from vapt import contratos
     from vapt.job import nucleo
     from vapt.render import autoteste
     base = Path(base)
     fontes = base / 'origem-fontes'
-    fap.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
+    ajob.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
     specs = base / 'origem-specs'
     specs.mkdir(parents=True, exist_ok=True)
     (specs / 'portalteste.csv').write_bytes(('Formato\n' + ''.join(f + '\n' for f in FORMATOS)).encode('utf-8'))

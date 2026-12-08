@@ -9,7 +9,7 @@ import pytest
 from vapt import arquivos, contratos
 from vapt.sugestao import miniaturas as mod_miniaturas
 from vapt.sugestao import pacote
-from test_sugestao_apoio import (ARQUIVO_CLIENTE, CAMINHO_CLIENTE, FONTE_PS, camada, laudo, laudo_cheio_de_conteudo,
+from apoio.sugestao import (ARQUIVO_CLIENTE, CAMINHO_CLIENTE, FONTE_PS, camada, laudo, laudo_cheio_de_conteudo,
                                  segredos_falsos)
 
 CHAVES_DO_REFAZER = {'camadas', 'miniaturas', 'segredos_bloqueados', 'pacote_modelo', 'pacote_specs',
@@ -358,8 +358,8 @@ def test_conferir_pacotes_que_falha_fecha_tudo(tmp_path, monkeypatch):
 
 
 def test_refazer_pacotes_refaz_tambem_o_pacote_das_specs(tmp_path):
-    import test_specs_apoio as apoio
-    from conftest import psd_minimo
+    from apoio import specs as apoio
+    from apoio.material import psd_minimo
     from vapt.job import nucleo
     from vapt.specs import importar
     origem = tmp_path / 'origem-specs' / 'globo'

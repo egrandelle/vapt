@@ -11,7 +11,7 @@ escrita do projeto (sem travessao nem meia-risca).
 import json
 import re
 
-from conftest import RAIZ_PLUGIN
+from apoio.job import RAIZ_PLUGIN
 
 import vapt
 

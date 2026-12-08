@@ -7,8 +7,8 @@ sentinela) nao vai ao arquivo. O job e o de nucleo.criar, so com o estado.json: 
 """
 import pytest
 
-import test_derivacao_apoio as ap
-from conftest import linhas_do_rastro, rastro_do_job
+from apoio import derivacao as ap
+from apoio.leitura import linhas_do_rastro, rastro_do_job
 from vapt import __version__, arquivos, contratos
 from vapt.briefing import modelo as mb
 from vapt.derivacao import formatos as mod_formatos

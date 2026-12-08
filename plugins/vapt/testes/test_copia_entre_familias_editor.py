@@ -20,58 +20,25 @@ import threading
 
 import pytest
 
-import test_familia_diagonal as tfd
-from vapt import contratos, limites, plataforma
+from apoio import copia_familias as acop
+from apoio import diagonal as adia
+from apoio import servidor as asrv
+from vapt import contratos, limites
 from vapt.derivacao import nucleo as nd
 from vapt.derivacao import proposta
 from vapt.tela import edicao
-from vapt.tela import estado as te
 from vapt.tela import rascunho as tr
-from sinteticos import kv_diagonal as KD
-
-PLAT = plataforma.obter()
-FORMATOS = [('f1080x1920', 1080, 1920), ('f1080x1350', 1080, 1350), ('f300x600', 300, 600),
-            ('f1920x1080', 1920, 1080)]
-
-
-def _criar(base):
-    if PLAT.nome in ('sem-suporte', 'mac'):
-        pytest.skip('sem isolador neste sistema')
-    j = KD.criar_job(base, FORMATOS)
-    j['conteudo'] = te.montar(j['job'])
-    j['el'] = {papel: 'el%d' % lid for papel, lid in j['ids'].items()}
-    j['editor'] = j['conteudo']['editar'].__self__
-    j['gid'] = {fid: tfd._familia_de(j['conteudo'], fid) for fid, _w, _h in FORMATOS}
-    return j
 
 
 @pytest.fixture(scope='module')
 def job(tmp_path_factory):
-    return _criar(tmp_path_factory.mktemp('copia-215'))
+    return acop.criar(tmp_path_factory.mktemp('copia-215'))
 
 
 def _irmas(j, fid):
     gid = j['gid'][fid]
     return next([g['id'] for g in o['grupos']] for o in j['conteudo']['estado']['orientacoes']
                 if any(g['id'] == gid for g in o['grupos']))
-
-
-def _edicoes_o(el):
-    return [{'elemento': el['assinatura'], 'acao': 'mover', 'dx': -0.02, 'dy': -0.01},
-            {'elemento': el['titulo'], 'acao': 'escalar', 'fator': 0.9, 'fx': 0, 'fy': 0},
-            {'elemento': el['texto'], 'acao': 'texto', 'texto': 'VOX AH\nHOAX VA AH'},
-            {'elemento': el['titulo'], 'acao': 'alinhar_texto', 'alinhamento': 'centro'},
-            {'elemento': el['verde'], 'acao': 'apagar'}]
-
-
-def _quebras_o(j):
-    # o titulo 'HOAX\rVA' numa linha so (a quebra de linha da familia do DA)
-    return [{'elemento': j['el']['titulo'], 'layer_id': j['ids']['titulo'], 'manter': [], 'inseridas': [],
-             'origem': 'da', 'aprovada': True}]
-
-
-def _f(versao=None, edicoes=(), quebras=()):
-    return {'versao': versao, 'confirmada': False, 'edicoes': list(edicoes), 'quebras': list(quebras)}
 
 
 def _valida_familia(f):
@@ -120,8 +87,8 @@ def test_origens_da_copia_sem_mestre_propria_guarda_nem_spec_a_confirmar(job, mo
 @pytest.fixture(scope='module')
 def copia_1920_1350(job):
     ed, g = job['editor'], job['gid']
-    f_o = _f(edicoes=_edicoes_o(job['el']), quebras=_quebras_o(job))
-    f_d = _f(edicoes=[{'elemento': job['el']['assinatura'], 'acao': 'mover', 'dx': 0.01, 'dy': 0}])
+    f_o = acop.familia_dada(edicoes=acop.edicoes_o(job['el']), quebras=acop.quebras_o(job))
+    f_d = acop.familia_dada(edicoes=[{'elemento': job['el']['assinatura'], 'acao': 'mover', 'dx': 0.01, 'dy': 0}])
     r = ed.copia_entre_familias(g['f1080x1350'], g['f1080x1920'], f_o, f_d)
     return f_o, f_d, r
 
@@ -145,7 +112,7 @@ def test_copia_do_maior_para_o_menor(job, copia_1920_1350):
     assert c['quebras'] == [job['ids']['titulo']]
     # a familia de antes, para o Desfazer de um clique (resposta 2 do Duda)
     assert c['antes'] == {'versao': None, 'edicoes': f_d['edicoes'], 'quebras': []}
-    _valida_familia(dict(_f(r['versao'], r['edicoes'], r['quebras']), copiado_de=c))
+    _valida_familia(dict(acop.familia_dada(r['versao'], r['edicoes'], r['quebras']), copiado_de=c))
     # o destino com a copia: os copiados, o texto, o alinhamento e o apagado
     p = job['conteudo']['editar']({'familia': g['f1080x1350'], 'versao': r['versao'], 'edicoes': r['edicoes'],
                                    'quebras': r['quebras']}, antes=r['edicoes'])
@@ -160,7 +127,9 @@ def test_copia_do_maior_para_o_menor(job, copia_1920_1350):
 
 def test_copia_do_menor_para_o_maior_pede_ajuste(job):
     ed, g = job['editor'], job['gid']
-    r = ed.copia_entre_familias(g['f1080x1920'], g['f1080x1350'], _f(edicoes=_edicoes_o(job['el'])[:2]), _f())
+    r = ed.copia_entre_familias(g['f1080x1920'], g['f1080x1350'],
+                                acop.familia_dada(edicoes=acop.edicoes_o(job['el'])[:2]),
+                                acop.familia_dada())
     assert 'motivo' not in r, r
     assert r['s'] == 1.0 and r['origem_menor'] is True
     p = job['conteudo']['editar']({'familia': g['f1080x1920'], 'versao': r['versao'], 'edicoes': r['edicoes'],
@@ -171,7 +140,8 @@ def test_copia_do_menor_para_o_maior_pede_ajuste(job):
     # resposta 1 do Duda: do menor para o maior a copia pede ajuste, com ou sem piso furado
     assert r['situacao'] == 'pede_ajuste' and r['copiado_de']['situacao'] == 'pede_ajuste'
     # do maior para o menor, nunca origem_menor
-    assert ed.copia_entre_familias(g['f1080x1350'], g['f1080x1920'], _f(), _f())['origem_menor'] is False
+    assert ed.copia_entre_familias(g['f1080x1350'], g['f1080x1920'], acop.familia_dada(),
+                                   acop.familia_dada())['origem_menor'] is False
 
 
 def test_copia_oferecida_do_300x600_para_o_1080x1920_passa_na_conferencia(job):
@@ -181,8 +151,8 @@ def test_copia_oferecida_do_300x600_para_o_1080x1920_passa_na_conferencia(job):
     destino = g['f1080x1920']
     assert {'familia': g['f300x600'], 'arquivo': 'f300x600'}.items() <= next(
         x for x in job['conteudo']['familias'][destino]['copiar_de'] if x['familia'] == g['f300x600']).items()
-    for f_o in (_f(), _f(edicoes=_edicoes_o(job['el'])[:2])):
-        r = ed.copia_entre_familias(destino, g['f300x600'], f_o, _f())
+    for f_o in (acop.familia_dada(), acop.familia_dada(edicoes=acop.edicoes_o(job['el'])[:2])):
+        r = ed.copia_entre_familias(destino, g['f300x600'], f_o, acop.familia_dada())
         assert r.get('motivo') != 'ERRO_NA_COPIA', r
 
 
@@ -190,29 +160,31 @@ def test_copia_guarda_na_familia_de_antes_os_avisos_que_tira(job):
     # o Desfazer devolve o aviso de arquivo trocado e o de layout mudado (nada calado)
     ed, g = job['editor'], job['gid']
     trocado, mudou = {'de': 'f300x600', 'para': 'f1080x1350'}, ['f1080x1350']
-    f_d = dict(_f(edicoes=[{'elemento': job['el']['assinatura'], 'acao': 'mover', 'dx': 0.01, 'dy': 0}]),
+    f_d = dict(acop.familia_dada(edicoes=[{'elemento': job['el']['assinatura'], 'acao': 'mover', 'dx': 0.01, 'dy': 0}]),
                arquivo_trocado=trocado, layout_mudou=mudou)
-    r = ed.copia_entre_familias(g['f1080x1350'], g['f1080x1920'], _f(), f_d)
+    r = ed.copia_entre_familias(g['f1080x1350'], g['f1080x1920'], acop.familia_dada(), f_d)
     assert 'motivo' not in r, r
     antes = r['copiado_de']['antes']
     assert antes['arquivo_trocado'] == trocado and antes['layout_mudou'] == mudou
-    _valida_familia(dict(_f(r['versao'], r['edicoes'], r['quebras']), copiado_de=r['copiado_de']))
+    _valida_familia(dict(acop.familia_dada(r['versao'], r['edicoes'], r['quebras']), copiado_de=r['copiado_de']))
     # sem os avisos, a familia de antes nao leva os campos
-    r = ed.copia_entre_familias(g['f1080x1350'], g['f1080x1920'], _f(), _f())
+    r = ed.copia_entre_familias(g['f1080x1350'], g['f1080x1920'], acop.familia_dada(), acop.familia_dada())
     assert 'arquivo_trocado' not in r['copiado_de']['antes'] and 'layout_mudou' not in r['copiado_de']['antes']
 
 
 def test_copia_com_escala_pequena_e_recusada(job):
     ed, g = job['editor'], job['gid']
-    r = ed.copia_entre_familias(g['f300x600'], g['f1080x1920'], _f(), _f())
+    r = ed.copia_entre_familias(g['f300x600'], g['f1080x1920'], acop.familia_dada(), acop.familia_dada())
     assert r['motivo'] == 'ESCALA_PEQUENA' and r['s'] < float(limites.valor('derivacao.grupo_escala_min'))
 
 
 def test_copia_guardada_por_editor_e_refeita_com_outra_origem(job):
     ed, g = job['editor'], job['gid']
-    a = ed.copia_entre_familias(g['f1080x1350'], g['f1080x1920'], _f(), _f())
-    assert ed.copia_entre_familias(g['f1080x1350'], g['f1080x1920'], _f(), _f()) is a
-    b = ed.copia_entre_familias(g['f1080x1350'], g['f1080x1920'], _f(edicoes=_edicoes_o(job['el'])[:1]), _f())
+    a = ed.copia_entre_familias(g['f1080x1350'], g['f1080x1920'], acop.familia_dada(), acop.familia_dada())
+    assert ed.copia_entre_familias(g['f1080x1350'], g['f1080x1920'], acop.familia_dada(), acop.familia_dada()) is a
+    b = ed.copia_entre_familias(g['f1080x1350'], g['f1080x1920'],
+                                acop.familia_dada(edicoes=acop.edicoes_o(job['el'])[:1]),
+                                acop.familia_dada())
     assert b is not a and b['edicoes'] != a['edicoes']
 
 
@@ -222,8 +194,9 @@ def test_copia_congelada_o_destino_nao_le_a_origem(job, copia_1920_1350):
     dados = {'familia': g['f1080x1350'], 'versao': r['versao'], 'edicoes': r['edicoes'], 'quebras': r['quebras']}
     h = edicao.hash_dos_layouts(job['conteudo']['editar'](dados, antes=r['edicoes']))
     # a origem muda depois (outra copia dela e calculada): o destino gravado nao muda
-    job['editor'].copia_entre_familias(g['f1080x1350'], g['f1080x1920'], _f(edicoes=_edicoes_o(job['el'])[:2]),
-                                       _f())
+    job['editor'].copia_entre_familias(g['f1080x1350'], g['f1080x1920'],
+                                       acop.familia_dada(edicoes=acop.edicoes_o(job['el'])[:2]),
+                                       acop.familia_dada())
     assert edicao.hash_dos_layouts(job['conteudo']['editar'](dados, antes=r['edicoes'])) == h
 
 
@@ -246,7 +219,7 @@ def test_conferir_recusa_a_caixa_diferente_da_gravada(job, copia_1920_1350):
 def test_recusas_sem_layout_fonte_e_erro_na_copia(job, monkeypatch):
     ed, g = job['editor'], job['gid']
     destino, origem = g['f1080x1350'], g['f1080x1920']
-    f_o = _f(edicoes=_edicoes_o(job['el'])[:3])
+    f_o = acop.familia_dada(edicoes=acop.edicoes_o(job['el'])[:3])
     # SEM_LAYOUT: o arquivo de edicao da origem sem layout
     real = proposta.layout_da_familia
 
@@ -255,7 +228,7 @@ def test_recusas_sem_layout_fonte_e_erro_na_copia(job, monkeypatch):
         return {f: None for f in saida} if familia['familia'] == origem else saida
     monkeypatch.setattr(proposta, 'layout_da_familia', sem_origem)
     ed._copias.clear()
-    assert ed.copia_entre_familias(destino, origem, f_o, _f()) == {'motivo': 'SEM_LAYOUT'}
+    assert ed.copia_entre_familias(destino, origem, f_o, acop.familia_dada()) == {'motivo': 'SEM_LAYOUT'}
     monkeypatch.setattr(proposta, 'layout_da_familia', real)
     # FONTE (214): o texto copiado que a face nao cobre nas linhas do destino
     real_texto = ed._texto
@@ -273,7 +246,7 @@ def test_recusas_sem_layout_fonte_e_erro_na_copia(job, monkeypatch):
     monkeypatch.setattr(proposta, 'edicoes_da_copia', eds)
     monkeypatch.setattr(ed, '_texto', texto)
     ed._copias.clear()
-    r = ed.copia_entre_familias(destino, origem, f_o, _f())
+    r = ed.copia_entre_familias(destino, origem, f_o, acop.familia_dada())
     assert r['motivo'] == 'FONTE' and r['elemento'] == job['el']['texto'] and 'caractere X' in r['texto']
     monkeypatch.setattr(ed, '_texto', real_texto)
     monkeypatch.setattr(proposta, 'edicoes_da_copia', real_eds)
@@ -287,7 +260,7 @@ def test_recusas_sem_layout_fonte_e_erro_na_copia(job, monkeypatch):
         return lay_t
     monkeypatch.setattr(proposta, 'copia_entre_familias', torta)
     ed._copias.clear()
-    r = ed.copia_entre_familias(destino, origem, f_o, _f())
+    r = ed.copia_entre_familias(destino, origem, f_o, acop.familia_dada())
     assert r['motivo'] == 'ERRO_NA_COPIA' and r['detalhe']
     monkeypatch.setattr(proposta, 'copia_entre_familias', real_copia)
     ed._copias.clear()
@@ -295,10 +268,11 @@ def test_recusas_sem_layout_fonte_e_erro_na_copia(job, monkeypatch):
 
 def test_dois_fios_na_previa_e_na_copia(job):
     ed, g = job['editor'], job['gid']
-    dados = {'familia': g['f1080x1920'], 'versao': None, 'edicoes': _edicoes_o(job['el'])[:2], 'quebras': []}
+    dados = {'familia': g['f1080x1920'], 'versao': None, 'edicoes': acop.edicoes_o(job['el'])[:2], 'quebras': []}
     sozinha = edicao.hash_dos_layouts(job['conteudo']['editar'](dados))
     ed._copias.clear()
-    args = (g['f1080x1350'], g['f1080x1920'], _f(edicoes=_edicoes_o(job['el'])[:1]), _f())
+    args = (g['f1080x1350'], g['f1080x1920'], acop.familia_dada(edicoes=acop.edicoes_o(job['el'])[:1]),
+            acop.familia_dada())
     copia_sozinha = ed.copia_entre_familias(*args)
     ed._copias.clear()
     saida, erros = {}, []
@@ -340,39 +314,37 @@ def _copiar_confirmar_e_salvar(j, f_o):
     todas as familias e clica "Salvar e seguir". Devolve o rascunho gravado."""
     from vapt.tela import atos as ta
     from vapt.tela import servidor as ts
-    import test_tela_escrita as tte
-    import test_tela_servidor as tts
     conteudo, g = j['conteudo'], j['gid']
     destino, origem = g['f1080x1350'], g['f1080x1920']
     s = ts.ServidorTela(conteudo, pasta=j['job'], modo_teste=True,
                         atos=ta.atos_do_job(j['job'], conteudo=conteudo)).iniciar()
     try:
-        biscoito = tts._entrar(s)
-        familias = {gid: _f(tfd._versao_limpa(conteudo, gid)) for gid in conteudo['familias']}
-        familias[origem], familias[destino] = f_o, _f()
+        biscoito = asrv.entrar(s)
+        familias = {gid: acop.familia_dada(adia.versao_limpa(conteudo, gid)) for gid in conteudo['familias']}
+        familias[origem], familias[destino] = f_o, acop.familia_dada()
         corpo = dict({'job_id': s.job_id, 'laudo_sha256': s.laudo_sha256, 'familias': familias},
-                     **tfd._passo_2_diagonal(j['funcoes']))
-        assert tte._escrever(s, '/api/rascunho', corpo, cookie=biscoito)[0] == 200
+                     **adia.passo_2_diagonal(j['funcoes']))
+        assert asrv.escrever(s, '/api/rascunho', corpo, cookie=biscoito)[0] == 200
         vista = {'de': {k: f_o[k] for k in ('versao', 'edicoes', 'quebras')},
                  'para': {'versao': None, 'edicoes': [], 'quebras': []}}
-        tfd._ato(s, biscoito, 'familia_copiar', {'familia': destino, 'de': origem, 'vista': vista})
+        adia.ato(s, biscoito, 'familia_copiar', {'familia': destino, 'de': origem, 'vista': vista})
         dados = json.loads((j['job'] / tr.ARQUIVO).read_text(encoding='utf-8'))
         for gid, f in dados['familias'].items():
-            tfd._ato(s, biscoito, 'familia', {'familia': gid, 'versao': f['versao'], 'edicoes': f['edicoes'],
+            adia.ato(s, biscoito, 'familia', {'familia': gid, 'versao': f['versao'], 'edicoes': f['edicoes'],
                                               'quebras': f.get('quebras') or []})
         dados = json.loads((j['job'] / tr.ARQUIVO).read_text(encoding='utf-8'))
         vista = {k: dados[k] for k in ('job_id', 'laudo_sha256', 'familias', 'funcoes', 'cobertas', 'design',
                                        'design_camadas') if k in dados}
-        tfd._ato(s, biscoito, 'salvar', {'rascunho': vista})
+        adia.ato(s, biscoito, 'salvar', {'rascunho': vista})
     finally:
         s.parar()
     return dados
 
 
 def test_previa_igual_ao_salvar_com_a_copia(tmp_path):
-    j = _criar(tmp_path)
+    j = acop.criar(tmp_path)
     conteudo, el, g = j['conteudo'], j['el'], j['gid']
-    f_o = _f(edicoes=_edicoes_o(el), quebras=_quebras_o(j))
+    f_o = acop.familia_dada(edicoes=acop.edicoes_o(el), quebras=acop.quebras_o(j))
     gravado = _copiar_confirmar_e_salvar(j, f_o)
     fd = gravado['familias'][g['f1080x1350']]
     r = {'versao': fd['versao'], 'edicoes': fd['edicoes'], 'quebras': fd.get('quebras') or []}
@@ -381,7 +353,7 @@ def test_previa_igual_ao_salvar_com_a_copia(tmp_path):
     p = conteudo['editar']({'familia': g['f1080x1350'], 'versao': r['versao'], 'edicoes': r['edicoes'],
                             'quebras': r['quebras']}, antes=r['edicoes'])
     m = next(x for x in p['membros'] if x['formato'] == 'f1080x1350')
-    fids = [f for f, _w, _h in FORMATOS]
+    fids = [f for f, _w, _h in acop.FORMATOS]
     ds = {fid: contratos.ler(j['job'] / nd.PASTA / ('%s.json' % fid), nd.ESQUEMA) for fid in fids}
     d = ds['f1080x1350']
     # o briefing diz de onde veio o layout, e a derivacao grava o registro (E8, salvar.montar)
@@ -390,7 +362,7 @@ def test_previa_igual_ao_salvar_com_a_copia(tmp_path):
     assert comp['copiado_de'] == {k: fd['copiado_de'][k] for k in ('familia', 'arquivo', 'para', 's', 'situacao')}
     reg = next(x for x in d['registros'] if x['codigo'] == 'layout_de_outra_familia')
     assert reg['medidas']['familia'] == g['f1080x1920'] and reg['medidas']['arquivo'] == 'f1080x1920'
-    tfd._confere_igual(m, d)
+    adia.confere_igual(m, d)
     copiados = {e['elemento'] for e in r['edicoes'] if e['acao'] == 'caixa'}
     for x in d['elementos']:
         if x['id'] in copiados:

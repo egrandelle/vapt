@@ -3,7 +3,7 @@
 aprovacao leem a impressao do formato (vapt.derivacao.impressao) no lugar do sha do briefing inteiro, e a
 rederivacao seletiva guarda os formatos que nao mudaram no inventario e em derivacao/devolucoes.json.
 
-Job sintetico de verdade (PSD e fonte gerados na hora, test_derivacao_apoio.psd_derivacao) com quatro formatos:
+Job sintetico de verdade (PSD e fonte gerados na hora, apoio.derivacao.psd_derivacao) com quatro formatos:
   - perto (f1): o texto de apoio esta nele;
   - mesma e dobro (f2 e f3): o DA apagou o texto de apoio na familia de cada um (caminho transform);
   - alto: troca forte de orientacao, sem familia, devolvido ao DA (fica em devolucoes.json).
@@ -19,12 +19,15 @@ from pathlib import Path
 
 import pytest
 
-import test_derivacao_apoio as ap
-import test_fontes_apoio as fap
-import test_render_apoio as rap
+from apoio import derivacao as ap
+from apoio import fontes as fap
+from apoio import render as rap
+from apoio import job as ajob
+from apoio.derivacao import ROT0
+from apoio import cadeia as acad
+from apoio import disparo as adis
 from vapt import arquivos, contratos, entrega, humano
 from vapt.briefing import modelo as mb
-from vapt.derivacao import galeria as mg
 from vapt.derivacao import nucleo as nd
 from vapt.entrega import aprovacao, codificar, portao
 from vapt.job import nucleo
@@ -32,32 +35,14 @@ from vapt.render import execucao
 
 pytestmark = pytest.mark.skipif(sys.platform != 'win32', reason='o isolador dos filhos roda no Windows')
 
-ROT0 = {'graus': 0, 'sentido': None}
 FORMATOS = [ap.formato('perto', 400, 240, rotacao=ROT0), ap.formato('mesma', 640, 320, rotacao=ROT0),
             ap.formato('dobro', 960, 480, rotacao=ROT0), ap.formato('alto', 160, 640, rotacao=ROT0)]
 RENDERIZADOS = ['perto', 'mesma', 'dobro']
-CONF = {'origem': 'da', 'meio': 'tela', 'em': '2026-11-06T10:00:00', 'galeria': mg.GALERIA_VERSAO}
-
-
-def _ids(job):
-    laudo = contratos.ler(job / mb.ARQUIVO_LAUDO, 'laudo/1')
-    return {c['nome']: c['identidade']['layer_id'] for c in laudo['camadas']}
-
-
-def _familia(fid, edicoes=()):
-    return {'familia': 'familia-%s' % fid, 'formatos': [fid], 'versao': None, 'edicoes': list(edicoes),
-            'confirmada': True, 'confirmacao': dict(CONF)}
-
-
-def _mexer_briefing(job, mexer):
-    b = contratos.ler(job / mb.ARQUIVO, 'briefing/1')
-    mexer(b)
-    contratos.gravar(job / mb.ARQUIVO, b, 'briefing/1')
 
 
 def _funcao(job, nome, funcao):
-    lid = _ids(job)[nome]
-    _mexer_briefing(job, lambda b: next(x for x in b['funcoes'] if x['layer_id'] == lid).update(
+    lid = acad.ids(job)[nome]
+    acad.mexer_briefing(job, lambda b: next(x for x in b['funcoes'] if x['layer_id'] == lid).update(
         funcao=ap.decisao(funcao)))
 
 
@@ -74,7 +59,7 @@ def _shas(job, *rels):
 def job_derivado(tmp_path_factory):
     base = tmp_path_factory.mktemp('cadeia')
     fontes = base / 'origem-fontes'
-    fap.gravar(fontes, 'inventada.ttf', fap.fonte(ps=rap.FONTE))
+    ajob.gravar(fontes, 'inventada.ttf', fap.fonte(ps=rap.FONTE))
     job = base / 'job'
     nucleo.criar(job, ap.psd_derivacao(base / 'origem' / 'kv.psd'), fontes=[fontes])
     r = nucleo.proxima(job, todas=True)
@@ -82,12 +67,12 @@ def job_derivado(tmp_path_factory):
     laudo = contratos.ler(job / mb.ARQUIVO_LAUDO, 'laudo/1')
     b, ids = ap.briefing_do_job(laudo, FORMATOS)
     apagar = [{'elemento': 'el%d' % ids['texto-apoio'], 'acao': 'apagar'}]
-    b['composicoes'] = [_familia('perto'), _familia('mesma', apagar), _familia('dobro', apagar)]
+    b['composicoes'] = [acad.familia('perto'), acad.familia('mesma', apagar), acad.familia('dobro', apagar)]
     arq = base / 'fixture-cadeia.json'
     arq.write_text(json.dumps(b), encoding='utf-8')
     mb.importar_teste(job, arq)
     # o briefing do DA so chega com a tela: aqui a origem e trocada a mao, antes de derivar e renderizar
-    _mexer_briefing(job, lambda b: b['cabecalho'].update(origem='da', meio='terminal'))
+    acad.mexer_briefing(job, lambda b: b['cabecalho'].update(origem='da', meio='terminal'))
     nd.derivar(job)
     return job
 
@@ -97,7 +82,7 @@ def job_aprovado(job_derivado, tmp_path_factory):
     job = tmp_path_factory.mktemp('cadeia-aprovado') / 'job'
     shutil.copytree(job_derivado, job)
     with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(humano, 'console_interativo', lambda: (True, None))
+        adis.simular_console(mp)
         for fid in RENDERIZADOS:
             execucao.renderizar(job, disparo=humano.exigir('render'), formato=fid)
         mp.setattr(codificar, 'arquivo_final', _encoder_de_teste)
@@ -121,7 +106,7 @@ def _codigos(conf, fid):
 
 # ------------------------------------------------------------------ A2: a impressao gravada em cada elo
 def test_o_job_tem_os_caminhos_esperados(job_derivado):
-    ids = _ids(job_derivado)
+    ids = acad.ids(job_derivado)
     ds = {f['id']: contratos.ler(job_derivado / nd.PASTA / ('%s.json' % f['id']), nd.ESQUEMA) for f in FORMATOS}
     assert {k: d['situacao'] for k, d in ds.items()} == {'perto': 'derivado', 'mesma': 'derivado',
                                                          'dobro': 'derivado', 'alto': 'devolvido'}
@@ -203,7 +188,7 @@ def test_trava_do_derivado_compara_a_impressao(job_aprovado, copia):
 # ------------------------------------------------------------------ C2: a quebra de linha da familia
 def _quebra_de_perto(job, manter=(), inseridas=(2,)):
     """A quebra de linha que o DA pos no texto de apoio ('AB ab') na familia de perto: no espaco da posicao 2."""
-    return {'layer_id': _ids(job)['texto-apoio'], 'familia': 'familia-perto', 'formatos': ['perto'],
+    return {'layer_id': acad.ids(job)['texto-apoio'], 'familia': 'familia-perto', 'formatos': ['perto'],
             'quebras': ap.decisao(list(manter)), 'inseridas': list(inseridas), 'origem': 'da', 'aprovada': True}
 
 
@@ -214,11 +199,11 @@ def test_mudar_a_quebra_da_familia_derruba_so_os_formatos_dela(job_aprovado, cop
     from vapt.render import texto as rt
     job = copia(job_aprovado)
     monkeypatch.setattr(codificar, 'arquivo_final', _encoder_de_teste)
-    lid = _ids(job)['texto-apoio']
+    lid = acad.ids(job)['texto-apoio']
     rels = ['render/%s/%s' % (fid, a) for fid in ('mesma', 'dobro')
             for a in ('render.json', 'contrato.json', 'master.png')]
     antes = _shas(job, *rels)
-    _mexer_briefing(job, lambda b: b.__setitem__('quebras_por_familia', [_quebra_de_perto(job)]))
+    acad.mexer_briefing(job, lambda b: b.__setitem__('quebras_por_familia', [_quebra_de_perto(job)]))
     nd.derivar(job)
     d = contratos.ler(job / nd.PASTA / 'perto.json', nd.ESQUEMA)
     assert d['situacao'] == 'derivado', d['devolucao']
@@ -238,7 +223,7 @@ def test_mudar_a_quebra_da_familia_derruba_so_os_formatos_dela(job_aprovado, cop
     assert bloqueios == [], bloqueios
     e = next(x for x in contrato['entradas'] if x['tipo'] == 'texto' and x['layer_id'] == lid)
     assert e['quebras_inseridas'] == [2] and rt.linhas_desenhadas(e) == ['AB', 'ab']
-    monkeypatch.setattr(humano, 'console_interativo', lambda: (True, None))
+    adis.simular_console(monkeypatch)
     execucao.renderizar(job, disparo=humano.exigir('render'), formato='perto')
 
 
@@ -275,7 +260,7 @@ def test_gravar_por_cima_da_aprovacao_1_deixa_so_os_registros_novos(job_aprovado
     novo['impressao_formato'] = 'a' * 64
     novo['registro_sha256'] = aprovacao.selo(novo)
     with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(humano, 'console_interativo', lambda: (True, None))
+        adis.simular_console(mp)
         dados = aprovacao.gravar(job, [novo], velha['job_id'], disparo=humano.exigir('aprovar'))
     assert dados['esquema'] == aprovacao.ESQUEMA and sorted(dados['formatos']) == ['perto']
 
@@ -305,8 +290,8 @@ def test_apagar_em_f1_e_derivar_so_f1_refaz_o_inventario_com_todos(job_derivado,
     confere o inventario contra os formatos guardados (f2 e f3, sem o texto de apoio desde antes), e nao so contra
     ela mesma. O campo de f1 sai igual ao de derivacao/devolucoes.json."""
     job = copia(job_derivado)
-    el = 'el%d' % _ids(job)['texto-apoio']
-    _mexer_briefing(job, lambda b: b['composicoes'][0]['edicoes'].append({'elemento': el, 'acao': 'apagar'}))
+    el = 'el%d' % acad.ids(job)['texto-apoio']
+    acad.mexer_briefing(job, lambda b: b['composicoes'][0]['edicoes'].append({'elemento': el, 'acao': 'apagar'}))
     r = nd.derivar(job, so=['perto'])
     d = contratos.ler(job / nd.PASTA / 'perto.json', nd.ESQUEMA)
     assert el not in {e['id'] for e in d['elementos']}
@@ -359,7 +344,7 @@ def _salvar_seletivo(job, mexer):
     b = contratos.ler(job / mb.ARQUIVO, 'briefing/1')
     mexer(b)
     mud = salvar._mudancas(job, b)
-    _mexer_briefing(job, mexer)
+    acad.mexer_briefing(job, mexer)
     nd.derivar(job, so=[f['id'] for f in b['formatos'] if f['id'] in mud])
     return mud
 
@@ -403,7 +388,7 @@ def test_familia_renumerada_na_tela_nao_derruba_os_formatos_dela(job_aprovado, c
     job = copia(job_aprovado)
     monkeypatch.setattr(codificar, 'arquivo_final', _encoder_de_teste)
     gid_antes = _grupo_da_tela(job, 'mesma')
-    _mexer_briefing(job, lambda b: b['formatos'].append(ap.formato('largo', 1600, 320, rotacao=ROT0)))
+    acad.mexer_briefing(job, lambda b: b['formatos'].append(ap.formato('largo', 1600, 320, rotacao=ROT0)))
     nd.derivar(job, so=['largo'])
     gid = _grupo_da_tela(job, 'mesma')
     assert gid != gid_antes
@@ -426,7 +411,7 @@ def test_formato_mais_largo_nao_muda_o_id_da_familia_de_mesma(job_aprovado, copi
     job = copia(job_aprovado)
     monkeypatch.setattr(codificar, 'arquivo_final', _encoder_de_teste)
     gid_antes = _grupo_da_tela(job, 'mesma', estado.familias_conhecidas(job))
-    _mexer_briefing(job, lambda b: b['formatos'].append(ap.formato('largo', 1600, 320, rotacao=ROT0)))
+    acad.mexer_briefing(job, lambda b: b['formatos'].append(ap.formato('largo', 1600, 320, rotacao=ROT0)))
     nd.derivar(job, so=['largo'])
     conhecidas = estado.familias_conhecidas(job)
     gid, gid_largo = _grupo_da_tela(job, 'mesma', conhecidas), _grupo_da_tela(job, 'largo', conhecidas)
@@ -435,7 +420,7 @@ def test_formato_mais_largo_nao_muda_o_id_da_familia_de_mesma(job_aprovado, copi
 
     def com_largo(b):
         b['composicoes'].append({'familia': gid_largo, 'formatos': ['largo'], 'versao': None, 'edicoes': [],
-                                 'confirmada': True, 'confirmacao': dict(CONF)})
+                                 'confirmada': True, 'confirmacao': dict(acad.CONF)})
     assert 'mesma' not in _salvar_seletivo(job, com_largo)
     assert _codigos(portao.conferir(job, ['mesma']), 'mesma') == []
     assert _shas(job, *_rels_de('mesma')) == shas

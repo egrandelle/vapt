@@ -7,8 +7,8 @@ medir() mede, so com material sintetico gerado na hora, o que o job, o rascunho 
      formato, a impressao_formato e o sha256 do JSON canonico;
   2. a previa da tela no job sintetico do packshot (job_grupo) com as mesmas listas: edicao.hash_dos_layouts;
   3. o palco do estado da tela (tela.estado.montar) do mesmo job: o sha de cada previa e do palco do KV;
-  4. os limites do tamanho: escala_fora e escalas em todos os casos de test_tela_escala e de test_tela_revisao_d2,
-     com o par forjado 1e308 e 1e-308;
+  4. os limites do tamanho: escala_fora e escalas em todos os casos de test_tela_escala, com o par forjado 1e308 e
+     1e-308;
   5. a copia entre familias (fixtures de test_copia_entre_familias): edicoes_da_copia (a lista exata) e
      conferir_copia;
   6. o render do formato h1 do job sintetico: o sha das entradas e do formato do contrato (render.derivado.montar) e
@@ -40,6 +40,12 @@ import json
 import sys
 import tempfile
 from pathlib import Path
+
+from apoio import job as ajob
+from apoio import copia_familias as acop
+from apoio import galeria as agal
+from apoio import grupo as agru
+from apoio import material as amat
 
 PASTA = Path(__file__).resolve().parent
 ARQUIVO = PASTA / 'sinteticos' / 'oraculo-item7.json'
@@ -127,10 +133,9 @@ def _listas(grupo, um, outro):
 
 # ------------------------------------------------------------------ 1. a derivacao em memoria
 def _medir_derivacao(saida):
-    import test_tela_grupo as tg
-    listas = _listas(tg.GRUPO, 'el%d' % tg.GARRAFA, 'el%d' % tg.CIRCULO)
+    listas = _listas(agru.GRUPO, 'el%d' % amat.GARRAFA, 'el%d' % amat.CIRCULO)
     for nome, eds in sorted(listas.items()):
-        fs = tg._derivar(eds)
+        fs = agru.derivar(eds)
         for fid in sorted(fs):
             d = fs[fid]
             chave = 'derivacao/%s/%s' % (nome, fid)
@@ -142,26 +147,24 @@ def _medir_derivacao(saida):
 # ------------------------------------------------------------------ 2, 3 e 6: o job sintetico do packshot
 def _criar_job(base):
     """O job_grupo de test_tela_grupo, numa pasta temporaria, com o job_id fixo."""
-    import test_derivacao_apoio as ap
-    import test_fontes_apoio as fap
-    import test_tela_grupo as tg
+    from apoio import derivacao as ap
     from vapt import contratos
     from vapt.briefing import modelo as mb
     from vapt.job import nucleo
     from vapt.render import autoteste
     fontes = base / 'origem-fontes'
-    fap.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
+    ajob.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
     job = base / 'job'
     with job_id_fixo():
-        nucleo.criar(job, tg._psd_packshot(base / 'origem' / 'kv.psd', autoteste.NOME_PS), fontes=[fontes])
+        nucleo.criar(job, amat.psd_packshot(base / 'origem' / 'kv.psd', autoteste.NOME_PS), fontes=[fontes])
     r = nucleo.proxima(job, todas=True)
     assert r.codigo == 0, (r.situacao, r.linhas_humanas)
     laudo = contratos.ler(job / 'laudo' / 'laudo.json', 'laudo/1')
     ids = {c['nome']: c['identidade']['layer_id'] for c in laudo['camadas']}
-    n = tg.NOMES
+    n = amat.NOMES
     funcoes = {ids[n['fundo']]: 'fundo', ids[n['titulo']]: 'titulo', ids[n['circulo']]: 'grafismo',
                ids[n['garrafa']]: 'sujeito', ids[n['copo']]: 'sujeito'}
-    b = ap.briefing(funcoes=funcoes, formatos=[ap.formato(i, w, h) for i, w, h in tg.HORIZONTAIS])
+    b = ap.briefing(funcoes=funcoes, formatos=[ap.formato(i, w, h) for i, w, h in agru.HORIZONTAIS])
     b.pop('cabecalho')
     b.pop('job_id')
     arq = base / 'fixture.json'
@@ -226,8 +229,8 @@ def _escalar(fator, *ids, **kw):
 
 
 def _casos_da_escala():
-    """[(nome, edicoes, antes)]: os casos de test_tela_escala (o parametrizado, as velhas e o teste das escalas) e de
-    test_tela_revisao_d2 (os pares forjados e o caminho da tela)."""
+    """[(nome, edicoes, antes)]: os casos de test_tela_escala (o parametrizado, as velhas, o teste das escalas, os pares
+    forjados e o caminho da tela)."""
     alvo = 1.55  # numero-neutro: os 155% do criterio de pronto (test_tela_escala.ALVO)
     param = [
         [_escalar(alvo, 'a')], [_escalar(10.0, 'a')], [_escalar(4.5, 'a')], [_escalar(0.25, 'a')],
@@ -267,20 +270,18 @@ def _medir_escala(saida):
 
 # ------------------------------------------------------------------ 5. a copia entre familias
 def _medir_copia(saida):
-    import test_copia_entre_familias as tcf
-    import test_galeria_generalidade as tgg
     from vapt.tela import edicao
-    em_pe = tcf._kv(tgg.kv_b(), tcf.VERTICAIS)
+    em_pe = acop.kv(agal.kv_b(), acop.VERTICAIS)
     for de, para in (('v1080x1350', 'v1080x1920'), ('v1080x1920', 'v1080x1350'), ('v1080x1350', 'v2160x3840'),
                      ('v2160x3840', 'v1080x1350')):
-        _o, lay_t, eds, lay_d = tcf._copiar(em_pe, de, para, tcf.EDICOES_O)
+        _o, lay_t, eds, lay_d = acop.copiar(em_pe, de, para, acop.EDICOES_O)
         chave = 'copia/em_pe/%s/%s' % (de, para)
         saida[chave + '/edicoes'] = eds
         saida[chave + '/conferir'] = edicao.conferir_copia(lay_t, lay_d)
-    deitado = tcf._kv(tgg.kv_a(), tcf.VERTICAIS)
+    deitado = acop.kv(agal.kv_a(), acop.VERTICAIS)
     for de, para in (('v1080x1350', 'v1080x1920'), ('v1080x1920', 'v1080x1350')):
-        for fundo_o, fundo_d, eds_o in ((True, False, tcf.EDICOES_O[:1]), (False, True, [])):
-            _o, lay_t, eds, lay_d = tcf._copiar(deitado, de, para, eds_o, fundo_o=fundo_o, fundo_d=fundo_d)
+        for fundo_o, fundo_d, eds_o in ((True, False, acop.EDICOES_O[:1]), (False, True, [])):
+            _o, lay_t, eds, lay_d = acop.copiar(deitado, de, para, eds_o, fundo_o=fundo_o, fundo_d=fundo_d)
             chave = 'copia/deitado/%s/%s/%s' % (de, para, 'fundo' if fundo_o else 'banda')
             saida[chave + '/edicoes'] = eds
             saida[chave + '/conferir'] = edicao.conferir_copia(lay_t, lay_d)
@@ -292,7 +293,6 @@ def medir():
     compara sao a mesma coisa)."""
     saida = {}
     # os modulos que a medida usa entram antes de fixar a versao: o __version__ de cada um fica fixo
-    import test_tela_grupo  # noqa: F401
     from vapt.derivacao import nucleo, proposta  # noqa: F401
     from vapt.render import derivado, execucao  # noqa: F401
     from vapt.tela import edicao, estado  # noqa: F401

@@ -8,7 +8,7 @@ import zipfile
 
 import pytest
 
-from conftest import psd_minimo
+from apoio.material import psd_minimo
 from vapt.arquivos import eh_arquivo_de_fonte
 
 FONTE_FALSA = b'\x00\x01\x00\x00' + b'\x00' * 60

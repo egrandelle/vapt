@@ -23,13 +23,15 @@ from contextlib import redirect_stdout
 
 import pytest
 
-import test_sugestao_importar as tsi
-from conftest import RAIZ_PLUGIN
+from apoio.job import RAIZ_PLUGIN
+from apoio.sugestao import camada, laudo
+from apoio import kv_hostil as ahos
+from apoio import sugestao_importar as asim
+from apoio import servidor as asrv
 from vapt import cli, contratos, humano
 from vapt.sugestao import acerto
 from vapt.sugestao import importar as si
 from vapt.vocabulario import funcoes_de_camada as vf
-from test_sugestao_apoio import camada, laudo
 
 NOME_GRUPO = 'Grupo Ficticio Turquesa'
 TEXTO = 'Texto Ficticio Ambar'
@@ -119,9 +121,10 @@ def test_tres_de_quatro_por_camada_sem_sugestao_numa():
 
 
 def test_camada_coberta_nao_herda_a_sugestao_do_grupo():
+    # fora do contrato de proposito: a sugestao da coberta nunca e fundo (laudo/1), e o acerto nao a usa
     cob = {'coberta': True, 'sugestao_da_regra': {'funcao': 'fundo'}}
     la = laudo([camada(30, NOME_GRUPO, tipo='grupo'), camada(31, 'A', pai_id=30),
-                camada(32, 'B', pai_id=30, coberta=cob)])
+                camada(32, 'B', pai_id=30, coberta=cob, validar=False)], validar=False)
     m = acerto.comparar_gabarito(la, {31: 'grafismo', 32: 'grafismo'},
                                  [{'layer_id': 30, 'funcao': 'grafismo', 'alternativa': 'fundo'}])
     # como no motor, a coberta so recebe funcao propria
@@ -139,8 +142,8 @@ def test_nenhuma_meta_reprova_e_sem_referencia_o_acerto_fica_nulo():
 
 # ------------------------------------------------------------------ job sintetico (sugestoes validadas)
 def _job_com_sugestoes(tmp_path, itens=None):
-    job = tsi._job(tmp_path)
-    tsi._escrever(job, tsi._sugestoes(job, itens or tsi.VALIDAS))
+    job = asim.job(tmp_path)
+    asim.escrever(job, asim.sugestoes(job, itens or asim.VALIDAS))
     assert si.importar(job)['gravou']
     return job
 
@@ -165,13 +168,13 @@ def test_medir_conta_e_registra_so_ids_e_funcoes(tmp_path):
     dados = contratos.ler(job / acerto.ARQUIVO, acerto.ESQUEMA)
     assert dados['briefing'] == m and dados['gabarito'] is None
     texto = (job / acerto.ARQUIVO).read_text(encoding='utf-8')
-    assert tsi.OFERTA not in texto and tsi.NOME_GRUPO not in texto and 'Logo Ficticio' not in texto
+    assert asim.OFERTA not in texto and asim.NOME_GRUPO not in texto and 'Logo Ficticio' not in texto
     for c in dados['briefing']['camadas']:
         assert set(c) == {'layer_id', 'funcao', 'sugestao', 'alternativa'}
 
 
 def test_sem_sugestao_conferida_registra_sem_sugestao(tmp_path):
-    job = tsi._job(tmp_path)
+    job = asim.job(tmp_path)
     m = acerto.medir(job, _laudo_do_job(job), REF_JOB, referencia='briefing')
     assert m['situacao'] == 'sem_sugestao' and 'modo' not in m
     assert m['por_camada'] is None and m['camadas'] == [] and m['sugestoes_ref'] is None
@@ -196,7 +199,7 @@ def _medicao_antiga(m, modo):
 def test_arquivo_antigo_por_modo_abre_e_e_trocado_so_na_referencia_gravada(tmp_path):
     job = _job_com_sugestoes(tmp_path)
     m = acerto.medir(job, _laudo_do_job(job), REF_JOB, referencia='briefing', quando='2026-11-13T10:00:00-03:00')
-    sem = acerto.medir(tsi._job(tmp_path / 'sem'), _laudo_do_job(job), REF_JOB, referencia='gabarito',
+    sem = acerto.medir(asim.job(tmp_path / 'sem'), _laudo_do_job(job), REF_JOB, referencia='gabarito',
                        quando='2026-11-12T10:00:00-03:00')
     assert sem['situacao'] == 'sem_sugestao'
     antigo = {'esquema': acerto.ESQUEMA, 'job_id': '0' * 32, 'atualizado_em': '2026-11-13T10:00:00-03:00',
@@ -387,7 +390,7 @@ def test_cli_com_kv_fora_do_gabarito_recusa_sem_gravar(tmp_path):
 
 
 def test_cli_sem_sugestao_registra_sem_sugestao(tmp_path):
-    job = tsi._job(tmp_path)
+    job = asim.job(tmp_path)
     la = _laudo_do_job(job)
     arq = _gabarito(tmp_path, la['origem']['sha256'], RESPOSTAS)
     codigo, env, _ = _cli('--envelope', 'sugestao', 'acerto', '--job', str(job), '--gabarito', str(arq))
@@ -407,23 +410,30 @@ def test_cli_fora_de_um_job(tmp_path):
 
 
 # ------------------------------------------------------------------ ao salvar o briefing
-from test_tela_salvar import job as job_salvar, modelo  # noqa: E402,F401 - o job sintetico do salvar
-import test_tela_salvar as tts_salvar  # noqa: E402
-import test_tela_servidor as tts  # noqa: E402
 from vapt.briefing import modelo as mb  # noqa: E402
 from vapt.sugestao import pacote as sp  # noqa: E402
 from vapt.tela import estado as te  # noqa: E402
 
 
+@pytest.fixture
+def job_salvar(job_hostil):
+    return job_hostil
+
+
+@pytest.fixture(scope='module')
+def modelo(modelo_hostil):
+    return modelo_hostil
+
+
 def _salvar_pela_tela(job, modelo, antes_de_salvar=None):  # noqa: F811
     conteudo = te.montar(job)
-    s = tts_salvar._servidor(job, conteudo)
+    s = asrv.servidor_tela(job, conteudo)
     try:
-        biscoito = tts._entrar(s)
-        tts_salvar._preparar_rascunho(job, modelo, s, biscoito, conteudo)
+        biscoito = asrv.entrar(s)
+        ahos.preparar_rascunho(job, modelo, s, biscoito, conteudo)
         if antes_de_salvar:
             antes_de_salvar()
-        codigo, c2, _p = tts_salvar._salvar(s, biscoito, job)
+        codigo, c2, _p = asrv.salvar(s, biscoito, job)
     finally:
         s.parar()
     return codigo, c2
@@ -449,7 +459,7 @@ def test_salvar_mede_a_sugestao_contra_o_briefing(job_salvar, modelo):  # noqa: 
 
     def sugerir():
         sp.refazer_pacotes(job_salvar)
-        tsi._escrever(job_salvar, tsi._sugestoes(job_salvar, itens))
+        asim.escrever(job_salvar, asim.sugestoes(job_salvar, itens))
         assert si.importar(job_salvar)['gravou']
     codigo, c2 = _salvar_pela_tela(job_salvar, modelo, sugerir)
     assert (codigo, c2) == (200, 200)

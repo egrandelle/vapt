@@ -27,20 +27,9 @@ from vapt.job import fases as mod_fases
 from vapt.job import nucleo
 from vapt.resultado import Codigo
 
+from apoio import disparo as adis
+
 JOB = 'a' * 32
-
-
-class _Disparo:
-    def registro(self):
-        return {'meio': 'terminal', 'usuario': 'teste', 'maquina': 'teste', 'quando': '2026-11-04T10:00:00-03:00'}
-
-
-def _do_aprovar():
-    """Um Disparo de verdade do "aprovar" (so a conferencia do console fica simulada, como no fixture pessoa): o
-    registro de aprovacao confere o disparo."""
-    with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(humano, 'console_interativo', lambda: (True, None))
-        return humano.exigir('aprovar')
 
 
 def _atual(**troca):
@@ -77,7 +66,7 @@ def test_o_encoder_nao_inventa_arquivo_sem_job(tmp_path):
 
 # ------------------------------------------------------------------ queda da aprovacao
 def test_registro_vale_e_segue_o_contrato():
-    reg = aprovacao.registro('perto', JOB, _atual(), _final(), _do_aprovar())
+    reg = aprovacao.registro('perto', JOB, _atual(), _final(), adis.disparo('aprovar'))
     contratos.validar({'esquema': 'aprovacao/2', 'job_id': JOB, 'formatos': {'perto': reg}}, 'aprovacao/2')
     assert aprovacao.diferencas(reg, JOB, _atual(), _final()) == []
     assert reg['arquivo_entregue']['sha256'] == arquivos.sha256_bytes(b'arquivo-final-sintetico')
@@ -98,13 +87,13 @@ MUTACOES = [
 
 @pytest.mark.parametrize('nome, troca, campos', MUTACOES, ids=[m[0] for m in MUTACOES])
 def test_cada_mudanca_derruba_a_aprovacao_e_nomeia_o_campo(nome, troca, campos):
-    reg = aprovacao.registro('perto', JOB, _atual(), _final(), _do_aprovar())
+    reg = aprovacao.registro('perto', JOB, _atual(), _final(), adis.disparo('aprovar'))
     dif = aprovacao.diferencas(reg, troca.get('job_id', JOB), troca.get('atual', _atual()), troca.get('final', _final()))
     assert dif == campos
 
 
 def test_mutacoes_detectadas_em_100_por_cento():
-    reg = aprovacao.registro('perto', JOB, _atual(), _final(), _do_aprovar())
+    reg = aprovacao.registro('perto', JOB, _atual(), _final(), adis.disparo('aprovar'))
     detectadas = sum(1 for _n, t, _c in MUTACOES
                      if aprovacao.diferencas(reg, t.get('job_id', JOB), t.get('atual', _atual()), t.get('final', _final())))
     assert detectadas == len(MUTACOES)
@@ -112,7 +101,7 @@ def test_mutacoes_detectadas_em_100_por_cento():
 
 def test_registro_so_sai_com_o_disparo_do_aprovar(pessoa):
     # a API do motor nao cunha registro sem o DA: um objeto qualquer com registro() ou o disparo de outro comando recusa
-    for d in (_Disparo(), pessoa.exigir('render'), pessoa.exigir('entregar')):
+    for d in (adis.DisparoFalso(), pessoa.exigir('render'), pessoa.exigir('entregar')):
         with pytest.raises(humano.ErroHumano):
             aprovacao.registro('perto', JOB, _atual(), _final(), d)
     disparo = pessoa.exigir('aprovar')
@@ -121,7 +110,7 @@ def test_registro_so_sai_com_o_disparo_do_aprovar(pessoa):
 
 
 def test_registro_mexido_a_mao_cai():
-    reg = aprovacao.registro('perto', JOB, _atual(), _final(), _do_aprovar())
+    reg = aprovacao.registro('perto', JOB, _atual(), _final(), adis.disparo('aprovar'))
     mexido = json.loads(json.dumps(reg))
     mexido['parametros_encoder']['qualidade'] = 80
     assert aprovacao.diferencas(mexido, JOB, _atual(), _final()) == ['registro_sha256', 'parametros_encoder.qualidade']
@@ -132,10 +121,10 @@ def test_registro_mexido_a_mao_cai():
 
 
 def test_gravar_so_com_o_disparo_do_aprovar_e_um_registro_por_formato(tmp_path, pessoa):
-    reg_a = aprovacao.registro('a', JOB, _atual(), _final(), _do_aprovar())
-    reg_b = aprovacao.registro('b', JOB, _atual(), _final(), _do_aprovar())
+    reg_a = aprovacao.registro('a', JOB, _atual(), _final(), adis.disparo('aprovar'))
+    reg_b = aprovacao.registro('b', JOB, _atual(), _final(), adis.disparo('aprovar'))
     with pytest.raises(humano.ErroHumano):
-        aprovacao.gravar(tmp_path, [reg_a], JOB, disparo=_Disparo())
+        aprovacao.gravar(tmp_path, [reg_a], JOB, disparo=adis.DisparoFalso())
     with pytest.raises(humano.ErroHumano):
         aprovacao.gravar(tmp_path, [reg_a], JOB, disparo=pessoa.exigir('render'))
     assert not (tmp_path / aprovacao.ARQUIVO).exists()
@@ -146,7 +135,7 @@ def test_gravar_so_com_o_disparo_do_aprovar_e_um_registro_por_formato(tmp_path, 
     aprovacao.gravar(tmp_path, [reg_b], JOB, disparo=pessoa.exigir('aprovar'))
     assert sorted(aprovacao.ler(tmp_path)['formatos']) == ['a', 'b']
     # de outro job, os registros velhos saem
-    reg_c = aprovacao.registro('c', 'b' * 32, _atual(), _final(), _do_aprovar())
+    reg_c = aprovacao.registro('c', 'b' * 32, _atual(), _final(), adis.disparo('aprovar'))
     aprovacao.gravar(tmp_path, [reg_c], 'b' * 32, disparo=pessoa.exigir('aprovar'))
     assert sorted(aprovacao.ler(tmp_path)['formatos']) == ['c']
 
@@ -155,7 +144,7 @@ def test_aprovacao_ausente_de_outro_job_ou_invalida_recusa():
     f = portao._conferir_aprovacao
     assert [x['codigo'] for x in f(None, None, 'a', JOB, _atual(), None)] == ['sem_aprovacao']
     aprov = {'esquema': aprovacao.ESQUEMA, 'job_id': 'b' * 32,
-             'formatos': {'a': aprovacao.registro('a', 'b' * 32, _atual(), _final(), _do_aprovar())}}
+             'formatos': {'a': aprovacao.registro('a', 'b' * 32, _atual(), _final(), adis.disparo('aprovar'))}}
     assert [x['codigo'] for x in f(aprov, None, 'a', JOB, _atual(), None)] == ['aprovacao_de_outro_job']
     assert [x['codigo'] for x in f(aprov, None, 'outro', JOB, _atual(), None)] == ['sem_aprovacao']
     # a aprovacao/1 (sha do briefing inteiro, antes do M7b) cai com o motivo dela, sem olhar os campos
@@ -167,7 +156,7 @@ def test_aprovacao_ausente_de_outro_job_ou_invalida_recusa():
 
 # ------------------------------------------------------------------ rotacao (nº 139)
 def _sentido(valor):
-    return {'rotacao_sentido': {'valor': valor, 'confirmado_por': _Disparo().registro()}}
+    return {'rotacao_sentido': {'valor': valor, 'confirmado_por': adis.DisparoFalso().registro()}}
 
 
 @pytest.mark.parametrize('rotacao, parametros, codigos', [

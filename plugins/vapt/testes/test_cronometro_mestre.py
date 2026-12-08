@@ -19,17 +19,28 @@ import sys
 
 import pytest
 
-import test_tela_escrita as tte
-import test_tela_salvar as tsv
-import test_tela_servidor as tts
+from apoio import leitura as alei
+from apoio import familia_estavel as afes
+from apoio import kv_hostil as ahos
+from apoio import pagina as apag
+from apoio import servidor as asrv
 from vapt import arquivos, contratos, limites
 from vapt.tela import cronometro as tc
 from vapt.tela import estado as te
 from vapt.tela import rascunho as tr
 from vapt.tela import servidor as ts
 
-modelo = tsv.modelo
-job = tsv.job
+
+@pytest.fixture(scope='module')
+def modelo(modelo_hostil):
+    return modelo_hostil
+
+
+@pytest.fixture
+def job(job_hostil):
+    return job_hostil
+
+
 JOB = '0123456789abcdef' * 2  # numero-neutro: id de job sintetico, 32 digitos
 
 
@@ -283,18 +294,18 @@ def test_sinal_no_formato():
 # ------------------------------------------------------------------ o servidor da tela
 def _sinal(s, biscoito, familia, edicoes=0, quebras=0, atraso_ms=0, **kw):
     dados = {'familia': familia, 'edicoes': edicoes, 'quebras': quebras, 'atraso_ms': atraso_ms}
-    return tte._escrever(s, '/api/medicao', dados, cookie=biscoito, **kw)[0]
+    return asrv.escrever(s, '/api/medicao', dados, cookie=biscoito, **kw)[0]
 
 
 def test_servidor_recebe_o_sinal_com_as_conferencias_da_escrita_e_o_ato_para_o_cronometro(job, modelo):
     from vapt.tela import atos as ta
     conteudo = te.montar(job)
-    gm = tsv._familia_de(conteudo, 'mesma')
+    gm = alei.familia_de(conteudo, 'mesma')
     r = Relogio()
     s = ts.ServidorTela(conteudo, pasta=job, modo_teste=True, atos=ta.atos_do_job(job, conteudo=conteudo),
                         relogio=r).iniciar()
     try:
-        biscoito = tts._entrar(s)
+        biscoito = asrv.entrar(s)
         # as recusas de toda escrita, sem nada gravado
         assert _sinal(s, None, gm) == 404
         assert _sinal(s, biscoito, gm, csrf=False) == 403
@@ -303,11 +314,11 @@ def test_servidor_recebe_o_sinal_com_as_conferencias_da_escrita_e_o_ato_para_o_c
         assert _sinal(s, biscoito, gm, tipo='text/plain') == 403
         assert _sinal(s, biscoito, 'outra-familia') == 403
         assert _sinal(s, biscoito, gm, edicoes=-1) == 403
-        assert tts._pedir(s, '/api/medicao', cookie=biscoito)[0] == 404
+        assert asrv.pedir(s, '/api/medicao', cookie=biscoito)[0] == 404
         assert not (job / tc.ARQUIVO).exists()
         # o sinal aceito: 204, sem corpo, e nada em briefing/ nem em derivacao/
         antes = {p: arquivos.sha256_caminho(job / p) for p in ('briefing', 'derivacao')}
-        codigo, cab, corpo = tte._escrever(s, '/api/medicao', {'familia': gm, 'edicoes': 0, 'quebras': 0,
+        codigo, cab, corpo = asrv.escrever(s, '/api/medicao', {'familia': gm, 'edicoes': 0, 'quebras': 0,
                                                                 'atraso_ms': 0}, cookie=biscoito)
         assert codigo == 204 and corpo == b'' and cab['cache-control'] == ['no-store']
         r.andar(12)
@@ -316,11 +327,11 @@ def test_servidor_recebe_o_sinal_com_as_conferencias_da_escrita_e_o_ato_para_o_c
         assert _sinal(s, biscoito, gm, quebras=1) == 204
         assert {p: arquivos.sha256_caminho(job / p) for p in ('briefing', 'derivacao')} == antes
         # o ato "Confirmar familia" da janela para o cronometro
-        escolhas = tsv._escolhas(conteudo)
-        assert tsv._gravar_rascunho(s, biscoito, escolhas, tsv._passo_2(modelo['funcoes'])) == 200
+        escolhas = ahos.escolhas_do_da(conteudo)
+        assert asrv.gravar_rascunho(s, biscoito, escolhas, ahos.passo_2_do_da(modelo['funcoes'])) == 200
         r.andar(5)
         f = escolhas[gm]
-        assert tsv._ato(s, biscoito, 'familia', {'familia': gm, 'versao': f['versao'], 'edicoes': f['edicoes']})[1] \
+        assert asrv.ato(s, biscoito, 'familia', {'familia': gm, 'versao': f['versao'], 'edicoes': f['edicoes']})[1] \
             == 200
         lido = _lido(job)
         sessao = lido['sessoes'][0]['familias'][gm]
@@ -340,25 +351,24 @@ def test_familia_com_confirmacao_velha_conta_o_tempo_de_revisar(job, modelo):
     """Revisao do C5: a confirmacao gravada ficou velha sem o rascunho mudar (entrou um formato na familia). A tela
     mostra a familia sem confirmacao, e o cronometro segue a mesma regra (rascunho.sem_confirmacao_velha): o DA revisa
     25 s sem editar e confirma, e os 25 s contam."""
-    import test_derivacao_apoio as ap
-    import test_tela_familia_estavel as tfe
+    from apoio import derivacao as ap
     from vapt.tela import atos as ta
     conteudo = te.montar(job)
-    s = tsv._servidor(job, conteudo)
+    s = asrv.servidor_tela(job, conteudo)
     try:
-        tsv._preparar_rascunho(job, modelo, s, tts._entrar(s), conteudo)
+        ahos.preparar_rascunho(job, modelo, s, asrv.entrar(s), conteudo)
     finally:
         s.parar()
-    tfe._mexer_formatos(job, lambda fs: fs.append(ap.formato('v4', 182, 320, rotacao=tfe.ROT0)))
+    afes.mexer_formatos(job, lambda fs: fs.append(ap.formato('v4', 182, 320, rotacao=ap.ROT0)))
     novo = te.montar(job)
-    gv = tsv._familia_de(novo, 'v1')
+    gv = alei.familia_de(novo, 'v1')
     r = Relogio()
     s = ts.ServidorTela(novo, pasta=job, modo_teste=True, atos=ta.atos_do_job(job, conteudo=novo),
                         relogio=r).iniciar()
     try:
-        biscoito = tts._entrar(s)
+        biscoito = asrv.entrar(s)
         assert tr.ler(job, s.laudo_sha256)[0]['familias'][gv]['confirmada'] is True  # o arquivo nao mudou
-        assert tfe._grupo(tfe._estado_servido(s, biscoito), gv)['aviso']  # a tela pede a confirmacao de novo
+        assert afes.grupo(asrv.estado_servido(s, biscoito), gv)['aviso']  # a tela pede a confirmacao de novo
         assert _sinal(s, biscoito, gv) == 204
         r.andar(10)
         assert _sinal(s, biscoito, gv) == 204
@@ -366,7 +376,7 @@ def test_familia_com_confirmacao_velha_conta_o_tempo_de_revisar(job, modelo):
         assert _sinal(s, biscoito, gv) == 204
         r.andar(5)
         f = tr.ler(job, s.laudo_sha256)[0]['familias'][gv]
-        assert tsv._ato(s, biscoito, 'familia', {'familia': gv, 'versao': f['versao'], 'edicoes': f['edicoes']})[1] \
+        assert asrv.ato(s, biscoito, 'familia', {'familia': gv, 'versao': f['versao'], 'edicoes': f['edicoes']})[1] \
             == 200
         sessao = _lido(job)['sessoes'][-1]['familias'][gv]
         assert sessao['ativo_s'] == 25 and sessao['total_s'] == 25, sessao
@@ -380,11 +390,11 @@ def test_sinal_le_o_rascunho_dentro_da_trava_de_escrita(job, modelo):
     leituras do rascunho do servidor. O sinal sem leitura (fora do passo 3, ou com edicao) nao espera."""
     import threading
     conteudo = te.montar(job)
-    gm = tsv._familia_de(conteudo, 'mesma')
-    s = tsv._servidor(job, conteudo)
+    gm = alei.familia_de(conteudo, 'mesma')
+    s = asrv.servidor_tela(job, conteudo)
     try:
-        biscoito = tts._entrar(s)
-        tsv._preparar_rascunho(job, modelo, s, biscoito, conteudo)
+        biscoito = asrv.entrar(s)
+        ahos.preparar_rascunho(job, modelo, s, biscoito, conteudo)
         assert tr.ler(job, s.laudo_sha256)[0]['familias'][gm]['confirmada'] is True
         codigos = []
         with s._trava_escrita:
@@ -406,12 +416,12 @@ def test_sinal_nunca_derruba_o_autosave_do_rascunho(job, modelo):
     o rascunho 150 vezes. Nenhuma gravacao falha."""
     import threading
     conteudo = te.montar(job)
-    gm = tsv._familia_de(conteudo, 'mesma')
-    s = tsv._servidor(job, conteudo)
+    gm = alei.familia_de(conteudo, 'mesma')
+    s = asrv.servidor_tela(job, conteudo)
     try:
-        biscoito = tts._entrar(s)
-        tsv._preparar_rascunho(job, modelo, s, biscoito, conteudo)
-        corpo = tsv._vista(job)
+        biscoito = asrv.entrar(s)
+        ahos.preparar_rascunho(job, modelo, s, biscoito, conteudo)
+        corpo = asrv.vista(job)
         fim = threading.Event()
         codigos = []
 
@@ -423,7 +433,7 @@ def test_sinal_nunca_derruba_o_autosave_do_rascunho(job, modelo):
             f.start()
         try:
             for _ in range(150):  # numero-neutro: gravacoes do teste
-                codigos.append(tte._escrever(s, '/api/rascunho', corpo, cookie=biscoito)[0])
+                codigos.append(asrv.escrever(s, '/api/rascunho', corpo, cookie=biscoito)[0])
         finally:
             fim.set()
             for f in fios:
@@ -434,9 +444,9 @@ def test_sinal_nunca_derruba_o_autosave_do_rascunho(job, modelo):
 
 
 def test_servidor_so_de_leitura_nao_tem_o_cronometro():
-    s = ts.ServidorTela(tts._conteudo()).iniciar()
+    s = ts.ServidorTela(asrv.conteudo()).iniciar()
     try:
-        biscoito = tts._entrar(s)
+        biscoito = asrv.entrar(s)
         assert s.cronometro is None
         assert _sinal(s, biscoito, 'a', csrf='x') == 404
     finally:
@@ -448,46 +458,43 @@ def test_servidor_so_de_leitura_nao_tem_o_cronometro():
 def test_pagina_manda_o_sinal_e_a_confirmacao_para_o_cronometro(job, modelo):
     from playwright.sync_api import sync_playwright
 
-    import test_quebra_na_tela as tqt
-    import test_tela_edicao as ted
-    import test_tela_familia_estavel as tfe
-    import test_tela_galeria as tg
-    import test_tela_palco as tp
     from vapt.chromium import navegador
     from vapt.tela import atos as ta
     conteudo = te.montar(job)
-    gm = tsv._familia_de(conteudo, 'mesma')
-    apoio, _lid = tsv._apoio(modelo)
-    titulo = tsv._titulo(conteudo, gm)
+    gm = alei.familia_de(conteudo, 'mesma')
+    apoio, _lid = ahos.apoio(modelo)
+    titulo = alei.titulo(conteudo, gm)
     navegador.apontar_playwright()
     with ts.ServidorTela(conteudo, pasta=job, modo_teste=True,
                          atos=ta.atos_do_job(job, conteudo=conteudo)) as srv, sync_playwright() as pw:
-        escolhas = tsv._escolhas(conteudo)
+        escolhas = ahos.escolhas_do_da(conteudo)
         escolhas[gm] = {'versao': escolhas[gm]['versao'], 'confirmada': False, 'edicoes': []}
         corpo = dict({'job_id': srv.job_id, 'laudo_sha256': srv.laudo_sha256, 'familias': escolhas},
-                     **tsv._passo_2(modelo['funcoes']))
+                     **ahos.passo_2_do_da(modelo['funcoes']))
         tr.gravar(job, corpo, job_id=srv.job_id, laudo_atual=srv.laudo_sha256, origem=srv.origem_rascunho)
         srv.estado = conteudo['recarregar']()
-        nav, pg = tp._pagina_da_tela(pw, srv, 1600, 900)  # numero-neutro: janela do teste
+        nav = apag.lancar(pw)
+        # com o relogio da pagina: o segundo entre dois sinais passa sem esperar
+        pg = apag.Pagina.abrir(nav, srv, janela=(1600, 900), relogio=True).pg  # numero-neutro: janela do teste
         sinais = []
         pg.on('request', lambda r: sinais.append(json.loads(r.post_data)) if '/api/medicao' in r.url else None)
         try:
             pg.evaluate('() => document.querySelector("#passos [data-passo=pecas]").click()')
-            tg._abrir(pg, conteudo['estado'], 'mesma')
-            tp._esperar(pg, '() => document.documentElement.dataset.previa === "pronta" ? "1" : ""')
+            apag.abrir(pg, conteudo['estado'], 'mesma')
+            apag.esperar(pg, '() => document.documentElement.dataset.previa === "pronta" ? "1" : ""')
             # duas edicoes seguidas: um sinal agora e o outro com a contagem, no fim do segundo
-            ted._focar(pg, titulo)
+            apag.focar(pg, titulo)
             pg.keyboard.press('ArrowDown')
-            ted._esperar_salvo(pg)
-            pg.wait_for_timeout(1200)  # numero-neutro: ms, um sinal por segundo
+            apag.esperar_salvo(pg)
+            pg.clock.run_for(1000)  # numero-neutro: ms, um sinal por segundo (tela.js, SINAL_MS)
             pg.keyboard.press('Shift+ArrowDown')
-            ted._esperar_salvo(pg)
+            apag.esperar_salvo(pg)
             # uma mudanca de quebra
-            tqt._abrir_controle(pg, apoio)
+            apag.abrir_controle(pg, apoio)
             pg.evaluate('() => document.querySelector(\'#quebra-linhas button[data-pos="3"]\').click()')
-            ted._esperar_salvo(pg)
-            tp._esperar(pg, '() => document.documentElement.dataset.sinal === "enviado" ? "1" : ""')
-            tfe._confirmar_na_pagina(pg, '#confirmar-familia')
+            apag.esperar_salvo(pg)
+            apag.esperar(pg, '() => document.documentElement.dataset.sinal === "enviado" ? "1" : ""')
+            apag.confirmar_na_pagina(pg, '#confirmar-familia')
         finally:
             nav.close()
     do_gm = [x for x in sinais if x['familia'] == gm]
@@ -604,12 +611,12 @@ def test_servidor_leva_o_sinal_do_passo_2_ao_cronometro(job, modelo):
     r = Relogio()
     s = ts.ServidorTela(conteudo, pasta=job, modo_teste=True, relogio=r).iniciar()
     try:
-        biscoito = tts._entrar(s)
+        biscoito = asrv.entrar(s)
         corpo = {'familia': None, 'edicoes': 0, 'quebras': 0, 'atraso_ms': 0, 'passo_2': True, 'sugestao': True}
-        assert tte._escrever(s, '/api/medicao', corpo, cookie=biscoito)[0] == 204
+        assert asrv.escrever(s, '/api/medicao', corpo, cookie=biscoito)[0] == 204
         r.andar(9)
-        assert tte._escrever(s, '/api/medicao', dict(corpo, sugestao=False), cookie=biscoito)[0] == 204
-        assert tte._escrever(s, '/api/medicao', dict(corpo, familia=tsv._familia_de(conteudo, 'mesma')),
+        assert asrv.escrever(s, '/api/medicao', dict(corpo, sugestao=False), cookie=biscoito)[0] == 204
+        assert asrv.escrever(s, '/api/medicao', dict(corpo, familia=alei.familia_de(conteudo, 'mesma')),
                              cookie=biscoito)[0] == 403
     finally:
         s.parar()

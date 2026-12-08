@@ -17,81 +17,33 @@ Tudo sintetico: o PSD de duas linhas de test_tela_palco, a fonte de autoteste do
 """
 import dataclasses
 import json
-import shutil
-import sys
 import threading
 
 import pytest
 
-import test_derivacao_apoio as ap
-import test_fontes_apoio as fap
-import test_tela_escrita as tte
-import test_tela_palco as tp
-import test_tela_servidor as tts
-import test_tela_tarefas as ttt
-from vapt import arquivos, contratos, humano
-from vapt.briefing import modelo as mb
-from vapt.derivacao import nucleo as nd
+from apoio import job as ajob
+from apoio import ato_render as aren
+from apoio import servidor as asrv
+from vapt import arquivos, humano
 from vapt.job import nucleo
 from vapt.render import execucao
+from vapt.tela import ato_render
 from vapt.tela import ato_render as tar
 from vapt.tela import atos as ta
-from vapt.tela import estado as te
-from vapt.tela import servidor as ts
+from vapt.tela import tarefas
 from vapt.tela import tarefas as tt
 
-ROT0 = {'graus': 0, 'sentido': None}
 DOIS = ['mesma', 'perto']
-RENDER = pytest.mark.skipif(sys.platform != 'win32', reason='o isolador dos filhos roda no Windows')
-# nada de comando para o DA (o nome do produto pode aparecer, o comando nao), de arquivo, de travessao nem de Trezion
-PROIBIDOS = ('"vapt', 'vapt render','--', 'Rode', 'rode ', 'terminal', 'comando', '.json', 'render/',
-             chr(0x2013), chr(0x2014), 'Trezion')
 
 
 @pytest.fixture(scope='module')
-def modelo(tmp_path_factory):
-    """O job de duas linhas com os tres formatos derivados (mesma, perto e largo), briefing de teste."""
-    from vapt.render import autoteste
-    base = tmp_path_factory.mktemp('ato-render')
-    fontes = base / 'origem-fontes'
-    fap.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
-    job = base / 'job'
-    nucleo.criar(job, tp._psd_duas_linhas(base / 'origem' / 'kv.psd', autoteste.NOME_PS), fontes=[fontes])
-    r = nucleo.proxima(job, todas=True)
-    assert r.codigo == 0, (r.situacao, r.linhas_humanas)
-    laudo = contratos.ler(job / mb.ARQUIVO_LAUDO, 'laudo/1')
-    ids = {c['nome']: c['identidade']['layer_id'] for c in laudo['camadas']}
-    funcoes = {ids['fundo-sintetico']: 'fundo', ids['duas-linhas']: 'titulo',
-               ids['quadrado-sintetico']: 'logo_principal'}
-    b = ap.briefing(funcoes=funcoes, formatos=[ap.formato(i, w, h, rotacao=ROT0) for i, w, h in tp.FORMATOS_DUAS])
-    b.pop('cabecalho')
-    b.pop('job_id')
-    arq = base / 'fixture.json'
-    arq.write_text(json.dumps(b), encoding='utf-8')
-    mb.importar_teste(job, arq)
-    nd.derivar(job)
-    return job
+def modelo(modelo_ato_render):
+    return modelo_ato_render
 
 
 @pytest.fixture
 def job(modelo, tmp_path):
-    destino = tmp_path / 'job'
-    shutil.copytree(modelo, destino)
-    return destino
-
-
-@pytest.fixture
-def selos(monkeypatch):
-    """Os Disparos que a tela emitiu, na ordem (o caminho de verdade, so anotado)."""
-    emitidos = []
-    original = humano.exigir_tela
-
-    def anotar(*a, **k):
-        d = original(*a, **k)
-        emitidos.append(d)
-        return d
-    monkeypatch.setattr(humano, 'exigir_tela', anotar)
-    return emitidos
+    return ajob.copiar_job(modelo, tmp_path)
 
 
 @pytest.fixture
@@ -107,38 +59,9 @@ def renders(monkeypatch):
     return feitos
 
 
-def _servidor(job):
-    conteudo = te.montar(job)
-    return ts.ServidorTela(conteudo, pasta=job, modo_teste=True, atos=ta.atos_do_job(job, conteudo=conteudo))
-
-
 @pytest.fixture
-def srv(job):
-    s = _servidor(job).iniciar()
-    yield s
-    s.parar()
-
-
-def _esperar_fim(s, biscoito, ident):
-    return ttt._esperar(lambda: (lambda v: v if v and v['situacao'] not in ('na_fila', 'rodando') else None)(
-        ttt._tarefa(s, biscoito, ident)), teto_s=600)  # numero-neutro: teto do teste para um lote de render
-
-
-def _pedir(s, biscoito, formatos):
-    """O pedido do ato de render: 202 com a tarefa do preparo; devolve (codigo, vista da tarefa no fim ou None)."""
-    codigo, _c, corpo = tte._escrever(s, '/api/ato/pedir', {'ato': 'render', 'dados': {'formatos': formatos}},
-                                      cookie=biscoito)
-    if codigo != 202:  # numero-neutro: codigo HTTP
-        return codigo, None
-    return codigo, _esperar_fim(s, biscoito, json.loads(corpo)['tarefa'])
-
-
-def _confirmar(s, biscoito, pedido):
-    codigo, _c, corpo = tte._escrever(s, '/api/ato/confirmar', {'pedido': pedido, 'resposta': 'confirmar'},
-                                      cookie=biscoito)
-    if codigo != 202:  # numero-neutro: codigo HTTP
-        return codigo, None
-    return codigo, _esperar_fim(s, biscoito, json.loads(corpo)['tarefa'])
+def srv(srv_imagens):
+    return srv_imagens
 
 
 def _rel(job, fid):
@@ -203,14 +126,14 @@ def test_ato_de_render_usa_o_comando_render_sem_ato_novo_da_tela(job):
 # ------------------------------------------------------------------ o pedido
 @pytest.mark.parametrize('formatos', [[], ['mesma', 'mesma'], ['nao-existe'], ['mesma', 1], 'mesma', None])
 def test_pedido_que_nao_serve_e_recusado_sem_tarefa(srv, formatos):
-    biscoito = tts._entrar(srv)
-    codigo, _v = _pedir(srv, biscoito, formatos)
+    biscoito = asrv.entrar(srv)
+    codigo, _v = aren.pedir(srv, biscoito, formatos)
     assert codigo == 403 and srv.tarefas.ultima is None  # numero-neutro: codigo HTTP
 
 
 def test_pedido_com_chave_a_mais_e_recusado(srv):
-    biscoito = tts._entrar(srv)
-    codigo, _c, _corpo = tte._escrever(srv, '/api/ato/pedir', {'ato': 'render', 'dados': {'formatos': DOIS, 'x': 1}},
+    biscoito = asrv.entrar(srv)
+    codigo, _c, _corpo = asrv.escrever(srv, '/api/ato/pedir', {'ato': 'render', 'dados': {'formatos': DOIS, 'x': 1}},
                                        cookie=biscoito)
     assert codigo == 403  # numero-neutro: codigo HTTP
 
@@ -223,8 +146,8 @@ def test_pedido_monta_os_contratos_na_tarefa_e_diz_formatos_e_decisoes(srv, job,
         fios.append((formato, threading.current_thread().name))
         return original(pasta, formato, funcoes)
     monkeypatch.setattr(execucao, 'montar_contrato', anotar)
-    biscoito = tts._entrar(srv)
-    codigo, v = _pedir(srv, biscoito, DOIS)
+    biscoito = asrv.entrar(srv)
+    codigo, v = aren.pedir(srv, biscoito, DOIS)
     assert codigo == 202 and v['situacao'] == 'feita' and v['nome'] == tar.TAREFA_PEDIDO, v
     # o contrato de cada formato foi montado no fio de trabalho, nunca no fio do pedido HTTP
     assert [f for f, _n in fios] == DOIS and {n for _f, n in fios} == {'vapt-tela-tarefas'}
@@ -237,7 +160,7 @@ def test_pedido_monta_os_contratos_na_tarefa_e_diz_formatos_e_decisoes(srv, job,
     texto = r['texto']
     assert '640x320' in texto and '400x240' in texto and '2048x720' not in texto
     assert 'Nos formatos 640x320 e 400x240, a' + tar.DECISOES['largura_divergente'][1:] in texto
-    for proibido in PROIBIDOS:
+    for proibido in aren.PROIBIDOS:
         assert proibido not in texto, (proibido, texto)
     # os aceites ficam no pedido pendente, do lado do servidor
     pedido, nome, dados, preparado = srv._pendente
@@ -252,12 +175,12 @@ def test_formato_bloqueado_para_o_pedido_sem_dialogo(srv, job, monkeypatch):
 
     def bloquear(pasta, formato='origem', funcoes=None):
         if formato == 'perto':
-            # revisao 0.9.4: derivacao_desatualizada sozinha tem motivo proprio (derivacao_velha, test_tela_revisao_094)
+            # revisao 0.9.4: derivacao_desatualizada sozinha tem motivo proprio (derivacao_velha, neste arquivo)
             return None, [{'codigo': 'formato_devolvido', 'descricao': 'x', 'medidas': {}}], []
         return original(pasta, formato, funcoes)
     monkeypatch.setattr(execucao, 'montar_contrato', bloquear)
-    biscoito = tts._entrar(srv)
-    codigo, v = _pedir(srv, biscoito, DOIS)
+    biscoito = asrv.entrar(srv)
+    codigo, v = aren.pedir(srv, biscoito, DOIS)
     assert codigo == 202 and v['situacao'] == 'parou' and v['motivo'] == 'formato_bloqueado'
     assert v['resposta'] == {'bloqueados': [{'id': 'perto', 'nome': '400x240'}]}
     assert v['texto'] == tt.TEXTOS_POR_MOTIVO['formato_bloqueado'] and srv._pendente is None
@@ -272,10 +195,10 @@ def test_janela_fechada_no_meio_do_pedido_nao_deixa_marcador_nem_parada(job, mon
         liberar.wait(30)  # numero-neutro: teto do teste
         return original(pasta, formato, funcoes)
     monkeypatch.setattr(execucao, 'montar_contrato', segurar)
-    s = _servidor(job).iniciar()
+    s = aren.servidor(job).iniciar()
     try:
-        biscoito = tts._entrar(s)
-        codigo, _c, _corpo = tte._escrever(s, '/api/ato/pedir', {'ato': 'render', 'dados': {'formatos': DOIS}},
+        biscoito = asrv.entrar(s)
+        codigo, _c, _corpo = asrv.escrever(s, '/api/ato/pedir', {'ato': 'render', 'dados': {'formatos': DOIS}},
                                            cookie=biscoito)
         assert codigo == 202 and chegou.wait(30)  # numero-neutro: codigo HTTP e teto do teste
         assert not (job / tt.ARQUIVO_MARCADOR).exists()
@@ -288,11 +211,11 @@ def test_janela_fechada_no_meio_do_pedido_nao_deixa_marcador_nem_parada(job, mon
 
 
 # ------------------------------------------------------------------ a confirmacao e o lote
-@RENDER
+@aren.RENDER
 def test_um_clique_e_uma_confirmacao_renderizam_os_formatos_com_um_selo_cada(srv, job, selos, renders):
-    biscoito = tts._entrar(srv)
-    _c, v = _pedir(srv, biscoito, DOIS)
-    codigo, fim = _confirmar(srv, biscoito, v['resposta']['pedido'])
+    biscoito = asrv.entrar(srv)
+    _c, v = aren.pedir(srv, biscoito, DOIS)
+    codigo, fim = aren.confirmar(srv, biscoito, v['resposta']['pedido'])
     assert codigo == 202 and fim['situacao'] == 'feita', fim  # numero-neutro: codigo HTTP
     assert fim['nome'] == 'render' and fim['feitos'] == DOIS and fim['faltam'] == []
     # um Disparo por formato, preso a ele, e cada render recebeu o do proprio formato, no fio de trabalho
@@ -313,13 +236,13 @@ def test_um_clique_e_uma_confirmacao_renderizam_os_formatos_com_um_selo_cada(srv
     eventos = [json.loads(x) for x in (job / 'log' / 'eventos.jsonl').read_text(encoding='utf-8').splitlines()]
     assert [e['formato'] for e in eventos if e['evento'] == 'render_concluido'] == DOIS
     # o pedido morreu no Confirmar
-    assert _confirmar(srv, biscoito, v['resposta']['pedido'])[0] == 403  # numero-neutro: codigo HTTP
+    assert aren.confirmar(srv, biscoito, v['resposta']['pedido'])[0] == 403  # numero-neutro: codigo HTTP
 
 
-@RENDER
+@aren.RENDER
 def test_formato_que_mudou_depois_do_pedido_nao_vai_para_o_render(srv, job, selos, renders, monkeypatch):
-    biscoito = tts._entrar(srv)
-    _c, v = _pedir(srv, biscoito, DOIS)
+    biscoito = asrv.entrar(srv)
+    _c, v = aren.pedir(srv, biscoito, DOIS)
     original = execucao.montar_contrato
 
     def mudar(pasta, formato='origem', funcoes=None):
@@ -328,7 +251,7 @@ def test_formato_que_mudou_depois_do_pedido_nao_vai_para_o_render(srv, job, selo
             contrato = dict(contrato, fora_da_peca=list(contrato['fora_da_peca']) + ['mudou-depois'])
         return contrato, bloqueios, confirmar
     monkeypatch.setattr(execucao, 'montar_contrato', mudar)
-    codigo, fim = _confirmar(srv, biscoito, v['resposta']['pedido'])
+    codigo, fim = aren.confirmar(srv, biscoito, v['resposta']['pedido'])
     assert codigo == 202 and fim['situacao'] == 'parou' and fim['motivo'] == 'contrato_mudou', fim
     assert fim['feitos'] == ['perto'] and fim['faltam'] == ['mesma']
     assert fim['resposta']['mudaram'] == ['mesma'] and fim['texto'] == tt.TEXTOS_POR_MOTIVO['contrato_mudou']
@@ -338,24 +261,24 @@ def test_formato_que_mudou_depois_do_pedido_nao_vai_para_o_render(srv, job, selo
             humano.conferir(d, 'render', alvo=d.alvo)  # o selo do formato que mudou tambem foi gasto
 
 
-@RENDER
+@aren.RENDER
 def test_decisao_nova_depois_do_pedido_tambem_conta_como_mudanca(srv, job, renders, monkeypatch):
-    biscoito = tts._entrar(srv)
-    _c, v = _pedir(srv, biscoito, ['perto'])
+    biscoito = asrv.entrar(srv)
+    _c, v = aren.pedir(srv, biscoito, ['perto'])
     original = execucao.montar_contrato
 
     def decidir(pasta, formato='origem', funcoes=None):
         contrato, bloqueios, confirmar = original(pasta, formato, funcoes)
         return contrato, bloqueios, list(confirmar) + [{'codigo': 'clipping_dividido_por_texto', 'medidas': {}}]
     monkeypatch.setattr(execucao, 'montar_contrato', decidir)
-    _codigo, fim = _confirmar(srv, biscoito, v['resposta']['pedido'])
+    _codigo, fim = aren.confirmar(srv, biscoito, v['resposta']['pedido'])
     assert fim['situacao'] == 'parou' and fim['resposta']['mudaram'] == ['perto'] and renders == []
 
 
-@RENDER
+@aren.RENDER
 def test_cancelar_no_meio_do_lote_corta_o_formato_em_andamento_e_os_prontos_ficam(srv, job, renders, monkeypatch):
-    biscoito = tts._entrar(srv)
-    _c, v = _pedir(srv, biscoito, DOIS)
+    biscoito = asrv.entrar(srv)
+    _c, v = aren.pedir(srv, biscoito, DOIS)
     original = execucao.renderizar  # ja anotado pela fixture renders
 
     def cancelar_no_segundo(pasta, **k):
@@ -363,19 +286,19 @@ def test_cancelar_no_meio_do_lote_corta_o_formato_em_andamento_e_os_prontos_fica
             srv.tarefas.cancelar(srv.tarefas.ultima.id)  # o DA clicou em cancelar quando o segundo comecou
         return original(pasta, **k)
     monkeypatch.setattr(execucao, 'renderizar', cancelar_no_segundo)
-    _codigo, fim = _confirmar(srv, biscoito, v['resposta']['pedido'])
+    _codigo, fim = aren.confirmar(srv, biscoito, v['resposta']['pedido'])
     assert fim['situacao'] == 'cancelada' and fim['feitos'] == [DOIS[0]] and fim['faltam'] == [DOIS[1]], fim
     assert _rel(job, DOIS[0]) is not None and _rel(job, DOIS[1]) is None
     assert arquivos.ler_json(job / 'render' / DOIS[1] / 'parada.json')['motivo'] == tt.MOTIVO_PARADO
     assert not (job / tt.ARQUIVO_MARCADOR).exists() and not (job / nucleo.ARQUIVO_TRAVA).exists()
 
 
-@RENDER
+@aren.RENDER
 def test_cancelar_depois_do_ultimo_render_nao_esconde_o_formato_que_mudou(srv, job, renders, monkeypatch):
     """Revisao do M7b, fase B: o Cancelar chega quando o ultimo formato ja gravou. Nada foi cortado: a tela diz que
     um formato mudou e ficou sem render (contrato_mudou), e nao que o render foi cancelado no meio de um formato."""
-    biscoito = tts._entrar(srv)
-    _c, v = _pedir(srv, biscoito, DOIS)
+    biscoito = asrv.entrar(srv)
+    _c, v = aren.pedir(srv, biscoito, DOIS)
     contrato_original, render_original = execucao.montar_contrato, execucao.renderizar
 
     def mudar(pasta, formato='origem', funcoes=None):
@@ -390,7 +313,7 @@ def test_cancelar_depois_do_ultimo_render_nao_esconde_o_formato_que_mudou(srv, j
         return rel
     monkeypatch.setattr(execucao, 'montar_contrato', mudar)
     monkeypatch.setattr(execucao, 'renderizar', cancelar_depois)
-    _codigo, fim = _confirmar(srv, biscoito, v['resposta']['pedido'])
+    _codigo, fim = aren.confirmar(srv, biscoito, v['resposta']['pedido'])
     assert fim['situacao'] == 'parou' and fim['motivo'] == 'contrato_mudou', fim
     assert fim['feitos'] == ['perto'] and fim['resposta']['mudaram'] == ['mesma']
     assert _rel(job, 'perto') is not None and not (job / 'render' / 'perto' / 'parada.json').exists()
@@ -399,22 +322,28 @@ def test_cancelar_depois_do_ultimo_render_nao_esconde_o_formato_que_mudou(srv, j
 # ------------------------------------------------------------------ o fim da tarefa
 def test_situacao_final_so_aparece_com_a_trava_solta(tmp_path, monkeypatch):
     """Quem ve "feita" ja acha o job solto e a tela livre: o Confirmar logo depois do preparo nao bate na tarefa."""
-    import time
     job = tmp_path / 'job'
     (job / 'laudo').mkdir(parents=True)
     (job / 'estado.json').write_text('{}', encoding='utf-8')
     original = tt.Tarefas._apagar_marcador
+    # a limpeza do fim fica presa ate o teste ler a vista com ela em curso
+    entrou, soltar = threading.Event(), threading.Event()
 
     def devagar(self):
-        time.sleep(0.3)  # numero-neutro: a limpeza do fim demora mais que a leitura da vista
+        entrou.set()
+        soltar.wait(30)  # numero-neutro: s, teto do teste
         return original(self)
     monkeypatch.setattr(tt.Tarefas, '_apagar_marcador', devagar)
     tarefas = tt.Tarefas(job)
     t = tarefas.iniciar('render', lambda tarefa: {'ok': True}, formatos=['f1'])
     vistas = []
     while t.ativa:
+        dentro = entrou.is_set()
         v = t.vista()
         vistas.append((v['situacao'], tarefas.ocupada, (job / nucleo.ARQUIVO_TRAVA).exists()))
+        if dentro:
+            soltar.set()
+    soltar.set()
     assert t.vista()['situacao'] == 'feita' and not (job / nucleo.ARQUIVO_TRAVA).exists()
     assert all(s in ('na_fila', 'rodando') for s, _o, _tr in vistas if _o or _tr), vistas[-3:]
 
@@ -424,7 +353,7 @@ def test_textos_das_decisoes_e_da_tarefa_para_o_da():
     textos = list(tar.DECISOES.values()) + [tar.DECISAO_SEM_TEXTO] + list(tt.TEXTOS_POR_MOTIVO.values()) + \
         list(tt.TEXTOS_POR_TAREFA[tar.TAREFA_PEDIDO].values())
     for texto in textos:
-        for proibido in PROIBIDOS:
+        for proibido in aren.PROIBIDOS:
             assert proibido not in texto, (proibido, texto)
     # toda decisao que o contrato pode pedir tem texto proprio para o DA
     from vapt.render import contrato as mc
@@ -445,3 +374,40 @@ def test_texto_da_confirmacao_junta_formatos_e_decisoes():
     assert texto.endswith(tar.ACEITE)
     um = tar.texto_da_confirmacao([{'id': 'b', 'nome': '400x240', 'decisoes': []}])
     assert um.startswith('O formato 400x240 vai para o render.') and tar.ACEITE not in um
+
+
+def test_preparo_nao_tem_mais_o_bloqueio_da_borda():
+    # 0.9.6 (aprovacao soberana; revisao adversarial): o contrato do texto que passa da borda sai cortado, com o
+    # registro; o ramo do preparo e o texto do bloqueio saem. O contrato do formato na borda vai ao render como os outros
+    from vapt.render import derivado as rd
+    assert not hasattr(ato_render, 'BLOQUEIO_BORDA') and not hasattr(ato_render, 'MOTIVO_BORDA')
+    assert 'texto_editado_passa_do_formato' not in rd.DESCRICOES
+
+
+def test_preparo_com_a_derivacao_de_antes_pede_salvar_e_seguir(tmp_path, monkeypatch):
+    # a familia confirmada numa versao anterior: a derivacao gravada nao confere com a de agora
+    def montar(pasta, f):
+        if f == 'f970x250':
+            return None, [{'codigo': 'derivacao_desatualizada', 'descricao': '', 'medidas': {}}], []
+        return {'formato': f}, [], []
+    monkeypatch.setattr(execucao, 'montar_contrato', montar)
+    monkeypatch.setattr(ato_render, '_formatos_do_briefing', lambda p: {'f970x250': '970x250', 'f1080x1080': '1080x1080'})
+
+    class Tarefa:
+        def parar(self):
+            return False
+
+        def progresso(self, *a):
+            return None
+    with pytest.raises(ato_render.ErroAtoRender) as e:
+        ato_render.ato_de_render(tmp_path).preparar({'formatos': ['f1080x1080', 'f970x250']}, Tarefa())
+    assert e.value.motivo == 'derivacao_velha'
+    texto = tarefas.texto_do_motivo(e.value.motivo, e.value.resposta)
+    assert texto == ('A família do formato 970x250 precisa ser salva de novo. Clique em Salvar e seguir e peça o '
+                     'render de novo. Nada mudou no job.')
+    # o outro bloqueio continua "formato bloqueado"
+    monkeypatch.setattr(execucao, 'montar_contrato',
+                        lambda p, f: (None, [{'codigo': 'formato_devolvido', 'descricao': '', 'medidas': {}}], []))
+    with pytest.raises(ato_render.ErroAtoRender) as e:
+        ato_render.ato_de_render(tmp_path).preparar({'formatos': ['f970x250']}, Tarefa())
+    assert e.value.motivo == ato_render.MOTIVO_BLOQUEADO

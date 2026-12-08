@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from conftest import linhas_do_rastro, rastro_do_job
+from apoio.leitura import linhas_do_rastro, rastro_do_job
 from vapt import __version__, rastro
 from vapt.resultado import Codigo
 

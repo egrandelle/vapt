@@ -25,6 +25,7 @@ from vapt.tela import rascunho
 EL = 'el1'
 
 
+# so o texto que a medida do alinhamento le (fora do contrato laudo/1 de proposito)
 def _camada(just='LEFT', paragrafos=None, matriz=(2.0, 0.0, 0.0, 2.0, 100.0, 50.0), caixa='ponto'):
     pars = paragrafos if paragrafos is not None else [{'inicio': 0, 'fim': 7, 'justificacao': just,
                                                         'auto_leading_fator': 1.2}]

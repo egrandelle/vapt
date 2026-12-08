@@ -3,7 +3,7 @@
 servidos da memoria pelo servidor da tela (vapt.tela.servidor). Nada vem de fora: sem CDN e sem pedido a outro
 endereco (CSP default-src 'none' e so 'self').
 
-Regras dos arquivos da pasta tela/ (testes em testes/test_tela_palco.py):
+Regras dos arquivos da pasta tela/ (testes em testes/test_fonte_da_tela.py):
   - todo texto que vem do job entra so por textContent, nunca como HTML (proposta do M7, secao 3, linha Texto do
     cliente na pagina);
   - nada inline: o script e a folha vem de rotas proprias (CSP script-src 'self', style-src 'self'); posicao e tamanho

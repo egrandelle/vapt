@@ -6,7 +6,7 @@ import pytest
 
 from vapt import contratos, limites
 from vapt.sugestao import segredos
-from test_sugestao_apoio import segredos_falsos, valor_rotulado
+from apoio.sugestao import segredos_falsos, valor_rotulado
 
 NOME_ROTULADO = 'valor rotulado como segredo'
 

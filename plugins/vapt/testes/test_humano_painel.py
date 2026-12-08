@@ -15,7 +15,7 @@ import types
 
 import pytest
 
-from conftest import RAIZ_PLUGIN
+from apoio.job import RAIZ_PLUGIN
 from vapt import cli, humano, plataforma
 from vapt.resultado import Codigo
 

@@ -16,12 +16,12 @@ import json
 
 import pytest
 
-import test_derivacao_apoio as ap
-import test_derivacao_galeria as tg
-import test_tela_salvar as tsv
-import test_tela_servidor as tts
-from test_tela_salvar import job, modelo  # noqa: F401  (as fixtures do job sintetico)
-from vapt import contratos
+from apoio import derivacao as ap
+from apoio import leitura as alei
+from apoio import confirmacao as aconf
+from apoio import galeria as agal
+from apoio import kv_hostil as ahos
+from apoio import servidor as asrv
 from vapt.briefing import modelo as mb
 from vapt.derivacao import galeria as mg
 from vapt.derivacao import impressao as mi
@@ -33,48 +33,18 @@ from vapt.tela import atos as ta
 from vapt.tela import estado as te
 from vapt.tela import rascunho as tr
 
-IDS = [fid for fid, _w, _h in tsv.FORMATOS]
+
+@pytest.fixture
+def job(job_hostil):
+    return job_hostil
+
+
+@pytest.fixture(scope='module')
+def modelo(modelo_hostil):
+    return modelo_hostil
+
+
 CAMPOS_DA_VISTA = ('job_id', 'laudo_sha256', 'familias', 'funcoes', 'cobertas', 'design', 'design_camadas')
-
-
-def _salvo(job, modelo):
-    """O DA confirma todas as familias na tela e salva. Devolve as escolhas."""
-    conteudo = te.montar(job)
-    s = tsv._servidor(job, conteudo)
-    try:
-        biscoito = tts._entrar(s)
-        escolhas = tsv._preparar_rascunho(job, modelo, s, biscoito, conteudo)
-        assert tsv._salvar(s, biscoito, job)[1] == 200
-    finally:
-        s.parar()
-    return escolhas
-
-
-def _sem_a_galeria(conf):
-    return {k: v for k, v in conf.items() if k != 'galeria'} if isinstance(conf, dict) else conf
-
-
-def _de_antes(job):
-    """O job como um Vapt de antes da 0.19.4 o deixa: a confirmacao sem a versao da galeria no rascunho, no briefing e
-    na proposta das derivacoes gravadas. O resto dos arquivos fica igual."""
-    arq = job / tr.ARQUIVO
-    dados = json.loads(arq.read_text(encoding='utf-8'))
-    for f in dados['familias'].values():
-        if isinstance(f.get('confirmacao'), dict):
-            f['confirmacao'] = _sem_a_galeria(f['confirmacao'])
-    contratos.gravar(arq, dados, tr.ESQUEMA)
-    b = mb.ler(job)
-    for c in b['composicoes']:
-        c['confirmacao'] = _sem_a_galeria(c['confirmacao'])
-    contratos.gravar(job / mb.ARQUIVO, b, mb.ESQUEMA)
-    for fid in IDS:
-        arq = job / nd.PASTA / ('%s.json' % fid)
-        if not arq.is_file():
-            continue
-        d = contratos.ler(arq, nd.ESQUEMA)
-        if isinstance(d.get('proposta'), dict):
-            d['proposta']['confirmacao'] = _sem_a_galeria(d['proposta']['confirmacao'])
-        contratos.gravar(arq, d, nd.ESQUEMA)
 
 
 def _vista_da_pagina(s):
@@ -83,28 +53,14 @@ def _vista_da_pagina(s):
     return {k: pag[k] for k in CAMPOS_DA_VISTA if k in pag}
 
 
-def _codigos(falhas):
-    return [x['codigo'] for x in falhas]
-
-
-def _do_da(b):
-    """O briefing b com a confirmacao de cada familia como a da janela do DA (o job sintetico confirma no modo de
-    teste, que o portao recusa por si): so a versao da galeria decide no portao."""
-    b = json.loads(json.dumps(b))
-    for c in b['composicoes']:
-        if isinstance(c.get('confirmacao'), dict):
-            c['confirmacao'].update(origem=mb.ORIGEM_DA, meio='tela')
-    return b
-
-
 # ------------------------------------------------------------------ a escrita e a regra
 def test_confirmar_familia_grava_a_versao_da_galeria_e_o_salvar_a_leva_ao_briefing_e_a_derivacao(job, modelo):
-    _salvo(job, modelo)
+    aconf.salvo(job, modelo)
     dados = json.loads((job / tr.ARQUIVO).read_text(encoding='utf-8'))
     assert {f['confirmacao']['galeria'] for f in dados['familias'].values() if f.get('confirmada')} == \
         {mg.GALERIA_VERSAO}
     assert {c['confirmacao']['galeria'] for c in mb.ler(job)['composicoes']} == {mg.GALERIA_VERSAO}
-    propostas = [tsv._deriv(job, fid).get('proposta') for fid in IDS]
+    propostas = [ahos.deriv(job, fid).get('proposta') for fid in aconf.IDS]
     assert propostas and all(p['confirmada'] and p['confirmacao']['galeria'] == mg.GALERIA_VERSAO
                              for p in propostas if p is not None), propostas
 
@@ -130,49 +86,50 @@ def test_a_versao_da_galeria_e_carimbo_da_confirmacao_na_impressao():
     render, como a hora; o "Salvar e seguir" ainda ve a confirmacao nova (salvar._decisoes tira so a hora)."""
     p = {'familia': 'g', 'versao': 'r1', 'edicoes': 0, 'confirmada': True,
          'confirmacao': {'origem': 'da', 'meio': 'tela', 'em': 'x', 'galeria': mg.GALERIA_VERSAO}}
-    assert mi.sem_carimbo(p) == mi.sem_carimbo(dict(p, confirmacao=_sem_a_galeria(p['confirmacao'])))
+    assert mi.sem_carimbo(p) == mi.sem_carimbo(dict(p, confirmacao=aconf.sem_a_galeria(p['confirmacao'])))
 
 
 # ------------------------------------------------------------------ o job gravado antes da 0.19.4
 def test_job_de_antes_vale_como_nao_confirmado_no_derivar_no_render_e_na_entrega(job, modelo):
     """Sem abrir a tela: a trava do render recusa a derivacao gravada (a de agora sai sem a confirmacao), o portao
     recusa a familia, e o "vapt derivar" grava a proposta sem a confirmacao, que o portao tambem recusa."""
-    _salvo(job, modelo)
-    _de_antes(job)
+    aconf.salvo(job, modelo)
+    aconf.de_antes(job)
     b = mb.ler(job)
     comps = {fid: c for c in b['composicoes'] for fid in c['formatos']}
-    for fid in IDS:
-        assert 'familia_sem_confirmacao' in _codigos(portao.conferir_familia(job, _do_da(b), fid)), fid
+    for fid in aconf.IDS:
+        assert 'familia_sem_confirmacao' in aconf.codigos(portao.conferir_familia(job, aconf.do_da(b), fid)), fid
         bloqueios = derivado.montar(job, fid)[1]
-        assert 'derivacao_desatualizada' in _codigos(bloqueios), (fid, bloqueios)
+        assert 'derivacao_desatualizada' in aconf.codigos(bloqueios), (fid, bloqueios)
     # a derivacao em memoria do briefing de antes: a proposta sem a confirmacao
     from vapt.derivacao import formatos as mf
     specs, arquivo_specs = mf.specs_do_job(job)
     r = nd.derivar_em_memoria(nd.preparar(job), specs=specs, arquivo_specs=arquivo_specs,
                               params=mf.parametros(job, b))
-    for fid in IDS:
+    for fid in aconf.IDS:
         p = r['formatos'][fid].get('proposta')
         assert p is not None and p['confirmada'] is False and p['confirmacao'] is None, (fid, p)
         assert comps[fid]['confirmada'] is True
     nd.derivar(job)
-    for fid in IDS:
-        assert tsv._deriv(job, fid)['proposta']['confirmada'] is False
-        d = tsv._deriv(job, fid)
+    for fid in aconf.IDS:
+        assert ahos.deriv(job, fid)['proposta']['confirmada'] is False
+        d = ahos.deriv(job, fid)
         if d.get('caminho') in ('galeria', 'familia'):
-            assert 'proposta_sem_confirmacao' in _codigos(portao.conferir_familia(job, _do_da(mb.ler(job)), fid)), fid
+            assert 'proposta_sem_confirmacao' in aconf.codigos(
+                portao.conferir_familia(job, aconf.do_da(mb.ler(job)), fid)), fid
 
 
 def test_job_de_antes_sem_layout_no_passo_5_espera_a_decisao_em_familias(job, modelo):
     """O passo 5 do job de antes: o formato sem layout gravado da familia confirmada antes da 0.19.4 diz que espera
     uma decisao em Familias, como a familia sem confirmacao, e nao que a familia esta confirmada e o layout nao foi
     gravado (que manda clicar em Salvar e seguir de novo)."""
-    _salvo(job, modelo)
-    fid = IDS[0]
+    aconf.salvo(job, modelo)
+    fid = aconf.IDS[0]
     (job / nd.PASTA / ('%s.json' % fid)).unlink()
     linha = next(x for x in te.painel_dos_formatos(job)['formatos'] if x['id'] == fid)
     # o caso: com a confirmacao de agora, o motivo e o da familia confirmada
     assert linha['situacao'] == 'sem_derivacao' and linha['motivo'] == te.SEM_LAYOUT_GRAVADO, linha
-    _de_antes(job)
+    aconf.de_antes(job)
     linha = next(x for x in te.painel_dos_formatos(job)['formatos'] if x['id'] == fid)
     assert linha['situacao'] == 'sem_derivacao', linha
     assert linha['motivo'] == te.MOTIVOS_DO_PAINEL['sem_derivacao'], linha
@@ -184,9 +141,9 @@ def test_job_de_antes_pede_a_confirmacao_de_novo_e_o_salvar_nao_refaz_o_que_nao_
     "Salvar e seguir" com a vista da pagina recusa com a frase de sempre, sem gravar nada. O DA confirma (um clique
     por familia) e salva: o briefing e o rascunho levam a galeria de agora, as derivacoes ficam com os mesmos shas (a
     versao da galeria e a hora sao carimbo), e o render e a entrega seguem."""
-    _salvo(job, modelo)
-    _de_antes(job)
-    shas = tsv._shas_da_derivacao(job)
+    aconf.salvo(job, modelo)
+    aconf.de_antes(job)
+    shas = ahos.shas_da_derivacao(job)
     rascunho_antes = (job / tr.ARQUIVO).read_bytes()
     c2 = te.montar(job)
     fams = sorted(c2['familias'])
@@ -195,26 +152,26 @@ def test_job_de_antes_pede_a_confirmacao_de_novo_e_o_salvar_nao_refaz_o_que_nao_
     pedem = [x for x in c2['estado']['faltam'] if x['texto'] == te.FAMILIA_SEM_CONFIRMACAO]
     assert len(pedem) == len(fams), c2['estado']['faltam']
     assert te.RECONFIRMAR_0100 not in json.dumps(c2, ensure_ascii=False, default=str)
-    s2 = tsv._servidor(job, c2)
+    s2 = asrv.servidor_tela(job, c2)
     try:
-        biscoito = tts._entrar(s2)
+        biscoito = asrv.entrar(s2)
         vista = _vista_da_pagina(s2)
         assert {g: vista['familias'][g]['confirmada'] for g in fams} == {g: False for g in fams}
         r = ta.atos_do_job(job, conteudo=c2)['salvar'].validar({'rascunho': vista})
         assert getattr(r, 'motivo', None) == 'Falta confirmar %d famílias para salvar.' % len(fams), r
-        assert (job / tr.ARQUIVO).read_bytes() == rascunho_antes and tsv._shas_da_derivacao(job) == shas
+        assert (job / tr.ARQUIVO).read_bytes() == rascunho_antes and ahos.shas_da_derivacao(job) == shas
         for g in fams:
             f = vista['familias'][g]
-            assert tsv._ato(s2, biscoito, 'familia', {'familia': g, 'versao': f['versao'],
+            assert asrv.ato(s2, biscoito, 'familia', {'familia': g, 'versao': f['versao'],
                                                        'edicoes': f['edicoes']})[1] == 200, g
-        assert tsv._salvar(s2, biscoito, job)[1] == 200
+        assert asrv.salvar(s2, biscoito, job)[1] == 200
     finally:
         s2.parar()
     assert {c['confirmacao']['galeria'] for c in mb.ler(job)['composicoes']} == {mg.GALERIA_VERSAO}
-    assert tsv._shas_da_derivacao(job) == shas
+    assert ahos.shas_da_derivacao(job) == shas
     assert te.montar(job)['estado']['briefing']['salvo'] is True
-    b = _do_da(mb.ler(job))
-    for fid in IDS:
+    b = aconf.do_da(mb.ler(job))
+    for fid in aconf.IDS:
         assert portao.conferir_familia(job, b, fid) == [], fid
         assert derivado.montar(job, fid)[1] == [], fid
 
@@ -223,30 +180,30 @@ def test_job_de_antes_com_a_galeria_movida_confirma_o_layout_novo(job, modelo):
     """O mesmo job de antes, agora com o motor movendo os blocos da versao escolhida da familia vertical: a confirmacao
     de novo e do layout que a tela mostra agora, o "Salvar e seguir" refaz os arquivos dessa familia (so eles), e a
     tela diz "Salvo"."""
-    escolhas = _salvo(job, modelo)
-    _de_antes(job)
-    gv = tsv._familia_de(te.montar(job), 'v1')
-    shas = tsv._shas_da_derivacao(job)
+    escolhas = aconf.salvo(job, modelo)
+    aconf.de_antes(job)
+    gv = alei.familia_de(te.montar(job), 'v1')
+    shas = ahos.shas_da_derivacao(job)
     with pytest.MonkeyPatch.context() as m:
         m.setattr(pr, 'galeria_dos_devolvidos', _galeria_movida(escolhas[gv]['versao']))
         c2 = te.montar(job)
         assert escolhas[gv]['versao'] in c2['familias'][gv]['versoes']
         assert c2['estado']['briefing']['salvo'] is False
-        s2 = tsv._servidor(job, c2)
+        s2 = asrv.servidor_tela(job, c2)
         try:
-            biscoito = tts._entrar(s2)
+            biscoito = asrv.entrar(s2)
             vista = _vista_da_pagina(s2)
             for g in sorted(c2['familias']):
                 f = vista['familias'][g]
-                assert tsv._ato(s2, biscoito, 'familia', {'familia': g, 'versao': f['versao'],
+                assert asrv.ato(s2, biscoito, 'familia', {'familia': g, 'versao': f['versao'],
                                                            'edicoes': f['edicoes']})[1] == 200, g
-            assert tsv._salvar(s2, biscoito, job)[1] == 200
+            assert asrv.salvar(s2, biscoito, job)[1] == 200
         finally:
             s2.parar()
-        depois = tsv._shas_da_derivacao(job)
-        refeitos = sorted(fid for fid in IDS if depois[fid] != shas[fid])
+        depois = ahos.shas_da_derivacao(job)
+        refeitos = sorted(fid for fid in aconf.IDS if depois[fid] != shas[fid])
         assert refeitos == sorted(c2['familias'][gv]['formatos']), refeitos
-        assert tsv._deriv(job, tsv.REF_VERTICAL)['proposta']['confirmada'] is True
+        assert ahos.deriv(job, ahos.REF_VERTICAL)['proposta']['confirmada'] is True
         assert te.montar(job)['estado']['briefing']['salvo'] is True
 
 
@@ -377,7 +334,7 @@ def _galeria_dos_sinteticos():
     nas duas ordens (o primeiro formato da a lista das versoes)."""
     kw = {'specs': {}, 'arquivo_specs': None, 'params': None}
     saida = []
-    laudo, funcoes = tg._kv_horizontal()
+    laudo, funcoes = agal.kv_horizontal()
     casos = [('horizontal', laudo, funcoes, None),
              ('base', _laudo(1920, 1080, CAMADAS_BASE), FUNCOES_BASE, REGRAS),
              ('centro', _laudo(1080, 1920, CAMADAS_CENTRO), FUNCOES_CENTRO, REGRAS),

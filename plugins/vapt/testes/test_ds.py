@@ -6,7 +6,7 @@ import json
 import numpy as np
 import pytest
 
-import test_ds_apoio as apoio
+from apoio import ds as apoio
 from vapt import cli, contratos, limites
 from vapt import cor
 from vapt import ds as mod_ds

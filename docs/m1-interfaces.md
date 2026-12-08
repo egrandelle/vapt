@@ -3348,3 +3348,39 @@ O que muda:
 Testes novos: `test_job_sem_formato_diz_a_mesma_frase_nos_tres_textos` (`test_tela_vocabulario.py`, com a chave nova na foto da tabela) e `test_grupo_da_taxonomia_bate_com_a_classe_do_dono` (`test_skill_sugerir_funcoes.py`, que exige o grupo de cada função igual à classe dela em `vf.CLASSE`). `test_taxonomia_tem_o_rotulo_da_tela_em_cada_id` passa a comparar com a ordem dos grupos da tela. Os testes da derivação e da tela que chamavam `solver.conteudo` passam a chamar o nome novo.
 
 `motor_versao` dos perfis em `biblioteca-specs/` fica em 0.22.0. Só o `plugin.json` sobe para 0.25.1.
+
+## 0.25.2: os testes param de depender uns dos outros (nº234)
+
+Caso: o C4 do relatório de 04/12. Os testes importavam outros arquivos de teste (440 imports), copiavam helpers, esperavam a página por tempo fixo (159 esperas) e tinham 16 arquivos com nome de versão. Só `plugins/vapt/testes/` muda. O motor, a tela e as skills fazem o mesmo de antes.
+
+O que muda:
+
+- Pacote `testes/apoio/`, que o pytest não coleta. Os módulos comuns são `laudo` (camada e laudo validados contra laudo/1 por padrão), `estrutura`, `disparo` (o console do DA, o Disparo, o registro), `confirmacao` (o carimbo da confirmação), `job`, `servidor` (entrar, pedir, escrever, ato, servidor_tela; o teto do pedido é de 180 s), `pagina` (o objeto `Pagina`, as esperas por sinal e `esperar_ate` com teto), `leitura` e `material`. Os antigos `test_*_apoio.py` e `apoio_skills.py` viraram `apoio/derivacao`, `ds`, `fontes`, `render`, `specs`, `sugestao` e `skills`. Os helpers de um assunto moram no módulo do assunto (`apoio/grupo`, `apoio/sangria` e outros).
+- Fixtures usadas por mais de um arquivo moram no `conftest.py`, com nome único. Nada importa do conftest.
+- As esperas por tempo fixo saíram. A página é esperada pelos sinais que já publica (`data-pronto`, `data-rascunho`, o selo), e disco e processo por `esperar_ate` com teto. `reduced_motion` é `reduce` por padrão. A entrada na tela é pelo cookie.
+- As varreduras do `tela.js`, `tela.html` e `tela.css` como texto ficam em `test_fonte_da_tela.py`, com um leitor único.
+- Teste novo `test_apoio_dos_testes.py`: falha quando um `test_*.py` importa outro ou o conftest, e quando uma fixture vem de outro arquivo.
+- Dois comentários do motor citavam arquivos de teste que mudaram: `tela/estado.py` (os motivos da conferência, agora em `test_tela_espera_das_familias.py`) e `tela/estatico.py` (as regras da pasta tela/, agora em `test_fonte_da_tela.py`).
+
+Prova: o inventário da coleta antes (HEAD 1f38e92) e depois tem os mesmos 4521 testes, mais os 2 do guarda. Os asserts de cada teste, comparados pelo AST, são os mesmos; os que mudam de texto só chamam o mesmo helper por outro nome, com o mesmo corpo. Os 479 asserts de helper continuam rodando nos mesmos testes; 4 saem da conta porque as cópias de um helper viraram uma só.
+
+Onde foram os testes dos arquivos por versão (as seções anteriores deste arquivo citam os nomes velhos):
+
+- `test_derivacao_revisao.py`: `test_derivacao_job.py`, `test_derivacao_formatos.py`, `test_briefing_conferir.py`, `test_derivacao_solver.py`, `test_doctor.py`
+- `test_derivacao_revisao2.py`: `test_derivacao_blocos.py`, `test_derivacao_validacoes.py`, `test_briefing_conferir.py`, `test_derivacao_job.py`
+- `test_derivacao_revisao3.py`: `test_quebras_juntadas.py`, `test_derivacao.py`, `test_derivacao_solver.py`
+- `test_galeria_revisao.py`: `test_galeria_piso_e_fluxo.py`, `test_galeria_figura_de_fundo.py`, `test_galeria_desempenho.py`, `test_derivacao_galeria.py`, `test_tela_galeria.py`
+- `test_render_revisao.py`: `test_render_portao.py`, `test_render_disparo.py`, `test_render_temporarios.py`, `test_render_linkados.py`, `test_render.py`, `test_plataforma_windows.py`, `test_render_perfil_master.py`
+- `test_tela_familia_0100.py`: `test_tela_arquivo_de_edicao.py`
+- `test_tela_painel_revisao.py`: `test_tela_painel.py`, `test_tela_ato_aprovar.py`
+- `test_tela_revisao.py`: `test_tela_janela.py`, `test_tela_servidor.py`, `test_fonte_da_tela.py`, `test_nucleo_plataforma.py`, `test_plataforma_windows.py`, `test_doctor.py`, `test_tela_passos.py`, `test_tela_funcoes.py`
+- `test_tela_revisao_092.py`: `test_tela_acessibilidade.py`, `test_formatos_digitados.py`, `test_tela_espera_das_familias.py`, `test_tela_palco.py`, `test_tela_passos.py`, `test_tela_rascunho_gravacao.py`, `test_tela_painel.py`
+- `test_tela_revisao_093.py`: `test_tela_espera_das_familias.py`, `test_tela_salvar.py`, `test_tela_rascunho_gravacao.py`, `test_tela_tarefas.py`
+- `test_tela_revisao_094.py`: `test_texto_editado_na_borda.py`, `test_tela_texto_no_palco.py`, `test_texto_editado_linhas_do_da.py`, `test_runs_do_editado.py`, `test_tela_ato_render.py`, `test_rascunho_de_versao_anterior.py`, `test_tela_tarefas.py`
+- `test_tela_revisao_095.py`: `test_tela_nao_mexido_fica_parado.py`, `test_tela_tamanho_limites.py`
+- `test_tela_revisao_096.py`: `test_tela_specs_em_lote.py`, `test_texto_editado_linhas_do_da.py`, `test_tela_aprovacao_soberana.py`, `test_rascunho_de_versao_anterior.py`, `test_tela_texto_no_palco.py`, `test_texto_editado_na_borda.py`, `test_tela_painel.py`, `test_entrega_validar.py`, `test_tela_formatos_job.py`, `test_tela_salvar.py`
+- `test_tela_revisao_d.py`: `test_tela_grupo.py`, `test_tela_barra_de_edicao.py`, `test_arquivos_do_job.py`, `test_tela_sangria.py`, `test_tela_rascunho_gravacao.py`
+- `test_tela_revisao_d2.py`: `test_tela_alinhar_area_segura.py`, `test_tela_escala.py`, `test_tela_sangria_do_grupo.py`, `test_tela_grupo.py`, `test_tela_barra_de_edicao.py`, `test_rascunho_de_versao_anterior.py`, `test_tela_edicao.py`, `test_tela_palco.py`, `test_tela_rascunho_gravacao.py`
+- `test_tela_vidro_0130.py`: `test_tela_salvar.py`, `test_tela_palco.py`, `test_tela_rascunho_gravacao.py`, `test_tela_tema.py`, `test_tela_vocabulario.py`
+
+`motor_versao` dos perfis em `biblioteca-specs/` fica em 0.22.0. Só o `plugin.json` sobe para 0.25.2.

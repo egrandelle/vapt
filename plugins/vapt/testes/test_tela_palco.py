@@ -23,93 +23,31 @@ Tudo e sintetico: o PSD montado aqui com o psd-tools, a fonte de autoteste do mo
 processo filho) e briefings de teste. Os testes do modelo rodam sem navegador; o do palco roda no Chromium sem janela
 (o modo de teste: a propriedade testada nao pede janela); o ultimo abre a janela de verdade e fecha pelo CDP.
 """
-import hashlib
 import json
 import os
 import re
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 import pytest
 
-import test_derivacao_apoio as ap
-import test_fontes_apoio as fap
-import test_render_apoio as rap
-import test_tela_vocabulario as tvoc
-from conftest import RAIZ_PLUGIN
+from apoio import derivacao as ap
+from apoio import job as ajob
+from apoio import jobs_da_tela as ajt
+from apoio import leitura as alei
+from apoio import material as amat
+from apoio import moldura as amol
+from apoio import pagina as apag
+from apoio import servidor as asrv
 from vapt import limites
 from vapt.derivacao import escala
 from vapt.derivacao import nucleo as nd
 from vapt.tela import estado as te
-from vapt.tela import estatico
 from vapt.tela import servidor as ts
-from vapt.tela import vocabulario_da_pagina as vp
 
-NOME_FORM = '<form action=/api/aprovar>'
-NOME_IMG = '<img src=x onerror="document.title=1">'
-NOME_APOIO = 'texto <b>apoio</b>'
 SELO_APOIO = 'apoio de desenho, não gravado'
 SELO_PROPOSTA = 'proposta, não aprovada'
-PASTA_TELA = RAIZ_PLUGIN / 'tela'
-
-
-# ------------------------------------------------------------------ geradores
-def _psd_hostil(destino, ps):
-    """PSD 320 x 160: fundo, grupo de titulo com nome de formulario (texto com nome de imagem e uma linha), logo,
-    texto de apoio com nome de HTML e um quadrado solto. Os textos usam so os glifos da fonte de autoteste."""
-    from PIL import Image
-    from psd_tools import PSDImage
-    p = PSDImage.new('RGB', (320, 160), color=(255, 255, 255))
-    p.create_pixel_layer(Image.new('RGBA', (320, 160), (240, 236, 220, 255)), name='fundo-sintetico')
-    g = p.create_group(name=NOME_FORM)
-    t1 = g.create_pixel_layer(Image.new('RGBA', (200, 30), (20, 20, 20, 255)), name=NOME_IMG, top=20, left=10)
-    fap._virar_texto(t1, [('HOAX', 0, 28.0, 0)], [ps], fap.largura('HOAX', 28.0, avancos=AVANCOS), x=12.0, y=44.0)
-    g.create_pixel_layer(Image.new('RGBA', (100, 4), (30, 30, 120, 255)), name='linha-sintetica', top=56, left=12)
-    p.create_pixel_layer(Image.new('RGBA', (40, 40), (0, 120, 60, 255)), name='quadrado-sintetico', top=100, left=260)
-    t2 = p.create_pixel_layer(Image.new('RGBA', (200, 30), (20, 20, 20, 255)), name=NOME_APOIO, top=110, left=10)
-    fap._virar_texto(t2, [('VOX AH', 0, 20.0, 0)], [ps], fap.largura('VOX AH', 20.0, avancos=AVANCOS), x=20.0, y=130.0)
-    p.create_pixel_layer(Image.new('RGBA', (20, 20), (220, 0, 0, 255)), name='solto-sintetico', top=70, left=200)
-    return rap._salvar(p, destino)
-
-
-# avancos dos glifos da fonte de autoteste (vapt.render.autoteste.FILHO_FONTE): a caixa TySh confere com o Chromium
-AVANCOS = {'H': 680, 'O': 760, 'A': 700, 'V': 700, 'X': 680, ' ': 500}
-# largo: o 2048x720 dos KV do corpus (proposta do M7, secao 5; decisoes-v1.md, 157: o palco legivel no 2048x720)
-FORMATOS = [('mesma', 640, 320), ('perto', 400, 240), ('vertical', 160, 320), ('largo', 2048, 720)]
-
-
-def _fotografia(pasta):
-    return {str(p.relative_to(pasta)): hashlib.sha256(p.read_bytes()).hexdigest()
-            for p in Path(pasta).rglob('*') if p.is_file()}
-
-
-@pytest.fixture(scope='module')
-def job_palco(tmp_path_factory):
-    """Job sintetico com a fonte de autoteste do motor, nomes de camada hostis e o briefing de teste."""
-    from vapt import contratos
-    from vapt.briefing import modelo as mb
-    from vapt.job import nucleo
-    from vapt.render import autoteste
-    base = tmp_path_factory.mktemp('palco')
-    fontes = base / 'origem-fontes'
-    fap.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
-    job = base / 'job'
-    nucleo.criar(job, _psd_hostil(base / 'origem' / 'kv.psd', autoteste.NOME_PS), fontes=[fontes])
-    r = nucleo.proxima(job, todas=True)
-    assert r.codigo == 0, (r.situacao, r.linhas_humanas)
-    laudo = contratos.ler(job / 'laudo' / 'laudo.json', 'laudo/1')
-    ids = {c['nome']: c['identidade']['layer_id'] for c in laudo['camadas']}
-    funcoes = {ids['fundo-sintetico']: 'fundo', ids[NOME_FORM]: 'titulo', ids['quadrado-sintetico']: 'logo_principal',
-               ids[NOME_APOIO]: 'texto_de_apoio', ids['solto-sintetico']: 'fora_da_peca'}
-    b = ap.briefing(funcoes=funcoes, formatos=[ap.formato(i, w, h) for i, w, h in FORMATOS])
-    b.pop('cabecalho')
-    b.pop('job_id')
-    arq = base / 'fixture.json'
-    arq.write_text(json.dumps(b), encoding='utf-8')
-    mb.importar_teste(job, arq)
-    return job
 
 
 # ------------------------------------------------------------------ modelo do palco, sem navegador
@@ -211,56 +149,6 @@ def test_devolvido_na_tela_nao_pede_mestre_propria_nem_mostra_identificador():
     assert vert['devolucao']['texto'] == te.texto_da_devolucao('troca_forte_de_orientacao')
 
 
-def test_tela_nao_diz_volta_ao_da_e_da_nome_a_toda_funcao():
-    # decisao 164: nenhum formato volta ao DA; a tela nunca diz isso ao designer. Desde a 0.25.0 os textos que a tela
-    # divide com o Vapt chegam na tabela da meta vapt-vocabulario, e a varredura le a tabela tambem
-    js = (PASTA_TELA / 'tela.js').read_text(encoding='utf-8')
-    tabela = vp.da_pagina()
-    textos = [js, (PASTA_TELA / 'tela.html').read_text(encoding='utf-8')] + [str(v) for v in te.ROTULOS.values()]
-    textos += tvoc.textos(tabela)
-    assert not any(re.search(r'volta ao DA', t, re.IGNORECASE) for t in textos)
-    # toda funcao do briefing tem nome com acento na tela, nunca o id cru com o sublinhado trocado: os nomes vem da
-    # tabela, e o tela.js nao tem mais o bloco com os literais
-    from vapt.briefing import modelo as mb
-    assert not re.search(r"const FUNCOES = \{[^}]*:\s*'", js)
-    assert "titulo: 'título'" not in js
-    rotulos = {f['id']: f['rotulo'] for f in tabela['funcoes']}
-    assert set(mb.CLASSES) <= set(rotulos), sorted(set(mb.CLASSES) - set(rotulos))
-    foto = {i: r for i, _classe, r in tvoc.FUNCOES_0240}
-    assert {i: rotulos[i] for i in mb.CLASSES} == {i: foto[i] for i in mb.CLASSES}
-    assert rotulos['titulo'] == 'título'
-
-
-def test_textos_da_tela_sem_travessao_e_sem_html_de_cliente():
-    arqs = {n: (PASTA_TELA / n).read_text(encoding='utf-8') for n in ('tela.html', 'tela.css', 'tela.js')}
-    servidos = estatico.arquivos()
-    assert servidos['/'][0].decode('utf-8') == arqs['tela.html']
-    assert servidos['/tela.js'][0].decode('utf-8') == arqs['tela.js']
-    assert servidos['/tela.css'][0].decode('utf-8') == arqs['tela.css']
-    for nome, texto in arqs.items():
-        assert '—' not in texto and '–' not in texto, nome
-        assert not re.search(r'não é [^,.]{1,40}, é ', texto), nome
-        # nada externo: sem CDN, sem URL absoluta, sem local()
-        assert not re.search(r'https?://|//[a-z0-9]', texto.replace('http://www.w3.org', '')), nome
-        assert 'local(' not in texto, nome
-    js = arqs['tela.js']
-    for proibido in ('innerHTML', 'outerHTML', 'insertAdjacentHTML', 'document.write', 'eval(', 'new Function',
-                     'setAttribute(\'on', 'srcdoc', 'method:\'POST\''):
-        assert proibido not in js, proibido
-    # M7a, fatia 1: um POST so, o de enviar(), sempre com o cabecalho do token CSRF (test_tela_escrita.py)
-    assert js.count('method: \'POST\'') == 1 and js.count('fetch(') == 2  # numero-neutro: pedir e enviar
-    assert re.search(r"method: 'POST'[^}]*\n[^}]*'X-Vapt-CSRF': csrf", js)
-    html = arqs['tela.html']
-    assert '<script src="/tela.js"' in html and '<style' not in html
-    assert not re.search(r'<[^>]+\son[a-z]+=', html)
-    for t in (te.ROTULOS.values()):
-        assert '—' not in t and '–' not in t
-    # 0.25.0: os textos que sairam do tela.js para a tabela da meta vapt-vocabulario
-    for t in tvoc.textos(vp.da_pagina()):
-        assert '—' not in t and '–' not in t, t
-        assert not re.search(r'não é [^,.]{1,40}, é ', t), t
-
-
 def test_montar_passa_a_pasta_do_job_a_palcos_salvos(job_palco, monkeypatch):
     """0.23.1: o palco salvo que quebra deixa rastro no log do job, e nao no rastro sem job."""
     original = te.palcos_salvos
@@ -275,9 +163,9 @@ def test_montar_passa_a_pasta_do_job_a_palcos_salvos(job_palco, monkeypatch):
 
 
 def test_montar_no_job_sintetico_sem_gravar_nada(job_palco):
-    antes = _fotografia(job_palco)
+    antes = alei.fotografia(job_palco)
     c = te.montar(job_palco)
-    assert _fotografia(job_palco) == antes
+    assert alei.fotografia(job_palco) == antes
     e = c['estado']
     assert e['somente_leitura'] is True
     # passo 1: o que o motor leu
@@ -296,9 +184,9 @@ def test_montar_no_job_sintetico_sem_gravar_nada(job_palco):
             nos[n['nome']] = n
             andar(n['filhos'])
     andar(arvore)
-    assert nos[NOME_FORM]['funcao'] == 'titulo' and nos[NOME_FORM]['por'] == 'camada'
-    assert nos[NOME_IMG]['funcao'] == 'titulo' and nos[NOME_IMG]['por'] == 'grupo'
-    assert nos[NOME_IMG]['raiz'] == nos[NOME_FORM]['camada']
+    assert nos[amat.NOME_FORM]['funcao'] == 'titulo' and nos[amat.NOME_FORM]['por'] == 'camada'
+    assert nos[amat.NOME_IMG]['funcao'] == 'titulo' and nos[amat.NOME_IMG]['por'] == 'grupo'
+    assert nos[amat.NOME_IMG]['raiz'] == nos[amat.NOME_FORM]['camada']
     assert nos['solto-sintetico']['funcao'] == 'fora_da_peca'
     resumo = {x['funcao']: x for x in e['funcoes']['resumo']}
     assert resumo['titulo']['regra'] == 'raiz_area' and resumo['titulo']['ancora'] == ['esquerda', 'topo']
@@ -309,7 +197,7 @@ def test_montar_no_job_sintetico_sem_gravar_nada(job_palco):
     perto = c['previas']['perto']
     textos = [p for p in perto['pecas'] if p['tipo'] == 'texto']
     assert len(textos) == 2 and all(p['modo'] == 'texto' for p in textos)
-    hoax = next(p for p in textos if p['nome'] == NOME_IMG)
+    hoax = next(p for p in textos if p['nome'] == amat.NOME_IMG)
     assert [[t['texto'] for t in ln['trechos']] for ln in hoax['linhas']] == [['HOAX']]
     assert hoax['linhas'][0]['trechos'][0]['face'] == 'f01'
     s = next(x for x in perto['elementos'] if x['id'] == hoax['elemento'])['escala']
@@ -324,71 +212,10 @@ def test_montar_no_job_sintetico_sem_gravar_nada(job_palco):
 
 
 # ------------------------------------------------------------------ palco no Chromium sem janela (modo de teste)
-JS_PRONTO = '() => document.documentElement.dataset.pronto || ""'
-
-
-def _esperar(pg, expressao, valor='1', teto_s=60):
-    fim = time.monotonic() + teto_s
-    while True:
-        v = pg.evaluate(expressao)
-        if v == valor:
-            return
-        if v == 'erro' or time.monotonic() > fim:
-            raise AssertionError('a pagina nao ficou pronta: %r %r' % (v, pg.evaluate('() => document.body.innerText')))
-        time.sleep(0.1)  # numero-neutro: intervalo do teste
-
-
-def _textos(pg, seletor):
-    return pg.evaluate('s => Array.from(document.querySelectorAll(s)).map(e => e.textContent)', seletor)
-
-
-def _clicar_aba(pg, nivel, inicio):
-    pg.evaluate('([n, t]) => Array.from(document.querySelectorAll("#" + n + " [role=tab]"))'
-                '.find(b => b.textContent.startsWith(t)).click()', [nivel, inicio])
-    _esperar(pg, '() => document.getElementById("palco").dataset.pronto || ""')
-
-
-def _clicar_grupo(pg, gid):
-    pg.evaluate('g => document.querySelector(\'#composicoes [data-grupo="\' + g + \'"]\').click()', gid)
-    _esperar(pg, '() => document.getElementById("palco").dataset.pronto || ""')
 
 
 def _medidas_das_abas(pg):
-    return _textos(pg, '#composicoes [role=tab] .mini-medidas')
-
-
-def _no_palco(pg):
-    return pg.evaluate('() => document.getElementById("palco").dataset.formato || ""')
-
-
-def _onde(estado, fid):
-    """(orientacao, grupo, composicao) do formato `fid` no modelo das abas."""
-    for o in estado['orientacoes']:
-        for g in o['grupos']:
-            for co in g['composicoes']:
-                if any(x['id'] == fid for x in co['formatos']):
-                    return o, g, co
-    raise AssertionError(fid)
-
-
-# texto da moldura que o DA le: textContent, aria-label e title, fora o texto do cliente (nomes de camada, nome de
-# arquivo e de fonte, o texto do PSD no palco), que e dado
-JS_TEXTO_DA_MOLDURA = """() => {
-  const fora = new Set(['nome', 'trecho', 'etiqueta', 'ficha-nome', 'nome-palco', 'nome-formato', 'rotulo-fonte',
-                        'nome-fonte', 'detalhe-item']);
-  const partes = [];
-  const andar = (no) => {
-    if (no.nodeType === 3) { partes.push(no.nodeValue); return; }
-    if (no.nodeType !== 1) return;
-    if (Array.from(no.classList).some(c => fora.has(c))) return;
-    if (no.tagName === 'SCRIPT') return;
-    for (const a of ['aria-label', 'title']) if (no.getAttribute(a)) partes.push(no.getAttribute(a));
-    no.childNodes.forEach(andar);
-  };
-  andar(document.body);
-  return partes.join(' ');
-}"""
-IDENTIFICADOR = re.compile(r'[a-z]+_[a-z]+|layer|\bel\d+\b|\bf\d\d\b|\b(?:contain|cover)\b', re.IGNORECASE)
+    return apag.textos(pg, '#composicoes [role=tab] .mini-medidas')
 
 
 def _cdp_fontes(ctx, pg, seletor):
@@ -406,7 +233,7 @@ def test_palco_no_chromium_sem_janela(job_palco):
 
     from vapt.chromium import navegador
     from vapt.render import autoteste
-    antes = _fotografia(job_palco)
+    antes = alei.fotografia(job_palco)
     conteudo = te.montar(job_palco)
     navegador.apontar_playwright()
     pedidos = []
@@ -416,12 +243,9 @@ def test_palco_no_chromium_sem_janela(job_palco):
             ctx = nav.new_context(viewport={'width': 2048, 'height': 720}, device_scale_factor=1)  # numero-neutro: janela de 2048x720, a medida do formato da decisao 157 (a janela de verdade abre maximizada)
             pg = ctx.new_page()
             pg.on('request', lambda r: pedidos.append(r.url))
-            try:
-                pg.goto(srv.url_entrada, wait_until='commit')
-            except Exception:  # noqa: BLE001 - o 204 nao completa a navegacao
-                pass
+            apag.entrar(pg.context, srv)
             pg.goto(srv.url_pagina, wait_until='load')
-            _esperar(pg, JS_PRONTO)
+            apag.esperar(pg, apag.JS_PRONTO)
             # contador unico: o do motor mais o que falta no passo 2 e no Design system, sem rascunho (fatia 3)
             from vapt import contratos
             from vapt.tela import funcoes as tf
@@ -432,7 +256,7 @@ def test_palco_no_chromium_sem_janela(job_palco):
             # passo 2: os nomes hostis aparecem como texto, sem virar elemento
             pg.evaluate('() => document.querySelector("#passos [data-passo=funcoes]").click()')
             corpo = pg.evaluate('() => document.body.innerText')
-            assert NOME_FORM in corpo and NOME_IMG in corpo and NOME_APOIO in corpo
+            assert amat.NOME_FORM in corpo and amat.NOME_IMG in corpo and amat.NOME_APOIO in corpo
             assert 'grupo' not in corpo  # a pasta do PSD (M7a, fatia 3: a palavra saiu da tela)
             assert pg.evaluate('() => document.querySelectorAll("form, b, [onerror]").length') == 0
             assert pg.evaluate('() => document.title') != '1'
@@ -450,26 +274,26 @@ def test_palco_no_chromium_sem_janela(job_palco):
             assert not pg.evaluate('() => document.getElementById("passo-design").hidden')
             # as abas: orientacao e uma miniatura por grupo de proporcao, do mais largo ao mais perto do quadrado
             pg.evaluate('() => document.querySelector("#passos [data-passo=pecas]").click()')
-            _esperar(pg, '() => document.getElementById("palco").dataset.pronto || ""')
-            assert [t.split(' ')[0] for t in _textos(pg, '#orientacoes [role=tab]')] == ['Horizontal', 'Vertical']
+            apag.esperar(pg, '() => document.getElementById("palco").dataset.pronto || ""')
+            assert [t.split(' ')[0] for t in apag.textos(pg, '#orientacoes [role=tab]')] == ['Horizontal', 'Vertical']
             assert _medidas_das_abas(pg) == ['2048x720', '640x320', '400x240']
             # cada miniatura desenha o quadro do mesmo modelo do palco
-            _esperar(pg, '() => Array.from(document.querySelectorAll("#composicoes .mini-palco"))'
+            apag.esperar(pg, '() => Array.from(document.querySelectorAll("#composicoes .mini-palco"))'
                          '.every(m => m.querySelector(".peca")) ? "1" : ""')
-            selos = _textos(pg, '#composicoes .mini-selo')
+            selos = apag.textos(pg, '#composicoes .mini-selo')
             assert selos == ['Proposta', 'Escala pura', 'Proposta'], selos
-            _o, g, _co = _onde(conteudo['estado'], 'mesma')
-            _clicar_grupo(pg, g['id'])
-            assert _no_palco(pg) == 'mesma'
+            _o, g, _co = apag.onde(conteudo['estado'], 'mesma')
+            apag.clicar_grupo(pg, g['id'])
+            assert apag.no_palco(pg) == 'mesma'
             assert 'Escala pura' in pg.evaluate('() => document.getElementById("selo-palco").textContent')
             assert pg.evaluate('() => document.querySelectorAll("#composicoes [aria-selected=true]").length') == 1
-            _o, g, _co = _onde(conteudo['estado'], 'perto')
-            _clicar_grupo(pg, g['id'])
+            _o, g, _co = apag.onde(conteudo['estado'], 'perto')
+            apag.clicar_grupo(pg, g['id'])
             # 0.10.0 (decisao 199): as fichas sairam; o cabecalho diz o arquivo de edicao da familia
             # revisao da 0.10.0: o cabecalho diz a medida; o id do arquivo fica no data-atributo
             assert pg.evaluate('() => document.querySelector("#cabecalho-familia .cabecalho-arquivo").dataset.formato') \
                 == 'perto'
-            assert _no_palco(pg) == 'perto'
+            assert apag.no_palco(pg) == 'perto'
             assert SELO_PROPOSTA in pg.evaluate('() => document.getElementById("selo-palco").textContent')
             # o texto do palco: fonte de autoteste do motor, propria (CDP), e tinta medida
             faces = _cdp_fontes(ctx, pg, '#palco .texto .trecho')
@@ -488,12 +312,12 @@ def test_palco_no_chromium_sem_janela(job_palco):
                                 ' return [r.left, r.top, r.right, r.bottom]; }')
             assert caixa[2] <= 2048 and caixa[3] <= 720, caixa  # numero-neutro: a tela do Duda
             # o 2048x720: a peca inteira cabe na janela de 2048 x 720, sem rolagem
-            o, g, _co = _onde(conteudo['estado'], 'largo')
-            _clicar_aba(pg, 'orientacoes', o['rotulo'])
-            _clicar_grupo(pg, g['id'])
+            o, g, _co = apag.onde(conteudo['estado'], 'largo')
+            apag.clicar_aba(pg, 'orientacoes', o['rotulo'])
+            apag.clicar_grupo(pg, g['id'])
             # 0.10.0 (decisao 199): a familia abre no arquivo de edicao, sem ficha para clicar
-            _esperar(pg, '() => document.getElementById("palco").dataset.pronto || ""')
-            assert _no_palco(pg) == 'largo'
+            apag.esperar(pg, '() => document.getElementById("palco").dataset.pronto || ""')
+            assert apag.no_palco(pg) == 'largo'
             # revisao da 0.10.0: o nome do arquivo para o DA e a medida; o id interno fica so no data-atributo
             assert pg.evaluate('() => document.getElementById("nome-palco").dataset.formato') == 'largo'
             assert pg.evaluate('() => document.getElementById("nome-palco").textContent') == '2048x720'
@@ -504,9 +328,9 @@ def test_palco_no_chromium_sem_janela(job_palco):
             assert caixa[2] - caixa[0] > 0, caixa
             # o devolvido: o motivo e a galeria de variantes do motor, a primeira ja no palco (decisao 164: nenhum
             # formato volta sem sugestao); os fantasmas e o aviso uma vez por palco ficam em test_tela_galeria
-            _clicar_aba(pg, 'orientacoes', 'Vertical')
+            apag.clicar_aba(pg, 'orientacoes', 'Vertical')
             assert _medidas_das_abas(pg) == ['160x320']
-            assert _textos(pg, '#composicoes .mini-selo') == ['Versões para escolher']
+            assert apag.textos(pg, '#composicoes .mini-selo') == ['Versões para escolher']
             dv = pg.evaluate('() => document.getElementById("devolucao").textContent')
             assert dv and 'mestre própria' not in dv
             assert pg.evaluate('() => document.querySelectorAll("#variantes [role=tab]").length') >= 3
@@ -534,10 +358,10 @@ def test_palco_no_chromium_sem_janela(job_palco):
             for passo in ('lido', 'funcoes', 'pecas', 'design'):
                 pg.evaluate('p => document.querySelector("#passos [data-passo=" + p + "]").click()', passo)
                 pg.evaluate('() => { const b = document.querySelector("#arvore button"); if (b) b.click(); }')
-                texto = pg.evaluate(JS_TEXTO_DA_MOLDURA)
-                assert not IDENTIFICADOR.findall(texto), (passo, IDENTIFICADOR.findall(texto))
+                texto = pg.evaluate(apag.JS_TEXTO_DA_MOLDURA)
+                assert not apag.IDENTIFICADOR.findall(texto), (passo, apag.IDENTIFICADOR.findall(texto))
             pg.evaluate('() => document.getElementById("faltam").click()')
-            assert not IDENTIFICADOR.findall(pg.evaluate(JS_TEXTO_DA_MOLDURA))
+            assert not apag.IDENTIFICADOR.findall(pg.evaluate(apag.JS_TEXTO_DA_MOLDURA))
             # os botoes do M7a: presentes, desligados, com a dica; a tela continua so de leitura
             for bid in ('confirmar-familia', 'salvar-seguir'):
                 assert pg.evaluate('i => document.getElementById(i).disabled', bid) is True, bid
@@ -553,61 +377,10 @@ def test_palco_no_chromium_sem_janela(job_palco):
     assert not [u for u in pedidos if 'aprovar' in u]
     assert contagem['nao_encontrado'] == 0 and contagem['proibido'] == 0 and contagem['sem_cookie'] == 0
     assert contagem['fonte'] == 1 and contagem['asset'] > 0 and contagem['previa'] >= 2
-    assert _fotografia(job_palco) == antes
+    assert alei.fotografia(job_palco) == antes
 
 
 # ------------------------------------------------------------------ entrelinha do texto e Ajustar (revisao do M7a0)
-# Texto de duas linhas com entrelinha fixa diferente da automatica e matriz com escala 2: no 2048x720 do corpus a
-# caixa de linha do CSS (o strut na fonte da pagina mais a meia entrelinha do trecho) passava da entrelinha do PSD e
-# a segunda linha saia cortada na base do recorte do elemento.
-CORPO_DUAS, ENTRELINHA_DUAS, ESCALA_DUAS, ORIGEM_DUAS = 25.0, 32.0, 2.0, (20.0, 60.0)  # numero-neutro: texto do teste
-LINHAS_DUAS = ('HH', 'HHH')
-# o H da fonte de autoteste: tinta de 60 a 620 no avanco de 680, de 0 a 700 na altura (unidades por em: 1000)
-H_ESQ, H_DIR, H_AVANCO, H_ALTURA = 0.06, 0.62, 0.68, 0.7  # numero-neutro: glifo H da fonte de autoteste em em
-FORMATOS_DUAS = [('mesma', 640, 320), ('perto', 400, 240), ('largo', 2048, 720)]
-
-
-def _tinta_duas_no_doc():
-    """A tinta do texto pelas regras do render (render/texto.py): primeira linha de base na origem da matriz, a
-    segunda uma entrelinha abaixo, tudo na escala da matriz."""
-    c = CORPO_DUAS * ESCALA_DUAS
-    x, y = ORIGEM_DUAS
-    larga = max(len(t) for t in LINHAS_DUAS)
-    return [x + H_ESQ * c, y - H_ALTURA * c, x + ((larga - 1) * H_AVANCO + H_DIR) * c,
-            y + ENTRELINHA_DUAS * ESCALA_DUAS * (len(LINHAS_DUAS) - 1)]
-
-
-def _psd_duas_linhas(destino, ps, paragrafos=None, origem=ORIGEM_DUAS, tinta=None):
-    """PSD 320 x 160: fundo, o texto de duas linhas (camada de pixels do tamanho da tinta dele) e um quadrado.
-    paragrafos, origem e tinta (0.12.0): os paragrafos do texto ((comprimento, justificacao do psd-tools), o texto
-    misto), a origem da matriz e a tinta no documento; sem eles, um paragrafo a esquerda em ORIGEM_DUAS."""
-    from PIL import Image
-    from psd_tools import PSDImage
-    p = PSDImage.new('RGB', (320, 160), color=(255, 255, 255))
-    p.create_pixel_layer(Image.new('RGBA', (320, 160), (240, 236, 220, 255)), name='fundo-sintetico')
-    x0, y0, x1, y1 = (int(round(v)) for v in (tinta or _tinta_duas_no_doc()))
-    t = p.create_pixel_layer(Image.new('RGBA', (x1 - x0, y1 - y0), (20, 20, 20, 255)), name='duas-linhas',
-                             top=y0, left=x0)
-    texto = '\r'.join(LINHAS_DUAS)
-    ed = fap.EngineData.frombytes(fap._engine([(texto, 0, CORPO_DUAS, 0)], [ps], paragrafos).replace(
-        b'/AutoLeading true', b'/AutoLeading false\n/Leading ' + str(ENTRELINHA_DUAS).encode()))
-    bounds = fap.Descriptor(name='', classID=b'bounds', items=[
-        (b'Left', fap.Double(0.0)), (b'Top ', fap.Double(-20.0)), (b'Rght', fap.Double(60.0)),
-        (b'Btom', fap.Double(40.0))])
-    td = fap.DescriptorBlock(name='', classID=b'TxLr', items=[
-        (b'Txt ', fap.String(value=texto + '\r')), (b'AntA', fap.Enumerated(typeID=b'Annt', enum=b'antiAliasSharp')),
-        (b'bounds', bounds), (b'EngineData', fap.RawData(value=ed))])
-    warp = fap.DescriptorBlock(name='', classID=b'warp', items=[
-        (b'warpStyle', fap.Enumerated(typeID=b'warpStyle', enum=b'warpNone')), (b'warpValue', fap.Double(0.0)),
-        (b'warpPerspective', fap.Double(0.0)), (b'warpPerspectiveOther', fap.Double(0.0)),
-        (b'warpRotate', fap.Enumerated(typeID=b'Ornt', enum=b'Hrzn'))])
-    tysh = fap.TypeToolObjectSetting(version=1, transform=(ESCALA_DUAS, 0.0, 0.0, ESCALA_DUAS) + tuple(origem),
-                                     text_version=50, text_data=td, warp_version=1, warp=warp, left=0, top=0,
-                                     right=t.width, bottom=t.height)
-    t._record.tagged_blocks[fap.Tag.TYPE_TOOL_OBJECT_SETTING] = fap.TaggedBlock(
-        key=fap.Tag.TYPE_TOOL_OBJECT_SETTING, data=tysh)
-    p.create_pixel_layer(Image.new('RGBA', (40, 40), (0, 120, 60, 255)), name='quadrado-sintetico', top=100, left=260)
-    return rap._salvar(p, destino)
 
 
 @pytest.fixture(scope='module')
@@ -618,15 +391,15 @@ def job_duas_linhas(tmp_path_factory):
     from vapt.render import autoteste
     base = tmp_path_factory.mktemp('duas')
     fontes = base / 'origem-fontes'
-    fap.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
+    ajob.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
     job = base / 'job'
-    nucleo.criar(job, _psd_duas_linhas(base / 'origem' / 'kv.psd', autoteste.NOME_PS), fontes=[fontes])
+    nucleo.criar(job, amat.psd_duas_linhas(base / 'origem' / 'kv.psd', autoteste.NOME_PS), fontes=[fontes])
     r = nucleo.proxima(job, todas=True)
     assert r.codigo == 0, (r.situacao, r.linhas_humanas)
     laudo = contratos.ler(job / 'laudo' / 'laudo.json', 'laudo/1')
     ids = {c['nome']: c['identidade']['layer_id'] for c in laudo['camadas']}
     funcoes = {ids['fundo-sintetico']: 'fundo', ids['duas-linhas']: 'titulo', ids['quadrado-sintetico']: 'logo_principal'}
-    b = ap.briefing(funcoes=funcoes, formatos=[ap.formato(i, w, h) for i, w, h in FORMATOS_DUAS])
+    b = ap.briefing(funcoes=funcoes, formatos=[ap.formato(i, w, h) for i, w, h in amat.FORMATOS_DUAS])
     b.pop('cabecalho')
     b.pop('job_id')
     arq = base / 'fixture.json'
@@ -635,44 +408,18 @@ def job_duas_linhas(tmp_path_factory):
     return job
 
 
-def _abrir_formato(pg, estado, fid):
-    o, g, _co = _onde(estado, fid)
-    _clicar_aba(pg, 'orientacoes', o['rotulo'])
-    _clicar_grupo(pg, g['id'])
-    # 0.10.0 (decisao 199): a familia abre sempre no arquivo de edicao, e as fichas sairam
-    _esperar(pg, '() => document.getElementById("palco").dataset.pronto || ""')
-    ref = g.get('arquivo_de_edicao') or fid
-    assert _no_palco(pg) == ref
-    return ref
-
-
-def _pagina_da_tela(pw, srv, largura, altura):
-    from vapt.chromium import navegador
-    nav = pw.chromium.launch(headless=True, args=list(navegador.ARGUMENTOS))
-    pg = nav.new_context(viewport={'width': largura, 'height': altura}, device_scale_factor=1).new_page()
-    try:
-        pg.goto(srv.url_entrada, wait_until='commit')
-    except Exception:  # noqa: BLE001 - o 204 nao completa a navegacao
-        pass
-    pg.goto(srv.url_pagina, wait_until='load')
-    _esperar(pg, JS_PRONTO)
-    pg.evaluate('() => document.querySelector("#passos [data-passo=pecas]").click()')
-    _esperar(pg, '() => document.getElementById("palco").dataset.pronto || ""')
-    return nav, pg
-
-
 def test_modelo_do_texto_leva_a_entrelinha_do_psd_vezes_as_escalas(job_duas_linhas):
     c = te.montar(job_duas_linhas)
-    assert ENTRELINHA_DUAS != CORPO_DUAS * 1.2  # numero-neutro: a entrelinha automatica do Photoshop (120%)
-    for fid, _w, _h in FORMATOS_DUAS:
+    assert amat.ENTRELINHA_DUAS != amat.CORPO_DUAS * 1.2  # numero-neutro: a entrelinha automatica do Photoshop (120%)
+    for fid, _w, _h in amat.FORMATOS_DUAS:
         m = c['previas'][fid]
         texto = next(p for p in m['pecas'] if p['tipo'] == 'texto')
         s = next(e for e in m['elementos'] if e['id'] == texto['elemento'])['escala']
-        assert [''.join(t['texto'] for t in ln['trechos']) for ln in texto['linhas']] == list(LINHAS_DUAS)
+        assert [''.join(t['texto'] for t in ln['trechos']) for ln in texto['linhas']] == list(amat.LINHAS_DUAS)
         # a entrelinha fixa do PSD vezes a escala da matriz vezes a do elemento, em px da composicao
         for ln in texto['linhas']:
-            assert ln['entrelinha'] == pytest.approx(ENTRELINHA_DUAS * ESCALA_DUAS * s, abs=1e-3)
-            assert ln['trechos'][0]['corpo'] == pytest.approx(CORPO_DUAS * ESCALA_DUAS * s, abs=1e-3)
+            assert ln['entrelinha'] == pytest.approx(amat.ENTRELINHA_DUAS * amat.ESCALA_DUAS * s, abs=1e-3)
+            assert ln['trechos'][0]['corpo'] == pytest.approx(amat.CORPO_DUAS * amat.ESCALA_DUAS * s, abs=1e-3)
 
 
 def test_tinta_do_texto_no_palco_e_a_do_render_sem_corte(job_duas_linhas):
@@ -681,12 +428,12 @@ def test_tinta_do_texto_no_palco_e_a_do_render_sem_corte(job_duas_linhas):
     from vapt.chromium import navegador
     conteudo = te.montar(job_duas_linhas)
     navegador.apontar_playwright()
-    doc = _tinta_duas_no_doc()
+    doc = amat.tinta_duas_no_doc()
     with ts.ServidorTela(conteudo) as srv, sync_playwright() as pw:
-        nav, pg = _pagina_da_tela(pw, srv, 1600, 900)  # numero-neutro: janela do teste
+        nav, pg = apag.pagina_da_tela(pw, srv, 1600, 900)  # numero-neutro: janela do teste
         try:
-            for fid, _w, _h in FORMATOS_DUAS:
-                _abrir_formato(pg, conteudo['estado'], fid)
+            for fid, _w, _h in amat.FORMATOS_DUAS:
+                apag.abrir_formato(pg, conteudo['estado'], fid)
                 m = conteudo['previas'][fid]
                 texto = next(p for p in m['pecas'] if p['tipo'] == 'texto')
                 el = next(e for e in m['elementos'] if e['id'] == texto['elemento'])
@@ -712,12 +459,6 @@ def test_tinta_do_texto_no_palco_e_a_do_render_sem_corte(job_duas_linhas):
             nav.close()
 
 
-def _escala_do_palco(pg):
-    return pg.evaluate('() => { const m = document.querySelector("#palco .mundo");'
-                       ' const t = /scale\\(([0-9.e-]+)\\)/.exec(m.style.transform);'
-                       ' return t ? parseFloat(t[1]) : 1; }')
-
-
 def _escala_de_ajustar(pg):
     return pg.evaluate('() => { const a = document.getElementById("palco");'
                        ' const m = a.querySelector(".mundo");'
@@ -732,13 +473,13 @@ def test_cada_palco_abre_em_ajustar(job_duas_linhas):
     conteudo = te.montar(job_duas_linhas)
     navegador.apontar_playwright()
     with ts.ServidorTela(conteudo) as srv, sync_playwright() as pw:
-        nav, pg = _pagina_da_tela(pw, srv, 1600, 900)  # numero-neutro: janela do teste
+        nav, pg = apag.pagina_da_tela(pw, srv, 1600, 900)  # numero-neutro: janela do teste
         try:
             vistos = []
-            for fid, _w, _h in FORMATOS_DUAS:
-                _abrir_formato(pg, conteudo['estado'], fid)
+            for fid, _w, _h in amat.FORMATOS_DUAS:
+                apag.abrir_formato(pg, conteudo['estado'], fid)
                 assert pg.evaluate('() => document.getElementById("palco").dataset.vista') == 'ajustar', fid
-                k = _escala_do_palco(pg)
+                k = apag.escala_do_palco(pg)
                 assert k == pytest.approx(_escala_de_ajustar(pg), rel=1e-3), fid
                 vistos.append(k)
                 assert 'ajustada' in pg.evaluate('() => document.getElementById("medida-palco").textContent')
@@ -747,21 +488,21 @@ def test_cada_palco_abre_em_ajustar(job_duas_linhas):
                                    ' return a.scrollWidth <= a.clientWidth && a.scrollHeight <= a.clientHeight; }'), fid
                 # 1:1, Aproximar, Afastar e Ajustar seguem valendo no palco aberto
                 pg.evaluate('() => document.getElementById("um-por-um").click()')
-                assert _escala_do_palco(pg) == pytest.approx(1.0)
+                assert apag.escala_do_palco(pg) == pytest.approx(1.0)
                 assert pg.evaluate('() => document.getElementById("palco").dataset.vista') == 'zoom'
                 pg.evaluate('() => document.getElementById("aproximar").click()')
-                assert _escala_do_palco(pg) == pytest.approx(1.25)  # numero-neutro: passo do zoom da tela
+                assert apag.escala_do_palco(pg) == pytest.approx(1.25)  # numero-neutro: passo do zoom da tela
                 pg.evaluate('() => document.getElementById("afastar").click()')
-                assert _escala_do_palco(pg) == pytest.approx(1.0)
+                assert apag.escala_do_palco(pg) == pytest.approx(1.0)
                 pg.evaluate('() => document.getElementById("ajustar").click()')
-                assert _escala_do_palco(pg) == pytest.approx(k, rel=1e-3)
+                assert apag.escala_do_palco(pg) == pytest.approx(k, rel=1e-3)
                 pg.evaluate('() => document.getElementById("um-por-um").click()')
             # a composicao pequena cresce ate a area (Ajustar nao para em 1:1), a grande diminui
             assert max(vistos) > 1 and min(vistos) < 1, vistos
             # o 1:1 de um palco nao passa ao proximo: o formato aberto de novo volta em Ajustar
-            _abrir_formato(pg, conteudo['estado'], FORMATOS_DUAS[0][0])
+            apag.abrir_formato(pg, conteudo['estado'], amat.FORMATOS_DUAS[0][0])
             assert pg.evaluate('() => document.getElementById("palco").dataset.vista') == 'ajustar'
-            assert _escala_do_palco(pg) == pytest.approx(vistos[0], rel=1e-3)
+            assert apag.escala_do_palco(pg) == pytest.approx(vistos[0], rel=1e-3)
         finally:
             nav.close()
 
@@ -810,10 +551,9 @@ gravar(fim=True, codigo=codigo)
 def test_palco_na_janela_de_verdade(job_palco, tmp_path, monkeypatch):
     if sys.platform != 'win32':
         pytest.skip('a amarra do Chromium da tela roda no Windows')
-    import test_tela_servidor as tts
     from vapt import chromium
     from vapt.render import autoteste
-    navegadores = tts._pasta_com_janela()
+    navegadores = asrv.pasta_com_janela()
     if navegadores is None:
         pytest.skip('Chromium com janela fixado ausente nesta maquina')
     monkeypatch.setenv(chromium.VARIAVEL_NAVEGADORES, str(navegadores))
@@ -834,3 +574,158 @@ def test_palco_na_janela_de_verdade(job_palco, tmp_path, monkeypatch):
     c = aberta['contagem']
     assert c['nao_encontrado'] == 0 and c['proibido'] == 0 and c['sem_cookie'] == 0 and c['fonte'] == 1
     assert not Path(aberta['perfil']).exists()
+
+
+@pytest.fixture(scope='module')
+def base(base_da_tela):
+    return base_da_tela
+
+
+JS_CURSOR_DA_ETIQUETA = """i => { const e = document.querySelector('#palco .rotulo[data-elemento="' + i + '"] .etiqueta');
+  return getComputedStyle(e).cursor; }"""
+
+
+JS_ETIQUETAS = '''() => Array.from(document.querySelectorAll("#palco .etiqueta"))
+  .filter(n => n.getClientRects().length && getComputedStyle(n).visibility !== "hidden").map(n => {
+    const p = getComputedStyle(n, "::before"), r = n.getBoundingClientRect(), a = document.getElementById("palco")
+      .getBoundingClientRect(), rot = n.closest(".rotulo");
+    return {classe: n.dataset.classe || "", cor: p.backgroundColor, largura: p.width, texto: n.textContent,
+      cheia: rot.classList.contains("selecionado") || rot.classList.contains("destaque"),
+      dentro: r.left >= a.left - 1 && r.right <= a.right + 1 && r.top >= a.top - 1 && r.bottom <= a.bottom + 1};
+  })'''
+
+
+JS_PALCO_ETIQUETAS = '''() => { const a = document.getElementById("palco"), r = a.getBoundingClientRect();
+  const l = r.left + a.clientLeft, t = r.top + a.clientTop;
+  const vis = Array.from(document.querySelectorAll("#palco .etiqueta")).filter(n => n.getClientRects().length &&
+    getComputedStyle(n).visibility !== "hidden" && getComputedStyle(n).display !== "none");
+  const cx = vis.map(n => { const q = n.getBoundingClientRect(); return [q.left, q.top, q.right, q.bottom]; });
+  const sobre = [];
+  for (let i = 0; i < cx.length; i++) for (let j = i + 1; j < cx.length; j++) {
+    const w = Math.min(cx[i][2], cx[j][2]) - Math.max(cx[i][0], cx[j][0]);
+    const h = Math.min(cx[i][3], cx[j][3]) - Math.max(cx[i][1], cx[j][1]);
+    if (w > 2 && h > 2) sobre.push([vis[i].textContent, vis[j].textContent]);
+  }
+  return {n: vis.length, vista: a.dataset.vista, rola: [a.scrollWidth, a.clientWidth, a.scrollHeight, a.clientHeight],
+    fora: vis.filter((n, k) => cx[k][0] < l - 1 || cx[k][2] > l + a.clientWidth + 1 || cx[k][1] < t - 1 ||
+      cx[k][3] > t + a.clientHeight + 1).map(n => n.textContent), sobre: sobre}; }'''
+
+
+def test_etiquetas_do_palco_nao_se_encavalam(base, pw, tmp_path):
+    """D7: nas Familias do KV A, as etiquetas visiveis do palco nao se cobrem."""
+    job, funcoes = ajt.copia(base, 'kva-specs-pendentes', tmp_path)
+    with apag.Tela(pw, job, rascunho_kv=funcoes) as pg:
+        apag.passo(pg, 'pecas')
+        apag.esperar(pg, '() => document.getElementById("palco").dataset.pronto || ""', teto_s=20)
+        # com o movimento reduzido nada anima; os quadros deixam passar o reajuste do ResizeObserver
+        apag.quadros(pg)
+        pares = pg.evaluate('''() => { const e = Array.from(document.querySelectorAll("#palco .etiqueta"))
+            .filter(n => n.getClientRects().length && getComputedStyle(n).visibility !== "hidden");
+          const out = [];
+          for (let i = 0; i < e.length; i++) for (let j = i + 1; j < e.length; j++) {
+            const a = e[i].getBoundingClientRect(), b = e[j].getBoundingClientRect();
+            const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+            const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+            if (w > 4 && h > 4) out.push([e[i].textContent, e[j].textContent]); }
+          return [out, e.length]; }''')
+    assert pares[1] > 0 and pares[0] == [], pares
+
+
+def test_camada_com_mascara_chega_transparente(base, pw, tmp_path):
+    """D8: a camada cujo alfa esta na mascara (o circulo do KV A) chega a tela com o canto transparente."""
+    job, funcoes = ajt.copia(base, 'kva-specs-pendentes', tmp_path)
+    with apag.Tela(pw, job, rascunho_kv=funcoes) as pg:
+        apag.passo(pg, 'funcoes')
+        apag.esperar(pg, '() => { const i = Array.from(document.querySelectorAll("#palco-kv img.peca"));'
+                         ' return i.length && i.every(x => x.complete) ? "1" : ""; }')
+        cantos = pg.evaluate('''() => Array.from(document.querySelectorAll("#palco-kv img.peca"))
+          .filter(i => i.naturalWidth).map(i => { const c = document.createElement("canvas");
+            c.width = i.naturalWidth; c.height = i.naturalHeight; const x = c.getContext("2d"); x.drawImage(i, 0, 0);
+            return [i.naturalWidth, i.naturalHeight, Array.from(x.getImageData(0, 0, 1, 1).data)]; })''')
+    redondo = [c for c in cantos if c[0] == c[1] == 128]
+    assert redondo and all(c[2][3] == 0 for c in redondo), cantos
+
+
+def test_etiqueta_so_mostra_a_mao_de_arrastar_no_escolhido(job_escala, conteudo_escala):  # noqa: F811
+    job, grupo = job_escala['job'], job_escala['grupo']
+    with apag.tela(conteudo_escala, job, 1600, 900) as (_srv, pg, _gid):  # numero-neutro: janela do teste
+        pg.keyboard.press('Escape')
+        # a etiqueta de quem nao esta escolhido: o clique escolhe, e o arraste desenha o retangulo
+        assert pg.evaluate(JS_CURSOR_DA_ETIQUETA, grupo[0]) not in ('grab', 'grabbing')
+        x, y = apag.ponto(pg, grupo[0])
+        pg.mouse.click(x, y)
+        assert pg.evaluate(JS_CURSOR_DA_ETIQUETA, grupo[0]) == 'grab'
+
+
+def test_lupa_ponto_nas_etiquetas_e_quadro_do_palco(base, pw, tmp_path):
+    """Passo 1: sem a legenda "Enviado ao Claude" e sem o nivel dos modos (decisao 229). Passo 2: a lupa dentro da
+    busca, sem cobrir o texto. Familias: o ponto da cor da classe em cada etiqueta, a etiqueta inteira no palco, e o
+    palco num quadro de raio 14 com a mesa em volta, sem rolagem em Ajustar."""
+    job, funcoes = ajt.copia(base, 'kva', tmp_path)
+    with apag.Tela(pw, job, 1440, 1000, rascunho_kv=funcoes) as pg:  # numero-neutro: a janela do mockup
+        apag.passo(pg, 'lido')
+        assert pg.evaluate('''() => document.querySelectorAll(
+            "#enviado-legenda, #t-modo, #lido-modo, .nivel, .nivel-legenda, [data-modo]").length''') == 0
+        assert 'Enviado ao Claude' not in pg.evaluate('() => document.getElementById("passo-lido").innerText')
+        # passo 2: a lupa
+        apag.passo(pg, 'funcoes')
+        lupa = pg.evaluate('''() => { const s = document.querySelector(".arvore-ferramentas .busca-lupa"),
+            i = document.getElementById("arvore-busca"), a = s.getBoundingClientRect(), b = i.getBoundingClientRect();
+          return {escondida: s.getAttribute("aria-hidden"), visivel: a.width > 0 && a.height > 0,
+            dentro: a.left >= b.left && a.right <= b.right && a.top >= b.top && a.bottom <= b.bottom,
+            antes_do_texto: a.right <= b.left + parseFloat(getComputedStyle(i).paddingLeft)}; }''')
+        assert lupa == {'escondida': 'true', 'visivel': True, 'dentro': True, 'antes_do_texto': True}, lupa
+        vistas = '() => Array.from(document.querySelectorAll("#arvore button")).filter(b => b.getClientRects().length).length'
+        antes = pg.evaluate(vistas)
+        apag.valor(pg, '#arvore-busca', 'nenhuma-camada-assim')
+        assert pg.evaluate(vistas) < antes
+        apag.valor(pg, '#arvore-busca', '')
+        # Familias: o ponto nas etiquetas e o quadro
+        apag.passo(pg, 'pecas')
+        apag.esperar(pg, '() => document.getElementById("palco").dataset.pronto || ""', teto_s=20)
+        apag.quadros(pg)
+        etiquetas = pg.evaluate(JS_ETIQUETAS)
+        assert etiquetas, etiquetas
+        branco = pg.evaluate(amol.JS_COR, '--on-acao')
+        for e in etiquetas:
+            assert e['classe'] in amol.COR_DA_CLASSE and e['largura'] == '6px', e
+            assert e['cor'] == (branco if e['cheia'] else pg.evaluate(amol.JS_COR, amol.COR_DA_CLASSE[e['classe']])), e
+            assert e['dentro'], e
+            assert e['texto'][:1].isalpha(), e
+        quadro = pg.evaluate('''() => { const a = document.getElementById("palco"), m = a.closest(".mesa-palco"),
+            s = getComputedStyle(a), r = a.getBoundingClientRect(), q = m.getBoundingClientRect();
+          return {raio: s.borderTopLeftRadius, margem: [parseFloat(s.marginTop), parseFloat(s.marginRight),
+            parseFloat(s.marginLeft)], esquerda: r.left - q.left, direita: q.right - r.right,
+            molduras: a.querySelectorAll(".moldura").length, vista: a.dataset.vista,
+            rola: a.scrollWidth > a.clientWidth || a.scrollHeight > a.clientHeight}; }''')
+        assert quadro['raio'] == '14px' and min(quadro['margem']) > 0, quadro  # numero-neutro: o raio do mockup
+        assert quadro['esquerda'] > 0 and quadro['direita'] > 0, quadro
+        assert quadro['molduras'] == 1 and quadro['vista'] == 'ajustar' and not quadro['rola'], quadro
+        mold = pg.evaluate(amol.JS_CAIXA, '#palco .moldura')
+        area = pg.evaluate(amol.JS_CAIXA, '#palco')
+        assert mold[0] >= area[0] and mold[1] >= area[1] and mold[2] <= area[2] and mold[3] <= area[3], (mold, area)
+
+
+def test_etiqueta_com_ponto_nunca_sai_do_palco_na_faixa_estreita(job_galeria, pw):  # noqa: F811
+    """A faixa 1920x192 da galeria (PSD de test_tela_palco) a 1024 e a 1280: o ponto alarga cada etiqueta, e a que
+    passaria da borda do palco tenta outro lugar ou sai da vista, como a que cobriria outra. Nenhuma etiqueta visivel
+    fica cortada na borda, nenhuma cobre outra, e o palco nao rola em Ajustar. O tracejado da sangria fica so nos lados
+    em que a peca passa do formato."""
+    from vapt.chromium import navegador
+    navegador.apontar_playwright()
+    job = job_galeria
+    estado = te.montar(job)['estado']
+    for largura, altura in ((1024, 768), (1280, 800)):  # numero-neutro: as janelas do Duda
+        with apag.Tela(pw, job, largura, altura) as pg:
+            apag.passo(pg, 'pecas')
+            for fid in ('faixa', 'quadrado'):
+                apag.abrir(pg, estado, fid)
+                apag.esperar(pg, '() => document.documentElement.dataset.previa === "pronta" ? "1" : ""')
+                apag.quadros(pg)
+                r = pg.evaluate(JS_PALCO_ETIQUETAS)
+                assert r['n'] > 0 and r['vista'] == 'ajustar', (largura, fid, r)
+                assert r['fora'] == [] and r['sobre'] == [], (largura, fid, r)
+                assert r['rola'][0] <= r['rola'][1] and r['rola'][2] <= r['rola'][3], (largura, fid, r)
+                s = pg.evaluate(amol.JS_SANGRIA)
+                if s['n']:
+                    amol.conferir_traco(s, pg.evaluate(amol.JS_COR, '--bleed-stroke'))

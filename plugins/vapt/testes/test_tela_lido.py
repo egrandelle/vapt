@@ -19,13 +19,11 @@ from pathlib import Path
 
 import pytest
 
-import test_render_apoio as rap
-import test_render_revisao as trr
-import test_specs as tsp
-import test_specs_apoio as sap
-import test_tela_escrita as tte
-import test_tela_servidor as tts
-from conftest import psd_minimo
+from apoio import render as rap
+from apoio.material import psd_minimo
+from apoio import lido as alid
+from apoio import pagina as apag
+from apoio import servidor as asrv
 from vapt import contratos
 from vapt.job import nucleo
 from vapt.render import contrato as mc
@@ -33,42 +31,17 @@ from vapt.tela import atos as ta
 from vapt.tela import estado as te
 from vapt.tela import servidor as ts
 
-ambiente_limpo = tte.ambiente_limpo
 UID = 'uuid-linkado-sintetico'
 ARTE = 'entrada/campanha/arte-linkada.png'
 ARQUIVO_MODO_ANTIGO = Path('briefing') / 'modo-dados.json'
-PROIBIDOS = ('"vapt', 'vapt job', 'Rode', 'terminal', '--job', '\u2014', '\u2013', 'grupo')
-
-
-def _laudo_de_mentira(job):
-    arq = job / 'laudo' / 'laudo.json'
-    if not arq.is_file():
-        arq.parent.mkdir(parents=True, exist_ok=True)
-        arq.write_text('{"laudo": "sintetico"}', encoding='utf-8')
 
 
 @pytest.fixture
 def job_c(tmp_path):
     (tmp_path / 'kv.psd').write_bytes(psd_minimo())
     nucleo.criar(tmp_path / 'job', tmp_path / 'kv.psd')
-    _laudo_de_mentira(tmp_path / 'job')
+    alid.laudo_de_mentira(tmp_path / 'job')
     return tmp_path / 'job'
-
-
-def _servidor(job, teste=True):
-    return ts.ServidorTela(tts._conteudo(), pasta=job, modo_teste=teste, atos=ta.atos_do_job(job)).iniciar()
-
-
-def _ato(s, nome, dados):
-    """Pede o ato e confirma. (codigo do pedido, codigo da confirmacao, texto do dialogo)."""
-    if not hasattr(s, 'biscoito_do_teste'):
-        s.biscoito_do_teste = tts._entrar(s)  # a entrada vale uma vez
-    biscoito = s.biscoito_do_teste
-    codigo, p = tte._pedir_ato(s, biscoito, nome=nome, dados=dados)
-    if codigo != 200:
-        return codigo, None, None
-    c2 = tte._escrever(s, '/api/ato/confirmar', {'pedido': p['pedido'], 'resposta': 'confirmar'}, cookie=biscoito)[0]
-    return codigo, c2, p
 
 
 # ------------------------------------------------------------------ sem escolha de modo (decisao 229)
@@ -80,9 +53,9 @@ def test_job_novo_nao_grava_modo(job_c):
 
 def test_atos_do_job_nao_tem_o_ato_do_modo(job_c):
     assert 'modo_dados' not in ta.atos_do_job(job_c)
-    s = _servidor(job_c)
+    s = alid.servidor(job_c)
     try:
-        assert _ato(s, 'modo_dados', {'modo': 'c'})[0] != 200
+        assert alid.ato(s, 'modo_dados', {'modo': 'c'})[0] != 200
     finally:
         s.parar()
     assert not (job_c / ARQUIVO_MODO_ANTIGO).exists()
@@ -92,7 +65,7 @@ def test_atos_do_job_nao_tem_o_ato_do_modo(job_c):
 @pytest.fixture
 def job_linkado(tmp_path):
     psd, campanha, _dados = rap.linkado_com_campanha(tmp_path / 'origem')
-    return trr._job(tmp_path, psd, campanha=campanha, fontes=False)
+    return rap.job_revisao(tmp_path, psd, campanha=campanha, fontes=False)
 
 
 def test_linkado_na_tela_lista_os_candidatos(job_linkado):
@@ -103,14 +76,14 @@ def test_linkado_na_tela_lista_os_candidatos(job_linkado):
 
 
 def test_ato_do_linkado_confirma_o_arquivo_na_janela(job_linkado):
-    s = _servidor(job_linkado)
+    s = alid.servidor(job_linkado)
     try:
-        assert _ato(s, 'linkado', {'unique_id': UID, 'arquivo': 'entrada/campanha/outro.png'})[0] == 403
-        assert _ato(s, 'linkado', {'unique_id': 'outro', 'arquivo': ARTE})[0] == 403
-        assert _ato(s, 'linkado', {'unique_id': UID})[0] == 403
-        c1, c2, p = _ato(s, 'linkado', {'unique_id': UID, 'arquivo': ARTE})
+        assert alid.ato(s, 'linkado', {'unique_id': UID, 'arquivo': 'entrada/campanha/outro.png'})[0] == 403
+        assert alid.ato(s, 'linkado', {'unique_id': 'outro', 'arquivo': ARTE})[0] == 403
+        assert alid.ato(s, 'linkado', {'unique_id': UID})[0] == 403
+        c1, c2, p = alid.ato(s, 'linkado', {'unique_id': UID, 'arquivo': ARTE})
         assert (c1, c2) == (200, 200) and 'arte-linkada.png' in p['texto']
-        assert not any(x in p['texto'] + p['titulo'] for x in PROIBIDOS)
+        assert not any(x in p['texto'] + p['titulo'] for x in alid.PROIBIDOS)
     finally:
         s.parar()
     d = contratos.ler(job_linkado / mc.ARQUIVO_LINKADOS, mc.ESQUEMA_LINKADOS)
@@ -126,7 +99,7 @@ def test_ato_do_linkado_confirma_o_arquivo_na_janela(job_linkado):
 
 def test_ato_recarrega_o_estado_da_tela(job_linkado):
     vistos = []
-    c = tts._conteudo()
+    c = asrv.conteudo()
 
     def recarregar():
         vistos.append(1)
@@ -135,17 +108,17 @@ def test_ato_recarrega_o_estado_da_tela(job_linkado):
     s = ts.ServidorTela(c, pasta=job_linkado, modo_teste=True, atos=ta.atos_do_job(job_linkado)).iniciar()
     try:
         # um ato recusado nao recarrega
-        assert _ato(s, 'linkado', {'unique_id': 'outro', 'arquivo': ARTE})[0] == 403 and vistos == []
-        assert _ato(s, 'linkado', {'unique_id': UID, 'arquivo': ARTE})[:2] == (200, 200)
+        assert alid.ato(s, 'linkado', {'unique_id': 'outro', 'arquivo': ARTE})[0] == 403 and vistos == []
+        assert alid.ato(s, 'linkado', {'unique_id': UID, 'arquivo': ARTE})[:2] == (200, 200)
         assert vistos == [1] and s.estado['recarregado'] == 1
     finally:
         s.parar()
 
 
 def test_ato_do_linkado_de_verdade_grava_meio_tela(job_linkado, ambiente_limpo):
-    s = _servidor(job_linkado, teste=False)
+    s = alid.servidor(job_linkado, teste=False)
     try:
-        assert _ato(s, 'linkado', {'unique_id': UID, 'arquivo': ARTE})[:2] == (200, 200)
+        assert alid.ato(s, 'linkado', {'unique_id': UID, 'arquivo': ARTE})[:2] == (200, 200)
     finally:
         s.parar()
     quem = contratos.ler(job_linkado / mc.ARQUIVO_LINKADOS, mc.ESQUEMA_LINKADOS)['linkados'][0]['confirmado_por']
@@ -155,13 +128,6 @@ def test_ato_do_linkado_de_verdade_grava_meio_tela(job_linkado, ambiente_limpo):
 
 
 # ------------------------------------------------------------------ valores de spec na tela
-@pytest.fixture
-def job_spec(tmp_path):
-    from vapt.specs import importar
-    job = tsp._job(tmp_path, {'pme/folha.pdf': sap.folha_pme_sintetica()})
-    importar.importar(job)
-    _laudo_de_mentira(job)
-    return job
 
 
 def test_specs_na_tela_listam_as_pendencias_com_o_que_o_da_precisa(job_spec):
@@ -174,13 +140,13 @@ def test_specs_na_tela_listam_as_pendencias_com_o_que_o_da_precisa(job_spec):
 def test_ato_da_spec_confirma_um_valor_na_janela(job_spec):
     from vapt.specs import importar, modelo
     alvo = next(x for x in te.specs_pendentes(job_spec) if not x['leituras'])
-    s = _servidor(job_spec)
+    s = alid.servidor(job_spec)
     try:
-        assert _ato(s, 'spec_valor', {'valor_id': 'nao-existe'})[0] == 403
-        assert _ato(s, 'spec_valor', {'valor_id': alvo['valor_id'], 'leitura': 0})[0] == 403
-        c1, c2, p = _ato(s, 'spec_valor', {'valor_id': alvo['valor_id']})
+        assert alid.ato(s, 'spec_valor', {'valor_id': 'nao-existe'})[0] == 403
+        assert alid.ato(s, 'spec_valor', {'valor_id': alvo['valor_id'], 'leitura': 0})[0] == 403
+        c1, c2, p = alid.ato(s, 'spec_valor', {'valor_id': alvo['valor_id']})
         assert (c1, c2) == (200, 200)
-        assert not any(x in p['texto'] + p['titulo'] for x in PROIBIDOS)
+        assert not any(x in p['texto'] + p['titulo'] for x in alid.PROIBIDOS)
     finally:
         s.parar()
     acoes = importar.ler_confirmacoes(job_spec)['acoes']
@@ -193,27 +159,17 @@ def test_ato_da_spec_confirma_um_valor_na_janela(job_spec):
     assert alvo['valor_id'] not in {x['valor_id'] for x in te.specs_pendentes(job_spec)}
 
 
-@pytest.fixture
-def job_divergente(tmp_path):
-    from vapt.specs import importar
-    job = tsp._job(tmp_path, {'globo/meia.html': sap.html_meia_pagina(), 'globo/vertical.html': sap.html_vertical(),
-                              'globo/orientacoes.html': sap.html_orientacoes()})
-    importar.importar(job)
-    _laudo_de_mentira(job)
-    return job
-
-
 def test_ato_da_spec_escolhe_a_leitura_de_um_divergente(job_divergente):
     from vapt.specs import importar
     job_spec = job_divergente
     alvo = next(x for x in te.specs_pendentes(job_spec) if x['leituras'])
     assert all(lei['descricao'] for lei in alvo['leituras'])
-    s = _servidor(job_spec)
+    s = alid.servidor(job_spec)
     try:
-        assert _ato(s, 'spec_valor', {'valor_id': alvo['valor_id']})[0] == 403  # divergente pede a leitura
-        assert _ato(s, 'spec_valor', {'valor_id': alvo['valor_id'], 'leitura': len(alvo['leituras'])})[0] == 403
-        assert _ato(s, 'spec_valor', {'valor_id': alvo['valor_id'], 'leitura': True})[0] == 403
-        assert _ato(s, 'spec_valor', {'valor_id': alvo['valor_id'], 'leitura': 1})[:2] == (200, 200)
+        assert alid.ato(s, 'spec_valor', {'valor_id': alvo['valor_id']})[0] == 403  # divergente pede a leitura
+        assert alid.ato(s, 'spec_valor', {'valor_id': alvo['valor_id'], 'leitura': len(alvo['leituras'])})[0] == 403
+        assert alid.ato(s, 'spec_valor', {'valor_id': alvo['valor_id'], 'leitura': True})[0] == 403
+        assert alid.ato(s, 'spec_valor', {'valor_id': alvo['valor_id'], 'leitura': 1})[:2] == (200, 200)
     finally:
         s.parar()
     acoes = importar.ler_confirmacoes(job_spec)['acoes']
@@ -223,9 +179,9 @@ def test_ato_da_spec_escolhe_a_leitura_de_um_divergente(job_divergente):
 def test_ato_da_spec_de_verdade_grava_meio_tela(job_spec, ambiente_limpo):
     from vapt.specs import importar
     alvo = next(x for x in te.specs_pendentes(job_spec) if not x['leituras'])
-    s = _servidor(job_spec, teste=False)
+    s = alid.servidor(job_spec, teste=False)
     try:
-        assert _ato(s, 'spec_valor', {'valor_id': alvo['valor_id']})[:2] == (200, 200)
+        assert alid.ato(s, 'spec_valor', {'valor_id': alvo['valor_id']})[:2] == (200, 200)
     finally:
         s.parar()
     a = importar.ler_confirmacoes(job_spec)['acoes'][0]
@@ -261,7 +217,7 @@ def test_paradas_viram_texto_simples_sem_comando(job_c, monkeypatch):
     assert next(p for p in ps if p['tipo'] == 'largura')['camadas'] == ['Titulo']
     assert any(p['tipo'] == 'mesclagem' and 'Brilho' in p['camadas'] for p in ps)
     for p in ps:
-        assert p['texto'] and not any(x in p['texto'] for x in PROIBIDOS), p
+        assert p['texto'] and not any(x in p['texto'] for x in alid.PROIBIDOS), p
 
 
 def test_paradas_de_um_job_sem_problema_e_vazia(job_c, monkeypatch):
@@ -282,14 +238,13 @@ def test_bloqueio_de_fase_na_tela_nao_leva_comando(job_c):
                                                                 'o_que_fazer': 'Rode "vapt job proxima".',
                                                                 'contagens': {}}}
     b = te.bloqueio_na_tela('fontes', estado['fases']['fontes']['bloqueio'])
-    assert b['descricao'] and b['texto'] and not any(x in b['texto'] for x in PROIBIDOS)
+    assert b['descricao'] and b['texto'] and not any(x in b['texto'] for x in alid.PROIBIDOS)
 
 
 # ------------------------------------------------------------------ no Chromium sem janela
 def test_passo_1_no_chromium(job_galeria):  # noqa: F811
     from playwright.sync_api import sync_playwright
 
-    import test_tela_palco as tp
     from vapt.chromium import navegador
     c = te.montar(job_galeria)
     assert 'modo_dados' not in c['estado']['lido']
@@ -300,16 +255,13 @@ def test_passo_1_no_chromium(job_galeria):  # noqa: F811
         nav = pw.chromium.launch(headless=True, args=list(navegador.ARGUMENTOS))
         pg = nav.new_context(viewport={'width': 2048, 'height': 720}).new_page()  # numero-neutro: a tela do Duda
         try:
-            try:
-                pg.goto(srv.url_entrada, wait_until='commit')
-            except Exception:  # noqa: BLE001 - o 204 nao completa a navegacao
-                pass
+            apag.entrar(pg.context, srv)
             pg.goto(srv.url_pagina, wait_until='load')
-            tp._esperar(pg, tp.JS_PRONTO)
+            apag.esperar(pg, apag.JS_PRONTO)
             assert pg.evaluate('''() => document.querySelectorAll(
                 "#t-modo, #lido-modo, #enviado-legenda, [data-ato=modo_dados], [data-modo]").length''') == 0
             texto = pg.evaluate('() => document.getElementById("passo-lido").textContent')
-            assert not any(x in texto for x in PROIBIDOS), texto
+            assert not any(x in texto for x in alid.PROIBIDOS), texto
             assert 'Enviado ao Claude' not in texto and 'modo de dados' not in texto.lower()
             faltam = pg.evaluate('''() => Array.from(document.querySelectorAll("#itens-faltam li"))
                 .map(li => li.textContent)''')
@@ -321,4 +273,3 @@ def test_passo_1_no_chromium(job_galeria):  # noqa: F811
     assert not (job_galeria / ARQUIVO_MODO_ANTIGO).exists()
 
 
-from test_tela_galeria import job_galeria  # noqa: E402,F401 - fixture do job sintetico com galeria

@@ -16,60 +16,20 @@ Criterios de pronto cobertos aqui:
     arrastar, as setas, Diminuir e Aumentar e o canto da caixa do grupo gravam uma edicao so, com a lista.
 Tudo sintetico: laudo montado a mao, PSD sintetico gerado na hora e a fonte de autoteste do motor."""
 import copy
+import itertools
 import json
 
 import pytest
 
-import test_derivacao_apoio as ap
+from apoio import leitura as alei
+from apoio import job as ajob
+from apoio import grupo as agru
+from apoio import pagina as apag
+from apoio import kv_b as akvb
 from vapt import contratos
 from vapt.briefing import modelo as mb
-from vapt.derivacao import galeria as mg
-from vapt.derivacao import nucleo as nd
 from vapt.tela import edicao as ed
 from vapt.tela import rascunho as tr
-
-CONF = {'origem': 'fixture_de_teste', 'meio': 'medicao', 'em': '2026-11-11T10:00:00-03:00',
-        'galeria': mg.GALERIA_VERSAO}
-# o packshot sintetico: o circulo de fundo (grafismo), a garrafa e o copo (sujeito), no canto direito do KV 400 x 200
-CIRCULO, GARRAFA, COPO = 40, 41, 42
-CAIXAS_KV = {CIRCULO: [250, 50, 370, 170], GARRAFA: [275, 60, 305, 165], COPO: [315, 110, 345, 165]}
-GRUPO = ['el%d' % GARRAFA, 'el%d' % COPO, 'el%d' % CIRCULO]
-FUN = {1: 'fundo', 30: 'logo_principal', CIRCULO: 'grafismo', GARRAFA: 'sujeito', COPO: 'sujeito'}
-# uma familia horizontal de tres arquivos (derivacao.grupo_proporcao_dif_max)
-HORIZONTAIS = [('h1', 800, 400), ('h2', 840, 400), ('h3', 880, 400)]
-# decisao 199: o arquivo de edicao da familia, o de maior area; os outros copiam o layout aprovado nele
-REF = 'h3'
-TOL = 0.5  # numero-neutro: px de folga do arredondamento da derivacao
-
-
-def _uniao(cs):
-    return [min(c[0] for c in cs), min(c[1] for c in cs), max(c[2] for c in cs), max(c[3] for c in cs)]
-
-
-def _centro(c):
-    return ((c[0] + c[2]) / 2.0, (c[1] + c[3]) / 2.0)
-
-
-def _confere_grupo(antes, depois, k, fx, fy, ids, tol=TOL, ponto=True):
-    """Cada caixa do grupo depois e a de antes escalada por k em volta do mesmo ponto (fx, fy da caixa que junta o
-    grupo antes); as distancias entre os centros mudam na razao k. ponto=False: so as distancias e os tamanhos (o grupo
-    pode ter andado inteiro pelo alinhamento)."""
-    u = _uniao([antes[i] for i in ids])
-    px, py = u[0] + fx * (u[2] - u[0]), u[1] + fy * (u[3] - u[1])
-    for i in ids:
-        a, d = antes[i], depois[i]
-        assert d[2] - d[0] == pytest.approx(k * (a[2] - a[0]), abs=tol), (i, a, d)
-        assert d[3] - d[1] == pytest.approx(k * (a[3] - a[1]), abs=tol), (i, a, d)
-        if ponto:
-            esperado = [px + k * (a[0] - px), py + k * (a[1] - py), px + k * (a[2] - px), py + k * (a[3] - py)]
-            assert d == pytest.approx(esperado, abs=tol), (i, d, esperado)
-    for i in ids:
-        for j in ids:
-            if i < j:
-                (ax, ay), (bx, by) = _centro(antes[i]), _centro(antes[j])
-                (cx, cy), (dx, dy) = _centro(depois[i]), _centro(depois[j])
-                assert cx - dx == pytest.approx(k * (ax - bx), abs=tol), (i, j)
-                assert cy - dy == pytest.approx(k * (ay - by), abs=tol), (i, j)
 
 
 # ------------------------------------------------------------------ as edicoes do grupo, sem job
@@ -79,14 +39,14 @@ def test_escalar_o_grupo_em_volta_do_mesmo_ponto_em_cada_formato():
     for W, H in ((400, 200), (840, 400)):
         depois, apagados, _t, mexidos = ed.aplicar(caixas, edicoes, W, H)
         assert apagados == [] and sorted(mexidos) == ['a', 'b', 'c']
-        _confere_grupo(caixas, depois, 0.8, 0.5, 1.0, ['a', 'b', 'c'], tol=1e-9)
+        agru.confere_grupo(caixas, depois, 0.8, 0.5, 1.0, ['a', 'b', 'c'], tol=1e-9)
 
 
 def test_escalar_o_grupo_sem_ponto_fixo_usa_o_meio_da_caixa_do_grupo():
     caixas = {'a': [0.0, 0.0, 10.0, 10.0], 'b': [90.0, 40.0, 100.0, 50.0]}
     edicoes = [{'elemento': 'a', 'elementos': ['a', 'b'], 'acao': 'escalar', 'fator': 2.0}]
     depois = ed.aplicar(caixas, edicoes, 100, 50)[0]
-    _confere_grupo(caixas, depois, 2.0, 0.5, 0.5, ['a', 'b'], tol=1e-9)
+    agru.confere_grupo(caixas, depois, 2.0, 0.5, 0.5, ['a', 'b'], tol=1e-9)
     # o elemento so continua escalando em volta do meio dele, como antes
     so = ed.aplicar(caixas, [{'elemento': 'a', 'acao': 'escalar', 'fator': 2.0}], 100, 50)[0]
     assert so['a'] == pytest.approx([-5.0, -5.0, 15.0, 15.0]) and so['b'] == caixas['b']
@@ -107,7 +67,7 @@ def test_grupo_sem_o_elemento_apagado_escala_o_resto():
                {'elemento': 'a', 'elementos': ['a', 'b', 'c'], 'acao': 'escalar', 'fator': 2.0, 'fx': 0.0, 'fy': 0.0}]
     depois, apagados, _t, mexidos = ed.aplicar(caixas, edicoes, 400, 400)
     assert apagados == ['c'] and 'c' not in depois and mexidos == ['a', 'b']
-    _confere_grupo(caixas, depois, 2.0, 0.0, 0.0, ['a', 'b'], tol=1e-9)
+    agru.confere_grupo(caixas, depois, 2.0, 0.0, 0.0, ['a', 'b'], tol=1e-9)
 
 
 def test_grupos_saem_da_ultima_edicao_de_cada_elemento():
@@ -164,12 +124,12 @@ def _rascunho(edicoes):
 
 
 @pytest.mark.parametrize('edicao, vale', [
-    ({'elemento': 'el41', 'elementos': GRUPO, 'acao': 'escalar', 'fator': 0.8, 'fx': 0.5, 'fy': 1.0}, True),
-    ({'elemento': 'el41', 'elementos': GRUPO, 'acao': 'mover', 'dx': 0.1, 'dy': 0.0}, True),
+    ({'elemento': 'el41', 'elementos': agru.GRUPO, 'acao': 'escalar', 'fator': 0.8, 'fx': 0.5, 'fy': 1.0}, True),
+    ({'elemento': 'el41', 'elementos': agru.GRUPO, 'acao': 'mover', 'dx': 0.1, 'dy': 0.0}, True),
     ({'elemento': 'el41', 'elementos': ['el41'], 'acao': 'mover', 'dx': 0.1, 'dy': 0.0}, False),
     ({'elemento': 'el41', 'elementos': ['el41', 'el41'], 'acao': 'mover', 'dx': 0.1, 'dy': 0.0}, False),
-    ({'elemento': 'el41', 'elementos': GRUPO, 'acao': 'apagar'}, False),
-    ({'elemento': 'el41', 'elementos': GRUPO, 'acao': 'texto', 'texto': 'X'}, False),
+    ({'elemento': 'el41', 'elementos': agru.GRUPO, 'acao': 'apagar'}, False),
+    ({'elemento': 'el41', 'elementos': agru.GRUPO, 'acao': 'texto', 'texto': 'X'}, False),
     ({'elemento': 'el41', 'elementos': ['el41', 7], 'acao': 'mover', 'dx': 0.1, 'dy': 0.0}, False),
 ])
 def test_esquemas_aceitam_a_lista_do_grupo_so_em_mover_e_escalar(edicao, vale):
@@ -180,160 +140,76 @@ def test_esquemas_aceitam_a_lista_do_grupo_so_em_mover_e_escalar(edicao, vale):
         except contratos.ErroContrato:
             return False
     assert passa(_rascunho([edicao]), tr.ESQUEMA) is vale
-    b = _briefing([edicao])
+    b = agru.briefing([edicao])
     assert passa(b, mb.ESQUEMA) is vale
 
 
 # ------------------------------------------------------------------ a derivacao da familia confirmada
-def _laudo():
-    camadas = [ap.camada(1, 'pixel', [0, 0, 400, 200]), ap.camada(30, 'smart_embutido', [20, 150, 70, 185])]
-    camadas += [ap.camada(k, 'pixel', CAIXAS_KV[k]) for k in (CIRCULO, GARRAFA, COPO)]
-    return ap.laudo(400, 200, camadas)
-
-
-def _briefing(edicoes):
-    b = ap.briefing(funcoes=FUN, formatos=[ap.formato(i, w, h) for i, w, h in HORIZONTAIS])
-    b['composicoes'] = [{'familia': 'horizontal-1', 'formatos': [i for i, _w, _h in HORIZONTAIS], 'versao': None,
-                         'edicoes': list(edicoes), 'confirmada': True, 'confirmacao': dict(CONF)}]
-    return b
-
-
-def _derivar(edicoes):
-    b = _briefing(edicoes)
-    contratos.validar(b, mb.ESQUEMA)
-    assert mb.conferir(_laudo(), b) == []
-    return nd.derivar_em_memoria(nd.contexto(_laudo(), b), specs={})['formatos']
-
-
-def _caixas(d):
-    return {e['id']: [float(x) for x in e['caixa']] for e in d['elementos']}
 
 
 @pytest.mark.parametrize('fator, fx, fy', [(0.8, 0.5, 1.0), (1.25, 0.0, 1.0), (0.9, 0.5, 0.5)])
 def test_derivacao_escala_o_packshot_junto_em_todos_os_membros(fator, fx, fy):
-    antes = _derivar([])
-    grupo = [{'elemento': GRUPO[0], 'elementos': GRUPO, 'acao': 'escalar', 'fator': fator, 'fx': fx, 'fy': fy}]
-    depois = _derivar(grupo)
-    for fid, _w, _h in HORIZONTAIS:
+    antes = agru.derivar([])
+    grupo = [{'elemento': agru.GRUPO[0], 'elementos': agru.GRUPO, 'acao': 'escalar', 'fator': fator, 'fx': fx,
+              'fy': fy}]
+    depois = agru.derivar(grupo)
+    for fid, _w, _h in agru.HORIZONTAIS:
         a, d = antes[fid], depois[fid]
         assert a['situacao'] == 'derivado' and d['situacao'] == 'derivado', (fid, d.get('devolucao'))
         # decisao 199: o ponto fixo vale no arquivo de edicao (o h3, o maior); os outros copiam o layout aprovado
         # nele, presos a ancora do bloco: o grupo continua junto, com os tamanhos e as distancias na razao do fator
-        _confere_grupo(_caixas(a), _caixas(d), fator, fx, fy, GRUPO, ponto=fid == REF)
+        agru.confere_grupo(alei.caixas(a), alei.caixas(d), fator, fx, fy, agru.GRUPO, ponto=fid == agru.REF)
         origem = {e['id']: e['origem_geometria'] for e in d['elementos']}
-        assert all(origem[i] == ('da' if fid == REF else 'familia') for i in GRUPO), origem
+        assert all(origem[i] == ('da' if fid == agru.REF else 'familia') for i in agru.GRUPO), origem
 
 
 def test_encaixe_refeito_nao_desfaz_o_tamanho_que_o_da_deu():
     # o solver refaz o encaixe depois da edicao: a regra de escala da funcao nao puxa de volta o tamanho que o DA deu
     # ao elemento que ele mexeu (a garrafa, de conteudo, encolhida sozinha)
-    antes = _derivar([])
-    depois = _derivar([{'elemento': GRUPO[0], 'acao': 'escalar', 'fator': 0.8, 'fx': 0.5, 'fy': 1.0}])
-    for fid, _w, _h in HORIZONTAIS:
-        _confere_grupo(_caixas(antes[fid]), _caixas(depois[fid]), 0.8, 0.5, 1.0, [GRUPO[0]])
+    antes = agru.derivar([])
+    depois = agru.derivar([{'elemento': agru.GRUPO[0], 'acao': 'escalar', 'fator': 0.8, 'fx': 0.5, 'fy': 1.0}])
+    for fid, _w, _h in agru.HORIZONTAIS:
+        agru.confere_grupo(alei.caixas(antes[fid]), alei.caixas(depois[fid]), 0.8, 0.5, 1.0, [agru.GRUPO[0]])
 
 
 def test_derivacao_move_e_escala_o_grupo_e_continua_junto():
-    antes = _derivar([])
-    edicoes = [{'elemento': GRUPO[0], 'elementos': GRUPO, 'acao': 'mover', 'dx': -0.05, 'dy': 0.02},
-               {'elemento': GRUPO[0], 'elementos': GRUPO, 'acao': 'escalar', 'fator': 0.85, 'fx': 0.5, 'fy': 1.0}]
-    depois = _derivar(edicoes)
-    for fid, w, h in HORIZONTAIS:
-        a = _caixas(antes[fid])
-        movido = {i: [a[i][0] - 0.05 * w, a[i][1] + 0.02 * h, a[i][2] - 0.05 * w, a[i][3] + 0.02 * h] for i in GRUPO}
+    antes = agru.derivar([])
+    edicoes = [{'elemento': agru.GRUPO[0], 'elementos': agru.GRUPO, 'acao': 'mover', 'dx': -0.05, 'dy': 0.02},
+               {'elemento': agru.GRUPO[0], 'elementos': agru.GRUPO, 'acao': 'escalar', 'fator': 0.85, 'fx': 0.5,
+                'fy': 1.0}]
+    depois = agru.derivar(edicoes)
+    for fid, w, h in agru.HORIZONTAIS:
+        a = alei.caixas(antes[fid])
+        movido = {i: [a[i][0] - 0.05 * w, a[i][1] + 0.02 * h, a[i][2] - 0.05 * w,
+                      a[i][3] + 0.02 * h] for i in agru.GRUPO}
         # decisao 199: o lugar exato vale no arquivo de edicao; nos outros, o grupo copiado continua junto
-        _confere_grupo(movido, _caixas(depois[fid]), 0.85, 0.5, 1.0, GRUPO, ponto=fid == REF)
+        agru.confere_grupo(movido, alei.caixas(depois[fid]), 0.85, 0.5, 1.0, agru.GRUPO, ponto=fid == agru.REF)
 
 
 def test_derivacao_com_o_grupo_e_deterministica():
-    grupo = [{'elemento': GRUPO[0], 'elementos': GRUPO, 'acao': 'escalar', 'fator': 0.8, 'fx': 0.5, 'fy': 1.0}]
-    um, dois = _derivar(grupo), _derivar(copy.deepcopy(grupo))
+    grupo = [{'elemento': agru.GRUPO[0], 'elementos': agru.GRUPO, 'acao': 'escalar', 'fator': 0.8, 'fx': 0.5,
+              'fy': 1.0}]
+    um, dois = agru.derivar(grupo), agru.derivar(copy.deepcopy(grupo))
     sem = lambda x: json.dumps({k: v for k, v in x.items() if k != 'gerado_em'}, sort_keys=True)  # noqa: E731
-    assert all(sem(um[f]) == sem(dois[f]) for f, _w, _h in HORIZONTAIS)
+    assert all(sem(um[f]) == sem(dois[f]) for f, _w, _h in agru.HORIZONTAIS)
 
 
 # ------------------------------------------------------------------ o job sintetico com o packshot
-NOMES = {'fundo': 'fundo-sintetico', 'titulo': 'titulo-sintetico', 'circulo': 'circulo-sintetico',
-         'garrafa': 'garrafa-sintetica', 'copo': 'copo-sintetico'}
-
-
-def _psd_packshot(destino, ps):
-    """PSD 400 x 200: fundo, titulo de texto em cima a esquerda e o packshot no canto direito: o circulo de fundo e,
-    na frente dele, a garrafa e o copo (cada um uma camada). O titulo usa so os glifos da fonte de autoteste."""
-    from PIL import Image, ImageDraw
-    from psd_tools import PSDImage
-
-    import test_fontes_apoio as fap
-    import test_render_apoio as rap
-    import test_tela_palco as tp
-    p = PSDImage.new('RGB', (400, 200), color=(255, 255, 255))
-    p.create_pixel_layer(Image.new('RGBA', (400, 200), (236, 232, 222, 255)), name=NOMES['fundo'])
-    t = p.create_pixel_layer(Image.new('RGBA', (200, 30), (20, 20, 20, 255)), name=NOMES['titulo'], top=20, left=10)
-    fap._virar_texto(t, [('HOAX', 0, 28.0, 0)], [ps], fap.largura('HOAX', 28.0, avancos=tp.AVANCOS), x=12.0, y=44.0)
-    disco = Image.new('RGBA', (120, 120), (0, 0, 0, 0))
-    ImageDraw.Draw(disco).ellipse([0, 0, 119, 119], fill=(200, 90, 40, 255))
-    c = CAIXAS_KV
-    p.create_pixel_layer(disco, name=NOMES['circulo'], top=c[CIRCULO][1], left=c[CIRCULO][0])
-    p.create_pixel_layer(Image.new('RGBA', (30, 105), (30, 70, 40, 255)), name=NOMES['garrafa'],
-                         top=c[GARRAFA][1], left=c[GARRAFA][0])
-    p.create_pixel_layer(Image.new('RGBA', (30, 55), (60, 60, 90, 255)), name=NOMES['copo'],
-                         top=c[COPO][1], left=c[COPO][0])
-    return rap._salvar(p, destino)
-
-
-@pytest.fixture(scope='module')
-def job_grupo(tmp_path_factory):
-    import test_fontes_apoio as fap
-    from vapt.job import nucleo
-    from vapt.render import autoteste
-    base = tmp_path_factory.mktemp('grupo')
-    fontes = base / 'origem-fontes'
-    fap.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
-    job = base / 'job'
-    nucleo.criar(job, _psd_packshot(base / 'origem' / 'kv.psd', autoteste.NOME_PS), fontes=[fontes])
-    r = nucleo.proxima(job, todas=True)
-    assert r.codigo == 0, (r.situacao, r.linhas_humanas)
-    laudo = contratos.ler(job / 'laudo' / 'laudo.json', 'laudo/1')
-    ids = {c['nome']: c['identidade']['layer_id'] for c in laudo['camadas']}
-    funcoes = {ids[NOMES['fundo']]: 'fundo', ids[NOMES['titulo']]: 'titulo', ids[NOMES['circulo']]: 'grafismo',
-               ids[NOMES['garrafa']]: 'sujeito', ids[NOMES['copo']]: 'sujeito'}
-    b = ap.briefing(funcoes=funcoes, formatos=[ap.formato(i, w, h) for i, w, h in HORIZONTAIS])
-    b.pop('cabecalho')
-    b.pop('job_id')
-    arq = base / 'fixture.json'
-    arq.write_text(json.dumps(b), encoding='utf-8')
-    mb.importar_teste(job, arq)
-    return {'job': job, 'grupo': ['el%d' % ids[NOMES[k]] for k in ('garrafa', 'copo', 'circulo')]}
-
-
-@pytest.fixture(scope='module')
-def conteudo_grupo(job_grupo):
-    from vapt.tela import estado as te
-    return te.montar(job_grupo['job'])
-
-
-def _familia(conteudo):
-    return next(g for g, f in conteudo['familias'].items() if 'h1' in f['formatos'])
-
-
-def _caixas_da_previa(r):
-    return {m['formato']: {e['id']: [float(x) for x in e['caixa']] for e in m['palco']['elementos']}
-            for m in r['membros']}
 
 
 def test_previa_da_tela_escala_o_grupo_junto_em_cada_arquivo(job_grupo, conteudo_grupo):
-    gid = _familia(conteudo_grupo)
-    assert sorted(conteudo_grupo['familias'][gid]['formatos']) == [i for i, _w, _h in HORIZONTAIS]
+    gid = agru.familia(conteudo_grupo)
+    assert sorted(conteudo_grupo['familias'][gid]['formatos']) == [i for i, _w, _h in agru.HORIZONTAIS]
     grupo = job_grupo['grupo']
-    antes = _caixas_da_previa(conteudo_grupo['editar']({'familia': gid, 'versao': None, 'edicoes': []}))
+    antes = alei.caixas_da_previa(conteudo_grupo['editar']({'familia': gid, 'versao': None, 'edicoes': []}))
     edicao = {'elemento': grupo[0], 'elementos': grupo, 'acao': 'escalar', 'fator': 0.8, 'fx': 0.5, 'fy': 1.0}
     r = conteudo_grupo['editar']({'familia': gid, 'versao': None, 'edicoes': [edicao]})
-    assert r is not None and len(r['membros']) == len(HORIZONTAIS)
+    assert r is not None and len(r['membros']) == len(agru.HORIZONTAIS)
     # nenhum elemento do grupo encostou na linha de outro: o ponto fixo fica onde o DA o pos
     assert not [a for a in r['alinhados'] if set(a['elementos']) & set(grupo)], r['alinhados']
-    depois = _caixas_da_previa(r)
-    for fid, _w, _h in HORIZONTAIS:
-        _confere_grupo(antes[fid], depois[fid], 0.8, 0.5, 1.0, grupo)
+    depois = alei.caixas_da_previa(r)
+    for fid, _w, _h in agru.HORIZONTAIS:
+        agru.confere_grupo(antes[fid], depois[fid], 0.8, 0.5, 1.0, grupo)
 
 
 @pytest.mark.parametrize('mexe', [
@@ -342,87 +218,43 @@ def test_previa_da_tela_escala_o_grupo_junto_em_cada_arquivo(job_grupo, conteudo
     lambda g: [{'elemento': g[0], 'elementos': g, 'acao': 'apagar'}],
 ])
 def test_previa_recusa_grupo_fora_do_formato(job_grupo, conteudo_grupo, mexe):
-    gid = _familia(conteudo_grupo)
+    gid = agru.familia(conteudo_grupo)
     assert conteudo_grupo['editar']({'familia': gid, 'versao': None, 'edicoes': mexe(job_grupo['grupo'])}) is None
 
 
 # ------------------------------------------------------------------ a tela no Chromium sem janela (modo de teste)
-JS_PONTO = """i => {
-  const r = document.querySelector('#palco .rotulo[data-elemento="' + i + '"]').getBoundingClientRect();
-  for (let fy = 0.1; fy < 1; fy += 0.1) {
-    for (let fx = 0.1; fx < 1; fx += 0.1) {
-      const x = r.left + fx * r.width, y = r.top + fy * r.height;
-      const no = document.elementFromPoint(x, y);
-      const rot = no && no.closest('.rotulo');
-      if (rot && rot.dataset.elemento === i) return [x, y];
-    }
-  }
-  return null;
-}"""
-JS_ESCOLHIDOS = """() => Array.from(document.querySelectorAll('#palco .rotulo.selecionado')).map(r => r.dataset.elemento)
-  .sort()"""
-
-
-def _ponto(pg, eid):
-    p = pg.evaluate(JS_PONTO, eid)
-    assert p, eid
-    return p
-
-
-def _shift_clique(pg, eid):
-    x, y = _ponto(pg, eid)
-    pg.keyboard.down('Shift')
-    pg.mouse.click(x, y)
-    pg.keyboard.up('Shift')
-
-
-def _rascunho_gravado(job):
-    arq = job / tr.ARQUIVO
-    return json.loads(arq.read_text(encoding='utf-8')) if arq.exists() else None
-
-
-def _edicoes(job, gid):
-    return ((_rascunho_gravado(job) or {}).get('familias', {}).get(gid) or {}).get('edicoes') or []
-
-
-def _limpar_rascunho(job):
-    arq = job / tr.ARQUIVO
-    if arq.exists():
-        arq.unlink()
 
 
 def test_grupo_na_tela_do_chromium(job_grupo, conteudo_grupo):
     from playwright.sync_api import sync_playwright
 
-    import test_tela_galeria as tg
-    import test_tela_palco as tp
     from vapt.chromium import navegador
     from vapt.tela import atos as ta
     from vapt.tela import servidor as ts
     job, grupo = job_grupo['job'], job_grupo['grupo']
-    _limpar_rascunho(job)
+    ajob.limpar_rascunho(job)
     estado = conteudo_grupo['estado']
-    gid = _familia(conteudo_grupo)
+    gid = agru.familia(conteudo_grupo)
     base = conteudo_grupo['editar']({'familia': gid, 'versao': None, 'edicoes': []})
-    antes = _caixas_da_previa(base)
+    antes = alei.caixas_da_previa(base)
     fundo = next(e['id'] for e in base['membros'][0]['palco']['elementos'] if e['funcao'] == 'fundo')
     salvo = '() => (document.documentElement.dataset.rascunho === "salvo" && ' \
             'document.documentElement.dataset.previa === "pronta") ? "1" : ""'
     navegador.apontar_playwright()
     with ts.ServidorTela(conteudo_grupo, pasta=job, modo_teste=True,
                          atos=ta.atos_do_job(job, conteudo=conteudo_grupo)) as srv, sync_playwright() as pw:
-        nav, pg = tp._pagina_da_tela(pw, srv, 2048, 720)  # numero-neutro: a tela do Duda (decisao 157)
+        nav, pg = apag.pagina_da_tela(pw, srv, 2048, 720)  # numero-neutro: a tela do Duda (decisao 157)
         try:
-            tg._abrir(pg, estado, 'h1')
-            tp._esperar(pg, '() => document.documentElement.dataset.previa === "pronta" ? "1" : ""')
+            apag.abrir(pg, estado, 'h1')
+            apag.esperar(pg, '() => document.documentElement.dataset.previa === "pronta" ? "1" : ""')
             # revisao 2 da fase D: os gestos ficam na lista de "Como editar"; a linha do nome manda para ela
             assert 'Como editar' in pg.evaluate('() => document.getElementById("elemento-escolhido").textContent')
             ajuda = pg.evaluate('() => document.getElementById("ed-ajuda-painel").textContent')
             assert 'Shift' in ajuda and 'Escolher vários' in ajuda and 'retângulo' in ajuda
             # Shift+clique na garrafa, no copo e no circulo: os tres escolhidos, uma caixa so em volta deles
             for eid in grupo:
-                _shift_clique(pg, eid)
-            assert pg.evaluate(JS_ESCOLHIDOS) == sorted(grupo)
+                apag.shift_clique(pg, eid)
+            assert pg.evaluate(apag.JS_ESCOLHIDOS) == sorted(grupo)
             assert pg.evaluate('() => document.querySelectorAll("#palco .caixa-grupo").length') == 1
             assert pg.evaluate('() => document.querySelectorAll("#palco .caixa-grupo .alca").length') == 4  # numero-neutro: os cantos
             assert 'Escolhidos juntos: 3 elementos' in pg.evaluate(
@@ -430,27 +262,27 @@ def test_grupo_na_tela_do_chromium(job_grupo, conteudo_grupo):
             # texto e apagar sao de um elemento so; Diminuir e Aumentar valem para o grupo
             assert pg.evaluate('() => document.getElementById("ed-apagar").disabled') is True
             assert pg.evaluate('() => document.getElementById("ed-diminuir").disabled') is False
-            assert _edicoes(job, gid) == []  # escolher nao grava nada
+            assert alei.edicoes(job, gid) == []  # escolher nao grava nada
             # Diminuir: uma edicao so, com a lista do grupo, em volta do meio da caixa do grupo
             pg.evaluate('() => document.getElementById("ed-diminuir").click()')
-            tp._esperar(pg, salvo)
-            eds = _edicoes(job, gid)
+            apag.esperar(pg, salvo)
+            eds = alei.edicoes(job, gid)
             assert len(eds) == 1 and eds[0]['acao'] == 'escalar' and eds[0]['elementos'] == grupo
             assert eds[0]['elemento'] == grupo[0] and 'fx' not in eds[0]
             k = eds[0]['fator']
             assert k == pytest.approx(1 / 1.05, abs=1e-5)
-            depois = _caixas_da_previa(conteudo_grupo['editar']({'familia': gid, 'versao': None, 'edicoes': eds}))
-            for fid, _w, _h in HORIZONTAIS:
-                _confere_grupo(antes[fid], depois[fid], k, 0.5, 0.5, grupo)
+            depois = alei.caixas_da_previa(conteudo_grupo['editar']({'familia': gid, 'versao': None, 'edicoes': eds}))
+            for fid, _w, _h in agru.HORIZONTAIS:
+                agru.confere_grupo(antes[fid], depois[fid], k, 0.5, 0.5, grupo)
             # o grupo continua escolhido depois da previa; arrastar um deles leva todos (uma edicao de mover)
-            assert pg.evaluate(JS_ESCOLHIDOS) == sorted(grupo)
-            x, y = _ponto(pg, grupo[0])
+            assert pg.evaluate(apag.JS_ESCOLHIDOS) == sorted(grupo)
+            x, y = apag.ponto(pg, grupo[0])
             pg.mouse.move(x, y)
             pg.mouse.down()
             pg.mouse.move(x - 40, y, steps=4)  # numero-neutro: 40 px de tela para a esquerda
             pg.mouse.up()
-            tp._esperar(pg, salvo)
-            eds = _edicoes(job, gid)
+            apag.esperar(pg, salvo)
+            eds = alei.edicoes(job, gid)
             assert [e['acao'] for e in eds] == ['escalar', 'mover'] and eds[1]['elementos'] == grupo
             assert eds[1]['dx'] < 0
             # o canto de baixo a direita da caixa do grupo: o ponto fixo e o canto de cima a esquerda do grupo
@@ -460,21 +292,21 @@ def test_grupo_na_tela_do_chromium(job_grupo, conteudo_grupo):
             pg.mouse.down()
             pg.mouse.move(alca[0] - 30, alca[1] - 30, steps=4)  # numero-neutro: px de tela, para dentro
             pg.mouse.up()
-            tp._esperar(pg, salvo)
-            eds = _edicoes(job, gid)
+            apag.esperar(pg, salvo)
+            eds = alei.edicoes(job, gid)
             assert eds[-1]['acao'] == 'escalar' and eds[-1]['elementos'] == grupo
             assert (eds[-1]['fx'], eds[-1]['fy']) == (0, 0) and eds[-1]['fator'] < 1
             # a seta com o foco num elemento do grupo move o grupo
             pg.keyboard.press('ArrowUp')
-            tp._esperar(pg, salvo)
-            eds = _edicoes(job, gid)
+            apag.esperar(pg, salvo)
+            eds = alei.edicoes(job, gid)
             assert eds[-1]['acao'] == 'mover' and eds[-1]['elementos'] == grupo and eds[-1]['dy'] < 0
             n = len(eds)
             # Shift+clique num escolhido tira ele do grupo; Esc solta a escolha
-            _shift_clique(pg, grupo[2])
-            assert pg.evaluate(JS_ESCOLHIDOS) == sorted(grupo[:2])
+            apag.shift_clique(pg, grupo[2])
+            assert pg.evaluate(apag.JS_ESCOLHIDOS) == sorted(grupo[:2])
             pg.keyboard.press('Escape')
-            assert pg.evaluate(JS_ESCOLHIDOS) == []
+            assert pg.evaluate(apag.JS_ESCOLHIDOS) == []
             assert pg.evaluate('() => document.querySelectorAll("#palco .caixa-grupo").length') == 0
             # o retangulo: arrastar a partir do fundo, em volta do packshot, escolhe so os elementos inteiros nele
             caixa = pg.evaluate('''ids => { const rs = ids.map(i => document.querySelector(
@@ -488,31 +320,211 @@ def test_grupo_na_tela_do_chromium(job_grupo, conteudo_grupo):
             assert pg.evaluate('() => document.querySelectorAll("#palco .retangulo-selecao").length') == 1
             pg.mouse.up()
             assert pg.evaluate('() => document.querySelectorAll("#palco .retangulo-selecao").length') == 0
-            assert pg.evaluate(JS_ESCOLHIDOS) == sorted(grupo)
+            assert pg.evaluate(apag.JS_ESCOLHIDOS) == sorted(grupo)
             # escolher nao grava nada
-            assert len(_edicoes(job, gid)) == n
+            assert len(alei.edicoes(job, gid)) == n
             # o clique no fundo sem arrastar escolhe o fundo
             pg.mouse.click(caixa[2] + 6, caixa[3] + 6)
-            assert pg.evaluate(JS_ESCOLHIDOS) == [fundo]
+            assert pg.evaluate(apag.JS_ESCOLHIDOS) == [fundo]
             # "Escolher vários": sem teclado, cada clique poe ou tira um elemento do grupo
             pg.keyboard.press('Escape')
             pg.evaluate('() => document.getElementById("ed-varios").click()')
             assert pg.evaluate('() => document.getElementById("ed-varios").getAttribute("aria-pressed")') == 'true'
             for eid in grupo[:2]:
-                x, y = _ponto(pg, eid)
+                x, y = apag.ponto(pg, eid)
                 pg.mouse.click(x, y)
-            assert pg.evaluate(JS_ESCOLHIDOS) == sorted(grupo[:2])
+            assert pg.evaluate(apag.JS_ESCOLHIDOS) == sorted(grupo[:2])
             pg.evaluate('() => document.getElementById("ed-varios").click()')
             assert pg.evaluate('() => document.getElementById("ed-varios").getAttribute("aria-pressed")') == 'false'
             # sem o modo, o clique num elemento escolhe so ele
-            x, y = _ponto(pg, grupo[1])
+            x, y = apag.ponto(pg, grupo[1])
             pg.mouse.click(x, y)
-            assert pg.evaluate(JS_ESCOLHIDOS) == [grupo[1]]
-            texto = pg.evaluate(tp.JS_TEXTO_DA_MOLDURA)
-            assert not tp.IDENTIFICADOR.findall(texto), tp.IDENTIFICADOR.findall(texto)
+            assert pg.evaluate(apag.JS_ESCOLHIDOS) == [grupo[1]]
+            texto = pg.evaluate(apag.JS_TEXTO_DA_MOLDURA)
+            assert not apag.IDENTIFICADOR.findall(texto), apag.IDENTIFICADOR.findall(texto)
             assert '—' not in texto and '–' not in texto
         finally:
             nav.close()
         contagem = dict(srv.contagem)
     assert contagem['proibido'] == 0 and contagem['csrf_recusado'] == 0 and contagem['dado_recusado'] == 0
-    _limpar_rascunho(job)
+    ajob.limpar_rascunho(job)
+
+
+FOCO = '() => { const a = document.activeElement; return a && a.closest(".rotulo") ? a.closest(".rotulo")' \
+       '.dataset.elemento : (a ? a.id : null); }'
+
+
+def _arrastar(pg, x, y, dx, dy):
+    pg.mouse.move(x, y)
+    pg.mouse.down()
+    pg.mouse.move(x + dx, y + dy, steps=6)  # numero-neutro: passos do arrasto
+    pg.mouse.up()
+
+
+JS_NA_ETIQUETA = """i => {
+  const rot = document.querySelector('#palco .rotulo[data-elemento="' + i + '"]');
+  const caixa = rot.getBoundingClientRect();
+  const e = rot.querySelector('.etiqueta').getBoundingClientRect();
+  for (let fy = 0.5; fy < 1; fy += 0.2) {
+    for (let fx = 0.1; fx < 1; fx += 0.1) {
+      const x = e.left + fx * e.width, y = e.top + fy * e.height;
+      const dentro = x >= caixa.left && x <= caixa.right && y >= caixa.top && y <= caixa.bottom;
+      const no = document.elementFromPoint(x, y);
+      if (!dentro && no && no.closest('.etiqueta') && no.closest('.rotulo') === rot) return [x, y];
+    }
+  }
+  return null;
+}"""
+JS_INTEIROS_NO_RETANGULO = """r => Array.from(document.querySelectorAll('#palco .rotulo.editavel')).filter(n => {
+  const b = n.getBoundingClientRect();
+  return b.left >= r[0] && b.top >= r[1] && b.right <= r[2] && b.bottom <= r[3];
+}).map(n => n.dataset.elemento).sort()"""
+
+
+def test_escolher_varios_ligado_deixa_arrastar_o_grupo(job_escala, conteudo_escala):  # noqa: F811
+    job, grupo = job_escala['job'], job_escala['grupo']
+    with apag.tela(conteudo_escala, job, 1600, 900) as (_srv, pg, gid):  # numero-neutro: janela do teste
+        pg.click('#ed-varios')
+        for eid in grupo:
+            x, y = apag.ponto(pg, eid)
+            pg.mouse.click(x, y)
+        assert pg.evaluate(apag.JS_ESCOLHIDOS) == sorted(grupo)
+        # o DA arrasta a garrafa para mover o packshot: o grupo anda inteiro e continua escolhido
+        x, y = apag.ponto(pg, grupo[0])
+        _arrastar(pg, x, y, 0, 20)  # numero-neutro: px de tela
+        eds = apag.esperar_edicoes(pg, job, gid, 1, ao_menos=True)
+        assert len(eds) == 1 and eds[0]['acao'] == 'mover' and eds[0]['elementos'] == grupo, eds
+        assert pg.evaluate(apag.JS_ESCOLHIDOS) == sorted(grupo)
+        # o clique sem arrastar, com o modo ligado, tira o copo do grupo
+        x, y = apag.ponto(pg, grupo[1])
+        pg.mouse.click(x, y)
+        assert pg.evaluate(apag.JS_ESCOLHIDOS) == sorted([grupo[0], grupo[2]])
+        assert len(alei.edicoes(job, gid)) == 1
+
+
+def test_retangulo_comeca_na_etiqueta_do_elemento_nao_escolhido(job_escala, conteudo_escala):  # noqa: F811
+    job, grupo = job_escala['job'], job_escala['grupo']
+    with apag.tela(conteudo_escala, job, 2048, 720) as (_srv, pg, gid):  # numero-neutro: a tela do Duda (decisao 157)
+        p = pg.evaluate(JS_NA_ETIQUETA, grupo[0])
+        assert p, 'a etiqueta da garrafa fica coberta'
+        fim = pg.evaluate('() => { const r = document.getElementById("palco").getBoundingClientRect();'
+                          ' return [r.right - 4, r.bottom - 4]; }')
+        _arrastar(pg, p[0], p[1], fim[0] - p[0], fim[1] - p[1])
+        # nada andou: o arraste a partir da etiqueta e o retangulo de selecao
+        apag.parado(pg)
+        assert alei.edicoes(job, gid) == []
+        esperado = pg.evaluate(JS_INTEIROS_NO_RETANGULO, [min(p[0], fim[0]), min(p[1], fim[1]),
+                                                          max(p[0], fim[0]), max(p[1], fim[1])])
+        assert esperado and pg.evaluate(apag.JS_ESCOLHIDOS) == esperado
+        # o clique sem arrastar na etiqueta escolhe o elemento dela (a linha fina so se pega pela etiqueta)
+        pg.keyboard.press('Escape')
+        p = pg.evaluate(JS_NA_ETIQUETA, grupo[1])
+        pg.mouse.click(p[0], p[1])
+        assert pg.evaluate(apag.JS_ESCOLHIDOS) == [grupo[1]]
+        # o escolhido anda tambem pela etiqueta
+        _arrastar(pg, p[0], p[1], 0, 12)  # numero-neutro: px de tela
+        eds = apag.esperar_edicoes(pg, job, gid, 1, ao_menos=True)
+        assert eds[0]['elemento'] == grupo[1] and eds[0]['acao'] == 'mover', eds
+
+
+def test_tamanho_do_grupo_misto_e_o_numero_que_vale(job_escala, conteudo_escala):  # noqa: F811
+    job, grupo = job_escala['job'], job_escala['grupo']
+    copo, garrafa = grupo[1], grupo[0]
+    with apag.tela(conteudo_escala, job, 1600, 900) as (_srv, pg, gid):  # numero-neutro: janela do teste
+        x, y = apag.ponto(pg, copo)
+        pg.mouse.click(x, y)
+        pg.fill('#ed-tamanho', '120')
+        pg.press('#ed-tamanho', 'Enter')
+        apag.esperar_edicoes(pg, job, gid, 1, ao_menos=True)
+        apag.shift_clique(pg, garrafa)
+        # tamanhos diferentes: o campo mostra 100, o tamanho do grupo desde que ele foi escolhido, e a tela diz isso
+        assert pg.evaluate('() => document.getElementById("ed-tamanho").value') == '100'
+        assert 'tamanhos diferentes' in pg.evaluate(apag.MSG)
+        pg.fill('#ed-tamanho', '80')
+        pg.press('#ed-tamanho', 'Enter')
+        eds = apag.esperar_edicoes(pg, job, gid, 2, ao_menos=True)
+        assert eds[1]['acao'] == 'escalar' and eds[1]['fator'] == 0.8 and sorted(eds[1]['elementos']) == \
+            sorted([copo, garrafa]), eds
+        assert pg.evaluate('() => document.getElementById("ed-tamanho").value') == '80'
+        # o mesmo numero de novo nao grava nada: o numero e o tamanho do grupo, nunca mais uma reducao
+        pg.fill('#ed-tamanho', '80')
+        pg.press('#ed-tamanho', 'Enter')
+        apag.parado(pg)
+        assert len(alei.edicoes(job, gid)) == 2
+        assert pg.evaluate(apag.MSG) == 'O tamanho já é este.'
+
+
+def test_foco_volta_ao_grupo_depois_dos_botoes_e_delete_diz_por_que(job_escala, conteudo_escala):  # noqa: F811
+    job, grupo = job_escala['job'], job_escala['grupo']
+    with apag.tela(conteudo_escala, job, 1600, 900) as (_srv, pg, gid):  # numero-neutro: janela do teste
+        x, y = apag.ponto(pg, grupo[0])
+        pg.mouse.click(x, y)
+        apag.shift_clique(pg, grupo[1])
+        pg.keyboard.press('Delete')
+        assert pg.evaluate(apag.MSG) == 'Para apagar, escolha um elemento só. Com vários escolhidos, nenhum é apagado.'
+        assert alei.edicoes(job, gid) == []
+        pg.click('#ed-diminuir')
+        apag.esperar_edicoes(pg, job, gid, 1, ao_menos=True)
+        assert pg.evaluate(FOCO) in grupo[:2]
+        pg.keyboard.press('ArrowLeft')
+        eds = apag.esperar_edicoes(pg, job, gid, 2, ao_menos=True)
+        assert eds[1]['acao'] == 'mover' and sorted(eds[1]['elementos']) == sorted(grupo[:2]), eds
+        pg.click('#ed-al-esquerda')
+        apag.esperar_edicoes(pg, job, gid, 3, ao_menos=True)
+        assert pg.evaluate(FOCO) in grupo[:2]
+        pg.keyboard.press('Escape')
+        assert pg.evaluate(apag.JS_ESCOLHIDOS) == []
+
+
+@pytest.mark.parametrize('fator', [1.32, 1.34, 1.36])
+def test_derivacao_do_grupo_nao_depende_da_ordem_dos_cliques(fator):
+    ctx, antes = akvb.contexto_b()
+    resultados = set()
+    for ordem in itertools.permutations(akvb.PACK_B):
+        eds = [{'elemento': ordem[0], 'elementos': list(ordem), 'acao': 'escalar', 'fator': fator, 'fx': 0.5,
+                'fy': 1.0}]
+        lay = akvb.layout(ctx, antes, 'h1', eds)
+        resultados.add(tuple(tuple(round(v, 2) for v in lay['caixas'][k]) for k in sorted(lay['caixas'])))
+    assert len(resultados) == 1
+
+
+def test_foco_volta_ao_grupo_depois_de_desfazer(job_escala, conteudo_escala):  # noqa: F811
+    job, grupo = job_escala['job'], job_escala['grupo']
+    with apag.tela(conteudo_escala, job, 1600, 900) as (_srv, pg, gid):  # numero-neutro: janela do teste
+        x, y = apag.ponto(pg, grupo[0])
+        pg.mouse.click(x, y)
+        apag.shift_clique(pg, grupo[1])
+        pg.keyboard.press('ArrowLeft')
+        apag.esperar_edicoes(pg, job, gid, 1)
+        pg.click('#ed-desfazer')
+        apag.esperar_edicoes(pg, job, gid, 0)
+        pg.keyboard.press('ArrowLeft')
+        eds = apag.esperar_edicoes(pg, job, gid, 1)
+        assert eds[0]['acao'] == 'mover' and sorted(eds[0]['elementos']) == sorted(grupo[:2]), eds
+        pg.keyboard.press('Escape')
+        assert pg.evaluate(apag.JS_ESCOLHIDOS) == []
+
+
+def test_grupo_misto_confere_o_tamanho_de_cada_um(job_escala, conteudo_escala):  # noqa: F811
+    job, a, copo = job_escala['job'], job_escala['assinatura'], job_escala['grupo'][1]
+    with apag.tela(conteudo_escala, job, 1600, 900) as (_srv, pg, gid):  # numero-neutro: janela do teste
+        x, y = apag.ponto(pg, a)
+        pg.mouse.click(x, y)
+        apag.tamanho(pg, '300')
+        apag.esperar_edicoes(pg, job, gid, 1)
+        pg.keyboard.press('Escape')
+        x, y = apag.ponto(pg, copo)
+        pg.mouse.click(x, y)
+        apag.tamanho(pg, '150')
+        apag.esperar_edicoes(pg, job, gid, 2)
+        apag.shift_clique(pg, a)
+        assert pg.evaluate(apag.CAMPO) == '100'
+        # 20 do tamanho de agora: a assinatura fica com 60% e o copo com 30%, os dois dentro dos limites
+        apag.tamanho(pg, '20')
+        eds = apag.esperar_edicoes(pg, job, gid, 3)
+        assert eds[2]['fator'] == 0.2 and sorted(eds[2]['elementos']) == sorted([a, copo]), eds
+        # 10 levaria o copo a 15%, abaixo do limite: recusado
+        apag.tamanho(pg, '10')
+        apag.parado(pg)
+        assert len(alei.edicoes(job, gid)) == 3
+        assert 'passaria do limite' in pg.evaluate(apag.MSG)

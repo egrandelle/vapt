@@ -1,26 +1,32 @@
 # -*- coding: utf-8 -*-
 """Fixtures comuns. Todo material de teste e sintetico e gerado na hora."""
-import json
-import struct
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
 
-from vapt import rastro
+from vapt import humano, rastro
 
-RAIZ_PLUGIN = Path(__file__).resolve().parent.parent
-PASTA_MOTOR = RAIZ_PLUGIN / 'motor'
-PASTA_PACOTE = PASTA_MOTOR / 'vapt'
-
-
-def psd_minimo(largura=1, altura=1, rgb=(200, 0, 0)):
-    """Bytes de um PSD RGB de 8 bits sem camadas, escrito a mao (cabecalho de 26 bytes, secoes vazias,
-    imagem crua). Serve para os testes do job, que nunca parseiam o arquivo."""
-    cabecalho = b'8BPS' + struct.pack('>H', 1) + b'\x00' * 6 + struct.pack('>HIIHH', 3, altura, largura, 8, 3)
-    secoes = struct.pack('>I', 0) * 3
-    pixels = b''.join(bytes([c]) * (largura * altura) for c in rgb)
-    return cabecalho + secoes + struct.pack('>H', 0) + pixels
+from apoio import aprovar as aapr
+from apoio import ato_render as aren
+from apoio import derivacao_job as ajder
+from apoio import disparo as adis
+from apoio import escala as aesc
+from apoio import galeria as agal
+from apoio import grupo as agru
+from apoio import jobs_da_tela as ajt
+from apoio import kv_hostil as ahos
+from apoio import lido as alid
+from apoio import medida as amed
+from apoio import nao_mexido as anm
+from apoio import palco as apal
+from apoio import relato as arel
+from apoio import sangria as asan
+from apoio import sem_confirmacao as asem
+from apoio import texto_editado as atex
+from apoio.material import psd_minimo
 
 
 @pytest.fixture
@@ -39,10 +45,9 @@ def python():
 @pytest.fixture
 def pessoa(monkeypatch):
     """O DA num console interativo: so a conferencia do console fica simulada (o caminho do Disparo e o de verdade).
-    Uso: execucao.renderizar(job, disparo=pessoa.exigir('render'))."""
-    from vapt import humano
-    monkeypatch.setattr(humano, 'console_interativo', lambda: (True, None))
-    return humano
+    Uso: execucao.renderizar(job, disparo=pessoa.exigir('render')). Pelo monkeypatch do teste, para uma recusa de
+    console posta no teste valer e ser desfeita na ordem certa."""
+    return adis.simular_console(monkeypatch)
 
 
 @pytest.fixture(scope='session', autouse=True)
@@ -78,14 +83,155 @@ def rastro_sem_job(tmp_path, monkeypatch):
     return pasta
 
 
-def linhas_do_rastro(arquivo):
-    """As linhas de rastro (as que tem 'quadros') de um JSON Lines; [] sem arquivo."""
-    arquivo = Path(arquivo)
-    if not arquivo.is_file():
-        return []
-    linhas = [json.loads(t) for t in arquivo.read_text(encoding='utf-8').splitlines() if t.strip()]
-    return [linha for linha in linhas if 'quadros' in linha]
+# ------------------------------------------------------------------ fixtures de mais de um arquivo
+@pytest.fixture(scope='module')
+def job_der(tmp_path_factory):
+    return ajder.job_der(tmp_path_factory)
 
 
-def rastro_do_job(pasta):
-    return linhas_do_rastro(Path(pasta) / 'log' / 'eventos.jsonl')
+@pytest.fixture
+def espiao(monkeypatch):
+    yield from amed.espiao(monkeypatch)
+
+
+@pytest.fixture
+def sem_familia(job_hostil, modelo_hostil):
+    return asem.sem_familia(job_hostil, modelo_hostil)
+
+
+@pytest.fixture(scope='module')
+def modelo_duas_linhas(tmp_path_factory):
+    return atex.modelo(tmp_path_factory)
+
+
+@pytest.fixture
+def job_duas_linhas_copia(modelo_duas_linhas, tmp_path):
+    return atex.job(modelo_duas_linhas, tmp_path)
+
+
+@pytest.fixture(scope='module')
+def renderizado(tmp_path_factory):
+    return aapr.renderizado(tmp_path_factory)
+
+
+@pytest.fixture(scope='module')
+def modelo_ato_render(tmp_path_factory):
+    return aren.modelo(tmp_path_factory)
+
+
+@pytest.fixture(scope='module')
+def job_escala(tmp_path_factory):
+    return aesc.job_escala(tmp_path_factory)
+
+
+@pytest.fixture(scope='module')
+def conteudo_escala(job_escala):
+    return aesc.conteudo_escala(job_escala)
+
+
+@pytest.fixture
+def ambiente_limpo(monkeypatch):
+    return adis.ambiente_limpo(monkeypatch)
+
+
+@pytest.fixture(scope='module')
+def job_galeria(tmp_path_factory):
+    return agal.job_galeria(tmp_path_factory)
+
+
+@pytest.fixture(scope='module')
+def job_grupo(tmp_path_factory):
+    return agru.job_grupo(tmp_path_factory)
+
+
+@pytest.fixture(scope='module')
+def conteudo_grupo(job_grupo):
+    return agru.conteudo_grupo(job_grupo)
+
+
+@pytest.fixture
+def job_spec(tmp_path):
+    return alid.job_spec(tmp_path)
+
+
+@pytest.fixture
+def job_divergente(tmp_path):
+    return alid.job_divergente(tmp_path)
+
+
+@pytest.fixture(scope='module')
+def job_palco(tmp_path_factory):
+    return apal.job_palco(tmp_path_factory)
+
+
+@pytest.fixture(scope='module')
+def relato(tmp_path_factory):
+    return arel.relato(tmp_path_factory)
+
+
+@pytest.fixture(scope='module')
+def modelo_hostil(tmp_path_factory):
+    return ahos.modelo(tmp_path_factory)
+
+
+@pytest.fixture
+def job_hostil(modelo_hostil, tmp_path):
+    return ahos.job(modelo_hostil, tmp_path)
+
+
+@pytest.fixture(scope='module')
+def job_sangria(tmp_path_factory):
+    return asan.job_sangria(tmp_path_factory)
+
+
+@pytest.fixture(scope='module')
+def base_da_tela(tmp_path_factory):
+    return ajt.base_da_tela(tmp_path_factory.mktemp('base-da-tela'))
+
+
+@pytest.fixture(scope='module')
+def job95(tmp_path_factory):
+    return anm.job(tmp_path_factory.mktemp('nao-mexido'))
+
+
+@pytest.fixture(scope='module')
+def conteudo95(job95):
+    return anm.conteudo(job95)
+
+
+@pytest.fixture
+def pw():
+    """O driver do Playwright, um por teste."""
+    from playwright.sync_api import sync_playwright
+    with sync_playwright() as p:
+        yield p
+
+
+@pytest.fixture
+def selos(monkeypatch):
+    """Os Disparos que a tela emitiu, na ordem (o caminho de verdade, so anotado)."""
+    emitidos = []
+    original = humano.exigir_tela
+
+    def anotar(*a, **k):
+        d = original(*a, **k)
+        emitidos.append(d)
+        return d
+    monkeypatch.setattr(humano, 'exigir_tela', anotar)
+    return emitidos
+
+
+@pytest.fixture
+def temp_curta():
+    """Pasta curta na pasta temporaria do sistema, no lugar dela nos testes (a do pytest passa de 220 caracteres)."""
+    pasta = Path(tempfile.mkdtemp(prefix='dsdt-'))
+    yield pasta
+    shutil.rmtree(pasta, ignore_errors=True)
+
+
+@pytest.fixture
+def srv_imagens(job):
+    """O servidor da tela do job renderizado, de pe durante o teste (job e a fixture do arquivo que pede)."""
+    s = aren.servidor(job).iniciar()
+    yield s
+    s.parar()

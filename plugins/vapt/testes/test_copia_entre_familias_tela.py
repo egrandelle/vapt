@@ -24,9 +24,8 @@ import json
 
 import pytest
 
-import test_copia_entre_familias_editor as tce
-import test_tela_escrita as tte
-import test_tela_servidor as tts
+from apoio import copia_familias as acop
+from apoio import servidor as asrv
 from vapt import contratos, humano
 from vapt.tela import atos as ta
 from vapt.tela import edicao
@@ -137,7 +136,7 @@ def test_humano_tem_o_comando_da_copia():
 # ------------------------------------------------------------------ o job da diagonal
 @pytest.fixture(scope='module')
 def job(tmp_path_factory):
-    return tce._criar(tmp_path_factory.mktemp('copia-215-tela'))
+    return acop.criar(tmp_path_factory.mktemp('copia-215-tela'))
 
 
 @pytest.fixture
@@ -146,7 +145,7 @@ def srv(job):
     job['editor']._copias.clear()
     s = ts.ServidorTela(job['conteudo'], pasta=job['job'], modo_teste=True,
                         atos=ta.atos_do_job(job['job'], conteudo=job['conteudo'])).iniciar()
-    s.biscoito = tts._entrar(s)
+    s.biscoito = asrv.entrar(s)
     try:
         yield s
     finally:
@@ -156,17 +155,17 @@ def srv(job):
 
 def _post(s, familias):
     corpo = {'job_id': s.job_id, 'laudo_sha256': s.laudo_sha256, 'familias': familias}
-    codigo, _cab, bruto = tte._escrever(s, '/api/rascunho', corpo, cookie=s.biscoito)
+    codigo, _cab, bruto = asrv.escrever(s, '/api/rascunho', corpo, cookie=s.biscoito)
     return codigo, (json.loads(bruto) if bruto else None)
 
 
 def _pedir(s, nome, dados):
-    codigo, _cab, bruto = tte._escrever(s, '/api/ato/pedir', {'ato': nome, 'dados': dados}, cookie=s.biscoito)
+    codigo, _cab, bruto = asrv.escrever(s, '/api/ato/pedir', {'ato': nome, 'dados': dados}, cookie=s.biscoito)
     return codigo, (json.loads(bruto) if bruto else None)
 
 
 def _confirmar(s, pedido):
-    codigo, _cab, bruto = tte._escrever(s, '/api/ato/confirmar', {'pedido': pedido, 'resposta': 'confirmar'},
+    codigo, _cab, bruto = asrv.escrever(s, '/api/ato/confirmar', {'pedido': pedido, 'resposta': 'confirmar'},
                                         cookie=s.biscoito)
     return codigo, (json.loads(bruto) if bruto else None)
 
@@ -188,9 +187,9 @@ def _dados(job, destino, origem):
 def _com_o_rascunho(s, job, destino_edicoes=()):
     """O rascunho com a origem (1080x1920) editada e o destino (1080x1350) com as edicoes dadas."""
     g, el = job['gid'], job['el']
-    familias = {gid: tce._f() for gid in job['conteudo']['familias']}
-    familias[g['f1080x1920']] = tce._f(edicoes=tce._edicoes_o(el), quebras=tce._quebras_o(job))
-    familias[g['f1080x1350']] = tce._f(edicoes=list(destino_edicoes))
+    familias = {gid: acop.familia_dada() for gid in job['conteudo']['familias']}
+    familias[g['f1080x1920']] = acop.familia_dada(edicoes=acop.edicoes_o(el), quebras=acop.quebras_o(job))
+    familias[g['f1080x1350']] = acop.familia_dada(edicoes=list(destino_edicoes))
     assert _post(s, familias)[0] == 200
     return familias
 
@@ -255,18 +254,18 @@ def test_copiar_pelo_ato_grava_e_o_desfazer_volta(srv, job):
     assert f['arquivo_de_edicao'] == 'f1080x1350'
     # o POST atrasado da pagina, com a familia de antes da copia: recusado com a frase, e nada muda
     fams = _rascunho(job)['familias']
-    velho = {gid: tce._f(x.get('versao'), x.get('edicoes'), x.get('quebras')) for gid, x in fams.items()}
-    velho[destino] = tce._f(edicoes=mexida)
+    velho = {gid: acop.familia_dada(x.get('versao'), x.get('edicoes'), x.get('quebras')) for gid, x in fams.items()}
+    velho[destino] = acop.familia_dada(edicoes=mexida)
     codigo, corpo = _post(srv, velho)
     assert codigo == 403 and corpo == {'motivo': ts.MOTIVO_COPIA_MUDOU}
     assert _rascunho(job)['familias'][destino] == f
     # a pagina que releu o rascunho grava de novo: o copiado_de que ela manda e jogado fora
-    agora = {gid: tce._f(x.get('versao'), x.get('edicoes'), x.get('quebras')) for gid, x in fams.items()}
+    agora = {gid: acop.familia_dada(x.get('versao'), x.get('edicoes'), x.get('quebras')) for gid, x in fams.items()}
     agora[destino] = dict(agora[destino], copiado_de=dict(c, s=1.0))
     assert _post(srv, agora)[0] == 200
     assert _rascunho(job)['familias'][destino]['copiado_de'] == c
     # o Desfazer da copia: a pagina manda a familia de antes e copia_desfeita; volta tudo, sem copiado_de
-    agora[destino] = dict(tce._f(edicoes=mexida), copia_desfeita=c['em'])
+    agora[destino] = dict(acop.familia_dada(edicoes=mexida), copia_desfeita=c['em'])
     assert _post(srv, agora)[0] == 200
     f = _rascunho(job)['familias'][destino]
     assert f['edicoes'] == mexida and not f.get('quebras') and 'copiado_de' not in f and 'copia_desfeita' not in f
@@ -294,8 +293,8 @@ def test_desfazer_devolve_o_aviso_de_arquivo_trocado_que_so_existia_calculado(sr
     f = _rascunho(job)['familias'][destino]
     assert f['arquivo_de_edicao'] == 'f1080x1350' and f['copiado_de']['antes']['arquivo_trocado'] == aviso
     fams = _rascunho(job)['familias']
-    pagina = {gid: tce._f(x.get('versao'), x.get('edicoes'), x.get('quebras')) for gid, x in fams.items()}
-    pagina[destino] = dict(tce._f(edicoes=mexida), copia_desfeita=f['copiado_de']['em'])
+    pagina = {gid: acop.familia_dada(x.get('versao'), x.get('edicoes'), x.get('quebras')) for gid, x in fams.items()}
+    pagina[destino] = dict(acop.familia_dada(edicoes=mexida), copia_desfeita=f['copiado_de']['em'])
     assert _post(srv, pagina)[0] == 200
     f = _rascunho(job)['familias'][destino]
     assert f['edicoes'] == mexida and f['arquivo_trocado'] == aviso
@@ -516,7 +515,7 @@ def test_copia_de_copia_no_mesmo_segundo_tem_em_proprio(srv, job):
     _rascunho(job)  # o esquema vale
     # o Desfazer da segunda volta a primeira; repetido, continua na primeira
     gravadas = {destino: c2}
-    pagina = {destino: dict(tce._f(c1['versao'], c1['edicoes'], c1.get('quebras', [])),
+    pagina = {destino: dict(acop.familia_dada(c1['versao'], c1['edicoes'], c1.get('quebras', [])),
                             copia_desfeita=c2['copiado_de']['em'])}
     saida = tr._com_a_copia(pagina, gravadas)
     assert saida[destino]['copiado_de'] == c1['copiado_de']
@@ -527,12 +526,11 @@ def test_copia_de_copia_no_mesmo_segundo_tem_em_proprio(srv, job):
 def test_briefing_salvo_com_a_familia_separada_pelo_tamanho(tmp_path):
     # decisao 208: o 300x600 separado pelo tamanho do 1080x1920 (separado_de so a tela ve). Com o briefing salvo pelas
     # rotas e nada mudado, a tela diz "Briefing salvo" (o botao Salvar fica apagado, item 8 do Duda)
-    import test_copia_entre_familias_pagina as tcp
     from vapt.briefing import salvar as bs
-    j = tce._criar(tmp_path)
+    j = acop.criar(tmp_path)
     fam = j['conteudo']['familias'][j['gid']['f300x600']]
     assert fam['separado_por_tamanho'] and fam['separado_de'] == j['gid']['f1080x1920']
-    tcp._salvar_sem_copia(j, tce._f(edicoes=tce._edicoes_o(j['el']), quebras=tce._quebras_o(j)))
+    acop.salvar_sem_copia(j, acop.familia_dada(edicoes=acop.edicoes_o(j['el']), quebras=acop.quebras_o(j)))
     conteudo = te.montar(j['job'])
     assert conteudo['familias'][j['gid']['f300x600']]['separado_de'] == j['gid']['f1080x1920']
     assert conteudo['estado']['briefing']['salvo'] is True
@@ -685,8 +683,9 @@ def test_desfazer_da_copia_nao_devolve_a_versao_que_saiu_da_galeria(monkeypatch,
     assert antes['versao'] == GALERIA[0], antes
     assert _rascunho(job)['familias'][destino]['copiado_de']['antes']['versao'] == GALERIA[0]
     # o Desfazer da pagina: a familia de antes, com copia_desfeita
-    familias = {gid: tce._f(x.get('versao'), x.get('edicoes'), x.get('quebras')) for gid, x in pag['familias'].items()}
-    familias[destino] = dict(tce._f(antes['versao'], antes.get('edicoes'), antes.get('quebras')),
+    familias = {gid: acop.familia_dada(x.get('versao'), x.get('edicoes'), x.get('quebras')) for gid,
+                x in pag['familias'].items()}
+    familias[destino] = dict(acop.familia_dada(antes['versao'], antes.get('edicoes'), antes.get('quebras')),
                              copia_desfeita=c['em'])
     assert _post(srv, familias)[0] == 200
     gravada = _rascunho(job)['familias'][destino]
@@ -760,8 +759,9 @@ def test_desfazer_da_copia_gravada_quando_a_galeria_ainda_tinha_a_versao_que_sai
     c = pag['familias'][destino]['copiado_de']
     antes = c['antes']
     assert antes['versao'] == GALERIA[0], antes
-    familias = {gid: tce._f(x.get('versao'), x.get('edicoes'), x.get('quebras')) for gid, x in pag['familias'].items()}
-    familias[destino] = dict(tce._f(antes['versao'], antes.get('edicoes'), antes.get('quebras')),
+    familias = {gid: acop.familia_dada(x.get('versao'), x.get('edicoes'), x.get('quebras')) for gid,
+                x in pag['familias'].items()}
+    familias[destino] = dict(acop.familia_dada(antes['versao'], antes.get('edicoes'), antes.get('quebras')),
                              copia_desfeita=c['em'])
     assert _post(srv, familias)[0] == 200
     vista = {gid: {k: v for k, v in f.items() if k != 'copia_desfeita'} for gid, f in familias.items()}
@@ -806,12 +806,13 @@ def test_dois_desfazer_da_copia_de_copia_feita_quando_a_galeria_ainda_tinha_a_ve
     c = pag['familias'][destino]['copiado_de']
     assert c['antes']['versao'] == GALERIA[0], c['antes']
     assert c['antes']['copiado_de']['antes']['versao'] == GALERIA[0], c['antes']['copiado_de']['antes']
-    familias = {gid: tce._f(x.get('versao'), x.get('edicoes'), x.get('quebras')) for gid, x in pag['familias'].items()}
+    familias = {gid: acop.familia_dada(x.get('versao'), x.get('edicoes'), x.get('quebras')) for gid,
+                x in pag['familias'].items()}
     for copia in (c, c['antes']['copiado_de']):
         # cada Desfazer da pagina: a familia de antes da copia, com copia_desfeita
         antes = copia['antes']
         familias = {gid: {k: v for k, v in f.items() if k != 'copia_desfeita'} for gid, f in familias.items()}
-        familias[destino] = dict(tce._f(antes['versao'], antes.get('edicoes'), antes.get('quebras')),
+        familias[destino] = dict(acop.familia_dada(antes['versao'], antes.get('edicoes'), antes.get('quebras')),
                                  copia_desfeita=copia['em'])
         assert _post(srv, familias)[0] == 200
     gravada = _rascunho(job)['familias'][destino]

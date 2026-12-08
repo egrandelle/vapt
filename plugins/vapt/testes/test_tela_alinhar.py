@@ -17,7 +17,11 @@ Criterios de pronto cobertos aqui:
 Tudo sintetico: laudo montado a mao, PSD sintetico gerado na hora e a fonte de autoteste do motor."""
 import pytest
 
-import test_derivacao_apoio as ap
+from apoio import leitura as alei
+from apoio import alinhar as aali
+from apoio import job as ajob
+from apoio import pagina as apag
+from apoio import escala as aesc
 from vapt import contratos
 from vapt.briefing import modelo as mb
 from vapt.derivacao import galeria as mg
@@ -26,15 +30,8 @@ from vapt.derivacao import proposta
 from vapt.derivacao import solver as mod_solver
 from vapt.tela import edicao as ed
 from vapt.tela import rascunho as tr
-from test_tela_grupo import conteudo_grupo, job_grupo  # noqa: F401 - as fixtures do job sintetico com o packshot
 
-CONF = {'origem': 'fixture_de_teste', 'meio': 'medicao', 'em': '2026-11-11T10:00:00-03:00',
-        'galeria': mg.GALERIA_VERSAO}
 TOL = 1.0  # numero-neutro: px de folga do criterio de pronto do D2
-
-
-def _uniao(cs):
-    return [min(c[0] for c in cs), min(c[1] for c in cs), max(c[2] for c in cs), max(c[3] for c in cs)]
 
 
 # ------------------------------------------------------------------ a conta, sem job
@@ -78,7 +75,7 @@ def test_alinhar_o_grupo_leva_a_caixa_que_junta_o_grupo_e_cada_membro_usa_a_marg
            {'elemento': 't', 'elementos': grupo, 'acao': 'alinhar', 'alvo': 'centro_vertical', 'referencia': 'margem'}]
     for W, H, q in ((400, 200, [20.0, 10.0, 380.0, 190.0]), (1000, 300, [50.0, 30.0, 950.0, 270.0])):
         depois, _a, _t, mexidos = ed.aplicar(caixas, eds, W, H, {'margem': q, 'area_segura': [0, 0, W, H]})
-        u = _uniao([depois[k] for k in grupo])
+        u = alei.uniao([depois[k] for k in grupo])
         assert u[0] == pytest.approx(q[0]) and (u[1] + u[3]) / 2.0 == pytest.approx((q[1] + q[3]) / 2.0)
         # o grupo anda inteiro: as distancias entre os membros ficam
         for k in grupo:
@@ -87,7 +84,7 @@ def test_alinhar_o_grupo_leva_a_caixa_que_junta_o_grupo_e_cada_membro_usa_a_marg
         assert sorted(mexidos) == sorted(grupo)
     # sem quadros, o quadro e a peca inteira
     depois = ed.aplicar(caixas, eds[:1], 400, 200)[0]
-    assert _uniao([depois[k] for k in grupo])[0] == pytest.approx(0.0)
+    assert alei.uniao([depois[k] for k in grupo])[0] == pytest.approx(0.0)
 
 
 def test_o_grupo_alinhado_vira_grupo():
@@ -173,97 +170,44 @@ def test_esquemas_aceitam_alinhar_com_alvo_e_referencia(edicao, vale):
         except contratos.ErroContrato:
             return False
     assert passa(_rascunho([edicao]), tr.ESQUEMA) is vale
-    assert passa(_briefing([edicao]), mb.ESQUEMA) is vale
+    assert passa(aali.briefing([edicao]), mb.ESQUEMA) is vale
 
 
 # ------------------------------------------------------------------ a derivacao da fixture com a estrutura do KV A
-# KV A sintetico 400 x 200: fundo, bloco de texto a esquerda (titulo, linha, apoio), dois icones embaixo do bloco,
-# packshot a direita (circulo de fundo, garrafa, copo e lata) e a assinatura no canto
-FUNDO, TITULO, LINHA, APOIO, ICONE1, ICONE2, ASSINATURA = 1, 11, 12, 20, 21, 22, 30
-CIRCULO, GARRAFA, COPO, LATA = 40, 41, 42, 43
-CAIXAS_KV = {FUNDO: [0, 0, 400, 200], TITULO: [24, 40, 200, 72], LINHA: [24, 80, 120, 84], APOIO: [24, 92, 190, 112],
-             ICONE1: [24, 124, 44, 144], ICONE2: [52, 124, 72, 144], ASSINATURA: [330, 166, 380, 186],
-             CIRCULO: [250, 40, 370, 160], GARRAFA: [270, 50, 300, 160], COPO: [306, 100, 330, 160],
-             LATA: [336, 96, 360, 160]}
-TIPOS = {FUNDO: 'pixel', TITULO: 'texto', LINHA: 'forma', APOIO: 'texto', ICONE1: 'pixel', ICONE2: 'pixel',
-         ASSINATURA: 'smart_embutido', CIRCULO: 'pixel', GARRAFA: 'pixel', COPO: 'pixel', LATA: 'pixel'}
-CORPOS = {TITULO: 28, APOIO: 12}
-FUN = {FUNDO: 'fundo', TITULO: 'titulo', LINHA: 'grafismo', APOIO: 'texto_de_apoio', ICONE1: 'icone_de_cta',
-       ICONE2: 'icone_de_cta', ASSINATURA: 'logo_principal', CIRCULO: 'grafismo', GARRAFA: 'sujeito', COPO: 'sujeito',
-       LATA: 'sujeito'}
-# o bloco de texto: titulo, linha, apoio e os icones embaixo dele
-BLOCO = ['el%d' % k for k in (TITULO, LINHA, APOIO, ICONE1, ICONE2)]
-# as duas familias do criterio: o 2048x720 e o 1008x432, cada um com um irmao de proporcao parecida
-FAMILIAS = {'horizontal-larga': [('a1', 2048, 720), ('a2', 1900, 700)],
-            'horizontal-media': [('b1', 1008, 432), ('b2', 1100, 450)]}
-NO_QUADRO = [{'elemento': BLOCO[0], 'elementos': BLOCO, 'acao': 'alinhar', 'alvo': 'margem_esquerda',
+NO_QUADRO = [{'elemento': aali.BLOCO[0], 'elementos': aali.BLOCO, 'acao': 'alinhar', 'alvo': 'margem_esquerda',
               'referencia': 'margem'},
-             {'elemento': BLOCO[0], 'elementos': BLOCO, 'acao': 'alinhar', 'alvo': 'centro_vertical',
+             {'elemento': aali.BLOCO[0], 'elementos': aali.BLOCO, 'acao': 'alinhar', 'alvo': 'centro_vertical',
               'referencia': 'margem'}]
 
 
-def _laudo():
-    return ap.laudo(400, 200, [ap.camada(k, TIPOS[k], CAIXAS_KV[k], corpo=CORPOS.get(k)) for k in sorted(CAIXAS_KV)])
-
-
-def _briefing(edicoes, familias=None):
-    familias = FAMILIAS if familias is None else familias
-    formatos = [ap.formato(i, w, h) for fs in familias.values() for i, w, h in fs]
-    b = ap.briefing(funcoes=FUN, formatos=formatos or [ap.formato('a1', 2048, 720)],
-                    regras=dict(ap.REGRAS, icone_de_cta='raiz_area'),
-                    ancoras=dict(ap.ANCORAS, icone_de_cta=('esquerda', 'meio')))
-    b['composicoes'] = [{'familia': g, 'formatos': [i for i, _w, _h in fs], 'versao': None, 'edicoes': list(edicoes),
-                         'confirmada': True, 'confirmacao': dict(CONF)} for g, fs in familias.items()]
-    return b
-
-
-def _derivar(edicoes):
-    b = _briefing(edicoes)
-    contratos.validar(b, mb.ESQUEMA)
-    assert mb.conferir(_laudo(), b) == []
-    ctx = nd.contexto(_laudo(), b)
-    return ctx, nd.derivar_em_memoria(ctx, specs={})['formatos']
-
-
-def _caixas(d):
-    return {e['id']: [float(x) for x in e['caixa']] for e in d['elementos']}
-
-
-def _quadro_do_membro(ctx, fid):
-    f = next(x for x in ctx['briefing']['formatos'] if x['id'] == fid)
-    kv = nd.mestre_do_kv(ctx)
-    cf = mg.contexto_do_formato(ctx, proposta.mestre_do_membro(ctx, kv, f, {'situacao': 'derivado'}), f, specs={})
-    return cf['quadro']
-
-
 def test_derivacao_poe_o_bloco_de_texto_na_margem_e_no_meio_da_altura_em_cada_membro():
-    ctx, antes = _derivar([])
-    _ctx, depois = _derivar(NO_QUADRO)
-    for fs in FAMILIAS.values():
+    ctx, antes = aali.derivar([])
+    _ctx, depois = aali.derivar(NO_QUADRO)
+    for fs in aali.FAMILIAS.values():
         for fid, w, h in fs:
             a, d = antes[fid], depois[fid]
             assert d['situacao'] == 'derivado', (fid, d.get('devolucao'))
-            q = _quadro_do_membro(ctx, fid)
-            u = _uniao([_caixas(d)[k] for k in BLOCO])
+            q = aali.quadro_do_membro(ctx, fid)
+            u = alei.uniao([alei.caixas(d)[k] for k in aali.BLOCO])
             assert abs(u[0] - q[0]) <= TOL, (fid, u, q)
             assert abs((u[1] + u[3]) / 2.0 - h / 2.0) <= TOL, (fid, u, h)
             # o bloco so andou: o tamanho de cada elemento dele fica o da proposta
-            ca, cd = _caixas(a), _caixas(d)
-            for k in BLOCO:
+            ca, cd = alei.caixas(a), alei.caixas(d)
+            for k in aali.BLOCO:
                 assert cd[k][2] - cd[k][0] == pytest.approx(ca[k][2] - ca[k][0], abs=TOL), (fid, k)
                 assert cd[k][3] - cd[k][1] == pytest.approx(ca[k][3] - ca[k][1], abs=TOL), (fid, k)
             origem = {e['id']: e['origem_geometria'] for e in d['elementos']}
             # decisao 199: o arquivo de edicao (o de maior area da familia) leva a edicao do DA; o outro copia o
             # layout aprovado nele, com a origem 'familia'
             ref = max(fs, key=lambda x: x[1] * x[2])[0]
-            assert all(origem[k] == ('da' if fid == ref else 'familia') for k in BLOCO), origem
+            assert all(origem[k] == ('da' if fid == ref else 'familia') for k in aali.BLOCO), origem
 
 
 def test_layout_do_membro_deixa_o_bloco_na_margem_e_o_resto_parado():
     # 0.9.5: nada refaz o encaixe depois da edicao (o solver de mentira que empurrava o bloco saiu do teste, porque
     # nao ha mais encaixe refeito para empurrar). O alinhamento no quadro continua firmado no layout do membro, e o
     # que o DA nao mexeu fica com a caixa da versao de partida
-    ctx, antes = _derivar([])
+    ctx, antes = aali.derivar([])
     kv = nd.mestre_do_kv(ctx)
     f = next(x for x in ctx['briefing']['formatos'] if x['id'] == 'a1')
     cf = mg.contexto_do_formato(ctx, proposta.mestre_do_membro(ctx, kv, f, antes['a1']), f, specs={})
@@ -272,35 +216,31 @@ def test_layout_do_membro_deixa_o_bloco_na_margem_e_o_resto_parado():
              'kv_caixas': {e['id']: [float(x) for x in e['caixa']] for e in kv['elementos']},
              'kv_tamanho': (float(kv['largura']), float(kv['altura']))}
     lay = proposta.layout_do_membro(cf, antes['a1']['elementos'], NO_QUADRO, **extra)
-    u = _uniao([lay['caixas'][k] for k in BLOCO])
+    u = alei.uniao([lay['caixas'][k] for k in aali.BLOCO])
     assert abs(u[0] - cf['quadro'][0]) <= TOL and abs((u[1] + u[3]) / 2.0 - cf['H'] / 2.0) <= TOL, (u, cf['quadro'])
     assert sorted(x['alvo'] for x in lay['no_quadro']) == ['centro_vertical', 'margem_esquerda']
     assert lay['quadros']['margem'] == pytest.approx(cf['quadro'])
     partida = {e['id']: [float(x) for x in e['caixa']] for e in antes['a1']['elementos']}
     for k, c in lay['caixas'].items():
-        if k not in BLOCO:
+        if k not in aali.BLOCO:
             assert c == pytest.approx(partida[k], abs=1e-6), k
 
 
 def test_mover_o_bloco_depois_de_alinhar_vale_a_edicao_nova():
     # alinhar na margem e depois mover para a direita: o bloco fica onde o DA o deixou, nao volta para a margem
-    _ctx, so_alinhado = _derivar(NO_QUADRO[:1])
-    mover = {'elemento': BLOCO[0], 'elementos': BLOCO, 'acao': 'mover', 'dx': 0.03, 'dy': 0.0}
-    _ctx, movido = _derivar(NO_QUADRO[:1] + [mover])
-    for fs in FAMILIAS.values():
+    _ctx, so_alinhado = aali.derivar(NO_QUADRO[:1])
+    mover = {'elemento': aali.BLOCO[0], 'elementos': aali.BLOCO, 'acao': 'mover', 'dx': 0.03, 'dy': 0.0}
+    _ctx, movido = aali.derivar(NO_QUADRO[:1] + [mover])
+    for fs in aali.FAMILIAS.values():
         for fid, w, _h in fs:
-            u0 = _uniao([_caixas(so_alinhado[fid])[k] for k in BLOCO])
-            u1 = _uniao([_caixas(movido[fid])[k] for k in BLOCO])
+            u0 = alei.uniao([alei.caixas(so_alinhado[fid])[k] for k in aali.BLOCO])
+            u1 = alei.uniao([alei.caixas(movido[fid])[k] for k in aali.BLOCO])
             assert u1[0] - u0[0] == pytest.approx(0.03 * w, abs=TOL), fid
 
 
 # ------------------------------------------------------------------ a previa da tela
-def _familia(conteudo):
-    return next(g for g, f in conteudo['familias'].items() if 'h1' in f['formatos'])
-
-
 def test_previa_alinha_o_grupo_em_cada_arquivo_com_a_margem_dele(job_grupo, conteudo_grupo):  # noqa: F811
-    gid = _familia(conteudo_grupo)
+    gid = aesc.familia(conteudo_grupo)
     grupo = job_grupo['grupo']
     eds = [{'elemento': grupo[0], 'elementos': grupo, 'acao': 'alinhar', 'alvo': 'margem_direita',
             'referencia': 'margem'},
@@ -311,7 +251,7 @@ def test_previa_alinha_o_grupo_em_cada_arquivo_com_a_margem_dele(job_grupo, cont
     for m in r['membros']:
         q = m['quadro']['margem']
         cs = {e['id']: [float(x) for x in e['caixa']] for e in m['palco']['elementos']}
-        u = _uniao([cs[k] for k in grupo])
+        u = alei.uniao([cs[k] for k in grupo])
         assert abs(u[2] - q[2]) <= TOL and abs((u[1] + u[3]) / 2.0 - (q[1] + q[3]) / 2.0) <= TOL, (m['formato'], u, q)
     # a previa diz onde cada alinhamento ficou, para a linha no palco. Decisao 199: so no arquivo de edicao, o unico
     # palco em que o DA edita; os outros arquivos copiam o alinhamento pela ancora (o teste de cima)
@@ -323,16 +263,13 @@ def test_previa_alinha_o_grupo_em_cada_arquivo_com_a_margem_dele(job_grupo, cont
 def test_alinhar_na_tela_do_chromium(job_grupo, conteudo_grupo):  # noqa: F811
     from playwright.sync_api import sync_playwright
 
-    import test_tela_galeria as tg
-    import test_tela_grupo as tgr
-    import test_tela_palco as tp
     from vapt.chromium import navegador
     from vapt.tela import atos as ta
     from vapt.tela import servidor as ts
     job, grupo = job_grupo['job'], job_grupo['grupo']
-    tgr._limpar_rascunho(job)
+    ajob.limpar_rascunho(job)
     estado = conteudo_grupo['estado']
-    gid = _familia(conteudo_grupo)
+    gid = aesc.familia(conteudo_grupo)
     r0 = conteudo_grupo['editar']({'familia': gid, 'versao': None, 'edicoes': []})
     titulo = next(e['id'] for e in r0['membros'][0]['palco']['elementos'] if e['funcao'] == 'titulo')
     # decisao 199: a tela abre no arquivo de edicao da familia, o unico palco em que o DA edita
@@ -342,37 +279,37 @@ def test_alinhar_na_tela_do_chromium(job_grupo, conteudo_grupo):  # noqa: F811
     navegador.apontar_playwright()
     with ts.ServidorTela(conteudo_grupo, pasta=job, modo_teste=True,
                          atos=ta.atos_do_job(job, conteudo=conteudo_grupo)) as srv, sync_playwright() as pw:
-        nav, pg = tp._pagina_da_tela(pw, srv, 2048, 720)  # numero-neutro: a tela do Duda (decisao 157)
+        nav, pg = apag.pagina_da_tela(pw, srv, 2048, 720)  # numero-neutro: a tela do Duda (decisao 157)
         try:
-            tg._abrir(pg, estado, ref)
-            tp._esperar(pg, '() => document.documentElement.dataset.previa === "pronta" ? "1" : ""')
+            apag.abrir(pg, estado, ref)
+            apag.esperar(pg, '() => document.documentElement.dataset.previa === "pronta" ? "1" : ""')
             botoes =['ed-al-esquerda', 'ed-al-centro', 'ed-al-direita', 'ed-al-topo', 'ed-al-meio', 'ed-al-base']
             # sem nada escolhido, os botoes de alinhar ficam desligados; a area segura so liga com area segura
             assert all(pg.evaluate('i => document.getElementById(i).disabled', b) for b in botoes)
             assert pg.evaluate('() => document.getElementById("ed-ref-margem").getAttribute("aria-pressed")') == 'true'
             assert pg.evaluate('() => document.getElementById("ed-ref-segura").disabled') is True
             # um elemento: o titulo vai a margem esquerda, com um clique
-            x, y = tgr._ponto(pg, titulo)
+            x, y = apag.ponto(pg, titulo)
             pg.mouse.click(x, y)
             assert not any(pg.evaluate('i => document.getElementById(i).disabled', b) for b in botoes)
             rotulos = [pg.evaluate('i => document.getElementById(i).textContent.trim()', b) for b in botoes]
             # revisao 1 da fase D: os dois centros dizem de qual medida sao (no meio e no centro sao a mesma palavra)
             assert rotulos == ['À esquerda', 'Centro da largura', 'À direita', 'No topo', 'Meio da altura', 'Na base']
             pg.evaluate('() => document.getElementById("ed-al-esquerda").click()')
-            tp._esperar(pg, salvo)
-            eds = tgr._edicoes(job, gid)
+            apag.esperar(pg, salvo)
+            eds = alei.edicoes(job, gid)
             assert eds == [{'elemento': titulo, 'acao': 'alinhar', 'alvo': 'margem_esquerda', 'referencia': 'margem'}]
             assert 'margem' in pg.evaluate('() => document.getElementById("ed-mensagem").textContent')
             assert pg.evaluate('() => document.querySelectorAll("#palco .guia").length') >= 1
             # o grupo do packshot: clique no primeiro, Shift+clique nos outros, depois "Na base"; uma edicao so, com a
             # lista
-            x, y = tgr._ponto(pg, grupo[0])
+            x, y = apag.ponto(pg, grupo[0])
             pg.mouse.click(x, y)
             for eid in grupo[1:]:
-                tgr._shift_clique(pg, eid)
+                apag.shift_clique(pg, eid)
             pg.evaluate('() => document.getElementById("ed-al-base").click()')
-            tp._esperar(pg, salvo)
-            eds = tgr._edicoes(job, gid)
+            apag.esperar(pg, salvo)
+            eds = alei.edicoes(job, gid)
             assert eds[-1] == {'elemento': grupo[0], 'elementos': grupo, 'acao': 'alinhar', 'alvo': 'base',
                                'referencia': 'margem'}
             r = conteudo_grupo['editar']({'familia': gid, 'versao': None, 'edicoes': eds})
@@ -380,16 +317,16 @@ def test_alinhar_na_tela_do_chromium(job_grupo, conteudo_grupo):  # noqa: F811
                 q = m['quadro']['margem']
                 cs = {e['id']: [float(v) for v in e['caixa']] for e in m['palco']['elementos']}
                 assert abs(cs[titulo][0] - q[0]) <= TOL, m['formato']
-                assert abs(_uniao([cs[k] for k in grupo])[3] - q[3]) <= TOL, m['formato']
+                assert abs(alei.uniao([cs[k] for k in grupo])[3] - q[3]) <= TOL, m['formato']
             # o palco mostra o grupo no lugar que a previa devolveu
             grupo_no_palco = pg.evaluate('''ids => { const m = document.getElementById('palco');
                 return ids.map(i => m.querySelector('.rotulo[data-elemento="' + i + '"]') ? 1 : 0); }''', grupo)
             assert grupo_no_palco == [1, 1, 1]
-            texto = pg.evaluate(tp.JS_TEXTO_DA_MOLDURA)
-            assert not tp.IDENTIFICADOR.findall(texto), tp.IDENTIFICADOR.findall(texto)
+            texto = pg.evaluate(apag.JS_TEXTO_DA_MOLDURA)
+            assert not apag.IDENTIFICADOR.findall(texto), apag.IDENTIFICADOR.findall(texto)
             assert '—' not in texto and '–' not in texto
         finally:
             nav.close()
         contagem = dict(srv.contagem)
     assert contagem['proibido'] == 0 and contagem['csrf_recusado'] == 0 and contagem['dado_recusado'] == 0
-    tgr._limpar_rascunho(job)
+    ajob.limpar_rascunho(job)

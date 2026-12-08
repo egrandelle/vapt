@@ -10,7 +10,9 @@ import json
 
 import pytest
 
-import test_tela_servidor as tts
+from apoio import pagina as apag
+from apoio import previa as apre
+from apoio import servidor as asrv
 from vapt.briefing import salvar as bs
 from vapt.derivacao import galeria as mg
 from vapt.tela import atos as ta
@@ -93,14 +95,14 @@ def test_cartao_que_a_quebra_do_rascunho_tira_da_previa_fica_confirmado_no_deriv
     clicado, que a galeria da previa nao tem, e o "Salvar e seguir" seguinte recusava (versao_que_a_familia_nao_tem):
     o DA tinha de confirmar duas vezes sem layout nenhum ter mudado. KV B sintetico de kv_a_b, com a quebra do apoio
     no 3o caractere."""
-    import test_tela_previa_igual_ao_salvar as tp
+    from apoio import previa as tp
     from sinteticos import kv_a_b as kv
     monkeypatch.setattr(kv, 'FORMATOS', [('h1', 2048, 720), ('v1', 400, 800), ('v2', 440, 800)])  # numero-neutro: os formatos do caso
     monkeypatch.setattr(tp, 'QUEBRA_APOIO', 3)  # numero-neutro: a posicao da quebra do caso
     j = kv.criar_job(tmp_path, qual)
     conteudo = te.montar(j['job'])
     ed = conteudo['editar'].__self__
-    q = tp._quebra(j['ids'])
+    q = apre.quebra(j['ids'])
     casos = 0
     for gid, fam in conteudo['familias'].items():
         if not fam['versoes']:
@@ -115,10 +117,10 @@ def test_cartao_que_a_quebra_do_rascunho_tira_da_previa_fica_confirmado_no_deriv
         casos += 1
         r = conteudo['editar']({'familia': gid, 'versao': fora[0], 'edicoes': [], 'quebras': [q]}, 'fixture_de_teste')
         assert r['versao_efetiva'] in da_previa and r['versao_efetiva'] != fora[0], r['versao_efetiva']
-        ds = tp._salvar(j, conteudo, tp._escolhas(conteudo, gid, fora[0], [q]))
+        ds = apre.salvar(j, conteudo, apre.escolhas(conteudo, gid, fora[0], [q]))
         d = ds[ref]
         assert d['proposta']['confirmada'] is True and d['proposta']['versao'] == r['versao_efetiva'], d['proposta']
-        tp._confere_igual(next(m for m in r['membros'] if m['formato'] == ref), d)
+        apre.confere_igual(next(m for m in r['membros'] if m['formato'] == ref), d)
         assert te.montar(j['job'])['estado']['briefing']['salvo'] is True
         break
     assert casos
@@ -128,15 +130,15 @@ def _job_do_cartao_que_a_quebra_tira(tmp_path, monkeypatch):
     """O KV A sintetico de kv_a_b com a quebra do apoio no 3o caractere: a familia em pe tem um cartao que a galeria da
     previa, com essa quebra no rascunho, nao tem. Devolve (j, conteudo, gid, quebra, cartao, galeria da previa, cartoes
     da tela)."""
-    import test_tela_previa_igual_ao_salvar as tp
+    from apoio import previa as tp
     from sinteticos import kv_a_b as kv
     monkeypatch.setattr(kv, 'FORMATOS', [('h1', 2048, 720), ('v1', 400, 800), ('v2', 440, 800)])  # numero-neutro: os formatos do caso
     monkeypatch.setattr(tp, 'QUEBRA_APOIO', 3)  # numero-neutro: a posicao da quebra do caso
-    monkeypatch.setitem(kv.CAIXAS, 'a', tp.CAIXAS_A_SEGUNDO)
+    monkeypatch.setitem(kv.CAIXAS, 'a', apre.CAIXAS_A_SEGUNDO)
     j = kv.criar_job(tmp_path, 'a')
     conteudo = te.montar(j['job'])
     ed = conteudo['editar'].__self__
-    q = tp._quebra(j['ids'])
+    q = apre.quebra(j['ids'])
     for gid, fam in conteudo['familias'].items():
         if not fam['versoes']:
             continue
@@ -152,12 +154,11 @@ def _job_do_cartao_que_a_quebra_tira(tmp_path, monkeypatch):
 
 def _rascunho_com_a_quebra(s, j, conteudo, gid, q, versao):
     from sinteticos import kv_a_b as kv
-    import test_tela_escrita as tte
-    biscoito = tts._entrar(s)
+    biscoito = asrv.entrar(s)
     familias = {g: {'versao': None, 'confirmada': False, 'edicoes': [], 'quebras': []} for g in conteudo['familias']}
     familias[gid] = {'versao': versao, 'confirmada': False, 'edicoes': [], 'quebras': [q]}
     corpo = dict({'job_id': s.job_id, 'laudo_sha256': s.laudo_sha256, 'familias': familias}, **kv.passo_2(j['funcoes']))
-    assert tte._escrever(s, '/api/rascunho', corpo, cookie=biscoito)[0] == 200
+    assert asrv.escrever(s, '/api/rascunho', corpo, cookie=biscoito)[0] == 200
     return biscoito
 
 
@@ -170,17 +171,16 @@ def test_janela_do_cartao_que_a_quebra_tira_da_previa_cita_a_versao_que_a_confir
     """n 216 (4), revisao 8: o DA clica no cartao que a quebra do rascunho tira da previa. A previa parte de outra
     versao, e o "Confirmar familia" grava essa versao (revisao 7). A janela cita a mesma: o numero da versao que o
     rascunho grava, e nao o do cartao clicado. Antes, ela dizia "na versao 2" e o rascunho gravava a versao 1."""
-    import test_tela_escrita as tte
     from vapt.tela import servidor as ts
     j, conteudo, gid, q, x, da_previa, _cartoes = _job_do_cartao_que_a_quebra_tira(tmp_path, monkeypatch)
     job = j['job']
     s = ts.ServidorTela(conteudo, pasta=job, modo_teste=True, atos=ta.atos_do_job(job, conteudo=conteudo)).iniciar()
     try:
         biscoito = _rascunho_com_a_quebra(s, j, conteudo, gid, q, x)
-        codigo, p = tte._pedir_ato(s, biscoito, nome='familia',
+        codigo, p = asrv.pedir_ato(s, biscoito, nome='familia',
                                    dados={'familia': gid, 'versao': x, 'edicoes': [], 'quebras': [q]})
         assert codigo == 200, p
-        c2 = tte._escrever(s, '/api/ato/confirmar', {'pedido': p['pedido'], 'resposta': 'confirmar'},
+        c2 = asrv.escrever(s, '/api/ato/confirmar', {'pedido': p['pedido'], 'resposta': 'confirmar'},
                            cookie=biscoito)[0]
         assert c2 == 200
     finally:
@@ -204,10 +204,6 @@ def test_clique_no_cartao_marcado_depois_de_confirmar_o_que_a_quebra_tira_nao_ti
     nele gravava a versao clicada e tirava a confirmacao sem nada mudar no palco."""
     from playwright.sync_api import sync_playwright
 
-    import test_tela_edicao as tted
-    import test_tela_familia_0100 as tf
-    import test_tela_familia_estavel as tfe
-    import test_tela_palco as tp
     from vapt import plataforma
     from vapt.chromium import navegador
     from vapt.tela import servidor as ts
@@ -226,26 +222,25 @@ def test_clique_no_cartao_marcado_depois_de_confirmar_o_que_a_quebra_tira_nao_ti
     navegador.apontar_playwright()
     with ts.ServidorTela(conteudo, pasta=job, modo_teste=True,
                          atos=ta.atos_do_job(job, conteudo=conteudo)) as srv, sync_playwright() as pw:
-        nav, pg = tf._pagina(pw, srv)
+        nav, pg = apag.pagina(pw, srv)
         try:
-            tf._abrir_familia(pg, conteudo['estado'], gid)
+            apag.abrir_familia(pg, conteudo['estado'], gid)
             pg.evaluate('v => document.querySelector(\'#variantes [role=tab][data-variante="\' + v + \'"]\').click()',
                         x)
-            tted._esperar_salvo(pg)
+            apag.esperar_salvo(pg)
             assert pg.evaluate(marcado) == x
-            tfe._confirmar_na_pagina(pg, '#confirmar-familia')
+            apag.confirmar_na_pagina(pg, '#confirmar-familia')
             f = json.loads((job / tr.ARQUIVO).read_text(encoding='utf-8'))['familias'][gid]
             assert f['confirmada'] is True and f['versao'] != x, f
-            tp._esperar(pg, '() => document.getElementById("palco").dataset.pronto === "1" ? "1" : ""')
-            fim = 60  # numero-neutro: tentativas, cerca de 30 s
-            while pg.evaluate(marcado) != f['versao'] and fim:
-                pg.wait_for_timeout(500)  # numero-neutro: ms entre as leituras
-                fim -= 1
+            apag.esperar(pg, '() => document.getElementById("palco").dataset.pronto === "1" ? "1" : ""')
+            # a aba marcada segue a versao confirmada quando o passo 3 se monta de novo
+            apag.esperar(pg, marcado, f['versao'], teto_s=30)  # numero-neutro: s, teto do teste
             assert pg.evaluate(marcado) == f['versao']
             pg.evaluate('() => document.querySelector("#variantes [role=tab][aria-selected=true]").click()')
-            pg.wait_for_timeout(1500)  # numero-neutro: ms, mais que a espera do rascunho
-            # o clique que grava espera a gravacao; o que nao grava nada nao muda a situacao do rascunho
-            tp._esperar(pg, '() => ["pendente", "salvando"].indexOf(document.documentElement.dataset.rascunho) < 0 '
+            # o clique que grava espera a gravacao; o que nao grava nada nao muda a situacao do rascunho. O
+            # "pendente" sai na hora do clique; depois dos pedidos em voo, a gravacao que saiu ja voltou
+            apag.rede_ociosa(pg)
+            apag.esperar(pg, '() => ["pendente", "salvando"].indexOf(document.documentElement.dataset.rascunho) < 0 '
                             '&& document.documentElement.dataset.previa === "pronta" ? "1" : ""')
             depois = json.loads((job / tr.ARQUIVO).read_text(encoding='utf-8'))['familias'][gid]
             assert depois['confirmada'] is True and depois['versao'] == f['versao'], depois

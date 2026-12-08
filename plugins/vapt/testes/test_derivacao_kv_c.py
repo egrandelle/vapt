@@ -12,11 +12,10 @@ import sys
 
 import pytest
 
-import test_derivacao_apoio as ap
+from apoio import derivacao as ap
+from apoio import blocos as ablo
 from vapt import limites
 from vapt.derivacao import nucleo as nd
-from test_derivacao_blocos import camada
-from test_derivacao_job import job_der  # noqa: F401  (fixture do job sintetico)
 
 # a pilha da mestre do KV C (tela 3), em numeros: textos e logos de 157 a 1853, numa folha com area segura de
 # 250 a 1670 (13% em cima e embaixo)
@@ -31,9 +30,9 @@ TEXTOS = (54, 56, 60, 158)
 
 
 def _globo(segura_pct=13.0):
-    camadas = [camada(1, 'pixel', [0, 0, 1080, 1920])]
+    camadas = [ablo.camada(1, 'pixel', [0, 0, 1080, 1920])]
     for lid, c in sorted(CAIXAS.items()):
-        camadas.append(camada(lid, 'texto' if lid in TEXTOS else 'smart_embutido', c, corpo=40))
+        camadas.append(ablo.camada(lid, 'texto' if lid in TEXTOS else 'smart_embutido', c, corpo=40))
     regras = {f: ('cover' if f == 'fundo' else 'raiz_area') for f in set(FUNCOES.values())}
     chave = 'teste|globo|1080x1920'
     specs = {chave: ap.spec(chave, {'area_segura': {'pct': segura_pct, 'px': None, 'lados': ['superior', 'inferior']}})}
@@ -158,8 +157,8 @@ def test_135_distancia_entre_linhas_de_conteudo_fica_proporcional():
 def test_135_piso_da_distancia_que_nao_fecha_devolve_com_nome_e_fonte():
     # dois textos com 235 px entre eles na mestre de 400x300, num formato de 800x80: o piso de escala de conteudo
     # (metade da regra) cabe, a metade da distancia nao
-    camadas = [camada(1, 'pixel', [0, 0, 400, 300]), camada(10, 'texto', [20, 10, 220, 40], corpo=30),
-               camada(20, 'texto', [20, 275, 220, 290], corpo=15)]
+    camadas = [ablo.camada(1, 'pixel', [0, 0, 400, 300]), ablo.camada(10, 'texto', [20, 10, 220, 40], corpo=30),
+               ablo.camada(20, 'texto', [20, 275, 220, 290], corpo=15)]
     b = ap.briefing(funcoes={1: 'fundo', 10: 'titulo', 20: 'texto_de_apoio'},
                     regras={'fundo': 'cover', 'titulo': 'constante', 'texto_de_apoio': 'constante'},
                     formatos=[ap.formato('fino', 800, 80)], familias={'faixa': ap.decisao(10.0)})

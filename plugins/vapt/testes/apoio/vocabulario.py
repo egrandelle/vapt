@@ -1,0 +1,132 @@
+# -*- coding: utf-8 -*-
+"""Os textos da tabela de vocabulario da pagina, a foto da 0.24.0 e a meta que o servidor serve."""
+import html
+import json
+import re
+
+
+# as funcoes na ordem dos botoes do passo 2 (o enum de briefing-1.json), com a classe de briefing/modelo.py CLASSES e
+# o rotulo do FUNCOES do tela.js
+FUNCOES_0240 = (
+    ('fundo', 'base', 'fundo'),
+    ('imagem', 'base', 'imagem'),
+    ('sujeito', 'base', 'sujeito'),
+    ('veu_de_legibilidade', 'base', 'véu de legibilidade'),
+    ('grafismo', 'base', 'grafismo'),
+    ('titulo', 'texto', 'título'),
+    ('texto_de_apoio', 'texto', 'texto de apoio'),
+    ('cta', 'texto', 'CTA'),
+    ('icone_de_cta', 'marca', 'ícone de CTA'),
+    ('url_ou_contato', 'texto', 'URL ou contato'),
+    ('texto_legal', 'texto', 'texto legal'),
+    ('informacao_de_evento', 'texto', 'informação de evento'),
+    ('destaque_numerico', 'texto', 'destaque numérico'),
+    ('logo_principal', 'marca', 'logo principal'),
+    ('assinatura_institucional', 'marca', 'assinatura institucional'),
+    ('selo', 'marca', 'selo'),
+    ('logo_de_parceiro', 'marca', 'logo de parceiro'),
+    ('ajuste_global', 'global', 'ajuste global'),
+    ('estrutura', 'global', 'estrutura'),
+    ('fora_da_peca', 'fora', 'fora da peça'),
+    ('indeterminado', 'indeterminado', 'indeterminado'),
+)
+
+
+def textos(no):
+    """Todo texto da tabela: os valores, em qualquer nivel (as chaves sao ids e codigos)."""
+    if isinstance(no, str):
+        return [no]
+    if isinstance(no, dict):
+        return [t for v in no.values() for t in textos(v)]
+    if isinstance(no, (list, tuple)):
+        return [t for v in no for t in textos(v)]
+    return []
+
+
+# ------------------------------------------------------------------ a foto da 0.24.0 (git show 66b50ab)
+# escrita a mao de proposito: comparar com a copia Python que agora deriva do mesmo dono nunca falharia
+TEXTO_FAMILIA_SEM_SPEC = ('Um formato desta família espera a confirmação de um valor de spec. Confirme os valores '
+                          'dele em Valores de spec, no passo 1, e depois confirme a família.')
+TEXTO_FAMILIA_SEM_SPEC_DA_MESTRE = ('O formato da mestre desta família espera a confirmação de um valor de spec. '
+                                    'Confirme os valores dele em Valores de spec, no passo 1, e depois confirme a '
+                                    'família.')
+TEXTO_DICA_SEM_FORMATOS = ('O job ainda não tem formato com medida em pixels. Escreva os formatos no passo 1, em '
+                           'Valores de spec.')
+# 0.25.1 (decisao 232, 7): a frase do que fazer no job sem formato, a mesma nos tres textos
+TEXTO_ESCREVA_OS_FORMATOS = 'Escreva os formatos no passo 1, em Valores de spec.'
+FOTO_0240 = {
+    'funcoes': [{'id': i, 'classe': c, 'rotulo': r} for i, c, r in FUNCOES_0240],
+    'classes': [['base', 'Imagem e fundo'], ['texto', 'Texto'], ['marca', 'Marca'], ['global', 'Da peça inteira'],
+                ['fora', 'Fora da peça'], ['indeterminado', 'Outra função']],
+    'inversa_decisao_10': {'estrutura': 'fora_da_peca', 'fora_da_peca': 'estrutura'},
+    'conteudo': ['titulo', 'texto_de_apoio', 'cta', 'icone_de_cta', 'url_ou_contato', 'texto_legal',
+                 'informacao_de_evento', 'destaque_numerico', 'logo_principal', 'assinatura_institucional', 'selo',
+                 'logo_de_parceiro'],
+    'funcoes_que_viajam': ['titulo', 'texto_de_apoio', 'cta', 'icone_de_cta', 'destaque_numerico',
+                           'informacao_de_evento', 'url_ou_contato', 'grafismo'],
+    'regras': [
+        {'id': 'largura', 'rotulo': 'pela largura', 'texto': 'Acompanha a largura da peça.'},
+        {'id': 'altura', 'rotulo': 'pela altura', 'texto': 'Acompanha a altura da peça.'},
+        {'id': 'lado_curto', 'rotulo': 'pelo lado menor', 'texto': 'Acompanha o lado menor da peça.'},
+        {'id': 'lado_longo', 'rotulo': 'pelo lado maior', 'texto': 'Acompanha o lado maior da peça.'},
+        {'id': 'raiz_area', 'rotulo': 'pela área', 'texto': 'Acompanha a área da peça.'},
+        {'id': 'constante', 'rotulo': 'tamanho fixo', 'texto': 'Fica sempre do mesmo tamanho.'},
+        {'id': 'contain', 'rotulo': 'cabe inteiro na peça', 'texto': 'Cabe inteiro na peça, sem corte.'},
+        {'id': 'cover', 'rotulo': 'cobre a peça inteira', 'texto': 'Cobre a peça inteira e pode ser cortado.'},
+    ],
+    'tipos_de_arquivo': {'combinacoes': [['jpg'], ['png'], ['jpg', 'png']], 'na_tela': {'jpg': 'JPEG', 'png': 'PNG'}},
+    'codigos': {
+        'SPEC_POR_CONFIRMAR': 'spec_por_confirmar', 'MESTRE_POR_CONFIRMAR': 'mestre_por_confirmar',
+        'FAMILIA_SEM_CONFIRMACAO': 'familia_sem_confirmacao', 'FORMATO_DEVOLVIDO': 'formato_devolvido',
+        'QUEBRA_SEM_MEDIDA': 'quebra_sem_medida', 'QUADRO_SEM_ESCOLHA': 'quadro_sem_escolha',
+        'FALTA_SENTIDO': 'falta_sentido', 'SEM_FORMATOS': 'sem_formatos', 'PASSO_2_INCOMPLETO': 'passo_2_incompleto',
+        'SITUACAO_APROVADO': 'aprovado', 'SITUACAO_SEM_DERIVACAO': 'sem_derivacao', 'TAREFA_PREPARO': 'preparo',
+        'TAREFA_FEITA': 'feita',
+    },
+    'tarefas_vivas': ['na_fila', 'rodando'],
+    'textos': {
+        'copia_mudou': ('O layout copiado desta família mudou no Vapt enquanto você editava. A tela mostra agora o '
+                        'que está gravado.'),
+        'painel_falta_familia': 'Falta confirmar a família. Depois, clique em Salvar e seguir.',
+        'dica_giro': 'Escolha o giro de cada formato no passo 1.',
+        'dica_sem_familias': 'As famílias ainda não foram montadas. ',
+        'dica_sem_formatos': TEXTO_DICA_SEM_FORMATOS,
+        # 0.25.1: a frase que o tela.js tinha na lista das Familias (linha 3281 da 0.25.0)
+        'escreva_os_formatos': TEXTO_ESCREVA_OS_FORMATOS,
+        'familia_sem_spec': TEXTO_FAMILIA_SEM_SPEC,
+        'familia_sem_spec_da_mestre': TEXTO_FAMILIA_SEM_SPEC_DA_MESTRE,
+    },
+    'marcas_da_galeria': {
+        'texto_abaixo_de_8px': 'Texto pequeno', 'fundo_pouco_visivel': 'Fundo cortado',
+        'grafismo_acima_da_regra': 'Grafismo grande', 'sangria_da_arte_mudou': 'Sangria muda',
+        'conteudo_nao_cabe': 'Conteúdo apertado',
+    },
+    'marca_geral': 'Atenção',
+    'alinhamentos_do_texto': {'esquerda': 'à esquerda', 'centro': 'ao centro', 'direita': 'à direita'},
+    'folga_escala': 1e-4,
+}
+
+
+def tabela():
+    """da_pagina() como a pagina a recebe: o JSON lido de volta (tuplas viram listas)."""
+    from vapt.tela import vocabulario_da_pagina as vp
+    return json.loads(json.dumps(vp.da_pagina(), ensure_ascii=True, separators=(',', ':')))
+
+
+META = re.compile(r'<meta name="vapt-vocabulario" content="([^"]*)">')
+
+
+def meta_da_pagina(s):
+    """A tabela da meta vapt-vocabulario na pagina que o servidor s serve, lida como JSON."""
+    from apoio import servidor as asrv
+    biscoito = asrv.entrar(s)
+    codigo, _cab, corpo = asrv.pedir(s, '/', cookie=biscoito)
+    assert codigo == 200
+    pagina = corpo.decode('utf-8')
+    achadas = META.findall(pagina)
+    assert len(achadas) == 1, achadas
+    return json.loads(html.unescape(achadas[0]))
+
+
+def sem_travessao(texto):
+    return '—' not in texto and '–' not in texto and 'motor' not in texto.lower()

@@ -26,77 +26,21 @@ from pathlib import Path
 
 import pytest
 
-import test_tela_escrita as tte
-import test_tela_servidor as tts
+from apoio import job as ajob
+from apoio import pagina as apag
+from apoio import servidor as asrv
+from apoio import tarefas as atar
+from apoio import render as rap
 from vapt import arquivos, humano, limites
 from vapt.job import nucleo
 from vapt.tela import servidor as ts
+from vapt.tela import tarefas
 from vapt.tela import tarefas as tt
-
-FORMATOS = ('f1', 'f2')
-ESPERA_S = 30  # teto do teste para cada espera de estado da tarefa
 
 
 @pytest.fixture
 def job(tmp_path):
-    j = tmp_path / 'job'
-    (j / 'laudo').mkdir(parents=True)
-    (j / 'laudo' / 'laudo.json').write_text('{"laudo": "sintetico"}', encoding='utf-8')
-    (j / 'estado.json').write_text('{}', encoding='utf-8')
-    return j
-
-
-class Fake:
-    """O ato longo de teste: um formato por vez, cada um esperando o teste liberar, o parar ou os 60 s."""
-
-    def __init__(self, ignora_parar=False):
-        self.liberar = {f: threading.Event() for f in FORMATOS}
-        self.disparos = []
-        self.fios = []
-        self.ignora_parar = ignora_parar
-
-    def executar(self, disparo, dados, tarefa):
-        humano.conferir(disparo, 'render', consumir=True)
-        self.disparos.append(disparo)
-        self.fios.append(threading.current_thread().ident)
-        for f in FORMATOS:
-            if tarefa.parar():
-                break
-            tarefa.progresso('pilhas', f)
-            fim = time.monotonic() + 60  # numero-neutro: a tarefa de 60 s simulada do plano
-            while not self.liberar[f].is_set() and time.monotonic() < fim:
-                if tarefa.parar() and not self.ignora_parar:
-                    return {'parou_em': f}
-                time.sleep(0.01)  # numero-neutro: intervalo do teste
-            tarefa.feito(f)
-        return {'feito': True}
-
-    def ato(self):
-        return ts.Ato(comando='render', titulo='Renderizar os formatos', texto='Os formatos vão para o render.',
-                      sim='Confirmar', nao='Cancelar', executar=self.executar, longo=True,
-                      formatos=lambda _d: list(FORMATOS))
-
-
-def _conteudo(job, contas):
-    c = tts._conteudo()
-
-    def atualizar():
-        # como estado.montar: sem a trava do job, o passo 3 nao se monta
-        contas['atualizar'] += 1
-        if (job / nucleo.ARQUIVO_TRAVA).exists():
-            e = RuntimeError('ocupado')
-            e.motivo = 'job_ocupado'
-            raise e
-        return None
-
-    def recarregar():
-        contas['recarregar'] += 1
-        return dict(c['estado'], recarregado=contas['recarregar'])
-
-    c['atualizar'] = atualizar
-    c['recarregar'] = recarregar
-    c['editar'] = lambda dados, origem: {'previa': True}
-    return c
+    return ajob.pasta_de_job(tmp_path, estado=True)
 
 
 @pytest.fixture
@@ -106,7 +50,7 @@ def contas():
 
 @pytest.fixture
 def fake():
-    f = Fake()
+    f = atar.Fake()
     yield f
     for ev in f.liberar.values():
         ev.set()
@@ -114,59 +58,28 @@ def fake():
 
 @pytest.fixture
 def srv(job, fake, contas):
-    s = ts.ServidorTela(_conteudo(job, contas), pasta=job, modo_teste=True, atos={'render': fake.ato()}).iniciar()
+    s = ts.ServidorTela(atar.conteudo(job, contas), pasta=job, modo_teste=True, atos={'render': fake.ato()}).iniciar()
     yield s
     for ev in fake.liberar.values():
         ev.set()
     s.parar()
 
 
-def _json(resposta):
-    return json.loads(resposta[2]) if resposta[0] == 200 else None
-
-
-def _confirmar(s, biscoito):
-    codigo, p = tte._pedir_ato(s, biscoito, nome='render')
-    assert codigo == 200, codigo
-    return tte._escrever(s, '/api/ato/confirmar', {'pedido': p['pedido'], 'resposta': 'confirmar'}, cookie=biscoito)
-
-
-def _tarefa(s, biscoito, ident):
-    return _json(tts._pedir(s, '/api/tarefa/%s' % ident, cookie=biscoito))
-
-
-def _esperar(condicao, teto_s=ESPERA_S):
-    fim = time.monotonic() + teto_s
-    while time.monotonic() < fim:
-        v = condicao()
-        if v:
-            return v
-        time.sleep(0.02)  # numero-neutro: intervalo do teste
-    raise AssertionError('a condicao nao chegou em %s s' % teto_s)
-
-
-def _iniciar(s, biscoito):
-    codigo, _cab, corpo = _confirmar(s, biscoito)
-    assert codigo == 202, codigo
-    ident = json.loads(corpo)['tarefa']
-    _esperar(lambda: (_tarefa(s, biscoito, ident) or {}).get('formato') == 'f1')
-    return ident
-
-
 # ------------------------------------------------------------------ o ato longo e a rota da tarefa
 def test_ato_longo_responde_202_e_a_rota_da_tarefa_diz_etapa_e_formato(srv, fake):
-    biscoito = tts._entrar(srv)
-    codigo, cab, corpo = _confirmar(srv, biscoito)
+    biscoito = asrv.entrar(srv)
+    codigo, cab, corpo = atar.confirmar(srv, biscoito)
     assert codigo == 202 and cab['cache-control'] == ['no-store']
     ident = json.loads(corpo)['tarefa']
     assert tt.ID_TAREFA.match(ident)
-    v = _esperar(lambda: (lambda x: x if x and x['formato'] == 'f1' else None)(_tarefa(srv, biscoito, ident)))
-    assert v['situacao'] == 'rodando' and v['etapa'] == 'pilhas' and v['formatos'] == list(FORMATOS)
-    assert v['feitos'] == [] and v['faltam'] == list(FORMATOS) and v['etapa_texto'] and v['texto']
+    v = apag.esperar_ate(
+        lambda: (lambda x: x if x and x['formato'] == 'f1' else None)(atar.tarefa(srv, biscoito, ident)))
+    assert v['situacao'] == 'rodando' and v['etapa'] == 'pilhas' and v['formatos'] == list(atar.FORMATOS)
+    assert v['feitos'] == [] and v['faltam'] == list(atar.FORMATOS) and v['etapa_texto'] and v['texto']
     fake.liberar['f1'].set()
     fake.liberar['f2'].set()
-    v = _esperar(lambda: (lambda x: x if x['situacao'] == 'feita' else None)(_tarefa(srv, biscoito, ident)))
-    assert v['feitos'] == list(FORMATOS) and v['faltam'] == [] and v['resposta'] == {'feito': True}
+    v = apag.esperar_ate(lambda: (lambda x: x if x['situacao'] == 'feita' else None)(atar.tarefa(srv, biscoito, ident)))
+    assert v['feitos'] == list(atar.FORMATOS) and v['faltam'] == [] and v['resposta'] == {'feito': True}
     # um Disparo, de teste, gasto pela tarefa
     assert len(fake.disparos) == 1 and fake.disparos[0].meio == humano.MEIO_MEDICAO
     with pytest.raises(humano.ErroHumano):
@@ -175,13 +88,13 @@ def test_ato_longo_responde_202_e_a_rota_da_tarefa_diz_etapa_e_formato(srv, fake
 
 
 def test_estado_e_rascunho_respondem_durante_a_tarefa_e_a_edicao_fica_bloqueada(srv, fake, contas):
-    biscoito = tts._entrar(srv)
-    ident = _iniciar(srv, biscoito)
+    biscoito = asrv.entrar(srv)
+    ident = atar.iniciar(srv, biscoito)
     montagens = contas['atualizar']  # o pedir e o confirmar do ato montam a tela antes da tarefa
     tempos = []
     for _ in range(20):  # numero-neutro: pedidos do teste
         t0 = time.perf_counter()
-        codigo, _cab, corpo = tts._pedir(srv, '/api/estado', cookie=biscoito)
+        codigo, _cab, corpo = asrv.pedir(srv, '/api/estado', cookie=biscoito)
         tempos.append(time.perf_counter() - t0)
         assert codigo == 200
     estado = json.loads(corpo)
@@ -191,26 +104,26 @@ def test_estado_e_rascunho_respondem_durante_a_tarefa_e_a_edicao_fica_bloqueada(
     assert estado['tarefa']['situacao'] == 'rodando'
     assert statistics.median(tempos) < 0.2 and max(tempos) < 1.0  # numero-neutro: meta do plano (secao 4)
     # o rascunho responde e grava
-    assert tts._pedir(srv, '/api/rascunho', cookie=biscoito)[0] == 200
-    assert tte._escrever(srv, '/api/rascunho', tte._rascunho(srv), cookie=biscoito)[0] == 200
+    assert asrv.pedir(srv, '/api/rascunho', cookie=biscoito)[0] == 200
+    assert asrv.escrever(srv, '/api/rascunho', asrv.rascunho(srv), cookie=biscoito)[0] == 200
     # a edicao e os outros atos ficam bloqueados ate o fim
     antes = srv.contagem['tarefa_em_andamento']
-    assert tte._escrever(srv, '/api/familia/previa', {'familia': 'x'}, cookie=biscoito)[0] == 403
-    assert tte._pedir_ato(srv, biscoito, nome='render')[0] == 403
+    assert asrv.escrever(srv, '/api/familia/previa', {'familia': 'x'}, cookie=biscoito)[0] == 403
+    assert asrv.pedir_ato(srv, biscoito, nome='render')[0] == 403
     assert srv.contagem['tarefa_em_andamento'] == antes + 2
     fake.liberar['f1'].set()
     fake.liberar['f2'].set()
-    _esperar(lambda: _tarefa(srv, biscoito, ident)['situacao'] == 'feita')
-    estado = _json(tts._pedir(srv, '/api/estado', cookie=biscoito))
+    apag.esperar_ate(lambda: atar.tarefa(srv, biscoito, ident)['situacao'] == 'feita')
+    estado = atar.json_ou_nada(asrv.pedir(srv, '/api/estado', cookie=biscoito))
     # depois da tarefa, a tela se monta de novo uma vez (recarregar) e volta a se atualizar
     assert estado['edicao_bloqueada'] is False and estado['tarefa']['situacao'] == 'feita'
     assert contas['recarregar'] == 1 and estado['recarregado'] == 1 and contas['atualizar'] == montagens + 1
-    assert tte._escrever(srv, '/api/familia/previa', {'familia': 'x'}, cookie=biscoito)[0] == 200
+    assert asrv.escrever(srv, '/api/familia/previa', {'familia': 'x'}, cookie=biscoito)[0] == 200
 
 
 def test_tarefa_segura_a_trava_e_o_marcador_no_fio_unico(srv, job, fake):
-    biscoito = tts._entrar(srv)
-    ident = _iniciar(srv, biscoito)
+    biscoito = asrv.entrar(srv)
+    ident = atar.iniciar(srv, biscoito)
     trava = job / nucleo.ARQUIVO_TRAVA
     assert trava.read_text(encoding='ascii').strip() == str(os.getpid())
     with pytest.raises(nucleo.ErroJob):
@@ -218,31 +131,31 @@ def test_tarefa_segura_a_trava_e_o_marcador_no_fio_unico(srv, job, fake):
             pass
     m = arquivos.ler_json(job / tt.ARQUIVO_MARCADOR)
     assert m['esquema'] == tt.ESQUEMA_MARCADOR and m['situacao'] == 'rodando' and m['pid'] == os.getpid()
-    assert m['formatos'] == list(FORMATOS) and m['feitos'] == [] and ident not in json.dumps(m)
+    assert m['formatos'] == list(atar.FORMATOS) and m['feitos'] == [] and ident not in json.dumps(m)
     fake.liberar['f1'].set()
     fake.liberar['f2'].set()
-    _esperar(lambda: _tarefa(srv, biscoito, ident)['situacao'] == 'feita')
-    _esperar(lambda: not trava.exists())
+    apag.esperar_ate(lambda: atar.tarefa(srv, biscoito, ident)['situacao'] == 'feita')
+    apag.esperar_ate(lambda: not trava.exists())
     assert not (job / tt.ARQUIVO_MARCADOR).exists()
     # a segunda tarefa roda no mesmo fio, que segue vivo
     for ev in fake.liberar.values():
         ev.clear()
-    ident2 = _iniciar(srv, biscoito)
+    ident2 = atar.iniciar(srv, biscoito)
     assert ident2 != ident
     for ev in fake.liberar.values():
         ev.set()
-    _esperar(lambda: _tarefa(srv, biscoito, ident2)['situacao'] == 'feita')
+    apag.esperar_ate(lambda: atar.tarefa(srv, biscoito, ident2)['situacao'] == 'feita')
     assert len(set(fake.fios)) == 1 and fake.fios[0] != threading.get_ident()
     fio = next(f for f in threading.enumerate() if f.ident == fake.fios[0])
     assert fio.is_alive() and fio.daemon
 
 
 def test_job_ocupado_recusa_o_ato_longo_e_gasta_o_disparo(srv, job, fake):
-    biscoito = tts._entrar(srv)
+    biscoito = asrv.entrar(srv)
     (job / nucleo.ARQUIVO_TRAVA).write_text('1', encoding='ascii')  # outro comando do Vapt no job
-    codigo, p = tte._pedir_ato(srv, biscoito, nome='render')
+    codigo, p = asrv.pedir_ato(srv, biscoito, nome='render')
     assert codigo == 200
-    assert tte._escrever(srv, '/api/ato/confirmar', {'pedido': p['pedido'], 'resposta': 'confirmar'},
+    assert asrv.escrever(srv, '/api/ato/confirmar', {'pedido': p['pedido'], 'resposta': 'confirmar'},
                          cookie=biscoito)[0] == 403
     assert fake.disparos == [] and srv.tarefas.ultima is None
     assert not (job / tt.ARQUIVO_MARCADOR).exists()
@@ -252,13 +165,13 @@ def test_job_ocupado_recusa_o_ato_longo_e_gasta_o_disparo(srv, job, fake):
 def test_uma_tarefa_por_vez(job):
     fila = tt.Tarefas(job)
     solta = threading.Event()
-    t = fila.iniciar('teste', lambda tarefa: solta.wait(ESPERA_S), formatos=['f1'])
+    t = fila.iniciar('teste', lambda tarefa: solta.wait(apag.ESPERA_S), formatos=['f1'])
     try:
         with pytest.raises(tt.ErroTarefa):
             fila.iniciar('teste', lambda tarefa: None)
     finally:
         solta.set()
-    assert t.terminou(ESPERA_S) and t.situacao == 'feita'
+    assert t.terminou(apag.ESPERA_S) and t.situacao == 'feita'
     assert not fila.ocupada
 
 
@@ -271,7 +184,7 @@ def test_erro_da_tarefa_vira_parou_com_texto_sem_comando(job):
         raise execucao.ErroRender('O CDP não confirmou a face.', 'face_cdp_nao_confere',
                                   o_que_fazer='Rode "vapt doctor".')
     t = fila.iniciar('render', quebra, formatos=['f1'])
-    assert t.terminou(ESPERA_S)
+    assert t.terminou(apag.ESPERA_S)
     v = t.vista()
     assert v['situacao'] == 'parou' and v['motivo'] == 'face_cdp_nao_confere' and v['faltam'] == ['f1']
     assert 'vapt' not in json.dumps(v, ensure_ascii=False) and 'Rode' not in v['texto']
@@ -280,62 +193,63 @@ def test_erro_da_tarefa_vira_parou_com_texto_sem_comando(job):
 
 # ------------------------------------------------------------------ cancelar
 def test_cancelar_corta_o_formato_em_andamento_e_os_prontos_ficam(srv, job, fake):
-    biscoito = tts._entrar(srv)
-    ident = _iniciar(srv, biscoito)
+    biscoito = asrv.entrar(srv)
+    ident = atar.iniciar(srv, biscoito)
     fake.liberar['f1'].set()
-    _esperar(lambda: _tarefa(srv, biscoito, ident)['formato'] == 'f2')
-    codigo, _cab, resto = tte._escrever(srv, '/api/tarefa/cancelar', {'tarefa': ident}, cookie=biscoito)
+    apag.esperar_ate(lambda: atar.tarefa(srv, biscoito, ident)['formato'] == 'f2')
+    codigo, _cab, resto = asrv.escrever(srv, '/api/tarefa/cancelar', {'tarefa': ident}, cookie=biscoito)
     assert codigo == 204 and resto == b''
-    v = _esperar(lambda: (lambda x: x if x['situacao'] != 'rodando' else None)(_tarefa(srv, biscoito, ident)))
+    v = apag.esperar_ate(
+        lambda: (lambda x: x if x['situacao'] != 'rodando' else None)(atar.tarefa(srv, biscoito, ident)))
     assert v['situacao'] == 'cancelada' and v['feitos'] == ['f1'] and v['faltam'] == ['f2']
     assert v['resposta'] == {'parou_em': 'f2'}
     # o DA viu o cancelamento na tela: nada de aviso para a proxima abertura
-    _esperar(lambda: not (job / nucleo.ARQUIVO_TRAVA).exists())
+    apag.esperar_ate(lambda: not (job / nucleo.ARQUIVO_TRAVA).exists())
     assert not (job / tt.ARQUIVO_MARCADOR).exists()
     assert srv.contagem['tarefa_cancelar'] == 1
 
 
 @pytest.mark.parametrize('caso', ['sem_csrf', 'origin_de_fora', 'site_de_fora', 'texto'])
 def test_cancelar_passa_pelas_conferencias_da_escrita(srv, fake, caso):
-    biscoito = tts._entrar(srv)
-    ident = _iniciar(srv, biscoito)
-    kw = dict(tte.RECUSAS[caso])
+    biscoito = asrv.entrar(srv)
+    ident = atar.iniciar(srv, biscoito)
+    kw = dict(asrv.RECUSAS[caso])
     corpo = kw.pop('corpo', None)
-    codigo = tte._escrever(srv, '/api/tarefa/cancelar', {'tarefa': ident}, cookie=biscoito, corpo=corpo, **kw)[0]
+    codigo = asrv.escrever(srv, '/api/tarefa/cancelar', {'tarefa': ident}, cookie=biscoito, corpo=corpo, **kw)[0]
     assert codigo in (403, 404)
-    assert _tarefa(srv, biscoito, ident)['situacao'] == 'rodando'
+    assert atar.tarefa(srv, biscoito, ident)['situacao'] == 'rodando'
 
 
 def test_cancelar_tarefa_errada_e_recusado(srv, fake):
-    biscoito = tts._entrar(srv)
-    ident = _iniciar(srv, biscoito)
+    biscoito = asrv.entrar(srv)
+    ident = atar.iniciar(srv, biscoito)
     for dados in ({'tarefa': '0' * 32}, {'tarefa': ident, 'x': 1}, {'tarefa': 1}, {}):
-        assert tte._escrever(srv, '/api/tarefa/cancelar', dados, cookie=biscoito)[0] == 403, dados
-    assert _tarefa(srv, biscoito, ident)['situacao'] == 'rodando'
+        assert asrv.escrever(srv, '/api/tarefa/cancelar', dados, cookie=biscoito)[0] == 403, dados
+    assert atar.tarefa(srv, biscoito, ident)['situacao'] == 'rodando'
 
 
 # ------------------------------------------------------------------ a rota da tarefa
 def test_rota_da_tarefa_recusa_id_errado_sem_cookie_e_post(srv, fake):
-    biscoito = tts._entrar(srv)
-    ident = _iniciar(srv, biscoito)
-    codigo, cab, _corpo = tts._pedir(srv, '/api/tarefa/%s' % ident, cookie=biscoito)
+    biscoito = asrv.entrar(srv)
+    ident = atar.iniciar(srv, biscoito)
+    codigo, cab, _corpo = asrv.pedir(srv, '/api/tarefa/%s' % ident, cookie=biscoito)
     assert codigo == 200 and cab['cache-control'] == ['no-store'] and cab['x-frame-options'] == ['DENY']
     assert cab['content-type'] == [ts.MIME_JSON]
     for rota in ('/api/tarefa/%s' % ('0' * 32), '/api/tarefa/%s' % ident.upper(), '/api/tarefa/%s/' % ident,
                  '/api/tarefa/../estado', '/api/tarefa/x.ttf', '/api/tarefa/%s.json' % ident, '/api/tarefa/',
                  '/api/tarefa', '/api/tarefa/cancelar', '/api/tarefa/%s?x=1' % ident):
-        assert tts._pedir(srv, rota, cookie=biscoito)[0] == 404, rota
-    assert tts._pedir(srv, '/api/tarefa/%s' % ident)[0] == 404
-    assert tte._escrever(srv, '/api/tarefa/%s' % ident, {}, cookie=biscoito)[0] == 404
+        assert asrv.pedir(srv, rota, cookie=biscoito)[0] == 404, rota
+    assert asrv.pedir(srv, '/api/tarefa/%s' % ident)[0] == 404
+    assert asrv.escrever(srv, '/api/tarefa/%s' % ident, {}, cookie=biscoito)[0] == 404
 
 
 def test_servidor_so_de_leitura_nao_tem_tarefa():
-    s = ts.ServidorTela(tts._conteudo()).iniciar()
+    s = ts.ServidorTela(asrv.conteudo()).iniciar()
     try:
-        biscoito = tts._entrar(s)
+        biscoito = asrv.entrar(s)
         assert s.tarefas is None
-        assert tts._pedir(s, '/api/tarefa/%s' % ('0' * 32), cookie=biscoito)[0] == 404
-        estado = _json(tts._pedir(s, '/api/estado', cookie=biscoito))
+        assert asrv.pedir(s, '/api/tarefa/%s' % ('0' * 32), cookie=biscoito)[0] == 404
+        estado = atar.json_ou_nada(asrv.pedir(s, '/api/estado', cookie=biscoito))
         assert 'tarefa' not in estado and 'render_inacabado' not in estado
     finally:
         s.parar()
@@ -343,12 +257,12 @@ def test_servidor_so_de_leitura_nao_tem_tarefa():
 
 # ------------------------------------------------------------------ fechar a janela no meio
 def test_fechar_a_janela_no_meio_para_em_ordem_com_parada_e_aviso(job, contas):
-    f = Fake()
-    s = ts.ServidorTela(_conteudo(job, contas), pasta=job, modo_teste=True, atos={'render': f.ato()}).iniciar()
-    biscoito = tts._entrar(s)
-    ident = _iniciar(s, biscoito)
+    f = atar.Fake()
+    s = ts.ServidorTela(atar.conteudo(job, contas), pasta=job, modo_teste=True, atos={'render': f.ato()}).iniciar()
+    biscoito = asrv.entrar(s)
+    ident = atar.iniciar(s, biscoito)
     f.liberar['f1'].set()
-    _esperar(lambda: _tarefa(s, biscoito, ident)['formato'] == 'f2')
+    apag.esperar_ate(lambda: atar.tarefa(s, biscoito, ident)['formato'] == 'f2')
     t0 = time.perf_counter()
     s.parar()
     assert time.perf_counter() - t0 < float(limites.valor('tela.parar_max_s'))
@@ -360,7 +274,7 @@ def test_fechar_a_janela_no_meio_para_em_ordem_com_parada_e_aviso(job, contas):
     assert not (job / 'render' / 'f1' / 'parada.json').exists()
     assert not (job / nucleo.ARQUIVO_TRAVA).exists()
     m = arquivos.ler_json(job / tt.ARQUIVO_MARCADOR)
-    assert m['situacao'] == 'parada' and m['feitos'] == ['f1'] and m['formatos'] == list(FORMATOS)
+    assert m['situacao'] == 'parada' and m['feitos'] == ['f1'] and m['formatos'] == list(atar.FORMATOS)
     # a reabertura: o aviso vem do marcador, que sai
     aviso = tt.recuperar(job)
     assert aviso['formatos'] == ['f2'] and aviso['texto'] == tt.AVISO_INACABADO
@@ -370,10 +284,10 @@ def test_fechar_a_janela_no_meio_para_em_ordem_com_parada_e_aviso(job, contas):
 
 
 def test_parada_tem_teto_quando_a_tarefa_nao_responde(job, contas, monkeypatch):
-    f = Fake(ignora_parar=True)
-    s = ts.ServidorTela(_conteudo(job, contas), pasta=job, modo_teste=True, atos={'render': f.ato()}).iniciar()
-    biscoito = tts._entrar(s)
-    ident = _iniciar(s, biscoito)
+    f = atar.Fake(ignora_parar=True)
+    s = ts.ServidorTela(atar.conteudo(job, contas), pasta=job, modo_teste=True, atos={'render': f.ato()}).iniciar()
+    biscoito = asrv.entrar(s)
+    ident = atar.iniciar(s, biscoito)
     real = limites.valor
     monkeypatch.setattr(limites, 'valor', lambda i: 0.3 if i == 'tela.parar_max_s' else real(i))
     try:
@@ -388,8 +302,8 @@ def test_parada_tem_teto_quando_a_tarefa_nao_responde(job, contas, monkeypatch):
     finally:
         for ev in f.liberar.values():
             ev.set()
-    assert s.tarefas.obter(ident).terminou(ESPERA_S)
-    _esperar(lambda: not (job / nucleo.ARQUIVO_TRAVA).exists())
+    assert s.tarefas.obter(ident).terminou(apag.ESPERA_S)
+    apag.esperar_ate(lambda: not (job / nucleo.ARQUIVO_TRAVA).exists())
     assert arquivos.ler_json(job / tt.ARQUIVO_MARCADOR)['situacao'] == 'parada'
 
 
@@ -401,15 +315,15 @@ def test_cancelar_depois_que_todos_os_formatos_ficaram_prontos_termina_feita(job
     pediu = threading.Event()
 
     def tudo(tarefa):
-        for f in FORMATOS:
+        for f in atar.FORMATOS:
             tarefa.progresso('gravacao', f)
-            if f == FORMATOS[-1]:
+            if f == atar.FORMATOS[-1]:
                 fila.cancelar(tarefa.id)
                 pediu.set()
             tarefa.feito(f)
-        return {'feitos': list(FORMATOS)}
-    t = fila.iniciar('render', tudo, formatos=list(FORMATOS))
-    assert t.terminou(ESPERA_S) and pediu.is_set() and t.parar()
+        return {'feitos': list(atar.FORMATOS)}
+    t = fila.iniciar('render', tudo, formatos=list(atar.FORMATOS))
+    assert t.terminou(apag.ESPERA_S) and pediu.is_set() and t.parar()
     v = t.vista()
     assert v['situacao'] == 'feita' and v['faltam'] == [] and v['texto'] == tt.TEXTOS_POR_TAREFA['render']['feita']
 
@@ -418,14 +332,14 @@ def test_cancelar_com_formato_por_fazer_continua_cancelada(job):
     fila = tt.Tarefas(job)
 
     def corta(tarefa):
-        tarefa.feito(FORMATOS[0])
+        tarefa.feito(atar.FORMATOS[0])
         fila.cancelar(tarefa.id)
-        return {'feitos': [FORMATOS[0]]}
-    t = fila.iniciar('render', corta, formatos=list(FORMATOS))
-    assert t.terminou(ESPERA_S) and t.vista()['situacao'] == 'cancelada'
+        return {'feitos': [atar.FORMATOS[0]]}
+    t = fila.iniciar('render', corta, formatos=list(atar.FORMATOS))
+    assert t.terminou(apag.ESPERA_S) and t.vista()['situacao'] == 'cancelada'
     # o preparo de um pedido (sem formatos) cancelado continua cancelado: o dialogo nao abre
     p = fila.iniciar(tt.TAREFA_PREPARO, lambda tarefa: fila.cancelar(tarefa.id) and None, marcador=False)
-    assert p.terminou(ESPERA_S) and p.vista()['situacao'] == 'cancelada'
+    assert p.terminou(apag.ESPERA_S) and p.vista()['situacao'] == 'cancelada'
 
 
 def test_janela_fechada_com_a_tarefa_que_termina_tudo_tira_o_marcador(job):
@@ -435,22 +349,22 @@ def test_janela_fechada_com_a_tarefa_que_termina_tudo_tira_o_marcador(job):
 
     def ignora(tarefa):
         comecou.set()
-        _esperar(tarefa.parar)
-        for f in FORMATOS:
+        apag.esperar_ate(tarefa.parar)
+        for f in atar.FORMATOS:
             tarefa.progresso('gravacao', f)
             tarefa.feito(f)
-        return {'feitos': list(FORMATOS)}
-    t = fila.iniciar('render', ignora, formatos=list(FORMATOS))
-    assert comecou.wait(ESPERA_S)
-    assert fila.fechar(ESPERA_S) is True
+        return {'feitos': list(atar.FORMATOS)}
+    t = fila.iniciar('render', ignora, formatos=list(atar.FORMATOS))
+    assert comecou.wait(apag.ESPERA_S)
+    assert fila.fechar(apag.ESPERA_S) is True
     assert t.situacao == 'feita'
     assert not (job / tt.ARQUIVO_MARCADOR).exists() and tt.recuperar(job) is None
-    assert not any((job / 'render' / f / 'parada.json').exists() for f in FORMATOS)
+    assert not any((job / 'render' / f / 'parada.json').exists() for f in atar.FORMATOS)
 
 
 def test_marcador_parado_com_todos_os_formatos_prontos_nao_avisa(job):
     pid, inicio = _pid_morto()
-    _marcador(job, pid, inicio, situacao='parada', feitos=FORMATOS)
+    _marcador(job, pid, inicio, situacao='parada', feitos=atar.FORMATOS)
     assert tt.recuperar(job) is None
     assert not (job / tt.ARQUIVO_MARCADOR).exists()
 
@@ -463,19 +377,19 @@ def test_aprovacao_cortada_pela_janela_avisa_a_aprovacao_e_nao_grava_parada_de_r
     comecou = threading.Event()
 
     def aprovar(tarefa):
-        tarefa.progresso('portao', FORMATOS[0])
+        tarefa.progresso('portao', atar.FORMATOS[0])
         comecou.set()
-        _esperar(tarefa.parar)
+        apag.esperar_ate(tarefa.parar)
         raise execucao.ErroRender('parado', tt.MOTIVO_PARADO)
-    t = fila.iniciar('aprovar', aprovar, formatos=list(FORMATOS))
-    assert comecou.wait(ESPERA_S)
-    assert fila.fechar(ESPERA_S) is True
+    t = fila.iniciar('aprovar', aprovar, formatos=list(atar.FORMATOS))
+    assert comecou.wait(apag.ESPERA_S)
+    assert fila.fechar(apag.ESPERA_S) is True
     assert t.situacao == 'cancelada'
-    assert not any((job / 'render' / f / 'parada.json').exists() for f in FORMATOS)
+    assert not any((job / 'render' / f / 'parada.json').exists() for f in atar.FORMATOS)
     m = arquivos.ler_json(job / tt.ARQUIVO_MARCADOR)
     assert m['tarefa'] == 'aprovar' and m['situacao'] == 'parada'
     aviso = tt.recuperar(job)
-    assert aviso['texto'] == tt.AVISOS_INACABADO['aprovar'] and aviso['formatos'] == list(FORMATOS)
+    assert aviso['texto'] == tt.AVISOS_INACABADO['aprovar'] and aviso['formatos'] == list(atar.FORMATOS)
     assert 'render' not in aviso['texto']
 
 
@@ -492,7 +406,7 @@ def _marcador(job, pid, inicio, situacao='rodando', feitos=()):
     (job / tt.ARQUIVO_MARCADOR).parent.mkdir(parents=True, exist_ok=True)
     arquivos.gravar_json_atomico(job / tt.ARQUIVO_MARCADOR, {
         'esquema': tt.ESQUEMA_MARCADOR, 'tarefa': 'render', 'pid': pid, 'inicio': inicio,
-        'quando': '2026-11-09T10:00:00-03:00', 'formatos': list(FORMATOS), 'feitos': list(feitos),
+        'quando': '2026-11-09T10:00:00-03:00', 'formatos': list(atar.FORMATOS), 'feitos': list(feitos),
         'situacao': situacao})
 
 
@@ -511,7 +425,7 @@ def test_reabertura_nao_mexe_na_trava_de_outro_processo(job):
     pid, inicio = _pid_morto()
     _marcador(job, pid, inicio)
     (job / nucleo.ARQUIVO_TRAVA).write_text(str(pid + 1), encoding='ascii')  # numero-neutro: outro PID
-    assert tt.recuperar(job)['formatos'] == list(FORMATOS)
+    assert tt.recuperar(job)['formatos'] == list(atar.FORMATOS)
     assert (job / nucleo.ARQUIVO_TRAVA).read_text(encoding='ascii') == str(pid + 1)
 
 
@@ -548,11 +462,11 @@ def test_reabertura_com_marcador_mexido_avisa_e_nao_quebra_a_abertura(job, campo
 
 
 def test_aviso_de_render_inacabado_vai_no_estado(job, contas):
-    c = _conteudo(job, contas)
+    c = atar.conteudo(job, contas)
     c['render_inacabado'] = {'texto': tt.AVISO_INACABADO, 'formatos': ['f2'], 'quando': None}
     s = ts.ServidorTela(c, pasta=job, modo_teste=True).iniciar()
     try:
-        estado = _json(tts._pedir(s, '/api/estado', cookie=tts._entrar(s)))
+        estado = atar.json_ou_nada(asrv.pedir(s, '/api/estado', cookie=asrv.entrar(s)))
         assert estado['render_inacabado']['formatos'] == ['f2']
         assert estado['tarefa'] is None and estado['edicao_bloqueada'] is False
     finally:
@@ -586,7 +500,7 @@ def test_processo_recupera_antes_de_montar_e_leva_o_aviso(job, monkeypatch):
     avisos = []
     processo.executar(job, avisar=avisos.append)
     assert visto['trava_na_montagem'] is False
-    assert visto['conteudo']['render_inacabado']['formatos'] == list(FORMATOS)
+    assert visto['conteudo']['render_inacabado']['formatos'] == list(atar.FORMATOS)
 
 
 # ------------------------------------------------------------------ os textos do DA
@@ -608,18 +522,16 @@ RENDER = pytest.mark.skipif(sys.platform != 'win32', reason='o isolador dos filh
 
 @pytest.fixture(scope='module')
 def job_render(tmp_path_factory):
-    import test_render as trd
-    import test_render_apoio as rap
+    from apoio import render as rap
     base = tmp_path_factory.mktemp('tarefa_render')
-    return trd._job(base, rap.psd_render(base / 'origem' / 'kv.psd'))
+    return rap.job(base, rap.psd_render(base / 'origem' / 'kv.psd'))
 
 
 @RENDER
 def test_render_diz_cada_etapa_em_ordem(job_render):
-    import test_render as trd
     from vapt.render import execucao
     etapas = []
-    rel = execucao.renderizar(job_render, disparo=trd._disparo(), progresso=etapas.append, parar=lambda: False)
+    rel = execucao.renderizar(job_render, disparo=rap.disparo(), progresso=etapas.append, parar=lambda: False)
     assert etapas == ['contrato', 'pilhas', 'texto', 'composicao', 'gravacao']
     assert (job_render / 'render' / 'origem' / 'master.png').is_file() and rel['tempo_s'] > 0
 
@@ -627,7 +539,6 @@ def test_render_diz_cada_etapa_em_ordem(job_render):
 @RENDER
 @pytest.mark.parametrize('antes_de', ['contrato', 'pilhas', 'gravacao'])
 def test_render_parado_entre_etapas_nao_grava_master(job_render, antes_de):
-    import test_render as trd
     from vapt.render import execucao
     destino = job_render / 'render' / 'origem'
     for nome in ('master.png', 'render.json'):
@@ -636,7 +547,7 @@ def test_render_parado_entre_etapas_nao_grava_master(job_render, antes_de):
             (destino / nome).unlink()
     ordem = ['contrato', 'pilhas', 'texto', 'composicao', 'gravacao']
     etapas = []
-    disparo = trd._disparo()
+    disparo = rap.disparo()
     with pytest.raises(execucao.ErroRender) as e:
         execucao.renderizar(job_render, disparo=disparo, progresso=etapas.append,
                             parar=lambda: len(etapas) == ordem.index(antes_de))
@@ -693,8 +604,7 @@ print(json.dumps(saida), flush=True)
 def test_janela_e_chromium_sem_janela_em_dois_fios_do_mesmo_processo(job):
     import tempfile
 
-    import test_tela_janela as ttj
-    navegadores = ttj._pasta_com_janela()
+    navegadores = asrv.pasta_com_janela()
     if navegadores is None:
         pytest.skip('Chromium com janela fixado ausente nesta maquina')
     if sys.platform != 'win32':
@@ -716,3 +626,54 @@ def test_janela_e_chromium_sem_janela_em_dois_fios_do_mesmo_processo(job):
     assert saida['lidas'] > 0 and saida['janela_depois'] == 'tela sintetica'
     assert saida['perfil_apagado'] is True
     assert not (job / nucleo.ARQUIVO_TRAVA).exists() and not (job / tt.ARQUIVO_MARCADOR).exists()
+
+
+def test_tarefa_em_andamento_da_motivo_so_ao_pedido_com_a_forma_da_rota(tmp_path):
+    from vapt.tela import servidor as ts
+    j = tmp_path / 'job'
+    (j / 'laudo').mkdir(parents=True)
+    (j / 'laudo' / 'laudo.json').write_text('{"laudo": "sintetico"}', encoding='utf-8')
+    (j / 'estado.json').write_text('{}', encoding='utf-8')
+    fake = atar.Fake()
+    s = ts.ServidorTela(atar.conteudo(j, {'atualizar': 0, 'recarregar': 0}), pasta=j, modo_teste=True,
+                        atos={'render': fake.ato()}).iniciar()
+    try:
+        b = asrv.entrar(s)
+        atar.iniciar(s, b)
+        lixo = asrv.escrever(s, '/api/ato/pedir', {'campo_que_nao_existe': [1, 2, 3]}, cookie=b)
+        sem_ato = asrv.escrever(s, '/api/ato/pedir', {'ato': 'ato_que_nao_existe', 'dados': {}}, cookie=b)
+        previa = asrv.escrever(s, '/api/familia/previa', {'qualquer': 'coisa'}, cookie=b)
+        resposta_errada = asrv.escrever(s, '/api/ato/confirmar', {'pedido': 'x', 'resposta': 'outra'}, cookie=b)
+        certo = asrv.escrever(s, '/api/ato/pedir', {'ato': 'render', 'dados': {}}, cookie=b)
+        previa_certa = asrv.escrever(s, '/api/familia/previa', {'familia': 'x'}, cookie=b)
+    finally:
+        for ev in fake.liberar.values():
+            ev.set()
+        s.parar()
+    for r in (lixo, sem_ato, previa, resposta_errada):
+        assert r[0] == 403 and r[2] == b'', r
+    for r in (certo, previa_certa):
+        assert r[0] == 403 and json.loads(r[2]) == {'motivo': ts.MOTIVO_TAREFA_EM_ANDAMENTO}, r
+
+
+def test_motivo_do_render_parado_vira_texto_com_o_formato():
+    r = {'feitos': ['a'], 'mudaram': [], 'pararam': {'f970x250': 'texto_editado_cortado'},
+         'nomes': {'f970x250': '970x250'}}
+    texto = tarefas.texto_do_motivo('texto_editado_cortado', r)
+    assert texto.startswith('O render do formato 970x250 parou porque um texto passou da borda dele.')
+    dois = dict(r, pararam={'a1': 'texto_editado_cortado', 'b2': 'texto_editado_cortado'}, nomes={'a1': '1x2'})
+    assert 'dos formatos 1x2 e b2' in tarefas.texto_do_motivo('texto_editado_cortado', dois)
+    # 0.9.6 (aprovacao soberana): o preparo nao para mais com texto_passa_da_borda, e o texto dele saiu
+    assert 'texto_passa_da_borda' not in tarefas.TEXTOS_POR_MOTIVO
+    assert 'texto_passa_da_borda' not in tarefas.TEXTOS_POR_MOTIVO_COM_FORMATO
+    # sem o nome, o texto do motivo; o motivo sem texto fica com o texto da situacao
+    assert tarefas.texto_do_motivo('tinta_fora_da_caixa_validada', None) == \
+        tarefas.TEXTOS_POR_MOTIVO['tinta_fora_da_caixa_validada']
+    assert tarefas.texto_do_motivo('outro', r) is None
+    t = tarefas.Tarefa('render', ['f970x250'])
+    t.situacao, t.motivo, t.resposta = 'parou', 'texto_editado_cortado', r
+    assert t.vista()['texto'] == texto and 'chame a Trezion' not in texto
+    todos = list(tarefas.TEXTOS_POR_MOTIVO.values()) + [x for par in tarefas.TEXTOS_POR_MOTIVO_COM_FORMATO.values()
+                                                        for x in par]
+    for x in todos:
+        assert '—' not in x and '–' not in x

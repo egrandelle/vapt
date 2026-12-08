@@ -6,13 +6,13 @@ mestre (elementos perto um do outro mantem a distancia na escala); 2 quebras apr
 do texto e a das linhas que ficam, o render junta as linhas, e o texto de muitas linhas sem quebra aprovada numa
 proporcao muito diferente avisa).
 """
-import test_derivacao_apoio as ap
+from apoio import derivacao as ap
+from apoio import blocos as ablo
 from vapt import limites
 from vapt.briefing import modelo as mb
 from vapt.derivacao import nucleo as nd
 from vapt.derivacao import validacao as mval
 from vapt.render import texto as mtexto
-from test_derivacao_blocos import camada
 
 SG = {'esq': False, 'topo': False, 'dir': False, 'base': False}
 
@@ -23,19 +23,9 @@ def _d(laudo, funcoes, formato, ancoras=None, **k):
     return nd.derivar_em_memoria(nd.contexto(ap.laudo(400, 200, laudo), b), specs={})['formatos'][formato['id']], b
 
 
-def _icones():
-    """Titulo grande em cima de dois icones (grafismo, sem sangrar), fundo e logo."""
-    return [camada(1, 'pixel', [0, 0, 400, 200]), camada(10, 'texto', [20, 40, 260, 110], corpo=60),
-            camada(5, 'smart_embutido', [20, 118, 140, 146]), camada(30, 'smart_embutido', [330, 150, 380, 185])]
-
-
-FUNCOES_ICONES = {1: 'fundo', 10: 'titulo', 5: 'grafismo', 30: 'logo_principal'}
-ANCORAS_ICONES = {**ap.ANCORAS, 'titulo': ('esquerda', 'base'), 'grafismo': ('esquerda', 'base')}
-
-
 # ------------------------------------------------------------------ 1a
 def test_objeto_solto_entra_no_nao_sobrepor_com_o_conteudo():
-    d, _b = _d(_icones(), FUNCOES_ICONES, ap.formato('largo', 760, 240), ancoras=ANCORAS_ICONES)
+    d, _b = _d(ablo.icones(), ablo.FUNCOES_ICONES, ap.formato('largo', 760, 240), ancoras=ablo.ANCORAS_ICONES)
     assert d['situacao'] == 'derivado', d['devolucao']
     pares = [set(x['elementos']) for x in d['restricoes'] if x['nome'].startswith('nao_sobrepor')]
     assert {'el10', 'el5'} in pares
@@ -61,7 +51,7 @@ def test_colisao_conta_objeto_solto_contra_conteudo_e_nao_cena_que_sangra():
 
 # ------------------------------------------------------------------ 1b
 def test_proximidade_da_mestre_mantem_a_distancia_na_escala():
-    d, _b = _d(_icones(), FUNCOES_ICONES, ap.formato('quase', 400, 300), ancoras=ANCORAS_ICONES)
+    d, _b = _d(ablo.icones(), ablo.FUNCOES_ICONES, ap.formato('quase', 400, 300), ancoras=ablo.ANCORAS_ICONES)
     assert d['situacao'] == 'derivado', d['devolucao']
     nomes = [x for x in d['restricoes'] if x['nome'].startswith('proximidade')]
     assert nomes and {x['forca'] for x in nomes} == {'forte'}
@@ -77,7 +67,7 @@ def test_proximidade_da_mestre_mantem_a_distancia_na_escala():
 # ------------------------------------------------------------------ 2
 def _apoio(corpo=20):
     """Texto de apoio de quatro linhas (tres quebras gravadas), 160 x 80 na mestre."""
-    c = camada(20, 'texto', [20, 100, 180, 180], corpo=corpo)
+    c = ablo.camada(20, 'texto', [20, 100, 180, 180], corpo=corpo)
     linhas = ['aaaa bbbb', 'cccc dd', 'eeee ffff', 'gg hhhh']
     conteudo = '\r'.join(linhas) + '\r'
     c['texto'].update({'conteudo': conteudo, 'paragrafos': [], 'justificacao': 'LEFT'})
@@ -90,8 +80,8 @@ def _quebras(manter, razao_min=2.5, razao_max=None):
 
 
 def _laudo_apoio():
-    return [camada(1, 'pixel', [0, 0, 400, 200]), camada(10, 'texto', [20, 20, 220, 60], corpo=40), _apoio(),
-            camada(30, 'smart_embutido', [330, 150, 380, 185])]
+    return [ablo.camada(1, 'pixel', [0, 0, 400, 200]), ablo.camada(10, 'texto', [20, 20, 220, 60], corpo=40), _apoio(),
+            ablo.camada(30, 'smart_embutido', [330, 150, 380, 185])]
 
 
 FUNCOES_APOIO = {1: 'fundo', 10: 'titulo', 20: 'texto_de_apoio', 30: 'logo_principal'}
@@ -154,8 +144,8 @@ def test_grupo_preso_anda_pela_ancora_do_maior():
     """Escrito depois da correcao (achado no diagnostico da rodada 3): com a distancia presa pela proximidade, as
     ancoras de cada membro do grupo (meio num, base no outro) prendiam a escala do grupo inteiro. O grupo anda pela
     ancora do maior membro, naquele eixo."""
-    ancoras = {**ANCORAS_ICONES, 'titulo': ('esquerda', 'meio')}
-    d, _b = _d(_icones(), FUNCOES_ICONES, ap.formato('largo', 760, 240), ancoras=ancoras)
+    ancoras = {**ablo.ANCORAS_ICONES, 'titulo': ('esquerda', 'meio')}
+    d, _b = _d(ablo.icones(), ablo.FUNCOES_ICONES, ap.formato('largo', 760, 240), ancoras=ancoras)
     assert d['situacao'] == 'derivado', d['devolucao']
     ancoras_y = {x['elementos'][0] for x in d['restricoes'] if x['nome'].startswith('ancora_y')}
     assert 'el10' in ancoras_y and 'el5' not in ancoras_y
@@ -165,8 +155,9 @@ def test_alinhamento_com_diferenca_de_um_px_nao_prende_a_escala_na_largura_do_fo
     """Rodada 3, diagnostico do 2048x720: dois textos alinhados nas duas bordas com 1 px de diferenca na mestre. A
     diferenca entrava na proporcao da largura do formato; com a mesma escala nos dois (razao de corpo), isso prendia a
     escala em largura do formato / largura da mestre, longe da regra."""
-    camadas = [camada(1, 'pixel', [0, 0, 400, 200]), camada(10, 'texto', [20, 40, 220, 80], corpo=40),
-               camada(11, 'texto', [21, 90, 222, 110], corpo=20), camada(30, 'smart_embutido', [330, 150, 380, 185])]
+    camadas = [ablo.camada(1, 'pixel', [0, 0, 400, 200]), ablo.camada(10, 'texto', [20, 40, 220, 80], corpo=40),
+               ablo.camada(11, 'texto', [21, 90, 222, 110],
+                           corpo=20), ablo.camada(30, 'smart_embutido', [330, 150, 380, 185])]
     funcoes = {1: 'fundo', 10: 'titulo', 11: 'texto_de_apoio', 30: 'logo_principal'}
     d, _b = _d(camadas, funcoes, ap.formato('largo', 1000, 240))
     assert d['situacao'] == 'derivado', d['devolucao']
@@ -180,8 +171,9 @@ def test_elementos_alinhados_andam_por_uma_ancora_so_no_eixo():
     """Escrito junto com a correcao (achado no diagnostico do 2048x720 do KV A): titulo ancorado a esquerda e apoio
     ancorado no centro, alinhados pela borda esquerda (forte): as duas ancoras (medias) prendiam a largura do apoio, e
     com ela a escala dos textos."""
-    camadas = [camada(1, 'pixel', [0, 0, 400, 200]), camada(10, 'texto', [20, 20, 220, 60], corpo=40),
-               camada(11, 'texto', [20, 100, 300, 140], corpo=20), camada(30, 'smart_embutido', [330, 150, 380, 185])]
+    camadas = [ablo.camada(1, 'pixel', [0, 0, 400, 200]), ablo.camada(10, 'texto', [20, 20, 220, 60], corpo=40),
+               ablo.camada(11, 'texto', [20, 100, 300, 140],
+                           corpo=20), ablo.camada(30, 'smart_embutido', [330, 150, 380, 185])]
     funcoes = {1: 'fundo', 10: 'titulo', 11: 'texto_de_apoio', 30: 'logo_principal'}
     ancoras = {**ap.ANCORAS, 'texto_de_apoio': ('centro', 'meio')}
     d, _b = _d(camadas, funcoes, ap.formato('largo', 1000, 240), ancoras=ancoras)

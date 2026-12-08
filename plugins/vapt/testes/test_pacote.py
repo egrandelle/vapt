@@ -20,21 +20,18 @@ apontado pela variavel de ambiente VAPT_PALAVRAS_PROIBIDAS, uma palavra por linh
 "sigla:" conta so em maiusculas e como palavra inteira; linha vazia e linha que comeca com # sao ignoradas.
 Sem a variavel, o teste de nomes e pulado. A autoverificacao da varredura usa so palavras inventadas.
 """
-import os
 import re
 import shutil
 import subprocess
-import unicodedata
-from pathlib import Path
 
 import pytest
 
-from conftest import RAIZ_PLUGIN
+from apoio.job import RAIZ_PLUGIN
+from apoio import sugestao as asug
 from vapt.arquivos import ASSINATURA_PSD, EXTENSOES_FONTE, EXTENSOES_PSD, assinatura_de_fonte
 from vapt.sugestao import segredos
 
 RAIZ_REPOSITORIO = RAIZ_PLUGIN.parent.parent
-VARIAVEL_PALAVRAS = 'VAPT_PALAVRAS_PROIBIDAS'
 ASSINATURA_ZIP = b'PK\x03\x04'
 EXTENSOES_ZIP = ('.zip',)
 EXTENSOES_BYTECODE = ('.pyc', '.pyo')
@@ -60,50 +57,6 @@ def eh_imagem(sufixo, dados):
     return any(dados.startswith(a) for a in ASSINATURAS_IMAGEM)
 
 
-def _sem_acento(texto):
-    return ''.join(c for c in unicodedata.normalize('NFKD', texto) if not unicodedata.combining(c)).casefold()
-
-
-def ler_palavras(caminho):
-    palavras, siglas = [], []
-    for linha in Path(caminho).read_text(encoding='utf-8').splitlines():
-        linha = linha.strip()
-        if not linha or linha.startswith('#'):
-            continue
-        if linha.lower().startswith('sigla:'):
-            siglas.append(linha.split(':', 1)[1].strip())
-        else:
-            palavras.append(linha)
-    return palavras, siglas
-
-
-def compilar_palavras(palavras, siglas):
-    padroes = []
-    for p in palavras:
-        palavra = _sem_acento(p)
-        corpo = r'[\s_\-]*'.join(re.escape(parte) for parte in re.split(r'[\s_\-]+', palavra))
-        padroes.append((palavra, re.compile(r'(?<![a-z0-9])' + corpo + r'(?![a-z0-9])')))
-    padroes_siglas = [(s, re.compile(r'(?<![A-Za-z0-9])' + re.escape(s) + r'(?![A-Za-z0-9])')) for s in siglas if s]
-    return padroes, padroes_siglas
-
-
-def palavras_do_ambiente():
-    caminho = os.environ.get(VARIAVEL_PALAVRAS)
-    if not caminho or not Path(caminho).is_file():
-        return None
-    return compilar_palavras(*ler_palavras(caminho))
-
-
-def palavras_de_cliente(texto, padroes):
-    if not padroes:
-        return []
-    palavras, siglas = padroes
-    normal = _sem_acento(texto)
-    achadas = [p for p, rx in palavras if rx.search(normal)]
-    achadas += [s for s, rx in siglas if rx.search(texto)]
-    return achadas
-
-
 def _texto(dados):
     if b'\x00' in dados:
         return None
@@ -125,7 +78,7 @@ def varrer(raiz, relativos, detector=None, palavras=None):
             problemas.append((rel, '__pycache__ ou bytecode'))
         if RELATORIO_REGRESSAO.search(rel.replace('\\', '/')):
             problemas.append((rel, 'relatorio da regressao'))
-        if palavras_de_cliente(rel, palavras):
+        if asug.palavras_de_cliente(rel, palavras):
             # o motivo nunca repete a palavra achada, para a mensagem do teste nao virar ocorrencia
             problemas.append((rel, 'nome de cliente no caminho'))
         if not caminho.is_file():
@@ -147,7 +100,7 @@ def varrer(raiz, relativos, detector=None, palavras=None):
             problemas.append((rel, 'saida gravada pelo motor'))
         for nome, _ in detector.procurar(texto):
             problemas.append((rel, 'segredo (%s)' % nome))
-        if palavras_de_cliente(texto, palavras):
+        if asug.palavras_de_cliente(texto, palavras):
             problemas.append((rel, 'nome de cliente no conteudo'))
     return problemas
 
@@ -177,10 +130,10 @@ def test_pasta_do_plugin_nao_leva_material_proibido():
     assert problemas == [], '\n'.join('%s: %s' % p for p in problemas)
 
 
-@pytest.mark.skipif(palavras_do_ambiente() is None,
+@pytest.mark.skipif(asug.palavras_do_ambiente() is None,
                     reason='defina VAPT_PALAVRAS_PROIBIDAS com o arquivo de palavras, fora do repositorio')
 def test_repositorio_nao_leva_nome_de_cliente():
-    palavras = palavras_do_ambiente()
+    palavras = asug.palavras_do_ambiente()
     assert palavras[0] or palavras[1]
     problemas = [p for p in varrer(RAIZ_REPOSITORIO, arquivos_do_repositorio(), palavras=palavras)
                  if p[1].startswith('nome de cliente')]
@@ -209,11 +162,12 @@ def test_gitignore_exclui_material_de_cliente_e_saidas():
 
 # ------------------------------------------------------------------ a varredura funciona
 # palavras inventadas: nao sao de nenhum cliente nem do material de teste
-PALAVRAS_DE_TESTE = compilar_palavras(['Marca Inventada Zirconia', 'Fonte Quimerica'], ['ZQX'])
+PALAVRAS_DE_TESTE = asug.compilar_palavras(['Marca Inventada Zirconia', 'Fonte Quimerica'], ['ZQX'])
 
 
 def _arquivos_ruins(raiz):
-    falsos = __import__('test_sugestao_apoio').segredos_falsos()
+    from apoio.sugestao import segredos_falsos
+    falsos = segredos_falsos()
     arquivos = {
         'a/kv.psd': b'qualquer',
         'a/disfarcado.bin': ASSINATURA_PSD + b'\x00\x01',
@@ -264,7 +218,7 @@ def test_varredura_pega_cada_caso(tmp_path):
 def test_lista_de_palavras_vem_de_arquivo(tmp_path):
     lista = tmp_path / 'palavras.txt'
     lista.write_text('# comentario\nMarca Inventada Zirconia\n\nsigla:ZQX\n', encoding='utf-8')
-    palavras, siglas = ler_palavras(lista)
+    palavras, siglas = asug.ler_palavras(lista)
     assert palavras == ['Marca Inventada Zirconia'] and siglas == ['ZQX']
 
 
@@ -273,4 +227,4 @@ def test_lista_de_palavras_vem_de_arquivo(tmp_path):
     ('sigla ZQX no meio', True), ('marca_inventada-zirconia', True),
 ])
 def test_siglas_so_como_palavra_inteira(texto, esperado):
-    assert bool(palavras_de_cliente(texto, PALAVRAS_DE_TESTE)) is esperado
+    assert bool(asug.palavras_de_cliente(texto, PALAVRAS_DE_TESTE)) is esperado

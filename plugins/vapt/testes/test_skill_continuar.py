@@ -21,7 +21,7 @@ from pathlib import Path
 
 from vapt import contratos
 from vapt.job import nucleo
-from apoio_skills import (ATOS_DO_DA, LIMITE_DE_LINHAS, PASSOS_COMUNS, chamadas_do_motor, frontmatter,
+from apoio.skills import (ATOS_DO_DA, LIMITE_DE_LINHAS, PASSOS_COMUNS, chamadas_do_motor, frontmatter,
                           passos_citados, passos_por_nome, problemas_de_texto, subcomando, texto_com_comuns)
 
 RAIZ_PLUGIN = Path(__file__).resolve().parents[1]

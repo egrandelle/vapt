@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Modulo de cor (vapt.cor): descritores pelo perfil ICC do documento, documento sem perfil, asset com
-outro perfil atribuido sem conversao, parametros do job. Perfis e PSD sinteticos (test_ds_apoio)."""
+outro perfil atribuido sem conversao, parametros do job. Perfis e PSD sinteticos (apoio.ds)."""
 import io
 import sys
 from pathlib import Path
@@ -9,7 +9,7 @@ import pytest
 from PIL import Image
 
 import sinteticos
-import test_ds_apoio as apoio
+from apoio import ds as apoio
 from vapt import contratos
 from vapt import cor
 from vapt.job import nucleo

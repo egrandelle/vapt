@@ -11,7 +11,9 @@ from pathlib import Path
 
 import pytest
 
-from conftest import PASTA_MOTOR, RAIZ_PLUGIN, linhas_do_rastro, rastro_do_job
+from apoio.job import PASTA_MOTOR, RAIZ_PLUGIN
+
+from apoio.leitura import linhas_do_rastro, rastro_do_job
 from vapt import __version__, contratos, rastro
 from vapt.job import nucleo
 from vapt.leitor import auditoria

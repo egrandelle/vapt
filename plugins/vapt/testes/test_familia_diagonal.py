@@ -21,122 +21,26 @@ import time
 
 import pytest
 
+from apoio import derivacao as ap
+from apoio import leitura as alei
+from apoio import diagonal as adia
 import familia_geometria as G
-import test_derivacao_apoio as ap
-import test_tela_escrita as tte
-import test_tela_servidor as tts
-from vapt import contratos, plataforma
+from vapt import plataforma
 from vapt.derivacao import formatos as mod_formatos
 from vapt.derivacao import nucleo as nd
 from vapt.derivacao import proposta
-from vapt.tela import atos as ta
 from vapt.tela import estado as te
 from vapt.tela import rascunho as tr
-from vapt.tela import servidor as ts
 from sinteticos import kv_a_b as kv
 from sinteticos import kv_diagonal as KD
 
 PLAT = plataforma.obter()
-TOL = 0.01  # numero-neutro: px, o arredondamento da caixa gravada
-REF = 'f1080x1920'
 GIRO = {'graus': 0, 'sentido': None}
-FORMATOS = [('f1080x1080', 1080, 1080, 0), ('f970x250', 970, 250, 0), ('f1080x1920', 1080, 1920, 0),
-            ('f300x600', 300, 600, 0), ('g1920x1080r270', 1920, 1080, 270), ('g640x360r90', 640, 360, 90)]
-VERTICAIS = ['f1080x1920', 'f300x600', 'g1920x1080r270', 'g640x360r90']
 TETO_8_S = 20.0  # numero-neutro: segundos, o teto da conta da familia de 8 arquivos (medido: menos de 1 s em 18/11)
 
 
 def _rotacao(g):
     return {'graus': g, 'sentido': 'horario'} if g else dict(GIRO)
-
-
-def _passo_2_diagonal(funcoes):
-    return {'funcoes': {str(k): {'funcao': v, 'observacao': None} for k, v in funcoes.items()},
-            'design': {f: {'regra': r, 'x': x, 'y': y} for f, (r, x, y) in KD.USADAS.items()}}
-
-
-def _ato(s, biscoito, nome, dados):
-    codigo, p = tte._pedir_ato(s, biscoito, nome=nome, dados=dados)
-    assert codigo == 200, (nome, codigo)
-    c2, _cab, _corpo = tte._escrever(s, '/api/ato/confirmar', {'pedido': p['pedido'], 'resposta': 'confirmar'},
-                                     cookie=biscoito)
-    assert c2 == 200, (nome, c2)
-
-
-def _salvar(job, conteudo, escolhas, passo_2, fids):
-    """Grava o rascunho com as escolhas de cada familia, confirma todas e clica "Salvar e seguir" pelas rotas da tela
-    (modo de teste), como test_tela_previa_igual_ao_salvar._salvar. Devolve {id do formato: derivacao gravada}."""
-    s = ts.ServidorTela(conteudo, pasta=job, modo_teste=True, atos=ta.atos_do_job(job, conteudo=conteudo)).iniciar()
-    try:
-        biscoito = tts._entrar(s)
-        familias = {gid: {'versao': e['versao'], 'confirmada': False, 'edicoes': e['edicoes'],
-                          'quebras': e.get('quebras') or []} for gid, e in escolhas.items()}
-        corpo = dict({'job_id': s.job_id, 'laudo_sha256': s.laudo_sha256, 'familias': familias}, **passo_2)
-        assert tte._escrever(s, '/api/rascunho', corpo, cookie=biscoito)[0] == 200
-        for gid, e in familias.items():
-            _ato(s, biscoito, 'familia', {'familia': gid, 'versao': e['versao'], 'edicoes': e['edicoes'],
-                                          'quebras': e['quebras']})
-        dados = json.loads((job / tr.ARQUIVO).read_text(encoding='utf-8'))
-        vista = {k: dados[k] for k in ('job_id', 'laudo_sha256', 'familias', 'funcoes', 'cobertas', 'design',
-                                       'design_camadas') if k in dados}
-        _ato(s, biscoito, 'salvar', {'rascunho': vista})
-    finally:
-        s.parar()
-    return {fid: contratos.ler(job / nd.PASTA / ('%s.json' % fid), nd.ESQUEMA) for fid in fids}
-
-
-def _familia_de(conteudo, fid):
-    return next(g for g, f in conteudo['familias'].items() if fid in f['formatos'])
-
-
-def _com_os_pequenos_juntados(job, conteudo):
-    """A tela como o DA a deixa depois de clicar "Juntar de volta" nas familias que a regra do tamanho separou
-    (decisao 208, revisao da 163; vapt.tela.estado.agrupar_por_tamanho): no KV da diagonal, o 640x360 girado (360x640,
-    escala 0,33) e o 300x600 saem do 1080x1920 por tamanho (test_tela_grupo_por_tamanho cobre a separacao). Estes
-    testes sao da copia do layout numa familia so com os quatro verticais, que o DA pede com o ato pelo servidor da
-    tela; o rascunho guarda os juntados, e a familia montada de novo os tem."""
-    separadas = [g for g, f in conteudo['familias'].items() if f.get('separado_por_tamanho')]
-    if not separadas:
-        return conteudo
-    s = ts.ServidorTela(conteudo, pasta=job, modo_teste=True, atos=ta.atos_do_job(job, conteudo=conteudo)).iniciar()
-    try:
-        biscoito = tts._entrar(s)
-        for gid in separadas:
-            _ato(s, biscoito, 'familia_juntar', {'familia': gid})
-    finally:
-        s.parar()
-    return te.montar(job)
-
-
-def _versao_limpa(conteudo, gid):
-    """Como a tela abre a familia: a primeira versao sem falha (sem galeria, None)."""
-    vs = conteudo['familias'][gid].get('versoes') or []
-    for v in vs:
-        r = conteudo['editar']({'familia': gid, 'versao': v, 'edicoes': []}, 'fixture_de_teste')
-        if not any(m.get('falhas') for m in r['membros']):
-            return v
-    return vs[0] if vs else None
-
-
-def _caixas_previa(m):
-    return {e['id']: [float(x) for x in e['caixa']] for e in m['palco']['elementos']}
-
-
-def _caixas_gravadas(d):
-    return {e['id']: [float(x) for x in e['caixa']] for e in d['elementos']}
-
-
-def _confere_igual(m, d):
-    """A previa do membro e a derivacao gravada: as mesmas caixas (0,00 px, no arredondamento da caixa gravada) e as
-    mesmas falhas."""
-    previa, gravada = _caixas_previa(m), _caixas_gravadas(d)
-    assert sorted(previa) == sorted(gravada)
-    for k, c in previa.items():
-        assert gravada[k] == pytest.approx(c, abs=TOL), (k, c, gravada[k])
-    registro = next((r for r in d['registros'] if r['codigo'] == 'proposta_com_falha'), None)
-    assert sorted({f['codigo'] for f in m['falhas']}) == (registro['medidas']['falhas'] if registro else []), \
-        (m['falhas'], d['registros'])
-    assert d['situacao'] == 'derivado', d.get('devolucao')
 
 
 def _no_doc(e, p):
@@ -152,8 +56,8 @@ def _no_doc(e, p):
 def diag(tmp_path_factory):
     if PLAT.nome in ('sem-suporte', 'mac'):
         pytest.skip('sem isolador neste sistema')
-    j = KD.criar_job(tmp_path_factory.mktemp('familia-diagonal'), FORMATOS)
-    conteudo = _com_os_pequenos_juntados(j['job'], te.montar(j['job']))
+    j = KD.criar_job(tmp_path_factory.mktemp('familia-diagonal'), adia.FORMATOS)
+    conteudo = adia.com_os_pequenos_juntados(j['job'], te.montar(j['job']))
     j['conteudo'] = conteudo
     j['el'] = {papel: 'el%d' % lid for papel, lid in j['ids'].items()}
     return j
@@ -161,55 +65,55 @@ def diag(tmp_path_factory):
 
 def test_arquivo_de_edicao_e_o_maior_em_pe_e_so_ele_tem_galeria(diag):
     conteudo = diag['conteudo']
-    gid = _familia_de(conteudo, REF)
+    gid = alei.familia_de(conteudo, adia.REF)
     # os quatro verticais numa familia so, depois que o DA juntou os pequenos de volta (_com_os_pequenos_juntados)
-    assert sorted(conteudo['familias'][gid]['formatos']) == sorted(VERTICAIS)
+    assert sorted(conteudo['familias'][gid]['formatos']) == sorted(adia.VERTICAIS)
     assert tr.estrutura(diag['job'])[2] == {gid: ['f300x600', 'g640x360r90']}
     grupo = next(g for o in conteudo['estado']['orientacoes'] for g in o['grupos'] if g['id'] == gid)
     # o 1080x1920 e o 1920x1080 girado empatam na area em pe: vence o sem giro
-    assert grupo['arquivo_de_edicao'] == REF and grupo['separados'] == []
+    assert grupo['arquivo_de_edicao'] == adia.REF and grupo['separados'] == []
     editor = conteudo['editar'].__self__
-    assert editor.arquivo_de_edicao(gid) == REF
+    assert editor.arquivo_de_edicao(gid) == adia.REF
     # a galeria so no arquivo de edicao (199, 5)
-    for fid in VERTICAIS:
-        if fid != REF:
+    for fid in adia.VERTICAIS:
+        if fid != adia.REF:
             assert 'galeria' not in conteudo['previas'][fid], fid
     # o pedido que diz outro arquivo de edicao e recusado
     assert conteudo['editar']({'familia': gid, 'versao': None, 'edicoes': [], 'arquivo': 'f300x600'},
                               'fixture_de_teste') is None
-    assert conteudo['editar']({'familia': gid, 'versao': None, 'edicoes': [], 'arquivo': REF},
+    assert conteudo['editar']({'familia': gid, 'versao': None, 'edicoes': [], 'arquivo': adia.REF},
                               'fixture_de_teste') is not None
 
 
 def test_diagonal_previa_igual_ao_salvar_e_assinatura_no_branco(diag):
     conteudo, el, job = diag['conteudo'], diag['el'], diag['job']
-    gid = _familia_de(conteudo, REF)
+    gid = alei.familia_de(conteudo, adia.REF)
     # o DA edita so o arquivo de edicao: o titulo desce 10 px no 1080x1920, sem sair do azul
     eds = [{'elemento': el['titulo'], 'acao': 'mover', 'dx': 0.0, 'dy': round(10.0 / 1920.0, 6)}]
-    escolhas = {g: {'versao': _versao_limpa(conteudo, g), 'edicoes': []} for g in conteudo['familias']}
+    escolhas = {g: {'versao': adia.versao_limpa(conteudo, g), 'edicoes': []} for g in conteudo['familias']}
     escolhas[gid] = {'versao': None, 'edicoes': eds}
     previas = {}
     for g, e in escolhas.items():
         r = conteudo['editar']({'familia': g, 'versao': e['versao'], 'edicoes': e['edicoes']}, 'fixture_de_teste')
         previas.update({m['formato']: m for m in r['membros']})
         if g == gid:
-            assert r['arquivo_de_edicao'] == REF
-    fids = [f for f, _w, _h, _g in FORMATOS]
-    ds = _salvar(job, conteudo, escolhas, _passo_2_diagonal(diag['funcoes']), fids)
+            assert r['arquivo_de_edicao'] == adia.REF
+    fids = [f for f, _w, _h, _g in adia.FORMATOS]
+    ds = adia.salvar(job, conteudo, escolhas, adia.passo_2_diagonal(diag['funcoes']), fids)
     for fid in fids:
         m, d = previas[fid], ds[fid]
         assert not [f for f in m['falhas'] if f['codigo'] in ('sobreposicao_nova', 'fora_do_quadro')], (fid, m['falhas'])
-        _confere_igual(m, d)
+        adia.confere_igual(m, d)
     # o arquivo de edicao fica com a edicao do DA; os outros copiam, com o registro
-    assert ds[REF]['caminho'] != proposta.CAMINHO_FAMILIA and previas[REF]['arquivo_de_edicao']
-    for fid in VERTICAIS:
-        if fid == REF:
+    assert ds[adia.REF]['caminho'] != proposta.CAMINHO_FAMILIA and previas[adia.REF]['arquivo_de_edicao']
+    for fid in adia.VERTICAIS:
+        if fid == adia.REF:
             continue
         d = ds[fid]
         assert d['caminho'] == proposta.CAMINHO_FAMILIA, fid
         assert {e['origem_geometria'] for e in d['elementos']} == {'familia'}
         reg = next(r for r in d['registros'] if r['codigo'] == proposta.CODIGO_TRANSFERENCIA)['medidas']
-        assert reg['arquivo_de_edicao'] == REF and reg['situacao'] == previas[fid]['situacao']
+        assert reg['arquivo_de_edicao'] == adia.REF and reg['situacao'] == previas[fid]['situacao']
         assert set(reg) >= {'s', 'crescimento', 'ancoras', 'ajustes', 'relacoes_quebradas'}
         assert previas[fid]['situacao'] in ('igual', 'ajustado', 'pede_ajuste')
     # o 300x600: a assinatura com 0,463 da largura, no branco, livre do azul com a folga do aprovado x s, sem ajuste
@@ -226,17 +130,17 @@ def test_diagonal_previa_igual_ao_salvar_e_assinatura_no_branco(diag):
     inclinacao = (p2[1] - p1[1]) / (p2[0] - p1[0])
     assert inclinacao == pytest.approx(G.INCLINACAO, rel=1e-6)  # a diagonal no mesmo angulo
     folga_ref = G.distancia_a_reta(G.ASSINATURA[:2], G.P1, G.INCLINACAO)
-    assert G.distancia_a_reta(a[:2], p1, inclinacao) >= folga_ref * reg['s'] - TOL
+    assert G.distancia_a_reta(a[:2], p1, inclinacao) >= folga_ref * reg['s'] - adia.TOL
     # o girado 270 e o 1080x1920 em pe: o mesmo layout, 0 px
-    ref, g270 = _caixas_gravadas(ds[REF]), _caixas_gravadas(ds['g1920x1080r270'])
+    ref, g270 = adia.caixas_gravadas(ds[adia.REF]), adia.caixas_gravadas(ds['g1920x1080r270'])
     for k, c in ref.items():
-        assert g270[k] == pytest.approx(c, abs=TOL), k
+        assert g270[k] == pytest.approx(c, abs=adia.TOL), k
 
 
 def test_diagonal_previa_deterministica_e_sem_edicao_tambem_copia(diag):
     """A familia sem edicao tambem segue o arquivo de edicao (resposta 3 do Duda): a mesma entrada da a mesma saida."""
     conteudo = diag['conteudo']
-    gid = _familia_de(conteudo, REF)
+    gid = alei.familia_de(conteudo, adia.REF)
     pedido = {'familia': gid, 'versao': None, 'edicoes': []}
     um = conteudo['editar'](copy.deepcopy(pedido), 'fixture_de_teste')
     dois = conteudo['editar'](copy.deepcopy(pedido), 'fixture_de_teste')
@@ -271,7 +175,7 @@ def test_area_segura_do_arquivo_girado_e_medida_em_pe(diag):
     r = nd.derivar_em_memoria(ctx, specs={}, composicoes=False)
     params = mod_formatos.parametros(diag['job'], b)
     specs = {chave: {'campos': {'area_segura': {'valor': {'pct': 12, 'lados': ['superior', 'inferior']}}}}}
-    lays = proposta.layout_da_familia(ctx, r['kv'], {'familia': 'v', 'formatos': VERTICAIS, 'versao': None,
+    lays = proposta.layout_da_familia(ctx, r['kv'], {'familia': 'v', 'formatos': adia.VERTICAIS, 'versao': None,
                                                      'edicoes': []},
                                       derivados=r['formatos'], specs=specs, arquivo_specs=None, params=params)
     lay = lays['g640x360r90']
@@ -283,7 +187,7 @@ def test_area_segura_do_arquivo_girado_e_medida_em_pe(diag):
     assert not [f for f in lay['falhas'] if f['codigo'] == 'fora_da_area_segura'], lay['falhas']
     for papel in ('titulo', 'texto', 'assinatura'):
         c = lay['caixas_visiveis'][diag['el'][papel]]
-        assert c[1] >= seg[1] - TOL and c[3] <= seg[3] + TOL, (papel, c, seg)
+        assert c[1] >= seg[1] - adia.TOL and c[3] <= seg[3] + adia.TOL, (papel, c, seg)
 
 
 # ------------------------------------------------------------------ o teto de tempo
@@ -328,10 +232,10 @@ def test_repro_b_titulo_cabe_e_logo_fica_na_linha_da_margem(tmp_path, monkeypatc
                                          ('f1080x1920', 1080, 1920), ('f300x600', 300, 600)])
     j = kv.criar_job(tmp_path, 'a')
     # decisao 208: o 300x600 sai do 1080x1920 por tamanho (0,28); o repro e da copia, com o DA juntando de volta
-    conteudo = _com_os_pequenos_juntados(j['job'], te.montar(j['job']))
-    gid = _familia_de(conteudo, REF)
+    conteudo = adia.com_os_pequenos_juntados(j['job'], te.montar(j['job']))
+    gid = alei.familia_de(conteudo, adia.REF)
     el = {p: 'el%d' % lid for p, lid in j['ids'].items()}
-    versao = _versao_limpa(conteudo, gid)
+    versao = adia.versao_limpa(conteudo, gid)
     qb = [{'elemento': el['titulo'], 'layer_id': j['ids']['titulo'], 'manter': [], 'inseridas': [4],
            'origem': 'da', 'aprovada': True}]
     eds = []
@@ -339,7 +243,7 @@ def test_repro_b_titulo_cabe_e_logo_fica_na_linha_da_margem(tmp_path, monkeypatc
 
     def rep():
         r = conteudo['editar']({'familia': gid, 'versao': versao, 'edicoes': eds, 'quebras': qb}, 'fixture_de_teste')
-        m = next(x for x in r['membros'] if x['formato'] == REF)
+        m = next(x for x in r['membros'] if x['formato'] == adia.REF)
         return {e['id']: e['caixa'] for e in m['palco']['elementos']}, m, r
     c, _m, _r = rep()
     eds.append({'elemento': el['titulo'], 'acao': 'escalar',
@@ -355,13 +259,13 @@ def test_repro_b_titulo_cabe_e_logo_fica_na_linha_da_margem(tmp_path, monkeypatc
                 'dx': round((m['quadro']['margem'][0] - c[el['assinatura']][0]) / W, 6), 'dy': 0.0})
     _c, _m, r = rep()
     membro = next(x for x in r['membros'] if x['formato'] == 'f300x600')
-    caixas = _caixas_previa(membro)
+    caixas = adia.caixas_previa(membro)
     w = float(membro['palco']['largura'])
     titulo, logo = caixas[el['titulo']], caixas[el['assinatura']]
     assert (titulo[2] - titulo[0]) / w <= 0.95, (titulo, w)
     assert abs(logo[0] - membro['quadro']['margem'][0]) / w <= 0.002, (logo, membro['quadro'])
     # e o "Salvar e seguir" grava o mesmo
-    escolhas = {g: {'versao': _versao_limpa(conteudo, g), 'edicoes': []} for g in conteudo['familias']}
+    escolhas = {g: {'versao': adia.versao_limpa(conteudo, g), 'edicoes': []} for g in conteudo['familias']}
     escolhas[gid] = {'versao': r['versao'], 'edicoes': eds, 'quebras': qb}
-    ds = _salvar(j['job'], conteudo, escolhas, kv.passo_2(j['funcoes']), ['f300x600', REF])
-    _confere_igual(membro, ds['f300x600'])
+    ds = adia.salvar(j['job'], conteudo, escolhas, kv.passo_2(j['funcoes']), ['f300x600', adia.REF])
+    adia.confere_igual(membro, ds['f300x600'])

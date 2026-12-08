@@ -12,7 +12,7 @@ import pytest
 import sinteticos
 from vapt import leitor, plataforma
 from vapt.sugestao import miniaturas as mm
-from test_sugestao_apoio import valor_rotulado
+from apoio.sugestao import valor_rotulado
 
 
 # ------------------------------------------------------------------ laudo/1 sintetico, so com o que a regra le

@@ -1765,8 +1765,8 @@ AGUARDA_CONFERENCIA_COM_MOTIVO = ('As funções e o Design system estão preench
 # revisao 0.9.3: todo codigo da conferencia do motor (vapt.briefing.modelo.conferir) tem a frase para o DA, o passo
 # onde ele se resolve (DESTINO_DO_MOTIVO: 'lido', 'funcoes', 'design' ou 'pecas'; None quando a tela nao tem o
 # controle e a frase manda pedir ajuda ao Claude) e o nome curto da lista da espera
-# (CURTO_DO_MOTIVO). {camadas}: o nome das camadas; {funcoes}: o nome das funcoes delas (testes/test_tela_revisao_093.py
-# percorre todos os codigos)
+# (CURTO_DO_MOTIVO). {camadas}: o nome das camadas; {funcoes}: o nome das funcoes delas
+# (testes/test_tela_espera_das_familias.py percorre todos os codigos)
 MOTIVOS_DA_CONFERENCIA = {
     'pendente_obrigatorio': ('Uma escolha obrigatória do briefing ainda está sem valor. Abra a lista Faltam, no alto da '
                              'tela, e resolva o primeiro item.'),

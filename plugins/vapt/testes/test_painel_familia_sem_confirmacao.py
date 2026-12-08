@@ -18,10 +18,8 @@ em Aprovar recusa o formato com a mesma frase, nunca com a de render novo.
 O job e o sintetico de test_tela_salvar, com as fixtures de test_render_familia_sem_confirmacao."""
 import pytest
 
-import test_confirmacao_da_galeria as tcg
-import test_render_familia_sem_confirmacao as trf
-from test_render_familia_sem_confirmacao import sem_familia  # noqa: F401  (a fixture do job com a familia de antes)
-from test_tela_salvar import job, modelo  # noqa: F401  (as fixtures do job sintetico)
+from apoio import confirmacao as aconf
+from apoio import sem_confirmacao as asem
 from vapt.briefing import modelo as mb
 from vapt.derivacao import nucleo as nd
 from vapt.entrega import nucleo_aprovar
@@ -30,7 +28,18 @@ from vapt.tela import ato_aprovar as taa
 from vapt.tela import estado as te
 from vapt.tela import tarefas as tt
 
-IDS = trf.IDS
+
+@pytest.fixture
+def job(job_hostil):
+    return job_hostil
+
+
+@pytest.fixture(scope='module')
+def modelo(modelo_hostil):
+    return modelo_hostil
+
+
+IDS = asem.IDS
 TEXTO = 'Falta confirmar a família. Depois, clique em Salvar e seguir.'
 ROTULO = 'Falta confirmar a família'
 SEM_FAMILIA = 'familia_sem_confirmacao'
@@ -53,7 +62,7 @@ def test_formato_sem_familia_nao_pede_render_nem_entra_no_renderizar_todos(sem_f
         # n 225 (resposta 7): o rotulo proprio, nunca "Layout pronto"
         assert (x['situacao'], x['rotulo'], x['pode_aprovar']) == (SEM_FAMILIA, ROTULO, False), x
         assert fid not in painel['afetados']
-        trf._sem_proibido(x['motivo'])
+        asem.sem_proibido(x['motivo'])
     # os da familia confirmada (no modo de teste, que o render aceita) seguem pedindo render
     for fid in dentro:
         if linhas[fid]['situacao'] in te.PEDEM_RENDER:
@@ -68,8 +77,8 @@ def test_formato_sem_familia_nao_pede_render_nem_entra_no_renderizar_todos(sem_f
 def test_job_de_antes_sem_derivar_nao_tem_formato_para_renderizar(job, modelo):
     """O job gravado antes da 0.19.4: as familias do briefing nao valem mais, mesmo com a derivacao confirmada. O
     render pula todos, e o "Renderizar todos" fica sem formato."""
-    tcg._salvo(job, modelo)
-    tcg._de_antes(job)
+    aconf.salvo(job, modelo)
+    aconf.de_antes(job)
     painel = te.painel_dos_formatos(job)
     assert painel['afetados'] == []
     derivados = [x for x in painel['formatos'] if x['situacao'] != 'sem_derivacao']
@@ -176,7 +185,7 @@ def test_painel_com_render_em_dia_ou_aprovado_avisa_e_desliga_o_aprovar(sem_fami
         assert (x['situacao'], x['rotulo'], x['motivo']) == (SEM_FAMILIA, ROTULO, TEXTO), x
         assert x['pode_aprovar'] is False and x['pede_render'] is False and fid not in painel['afetados'], x
         assert x['rotulo'] not in ('Layout pronto', 'Render desatualizado', 'Renderizado', 'Aprovado'), x
-        trf._sem_proibido(x['motivo'])
+        asem.sem_proibido(x['motivo'])
     # a familia confirmada (no modo de teste, que o render aceita) segue como antes
     assert (linhas[dentro[0]]['situacao'], linhas[dentro[0]]['pode_aprovar']) == ('aprovado', False)
     assert (linhas[dentro[1]]['situacao'], linhas[dentro[1]]['pode_aprovar']) == ('renderizado', True)
@@ -207,18 +216,18 @@ def test_aprovar_recusa_a_familia_sem_confirmacao_com_a_frase_do_painel(sem_fami
     job, fora, dentro = sem_familia
     conf = nucleo_aprovar.conferir(job, fora + dentro)
     for fid in fora:
-        assert SEM_FAMILIA in tcg._codigos(conf['formatos'][fid]['falhas']), fid
+        assert SEM_FAMILIA in aconf.codigos(conf['formatos'][fid]['falhas']), fid
     for fid in dentro:
-        assert SEM_FAMILIA not in tcg._codigos(conf['formatos'][fid]['falhas']), fid
+        assert SEM_FAMILIA not in aconf.codigos(conf['formatos'][fid]['falhas']), fid
     with pytest.raises(taa.ErroAtoAprovar) as e:
         taa.ato_de_aprovar(job).preparar({'formatos': fora}, tt.Tarefa(tt.TAREFA_PREPARO, fora, marcador=False))
     assert e.value.motivo == taa.MOTIVO_FALHA
     texto = tt.texto_do_motivo(e.value.motivo, e.value.resposta)
-    nomes = trf._nomes(job, fora)
+    nomes = asem.nomes(job, fora)
     assert texto.startswith('Falta confirmar a família do') and 'Depois, clique em Salvar e seguir.' in texto
     assert all(n in texto for n in nomes), texto
     assert 'render' not in texto, texto
-    trf._sem_proibido(texto)
+    asem.sem_proibido(texto)
 
 
 def test_frase_do_aprovar_poe_a_familia_antes_do_render():
@@ -233,4 +242,4 @@ def test_frase_do_aprovar_poe_a_familia_antes_do_render():
                              'seguir.'), varios
     for texto in (um, varios):
         assert 'render' not in texto, texto
-        trf._sem_proibido(texto)
+        asem.sem_proibido(texto)

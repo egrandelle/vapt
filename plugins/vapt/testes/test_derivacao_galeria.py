@@ -3,7 +3,7 @@
 
 Nenhum formato volta ao DA sem sugestao e nunca ha mestre por orientacao: na troca de orientacao e na proporcao fora
 da faixa, o motor monta de 3 a 4 variantes de fato diferentes, so com os blocos do KV, e o DA escolhe uma e ajusta.
-So previa em memoria: nada e gravado. Os KVs daqui sao sinteticos (os geradores de test_derivacao_apoio)."""
+So previa em memoria: nada e gravado. Os KVs daqui sao sinteticos (os geradores de apoio.derivacao)."""
 import itertools
 import json
 import math
@@ -12,7 +12,9 @@ import time
 
 import pytest
 
-import test_derivacao_apoio as ap
+from apoio import derivacao as ap
+from apoio import leitura as alei
+from apoio import galeria as agal
 from vapt import arquivos, contratos, limites
 from vapt.derivacao import escala as mesc
 from vapt.derivacao import galeria as mg
@@ -23,14 +25,6 @@ DEVOLVIDOS = ('troca_forte_de_orientacao', 'troca_de_orientacao_quadrado', 'fora
 TOL = 1.0
 ORCAMENTO_S = 2.0  # teto da previa ao vivo para as 4 variantes de um formato (o prototipo levou de 0,08 a 0,2 s)
 IDS_DO_MOTOR = re.compile(r'\bel\d+|derivacao\.|_[a-z]')
-
-
-def _kv_horizontal():
-    """O KV horizontal 400 x 200 de test_derivacao_apoio, com um grafismo fino que sangra em cima e embaixo e uma arte
-    que sangra em tres lados (35% do canvas), os dois logo acima do fundo na pilha (embaixo do conteudo)."""
-    base = ap.laudo()['camadas']
-    cams = base[:1] + [ap.camada(70, 'pixel', [226, 0, 232, 200]), ap.camada(80, 'pixel', [260, 0, 400, 200])] + base[1:]
-    return ap.laudo(camadas=cams), {**ap.FUNCOES, 70: 'grafismo', 80: 'imagem'}
 
 
 def _kv_vertical():
@@ -60,7 +54,7 @@ def _job(kv_fn, formatos, regras=None):
 @pytest.fixture(scope='module')
 def galerias():
     saida = []
-    for kv_fn, fmts in ((_kv_horizontal, FORMATOS_H), (_kv_vertical, FORMATOS_V)):
+    for kv_fn, fmts in ((agal.kv_horizontal, FORMATOS_H), (_kv_vertical, FORMATOS_V)):
         ctx, kv, devolvidos = _job(kv_fn, fmts)
         assert len(devolvidos) == len(fmts)
         for f in devolvidos:
@@ -68,16 +62,12 @@ def galerias():
     return saida
 
 
-def _centro(c):
-    return (c[0] + c[2]) / 2.0, (c[1] + c[3]) / 2.0
-
-
 def _distancia(kv, f, a, b):
     """Media do deslocamento do centro de cada elemento de conteudo entre duas variantes, sobre a diagonal."""
     diag = math.hypot(f['largura'], f['altura'])
     ca = {e['id']: e['caixa'] for e in a['elementos']}
     cb = {e['id']: e['caixa'] for e in b['elementos']}
-    ds = [math.dist(_centro(ca[e['id']]), _centro(cb[e['id']])) / diag
+    ds = [math.dist(alei.centro(ca[e['id']]), alei.centro(cb[e['id']])) / diag
           for e in kv['elementos'] if ms.conteudo_da_derivacao(e)]
     return sum(ds) / len(ds)
 
@@ -175,7 +165,7 @@ def test_espelhado_no_quadrado_descreve_a_ordem_que_desenha():
 def test_galeria_e_deterministica(galerias):
     for ctx, kv, f, vs in galerias[:4]:
         assert json.dumps(mg.variantes(ctx, kv, f), sort_keys=True) == json.dumps(vs, sort_keys=True)
-    laudo, funcoes = _kv_horizontal()
+    laudo, funcoes = agal.kv_horizontal()
     b = ap.briefing(funcoes=funcoes, formatos=[ap.formato('v', 300, 600)])
     ctx2 = nd.contexto(laudo, b)
     a = mg.variantes(ctx2, nd.mestre_do_kv(ctx2), b['formatos'][0])
@@ -197,7 +187,7 @@ def test_sem_elemento_fora_sem_sobreposicao_nova_e_com_o_piso_da_133(galerias):
 def test_falha_da_135_e_conferida_contra_a_mestre_verdadeira():
     """A distancia minima entre conteudo (135) vem da mestre do KV, nunca da mestre sintetica do fluxo: o par que a
     variante aproxima demais aparece em falhas_obrigatorias com o codigo e os dois elementos."""
-    ctx, kv, devolvidos = _job(_kv_horizontal, [('v', 300, 600)])
+    ctx, kv, devolvidos = _job(agal.kv_horizontal, [('v', 300, 600)])
     f = devolvidos[0]
     v = mg.variantes(ctx, kv, f)[0]
     cx = {e['id']: e['caixa'] for e in v['elementos']}
@@ -242,7 +232,7 @@ def test_ids_das_versoes_desfazem_nos_parametros(galerias):
 
 
 # ------------------------------------------------------------------ avisos
-def _avisos(galerias, fid, kv_fn=_kv_horizontal):
+def _avisos(galerias, fid, kv_fn=agal.kv_horizontal):
     return {a['codigo']: (v['id'], a) for _c, kv, f, vs in galerias if f['id'] == fid for v in vs for a in v['avisos']}
 
 
@@ -259,7 +249,7 @@ def test_aviso_de_fundo_com_menos_de_30_por_cento_visivel(galerias):
 
     def kv_fundo(tipo):
         def kv():
-            laudo, funcoes = _kv_horizontal()
+            laudo, funcoes = agal.kv_horizontal()
             # o fundo para 8 px antes da base: ainda e fundo de cena (derivacao.bloco_fundo_fracao), sem cobrir o canvas
             cams = [ap.camada(1, tipo, [0, 0, 400, 192])] + laudo['camadas'][1:]
             return ap.laudo(camadas=cams), funcoes
@@ -287,14 +277,14 @@ def test_aviso_de_sangria_da_arte_que_mudou_so_na_imagem_livre(galerias):
 
 def test_aviso_de_conteudo_secundario_que_nao_cabe():
     regras = dict(ap.REGRAS, titulo='constante', texto_de_apoio='constante', logo_principal='constante')
-    ctx, kv, devolvidos = _job(_kv_horizontal, [('fino', 60, 200)], regras=regras)
+    ctx, kv, devolvidos = _job(agal.kv_horizontal, [('fino', 60, 200)], regras=regras)
     vs = mg.variantes(ctx, kv, devolvidos[0])
     assert vs and all(any(a['codigo'] == 'conteudo_nao_cabe' for a in v['avisos']) for v in vs)
 
 
 # ------------------------------------------------------------------ grupo de 0,3
 def test_variante_para_grupo_aplica_uma_estrutura_a_todos_pelo_pior_membro():
-    ctx, kv, devolvidos = _job(_kv_horizontal, [('v', 300, 600), ('alto', 1080, 1920), ('v2', 320, 600)])
+    ctx, kv, devolvidos = _job(agal.kv_horizontal, [('v', 300, 600), ('alto', 1080, 1920), ('v2', 320, 600)])
     ps = [max(f['largura'], f['altura']) / min(f['largura'], f['altura']) for f in devolvidos]
     assert max(ps) - min(ps) <= limites.valor('derivacao.grupo_proporcao_dif_max')
     g = mg.variante_para_grupo(ctx, kv, devolvidos, 'reorganizado')
@@ -325,7 +315,7 @@ def test_galeria_e_so_previa_nada_e_gravado(monkeypatch):
 
 
 def test_quatro_variantes_cabem_na_previa_ao_vivo():
-    ctx, kv, devolvidos = _job(_kv_horizontal, [('v', 300, 600)])
+    ctx, kv, devolvidos = _job(agal.kv_horizontal, [('v', 300, 600)])
     mg.variantes(ctx, kv, devolvidos[0])
     t0 = time.perf_counter()
     vs = mg.variantes(ctx, kv, devolvidos[0])
@@ -333,7 +323,7 @@ def test_quatro_variantes_cabem_na_previa_ao_vivo():
 
 
 def test_limite_de_variantes_e_respeitado():
-    ctx, kv, devolvidos = _job(_kv_horizontal, [('v', 300, 600)])
+    ctx, kv, devolvidos = _job(agal.kv_horizontal, [('v', 300, 600)])
     assert len(mg.variantes(ctx, kv, devolvidos[0], limite=2)) == 2
 
 
@@ -487,7 +477,7 @@ def test_solver_que_nao_fecha_nao_vira_aviso_de_conteudo_que_nao_cabe(monkeypatc
 def test_textos_da_conferencia_falam_como_a_tela(galerias, monkeypatch):
     """Os textos de falha e aviso vao a tela como estao: a tela diz versao e KV, nunca variante nem mestre."""
     textos = [a['texto'] for _c, _kv, _f, vs in galerias for v in vs for a in v['avisos'] + v['falhas_obrigatorias']]
-    ctx, kv, devolvidos = _job(_kv_horizontal, [('v', 300, 600)])
+    ctx, kv, devolvidos = _job(agal.kv_horizontal, [('v', 300, 600)])
     f = devolvidos[0]
     v = mg.variantes(ctx, kv, f)[0]
     cx = {e['id']: e['caixa'] for e in v['elementos']}
@@ -503,3 +493,57 @@ def test_textos_da_conferencia_falam_como_a_tela(galerias, monkeypatch):
     assert any('KV' in x for x in textos)
     for x in textos:
         assert 'mestre' not in x.lower() and 'variante' not in x.lower(), x
+
+
+def test_versao_limpa_fora_do_primeiro_lote_entra(monkeypatch):
+    """Achado 2: as versoes com falha do primeiro lote completavam o minimo e o laco parava; a limpa que vinha depois
+    nunca chegava ao solver. Aqui so a ultima candidata limpa enviada fica sem falha (as outras ganham uma falha de
+    teste), e ela abre a galeria."""
+    ctx, kv, fs = agal.kv_a_derivado([('q1080', 1080, 1080)])
+    f = fs['q1080']
+    cf = mg._contexto(ctx, kv, f)
+    cands = []
+    for p in mg._parametros(cf):
+        v = mg.gerar(cf, p)
+        if v is not None:
+            v['nota_previa'] = mg.nota(cf, v, mg.falhas_previstas(cf, v['caixas'], v['sangra']))
+            v['id'] = mg._id(p)
+            cands.append(v)
+    cands.sort(key=lambda v: -v['nota_previa'])
+    duplicada = limites.valor('derivacao.galeria_duplicada_distancia_max')
+    enviadas = []
+    for v in cands:
+        if not any(mg.distancia(cf, v, k) < duplicada for k in enviadas):
+            enviadas.append(v)
+    lote = int(limites.valor('derivacao.galeria_candidatas_ao_solver'))
+    limpas = [k for k, v in enumerate(enviadas) if not mg._saida(cf, mg._resolvida(cf, v), 0)['falhas_obrigatorias']]
+    assert limpas and limpas[-1] >= lote, (len(enviadas), limpas)
+    alvo = enviadas[limpas[-1]]['id']
+    real = mg._saida
+
+    def saida(cf_, r, ordem):
+        out = real(cf_, r, ordem)
+        if r['id'] != alvo:
+            out['falhas_obrigatorias'] = out['falhas_obrigatorias'] + [mg._item('teste', 'Falha de teste.', [])]
+        return out
+    monkeypatch.setattr(mg, '_saida', saida)
+    vs = mg.variantes(ctx, kv, f)
+    assert vs[0]['id'] == alvo and not vs[0]['falhas_obrigatorias'], [v['id'] for v in vs]
+
+
+def test_bloco_que_o_solver_esmaga_e_falha(monkeypatch):
+    """Achado 1 do revisor geral: o icone que o solver levava a 2 px so pesava na nota, e a versao saia limpa e em
+    primeiro. Agora o bloco esmagado e falha, com a frase para o DA."""
+    ctx, kv, fs = agal.kv_a_derivado([('w970x250', 970, 250)])
+    real = mg._resolver
+
+    def esmaga(cf, caixas, sangra):
+        cx, falha = real(cf, caixas, sangra)
+        c = cx['el5']
+        return dict(cx, el5=[c[0], c[1], c[0] + 2.0, c[1] + 2.0]), falha
+    monkeypatch.setattr(mg, '_resolver', esmaga)
+    vs = mg.variantes(ctx, kv, fs['w970x250'])
+    for v in vs:
+        f = [x for x in v['falhas_obrigatorias'] if x['codigo'] == 'bloco_esmagado']
+        assert f and f[0]['elementos'] == ['el5'], (v['id'], v['falhas_obrigatorias'])
+        assert f[0]['texto'] == 'Nesta versão, o ajuste final encolhe demais o grafismo.'

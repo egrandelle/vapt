@@ -13,7 +13,8 @@ import time
 
 import pytest
 
-import test_tela_palco as tp
+from apoio import moldura as amol
+from apoio import pagina as apag
 from vapt.tela import atos as ta
 from vapt.tela import estado as te
 from vapt.tela import preferencias as tpref
@@ -33,13 +34,6 @@ JS_TINTAS = '''() => {
 }'''
 
 
-@pytest.fixture
-def pw():
-    from playwright.sync_api import sync_playwright
-    with sync_playwright() as p:
-        yield p
-
-
 @pytest.fixture(scope='module')
 def job_kv(tmp_path_factory):
     from vapt.chromium import navegador
@@ -51,28 +45,14 @@ class _Tela:
     """O servidor da tela com o arquivo de preferencias e a pagina num Chromium com o esquema de cores escolhido."""
 
     def __init__(self, pw, job, preferencias, esquema):
-        from vapt.chromium import navegador
         conteudo = te.montar(job)
         self.srv = ts.ServidorTela(conteudo, pasta=job, modo_teste=True, atos=ta.atos_do_job(job, conteudo=conteudo),
                                    preferencias=preferencias)
         self.srv.__enter__()
-        self.nav = pw.chromium.launch(headless=True, args=list(navegador.ARGUMENTOS))
-        self.pg = self.nav.new_context(viewport={'width': 1366, 'height': 768}, device_scale_factor=1,
-                                       color_scheme=esquema).new_page()
-        try:
-            self.pg.goto(self.srv.url_entrada, wait_until='commit')
-        except Exception:  # noqa: BLE001 - o 204 nao completa a navegacao
-            pass
-        # com a maquina carregada, a resposta 204 da entrada as vezes chega depois e interrompe a pagina: uma tentativa
-        # a mais
-        for tentativa in range(2):  # numero-neutro: duas tentativas
-            try:
-                self.pg.goto(self.srv.url_pagina, wait_until='load')
-                break
-            except Exception:  # noqa: BLE001 - a navegacao interrompida pela 204 atrasada
-                if tentativa:
-                    raise
-        tp._esperar(self.pg, tp.JS_PRONTO)
+        self.nav = apag.lancar(pw)
+        # a entrada vai pelo pedido do contexto (apoio.pagina): a resposta 204 nao corre mais com a navegacao da pagina,
+        # que antes pedia uma tentativa a mais com a maquina carregada
+        self.pg = apag.Pagina.abrir(self.nav, self.srv, janela=(1366, 768), passo=None, tema=esquema).pg
 
     def __enter__(self):
         return self.pg
@@ -89,8 +69,9 @@ def _pressionado(pg):
 
 def _funcoes(pg):
     pg.evaluate('() => document.querySelector("#passos [data-passo=funcoes]").click()')
-    tp._esperar(pg, '() => document.querySelector("#palco-kv .mundo") ? "1" : ""')
-    time.sleep(0.3)  # numero-neutro: segundos, o palco termina de montar
+    # o .mundo entra no palco do KV com as pecas e os trechos ja montados (tela.js, desenharPalco); as cores herdadas
+    # nao esperam fonte nem imagem
+    apag.esperar(pg, '() => document.querySelector("#palco-kv .mundo") ? "1" : ""')
 
 
 def test_sem_tema_guardado_segue_o_sistema_e_a_peca_fica_com_a_tinta_dela(pw, job_kv, tmp_path):
@@ -112,12 +93,11 @@ def test_tema_claro_troca_na_hora_e_fica_guardado(pw, job_kv, tmp_path):
     arq = tmp_path / 'dados-plugin' / tpref.ARQUIVO
     arq.parent.mkdir()
     with _Tela(pw, job_kv, arq, 'dark') as pg:
-        pg.evaluate('() => document.getElementById("tema-claro").click()')
-        tp._esperar(pg, '() => document.documentElement.getAttribute("data-theme") || ""', 'light')
+        # o servidor grava o arquivo antes de responder ao POST /preferencias
+        with pg.expect_response('**/preferencias'):
+            pg.evaluate('() => document.getElementById("tema-claro").click()')
+        apag.esperar(pg, '() => document.documentElement.getAttribute("data-theme") || ""', 'light')
         assert _pressionado(pg) == ['light']
-        fim = time.monotonic() + 10  # numero-neutro: segundos de espera pela gravacao
-        while tpref.ler(arq) is None and time.monotonic() < fim:
-            time.sleep(0.1)  # numero-neutro: intervalo do teste
         assert tpref.ler(arq) == 'claro'
         _funcoes(pg)
         t = pg.evaluate(JS_TINTAS)
@@ -126,3 +106,45 @@ def test_tema_claro_troca_na_hora_e_fica_guardado(pw, job_kv, tmp_path):
     with _Tela(pw, job_kv, arq, 'dark') as pg:
         assert pg.evaluate('() => document.documentElement.getAttribute("data-theme")') == 'light'
         assert _pressionado(pg) == ['light']
+
+
+BLEED = {'light': ('rgba(120, 120, 230, 0.26)', 'rgba(60, 60, 200, 0.55)'),
+         'dark': ('rgba(120, 120, 255, 0.2)', 'rgba(150, 150, 255, 0.6)')}
+
+
+def test_sangria_do_mockup_nos_dois_temas_e_a_peca_nao_muda(job_palco, pw):
+    """O formato 400x240 do PSD de test_tela_palco tem o fundo que sangra: a parte de fora fica no tom --bleed, com o
+    tracejado --bleed-stroke em volta, nos dois temas. A sangria nunca pega o clique e sai no Ver limpo. A peca dentro
+    do formato e a mesma imagem nos dois temas. O selo so de ver fica no rodape, depois do passo."""
+    conteudo = te.montar(job_palco)
+    fotos = {}
+    with ts.ServidorTela(conteudo) as srv:
+        nav, pg = apag.pagina_da_tela(pw, srv, 1440, 1000)  # numero-neutro: a janela do mockup
+        try:
+            r = pg.evaluate(amol.JS_RODAPE)
+            assert r['texto'] == 'Só para ver, nada é gravado' and r['estado'] == '', r
+            amol.conferir_rodape(r, 1440, 1000)  # numero-neutro: a janela do mockup
+            apag.abrir_formato(pg, conteudo['estado'], 'perto')
+            for tema in ('light', 'dark'):
+                # o estilo calculado muda na hora; a pagina abre com o movimento reduzido, sem transicao
+                pg.emulate_media(color_scheme=tema)
+                s = pg.evaluate(amol.JS_SANGRIA)
+                assert s['n'] > 0, s
+                bleed, traco = BLEED[tema]
+                assert pg.evaluate(amol.JS_COR, '--bleed') == bleed and pg.evaluate(
+                    amol.JS_COR, '--bleed-stroke') == traco
+                assert all(bleed in f for f in s['fundos']), (tema, s)
+                assert set(s['eventos']) == {'none'} and 'fora' not in ' '.join(s['no_ponto']), s
+                amol.conferir_traco(s, traco)
+                assert s['mundo'] == 'rgb(24, 24, 27)', s
+                # o Ver limpo tira a sangria e o tracejado; a foto da peca dentro do formato, sem nada por cima
+                pg.evaluate('() => document.getElementById("ver-limpo").click()')  # sincrono (classList.toggle)
+                limpo = pg.evaluate(amol.JS_SANGRIA)
+                assert set(limpo['limpo']) == {'none'} and limpo['traco'][0] == 'none', limpo
+                c = pg.evaluate(amol.JS_CAIXA, '#palco .moldura')
+                fotos[tema] = pg.screenshot(clip={'x': c[0] + 2, 'y': c[1] + 2, 'width': c[2] - c[0] - 4,
+                                                  'height': c[3] - c[1] - 4})
+                pg.evaluate('() => document.getElementById("ver-limpo").click()')
+        finally:
+            nav.close()
+    assert fotos['light'] == fotos['dark']

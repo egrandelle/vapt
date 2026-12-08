@@ -16,7 +16,7 @@ import re
 
 import pytest
 
-from conftest import PASTA_PACOTE
+from apoio.job import PASTA_PACOTE
 from vapt import limites
 from vapt.limites import ErroLimite, Limite
 

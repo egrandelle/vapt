@@ -19,7 +19,6 @@ fonte, tempo do "sugestao pacote" e do "sugestao importar") saem na saida do pyt
 VAPT_MEDICAO_SUGESTAO_ROTEIRO existe, num arquivo JSON fora do repositorio.
 
 Tudo sintetico: o PSD e as fontes sao gerados na hora; nenhum arquivo de cliente e lido."""
-import hashlib
 import io
 import json
 import os
@@ -30,12 +29,13 @@ from pathlib import Path
 
 import pytest
 
+from apoio import derivacao as ap
+from apoio import fontes as fap
+from apoio.sugestao import segredos_falsos
+from apoio import job as ajob
+from apoio import servidor as asrv
+from apoio import sugestao_importar as asui
 import sinteticos
-import test_derivacao_apoio as ap
-import test_fontes_apoio as fap
-import test_job_pacotes as tjp
-import test_tela_salvar as tsv
-import test_tela_servidor as tts
 from vapt import cli, contratos, plataforma
 from vapt.briefing import modelo as mb
 from vapt.sugestao import acerto
@@ -44,7 +44,6 @@ from vapt.sugestao import pacote as sp
 from vapt.tela import estado as te
 from vapt.tela import funcoes as tf
 from vapt.tela import rascunho as tr
-from test_sugestao_apoio import segredos_falsos
 
 PLAT = plataforma.obter()
 VARIAVEL_MEDICAO = 'VAPT_MEDICAO_SUGESTAO_ROTEIRO'
@@ -94,8 +93,8 @@ def _psd(pasta, segredo=None):
 
 
 def _fontes(pasta):
-    fap.gravar(pasta, 'inventada-bold.ttf', fap.fonte(ps=sinteticos.FONTE_SINTETICA, familia='FonteInventada'))
-    fap.gravar(pasta, 'inventada-regular.ttf', fap.fonte(ps=sinteticos.FONTE_SINTETICA_2, familia='FonteInventada',
+    ajob.gravar(pasta, 'inventada-bold.ttf', fap.fonte(ps=sinteticos.FONTE_SINTETICA, familia='FonteInventada'))
+    ajob.gravar(pasta, 'inventada-regular.ttf', fap.fonte(ps=sinteticos.FONTE_SINTETICA_2, familia='FonteInventada',
                                                          estilo='Regular', peso=400))
     return pasta
 
@@ -217,13 +216,9 @@ def _pacote(job):
     return contratos.ler(job / 'sugestoes' / 'pacote-modelo.json', 'pacote-modelo/2')
 
 
-def _sha_pacote(job):
-    return hashlib.sha256((job / 'sugestoes' / 'pacote-modelo.json').read_bytes()).hexdigest()
-
-
 def _sugestoes_do_claude(job, ids, sha=None, itens=SUGESTOES):
     """O sugestoes.json que o Claude escreveria depois de ler o pacote: so ids e funcoes do enum."""
-    dados = {'esquema': 'sugestoes/1', 'pacote_sha256': sha or _sha_pacote(job),
+    dados = {'esquema': 'sugestoes/1', 'pacote_sha256': sha or asui.sha_pacote(job),
              'sugestoes': [{'layer_id': ids[n], 'funcao': f, 'alternativa': a} for n, f, a in itens]}
     arq = job / 'sugestoes' / 'sugestoes.json'
     arq.write_text(json.dumps(dados), encoding='utf-8')
@@ -330,18 +325,18 @@ def _confirmar_e_salvar(job, kv, antes_do_rascunho=None):
     """O DA, no modo de teste da tela (como test_tela_salvar.py): as funcoes do passo 2 e o Design system no rascunho,
     cada familia confirmada na janela e "Salvar e seguir"."""
     conteudo = te.montar(job)
-    s = tsv._servidor(job, conteudo)  # noqa: SLF001
+    s = asrv.servidor_tela(job, conteudo)  # noqa: SLF001
     try:
-        biscoito = tts._entrar(s)  # noqa: SLF001
+        biscoito = asrv.entrar(s)  # noqa: SLF001
         if antes_do_rascunho:
             antes_do_rascunho(s, biscoito, conteudo)
         escolhas = {gid: {'versao': f['versoes'][0] if f['versoes'] else None, 'confirmada': False, 'edicoes': []}
                     for gid, f in conteudo['familias'].items()}
-        assert tsv._gravar_rascunho(s, biscoito, escolhas, _passo_2(kv)) == 200  # noqa: SLF001
+        assert asrv.gravar_rascunho(s, biscoito, escolhas, _passo_2(kv)) == 200  # noqa: SLF001
         for gid, f in escolhas.items():
-            assert tsv._ato(s, biscoito, 'familia', {'familia': gid, 'versao': f['versao'],  # noqa: SLF001
+            assert asrv.ato(s, biscoito, 'familia', {'familia': gid, 'versao': f['versao'],  # noqa: SLF001
                                                      'edicoes': f['edicoes']})[1] == 200, gid
-        codigo, c2, _p = tsv._salvar(s, biscoito, job)  # noqa: SLF001
+        codigo, c2, _p = asrv.salvar(s, biscoito, job)  # noqa: SLF001
     finally:
         s.parar()
     assert (codigo, c2) == (200, 200)
@@ -387,7 +382,7 @@ def test_roteiro_da_sugestao(kv_e1, tmp_path, capsys):
         # 2. o "sugestao pacote" do Claude
         env, parede_pacote = _pacote_pela_cli(job)
         medicao['sugestao_pacote_s'] = {'envelope': env['numeros']['tempo_s'], 'parede': round(parede_pacote, 3)}
-        assert 'modo_dados' not in env and env['ids']['pacote_sha256'] == _sha_pacote(job)
+        assert 'modo_dados' not in env and env['ids']['pacote_sha256'] == asui.sha_pacote(job)
         assert env['contagens']['miniaturas'] == len(_permitidas(kv))
         assert env['contagens']['segredos_bloqueados'] >= 1
         assert _pacote_aberto(kv) == []
@@ -425,12 +420,12 @@ def test_roteiro_da_sugestao(kv_e1, tmp_path, capsys):
         assert set(na_tela) == {'sha256', 'sugestoes'}
         assert na_tela['sugestoes'] == validadas['sugestoes']
         assert conteudo['sugestoes']() == na_tela
-        lido = json.loads(tts._pedir(s, '/api/sugestoes', cookie=biscoito)[2])  # noqa: SLF001
+        lido = json.loads(asrv.pedir(s, '/api/sugestoes', cookie=biscoito)[2])  # noqa: SLF001
         assert lido['sugestoes'] == na_tela['sugestoes'] and lido['sha256'] == na_tela['sha256']
         # o que a tela entrega ao DA depois da importacao: o rascunho lido pela pagina (GET /api/rascunho) continua
         # sem passo 2, e as pendencias do passo 2 calculadas com ele ainda pedem a funcao de toda camada visivel,
         # inclusive das que tem sugestao (a sugestao nao vira valor nem na resposta da tela)
-        codigo_r, _cab, corpo_r = tts._pedir(s, '/api/rascunho', cookie=biscoito)  # noqa: SLF001
+        codigo_r, _cab, corpo_r = asrv.pedir(s, '/api/rascunho', cookie=biscoito)  # noqa: SLF001
         assert codigo_r == 200
         rascunho_da_tela = json.loads(corpo_r)['rascunho']
         assert rascunho_da_tela is None or not any(rascunho_da_tela.get(k) for k in tr.CAMPOS_DO_PASSO_2)
@@ -514,7 +509,7 @@ def test_medicao_pacote_aberto_nos_jobs(kv_e1, kv_s1, tmp_path, capsys):
         env, _t = _pacote_pela_cli(kv['job'])
         medir(rotulo, kv, [env])
     kv = _copia(kv_e1, tmp_path / 'E1-antigo')
-    tjp._envelhecer_para_o_modo_c(kv['job'])  # noqa: SLF001 - o mesmo job antigo dos testes de compatibilidade
+    ajob.envelhecer_para_o_modo_c(kv['job'])  # noqa: SLF001 - o mesmo job antigo dos testes de compatibilidade
     env, _t = _pacote_pela_cli(kv['job'])
     medir('E1 antigo do modo c', kv, [env])
     batem = sum(not x['falhas'] for x in linhas)

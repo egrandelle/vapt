@@ -11,11 +11,14 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+import threading
 
 import pytest
 
-import test_fontes_apoio as ap
-from conftest import PASTA_MOTOR, PASTA_PACOTE
+from apoio import fontes as ap
+from apoio.job import PASTA_MOTOR, PASTA_PACOTE
+from apoio import job as ajob
+from vapt import arquivos
 from vapt import arquivos_do_job, caminhos_do_job, contratos, rastro
 from vapt.fontes import casamento, faces_do_disco
 from vapt.job import fases, nucleo
@@ -343,7 +346,7 @@ def leituras_reais(tmp_path_factory):
     saida = {}
     for nome, dados in (('a.ttf', ap.fonte(ps='Inventada-Bold')),
                         ('b.ttf', ap.fonte(ps='Outra-Regular', familia='Outra', estilo='Regular', peso=400))):
-        arq = ap.gravar(base / 'origem', nome, dados)
+        arq = ajob.gravar(base / 'origem', nome, dados)
         r = leitura.ler(arq, base / ('saida-' + nome), base / ('trabalho-' + nome))
         assert r['situacao'] == 'lida', r
         saida[nome] = r['leitura']
@@ -503,3 +506,34 @@ def test_o_ast_aceita_o_import_do_proprio_modulo():
     fonte = ('def f():\n    from vapt import caminhos_do_job, arquivos_do_job\n'
              '    from vapt.fontes import faces_do_disco\n    import vapt.caminhos_do_job as caminhos_do_job\n')
     assert _colisoes(fonte, 'x.py') == []
+
+
+@pytest.mark.skipif(sys.platform != 'win32', reason='so o Windows recusa trocar o arquivo aberto')
+def test_gravacao_atomica_espera_o_leitor_soltar_o_arquivo(tmp_path, monkeypatch):
+    arq = tmp_path / 'rascunho.json'
+    arq.write_bytes(b'antes')
+    leitor = open(arq, 'rb')
+    recusada = threading.Event()
+    trocar = arquivos.os.replace
+
+    def trocar_e_avisar(origem, destino):
+        try:
+            return trocar(origem, destino)
+        except PermissionError:
+            recusada.set()
+            raise
+    monkeypatch.setattr(arquivos.os, 'replace', trocar_e_avisar)
+
+    def soltar():
+        # o leitor solta o arquivo depois da primeira troca recusada
+        recusada.wait(30)  # numero-neutro: segundos de teto do teste
+        leitor.close()
+    t = threading.Thread(target=soltar)
+    t.start()
+    try:
+        arquivos.gravar_bytes_atomico(arq, b'depois')
+    finally:
+        t.join()
+        leitor.close()
+    assert arq.read_bytes() == b'depois'
+    assert not [p for p in tmp_path.iterdir() if p.name.startswith(arquivos.PREFIXO_TEMPORARIO)]

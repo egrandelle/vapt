@@ -14,8 +14,9 @@ from types import SimpleNamespace
 import pytest
 
 import vapt
-from conftest import linhas_do_rastro, rastro_do_job
-from test_sugestao_apoio import camada, laudo
+from apoio.leitura import linhas_do_rastro, rastro_do_job
+from apoio.sugestao import camada, laudo
+from apoio import sugestao_importar as asui
 from vapt import contratos, rastro
 from vapt.plataforma import Plataforma, ResultadoFilho
 from vapt.resultado import Codigo, Resultado
@@ -32,17 +33,11 @@ def _pasta_job(tmp_path, estado=None):
     return job
 
 
-def _estado_valido():
-    return {'esquema': 'estado/1', 'job_id': '0' * 32, 'criado_em': '2026-10-29T10:00:00-03:00',
-            'atualizado_em': '2026-10-29T10:00:00-03:00', 'motor_versao': '0.1.0', 'entradas': {}, 'fases': {},
-            'proxima': {'tipo': 'concluido', 'fase': None, 'o_que_fazer': 'nada'}}
-
-
 def _job_com_laudo(tmp_path):
     """Job falso com estado/1 e laudo/1 validos, no padrao de test_sugestao_pacote."""
     la = laudo([camada(1, 'Fundo Ficticio'), camada(2, 'Titulo Ficticio', tipo='texto', texto='Oferta')])
     job = tmp_path / 'job'
-    estado = _estado_valido()
+    estado = asui.estado_do_job()
     estado['entradas'] = {'entrada/kv.psd': {'sha256': la['origem']['sha256'], 'bytes': 1234,
                                              'congelada_em': '2026-10-29T10:00:00-03:00'}}
     contratos.gravar(job / 'estado.json', estado, 'estado/1')

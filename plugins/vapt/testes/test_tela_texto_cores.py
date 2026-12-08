@@ -46,11 +46,15 @@ import sys
 
 import pytest
 
+from apoio import job as ajob
+from apoio import material as amat
+from apoio import relato as arel
 from vapt.derivacao import quebras as mq
 from vapt.render import derivado as rd
 from vapt.render import texto as rt
 from vapt.tela import edicao
 from vapt.tela import estado as te
+
 
 PRETO, AZUL = '#000000', '#0000FF'
 ESCALA = 0.5
@@ -411,13 +415,13 @@ def _psd_tres_linhas(destino, ps):
     from PIL import Image
     from psd_tools import PSDImage
 
-    import test_fontes_apoio as fap
-    import test_render_apoio as rap
+    from apoio import fontes as fap
+    from apoio import render as rap
     p = PSDImage.new('RGB', (640, 320), color=(255, 255, 255))
     p.create_pixel_layer(Image.new('RGBA', (640, 320), (240, 236, 220, 255)), name='fundo-sintetico')
     t = p.create_pixel_layer(Image.new('RGBA', (220, 180), (20, 20, 20, 255)), name='tres-linhas', top=20, left=20)
     trechos = ['\r'.join(LINHAS_PRETAS) + '\r', LINHA_AZUL]
-    bruto = fap._engine([(s, 0, 25.0, 0) for s in trechos], [ps])
+    bruto = fap.engine([(s, 0, 25.0, 0) for s in trechos], [ps])
     partes = bruto.split(b'/Values [ 1.0 0.1 0.2 0.3 ]')
     assert len(partes) == len(trechos) + 1
     ed = partes[0]
@@ -440,20 +444,20 @@ def _psd_tres_linhas(destino, ps):
     t._record.tagged_blocks[fap.Tag.TYPE_TOOL_OBJECT_SETTING] = fap.TaggedBlock(
         key=fap.Tag.TYPE_TOOL_OBJECT_SETTING, data=tysh)
     p.create_pixel_layer(Image.new('RGBA', (60, 60), (0, 120, 60, 255)), name='quadrado-sintetico', top=240, left=560)
-    return rap._salvar(p, destino)
+    return rap.salvar_psd(p, destino)
 
 
 @pytest.fixture(scope='module')
 def job_tres_linhas(tmp_path_factory):
-    import test_derivacao_apoio as ap
-    import test_fontes_apoio as fap
+    from apoio import derivacao as ap
+    from apoio import fontes as fap
     from vapt import contratos
     from vapt.briefing import modelo as mb
     from vapt.job import nucleo
     from vapt.render import autoteste
     base = tmp_path_factory.mktemp('tres-cores')
     fontes = base / 'origem-fontes'
-    fap.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
+    ajob.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
     job = base / 'job'
     nucleo.criar(job, _psd_tres_linhas(base / 'origem' / 'kv.psd', autoteste.NOME_PS), fontes=[fontes])
     r = nucleo.proxima(job, todas=True)
@@ -1449,40 +1453,39 @@ LINHAS_DOIS_CORPOS = ('HAX O', 'HOAXAV', 'OX VA')
 
 
 def _psd_dois_corpos(destino, ps):
-    """PSD 540 x 960 como o do relato da 0.9.4 (test_tela_revisao_094._psd): o titulo de tres linhas, as duas primeiras
+    """PSD 540 x 960 como o do relato da 0.9.4 (apoio.relato.psd): o titulo de tres linhas, as duas primeiras
     a 60 pt e a ultima a 36 pt, com a camada de pixels no topo da tinta da primeira linha, e o logo."""
     from PIL import Image
     from psd_tools import PSDImage
 
-    import test_fontes_apoio as fap
-    import test_render_apoio as rap
-    import test_tela_palco as tp
+    from apoio import fontes as fap
+    from apoio import render as rap
     p = PSDImage.new('RGB', (540, 960), color=(255, 255, 255))
     p.create_pixel_layer(Image.new('RGBA', (540, 960), (0, 140, 70, 255)), name='fundo-sintetico')
     corpos = (CORPO_GRANDE, CORPO_GRANDE, CORPO_PEQUENO)
-    larga = max(fap.largura(t, c, avancos=tp.AVANCOS) for t, c in zip(LINHAS_DOIS_CORPOS, corpos))
+    larga = max(fap.largura(t, c, avancos=amat.AVANCOS) for t, c in zip(LINHAS_DOIS_CORPOS, corpos))
     alto = int(1.2 * sum(corpos))
     topo, esq = 89, 30
     t = p.create_pixel_layer(Image.new('RGBA', (int(larga) + 2, alto), (20, 20, 20, 255)), name='titulo-sintetico',
                              top=topo, left=esq)
     trechos = [('\r'.join(LINHAS_DOIS_CORPOS[:2]) + '\r', 0, CORPO_GRANDE, 0),
                (LINHAS_DOIS_CORPOS[2], 0, CORPO_PEQUENO, 0)]
-    fap._virar_texto(t, trechos, [ps], larga, x=float(esq), y=float(topo + CORPO_GRANDE * 0.7))
+    fap.virar_texto(t, trechos, [ps], larga, x=float(esq), y=float(topo + CORPO_GRANDE * 0.7))
     p.create_pixel_layer(Image.new('RGBA', (140, 80), (255, 255, 255, 255)), name='logo-sintetico', top=850, left=380)
-    return rap._salvar(p, destino)
+    return rap.salvar_psd(p, destino)
 
 
 @pytest.fixture(scope='module')
 def dois_corpos(tmp_path_factory):
-    import test_derivacao_apoio as ap
-    import test_fontes_apoio as fap
+    from apoio import derivacao as ap
+    from apoio import fontes as fap
     from vapt import contratos
     from vapt.briefing import modelo as mb
     from vapt.job import nucleo
     from vapt.render import autoteste
     base = tmp_path_factory.mktemp('dois-corpos')
     fontes = base / 'origem-fontes'
-    fap.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
+    ajob.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
     job = base / 'job'
     nucleo.criar(job, _psd_dois_corpos(base / 'origem' / 'kv.psd', autoteste.NOME_PS), fontes=[fontes])
     r = nucleo.proxima(job, todas=True)
@@ -1506,23 +1509,22 @@ def test_pagina_poe_a_base_do_texto_editado_na_do_kv_de_dois_corpos(dois_corpos,
     # o DA deixa so a linha de corpo menor: o primeiro trecho do texto editado tem outro corpo que a primeira linha do
     # KV, e a pagina mede a subida dela nos trechos dela (ancora_kv['trechos']); a caixa da tela bate com a do motor
     # (antes a tela punha o texto acima da linha de base do KV, o que a subida da linha do KV passa da do corpo menor)
-    import test_tela_edicao as ted
-    import test_tela_revisao_094 as r094
+    from apoio import pagina as ted
     texto = LINHAS_DOIS_CORPOS[2]
     vista = {}
 
     def corpo(pg, job, gid, titulo, _logo):
-        r094._aplicar_no_editor(pg, ted, titulo, texto)
-        vista['caixa'] = [float(v) for v in pg.evaluate(r094.JS_CAIXA_EDITADA).split(',')]
+        arel.aplicar_no_editor(pg, ted, titulo, texto)
+        vista['caixa'] = [float(v) for v in pg.evaluate(arel.JS_CAIXA_EDITADA).split(',')]
 
-    r094._na_tela_do_relato(dois_corpos, tmp_path / 'tela', corpo)
-    job = r094._copia(dois_corpos, tmp_path / 'motor')
-    conteudo = r094._gravar(job, texto)
-    no_motor = r094._editado(r094._deriv(job, 'f1080x1080'), dois_corpos['layer_id'])['caixa_texto_editado']
+    arel.na_tela_do_relato(dois_corpos, tmp_path / 'tela', corpo)
+    job = arel.copia(dois_corpos, tmp_path / 'motor')
+    conteudo = arel.gravar(job, texto)
+    no_motor = arel.editado(arel.deriv(job, 'f1080x1080'), dois_corpos['layer_id'])['caixa_texto_editado']
     assert vista['caixa'] == pytest.approx(no_motor, abs=3), (vista['caixa'], no_motor)  # numero-neutro: px
     # o palco levou os trechos da primeira linha do KV, e o texto de ponto nao tem a caixa
     gid = next(g for g, f in conteudo['familias'].items() if 'f1080x1080' in f['formatos'])
-    eid = r094._titulo(conteudo, gid)
+    eid = arel.titulo(conteudo, gid)
     r = conteudo['editar']({'familia': gid, 'versao': None,
                             'edicoes': [{'elemento': eid, 'acao': 'texto', 'texto': texto}]})
     ancora = _peca_do_titulo(r['membros'][0], eid)['ancora_kv']
@@ -1540,35 +1542,34 @@ def _psd_espaco_no_comeco(destino, ps):
     from PIL import Image
     from psd_tools import PSDImage
 
-    import test_fontes_apoio as fap
-    import test_render_apoio as rap
-    import test_tela_palco as tp
+    from apoio import fontes as fap
+    from apoio import render as rap
     p = PSDImage.new('RGB', (540, 960), color=(255, 255, 255))
     p.create_pixel_layer(Image.new('RGBA', (540, 960), (0, 140, 70, 255)), name='fundo-sintetico')
-    larga = max(fap.largura(' ', CORPO_ESPACO, avancos=tp.AVANCOS) + fap.largura(LINHAS_ESPACO[0], CORPO_GRANDE,
-                                                                                 avancos=tp.AVANCOS),
-                fap.largura(LINHAS_ESPACO[1], CORPO_GRANDE, avancos=tp.AVANCOS))
+    larga = max(fap.largura(' ', CORPO_ESPACO, avancos=amat.AVANCOS)
+                + fap.largura(LINHAS_ESPACO[0], CORPO_GRANDE, avancos=amat.AVANCOS),
+                fap.largura(LINHAS_ESPACO[1], CORPO_GRANDE, avancos=amat.AVANCOS))
     alto = int(1.2 * CORPO_GRANDE * len(LINHAS_ESPACO))
     topo, esq = 89, 30
     t = p.create_pixel_layer(Image.new('RGBA', (int(larga) + 2, alto), (20, 20, 20, 255)), name='titulo-sintetico',
                              top=topo, left=esq)
     trechos = [(' ', 0, CORPO_ESPACO, 0), ('\r'.join(LINHAS_ESPACO), 0, CORPO_GRANDE, 0)]
-    fap._virar_texto(t, trechos, [ps], larga, x=float(esq), y=float(topo + CORPO_GRANDE * 0.7))
+    fap.virar_texto(t, trechos, [ps], larga, x=float(esq), y=float(topo + CORPO_GRANDE * 0.7))
     p.create_pixel_layer(Image.new('RGBA', (140, 80), (255, 255, 255, 255)), name='logo-sintetico', top=850, left=380)
-    return rap._salvar(p, destino)
+    return rap.salvar_psd(p, destino)
 
 
 @pytest.fixture(scope='module')
 def espaco_no_comeco(tmp_path_factory):
-    import test_derivacao_apoio as ap
-    import test_fontes_apoio as fap
+    from apoio import derivacao as ap
+    from apoio import fontes as fap
     from vapt import contratos
     from vapt.briefing import modelo as mb
     from vapt.job import nucleo
     from vapt.render import autoteste
     base = tmp_path_factory.mktemp('espaco-no-comeco')
     fontes = base / 'origem-fontes'
-    fap.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
+    ajob.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
     job = base / 'job'
     nucleo.criar(job, _psd_espaco_no_comeco(base / 'origem' / 'kv.psd', autoteste.NOME_PS), fontes=[fontes])
     r = nucleo.proxima(job, todas=True)
@@ -1603,28 +1604,27 @@ def test_pagina_mede_a_subida_no_primeiro_trecho_com_texto(espaco_no_comeco, tmp
     # mede a subida da linha do KV no primeiro trecho com texto visivel; antes media no corpo do espaco (o triplo) e a
     # primeira linha de base do texto editado subia na tela. A caixa da tela bate com a do motor (a linha mais a
     # esquerda e 'HOAXAV', sem o espaco, como no KV)
-    import test_tela_edicao as ted
-    import test_tela_revisao_094 as r094
+    from apoio import pagina as ted
     texto = ' ' + '\n'.join(LINHAS_ESPACO) + '\nOX'
     vista = {}
 
     def corpo(pg, job, gid, titulo, _logo):
-        r094._aplicar_no_editor(pg, ted, titulo, texto)
-        vista['caixa'] = [float(v) for v in pg.evaluate(r094.JS_CAIXA_EDITADA).split(',')]
+        arel.aplicar_no_editor(pg, ted, titulo, texto)
+        vista['caixa'] = [float(v) for v in pg.evaluate(arel.JS_CAIXA_EDITADA).split(',')]
         vista['trechos'] = json.loads(pg.evaluate(JS_TRECHOS_DO_COMECO))
 
-    r094._na_tela_do_relato(espaco_no_comeco, tmp_path / 'tela', corpo)
+    arel.na_tela_do_relato(espaco_no_comeco, tmp_path / 'tela', corpo)
     # o cenario do conserto: o primeiro trecho do palco e o espaco, no triplo do corpo do primeiro com texto
     espaco, corpo_espaco, cheio, corpo_cheio = vista['trechos']
     assert espaco == ' ' and cheio.startswith(LINHAS_ESPACO[0]), vista['trechos']
     assert corpo_espaco == pytest.approx(3 * corpo_cheio, rel=0.01), vista['trechos']
-    job = r094._copia(espaco_no_comeco, tmp_path / 'motor')
-    conteudo = r094._gravar(job, texto)
-    no_motor = r094._editado(r094._deriv(job, 'f1080x1080'), espaco_no_comeco['layer_id'])['caixa_texto_editado']
+    job = arel.copia(espaco_no_comeco, tmp_path / 'motor')
+    conteudo = arel.gravar(job, texto)
+    no_motor = arel.editado(arel.deriv(job, 'f1080x1080'), espaco_no_comeco['layer_id'])['caixa_texto_editado']
     assert vista['caixa'] == pytest.approx(no_motor, abs=3), (vista['caixa'], no_motor)  # numero-neutro: px
     # o palco: o KV de um estilo so (a ancora sem os trechos), e o espaco com o run dele no texto editado
     gid = next(g for g, f in conteudo['familias'].items() if 'f1080x1080' in f['formatos'])
-    eid = r094._titulo(conteudo, gid)
+    eid = arel.titulo(conteudo, gid)
     r = conteudo['editar']({'familia': gid, 'versao': None,
                             'edicoes': [{'elemento': eid, 'acao': 'texto', 'texto': texto}]})
     p = _peca_do_titulo(r['membros'][0], eid)

@@ -17,10 +17,12 @@ import copy
 
 import pytest
 
+from apoio import derivacao as ap
+from apoio import confirmacao as aconf
+from apoio import copia_familias as acop
+from apoio import galeria as agal
+from apoio import piso as apis
 import familia_geometria as G
-import test_derivacao_apoio as ap
-import test_galeria_generalidade as tgg
-import test_tela_piso_do_da as tpd
 from vapt import contratos, limites
 from vapt.briefing import modelo as mb
 from vapt.derivacao import familia as F
@@ -32,7 +34,6 @@ from vapt.derivacao import solver as mod_solver
 from vapt.tela import edicao
 from vapt.tela import rascunho
 
-KW = {'specs': {}, 'arquivo_specs': None, 'params': None}
 EXATO = 1e-9  # numero-neutro: px, a caixa copiada sai exata
 TOL = edicao.TOL_COPIA
 SANGRA_NADA = {'esq': False, 'topo': False, 'dir': False, 'base': False}
@@ -228,7 +229,7 @@ def test_esquema_do_briefing_aceita_a_caixa_e_o_copiado_de():
 
 def test_esquema_da_derivacao_descreve_os_registros_novos():
     import json
-    from conftest import PASTA_MOTOR
+    from apoio.job import PASTA_MOTOR
     esq = json.loads((PASTA_MOTOR / 'schemas' / 'derivacao-1.json').read_text(encoding='utf-8'))
     regras = esq['properties']['registros']['items']['allOf']
     codigos = {r['if']['properties']['codigo']['const']: r['then'] for r in regras}
@@ -242,7 +243,7 @@ def test_esquema_da_derivacao_descreve_os_registros_novos():
 # ------------------------------------------------------------------ E4: o layout com a caixa copiada
 def _membro(edicoes, fid='h1'):
     """(cf, layout) do membro fid do KV 400 x 200 de test_tela_piso_do_da com as edicoes."""
-    ctx, antes = tpd._derivar([])
+    ctx, antes = apis.derivar([])
     kv = nd.mestre_do_kv(ctx)
     f = next(x for x in ctx['briefing']['formatos'] if x['id'] == fid)
     cf = mg.contexto_do_formato(ctx, proposta.mestre_do_membro(ctx, kv, f, antes[fid]), f, specs={})
@@ -273,7 +274,7 @@ def _decisao_piso(lay, k):
 
 def test_layout_parte_da_caixa_copiada_com_a_sangra_dela():
     cf, lay0 = _membro([])
-    A = tpd.A
+    A = apis.A
     c = [x + 7.0 for x in lay0['caixas'][A]]
     sangra = dict(SANGRA_NADA, base=True)
     _cf, lay = _membro([_copia_de(cf, A, c, sangra=sangra)])
@@ -285,7 +286,7 @@ def test_layout_parte_da_caixa_copiada_com_a_sangra_dela():
 
 def test_sangria_do_da_da_origem_volta_no_copiado():
     cf, lay0 = _membro([])
-    A = tpd.A
+    A = apis.A
     c = list(lay0['caixas'][A])
     W = cf['W']
     c = [W - 30.0, c[1], W + 30.0, c[3]]
@@ -296,8 +297,8 @@ def test_sangria_do_da_da_origem_volta_no_copiado():
 
 
 def test_piso_furado_pelo_copiado_do_da_e_decisao_e_o_sem_do_da_e_falha():
-    cf, pequeno = _membro(tpd.PEQUENA)
-    A = tpd.A
+    cf, pequeno = _membro(apis.PEQUENA)
+    A = apis.A
     assert _decisao_piso(pequeno, A)  # na origem, decisao do DA
     c = pequeno['caixas'][A]
     _cf, com = _membro([_copia_de(cf, A, c, do_da=True, piso_do_da=True)])
@@ -315,11 +316,11 @@ def test_piso_furado_pelo_copiado_do_da_e_decisao_e_o_sem_do_da_e_falha():
 def test_piso_do_da_copiado_continua_decisao_depois_de_mexer():
     # revisao 2 da 215: o piso que ja era decisao do DA na origem (piso_do_da) continua decisao depois que o DA anda o
     # copiado meio px, como na origem; sem piso_do_da, o piso que a copia fura continua falha com o mesmo mover
-    cf, pequeno = _membro(tpd.PEQUENA)
-    A = tpd.A
+    cf, pequeno = _membro(apis.PEQUENA)
+    A = apis.A
     c = pequeno['caixas'][A]
     mover = {'elemento': A, 'acao': 'mover', 'dx': 0.5 / cf['W'], 'dy': 0}
-    _cf, origem = _membro(list(tpd.PEQUENA) + [mover])
+    _cf, origem = _membro(list(apis.PEQUENA) + [mover])
     assert _decisao_piso(origem, A) and not _piso(origem, A)
     _cf, com = _membro([_copia_de(cf, A, c, do_da=True, piso_do_da=True), mover])
     assert _decisao_piso(com, A) and not _piso(com, A), (com['falhas'], com['decisoes_do_da'])
@@ -329,7 +330,7 @@ def test_piso_do_da_copiado_continua_decisao_depois_de_mexer():
 
 def test_corte_do_copiado_do_da_e_corte_a_mostra():
     cf, lay0 = _membro([])
-    fundo = 'el%d' % tpd.FUNDO
+    fundo = 'el%d' % apis.FUNDO
     W, H = cf['W'], cf['H']
     dentro = [20.0, 20.0, W - 20.0, H - 20.0]
     sangra = {'esq': True, 'topo': True, 'dir': True, 'base': True}
@@ -362,45 +363,46 @@ def test_caixas_que_valem():
 
 
 def test_layout_da_familia_com_a_caixa_de_outro_arquivo_fica_sem_efeito():
-    ctx, antes = tpd._derivar([])
+    ctx, antes = apis.derivar([])
     kv = nd.mestre_do_kv(ctx)
     ref = proposta.arquivo_de_edicao([f for f in ctx['briefing']['formatos'] if f['id'] in ('h1', 'h2')])
     outro = 'h1' if ref == 'h2' else 'h2'
-    P = 'el%d' % tpd.PRODUTO
-    caixa = dict(_caixa(tpd.A, [1, 1, 20, 20], 840, 420), arquivo=outro)
+    P = 'el%d' % apis.PRODUTO
+    caixa = dict(_caixa(apis.A, [1, 1, 20, 20], 840, 420), arquivo=outro)
     eds = [{'elemento': P, 'acao': 'apagar'}, caixa]
     lays = proposta.layout_da_familia(ctx, kv, {'familia': 'horizontal', 'formatos': ['h1', 'h2'], 'versao': None,
-                                                'edicoes': eds}, derivados=antes, **KW)
+                                                'edicoes': eds}, derivados=antes, **acop.KW)
     lay = lays[ref]
     assert lay['copia_sem_efeito'] == {'arquivo': outro, 'medida': [840.0, 420.0]}
     assert lay['copiados'] == [] and lay['copiado_de'] is None
     assert P in lay['apagados'] and P in lays[outro]['apagados']
     # sem a caixa, nada muda
     lays2 = proposta.layout_da_familia(ctx, kv, {'familia': 'horizontal', 'formatos': ['h1', 'h2'], 'versao': None,
-                                                 'edicoes': eds[:1]}, derivados=antes, **KW)
+                                                 'edicoes': eds[:1]}, derivados=antes, **acop.KW)
     assert lays2[ref]['caixas'] == lay['caixas'] and lays2[ref]['copia_sem_efeito'] is None
 
 
 def _com_composicao(b, edicoes, **comp):
     b['composicoes'] = [dict({'familia': 'horizontal', 'formatos': ['h1', 'h2'], 'versao': None, 'edicoes': edicoes,
-                              'confirmada': True, 'confirmacao': dict(tpd.CONF)}, **comp)]
+                              'confirmada': True,
+                              'confirmacao': aconf.confirmacao(em='2026-11-11T10:00:00-03:00')}, **comp)]
     return b
 
 
 def test_derivacao_grava_a_origem_da_e_os_registros_da_copia():
-    ctx0, antes = tpd._derivar([])
+    ctx0, antes = apis.derivar([])
     kv = nd.mestre_do_kv(ctx0)
     ref = proposta.arquivo_de_edicao([f for f in ctx0['briefing']['formatos'] if f['id'] in ('h1', 'h2')])
     outro = 'h1' if ref == 'h2' else 'h2'
     lays = proposta.layout_da_familia(ctx0, kv, {'familia': 'horizontal', 'formatos': ['h1', 'h2'], 'versao': None,
-                                                 'edicoes': []}, derivados=antes, **KW)
+                                                 'edicoes': []}, derivados=antes, **acop.KW)
     cf = lays[ref]['cf']
-    A = tpd.A
+    A = apis.A
     c = [x + 4.0 for x in lays[ref]['caixas'][A]]
     cop = {'familia': 'vertical-9', 'arquivo': 'v9', 'para': ref, 's': 0.8, 'situacao': 'ajustado'}
-    b = _com_composicao(tpd._briefing([]), [_copia_de(cf, A, c)], copiado_de=cop)
+    b = _com_composicao(apis.briefing([]), [_copia_de(cf, A, c)], copiado_de=cop)
     contratos.validar(b, mb.ESQUEMA)
-    ctx = nd.contexto(tpd._laudo(), b)
+    ctx = nd.contexto(apis.laudo(), b)
     r = nd.derivar_em_memoria(ctx, specs={})['formatos']
     d = r[ref]
     contratos.validar(d, nd.ESQUEMA)
@@ -412,9 +414,9 @@ def test_derivacao_grava_a_origem_da_e_os_registros_da_copia():
     assert d['caminho'] == antes[ref]['caminho']
     assert not [g for g in r[outro]['registros'] if g['codigo'] == 'layout_de_outra_familia']
     # a caixa de outro arquivo: o registro da caixa sem efeito
-    b = _com_composicao(tpd._briefing([]), [dict(_copia_de(cf, A, c), arquivo=outro)])
+    b = _com_composicao(apis.briefing([]), [dict(_copia_de(cf, A, c), arquivo=outro)])
     contratos.validar(b, mb.ESQUEMA)
-    d = nd.derivar_em_memoria(nd.contexto(tpd._laudo(), b), specs={})['formatos'][ref]
+    d = nd.derivar_em_memoria(nd.contexto(apis.laudo(), b), specs={})['formatos'][ref]
     contratos.validar(d, nd.ESQUEMA)
     reg = next(g for g in d['registros'] if g['codigo'] == 'layout_de_outra_familia_sem_efeito')
     assert reg['medidas']['arquivo'] == outro
@@ -422,63 +424,20 @@ def test_derivacao_grava_a_origem_da_e_os_registros_da_copia():
 
 
 # ------------------------------------------------------------------ E5: a copia entre familias
-def _kv(laudo_funcoes, formatos):
-    laudo, funcoes, ancoras, _fmts = laudo_funcoes
-    b = ap.briefing(funcoes=funcoes, regras=tgg.REGRAS, ancoras=ancoras,
-                    formatos=[ap.formato(i, w, h) for i, w, h in formatos])
-    ctx = nd.contexto(laudo, b)
-    r = nd.derivar_em_memoria(ctx, specs={})
-    return {'ctx': ctx, 'kv': r['kv'], 'derivados': r['formatos'], 'formatos': {f['id']: f for f in b['formatos']},
-            'laudo': laudo}
-
-
-def _lays(j, gid, fids, edicoes, versao=None, fundo_da_versao=None):
-    fs = [j['formatos'][f] for f in fids]
-    gal, _m, _s = proposta.galeria_dos_devolvidos(j['ctx'], j['kv'], j['derivados'], fs, **KW)
-    versoes = {fid: {v['id']: v for _n, v in pares} for fid, pares in gal.items()}
-    ref = proposta.arquivo_de_edicao(fs)
-    if fundo_da_versao is not None and versoes.get(ref):
-        # a primeira versao com (ou sem) a figura de fundo (n 202)
-        cf = mg.contexto_do_formato(j['ctx'], proposta.mestre_do_membro(j['ctx'], j['kv'], j['formatos'][ref],
-                                                                        j['derivados'][ref]), j['formatos'][ref],
-                                    **KW)
-        versao = next(v for v in versoes[ref] if bool(mg.fundo_da_versao(cf, v)) == fundo_da_versao)
-    return proposta.layout_da_familia(j['ctx'], j['kv'], {'familia': gid, 'formatos': fids, 'versao': versao,
-                                                          'edicoes': edicoes},
-                                      derivados=j['derivados'], versoes=versoes, **KW), versao
-
-
-def _copiar(j, de, para, edicoes, versao_o=None, versao_d=None, fundo_o=None, fundo_d=None):
-    """(lay_o, lay_t, edicoes da copia, lay_d): a origem com as edicoes, a copia, e o destino com elas."""
-    lays_o, _v = _lays(j, 'o', [de], edicoes, versao_o, fundo_o)
-    lay_o = lays_o[de]
-    lay_t = proposta.copia_entre_familias(j['ctx'], j['kv'], lay_o, j['formatos'][para], **KW)
-    eds = proposta.edicoes_da_copia(lay_t, lay_o, j['kv'])
-    lays_d, vd = _lays(j, 'd', [para], eds, versao_d, fundo_d)
-    return lay_o, lay_t, eds, lays_d[para]
-
-
-VERTICAIS = [('v1080x1350', 1080, 1350), ('v1080x1920', 1080, 1920), ('v2160x3840', 2160, 3840)]
 
 
 @pytest.fixture(scope='module')
 def kv_em_pe():
-    j = _kv(tgg.kv_b(), VERTICAIS)
-    assert all(j['derivados'][f]['situacao'] == 'derivado' for f, _w, _h in VERTICAIS)
+    j = acop.kv(agal.kv_b(), acop.VERTICAIS)
+    assert all(j['derivados'][f]['situacao'] == 'derivado' for f, _w, _h in acop.VERTICAIS)
     return j
 
 
 @pytest.fixture(scope='module')
 def kv_deitado():
-    j = _kv(tgg.kv_a(), VERTICAIS)
-    assert all(proposta.usa_galeria(j['derivados'][f]) for f, _w, _h in VERTICAIS)
+    j = acop.kv(agal.kv_a(), acop.VERTICAIS)
+    assert all(proposta.usa_galeria(j['derivados'][f]) for f, _w, _h in acop.VERTICAIS)
     return j
-
-
-EDICOES_O = [{'elemento': 'el2', 'acao': 'mover', 'dx': 0.03, 'dy': 0.01},
-             {'elemento': 'el9', 'acao': 'escalar', 'fator': 0.9},
-             {'elemento': 'el3', 'acao': 'texto', 'texto': 'HOAX\nVOX'},
-             {'elemento': 'el8', 'acao': 'apagar'}]
 
 
 def _confere(lay_t, lay_d):
@@ -488,7 +447,7 @@ def _confere(lay_t, lay_d):
 @pytest.mark.parametrize('de,para', [('v1080x1350', 'v1080x1920'), ('v1080x1920', 'v1080x1350'),
                                      ('v1080x1350', 'v2160x3840'), ('v2160x3840', 'v1080x1350')])
 def test_ida_e_volta_no_kv_em_pe(kv_em_pe, de, para):
-    lay_o, lay_t, eds, lay_d = _copiar(kv_em_pe, de, para, EDICOES_O)
+    lay_o, lay_t, eds, lay_d = acop.copiar(kv_em_pe, de, para, acop.EDICOES_O)
     _confere(lay_t, lay_d)
     assert sorted(lay_d['copiados']) == sorted(lay_t['caixas'])
     assert lay_d['textos'] == {'el3': 'HOAX\nVOX'} and 'el8' in lay_d['apagados']
@@ -505,12 +464,12 @@ def test_ida_e_volta_no_kv_em_pe(kv_em_pe, de, para):
 
 
 def test_s_vem_dos_quadros_nunca_da_medida(kv_em_pe):
-    _o, lay_t, _e, _d = _copiar(kv_em_pe, 'v1080x1920', 'v1080x1350', [])
+    _o, lay_t, _e, _d = acop.copiar(kv_em_pe, 'v1080x1920', 'v1080x1350', [])
     j = kv_em_pe
     cfs = {}
     for f in ('v1080x1920', 'v1080x1350'):
         m = proposta.mestre_do_membro(j['ctx'], j['kv'], j['formatos'][f], j['derivados'][f])
-        cfs[f] = mg.contexto_do_formato(j['ctx'], m, j['formatos'][f], **KW)
+        cfs[f] = mg.contexto_do_formato(j['ctx'], m, j['formatos'][f], **acop.KW)
     s = proposta.escala_da_copia(proposta.quadros_do_membro(cfs['v1080x1920']),
                                  proposta.quadros_do_membro(cfs['v1080x1350']))
     assert lay_t['transferencia']['s'] == pytest.approx(s, abs=1e-6)
@@ -519,11 +478,11 @@ def test_s_vem_dos_quadros_nunca_da_medida(kv_em_pe):
 
 def test_copia_de_copia_e_volta_nao_liga_nada(kv_em_pe):
     j = kv_em_pe
-    _o, lay_t, eds, lay_b = _copiar(j, 'v1080x1350', 'v1080x1920', EDICOES_O)
+    _o, lay_t, eds, lay_b = acop.copiar(j, 'v1080x1350', 'v1080x1920', acop.EDICOES_O)
     # B (com a copia) para C: a copia de B e a origem
-    lay_t2 = proposta.copia_entre_familias(j['ctx'], j['kv'], lay_b, j['formatos']['v2160x3840'], **KW)
+    lay_t2 = proposta.copia_entre_familias(j['ctx'], j['kv'], lay_b, j['formatos']['v2160x3840'], **acop.KW)
     eds2 = proposta.edicoes_da_copia(lay_t2, lay_b, j['kv'])
-    lays_c, _v = _lays(j, 'c', ['v2160x3840'], eds2)
+    lays_c, _v = acop.lays(j, 'c', ['v2160x3840'], eds2)
     _confere(lay_t2, lays_c['v2160x3840'])
     # os decididos pelo DA na origem continuam decisao na copia da copia
     assert {e['elemento'] for e in eds2 if e.get('do_da')} >= {'el2', 'el9', 'el3'}
@@ -534,7 +493,7 @@ EDICOES_SO_MOVIDA = [{'elemento': k, 'acao': 'mover', 'dx': 0.0, 'dy': 0.002} fo
 
 def _copia_so_movida(j, de):
     # o DA so andou 0,2% com os elementos na origem, sem piso nenhum la
-    lay_o, lay_t, eds, lay_d = _copiar(j, de, 'v2160x3840', EDICOES_SO_MOVIDA)
+    lay_o, lay_t, eds, lay_d = acop.copiar(j, de, 'v2160x3840', EDICOES_SO_MOVIDA)
     assert not [f for f in lay_o['falhas'] + lay_o['decisoes_do_da'] if f['codigo'] in mg.PISOS_DO_DA]
     assert {e['elemento'] for e in eds if e.get('do_da')} >= {'el2', 'el3', 'el9', 'el10'}
     assert not [e for e in eds if e.get('piso_do_da')]
@@ -544,8 +503,8 @@ def _copia_so_movida(j, de):
 
 def _editor_em_pe(j):
     # o Editor da tela montado a mao sobre o KV em pe: uma familia por formato, sem versao da galeria
-    familias = {'g' + f: [f] for f, _w, _h in VERTICAIS}
-    return edicao.Editor(j['ctx'], j['kv'], j['laudo'], None, j['derivados'], {}, familias, [], **KW)
+    familias = {'g' + f: [f] for f, _w, _h in acop.VERTICAIS}
+    return edicao.Editor(j['ctx'], j['kv'], j['laudo'], None, j['derivados'], {}, familias, [], **acop.KW)
 
 
 def test_origem_so_movida_para_o_arquivo_maior_o_piso_da_copia_e_falha(kv_em_pe):
@@ -574,16 +533,16 @@ def test_origem_so_movida_duas_vezes_menor_fica_no_piso_sem_falha_e_pede_ajuste_
 
 def test_piso_que_era_decisao_na_origem_leva_piso_do_da_na_copia():
     # a origem com o piso decidido pelo DA (tpd.PEQUENA): a caixa copiada leva piso_do_da, e o piso continua decisao
-    ctx, antes = tpd._derivar([])
+    ctx, antes = apis.derivar([])
     kv = nd.mestre_do_kv(ctx)
     lays = proposta.layout_da_familia(ctx, kv, {'familia': 'horizontal', 'formatos': ['h1', 'h2'], 'versao': None,
-                                                'edicoes': list(tpd.PEQUENA)}, derivados=antes, **KW)
+                                                'edicoes': list(apis.PEQUENA)}, derivados=antes, **acop.KW)
     ref = proposta.arquivo_de_edicao([f for f in ctx['briefing']['formatos'] if f['id'] in ('h1', 'h2')])
     lay_o = lays[ref]
-    assert _decisao_piso(lay_o, tpd.A)
+    assert _decisao_piso(lay_o, apis.A)
     eds = proposta.edicoes_da_copia(lay_o, lay_o, kv)
     marcados = [e['elemento'] for e in eds if e.get('piso_do_da')]
-    assert tpd.A in marcados
+    assert apis.A in marcados
     assert all(e.get('do_da') for e in eds if e.get('piso_do_da'))
 
 
@@ -592,13 +551,13 @@ def test_ida_e_volta_no_kv_deitado_com_a_figura_de_fundo(kv_deitado):
     fig = mg.figura(j['kv'])['id']
     for de, para in (('v1080x1350', 'v1080x1920'), ('v1080x1920', 'v1080x1350')):
         # a origem na versao com a figura de fundo; o destino numa versao com banda
-        lay_o, lay_t, eds, lay_d = _copiar(j, de, para, EDICOES_O[:1], fundo_o=True, fundo_d=False)
+        lay_o, lay_t, eds, lay_d = acop.copiar(j, de, para, acop.EDICOES_O[:1], fundo_o=True, fundo_d=False)
         assert lay_o['figura_de_fundo'] == fig
         assert [e['elemento'] for e in eds if e.get('fundo')] == [fig]
         assert lay_d['figura_de_fundo'] == fig
         _confere(lay_t, lay_d)
         # a origem com banda e o destino na versao de fundo: a copia sem fundo nao liga a figura
-        lay_o, lay_t, eds, lay_d = _copiar(j, de, para, [], fundo_o=False, fundo_d=True)
+        lay_o, lay_t, eds, lay_d = acop.copiar(j, de, para, [], fundo_o=False, fundo_d=True)
         assert lay_o['figura_de_fundo'] is None
         assert not [e for e in eds if e.get('fundo')]
         assert lay_d['figura_de_fundo'] is None
@@ -608,16 +567,16 @@ def test_ida_e_volta_no_kv_deitado_com_a_figura_de_fundo(kv_deitado):
 def test_figura_de_fundo_copiada_vai_ao_irmao_em_pe(kv_deitado):
     j = kv_deitado
     fig = mg.figura(j['kv'])['id']
-    lay_o, lay_t, eds, _d = _copiar(j, 'v1080x1350', 'v2160x3840', [], fundo_o=True)
+    lay_o, lay_t, eds, _d = acop.copiar(j, 'v1080x1350', 'v2160x3840', [], fundo_o=True)
     # o destino com um irmao em pe (o 1080x1920 copia o arquivo de edicao 2160x3840)
-    lays, _v = _lays(j, 'd', ['v2160x3840', 'v1080x1920'], eds)
+    lays, _v = acop.lays(j, 'd', ['v2160x3840', 'v1080x1920'], eds)
     assert lays['v2160x3840']['figura_de_fundo'] == fig
     assert lays['v1080x1920']['figura_de_fundo'] == fig
 
 
 def test_tirados_da_origem_chegam_apagados(kv_deitado, monkeypatch):
     j = kv_deitado
-    lays_o, v = _lays(j, 'o', ['v1080x1350'], [])
+    lays_o, v = acop.lays(j, 'o', ['v1080x1350'], [])
     vid = lays_o['v1080x1350']['versao']
     # a versao de partida com um grafismo tirado (n 204), como a galeria a monta quando o grafismo nao cabe
     real = proposta.galeria_dos_devolvidos
@@ -628,22 +587,22 @@ def test_tirados_da_origem_chegam_apagados(kv_deitado, monkeypatch):
                for f, pares in gal.items()}
         return gal, m, s
     monkeypatch.setattr(proposta, 'galeria_dos_devolvidos', com_tirado)
-    lays_o, _v = _lays(j, 'o', ['v1080x1350'], [], vid)
+    lays_o, _v = acop.lays(j, 'o', ['v1080x1350'], [], vid)
     lay_o = lays_o['v1080x1350']
     assert lay_o['tirados'] == ['el5']
-    lay_t = proposta.copia_entre_familias(j['ctx'], j['kv'], lay_o, j['formatos']['v1080x1920'], **KW)
+    lay_t = proposta.copia_entre_familias(j['ctx'], j['kv'], lay_o, j['formatos']['v1080x1920'], **acop.KW)
     eds = proposta.edicoes_da_copia(lay_t, lay_o, j['kv'])
     assert {'elemento': 'el5', 'acao': 'apagar'} in eds
     assert 'el5' not in {e['elemento'] for e in eds if e['acao'] == 'caixa'}
     # no destino o tirado chega como apagado pelo DA (sem o Devolver: nao e tirado da versao do destino)
-    lays_d, _v = _lays(j, 'd', ['v1080x1920'], eds)
+    lays_d, _v = acop.lays(j, 'd', ['v1080x1920'], eds)
     assert 'el5' in lays_d['v1080x1920']['apagados'] and 'el5' not in lays_d['v1080x1920']['tirados']
     _confere(lay_t, lays_d['v1080x1920'])
 
 
 def test_conferencia_m4_pega_a_diferenca(kv_em_pe, monkeypatch):
     j = kv_em_pe
-    _o, lay_t, _e, lay_d = _copiar(j, 'v1080x1350', 'v2160x3840', EDICOES_O)
+    _o, lay_t, _e, lay_d = acop.copiar(j, 'v1080x1350', 'v2160x3840', acop.EDICOES_O)
     _confere(lay_t, lay_d)
     for campo, mudar in (('caixas', lambda c: [c[0] + 0.01, c[1], c[2] + 0.01, c[3]]),
                          ('caixas_visiveis', lambda c: [c[0], c[1], c[2], c[3] + 0.01])):
@@ -656,7 +615,7 @@ def test_conferencia_m4_pega_a_diferenca(kv_em_pe, monkeypatch):
     assert edicao.conferir_copia(lay_t, d2)
     # a fracao com 3 casas nao fecha no arquivo de 3840 px: as casas de CASAS_FRACAO sao precisas
     monkeypatch.setattr(proposta, 'CASAS_FRACAO', 3)
-    _o, lay_t, _e, lay_d = _copiar(j, 'v1080x1350', 'v2160x3840', EDICOES_O)
+    _o, lay_t, _e, lay_d = acop.copiar(j, 'v1080x1350', 'v2160x3840', acop.EDICOES_O)
     assert edicao.conferir_copia(lay_t, lay_d)
 
 

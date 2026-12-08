@@ -8,7 +8,7 @@ import sys
 
 import pytest
 
-from conftest import PASTA_MOTOR
+from apoio.job import PASTA_MOTOR
 from vapt import contratos
 from vapt.contratos import ErroContrato
 

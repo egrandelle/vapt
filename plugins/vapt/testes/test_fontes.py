@@ -19,8 +19,9 @@ from pathlib import Path
 
 import pytest
 
-import test_fontes_apoio as ap
-from conftest import psd_minimo
+from apoio import fontes as ap
+from apoio.material import psd_minimo
+from apoio import job as ajob
 from vapt import arquivos, cli, contratos
 from vapt.chromium import navegador, servidor
 from vapt.fontes import casamento, conferencia, medicao
@@ -82,11 +83,11 @@ def job_fontes(tmp_path_factory):
     shas = {}
     for nome, kw in FONTES.items():
         dados = ap.fonte(**kw)
-        ap.gravar(pasta_fontes, nome, dados)
+        ajob.gravar(pasta_fontes, nome, dados)
         shas[nome] = hashlib.sha256(dados).hexdigest()
     ttc = ap.colecao(ap.fonte(ps='Colecao-Light', familia='Colecao', estilo='Light', peso=300, avanco=400),
                      ap.fonte(ps='Colecao-Bold', familia='Colecao', estilo='Bold', peso=700, avanco=530))
-    ap.gravar(pasta_fontes, 'colecao.ttc', ttc)
+    ajob.gravar(pasta_fontes, 'colecao.ttc', ttc)
     job = base / 'job'
     nucleo.criar(job, psd, fontes=[pasta_fontes])
     r = nucleo.proxima(job, todas=True)
@@ -306,7 +307,7 @@ def _kv(tmp_path):
 ])
 def test_job_criar_recusa_fonte_fora_do_aceito(tmp_path, nome, dados, trecho):
     kv = _kv(tmp_path)
-    arq = ap.gravar(tmp_path / 'origem' / 'f', nome, dados)
+    arq = ajob.gravar(tmp_path / 'origem' / 'f', nome, dados)
     job = tmp_path / 'job'
     with pytest.raises(ErroJob) as e:
         nucleo.criar(job, kv, fontes=[arq])
@@ -327,10 +328,10 @@ def test_job_criar_recusa_pacote_com_fontes(tmp_path):
 def test_job_criar_aceita_os_cinco_formatos_e_congela(tmp_path):
     kv = _kv(tmp_path)
     pasta = tmp_path / 'origem' / 'fontes'
-    ap.gravar(pasta, 'a.ttf', ap.fonte())
-    ap.gravar(pasta, 'b.woff', ap.fonte(ps='B-Regular', formato='woff'))
-    ap.gravar(pasta, 'c.woff2', ap.fonte(ps='C-Regular', formato='woff2'))
-    ap.gravar(pasta, 'd.ttc', ap.colecao(ap.fonte(ps='D-Light'), ap.fonte(ps='D-Bold')))
+    ajob.gravar(pasta, 'a.ttf', ap.fonte())
+    ajob.gravar(pasta, 'b.woff', ap.fonte(ps='B-Regular', formato='woff'))
+    ajob.gravar(pasta, 'c.woff2', ap.fonte(ps='C-Regular', formato='woff2'))
+    ajob.gravar(pasta, 'd.ttc', ap.colecao(ap.fonte(ps='D-Light'), ap.fonte(ps='D-Bold')))
     (pasta / '.DS_Store').write_bytes(b'\x00\x00\x00\x01Bud1')
     estado = nucleo.criar(tmp_path / 'job', kv, fontes=[pasta])
     rels = sorted(r for r in estado['entradas'] if r.startswith('entrada/fontes/'))
@@ -349,11 +350,11 @@ def test_pasta_do_google_fonts_usa_as_estaticas_sem_perguntar(tmp_path):
     as estaticas em static/. O job entra com as estaticas, sem recusar e sem perguntar."""
     kv = _kv(tmp_path)
     pasta = tmp_path / 'origem' / 'Sora'
-    ap.gravar(pasta, 'OFL.txt', b'SIL Open Font License')
-    ap.gravar(pasta, 'README.txt', b'Sora variable font')
-    ap.gravar(pasta, 'Sora-VariableFont_wght.ttf', ap.fonte(ps='Sora-Regular', variavel=True))
-    ap.gravar(pasta / 'static', 'Sora-Regular.ttf', ap.fonte(ps='Sora-Regular'))
-    ap.gravar(pasta / 'static', 'Sora-Bold.ttf', ap.fonte(ps='Sora-Bold'))
+    ajob.gravar(pasta, 'OFL.txt', b'SIL Open Font License')
+    ajob.gravar(pasta, 'README.txt', b'Sora variable font')
+    ajob.gravar(pasta, 'Sora-VariableFont_wght.ttf', ap.fonte(ps='Sora-Regular', variavel=True))
+    ajob.gravar(pasta / 'static', 'Sora-Regular.ttf', ap.fonte(ps='Sora-Regular'))
+    ajob.gravar(pasta / 'static', 'Sora-Bold.ttf', ap.fonte(ps='Sora-Bold'))
     job = tmp_path / 'job'
     estado = nucleo.criar(job, kv, fontes=[pasta])
     assert sorted(r for r in estado['entradas'] if r.startswith('entrada/fontes/')) == [
@@ -368,8 +369,8 @@ def test_variavel_sem_estatica_ao_lado_continua_recusada(tmp_path):
     outra pasta da mesma origem (decisao 14)."""
     kv = _kv(tmp_path)
     pasta = tmp_path / 'origem' / 'fontes'
-    ap.gravar(pasta / 'Sora' / 'static', 'Sora-Bold.ttf', ap.fonte(ps='Sora-Bold'))
-    ap.gravar(pasta / 'Inter', 'Inter-VariableFont.ttf', ap.fonte(ps='Inter-Regular', variavel=True))
+    ajob.gravar(pasta / 'Sora' / 'static', 'Sora-Bold.ttf', ap.fonte(ps='Sora-Bold'))
+    ajob.gravar(pasta / 'Inter', 'Inter-VariableFont.ttf', ap.fonte(ps='Inter-Regular', variavel=True))
     job = tmp_path / 'job'
     with pytest.raises(ErroJob, match='Variable font'):
         nucleo.criar(job, kv, fontes=[pasta])
@@ -380,7 +381,7 @@ def test_fonte_continua_recusada_em_campanha_e_specs_sem_mandar_instalar(tmp_pat
     kv = _kv(tmp_path)
     for opcao in ('campanha', 'specs'):
         pasta = tmp_path / ('origem-' + opcao)
-        ap.gravar(pasta, 'x.ttf', ap.fonte())
+        ajob.gravar(pasta, 'x.ttf', ap.fonte())
         with pytest.raises(ErroJob) as e:
             nucleo.criar(tmp_path / ('job-' + opcao), kv, **{opcao: pasta})
         texto = '%s %s' % (e.value, e.value.o_que_fazer)
@@ -393,7 +394,7 @@ def test_trocar_entrada_acrescenta_fonte_e_invalida_so_as_fases_de_fonte(tmp_pat
     nucleo.criar(job, kv)
     por_id = {f.id: f for f in nucleo.ESTEIRA}
     antes = {fid: nucleo.hashes_da_fase(job, por_id[fid], por_id) for fid in ('ler', 'fontes')}
-    nova = ap.gravar(tmp_path / 'novas', 'nova.ttf', ap.fonte())
+    nova = ajob.gravar(tmp_path / 'novas', 'nova.ttf', ap.fonte())
     estado, _avaliacao = nucleo.trocar_entrada(job, 'entrada/fontes/nova.ttf', nova)
     assert 'entrada/fontes/nova.ttf' in estado['entradas']
     depois = {fid: nucleo.hashes_da_fase(job, por_id[fid], por_id) for fid in ('ler', 'fontes')}
@@ -401,7 +402,8 @@ def test_trocar_entrada_acrescenta_fonte_e_invalida_so_as_fases_de_fonte(tmp_pat
     assert antes['ler'] == depois['ler'] and antes['fontes'] != depois['fontes']
     assert 'fontes' in por_id['laudo-fontes'].depende_de
     with pytest.raises(ErroJob, match='Variable'):
-        nucleo.trocar_entrada(job, 'entrada/fontes/var.ttf', ap.gravar(tmp_path / 'novas', 'var.ttf', ap.fonte(variavel=True)))
+        nucleo.trocar_entrada(job, 'entrada/fontes/var.ttf',
+                              ajob.gravar(tmp_path / 'novas', 'var.ttf', ap.fonte(variavel=True)))
     with pytest.raises(ErroJob, match='entrada/fontes'):
         nucleo.trocar_entrada(job, 'entrada/campanha/x.ttf', nova)
 
@@ -507,7 +509,7 @@ def _leitura_face(dados):
 
 
 def test_mensagens_do_motor_nao_mandam_instalar_fonte():
-    from conftest import PASTA_PACOTE
+    from apoio.job import PASTA_PACOTE
     for p in PASTA_PACOTE.rglob('*.py'):
         texto = p.read_text(encoding='utf-8').casefold()
         for proibido in ('ficam instaladas na máquina', 'nunca recebe nem guarda arquivo de fonte',
@@ -530,7 +532,7 @@ def _job_com_fontes(base, camadas, fontes):
     psd = ap.psd_textos(base / 'origem' / 'kv.psd', camadas)
     pasta = base / 'origem' / 'fontes'
     for nome, dados in fontes.items():
-        ap.gravar(pasta, nome, dados)
+        ajob.gravar(pasta, nome, dados)
     job = base / 'job'
     nucleo.criar(job, psd, fontes=[pasta] if fontes else None)
     return job
@@ -552,7 +554,7 @@ def test_bloqueio_de_fonte_aparece_no_job_estado_e_em_todo_job_proxima(tmp_path,
     # M7c, ajuste terminal: a troca da fonte é pedida ao Claude pela skill, sem comando de terminal
     assert '/vapt:continuar' in env['o_que_fazer'] and 'trocar-entrada' not in env['o_que_fazer']
     # o DA traz o arquivo que faltava: o job conclui (a fonte sem licenca declarada nao bloqueia, decisoes-v1.md, n. 19)
-    sumida = ap.gravar(tmp_path / 'nova', 'sumida.ttf', ap.fonte(ps='Sumida-Bold', familia='Sumida'))
+    sumida = ajob.gravar(tmp_path / 'nova', 'sumida.ttf', ap.fonte(ps='Sumida-Bold', familia='Sumida'))
     nucleo.trocar_entrada(job, 'entrada/fontes/sumida.ttf', sumida)
     r = nucleo.proxima(job, todas=True)
     assert r.situacao == 'concluido', (r.situacao, r.o_que_fazer)
@@ -596,7 +598,7 @@ def test_controle_positivo_e_servido_com_cache_e_so_com_o_cookie():
 def test_trocar_entrada_recusa_nome_de_fonte_em_outra_caixa(tmp_path):
     job = _job_com_fontes(tmp_path, [([('Abc', 'Inventada-Bold', C, 0)], ap.largura('Abc', C))],
                           {'inv.ttf': ap.fonte()})
-    nova = ap.gravar(tmp_path / 'nova', 'INV.TTF', ap.fonte(avanco=520))
+    nova = ajob.gravar(tmp_path / 'nova', 'INV.TTF', ap.fonte(avanco=520))
     with pytest.raises(ErroJob, match='outra caixa') as e:
         nucleo.trocar_entrada(job, 'entrada/fontes/INV.TTF', nova)
     assert e.value.codigo == Codigo.USO
@@ -695,13 +697,13 @@ def test_job_criar_ignora_appledouble_e_ds_store_com_registro(tmp_path):
     kv = tmp_path / 'origem' / 'kv.psd'
     ap.psd_textos(kv, [([('Abc', 'Inventada-Bold', C, 0)], ap.largura('Abc', C))])
     fontes = tmp_path / 'origem' / 'fontes'
-    ap.gravar(fontes, 'a.ttf', ap.fonte())
+    ajob.gravar(fontes, 'a.ttf', ap.fonte())
     appledouble = b'\x00\x05\x16\x07' + b'\x00' * 60
-    ap.gravar(fontes, '._a.ttf', appledouble)
+    ajob.gravar(fontes, '._a.ttf', appledouble)
     campanha = tmp_path / 'origem' / 'campanha'
-    ap.gravar(campanha, 'foto.png', b'\x89PNG\r\n\x1a\nx')
-    ap.gravar(campanha, '._foto.png', appledouble)
-    ap.gravar(campanha, '.DS_Store', b'\x00\x00\x00\x01Bud1')
+    ajob.gravar(campanha, 'foto.png', b'\x89PNG\r\n\x1a\nx')
+    ajob.gravar(campanha, '._foto.png', appledouble)
+    ajob.gravar(campanha, '.DS_Store', b'\x00\x00\x00\x01Bud1')
     job = tmp_path / 'job'
     estado = nucleo.criar(job, kv, campanha=campanha, fontes=[fontes])
     assert sorted(estado['entradas']) == ['entrada/campanha/foto.png', 'entrada/fontes/a.ttf', 'entrada/kv.psd']

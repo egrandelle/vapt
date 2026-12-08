@@ -4,6 +4,7 @@ import json
 import pytest
 from jsonschema.validators import validator_for
 
+from apoio import sugestao_importar as asui
 from vapt import contratos
 from vapt.contratos import ErroContrato
 
@@ -48,33 +49,27 @@ def test_nome_de_contrato_invalido():
         contratos.carregar_esquema('naoexiste/1')
 
 
-def _estado_valido():
-    return {'esquema': 'estado/1', 'job_id': '0' * 32, 'criado_em': '2026-10-29T10:00:00-03:00',
-            'atualizado_em': '2026-10-29T10:00:00-03:00', 'motor_versao': '0.1.0', 'entradas': {}, 'fases': {},
-            'proxima': {'tipo': 'concluido', 'fase': None, 'o_que_fazer': 'nada'}}
-
-
 def test_estado_antigo_com_modo_e_teto_continua_valido():
-    estado = dict(_estado_valido(), modo_dados='c', teto_modo_dados='b')
+    estado = dict(asui.estado_do_job(), modo_dados='c', teto_modo_dados='b')
     contratos.validar(estado, 'estado/1')
     contratos.validar(dict(estado, modo_dados=None, teto_modo_dados=None), 'estado/1')
 
 
 def test_erro_claro_com_campo():
-    estado = _estado_valido()
+    estado = asui.estado_do_job()
     estado['modo_dados'] = 'z'
     with pytest.raises(ErroContrato) as e:
         contratos.validar(estado, 'estado/1', origem='estado.json')
     texto = str(e.value)
     assert 'estado.json' in texto and 'estado/1' in texto and '/modo_dados' in texto
     assert e.value.onde == '/modo_dados'
-    estado = dict(_estado_valido(), teto_modo_dados='z')
+    estado = dict(asui.estado_do_job(), teto_modo_dados='z')
     with pytest.raises(ErroContrato):
         contratos.validar(estado, 'estado/1')
 
 
 def test_campo_esquema_tem_de_bater():
-    estado = _estado_valido()
+    estado = asui.estado_do_job()
     contratos.validar(estado, 'estado/1')
     estado['esquema'] = 'estado/2'
     with pytest.raises(ErroContrato):
@@ -83,9 +78,9 @@ def test_campo_esquema_tem_de_bater():
 
 def test_gravar_e_atomico_e_valida_antes(tmp_path):
     destino = tmp_path / 'estado.json'
-    contratos.gravar(destino, _estado_valido(), 'estado/1')
+    contratos.gravar(destino, asui.estado_do_job(), 'estado/1')
     original = destino.read_bytes()
-    ruim = _estado_valido()
+    ruim = asui.estado_do_job()
     ruim['job_id'] = 'x'
     with pytest.raises(ErroContrato):
         contratos.gravar(destino, ruim, 'estado/1')
@@ -194,7 +189,7 @@ def test_situacao_do_esquema_e_a_do_resultado():
 
 # ------------------------------------------------------------------ arquivos de antes da 0.23.0 (decisoes-v1.md, 229)
 def test_briefing_antigo_com_modo_dados_continua_valido():
-    import test_derivacao_apoio as ap
+    from apoio import derivacao as ap
     b = ap.briefing()
     assert 'modo_dados' not in b
     contratos.validar(b, 'briefing/1')
@@ -206,7 +201,7 @@ def test_briefing_antigo_com_modo_dados_continua_valido():
 
 def test_pacote_modelo_antigo_com_modo_dados_continua_valido():
     from vapt.sugestao import pacote
-    from test_sugestao_apoio import laudo_cheio_de_conteudo
+    from apoio.sugestao import laudo_cheio_de_conteudo
     p, _ = pacote.montar_pacote(laudo_cheio_de_conteudo()[0], job_id='0' * 32)
     assert 'modo_dados' not in p
     contratos.validar(p, 'pacote-modelo/2')
@@ -303,7 +298,7 @@ def test_registro_de_limites_segue_o_contrato():
 
 
 def test_estrutura_declara_as_contagens_inteiras_de_pixel():
-    from test_laudo_regras import camada, estrutura
+    from apoio.estrutura import camada, estrutura
     px = {'erro': None, 'pulado': None, 'fracao_coberta': 0.5, 'fracao_canvas': 0.5, 'px_visiveis': 10,
           'px_cobertos': 5, 'px_area_ref': 20}
     est = estrutura([camada(1, pixels=px)])

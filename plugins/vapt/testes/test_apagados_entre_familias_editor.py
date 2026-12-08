@@ -13,10 +13,9 @@ import copy
 
 import pytest
 
-import test_copia_entre_familias_editor as tce
-import test_familia_diagonal as tfd
-import test_tela_escrita as tte
-import test_tela_servidor as tts
+from apoio import copia_familias as acop
+from apoio import diagonal as adia
+from apoio import servidor as asrv
 from vapt import contratos
 from vapt.derivacao import nucleo as nd
 from vapt.tela import atos as ta
@@ -28,7 +27,7 @@ from vapt.tela import servidor as ts
 
 @pytest.fixture(scope='module')
 def job(tmp_path_factory):
-    return tce._criar(tmp_path_factory.mktemp('apagados-219'))
+    return acop.criar(tmp_path_factory.mktemp('apagados-219'))
 
 
 def _grupos(conteudo):
@@ -86,21 +85,21 @@ def _confirmar(j, conteudo, gids, familias=None):
     s = ts.ServidorTela(conteudo, pasta=j['job'], modo_teste=True,
                         atos=ta.atos_do_job(j['job'], conteudo=conteudo)).iniciar()
     try:
-        biscoito = tts._entrar(s)
+        biscoito = asrv.entrar(s)
         if familias is not None:
             corpo = dict({'job_id': s.job_id, 'laudo_sha256': s.laudo_sha256, 'familias': familias},
-                         **tfd._passo_2_diagonal(j['funcoes']))
-            assert tte._escrever(s, '/api/rascunho', corpo, cookie=biscoito)[0] == 200
+                         **adia.passo_2_diagonal(j['funcoes']))
+            assert asrv.escrever(s, '/api/rascunho', corpo, cookie=biscoito)[0] == 200
         for gid in gids:
             f = tr.ler(j['job'], tr.laudo_sha256(j['job']))[0]['familias'][gid]
-            tfd._ato(s, biscoito, 'familia', {'familia': gid, 'versao': f['versao'], 'edicoes': f['edicoes'],
+            adia.ato(s, biscoito, 'familia', {'familia': gid, 'versao': f['versao'], 'edicoes': f['edicoes'],
                                               'quebras': f.get('quebras') or []})
     finally:
         s.parar()
 
 
 def test_confirmadas_na_montagem_e_no_recarregar(tmp_path, monkeypatch):
-    j = tce._criar(tmp_path)
+    j = acop.criar(tmp_path)
     g = j['gid']
     vistas = []
     real = te.familias_confirmadas
@@ -111,8 +110,8 @@ def test_confirmadas_na_montagem_e_no_recarregar(tmp_path, monkeypatch):
         return r
     monkeypatch.setattr(te, 'familias_confirmadas', espia)
     a, b = g['f1080x1920'], g['f1920x1080']
-    familias = {gid: tce._f(tfd._versao_limpa(j['conteudo'], gid)) for gid in j['conteudo']['familias']}
-    familias[a] = tce._f(None, edicoes=[{'elemento': j['el']['verde'], 'acao': 'apagar'}])
+    familias = {gid: acop.familia_dada(adia.versao_limpa(j['conteudo'], gid)) for gid in j['conteudo']['familias']}
+    familias[a] = acop.familia_dada(None, edicoes=[{'elemento': j['el']['verde'], 'acao': 'apagar'}])
     _confirmar(j, j['conteudo'], [a], familias)
     vistas.clear()
     conteudo = te.montar(j['job'])

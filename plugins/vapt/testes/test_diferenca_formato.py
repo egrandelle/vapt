@@ -4,20 +4,20 @@
 Compara dois corpos da impressao de um formato (derivacao.impressao.corpo): um item por mudanca, com uma frase curta
 para o DA. Um caso por tipo de mudanca (entrou, saiu, moveu, cresceu ou diminuiu, funcao, quebra, texto, origem da
 geometria, fora da peca, apagado pelo DA, so a entrada mudou) e um teste com mudancas aleatorias: toda mudanca de
-impressao da pelo menos um item, e impressao igual nao da nenhum. Material sintetico (test_derivacao_apoio)."""
+impressao da pelo menos um item, e impressao igual nao da nenhum. Material sintetico (apoio.derivacao)."""
 import random
 
 import pytest
 
-import test_derivacao_apoio as ap
-import test_impressao_formato as tif
+from apoio import derivacao as ap
+from apoio import impressao as aimp
 from vapt.derivacao import diferenca as dif
 from vapt.derivacao import impressao as mi
 from vapt.derivacao import nucleo as nd
 
 
 def _corpo(b, fid, d=None, specs=None):
-    specs = tif._specs() if specs is None else specs
+    specs = aimp.specs_de_teste() if specs is None else specs
     ctx = nd.contexto(ap.laudo(), b)
     if d is None:
         d = nd.derivar_em_memoria(ctx, specs=specs, arquivo_specs='specs/rascunho.json', so=[fid])['formatos'][fid]
@@ -26,7 +26,7 @@ def _corpo(b, fid, d=None, specs=None):
 
 @pytest.fixture(scope='module')
 def base():
-    b = tif._briefing()
+    b = aimp.briefing()
     return {fid: _corpo(b, fid) for fid in ('mesmo', 'perto', 'vertical', 'alto')}
 
 
@@ -48,8 +48,8 @@ def test_impressao_igual_nao_da_item(base):
 
 
 def test_corpo_bate_com_a_impressao(base):
-    b = tif._briefing()
-    imp, _r = tif._todas(b)
+    b = aimp.briefing()
+    imp, _r = aimp.todas(b)
     for fid, c in base.items():
         assert mi.do_corpo(c) == imp[fid]
 
@@ -191,8 +191,8 @@ def test_caminho_e_situacao(base):
 
 def test_so_a_entrada_mudou(base):
     # a regra do legal muda no briefing e a derivacao fica igual: o item diz que a peca ficou igual
-    b = tif._briefing()
-    tif._regra(b, 'texto_legal', 'raiz_area')
+    b = aimp.briefing()
+    aimp.regra(b, 'texto_legal', 'raiz_area')
     depois = _corpo(b, 'perto', d=ap.copia(base['perto']['derivacao']))
     assert mi.do_corpo(depois) != mi.do_corpo(base['perto'])
     itens = dif.diferencas(base['perto'], depois)
@@ -202,12 +202,13 @@ def test_so_a_entrada_mudou(base):
 
 
 def test_so_a_spec_mudou(base):
-    depois = _corpo(tif._briefing(), 'mesmo', d=ap.copia(base['mesmo']['derivacao']), specs=tif._specs(util=300))
+    depois = _corpo(aimp.briefing(), 'mesmo', d=ap.copia(base['mesmo']['derivacao']),
+                    specs=aimp.specs_de_teste(util=300))
     assert _frases(dif.diferencas(base['mesmo'], depois)) == ['A folha de spec deste formato mudou, e a peça ficou igual.']
 
 
 def test_so_a_composicao_mudou(base):
-    b = tif._briefing()
+    b = aimp.briefing()
     b['composicoes'][1]['versao'] = 'reorganizado'
     depois = _corpo(b, 'perto', d=ap.copia(base['perto']['derivacao']))
     assert _frases(dif.diferencas(base['perto'], depois)) == [
@@ -222,8 +223,8 @@ def test_formato_novo_e_formato_que_saiu(base):
 
 def test_derivacao_de_verdade_com_outra_funcao(base):
     # de ponta a ponta: o legal vira CTA no briefing e o formato e derivado de novo
-    b = tif._briefing()
-    tif._funcao(b, 40, 'cta')
+    b = aimp.briefing()
+    aimp.funcao(b, 40, 'cta')
     depois = _corpo(b, 'perto')
     itens = dif.diferencas(base['perto'], depois)
     assert itens and 'O texto legal agora é o CTA.' in _frases(itens)

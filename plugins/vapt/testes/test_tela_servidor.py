@@ -17,6 +17,7 @@ Tudo e sintetico: fontes do fontTools geradas na hora, laudos montados a mao e o
 Os testes do servidor rodam no processo do pytest, sem navegador; so o ultimo abre a janela.
 """
 import hashlib
+import contextlib
 import io
 import json
 import os
@@ -30,69 +31,23 @@ from pathlib import Path
 
 import pytest
 
-import test_derivacao_apoio as ap
-import test_fontes_apoio as fap
+from apoio import derivacao as ap
+from apoio import fontes as fap
+from apoio import job as ajob
+from apoio import pagina as apag
+from apoio import servidor as asrv
 from vapt import limites
 from vapt.derivacao import nucleo as nd
+from vapt.resultado import Codigo
 from vapt.tela import estado as te
 from vapt.tela import servidor as ts
-
-CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; "
-       "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
-PNG = bytes([137, 80, 78, 71, 13, 10, 26, 10]) + b'png-sintetico'
-
-
-def _conteudo(fonte=None):
-    fonte = fonte if fonte is not None else fap.fonte(ps='Inventada-Tela')
-    return {'estado': {'esquema': te.ESQUEMA, 'job_id': ap.JOB, 'somente_leitura': True, 'orientacoes': []},
-            'previas': {'mesmo': {'formato': {'id': 'mesmo'}, 'elementos': []}},
-            'assets': {'a001': (PNG, 'image/png')},
-            'fontes': {'f01': (fonte, 'font/ttf')}}
 
 
 @pytest.fixture
 def srv():
-    s = ts.ServidorTela(_conteudo()).iniciar()
+    s = ts.ServidorTela(asrv.conteudo()).iniciar()
     yield s
     s.parar()
-
-
-def _pedir(s, caminho, metodo='GET', host=None, extra=(), cookie=None, corpo=b''):
-    """Pedido HTTP cru por socket (o http.client recusa alguns caminhos da matriz). Devolve (codigo, cabecalhos,
-    corpo)."""
-    linhas = ['%s %s HTTP/1.1' % (metodo, caminho)]
-    if host is not False:
-        linhas.append('Host: %s' % (host or '127.0.0.1:%d' % s.porta))
-    if cookie:
-        linhas.append('Cookie: %s' % cookie)
-    linhas += ['%s: %s' % kv for kv in extra]
-    if corpo:
-        linhas.append('Content-Length: %d' % len(corpo))
-    linhas.append('Connection: close')
-    bruto = ('\r\n'.join(linhas) + '\r\n\r\n').encode('latin-1') + corpo
-    with socket.create_connection(('127.0.0.1', s.porta), timeout=10) as c:
-        c.sendall(bruto)
-        resposta = b''
-        while True:
-            parte = c.recv(65536)
-            if not parte:
-                break
-            resposta += parte
-    cabeca, _, resto = resposta.partition(b'\r\n\r\n')
-    linhas_c = cabeca.decode('latin-1').split('\r\n')
-    codigo = int(linhas_c[0].split()[1])
-    cab = {}
-    for ln in linhas_c[1:]:
-        k, _, v = ln.partition(':')
-        cab.setdefault(k.strip().lower(), []).append(v.strip())
-    return codigo, cab, resto
-
-
-def _entrar(s):
-    codigo, cab, _ = _pedir(s, '/entrar/%s' % s.token)
-    assert codigo == 204, codigo
-    biscoito = cab['set-cookie'][0]
-    return biscoito.split(';', 1)[0]
 
 
 # ------------------------------------------------------------------ endereco e porta
@@ -114,24 +69,24 @@ def test_escuta_so_em_127_numa_porta_exclusiva(srv):
 
 # ------------------------------------------------------------------ entrada de uso unico
 def test_entrada_de_uso_unico_vira_cookie_httponly_strict(srv):
-    codigo, cab, _ = _pedir(srv, '/entrar/%s' % srv.token)
+    codigo, cab, _ = asrv.pedir(srv, '/entrar/%s' % srv.token)
     assert codigo == 204 and 'location' not in cab
     biscoito = cab['set-cookie'][0]
     for marca in ('HttpOnly', 'SameSite=Strict', 'Path=/'):
         assert marca in biscoito
     assert srv.token not in biscoito
     # a mesma entrada de novo: recusada, e o cookie ja dado continua valendo
-    codigo2, cab2, _ = _pedir(srv, '/entrar/%s' % srv.token)
+    codigo2, cab2, _ = asrv.pedir(srv, '/entrar/%s' % srv.token)
     assert codigo2 == 404 and 'set-cookie' not in cab2
     assert srv.contagem['entrar'] == 1 and srv.contagem['entrada_reusada'] == 1
-    assert _pedir(srv, '/api/saude', cookie=biscoito.split(';', 1)[0])[0] == 200
+    assert asrv.pedir(srv, '/api/saude', cookie=biscoito.split(';', 1)[0])[0] == 200
 
 
 def test_entrada_com_token_errado_nao_gasta_a_entrada(srv):
-    assert _pedir(srv, '/entrar/%s' % ('0' * 32))[0] == 404
-    assert _pedir(srv, '/entrar/%s' % (srv.token + 'x'))[0] == 404
-    assert _pedir(srv, '/entrar/\xe9\xe9')[0] == 404
-    assert _pedir(srv, '/entrar/%s' % srv.token)[0] == 204
+    assert asrv.pedir(srv, '/entrar/%s' % ('0' * 32))[0] == 404
+    assert asrv.pedir(srv, '/entrar/%s' % (srv.token + 'x'))[0] == 404
+    assert asrv.pedir(srv, '/entrar/\xe9\xe9')[0] == 404
+    assert asrv.pedir(srv, '/entrar/%s' % srv.token)[0] == 204
 
 
 # ------------------------------------------------------------------ cookie
@@ -141,25 +96,25 @@ ROTAS_COM_COOKIE = ['/', '/tela.js', '/tela.css', '/fontes.css', '/controle', '/
 
 @pytest.mark.parametrize('rota', ROTAS_COM_COOKIE)
 def test_sem_cookie_toda_rota_da_404_e_com_cookie_200(srv, rota):
-    assert _pedir(srv, rota)[0] == 404
-    assert _pedir(srv, rota, cookie='dsd_tela=%s' % ('0' * 32))[0] == 404
-    assert _pedir(srv, rota, cookie='dsd_tela=\xe9')[0] == 404
-    assert _pedir(srv, rota, cookie=_entrar(srv))[0] == 200
+    assert asrv.pedir(srv, rota)[0] == 404
+    assert asrv.pedir(srv, rota, cookie='dsd_tela=%s' % ('0' * 32))[0] == 404
+    assert asrv.pedir(srv, rota, cookie='dsd_tela=\xe9')[0] == 404
+    assert asrv.pedir(srv, rota, cookie=asrv.entrar(srv))[0] == 200
 
 
 def test_saude_sem_cookie_404(srv):
-    codigo, _c, corpo = _pedir(srv, '/api/saude')
+    codigo, _c, corpo = asrv.pedir(srv, '/api/saude')
     assert codigo == 404 and b'ok' not in corpo
     assert srv.contagem['saude'] == 0 and srv.contagem['sem_cookie'] == 1
 
 
 # ------------------------------------------------------------------ fonte
 def test_fonte_so_por_id_ou_sha256_sem_cache_e_sem_cors(srv):
-    biscoito = _entrar(srv)
+    biscoito = asrv.entrar(srv)
     dados = srv.fontes['f01'][0]
     sha = hashlib.sha256(dados).hexdigest()
     for rota in ('/fonte/f01', '/fonte/%s' % sha):
-        codigo, cab, corpo = _pedir(srv, rota, cookie=biscoito)
+        codigo, cab, corpo = asrv.pedir(srv, rota, cookie=biscoito)
         assert codigo == 200 and corpo == dados
         assert cab['cache-control'] == ['no-store'] and cab['content-type'] == ['font/ttf']
         assert 'access-control-allow-origin' not in cab
@@ -167,15 +122,15 @@ def test_fonte_so_por_id_ou_sha256_sem_cache_e_sem_cors(srv):
     for rota in ('/fonte/f02', '/fonte/F01', '/fonte/f1', '/fonte/f001', '/fonte/%s' % sha.upper(),
                  '/fonte/%s' % sha[:-1], '/fonte/Inventada-Tela', '/fonte/f01/', '/fonte/../fonte/f01', '/fonte/',
                  '/fonte'):
-        assert _pedir(srv, rota, cookie=biscoito)[0] == 404, rota
+        assert asrv.pedir(srv, rota, cookie=biscoito)[0] == 404, rota
     assert srv.contagem['fonte'] == 2
 
 
 def test_fonte_e_ids_fora_do_padrao_sao_recusados_na_montagem():
     with pytest.raises(ValueError):
-        ts.ServidorTela(dict(_conteudo(), fontes={'inventada': (b'x', 'font/ttf')}))
+        ts.ServidorTela(dict(asrv.conteudo(), fontes={'inventada': (b'x', 'font/ttf')}))
     with pytest.raises(ValueError):
-        ts.ServidorTela(dict(_conteudo(), assets={'kv.psd': (PNG, 'image/png')}))
+        ts.ServidorTela(dict(asrv.conteudo(), assets={'kv.psd': (asrv.PNG, 'image/png')}))
 
 
 # ------------------------------------------------------------------ matriz de 404
@@ -195,9 +150,9 @@ EXTENSOES = [c for c in MATRIZ if re.search(r'(?i)(ttf|otf|ttc|woff|psd|psb)', c
 
 @pytest.mark.parametrize('caminho', MATRIZ)
 def test_matriz_de_404_com_cookie(srv, caminho):
-    biscoito = _entrar(srv)
+    biscoito = asrv.entrar(srv)
     antes = dict(srv.contagem)
-    codigo, cab, _ = _pedir(srv, caminho, cookie=biscoito)
+    codigo, cab, _ = asrv.pedir(srv, caminho, cookie=biscoito)
     assert codigo == 404, caminho
     assert cab['cache-control'] == ['no-store']
     # nenhuma rota respondeu: so as contagens de recusa mudam
@@ -209,7 +164,7 @@ def test_matriz_de_404_com_cookie(srv, caminho):
 
 @pytest.mark.parametrize('caminho', ['/x.ttf', '/x%2Ettf', '/x.ttf::$DATA', '/x.PSB.', '/fonte/f01.woff2'])
 def test_extensao_recusada_antes_do_cookie_e_do_host(srv, caminho):
-    assert _pedir(srv, caminho)[0] == 404
+    assert asrv.pedir(srv, caminho)[0] == 404
     assert srv.contagem['extensao_recusada'] == 1 and srv.contagem['sem_cookie'] == 0
 
 
@@ -224,27 +179,27 @@ def test_caminho_normalizado_pega_os_disfarces():
 @pytest.mark.parametrize('host', ['localhost:%d', '127.0.0.1', '127.0.0.1:1', 'exemplo.test', '[::1]:%d',
                                   '127.0.0.1:%d.', 'exemplo.test:%d'])
 def test_host_errado_e_recusado(srv, host):
-    biscoito = _entrar(srv)
+    biscoito = asrv.entrar(srv)
     h = host % srv.porta if '%d' in host else host
-    assert _pedir(srv, '/api/estado', host=h, cookie=biscoito)[0] == 403
-    assert _pedir(srv, '/entrar/%s' % srv.token, host=h)[0] == 403
+    assert asrv.pedir(srv, '/api/estado', host=h, cookie=biscoito)[0] == 403
+    assert asrv.pedir(srv, '/entrar/%s' % srv.token, host=h)[0] == 403
 
 
 def test_sem_host_e_com_origem_de_fora_e_recusado(srv):
-    biscoito = _entrar(srv)
-    assert _pedir(srv, '/api/estado', host=False, cookie=biscoito)[0] in (400, 403)
+    biscoito = asrv.entrar(srv)
+    assert asrv.pedir(srv, '/api/estado', host=False, cookie=biscoito)[0] in (400, 403)
     for origem in ('http://exemplo.test', 'null', 'http://localhost:%d' % srv.porta):
-        assert _pedir(srv, '/api/estado', cookie=biscoito, extra=[('Origin', origem)])[0] == 403
-    assert _pedir(srv, '/api/estado', cookie=biscoito, extra=[('Origin', srv.origem)])[0] == 200
-    assert _pedir(srv, '/api/estado', cookie=biscoito, extra=[('Sec-Fetch-Site', 'cross-site')])[0] == 403
+        assert asrv.pedir(srv, '/api/estado', cookie=biscoito, extra=[('Origin', origem)])[0] == 403
+    assert asrv.pedir(srv, '/api/estado', cookie=biscoito, extra=[('Origin', srv.origem)])[0] == 200
+    assert asrv.pedir(srv, '/api/estado', cookie=biscoito, extra=[('Sec-Fetch-Site', 'cross-site')])[0] == 403
 
 
 @pytest.mark.parametrize('metodo', ['POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS', 'HEAD'])
 def test_servidor_so_de_leitura_nao_tem_rota_de_escrita(srv, metodo):
     # sem a pasta do job o servidor e so de leitura: POST tambem da 404 (a escrita: testes/test_tela_escrita.py)
-    biscoito = _entrar(srv)
+    biscoito = asrv.entrar(srv)
     for rota in ('/api/estado', '/api/aprovar', '/api/briefing', '/api/rascunho', '/fonte/f01'):
-        codigo = _pedir(srv, rota, metodo=metodo, cookie=biscoito,
+        codigo = asrv.pedir(srv, rota, metodo=metodo, cookie=biscoito,
                         extra=[('Content-Type', 'application/json'), ('Origin', srv.origem)],
                         corpo=b'{}' if metodo in ('POST', 'PUT', 'PATCH') else b'')[0]
         assert codigo == 404, (metodo, rota)
@@ -254,9 +209,9 @@ def test_servidor_so_de_leitura_nao_tem_rota_de_escrita(srv, metodo):
 
 # ------------------------------------------------------------------ cabecalhos e conteudo
 def test_pagina_com_csp_estrita_e_sem_moldura(srv):
-    codigo, cab, corpo = _pedir(srv, '/', cookie=_entrar(srv))
+    codigo, cab, corpo = asrv.pedir(srv, '/', cookie=asrv.entrar(srv))
     assert codigo == 200 and cab['content-type'] == ['text/html; charset=utf-8']
-    assert cab['content-security-policy'] == [CSP] and cab['x-frame-options'] == ['DENY']
+    assert cab['content-security-policy'] == [asrv.CSP] and cab['x-frame-options'] == ['DENY']
     assert cab['x-content-type-options'] == ['nosniff'] and cab['cache-control'] == ['no-store']
     assert cab['referrer-policy'] == ['no-referrer']
     texto = corpo.decode('utf-8')
@@ -265,35 +220,35 @@ def test_pagina_com_csp_estrita_e_sem_moldura(srv):
 
 
 def test_estado_previa_asset_e_folha_das_fontes(srv):
-    biscoito = _entrar(srv)
-    codigo, cab, corpo = _pedir(srv, '/api/estado', cookie=biscoito)
+    biscoito = asrv.entrar(srv)
+    codigo, cab, corpo = asrv.pedir(srv, '/api/estado', cookie=biscoito)
     assert codigo == 200 and cab['content-type'] == ['application/json; charset=utf-8']
     assert json.loads(corpo) == srv.estado
-    assert json.loads(_pedir(srv, '/api/previa/mesmo', cookie=biscoito)[2]) == {'formato': {'id': 'mesmo'},
+    assert json.loads(asrv.pedir(srv, '/api/previa/mesmo', cookie=biscoito)[2]) == {'formato': {'id': 'mesmo'},
                                                                                   'elementos': []}
-    codigo, cab, corpo = _pedir(srv, '/asset/a001', cookie=biscoito)
-    assert codigo == 200 and corpo == PNG and cab['content-type'] == ['image/png']
-    css = _pedir(srv, '/fontes.css', cookie=biscoito)[2].decode('utf-8')
+    codigo, cab, corpo = asrv.pedir(srv, '/asset/a001', cookie=biscoito)
+    assert codigo == 200 and corpo == asrv.PNG and cab['content-type'] == ['image/png']
+    css = asrv.pedir(srv, '/fontes.css', cookie=biscoito)[2].decode('utf-8')
     assert 'url(/fonte/f01)' in css and 'font-display:block' in css and 'local(' not in css
     assert '.ttf' not in css
-    codigo, cab, corpo = _pedir(srv, '/controle', cookie=biscoito)
+    codigo, cab, corpo = asrv.pedir(srv, '/controle', cookie=biscoito)
     assert codigo == 200 and srv.marcador_controle in corpo and cab['cache-control'] != ['no-store']
 
 
 def test_contadores_por_rota(srv):
-    biscoito = _entrar(srv)
+    biscoito = asrv.entrar(srv)
     for rota in ('/', '/tela.js', '/api/estado', '/api/estado', '/fonte/f01', '/x.ttf', '/nada'):
-        _pedir(srv, rota, cookie=biscoito)
+        asrv.pedir(srv, rota, cookie=biscoito)
     c = srv.contagem
     assert (c['entrar'], c['pagina'], c['estatico'], c['estado'], c['fonte']) == (1, 1, 1, 2, 1)
     assert c['extensao_recusada'] == 1 and c['nao_encontrado'] == 1
 
 
 def test_o_servidor_nada_imprime(srv, capfd):
-    biscoito = _entrar(srv)
+    biscoito = asrv.entrar(srv)
     for rota in ('/', '/api/estado', '/x.ttf', '/entrar/%s' % srv.token, '/api/saude'):
-        _pedir(srv, rota, cookie=biscoito)
-    _pedir(srv, '/api/estado', metodo='POST', cookie=biscoito, corpo=b'x' * 64)
+        asrv.pedir(srv, rota, cookie=biscoito)
+    asrv.pedir(srv, '/api/estado', metodo='POST', cookie=biscoito, corpo=b'x' * 64)
     saida, erro = capfd.readouterr()
     assert saida == '' and erro == ''
 
@@ -477,17 +432,6 @@ gravar(fim=True, codigo=codigo)
 '''
 
 
-def _pasta_com_janela():
-    from vapt import chromium
-    revisao, _v = chromium.revisao_fixada(navegador=chromium.NAVEGADOR_JANELA)
-    for c in (chromium.pasta_navegadores(),
-              Path.home() / '.claude' / 'plugins' / 'data' / 'vapt-vapt' / chromium.PASTA_NAVEGADORES,
-              chromium.pasta_padrao_do_playwright()):
-        if c is not None and chromium.executavel_fixado(c, revisao, navegador=chromium.NAVEGADOR_JANELA):
-            return c
-    return None
-
-
 @pytest.fixture(scope='module')
 def job_tela(tmp_path_factory):
     if sys.platform != 'win32':
@@ -495,10 +439,10 @@ def job_tela(tmp_path_factory):
     from vapt import contratos
     from vapt.briefing import modelo as mb
     from vapt.job import nucleo
-    import test_render_apoio as rap
+    from apoio import render as rap
     base = tmp_path_factory.mktemp('tela')
     fontes = base / 'origem-fontes'
-    fap.gravar(fontes, 'inventada.ttf', fap.fonte(ps=rap.FONTE))
+    ajob.gravar(fontes, 'inventada.ttf', fap.fonte(ps=rap.FONTE))
     job = base / 'job'
     nucleo.criar(job, ap.psd_derivacao(base / 'origem' / 'kv.psd'), fontes=[fontes])
     r = nucleo.proxima(job, todas=True)
@@ -523,7 +467,7 @@ def _arquivos_de_texto(pasta):
 
 def test_janela_de_verdade_pela_cli_sem_token_fora_da_janela(job_tela, tmp_path, monkeypatch, capfd):
     from vapt import chromium, cli, tela
-    navegadores = _pasta_com_janela()
+    navegadores = asrv.pasta_com_janela()
     if navegadores is None:
         pytest.skip('Chromium com janela fixado ausente nesta maquina')
     monkeypatch.setenv(chromium.VARIAVEL_NAVEGADORES, str(navegadores))
@@ -539,13 +483,12 @@ def test_janela_de_verdade_pela_cli_sem_token_fora_da_janela(job_tela, tmp_path,
     env = json.loads(saida.strip().splitlines()[-1])
     assert env['comando'] == 'tela abrir' and env['situacao'] == 'ok' and env['contagens'] == {'tela_aberta': 1}
     # o fundo sai sozinho quando a janela fecha (o espiao fecha pelo CDP, como o DA fechando a janela)
-    fim = time.monotonic() + float(limites.valor('chromium.tempo_max_s'))
-    registros = []
-    while time.monotonic() < fim:
-        registros = [json.loads(x) for x in espiao.read_text(encoding='utf-8').splitlines()] if espiao.exists() else []
-        if any(r.get('fim') for r in registros):
-            break
-        time.sleep(0.5)  # numero-neutro: intervalo do teste
+    def lidos():
+        return [json.loads(x) for x in espiao.read_text(encoding='utf-8').splitlines()] if espiao.exists() else []
+    # o registro do fim, pela sondagem com teto do apoio; sem ele ate o teto, segue com o que o espiao gravou
+    with contextlib.suppress(AssertionError):
+        apag.esperar_ate(lambda: any(r.get('fim') for r in lidos()), float(limites.valor('chromium.tempo_max_s')))
+    registros = lidos()
     aberta = next(r for r in registros if r.get('aberta'))
     assert next(r for r in registros if r.get('fim'))['codigo'] == 0
     segredos = [r['segredo'] for r in registros if 'segredo' in r]
@@ -587,9 +530,9 @@ def test_janela_de_verdade_pela_cli_sem_token_fora_da_janela(job_tela, tmp_path,
 
 # ------------------------------------------------------------------ decisao 229: /api/sugestoes sem modo
 def _sugestoes_pela_rota(ler):
-    s = ts.ServidorTela(dict(_conteudo(), sugestoes=ler)).iniciar()
+    s = ts.ServidorTela(dict(asrv.conteudo(), sugestoes=ler)).iniciar()
     try:
-        codigo, _cab, corpo = _pedir(s, '/api/sugestoes', cookie=_entrar(s))
+        codigo, _cab, corpo = asrv.pedir(s, '/api/sugestoes', cookie=asrv.entrar(s))
     finally:
         s.parar()
     assert codigo == 200
@@ -606,3 +549,95 @@ def test_rota_das_sugestoes_devolve_so_o_sha_e_as_sugestoes():
 @pytest.mark.parametrize('ler', [lambda: 1 / 0, lambda: None, lambda: {}], ids=['falha', 'nada', 'vazio'])
 def test_rota_das_sugestoes_sem_leitura_devolve_so_o_sha_e_as_sugestoes(ler):
     assert _sugestoes_pela_rota(ler) == {'sha256': None, 'sugestoes': []}
+
+
+PERIGOSAS = {'DEBUG': 'pw:api,pw:protocol', 'DEBUG_FILE': 'C:/x/pw.log', 'NODE_OPTIONS': '--require C:/x/h.js',
+             'PWDEBUG': '1', 'PW_TEST_SOURCE_TRANSFORM': 'x', 'PLAYWRIGHT_DRIVER_PATH': 'C:/x',
+             'CLAUDECODE': '1', 'CLAUDE_AGENT_SDK_VERSION': '0.1.0', 'DSD_QUALQUER': 'x'}
+FILHO_AMBIENTE = ('import json, os, sys; open(sys.argv[1], "w").write(json.dumps(dict(os.environ))); '
+                  'print("recusado sem_briefing")')
+
+
+FILHO_TRAVA = ('import os, sys, time; fd = os.open(sys.argv[1], os.O_CREAT | os.O_EXCL | os.O_WRONLY); '
+               'os.write(fd, str(os.getpid()).encode()); os.close(fd); open(sys.argv[2], "w").write("1"); '
+               'time.sleep(120)')
+FILHO_CALADO = 'import sys, time; open(sys.argv[2], "w").write("1"); time.sleep(120)'
+
+
+def _abrir_sem_resposta(tmp_path, monkeypatch, filho):
+    from vapt import cli, tela
+    from vapt.job import nucleo
+    job = ajob.pasta_com_estado(tmp_path / 'job')
+    trava, marca = job / nucleo.ARQUIVO_TRAVA, tmp_path / 'marca'
+    monkeypatch.setattr(tela, '_janela_presente', lambda: True)
+    monkeypatch.setattr(tela, 'comando_do_filho', lambda pasta: [sys.executable, '-I', '-c', filho, str(trava),
+                                                                 str(marca)])
+    # a espera so termina depois que o filho fez o que tinha de fazer (a marca), ou no teto do teste
+    monkeypatch.setattr(tela, '_espera_s', lambda: 8.0)  # numero-neutro: teto do teste
+    return cli, job, trava, marca
+
+
+def test_fundo_da_tela_nasce_com_ambiente_por_lista(tmp_path, monkeypatch, capsys):
+    from vapt import cli, tela
+    job = ajob.pasta_com_estado(tmp_path / 'job')
+    for k, v in PERIGOSAS.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.setattr(tela, '_janela_presente', lambda: True)
+    saida = tmp_path / 'ambiente.json'
+    monkeypatch.setattr(tela, 'comando_do_filho', lambda pasta: [sys.executable, '-I', '-c', FILHO_AMBIENTE,
+                                                                 str(saida)])
+    codigo = cli.principal(['--envelope', 'tela', 'abrir', '--job', str(job)])
+    capsys.readouterr()
+    assert codigo == int(Codigo.RECUSADO)
+    recebido = {k.upper() for k in json.loads(saida.read_text(encoding='utf-8'))}
+    assert not recebido & set(PERIGOSAS), recebido & set(PERIGOSAS)
+    assert not [k for k in recebido if k.startswith(('NODE_', 'DEBUG', 'PW', 'CLAUDE'))]
+    # so a lista de permissao, o PATH minimo, a pasta dos navegadores e a marca do lancador do venv
+    permitidas = {v.upper() for v in tela.VARIAVEIS_DO_FUNDO} | {'PATH', 'PLAYWRIGHT_BROWSERS_PATH',
+                                                                 '__PYVENV_LAUNCHER__'}
+    assert recebido <= permitidas, recebido - permitidas
+    assert 'PLAYWRIGHT_BROWSERS_PATH' in recebido
+
+
+def test_fundo_da_tela_usa_os_navegadores_da_pasta_do_plugin(tmp_path, monkeypatch):
+    from vapt import chromium, tela
+    monkeypatch.setenv(chromium.VARIAVEL_NAVEGADORES, str(tmp_path / 'trocado'))
+    monkeypatch.setattr(chromium, 'pasta_dados_do_plugin', lambda: tmp_path / 'DATA')
+    assert tela.pasta_navegadores_da_tela() == tmp_path / 'DATA' / chromium.PASTA_NAVEGADORES
+    assert tela.ambiente_do_fundo()[chromium.VARIAVEL_NAVEGADORES] == str(tmp_path / 'DATA' / chromium.PASTA_NAVEGADORES)
+    # fora do plugin (desenvolvimento e testes) vale a variavel, e sem ela o padrao do Playwright, sempre explicito
+    monkeypatch.setattr(chromium, 'pasta_dados_do_plugin', lambda: None)
+    assert tela.ambiente_do_fundo()[chromium.VARIAVEL_NAVEGADORES] == str(tmp_path / 'trocado')
+    monkeypatch.delenv(chromium.VARIAVEL_NAVEGADORES)
+    assert tela.ambiente_do_fundo()[chromium.VARIAVEL_NAVEGADORES] == str(chromium.pasta_padrao_do_playwright())
+
+
+def test_tela_abrir_confere_o_chromium_na_pasta_que_o_fundo_usa(tmp_path, monkeypatch):
+    from vapt import tela
+    from vapt.doctor import chromium as vc
+    pastas = []
+
+    def verificar(pasta=None, arquivo_browsers=None):
+        pastas.append(pasta)
+        return vc.Verificacao('chromium_janela', 'x', situacao='aviso')
+    monkeypatch.setattr(vc, 'verificar_chromium_janela', verificar)
+    monkeypatch.setattr(tela, 'pasta_navegadores_da_tela', lambda: tmp_path / 'nav')
+    # o doctor so avisa quando falta (download opcional), mas a tela nao abre sem ele
+    assert tela._janela_presente() is False and pastas == [tmp_path / 'nav']
+
+
+def test_tela_abrir_sem_resposta_tira_a_trava_do_fundo_morto(tmp_path, monkeypatch, capsys):
+    cli, job, trava, marca = _abrir_sem_resposta(tmp_path, monkeypatch, FILHO_TRAVA)
+    codigo = cli.principal(['--envelope', 'tela', 'abrir', '--job', str(job)])
+    env = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert codigo == int(Codigo.ORCAMENTO) and env['contagens'] == {'recusa_tela_nao_respondeu': 1}
+    assert marca.exists(), 'o filho nao chegou a pegar a trava'
+    assert not trava.exists()
+
+
+def test_tela_abrir_sem_resposta_deixa_a_trava_de_outro_processo(tmp_path, monkeypatch, capsys):
+    cli, job, trava, marca = _abrir_sem_resposta(tmp_path, monkeypatch, FILHO_CALADO)
+    trava.write_text(str(os.getpid()), encoding='ascii')  # a trava e de outro processo do Vapt (este pytest), vivo
+    codigo = cli.principal(['--envelope', 'tela', 'abrir', '--job', str(job)])
+    capsys.readouterr()
+    assert codigo == int(Codigo.ORCAMENTO) and trava.read_text(encoding='ascii') == str(os.getpid())

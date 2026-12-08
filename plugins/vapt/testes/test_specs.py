@@ -7,35 +7,17 @@ import shutil
 
 import pytest
 
-import test_specs_apoio as apoio
-from conftest import psd_minimo
+from apoio import specs as apoio
+from apoio import disparo as adis
 from vapt import cli, contratos, limites
 from vapt.job import fases as mod_fases
 from vapt.job import nucleo
 from vapt.specs import confirmar, extrair, importar, leitura, modelo, validar
 
 
-
 def _disparo_spec():
     """Disparo da confirmacao de spec com o console simulado (a conferencia do console tem testes proprios)."""
-    from vapt import humano
-    original = humano.console_interativo
-    humano.console_interativo = lambda: (True, None)
-    try:
-        return humano.exigir('spec confirmar')
-    finally:
-        humano.console_interativo = original
-
-def _job(base, arquivos):
-    """Job com as folhas dadas em entrada/specs/ ({caminho relativo: bytes ou texto})."""
-    origem = base / 'origem-specs'
-    for rel, dados in arquivos.items():
-        p = origem / rel
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_bytes(dados if isinstance(dados, bytes) else dados.encode('utf-8'))
-    (base / 'kv.psd').write_bytes(psd_minimo())
-    nucleo.criar(base / 'job', base / 'kv.psd', specs=origem)
-    return base / 'job'
+    return adis.disparo('spec confirmar')
 
 
 def _formato(doc, sufixo_chave):
@@ -51,7 +33,7 @@ def _valores(doc):
 @pytest.fixture(scope='module')
 def job_pme(tmp_path_factory):
     base = tmp_path_factory.mktemp('pme')
-    job = _job(base, {'pme/folha.pdf': apoio.folha_pme_sintetica()})
+    job = apoio.job_com_folhas(base, {'pme/folha.pdf': apoio.folha_pme_sintetica()})
     rascunho, formatos, info = importar.importar(job)
     return job, rascunho, formatos, info
 
@@ -59,7 +41,9 @@ def job_pme(tmp_path_factory):
 @pytest.fixture(scope='module')
 def job_globo(tmp_path_factory):
     base = tmp_path_factory.mktemp('globo')
-    job = _job(base, {'globo/meia.html': apoio.html_meia_pagina(), 'globo/vertical.html': apoio.html_vertical(),
+    job = apoio.job_com_folhas(base,
+                               {'globo/meia.html': apoio.html_meia_pagina(),
+                                'globo/vertical.html': apoio.html_vertical(),
                       'globo/orientacoes.html': apoio.html_orientacoes()})
     rascunho, _f, _i = importar.importar(job)
     return job, rascunho
@@ -128,7 +112,7 @@ def test_praca_normalizada_sem_inventar_uf():
 
 
 def test_todo_numero_extraido_existe_no_trecho(job_pme, job_globo, tmp_path):
-    job = _job(tmp_path, {'email.txt': apoio.EMAIL,
+    job = apoio.job_com_folhas(tmp_path, {'email.txt': apoio.EMAIL,
                           'lista.csv': apoio.csv_do_da(['Formato', 'Peso máximo'], [['1080x1920', '5 MB']])})
     docs = [job_pme[1], job_globo[1], importar.importar(job)[0]]
     n = 0
@@ -165,7 +149,7 @@ def test_validar_peso_nas_duas_leituras(n_bytes, esperado):
 
 # ------------------------------------------------------------------ PDF escaneado
 def test_pdf_escaneado_so_tem_valor_digitado_ao_lado_do_recorte(tmp_path):
-    job = _job(tmp_path, {'jcd/condicoes.pdf': apoio.pdf_escaneado(2)})
+    job = apoio.job_com_folhas(tmp_path, {'jcd/condicoes.pdf': apoio.pdf_escaneado(2)})
     doc = importar.importar(job)[0]
     folha = doc['folhas'][0]
     assert not folha['camada_texto'] and len(folha['recortes']) == 2 and folha['trechos'] == []
@@ -187,7 +171,7 @@ def test_pdf_escaneado_so_tem_valor_digitado_ao_lado_do_recorte(tmp_path):
 
 # ------------------------------------------------------------------ e-mail, CSV e HTML
 def test_email_colado_vira_trechos_com_fonte(tmp_path):
-    job = _job(tmp_path, {'estacao/email.txt': apoio.EMAIL})
+    job = apoio.job_com_folhas(tmp_path, {'estacao/email.txt': apoio.EMAIL})
     doc = importar.importar(job)[0]
     vertical = _formato(doc, '|1080x1920')
     peso = vertical['campos']['peso_max']
@@ -207,7 +191,7 @@ def test_email_colado_vira_trechos_com_fonte(tmp_path):
 def test_csv_do_da_com_sufixo_literal_e_colunas_de_largura_e_altura(tmp_path):
     csv = apoio.csv_do_da(['Largura', 'Altura', 'Peso máximo', 'Sufixo', 'Praça'],
                           [['1080', '1920', '5 MB', '_80px_', 'Curitiba'], ['300', '600', '200KB', '_v2_', 'PR']])
-    job = _job(tmp_path, {'lista.csv': csv})
+    job = apoio.job_com_folhas(tmp_path, {'lista.csv': csv})
     doc = importar.importar(job)[0]
     f = _formato(doc, '|1080x1920')
     assert f['campos']['dimensao']['fonte']['trechos_adicionais'] and 'dimensao_de_duas_colunas' in f['campos']['dimensao']['alertas']
@@ -265,7 +249,7 @@ def test_propriedade_campo_ausente_nunca_vira_valor(tmp_path):
     for rodada in range(12):
         escolhidas = ['Formato'] + sorteio.sample(sorted(c for c in colunas if c != 'Formato'), sorteio.randint(0, 5))
         linhas = [[colunas[c](sorteio) for c in escolhidas] for _ in range(sorteio.randint(1, 4))]
-        job = _job(tmp_path / str(rodada), {'lista.csv': apoio.csv_do_da(escolhidas, linhas)})
+        job = apoio.job_com_folhas(tmp_path / str(rodada), {'lista.csv': apoio.csv_do_da(escolhidas, linhas)})
         doc = importar.importar(job)[0]
         assert doc['formatos']
         for f in doc['formatos']:
@@ -310,7 +294,7 @@ def test_proposta_de_mapeamento_o_numero_e_do_motor(job_globo, tmp_path):
 
 def test_pacote_das_specs_sai_aberto_sem_escolha_e_sem_modo(tmp_path):
     """decisoes-v1.md, 229: o pacote das specs sai sempre com os trechos, e a proposta do Claude sempre vale."""
-    job = _job(tmp_path, {'globo/vertical.html': apoio.html_vertical()})
+    job = apoio.job_com_folhas(tmp_path, {'globo/vertical.html': apoio.html_vertical()})
     doc, _f, info = importar.importar(job)
     assert 'propostas_ignoradas_modo_c' not in info
     pacote = contratos.ler(job / 'sugestoes' / 'pacote-specs.json', 'pacote-specs/1')
@@ -325,7 +309,7 @@ def test_pacote_das_specs_sai_aberto_sem_escolha_e_sem_modo(tmp_path):
 
 def test_montar_os_pacotes_das_specs_sem_modo(tmp_path):
     from vapt.sugestao import specs as pacote_specs
-    job = _job(tmp_path, {'globo/vertical.html': apoio.html_vertical()})
+    job = apoio.job_com_folhas(tmp_path, {'globo/vertical.html': apoio.html_vertical()})
     importar.importar(job)
     rascunho = contratos.ler(job / importar.ARQUIVO_RASCUNHO, importar.ESQUEMA)
     p, achados = pacote_specs.montar_pacote(rascunho, job_id='ab' * 16)
@@ -336,7 +320,7 @@ def test_montar_os_pacotes_das_specs_sem_modo(tmp_path):
 
 def test_segredo_num_trecho_nao_vai_para_o_pacote(tmp_path):
     texto = apoio.EMAIL + '\nchave: AIza' + 'B' * 35 + '\n'
-    job = _job(tmp_path, {'email.txt': texto})
+    job = apoio.job_com_folhas(tmp_path, {'email.txt': texto})
     importar.importar(job)
     pacote = contratos.ler(job / 'sugestoes' / 'pacote-specs.json', 'pacote-specs/1')
     assert pacote['contagens']['segredos_bloqueados'] == 1
@@ -519,13 +503,6 @@ def test_doctor_confere_a_versao_fixada_do_pypdfium2():
 
 
 # ------------------------------------------------------------------ correcoes da revisao
-def _job_com_propostas(tmp_path, texto, propostas_de):
-    job = _job(tmp_path, {'e/email.txt': texto})
-    doc = importar.importar(job)[0]
-    props = propostas_de(doc)
-    contratos.gravar(job / 'sugestoes' / 'mapeamento-specs.json', {'esquema': 'mapeamento-specs/1', 'propostas': props},
-                     'mapeamento-specs/1')
-    return job
 
 
 def test_recorte_texto_no_meio_de_um_numero_e_ignorado(tmp_path):
@@ -535,7 +512,7 @@ def test_recorte_texto_no_meio_de_um_numero_e_ignorado(tmp_path):
         return [dict(_proposta(doc, '15 MB', 'peso_max'), alvo=fmt, recorte_texto='5 MB'),
                 dict(_proposta(doc, '1080x1920', 'area_util'), alvo=fmt, recorte_texto='080x192'),
                 dict(_proposta(doc, '1080x1920', 'area_util'), alvo=fmt, recorte_texto='1080x1920')]
-    job = _job_com_propostas(tmp_path, 'Formato: 1080x1920\nPeso máximo: 15 MB\n', props)
+    job = apoio.job_com_propostas(tmp_path, 'Formato: 1080x1920\nPeso máximo: 15 MB\n', props)
     doc, _f, info = importar.importar(job)
     f = doc['formatos'][0]['campos']
     assert info['propostas_do_modelo'] == 1 and info['propostas_ignoradas'] == 2
@@ -566,7 +543,7 @@ def test_segredo_no_titulo_no_circuito_e_na_pasta_nao_sai(tmp_path):
     """H2: segredo no titulo do HTML (secao), no nome do circuito e no nome da pasta do veiculador."""
     chave = 'AIza' + 'C' * 35
     html = '<html><body><h2>nota %s</h2><ul><li>Dimensão: 300x250</li><li>Peso: até 150KB</li></ul></body></html>' % chave
-    job = _job(tmp_path, {'g/x.html': html, 'e/email.txt': 'Circuito: %s\nFormato: 1080x1920\n' % chave,
+    job = apoio.job_com_folhas(tmp_path, {'g/x.html': html, 'e/email.txt': 'Circuito: %s\nFormato: 1080x1920\n' % chave,
                           'pasta%s/f.txt' % chave: 'Formato: 300x600\n'})
     doc = importar.importar(job)[0]
     texto = (job / 'sugestoes' / 'pacote-specs.json').read_text(encoding='utf-8')
@@ -580,7 +557,8 @@ def test_segredo_no_titulo_no_circuito_e_na_pasta_nao_sai(tmp_path):
 
 def test_validar_sem_regra_confirmada_nao_aprova(tmp_path):
     """M1: so a dimensao confirmada, um PNG de 50 MB nao sai aprovado."""
-    job = _job(tmp_path, {'e/email.txt': 'Formato: 1080x1920\nPeso máximo: 5 MB\nTipos de arquivo: JPG\n'})
+    job = apoio.job_com_folhas(tmp_path,
+                               {'e/email.txt': 'Formato: 1080x1920\nPeso máximo: 5 MB\nTipos de arquivo: JPG\n'})
     respostas = iter(['c'] + ['p'] * 20)
     confirmar.sessao(job, disparo=_disparo_spec(), entrada=lambda _p: next(respostas), saida=lambda *_a: None, filtro_campo='dimensao')
     fj = contratos.ler(job / 'specs' / 'formatos-do-job.json', 'spec/1')
@@ -602,7 +580,7 @@ def test_jpeg_com_metadados_grandes_e_orientacao_exif(tmp_path):
     arq.write_bytes(b'\xff\xd8' + exif + app + sof + b'\x00' * 100)
     info = validar.ler_arquivo(arq)
     assert (info['largura'], info['altura'], info['orientacao_exif']) == (1080, 1920, 6)
-    rascunho = importar.importar(_job(tmp_path / 'j', {'e/email.txt': 'Formato: 1080x1920\n'}))[0]
+    rascunho = importar.importar(apoio.job_com_folhas(tmp_path / 'j', {'e/email.txt': 'Formato: 1080x1920\n'}))[0]
     rel = validar.validar(arq, rascunho, rascunho['formatos'][0]['chave'], 'rascunho')
     assert next(i for i in rel['verificacoes'] if i['campo'] == 'orientacao_exif')['situacao'] == 'aviso'
 
@@ -611,7 +589,7 @@ def test_mesma_folha_em_duas_pastas_e_mesmos_bytes_em_dois_formatos(tmp_path):
     """M3: a folha e unica pelo caminho; a leitura reaproveitada e por sha256 e formato."""
     pdf = apoio.folha_pme_sintetica()
     csv = apoio.csv_do_da(['Formato', 'Peso máximo'], [['1080x1920', '5 MB']])
-    job = _job(tmp_path, {'a/f.pdf': pdf, 'b/f.pdf': pdf, 'c/lista.txt': csv, 'd/lista.csv': csv})
+    job = apoio.job_com_folhas(tmp_path, {'a/f.pdf': pdf, 'b/f.pdf': pdf, 'c/lista.txt': csv, 'd/lista.csv': csv})
     doc = importar.importar(job)[0]
     assert len({f['id'] for f in doc['folhas']}) == 4
     assert {v['id']: len(v['folhas']) for v in doc['veiculadores']} == {'a': 1, 'b': 1, 'c': 1, 'd': 1}
@@ -638,7 +616,7 @@ def test_tabela_por_tamanho_diverge_da_ficha_e_de_outra_linha(tmp_path):
     ficha = apoio.html_ficha('Meia', [('dimensão', '300x600'), ('carga inicial', '200KB')])
     tabela = apoio.html_orientacoes().replace('<div class="col">P</div><div class="col">320x50</div>',
                                               '<div class="col">P</div><div class="col">300x600</div>')
-    job = _job(tmp_path, {'g/meia.html': ficha, 'g/orientacoes.html': tabela})
+    job = apoio.job_com_folhas(tmp_path, {'g/meia.html': ficha, 'g/orientacoes.html': tabela})
     doc = importar.importar(job)[0]
     c = _formato(doc, '|300x600')['campos']
     ini = c['peso_max_tag_carga_inicial']
@@ -666,7 +644,7 @@ def test_confirmar_interrompido_grava_o_que_ja_foi_respondido(job_pme, tmp_path)
 
 def test_digitar_no_recorte_so_campos_que_valem(tmp_path):
     """L2: rotacao, prazo e qualidade (so registro) nao se digitam; restricao vai para a lista do circuito."""
-    job = _job(tmp_path, {'j/c.pdf': apoio.pdf_escaneado(1)})
+    job = apoio.job_com_folhas(tmp_path, {'j/c.pdf': apoio.pdf_escaneado(1)})
     respostas = iter(['rotacao', 'prazo_envio', 'dimensao', '1080x1920', 'restricao', 'sem animação', ''])
     novas, doc, _f, _i = confirmar.sessao(job, disparo=_disparo_spec(), entrada=lambda _p: next(respostas), saida=lambda *_a: None)
     assert [a['campo'] for a in novas] == ['dimensao', 'restricao']
@@ -678,7 +656,8 @@ def test_digitar_no_recorte_so_campos_que_valem(tmp_path):
 
 def test_chave_repetida_nao_depende_da_ordem(tmp_path):
     """L3: duas entradas iguais no mesmo circuito ganham o id do formato na chave, as duas."""
-    job = _job(tmp_path, {'e/email.txt': 'Formato: 1080x1920\nPeso máximo: 5 MB\n\nFormato: 1080x1920\n'})
+    job = apoio.job_com_folhas(tmp_path,
+                               {'e/email.txt': 'Formato: 1080x1920\nPeso máximo: 5 MB\n\nFormato: 1080x1920\n'})
     doc = importar.importar(job)[0]
     chaves = sorted(f['chave'] for f in doc['formatos'])
     assert len(chaves) == 2 and all('#' in c and c.split('#')[1] in {f['id'] for f in doc['formatos']} for c in chaves)
@@ -714,7 +693,7 @@ def test_eml_quoted_printable_e_multipart(tmp_path):
     mp = ('From: a@b.c\nSubject: specs\nMIME-Version: 1.0\nContent-Type: multipart/alternative; boundary="X"\n\n--X\n'
           'Content-Type: text/plain; charset=utf-8\n\n' + apoio.EMAIL + '\n--X\nContent-Type: text/html\n\n'
           '<p>Formato: 999x999</p>\n--X--\n').encode('utf-8')
-    job = _job(tmp_path, {'q/a.eml': qp, 'm/b.eml': mp})
+    job = apoio.job_com_folhas(tmp_path, {'q/a.eml': qp, 'm/b.eml': mp})
     doc = importar.importar(job)[0]
     for vid in ('q', 'm'):
         chaves = sorted(f['chave'].split('|')[-1] for f in doc['formatos'] if f['veiculador'] == vid)
@@ -744,7 +723,7 @@ def test_filho_que_estoura_tempo_ou_memoria_vira_recusa_tipada(tmp_path):
 
 def test_perfil_enxuto_sem_registros_vazios():
     """L8: o arquivo do perfil nao repete os campos ausentes; ao ler, eles voltam como registro."""
-    from conftest import RAIZ_PLUGIN
+    from apoio.job import RAIZ_PLUGIN
     arq = RAIZ_PLUGIN / 'biblioteca-specs' / 'eletromidia-pme-1.json'
     bruto = contratos.ler(arq, 'spec/1')
     assert all(v['origem'] != 'ausente' for _r, _c, v in modelo.todos_os_valores(bruto))

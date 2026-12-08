@@ -15,8 +15,10 @@ import json
 
 import pytest
 
-import test_specs as tsp
-from vapt import contratos, humano
+from apoio import specs as sap
+from apoio import disparo as adis
+from vapt.vocabulario import origem_do_disparo as vori
+from vapt import contratos
 from vapt.briefing import modelo as mb
 from vapt.specs import confirmar, importar
 from vapt.tela import estado as te
@@ -36,7 +38,7 @@ def job(tmp_path):
     def props(doc):
         primeiro = next(f for f in doc['formatos'] if f['id'].endswith('-e01'))
         return [dict(_proposta(doc, 'Medida da arte', 'dimensao'), alvo=primeiro['id'])]
-    return tsp._job_com_propostas(tmp_path, EMAIL, props)
+    return sap.job_com_propostas(tmp_path, EMAIL, props)
 
 
 def _rascunho(job):
@@ -48,7 +50,7 @@ def _divergente(doc):
 
 
 def _disparo():
-    return humano.exigir_tela(confirmar.COMANDO, humano.abrir_sessao_tela(teste=True), confirmado=True)
+    return adis.disparo(confirmar.COMANDO, meio=vori.MEIO_TELA)
 
 
 def _escolher(job, indice_de_valor):
@@ -156,7 +158,7 @@ def test_terceira_entrada_do_mesmo_tamanho_leva_o_sufixo_e_o_alerta(tmp_path):
     def props(doc):
         primeiro = next(f for f in doc['formatos'] if f['id'].endswith('-e01'))
         return [dict(_proposta(doc, 'Medida da arte', 'dimensao'), alvo=primeiro['id'])]
-    job = tsp._job_com_propostas(tmp_path, email, props)
+    job = sap.job_com_propostas(tmp_path, email, props)
     doc0 = importar.importar(job)[0]
     antes = {f['id']: f['chave'] for f in doc0['formatos'] if f['chave']}
     assert len(antes) == 2 and all('#' in k for k in antes.values())

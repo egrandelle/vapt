@@ -11,7 +11,7 @@ import json
 from vapt import cli, contratos
 from vapt.resultado import Codigo, Resultado
 from vapt.sugestao import envelope, pacote, segredos
-from test_sugestao_apoio import CAMINHO_CLIENTE, laudo_cheio_de_conteudo
+from apoio.sugestao import CAMINHO_CLIENTE, laudo_cheio_de_conteudo
 
 
 def _resultado(laudo, pasta_job=None, **extra):

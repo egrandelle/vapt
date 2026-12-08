@@ -20,11 +20,15 @@ secao 4, fatia a6a; secao 5, criterio 9):
 Tudo sintetico.
 """
 import json
+import re
 
 import pytest
 
-import test_tela_escrita as tte
-import test_tela_servidor as tts
+from apoio.job import RAIZ_PLUGIN  # noqa: E402
+from apoio import material as amat
+from apoio import pagina as apag
+from apoio import sugestao_importar as asim
+from apoio import servidor as asrv
 from vapt import contratos
 from vapt.briefing import modelo as mb
 from vapt.derivacao import escala
@@ -38,6 +42,8 @@ PROIBIDOS = ('—', '–', 'grupo', 'Grupo', 'decisão 10', '_')
 
 
 # ------------------------------------------------------------------ laudo sintetico
+# fora do contrato laudo/1 de proposito: so as chaves que a arvore do passo 2 le (tela.funcoes), para cada teste
+# mostrar o pedaco que confere
 def _camada(lid, nome, tipo='pixel', pai=None, caminho=(), coberta=None):
     c = {'identidade': {'layer_id': lid}, 'nome': nome, 'tipo': tipo, 'pai_id': pai, 'caminho_ids': list(caminho),
          'aparencia': {'visivel_efetiva': True}, 'geometria': {'caixa': [0, 0, 10, 10]}}
@@ -195,30 +201,30 @@ def job_funcoes(tmp_path):
 
 @pytest.fixture
 def srv_funcoes(job_funcoes):
-    s = ts.ServidorTela(tts._conteudo(), pasta=job_funcoes, modo_teste=True).iniciar()
+    s = ts.ServidorTela(asrv.conteudo(), pasta=job_funcoes, modo_teste=True).iniciar()
     yield s
     s.parar()
 
 
 def _passo2(s, **campos):
-    d = tte._rascunho(s)
+    d = asrv.rascunho(s)
     d.update(campos)
     return d
 
 
 def test_rascunho_grava_e_devolve_as_escolhas_do_passo_2(srv_funcoes, job_funcoes):
-    biscoito = tts._entrar(srv_funcoes)
+    biscoito = asrv.entrar(srv_funcoes)
     d = _passo2(srv_funcoes, funcoes={'10': _f('titulo'), '20': _f('indeterminado', 'selo da campanha')},
                 cobertas={'13': 'inverte'}, design={'titulo': {'regra': 'largura', 'x': None, 'y': None}},
                 design_camadas={'20': {'regra': None, 'x': 'direita', 'y': 'base'}})
-    assert tte._escrever(srv_funcoes, '/api/rascunho', d, cookie=biscoito)[0] == 200
+    assert asrv.escrever(srv_funcoes, '/api/rascunho', d, cookie=biscoito)[0] == 200
     gravado = contratos.ler(job_funcoes / tr.ARQUIVO, tr.ESQUEMA)
     for k in tf.CHAVES_DO_PASSO:
         assert gravado[k] == d[k]
-    lido = json.loads(tts._pedir(srv_funcoes, '/api/rascunho', cookie=biscoito)[2])['rascunho']
+    lido = json.loads(asrv.pedir(srv_funcoes, '/api/rascunho', cookie=biscoito)[2])['rascunho']
     assert lido['funcoes'] == d['funcoes'] and lido['cobertas'] == d['cobertas']
     # o rascunho antigo, so com as familias, continua valendo
-    assert tte._escrever(srv_funcoes, '/api/rascunho', tte._rascunho(srv_funcoes), cookie=biscoito)[0] == 200
+    assert asrv.escrever(srv_funcoes, '/api/rascunho', asrv.rascunho(srv_funcoes), cookie=biscoito)[0] == 200
 
 
 @pytest.mark.parametrize('campos', [
@@ -237,8 +243,8 @@ def test_rascunho_grava_e_devolve_as_escolhas_do_passo_2(srv_funcoes, job_funcoe
     {'outra_coisa': {}},
 ])
 def test_rascunho_do_passo_2_fora_da_regra_e_recusado_e_nada_e_gravado(srv_funcoes, job_funcoes, campos):
-    biscoito = tts._entrar(srv_funcoes)
-    codigo, _c, resto = tte._escrever(srv_funcoes, '/api/rascunho', _passo2(srv_funcoes, **campos), cookie=biscoito)
+    biscoito = asrv.entrar(srv_funcoes)
+    codigo, _c, resto = asrv.escrever(srv_funcoes, '/api/rascunho', _passo2(srv_funcoes, **campos), cookie=biscoito)
     assert codigo == 403 and resto == b''
     assert not (job_funcoes / tr.ARQUIVO).exists()
 
@@ -247,10 +253,10 @@ def test_rascunho_do_passo_2_com_laudo_ilegivel_e_recusado(tmp_path):
     j = tmp_path / 'job'
     (j / 'laudo').mkdir(parents=True)
     (j / 'laudo' / 'laudo.json').write_text('{"laudo": "sintetico"}', encoding='utf-8')
-    with ts.ServidorTela(tts._conteudo(), pasta=j, modo_teste=True) as s:
-        biscoito = tts._entrar(s)
-        assert tte._escrever(s, '/api/rascunho', _passo2(s, funcoes={'1': _f('fundo')}), cookie=biscoito)[0] == 403
-        assert tte._escrever(s, '/api/rascunho', tte._rascunho(s), cookie=biscoito)[0] == 200
+    with ts.ServidorTela(asrv.conteudo(), pasta=j, modo_teste=True) as s:
+        biscoito = asrv.entrar(s)
+        assert asrv.escrever(s, '/api/rascunho', _passo2(s, funcoes={'1': _f('fundo')}), cookie=biscoito)[0] == 403
+        assert asrv.escrever(s, '/api/rascunho', asrv.rascunho(s), cookie=biscoito)[0] == 200
 
 
 # ------------------------------------------------------------------ 112 para 82, em dados sinteticos
@@ -340,7 +346,6 @@ def test_decisoes_minimas_contam_a_coberta_sempre():
 
 
 # ------------------------------------------------------------------ estado da tela e Chromium sem janela
-from test_tela_palco import job_palco  # noqa: E402,F401 - fixture do job sintetico com grupo, fonte e nomes hostis
 
 
 def test_estado_da_tela_leva_os_nos_e_as_opcoes_sem_valor(job_palco):  # noqa: F811
@@ -354,14 +359,8 @@ def test_estado_da_tela_leva_os_nos_e_as_opcoes_sem_valor(job_palco):  # noqa: F
 
 
 SALVO = '() => document.documentElement.dataset.rascunho === "salvo" ? "1" : ""'
-PARADO = ('() => ["pendente", "salvando"].includes(document.documentElement.dataset.rascunho) ? "" : "1"')
 ACHAR_IR = ('() => Array.from(document.querySelectorAll("#itens-faltam li"))'
             '.find(li => li.textContent.includes("regra de escala")).querySelector("button").click()')
-
-
-def _esperar(pg, expressao, teto_s=60):
-    import test_tela_palco as tp
-    tp._esperar(pg, expressao, teto_s=teto_s)
 
 
 def _clicar(pg, seletor):
@@ -378,22 +377,21 @@ def _pressionados(pg, seletor):
 
 def _salvo(pg, job):
     """Espera a gravacao e devolve o rascunho do disco."""
-    _esperar(pg, PARADO)
-    _esperar(pg, SALVO)
+    apag.esperar(pg, apag.PARADO)
+    apag.esperar(pg, SALVO)
     return contratos.ler(job / tr.ARQUIVO, tr.ESQUEMA)
 
 
 def test_passo_2_e_design_system_no_chromium(job_palco):  # noqa: F811
     from playwright.sync_api import sync_playwright
 
-    import test_tela_palco as tp
     from vapt.chromium import navegador
     from vapt.tela import estado as te
     laudo = contratos.ler(job_palco / 'laudo' / 'laudo.json', 'laudo/1')
     ids = {c['nome']: c['identidade']['layer_id'] for c in laudo['camadas']}
     alvo = {k: v['funcao'] for k, v in mb.resolver(laudo, mb.ler(job_palco))[0].items()}
     escolhas = tf.decisoes_minimas(laudo, alvo)
-    assert ids[tp.NOME_FORM] in escolhas and ids[tp.NOME_IMG] not in escolhas  # o grupo leva o titulo para dentro
+    assert ids[amat.NOME_FORM] in escolhas and ids[amat.NOME_IMG] not in escolhas  # o grupo leva o titulo para dentro
     c = te.montar(job_palco)
     servidor_faltam = len(c['estado']['faltam'])
     navegador.apontar_playwright()
@@ -402,22 +400,19 @@ def test_passo_2_e_design_system_no_chromium(job_palco):  # noqa: F811
             nav = pw.chromium.launch(headless=True, args=list(navegador.ARGUMENTOS))
             pg = nav.new_context(viewport={'width': 2048, 'height': 720}).new_page()  # numero-neutro: a tela do Duda
             try:
-                try:
-                    pg.goto(srv.url_entrada, wait_until='commit')
-                except Exception:  # noqa: BLE001 - o 204 nao completa a navegacao
-                    pass
+                apag.entrar(pg.context, srv)
                 pg.goto(srv.url_pagina, wait_until='load')
-                _esperar(pg, tp.JS_PRONTO)
+                apag.esperar(pg, apag.JS_PRONTO)
                 # nada marcado no comeco, e tudo falta
                 _clicar(pg, '#passos [data-passo=funcoes]')
-                _clicar(pg, '#arvore button[data-camada="%d"]' % ids[tp.NOME_FORM])
+                _clicar(pg, '#arvore button[data-camada="%d"]' % ids[amat.NOME_FORM])
                 assert _pressionados(pg, '#passo-funcoes') == 0 and _pressionados(pg, '#passo-design') == 0
                 assert pg.evaluate('() => document.querySelectorAll("#detalhe [data-funcao]").length') == \
                     len(tf.opcoes()['funcoes'])
                 assert _faltam(pg) == servidor_faltam + len(tf.pendencias(laudo, {}))
                 texto = pg.evaluate('() => document.getElementById("passo-funcoes").innerText')
                 assert not any(x in texto for x in ('—', '–', 'grupo', 'Grupo')), texto
-                assert tp.NOME_FORM in texto and tp.NOME_IMG in texto
+                assert amat.NOME_FORM in texto and amat.NOME_IMG in texto
                 assert pg.evaluate('() => document.querySelectorAll("form, b, [onerror]").length') == 0
                 aviso = '() => document.getElementById("aviso-passo-2").hidden'
                 assert pg.evaluate(aviso) is True
@@ -434,16 +429,16 @@ def test_passo_2_e_design_system_no_chromium(job_palco):  # noqa: F811
                 assert {k: v['funcao'] for k, v in tf.resolver(laudo, r)[0].items()} == alvo
                 assert r['origem'] == 'fixture_de_teste'
                 # a camada de dentro mostra a heranca e troca so ela
-                filho = '#arvore button[data-camada="%d"]' % ids[tp.NOME_IMG]
+                filho = '#arvore button[data-camada="%d"]' % ids[amat.NOME_IMG]
                 assert 'da pasta' in pg.evaluate('(s) => document.querySelector(s).innerText', filho)
                 _clicar(pg, filho)
                 _clicar(pg, '#detalhe button[data-funcao="cta"]')
                 r = _salvo(pg, job_palco)
                 res = tf.resolver(laudo, r)[0]
-                assert res[ids[tp.NOME_IMG]]['funcao'] == 'cta' and res[ids['linha-sintetica']]['funcao'] == 'titulo'
+                assert res[ids[amat.NOME_IMG]]['funcao'] == 'cta' and res[ids['linha-sintetica']]['funcao'] == 'titulo'
                 _clicar(pg, '#detalhe button.tirar')
                 r = _salvo(pg, job_palco)
-                assert str(ids[tp.NOME_IMG]) not in r['funcoes']
+                assert str(ids[amat.NOME_IMG]) not in r['funcoes']
                 # indeterminado sem observacao nao vai ao rascunho
                 q = ids['quadrado-sintetico']
                 _clicar(pg, '#arvore button[data-camada="%d"]' % q)
@@ -465,7 +460,8 @@ def test_passo_2_e_design_system_no_chromium(job_palco):  # noqa: F811
                 vistas = [p for p in tf.pendencias(laudo, r) if p['tipo'] == 'regra']
                 assert pg.evaluate('() => document.querySelectorAll("#resumo-design .funcao-ds").length') == len(vistas)
                 assert _pressionados(pg, '#passo-design') == 1  # so a funcao aberta, nenhuma regra nem ancora
-                _esperar(pg, '() => Number(document.getElementById("palco-ds").dataset.marcadas || 0) > 0 ? "1" : ""')
+                apag.esperar(pg, '() => Number(document.getElementById("palco-ds").dataset.marcadas || 0) > 0'
+                                 ' ? "1" : ""')
                 primeira = '#resumo-design .funcao-ds:first-of-type'
                 chave = pg.evaluate('(s) => document.querySelector(s).dataset.chave', primeira)
                 _clicar(pg, primeira + ' button[data-regra="largura"]')
@@ -506,15 +502,16 @@ def test_passo_2_e_design_system_no_chromium(job_palco):  # noqa: F811
                 assert pg.evaluate('() => document.activeElement.dataset.topo') == '1'
                 # tudo volta ao recarregar, e o que falta na tela e o que o motor diz
                 pg.reload(wait_until='load')
-                _esperar(pg, tp.JS_PRONTO)
+                apag.esperar(pg, apag.JS_PRONTO)
                 assert _faltam(pg) == servidor_faltam + len(tf.pendencias(laudo, r))
                 _clicar(pg, '#passos [data-passo=design]')
                 assert _pressionados(pg, '#resumo-design [data-chave="%s"]' % chave) == 3
                 _clicar(pg, '#passos [data-passo=funcoes]')
-                _clicar(pg, '#arvore button[data-camada="%d"]' % ids[tp.NOME_FORM])
+                _clicar(pg, '#arvore button[data-camada="%d"]' % ids[amat.NOME_FORM])
                 assert pg.evaluate('() => document.querySelector("#detalhe [aria-pressed=true]").dataset.funcao') \
                     == 'titulo'
-                _esperar(pg, '() => Number(document.getElementById("palco-kv").dataset.marcadas || 0) > 0 ? "1" : ""')
+                apag.esperar(pg, '() => Number(document.getElementById("palco-kv").dataset.marcadas || 0) > 0'
+                                 ' ? "1" : ""')
             finally:
                 nav.close()
             assert srv.contagem['csrf_recusado'] == 0 and srv.contagem['dado_recusado'] == 0
@@ -528,8 +525,6 @@ def test_passo_2_e_design_system_no_chromium(job_palco):  # noqa: F811
 # muda, a pagina avisa e espera o "Mostrar".
 import hashlib  # noqa: E402
 
-import test_sugestao_importar as tsi  # noqa: E402
-from conftest import RAIZ_PLUGIN  # noqa: E402
 from vapt.sugestao import importar as si  # noqa: E402
 from vapt.sugestao import pacote as sp  # noqa: E402
 
@@ -537,14 +532,14 @@ SEM_SUGESTAO = {'sha256': None, 'sugestoes': []}
 
 
 def _job_com_sugestoes(tmp_path, itens=None):
-    job = tsi._job(tmp_path)
-    tsi._escrever(job, tsi._sugestoes(job, itens or tsi.VALIDAS))
+    job = asim.job(tmp_path)
+    asim.escrever(job, asim.sugestoes(job, itens or asim.VALIDAS))
     assert si.importar(job)['gravou']
     return job
 
 
 def _sha_validadas(job):
-    return hashlib.sha256(job.joinpath(*tsi.ARQ_VALIDADAS).read_bytes()).hexdigest()
+    return hashlib.sha256(job.joinpath(*asim.ARQ_VALIDADAS).read_bytes()).hexdigest()
 
 
 def test_sugestoes_na_tela_trazem_so_ids_e_funcoes_do_arquivo_validado(tmp_path):
@@ -552,28 +547,28 @@ def test_sugestoes_na_tela_trazem_so_ids_e_funcoes_do_arquivo_validado(tmp_path)
     s = tf.sugestoes_na_tela(job)
     assert set(s) == {'sha256', 'sugestoes'}
     assert s['sha256'] == _sha_validadas(job)
-    assert s['sugestoes'] == sorted(tsi.VALIDAS, key=lambda x: x['layer_id'])
+    assert s['sugestoes'] == sorted(asim.VALIDAS, key=lambda x: x['layer_id'])
     texto = json.dumps(s, ensure_ascii=False)
-    assert tsi.OFERTA not in texto and tsi.NOME_GRUPO not in texto
+    assert asim.OFERTA not in texto and asim.NOME_GRUPO not in texto
     # ler a sugestao nunca grava nada: nem rascunho, nem briefing
     assert not (job / tr.ARQUIVO).exists() and not (job / mb.ARQUIVO).exists()
 
 
 def test_sem_arquivo_validado_a_tela_fica_sem_sugestao(tmp_path):
     job = _job_com_sugestoes(tmp_path)
-    job.joinpath(*tsi.ARQ_VALIDADAS).unlink()
+    job.joinpath(*asim.ARQ_VALIDADAS).unlink()
     assert tf.sugestoes_na_tela(job) == SEM_SUGESTAO
 
 
 def test_sugestao_de_outro_kv_ou_de_alvo_que_saiu_nao_aparece(tmp_path):
     job = _job_com_sugestoes(tmp_path)
-    arq = job.joinpath(*tsi.ARQ_VALIDADAS)
+    arq = job.joinpath(*asim.ARQ_VALIDADAS)
     dados = contratos.ler(arq, 'sugestoes/1')
     # decisao 229: o validado antigo com o modo de dados abre, e o campo e ignorado
     contratos.gravar(arq, dict(dados, modo_dados='b'), 'sugestoes/1')
     antigo = tf.sugestoes_na_tela(job)
     assert set(antigo) == {'sha256', 'sugestoes'} and antigo['sha256'] == _sha_validadas(job)
-    assert antigo['sugestoes'] == sorted(tsi.VALIDAS, key=lambda x: x['layer_id'])
+    assert antigo['sugestoes'] == sorted(asim.VALIDAS, key=lambda x: x['layer_id'])
     contratos.gravar(arq, dict(dados, arquivo_sha256='cd' * 32), 'sugestoes/1')
     assert tf.sugestoes_na_tela(job)['sugestoes'] == []
     contratos.gravar(arq, dict(dados, job_id='f' * 32), 'sugestoes/1')
@@ -596,21 +591,21 @@ def test_sugestao_nunca_vira_valor_nem_pendencia_resolvida(tmp_path):
 
 def test_rota_leve_das_sugestoes_le_o_sha_e_segue_a_importacao(tmp_path):
     job = _job_com_sugestoes(tmp_path)
-    conteudo = dict(tts._conteudo(), sugestoes=lambda: tf.sugestoes_na_tela(job))
+    conteudo = dict(asrv.conteudo(), sugestoes=lambda: tf.sugestoes_na_tela(job))
     s = ts.ServidorTela(conteudo).iniciar()
     try:
-        assert tts._pedir(s, '/api/sugestoes')[0] == 404  # sem o cookie
-        biscoito = tts._entrar(s)
-        codigo, cab, corpo = tts._pedir(s, '/api/sugestoes', cookie=biscoito)
+        assert asrv.pedir(s, '/api/sugestoes')[0] == 404  # sem o cookie
+        biscoito = asrv.entrar(s)
+        codigo, cab, corpo = asrv.pedir(s, '/api/sugestoes', cookie=biscoito)
         assert codigo == 200 and cab['cache-control'] == ['no-store']
         lido = json.loads(corpo)
-        assert lido['sha256'] == _sha_validadas(job) and len(lido['sugestoes']) == len(tsi.VALIDAS)
+        assert lido['sha256'] == _sha_validadas(job) and len(lido['sugestoes']) == len(asim.VALIDAS)
         # o Claude escreveu de novo e o motor conferiu: o sha256 muda
-        tsi._escrever(job, tsi._sugestoes(job, tsi.VALIDAS[:1]))
+        asim.escrever(job, asim.sugestoes(job, asim.VALIDAS[:1]))
         assert si.importar(job)['gravou']
-        novo = json.loads(tts._pedir(s, '/api/sugestoes', cookie=biscoito)[2])
+        novo = json.loads(asrv.pedir(s, '/api/sugestoes', cookie=biscoito)[2])
         assert novo['sha256'] == _sha_validadas(job) != lido['sha256'] and len(novo['sugestoes']) == 1
-        assert tts._pedir(s, '/api/sugestoes', metodo='POST', cookie=biscoito)[0] == 404
+        assert asrv.pedir(s, '/api/sugestoes', metodo='POST', cookie=biscoito)[0] == 404
         assert s.contagem['sugestoes'] == 2  # numero-neutro: as duas leituras com o cookie
     finally:
         s.parar()
@@ -622,33 +617,26 @@ def test_montar_da_tela_leva_a_rota_das_sugestoes(job_palco):  # noqa: F811
     c = te.montar(job_palco)
     assert callable(c['sugestoes']) and c['sugestoes']() == SEM_SUGESTAO
     with ts.ServidorTela(c) as s:
-        biscoito = tts._entrar(s)
-        assert json.loads(tts._pedir(s, '/api/sugestoes', cookie=biscoito)[2]) == SEM_SUGESTAO
-
-
-def test_frase_do_pedido_esta_na_pagina_e_o_selo_nao_cita_modo():
-    from vapt.tela import atos as ta
-    assert not hasattr(ta, 'MODOS')
-    js = (RAIZ_PLUGIN / 'tela' / 'tela.js').read_text(encoding='utf-8')
-    # a frase da decisao 190 (Q4), que vale em todo job desde a decisao 229
-    assert tf.FRASE_PEDIR_SUGESTOES == 'Para ver sugestões de função, escreva ao Claude: quero sugestões'
-    assert tf.FRASE_PEDIR_SUGESTOES in js
-    # decisoes 190 (Q7) e 192, mantidas pela 229 (2): o aviso da letra desenhada que pode ir na miniatura
-    assert 'pixel' in tf.AVISO_MINIATURA and 'vetorial' in tf.AVISO_MINIATURA and 'imagem' in tf.AVISO_MINIATURA
-    assert "const AVISO_MINIATURA = '%s';" % tf.AVISO_MINIATURA in js
-    assert not any(x in tf.AVISO_MINIATURA for x in ('—', '–'))
-    assert 'Sugestão do Claude' in js and 'Sugestão do Claude, modo' not in js
+        biscoito = asrv.entrar(s)
+        assert json.loads(asrv.pedir(s, '/api/sugestoes', cookie=biscoito)[2]) == SEM_SUGESTAO
 
 
 def test_ref_das_sugestoes_e_o_sha_do_arquivo_validado(tmp_path):
     from vapt.briefing import salvar as bs
     job = _job_com_sugestoes(tmp_path)
     assert bs.sugestoes_ref(job) == _sha_validadas(job)
-    job.joinpath(*tsi.ARQ_VALIDADAS).unlink()
+    job.joinpath(*asim.ARQ_VALIDADAS).unlink()
     assert bs.sugestoes_ref(job) is None
 
 
-from test_tela_salvar import job as job_salvar, modelo  # noqa: E402,F401 - o job sintetico do salvar
+@pytest.fixture
+def job_salvar(job_hostil):
+    return job_hostil
+
+
+@pytest.fixture(scope='module')
+def modelo(modelo_hostil):
+    return modelo_hostil
 
 
 def test_briefing_montado_leva_sugestoes_ref(job_salvar, modelo):  # noqa: F811
@@ -661,7 +649,7 @@ def test_briefing_montado_leva_sugestoes_ref(job_salvar, modelo):  # noqa: F811
     assert bs.montar(job, conteudo, {'familias': {}}, **kw)['sugestoes_ref'] is None
     sp.refazer_pacotes(job)
     lid = next(iter(modelo['funcoes']))
-    tsi._escrever(job, tsi._sugestoes(job, [{'layer_id': lid, 'funcao': 'titulo', 'alternativa': 'cta'}]))
+    asim.escrever(job, asim.sugestoes(job, [{'layer_id': lid, 'funcao': 'titulo', 'alternativa': 'cta'}]))
     assert si.importar(job)['gravou']
     b = bs.montar(job, conteudo, {'familias': {}}, **kw)
     assert b['sugestoes_ref'] == _sha_validadas(job)
@@ -686,7 +674,6 @@ def test_sugestao_na_tela_no_chromium(job_palco, tmp_path):  # noqa: F811
 
     from playwright.sync_api import sync_playwright
 
-    import test_tela_palco as tp
     from vapt.chromium import navegador
     from vapt.tela import atos as ta
     from vapt.tela import cronometro as tc
@@ -695,7 +682,7 @@ def test_sugestao_na_tela_no_chromium(job_palco, tmp_path):  # noqa: F811
     shutil.copytree(job_palco, job)
     laudo = contratos.ler(job / 'laudo' / 'laudo.json', 'laudo/1')
     ids = {c['nome']: c['identidade']['layer_id'] for c in laudo['camadas']}
-    pasta, filho = ids[tp.NOME_FORM], ids[tp.NOME_IMG]
+    pasta, filho = ids[amat.NOME_FORM], ids[amat.NOME_IMG]
     c = te.montar(job)
     vez = {'v': {'sha256': '1' * 64, 'sugestoes': [_sugestao(pasta, 'titulo', 'texto_de_apoio')]}}
     c['sugestoes'] = lambda: vez['v']
@@ -703,9 +690,11 @@ def test_sugestao_na_tela_no_chromium(job_palco, tmp_path):  # noqa: F811
     navegador.apontar_playwright()
     with ts.ServidorTela(c, pasta=job, modo_teste=True, atos=ta.atos_do_job(job, conteudo=c)) as srv, \
             sync_playwright() as pw:
-        nav, pg = tp._pagina_da_tela(pw, srv, 1600, 900)  # numero-neutro: janela do teste
+        nav = apag.lancar(pw)
+        # com o relogio da pagina: o segundo entre dois sinais do cronometro passa sem esperar
+        pg = apag.Pagina.abrir(nav, srv, janela=(1600, 900), relogio=True).pg  # numero-neutro: janela do teste
         try:
-            _esperar(pg, '() => document.documentElement.dataset.sugestoes === "mostradas" ? "1" : ""')
+            apag.esperar(pg, '() => document.documentElement.dataset.sugestoes === "mostradas" ? "1" : ""')
             _clicar(pg, '#passos [data-passo=funcoes]')
             marca = '#arvore button[data-camada="%d"] .sugestao-arvore' % pasta
             assert pg.evaluate('(s) => document.querySelector(s).textContent', marca) == 'Sugestão: título'
@@ -721,7 +710,7 @@ def test_sugestao_na_tela_no_chromium(job_palco, tmp_path):  # noqa: F811
             # chegam outras: a faixa avisa, e o que esta na tela e no rascunho nao muda ate o "Mostrar"
             vez['v'] = {'sha256': '2' * 64,
                         'sugestoes': [_sugestao(pasta, 'cta', 'titulo'), _sugestao(filho, 'imagem', 'grafismo')]}
-            _esperar(pg, '() => document.documentElement.dataset.sugestoes === "chegaram" ? "1" : ""')
+            apag.esperar(pg, '() => document.documentElement.dataset.sugestoes === "chegaram" ? "1" : ""')
             assert pg.evaluate('() => document.getElementById("sugestoes-chegaram").hidden') is False
             assert 'Chegaram as sugestões' in pg.evaluate(
                 '() => document.getElementById("sugestoes-chegaram").innerText')
@@ -738,12 +727,12 @@ def test_sugestao_na_tela_no_chromium(job_palco, tmp_path):  # noqa: F811
             assert r['origem'] == 'fixture_de_teste'
             assert 'Em uso' in pg.evaluate('() => document.querySelector("#detalhe [data-sugestao]").innerText')
             assert pg.evaluate('(s) => document.querySelector(s).hidden', marca) is True  # o DA ja escolheu
-            pg.wait_for_timeout(1200)  # numero-neutro: ms, um sinal por segundo
+            pg.clock.run_for(1000)  # numero-neutro: ms, um sinal por segundo (tela.js, SINAL_MS)
             _clicar(pg, '#arvore button[data-camada="%d"]' % filho)
-            _esperar(pg, '() => document.documentElement.dataset.sinal === "enviado" ? "1" : ""')
+            apag.esperar(pg, '() => document.documentElement.dataset.sinal === "enviado" ? "1" : ""')
             # o arquivo validado saiu: a sugestao some na hora, sem "Mostrar", e o rascunho fica
             vez['v'] = SEM_SUGESTAO
-            _esperar(pg, '() => document.documentElement.dataset.sugestoes === "nenhuma" ? "1" : ""')
+            apag.esperar(pg, '() => document.documentElement.dataset.sugestoes === "nenhuma" ? "1" : ""')
             assert pg.evaluate('() => document.querySelectorAll("[data-sugestao]").length') == 0
             assert pg.evaluate('() => Array.from(document.querySelectorAll(".sugestao-arvore"))'
                                '.filter(x => !x.hidden).length') == 0
@@ -762,14 +751,13 @@ def test_chegada_das_primeiras_sugestoes_tira_a_frase_do_pedido(job_palco, tmp_p
 
     from playwright.sync_api import sync_playwright
 
-    import test_tela_palco as tp
     from vapt.chromium import navegador
     from vapt.tela import atos as ta
     from vapt.tela import estado as te
     job = tmp_path / 'job'
     shutil.copytree(job_palco, job)
     laudo = contratos.ler(job / 'laudo' / 'laudo.json', 'laudo/1')
-    pasta = {c['nome']: c['identidade']['layer_id'] for c in laudo['camadas']}[tp.NOME_FORM]
+    pasta = {c['nome']: c['identidade']['layer_id'] for c in laudo['camadas']}[amat.NOME_FORM]
     c = te.montar(job)
     vez = {'v': {'sha256': None, 'sugestoes': []}}
     c['sugestoes'] = lambda: vez['v']
@@ -777,14 +765,14 @@ def test_chegada_das_primeiras_sugestoes_tira_a_frase_do_pedido(job_palco, tmp_p
     navegador.apontar_playwright()
     with ts.ServidorTela(c, pasta=job, modo_teste=True, atos=ta.atos_do_job(job, conteudo=c)) as srv, \
             sync_playwright() as pw:
-        nav, pg = tp._pagina_da_tela(pw, srv, 1600, 900)  # numero-neutro: janela do teste
+        nav, pg = apag.pagina_da_tela(pw, srv, 1600, 900)  # numero-neutro: janela do teste
         try:
-            _esperar(pg, '() => document.documentElement.dataset.sugestoes === "nenhuma" ? "1" : ""')
+            apag.esperar(pg, '() => document.documentElement.dataset.sugestoes === "nenhuma" ? "1" : ""')
             _clicar(pg, '#passos [data-passo=funcoes]')
             assert tf.FRASE_PEDIR_SUGESTOES in pg.evaluate(detalhe)
             assert tf.AVISO_MINIATURA in pg.evaluate(detalhe)
             vez['v'] = {'sha256': '3' * 64, 'sugestoes': [_sugestao(pasta, 'titulo', 'cta')]}
-            _esperar(pg, '() => document.documentElement.dataset.sugestoes === "chegaram" ? "1" : ""')
+            apag.esperar(pg, '() => document.documentElement.dataset.sugestoes === "chegaram" ? "1" : ""')
             assert 'Chegaram as sugestões' in pg.evaluate(
                 '() => document.getElementById("sugestoes-chegaram").innerText')
             assert 'quero sugestões' not in pg.evaluate(detalhe)
@@ -821,7 +809,7 @@ def test_rota_leve_nao_valida_o_laudo_a_cada_consulta(tmp_path, monkeypatch):
     os.utime(arq_laudo, ns=(st.st_atime_ns, st.st_mtime_ns + 10 ** 9))
     assert tf.sugestoes_na_tela(job) == primeira and len(leituras) == 2
     # o arquivo validado grande demais fica de fora, como na importacao
-    arq = job.joinpath(*tsi.ARQ_VALIDADAS)
+    arq = job.joinpath(*asim.ARQ_VALIDADAS)
     arq.write_bytes(arq.read_bytes() + b' ' * (si.LIMITE_BYTES + 1))
     assert tf.sugestoes_na_tela(job) == SEM_SUGESTAO
 
@@ -835,7 +823,7 @@ def test_ref_das_sugestoes_le_de_novo_a_cada_pedido(job_salvar, modelo):  # noqa
     antes = te.montar(job)
     sp.refazer_pacotes(job)
     lid = next(iter(modelo['funcoes']))
-    tsi._escrever(job, tsi._sugestoes(job, [{'layer_id': lid, 'funcao': 'titulo', 'alternativa': 'cta'}]))
+    asim.escrever(job, asim.sugestoes(job, [{'layer_id': lid, 'funcao': 'titulo', 'alternativa': 'cta'}]))
     assert si.importar(job)['gravou']
     kw = dict(origem='fixture_de_teste', meio='medicao', por={'usuario': None, 'maquina': None},
               quando='2026-11-13T10:00:00-03:00')
@@ -878,3 +866,9 @@ def test_rascunho_com_a_origem_antiga_nao_volta_a_tela(tmp_path):
     arq.parent.mkdir(parents=True, exist_ok=True)
     arq.write_text(json.dumps(dados), encoding='utf-8')
     assert tr.ler(tmp_path, dados['laudo_sha256']) == (None, True)
+
+
+def test_pagina_tem_o_passo_design_system_so_de_leitura():
+    html = (RAIZ_PLUGIN / 'tela' / 'tela.html').read_text(encoding='utf-8')
+    assert re.search(r'data-passo="design"[^>]*>[^<]*Design system<', html)
+    assert 'id="passo-design"' in html and 'id="resumo-design"' in html

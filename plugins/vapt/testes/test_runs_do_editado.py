@@ -10,6 +10,8 @@ quebras (a primeira, a ultima e a do meio do KV); o vao antes da primeira palavr
 como pareado quando a primeira palavra pareia (rodada 5). O texto igual ao do KV sai com os runs do KV."""
 import pytest
 
+from apoio import texto_editado as atex
+
 from vapt.derivacao import quebras as mq
 
 PRETO, AZUL = '#000000', '#0000FF'
@@ -345,3 +347,30 @@ def test_quebra_sem_tinta_que_vira_espaco_herda_o_vizinho():
     saida = mq.runs_do_editado(_kv_com_respiro(AZUL, 'Z'), ['TITULO', ' corpo do texto'])
     assert all(r['tem_tinta'] for r in saida)
     assert {r['fonte_ps'] for r in saida} == {'X'} and {r['cor_hex'] for r in saida} == {PRETO}
+
+
+def test_camada_do_editado_leva_um_trecho_so_com_as_linhas_do_da():
+    c = mq.camada_do_editado(atex.camada(), ['HAX O HOAXAV', 'H HOXAV'])
+    [r] = c['texto']['runs']
+    assert r['texto'] == 'HAX O HOAXAV\rH HOXAV' and r['inicio'] == 0 and r['fim'] == len(r['texto'])
+    assert r['kerning'] is None and r['corpo_espaco_texto'] == 10.0
+    assert c['texto']['paragrafos'][0]['inicio'] == 0 and c['texto']['paragrafos'][0]['fim'] == len(r['texto']) + 1
+
+
+def test_trocar_texto_leva_a_ancora_do_kv():
+    from vapt.tela import edicao
+    t0 = {'texto': 'HAX O', 'corpo': 30.0}
+
+    def palco(linhas):
+        return {'largura': 100, 'altura': 100, 'pecas': [{'elemento': 'el1', 'tipo': 'texto', 'recorte': [0, 0, 1, 1],
+                                                         'linhas': linhas}]}
+    p = edicao.trocar_texto(palco([{'trechos': [t0], 'entrelinha': None},
+                                   {'trechos': [dict(t0, texto='HOAXAV')], 'entrelinha': 36.0}]),
+                            'el1', '\nHAX O')['pecas'][0]
+    assert p['ancora_kv'] == {'texto': 'HAX O', 'acima': 0.0}
+    assert [ln['trechos'][0]['texto'] for ln in p['linhas']] == ['', 'HAX O']
+    # a primeira linha do KV sem tinta: a ancora e a primeira com tinta, uma entrelinha abaixo
+    p = edicao.trocar_texto(palco([{'trechos': [dict(t0, texto=' ')], 'entrelinha': None},
+                                   {'trechos': [dict(t0, texto='HOAXAV')], 'entrelinha': 36.0}]),
+                            'el1', 'HAX O')['pecas'][0]
+    assert p['ancora_kv'] == {'texto': 'HOAXAV', 'acima': 36.0}

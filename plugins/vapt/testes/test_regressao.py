@@ -14,12 +14,13 @@ from pathlib import Path
 
 import pytest
 
-from conftest import psd_minimo
+from apoio.material import psd_minimo
+from apoio.sugestao import camada_sonda, laudo1_equivalente, laudo_sonda
+from apoio import material as amat
 from vapt import contratos, regressao
 from vapt.arquivos import gravar_json_atomico, ler_json
 from vapt.regressao import comparar, executar, mapeamento
 from vapt.resultado import Codigo
-from test_sugestao_apoio import camada_sonda, laudo1_equivalente, laudo_sonda
 
 
 def _sonda_basica(**kw):
@@ -216,6 +217,8 @@ def _fake_rodar(base_dir, mudar=None, registro=None):
             mudar(item, la)
         contratos.validar(la, 'laudo/1')
         gravar_json_atomico(pasta / 'laudo.json', la)
+        # o trabalho do executor falso leva um tempo: o grande que rodasse junto com os pequenos comecaria antes do
+        # fim deles (a duracao simulada, sem esperar sinal nenhum)
         time.sleep(0.05)
         if registro is not None:
             registro.append(('fim', item.slug, time.monotonic(), threading.get_ident()))
@@ -687,9 +690,8 @@ def test_job_de_verdade_num_psd_sintetico_nao_acusa_segredo_nem_fonte(tmp_path):
     """O caminho de verdade, sem trocar o subprocesso do motor nem a fonte do autoteste: job criar --fontes, job
     proxima --todas e sugestao pacote num PSD sintetico com texto na fonte do autoteste. A saida e o pacote abertos
     nao dao falso positivo, nenhum byte da fonte aparece, e o codigo do proxima fica fora dos de falha."""
-    import test_tela_palco as tp
     from vapt.render import autoteste
-    psd = tp._psd_hostil(tmp_path / 'corpus' / 'kv.psd', autoteste.NOME_PS)
+    psd = amat.psd_hostil(tmp_path / 'corpus' / 'kv.psd', autoteste.NOME_PS)
     item = executar.Item(caminho=psd, relativo='kv.psd', bytes=psd.stat().st_size, slug='s')
     pasta = tmp_path / 's'
     r = executar.verificar_job(item, pasta)
@@ -698,7 +700,7 @@ def test_job_de_verdade_num_psd_sintetico_nao_acusa_segredo_nem_fonte(tmp_path):
     assert r['codigo_proxima'] not in executar.CODIGOS_DE_FALHA_DA_PROXIMA, r
     # o conteudo aberto chegou ao pacote varrido
     pacote = (pasta / executar.PASTA_DO_JOB / 'sugestoes' / 'pacote-modelo.json').read_text(encoding='utf-8')
-    assert tp.NOME_APOIO in pacote
+    assert amat.NOME_APOIO in pacote
 
 
 def test_job_limpo_nao_acusa_nada_nem_o_sha256_da_fonte_no_estado(tmp_path, monkeypatch):

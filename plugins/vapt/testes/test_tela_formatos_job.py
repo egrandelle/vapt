@@ -15,19 +15,18 @@ import sys
 
 import pytest
 
-import test_fontes_apoio as fap
-import test_tela_escrita as tte
-import test_tela_lido as tl
-import test_tela_palco as tp
-import test_tipo_de_arquivo as tta
+from apoio import job as ajob
+from apoio.derivacao import ROT0
+from apoio import lido as alid
+from apoio import material as amat
+from apoio import pagina as apag
+from apoio import tipos as atip
 from vapt.tela import atos as ta
 from vapt.tela import estado as te
 from vapt.tela import servidor as ts
 
-ambiente_limpo = tte.ambiente_limpo
 CHAVE = 'portal|geral|1080x1920'
 CHAVE_2 = 'portal|sao-paulo|300x600'
-ROT0 = {'graus': 0, 'sentido': None}
 
 
 def _formato(chave, fid, rotacao=None, giro_da_folha=None, digitado=False, largura=1080, altura=1920):
@@ -159,7 +158,7 @@ def test_origem_tira_so_o_id_da_folha_do_circuito():
 def test_textos_das_linhas_para_o_da():
     for texto in (te.ORIGEM_DA_FOLHA, te.ORIGEM_ESCRITO, te.ORIGEM_TESTE, te.ORIGEM_DUAS_MEDIDAS,
                   te.TIPO_SEM_ESCOLHA):
-        assert texto and not any(x in texto for x in tl.PROIBIDOS), texto
+        assert texto and not any(x in texto for x in alid.PROIBIDOS), texto
         assert '—' not in texto and '–' not in texto
 
 
@@ -201,13 +200,13 @@ def _linhas_do_job(job):
 
 
 def test_job_com_folha_so_de_medida_monta_as_linhas(tmp_path):
-    job = tta._job(tmp_path, tta.SO_MEDIDA)
+    job = atip.job(tmp_path, atip.SO_MEDIDA)
     linhas = _linhas_do_job(job)
     assert sorted(x['nome'] for x in linhas) == ['1080 x 1920', '300 x 600']
     # antes da confirmacao da medida: a spec espera, e o tipo ainda nao se pergunta
     assert all(x['faltam'] == [te.FALTA_SPEC, te.FALTA_GIRO] and not x['tipo']['escolhe'] for x in linhas), linhas
     assert all(len(x['spec']['lote']) == 1 and x['spec']['lote'][0]['campo'] == 'dimensão' for x in linhas), linhas
-    tta._confirmar_tudo(job)
+    atip.confirmar_tudo(job)
     linhas = _linhas_do_job(job)
     assert all(x['faltam'] == [te.FALTA_TIPO, te.FALTA_GIRO] and x['tipo']['escolhe'] for x in linhas), linhas
     assert all(x['spec']['confirmados'] >= 1 and x['spec']['a_confirmar'] == 0 for x in linhas)
@@ -218,8 +217,8 @@ def test_job_com_folha_so_de_medida_monta_as_linhas(tmp_path):
 
 
 def test_job_com_folha_que_diz_o_tipo_mostra_o_tipo_da_folha(tmp_path):
-    job = tta._job(tmp_path, tta.COM_TIPO)
-    tta._confirmar_tudo(job)
+    job = atip.job(tmp_path, atip.COM_TIPO)
+    atip.confirmar_tudo(job)
     linhas = _linhas_do_job(job)
     li = next(x for x in linhas if x['nome'] == '1080 x 1920')
     assert li['tipo'] == {'escolhe': False, 'tipos': [], 'texto': 'JPEG', 'da_folha': True}
@@ -236,12 +235,12 @@ def job_csv(tmp_path, ambiente_limpo):  # noqa: F811
     from vapt.job import nucleo
     from vapt.render import autoteste
     fontes = tmp_path / 'origem-fontes'
-    fap.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
+    ajob.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
     specs = tmp_path / 'origem-specs'
     (specs / 'portal').mkdir(parents=True)
     (specs / 'portal' / 'folha.csv').write_text(CSV_SO_MEDIDA, encoding='utf-8')
     job = tmp_path / 'job'
-    nucleo.criar(job, tp._psd_hostil(tmp_path / 'origem' / 'kv.psd', autoteste.NOME_PS), fontes=[fontes],
+    nucleo.criar(job, amat.psd_hostil(tmp_path / 'origem' / 'kv.psd', autoteste.NOME_PS), fontes=[fontes],
                  specs=specs)
     r = nucleo.proxima(job, todas=True)
     assert r.codigo == 0, (r.situacao, r.linhas_humanas)
@@ -257,10 +256,10 @@ JS_FALTAM = '() => Array.from(document.querySelectorAll("#itens-faltam .texto-it
 
 
 def _confirmar_janela(pg):
-    tp._esperar(pg, '() => document.getElementById("confirmacao").open ? "1" : ""')
+    apag.esperar(pg, '() => document.getElementById("confirmacao").open ? "1" : ""')
     pg.evaluate('''() => Array.from(document.querySelectorAll("#confirmacao button"))
         .find(b => b.textContent === "Confirmar").click()''')
-    tp._esperar(pg, '() => document.documentElement.dataset.estadoAto === "feito" ? "1" : ""')
+    apag.esperar(pg, '() => document.documentElement.dataset.estadoAto === "feito" ? "1" : ""')
     pg.evaluate('() => { document.documentElement.dataset.estadoAto = ""; }')
 
 
@@ -278,13 +277,10 @@ def test_tabela_a_1280_cabe_e_o_fluxo_comum_deixa_tudo_pronto(job_csv):
         nav = pw.chromium.launch(headless=True, args=list(navegador.ARGUMENTOS))
         pg = nav.new_context(viewport={'width': 1280, 'height': 800}, device_scale_factor=1).new_page()
         try:
-            try:
-                pg.goto(srv.url_entrada, wait_until='commit')
-            except Exception:  # noqa: BLE001 - o 204 nao completa a navegacao
-                pass
+            apag.entrar(pg.context, srv)
             pg.goto(srv.url_pagina, wait_until='load')
-            tp._esperar(pg, tp.JS_PRONTO)
-            tp._esperar(pg, '() => document.getElementById("spec-lote") ? "1" : ""')
+            apag.esperar(pg, apag.JS_PRONTO)
+            apag.esperar(pg, '() => document.getElementById("spec-lote") ? "1" : ""')
             # uma linha por formato, a tabela cabe na coluna e a pagina nao corre para o lado
             assert pg.evaluate('() => document.querySelectorAll("#lido-formatos tr[data-formato]").length') == n_formatos
             larguras = pg.evaluate(JS_SEM_ROLAGEM)
@@ -301,13 +297,13 @@ def test_tabela_a_1280_cabe_e_o_fluxo_comum_deixa_tudo_pronto(job_csv):
             # a barra de lote segue a vista enquanto o DA rola a tabela
             assert pg.evaluate('() => getComputedStyle(document.querySelector("#lido-formatos .lote-barra")).position') == 'sticky'
             texto = pg.evaluate('() => document.getElementById("lido-formatos").innerText')
-            assert not any(x in texto for x in tl.PROIBIDOS) and '—' not in texto, texto
+            assert not any(x in texto for x in alid.PROIBIDOS) and '—' not in texto, texto
             # 1. marcar todos e confirmar os marcados (uma janela so)
             pg.evaluate('() => document.getElementById("spec-lote-todos").click()')
             pg.evaluate('() => document.getElementById("spec-lote-confirmar").click()')
             _confirmar_janela(pg)
-            tp._esperar(pg, '() => document.getElementById("spec-lote") ? "" : "1"')
-            tp._esperar(pg, '() => document.getElementById("tipo-lote") ? "1" : ""')
+            apag.esperar(pg, '() => document.getElementById("spec-lote") ? "" : "1"')
+            apag.esperar(pg, '() => document.getElementById("tipo-lote") ? "1" : ""')
             assert all(e == 'Falta: tipo, giro' for e in pg.evaluate(JS_ESTADOS)), pg.evaluate(JS_ESTADOS)
             # 2. todos em JPEG, pela janela. Os botoes do lote sao acoes, nao escolhas: sem aria-pressed, com o nome
             # inteiro (0.17.3)
@@ -318,7 +314,7 @@ def test_tabela_a_1280_cabe_e_o_fluxo_comum_deixa_tudo_pronto(job_csv):
             pg.evaluate('() => document.querySelector("#tipo-lote button[data-tipos=jpg]").click()')
             _confirmar_janela(pg)
             # 0.17.3: o lote fica, para trocar todos de uma vez; o do tipo que todos ja tem fica desligado e diz por que
-            tp._esperar(pg, '() => document.querySelector("#tipo-lote button[data-tipos=jpg]").disabled ? "1" : ""')
+            apag.esperar(pg, '() => document.querySelector("#tipo-lote button[data-tipos=jpg]").disabled ? "1" : ""')
             assert pg.evaluate('() => document.querySelector("#tipo-lote button[data-tipos=jpg]").title') == \
                 'Todos os formatos já estão em JPEG.'
             assert pg.evaluate('() => document.querySelectorAll("#tipo-lote button[data-ato=spec_tipos]").length') == 2
@@ -326,11 +322,11 @@ def test_tabela_a_1280_cabe_e_o_fluxo_comum_deixa_tudo_pronto(job_csv):
                 .map(b => b.textContent)''') == ['JPEG'] * n_formatos
             # trocar todos para PNG: a janela diz quais tinham outro tipo
             pg.evaluate('() => document.querySelector("#tipo-lote button[data-tipos=png]").click()')
-            tp._esperar(pg, '() => document.getElementById("confirmacao").open ? "1" : ""')
+            apag.esperar(pg, '() => document.getElementById("confirmacao").open ? "1" : ""')
             janela = pg.evaluate('() => document.getElementById("confirmacao").innerText')
             assert 'Muda o tipo de' in janela and '(era JPEG)' in janela and 'pedem render e aprovação de novo' in janela, janela
             _confirmar_janela(pg)
-            tp._esperar(pg, '() => document.querySelector("#tipo-lote button[data-tipos=png]").disabled ? "1" : ""')
+            apag.esperar(pg, '() => document.querySelector("#tipo-lote button[data-tipos=png]").disabled ? "1" : ""')
             assert pg.evaluate('''() => Array.from(document.querySelectorAll("#lido-formatos tr[data-formato] .cel-tipo button[aria-pressed=true]"))
                 .map(b => b.textContent)''') == ['PNG'] * n_formatos
             # o tipo ja escolhido e so o indicador: sem ato, o clique nele nao abre a janela nem grava de novo
@@ -342,11 +338,12 @@ def test_tabela_a_1280_cabe_e_o_fluxo_comum_deixa_tudo_pronto(job_csv):
             assert all(e == 'Falta: giro' for e in pg.evaluate(JS_ESTADOS)), pg.evaluate(JS_ESTADOS)
             # 3. sem giro nos que faltam: grava no rascunho, sem janela
             pg.evaluate('() => document.getElementById("giro-lote").click()')
-            tp._esperar(pg, '() => document.getElementById("giro-lote") ? "" : "1"')
+            apag.esperar(pg, '() => document.getElementById("giro-lote") ? "" : "1"')
             assert pg.evaluate(JS_ESTADOS) == ['Pronto'] * n_formatos
             assert pg.evaluate('() => document.querySelectorAll("#lido-formatos tr[data-giro=feito]").length') == n_formatos
-            tp._esperar(pg, '() => document.documentElement.dataset.rascunho === "salvo" ? "1" : ""')
-            tp._esperar(pg, '() => Array.from(document.querySelectorAll("#itens-faltam .texto-item")).some(n => n.textContent.includes("giro")) ? "" : "1"')
+            apag.esperar(pg, '() => document.documentElement.dataset.rascunho === "salvo" ? "1" : ""')
+            apag.esperar(pg,
+                         '() => Array.from(document.querySelectorAll("#itens-faltam .texto-item")).some(n => n.textContent.includes("giro")) ? "" : "1"')
             faltam = pg.evaluate(JS_FALTAM)
             assert not any('spec' in t or 'tipo de arquivo' in t or 'giro' in t for t in faltam), faltam
             larguras = pg.evaluate(JS_SEM_ROLAGEM)
@@ -355,3 +352,16 @@ def test_tabela_a_1280_cabe_e_o_fluxo_comum_deixa_tudo_pronto(job_csv):
             nav.close()
         assert srv.contagem['ato_confirmar'] == 3 and srv.contagem['csrf_recusado'] == 0
     assert all(x['tipos'] == ['png'] for x in te.formatos_sem_tipo(job_csv))
+
+
+def test_nome_legivel_do_formato_da_folha():
+    assert te.medida_da_chave('1080x1920') == '1080 x 1920'
+    assert te.medida_da_chave('pme|sao-paulo-shopping|1080x1920') == '1080 x 1920 (sao paulo shopping)'
+    assert te.medida_da_chave('pme|campinas|120x175m') == '120 x 175 m (campinas)'
+    # revisao adversarial: a folha sem circuito (o CSV de uma coluna "Formato") nunca mostra o id interno da folha
+    assert te.medida_da_chave('f9c478bf8|geral|1080x1920') == '1080 x 1920'
+    assert te.medida_da_chave('f9c478bf8|f9c478bf8-geral|970x250') == '970 x 250'
+    assert te.medida_da_chave('f9c478bf8|f9c478bf8:campinas|300x600') == '300 x 600 (campinas)'
+    # o veiculador com o nome da folha na frente (a chave que a tela de verdade monta para o CSV de uma coluna)
+    assert te.medida_da_chave('portalteste-f9c478bf8|f9c478bf8-geral|1080x1920') == '1080 x 1920'
+    assert te.medida_da_chave('pme|pme-sao-paulo|300x600') == '300 x 600 (sao paulo)'

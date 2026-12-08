@@ -17,10 +17,11 @@ import threading
 
 import pytest
 
-import test_tela_escrita as tte
-import test_tela_servidor as tts
+from apoio import job as ajob
+from apoio import servidor as asrv
 from vapt.tela import preferencias as tp
 from vapt.tela import servidor as ts
+
 
 LIGHT = b'<html lang="pt-BR" data-theme="light">'
 DARK = b'<html lang="pt-BR" data-theme="dark">'
@@ -29,10 +30,7 @@ SEM_TEMA = b'<html lang="pt-BR">'
 
 @pytest.fixture
 def job(tmp_path):
-    j = tmp_path / 'job'
-    (j / 'laudo').mkdir(parents=True)
-    (j / 'laudo' / 'laudo.json').write_text('{"laudo": "sintetico"}', encoding='utf-8')
-    return j
+    return ajob.pasta_de_job(tmp_path)
 
 
 @pytest.fixture
@@ -44,20 +42,20 @@ def dados_plugin(tmp_path):
 
 
 def _servidor(job=None, preferencias=None):
-    opcoes = {'pasta': job, 'modo_teste': True, 'atos': tte._atos([])} if job is not None else {}
+    opcoes = {'pasta': job, 'modo_teste': True, 'atos': asrv.atos([])} if job is not None else {}
     if preferencias is not None:
         opcoes['preferencias'] = preferencias
-    return ts.ServidorTela(tts._conteudo(), **opcoes).iniciar()
+    return ts.ServidorTela(asrv.conteudo(), **opcoes).iniciar()
 
 
 def _pagina(s, biscoito):
-    codigo, _cab, corpo = tts._pedir(s, '/', cookie=biscoito)
+    codigo, _cab, corpo = asrv.pedir(s, '/', cookie=biscoito)
     assert codigo == 200  # numero-neutro: codigo HTTP
     return corpo
 
 
 def _tema(s, valor, biscoito, **kw):
-    return tte._escrever(s, '/preferencias', {'tema': valor}, cookie=biscoito, **kw)
+    return asrv.escrever(s, '/preferencias', {'tema': valor}, cookie=biscoito, **kw)
 
 
 # ------------------------------------------------------------------ o arquivo
@@ -106,7 +104,7 @@ def test_arquivo_que_e_pasta_vale_como_sem_tema(dados_plugin):
 def test_sem_preferencias_a_pagina_vai_sem_data_theme():
     s = _servidor()
     try:
-        corpo = _pagina(s, tts._entrar(s))
+        corpo = _pagina(s, asrv.entrar(s))
         assert SEM_TEMA in corpo and b'data-theme' not in corpo and s.tema is None
     finally:
         s.parar()
@@ -115,7 +113,7 @@ def test_sem_preferencias_a_pagina_vai_sem_data_theme():
 def test_arquivo_que_falta_nao_poe_data_theme_nem_cria_arquivo(dados_plugin):
     s = _servidor(preferencias=dados_plugin / tp.ARQUIVO)
     try:
-        assert b'data-theme' not in _pagina(s, tts._entrar(s))
+        assert b'data-theme' not in _pagina(s, asrv.entrar(s))
     finally:
         s.parar()
     assert list(dados_plugin.iterdir()) == []
@@ -127,7 +125,7 @@ def test_tema_guardado_vai_no_html_tambem_no_so_de_leitura(dados_plugin, tema, t
     tp.gravar(arq, tema)
     s = _servidor(preferencias=arq)
     try:
-        biscoito = tts._entrar(s)
+        biscoito = asrv.entrar(s)
         corpo = _pagina(s, biscoito)
         assert corpo.count(b'data-theme') == 1 and tag in corpo  # numero-neutro: um atributo so
         assert b'<meta name="dsd-csrf" content="">' in corpo
@@ -146,7 +144,7 @@ def test_a_meta_do_esquema_de_cores_segue_o_tema_guardado(dados_plugin, tema, va
         tp.gravar(arq, tema)
     s = _servidor(preferencias=arq)
     try:
-        corpo = _pagina(s, tts._entrar(s))
+        corpo = _pagina(s, asrv.entrar(s))
         assert corpo.count(b'name="color-scheme"') == 1  # numero-neutro: uma meta so
         assert b'<meta name="color-scheme" content="' + valor + b'">' in corpo
     finally:
@@ -158,7 +156,7 @@ def test_o_valor_do_atributo_nunca_vem_do_texto_do_arquivo(dados_plugin):
     arq.write_text('{"esquema": "preferencias-tela/1", "tema": "escuro\\" onload=\\"x"}', encoding='utf-8')
     s = _servidor(preferencias=arq)
     try:
-        corpo = _pagina(s, tts._entrar(s))
+        corpo = _pagina(s, asrv.entrar(s))
         assert b'data-theme' not in corpo and b'onload' not in corpo
     finally:
         s.parar()
@@ -168,10 +166,10 @@ def test_a_pagina_de_estaticos_com_data_theme_nao_ganha_outro(dados_plugin):
     arq = dados_plugin / tp.ARQUIVO
     tp.gravar(arq, 'escuro')
     pagina = b'<!doctype html>\n<html lang="pt-BR" data-theme="light">\n<meta name="dsd-csrf" content="">\n'
-    conteudo = dict(tts._conteudo(), estaticos={'/': (pagina, 'text/html; charset=utf-8')})
+    conteudo = dict(asrv.conteudo(), estaticos={'/': (pagina, 'text/html; charset=utf-8')})
     s = ts.ServidorTela(conteudo, preferencias=arq).iniciar()
     try:
-        corpo = _pagina(s, tts._entrar(s))
+        corpo = _pagina(s, asrv.entrar(s))
         assert corpo.count(b'data-theme') == 1  # numero-neutro: um atributo so
     finally:
         s.parar()
@@ -182,11 +180,11 @@ def test_post_valido_grava_e_a_proxima_janela_abre_com_o_tema(job, dados_plugin)
     arq = dados_plugin / tp.ARQUIVO
     s = _servidor(job, arq)
     try:
-        biscoito = tts._entrar(s)
+        biscoito = asrv.entrar(s)
         assert b'data-theme' not in _pagina(s, biscoito)
         codigo, cab, resto = _tema(s, 'dark', biscoito)
         assert codigo == 204 and resto == b''  # numero-neutro: codigo HTTP
-        assert cab['content-security-policy'] == [tts.CSP]
+        assert cab['content-security-policy'] == [asrv.CSP]
         assert tp.ler(arq) == 'escuro' and DARK in _pagina(s, biscoito)
         assert _tema(s, 'light', biscoito)[0] == 204  # numero-neutro: codigo HTTP
         assert tp.ler(arq) == 'claro' and LIGHT in _pagina(s, biscoito)
@@ -196,7 +194,7 @@ def test_post_valido_grava_e_a_proxima_janela_abre_com_o_tema(job, dados_plugin)
     # outra janela, com o mesmo arquivo, abre clara
     outro = _servidor(job, arq)
     try:
-        assert LIGHT in _pagina(outro, tts._entrar(outro))
+        assert LIGHT in _pagina(outro, asrv.entrar(outro))
     finally:
         outro.parar()
     # nada do tema no job (nem no log de eventos)
@@ -209,7 +207,7 @@ def test_post_valido_grava_e_a_proxima_janela_abre_com_o_tema(job, dados_plugin)
 def test_sem_pasta_de_dados_o_tema_fica_so_na_janela(job, tmp_path):
     s = _servidor(job)
     try:
-        biscoito = tts._entrar(s)
+        biscoito = asrv.entrar(s)
         assert _tema(s, 'dark', biscoito)[0] == 204  # numero-neutro: codigo HTTP
         assert DARK in _pagina(s, biscoito)
     finally:
@@ -223,7 +221,7 @@ def test_erro_do_disco_nao_chega_ao_da(job, dados_plugin, monkeypatch):
     monkeypatch.setattr(tp, 'gravar', falhar)
     s = _servidor(job, dados_plugin / tp.ARQUIVO)
     try:
-        biscoito = tts._entrar(s)
+        biscoito = asrv.entrar(s)
         codigo, _cab, resto = _tema(s, 'dark', biscoito)
         assert codigo == 204 and resto == b''  # numero-neutro: codigo HTTP
         assert DARK in _pagina(s, biscoito) and s.contagem['erro_do_ato'] == 0
@@ -236,7 +234,7 @@ def test_cliques_seguidos_em_fios_diferentes_gravam_um_arquivo_valido(job, dados
     arq = dados_plugin / tp.ARQUIVO
     s = _servidor(job, arq)
     try:
-        biscoito = tts._entrar(s)
+        biscoito = asrv.entrar(s)
         codigos = []
 
         def clicar(valor):
@@ -255,16 +253,16 @@ def test_cliques_seguidos_em_fios_diferentes_gravam_um_arquivo_valido(job, dados
 
 
 # ------------------------------------------------------------------ as recusas
-@pytest.mark.parametrize('caso', sorted(tte.RECUSAS))
+@pytest.mark.parametrize('caso', sorted(asrv.RECUSAS))
 def test_cada_recusa_de_seguranca_e_403_ou_404_sem_corpo_e_nada_gravado(job, dados_plugin, caso):
     arq = dados_plugin / tp.ARQUIVO
     s = _servidor(job, arq)
     try:
-        biscoito = tts._entrar(s)
-        kw = dict(tte.RECUSAS[caso])
+        biscoito = asrv.entrar(s)
+        kw = dict(asrv.RECUSAS[caso])
         corpo = kw.pop('corpo', None)
         dados = None if corpo is not None else {'tema': 'dark'}
-        codigo, cab, resto = tte._escrever(s, '/preferencias', dados, cookie=biscoito, corpo=corpo, **kw)
+        codigo, cab, resto = asrv.escrever(s, '/preferencias', dados, cookie=biscoito, corpo=corpo, **kw)
         assert codigo in (403, 404), (caso, codigo)  # numero-neutro: codigos HTTP
         assert resto == b'' and cab['content-length'] == ['0']
         assert s.tema is None and b'data-theme' not in _pagina(s, biscoito)
@@ -295,8 +293,8 @@ def test_corpo_fora_do_esquema_e_recusado_sem_gravar(job, dados_plugin, caso):
     arq = dados_plugin / tp.ARQUIVO
     s = _servidor(job, arq)
     try:
-        biscoito = tts._entrar(s)
-        codigo, _cab, resto = tte._escrever(s, '/preferencias', CORPOS_RECUSADOS[caso], cookie=biscoito)
+        biscoito = asrv.entrar(s)
+        codigo, _cab, resto = asrv.escrever(s, '/preferencias', CORPOS_RECUSADOS[caso], cookie=biscoito)
         assert codigo == 403 and resto == b''  # numero-neutro: codigo HTTP
         assert s.contagem['dado_recusado'] == 1 and s.contagem['preferencias'] == 0  # numero-neutro: uma recusa
         assert s.tema is None
@@ -309,11 +307,11 @@ def test_corpo_acima_do_teto_do_tema_e_recusado_sem_ler(job, dados_plugin):
     arq = dados_plugin / tp.ARQUIVO
     s = _servidor(job, arq)
     try:
-        biscoito = tts._entrar(s)
+        biscoito = asrv.entrar(s)
         valido = json.dumps({'tema': 'dark'}).encode('utf-8')
         grande = valido[:-1] + b' ' * (ts.CORPO_MAX_PREFERENCIAS - len(valido) + 1) + b'}'  # numero-neutro: um byte acima
         assert len(grande) == ts.CORPO_MAX_PREFERENCIAS + 1  # numero-neutro: um byte acima do teto
-        codigo, _cab, resto = tte._escrever(s, '/preferencias', cookie=biscoito, corpo=grande)
+        codigo, _cab, resto = asrv.escrever(s, '/preferencias', cookie=biscoito, corpo=grande)
         assert codigo == 403 and resto == b''  # numero-neutro: codigo HTTP
         assert s.contagem['corpo_recusado'] == 1  # numero-neutro: uma recusa
         assert ts.CORPO_MAX_PREFERENCIAS < s.corpo_max
@@ -327,10 +325,11 @@ def test_rota_do_tema_so_por_post_e_na_tabela_de_escrita(job, dados_plugin):
     assert 'preferencias' not in ts.BLOQUEADAS_NA_TAREFA
     s = _servidor(job, dados_plugin / tp.ARQUIVO)
     try:
-        biscoito = tts._entrar(s)
-        assert tts._pedir(s, '/preferencias', cookie=biscoito)[0] == 404  # numero-neutro: codigo HTTP
+        biscoito = asrv.entrar(s)
+        assert asrv.pedir(s, '/preferencias', cookie=biscoito)[0] == 404  # numero-neutro: codigo HTTP
         for rota in ('/preferencias/', '/api/preferencias', '/preferencias?tema=dark', '/api/tema'):
-            assert tte._escrever(s, rota, {'tema': 'dark'}, cookie=biscoito)[0] == 404, rota  # numero-neutro: codigo HTTP
+            assert asrv.escrever(s, rota, {'tema': 'dark'},
+                                 cookie=biscoito)[0] == 404, rota  # numero-neutro: codigo HTTP
     finally:
         s.parar()
     assert list(dados_plugin.iterdir()) == []

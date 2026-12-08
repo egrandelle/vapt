@@ -17,7 +17,9 @@ import sys
 import textwrap
 import threading
 
-from conftest import PASTA_MOTOR
+import pytest
+from apoio.job import PASTA_MOTOR
+from apoio import servidor as asrv
 from vapt.derivacao import solver as ms
 
 TETO_FILHO_S = 120
@@ -122,7 +124,6 @@ def test_parar_com_o_serve_forever_preso_vira_erro_e_nao_trava(monkeypatch):
 
     import pytest
 
-    import test_tela_servidor as tts
     from vapt import limites
     from vapt.tela import servidor as ts
 
@@ -136,7 +137,7 @@ def test_parar_com_o_serve_forever_preso_vira_erro_e_nao_trava(monkeypatch):
         self.shutdown_request(request)
 
     monkeypatch.setattr(ts._ServidorExclusivo, 'process_request', preso)
-    s = ts.ServidorTela(tts._conteudo()).iniciar()
+    s = ts.ServidorTela(asrv.conteudo()).iniciar()
     c = socket.create_connection(('127.0.0.1', s.porta), timeout=10)
     try:
         assert chegou.wait(10)
@@ -152,11 +153,10 @@ def test_parar_com_o_serve_forever_preso_vira_erro_e_nao_trava(monkeypatch):
 def test_parar_normal_continua_rapido():
     import time
 
-    import test_tela_servidor as tts
     from vapt.tela import servidor as ts
 
-    s = ts.ServidorTela(tts._conteudo()).iniciar()
-    tts._pedir(s, '/api/saude')
+    s = ts.ServidorTela(asrv.conteudo()).iniciar()
+    asrv.pedir(s, '/api/saude')
     t0 = time.monotonic()
     s.parar()
     assert time.monotonic() - t0 < 5

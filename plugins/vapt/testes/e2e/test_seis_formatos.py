@@ -35,6 +35,7 @@ VAPT_MEDICAO_SEIS_FORMATOS, quando ela existe (fora do repositorio; sem ela, nad
 do teste). Tudo sintetico: os PSD gerados na hora e a fonte de autoteste do motor."""
 import hashlib
 import json
+import contextlib
 import math
 import os
 import platform
@@ -46,8 +47,10 @@ from pathlib import Path
 
 import pytest
 
-import test_tela_grupo as tgr
-from conftest import PASTA_PACOTE
+from apoio.job import PASTA_PACOTE
+from apoio import leitura as alei
+from apoio import grupo as agru
+from apoio import pagina as apag
 from vapt import contratos
 from vapt.tela import rascunho as tr
 from sinteticos import kv_a_b as kv
@@ -87,27 +90,11 @@ JS_PONTO_NA_ETIQUETA = """i => {
 }"""
 
 
-@pytest.fixture
-def medida_limpa():
-    """O cache da medida da quebra (por processo) vazio na entrada e na saida: o roteiro mede do zero e nao deixa a
-    medida dele pronta para o teste seguinte."""
-    from vapt.derivacao import medida_quebras
-    medida_quebras.limpar_cache()
-    yield
-    medida_quebras.limpar_cache()
-
-
 # ------------------------------------------------------------------ contas
-def _uniao(cs):
-    return [min(c[0] for c in cs), min(c[1] for c in cs), max(c[2] for c in cs), max(c[3] for c in cs)]
 
 
 def _area(c):
     return (c[2] - c[0]) * (c[3] - c[1])
-
-
-def _centro(c):
-    return ((c[0] + c[2]) / 2.0, (c[1] + c[3]) / 2.0)
 
 
 def _distancia(a, b):
@@ -123,35 +110,13 @@ def _sha_do_motor():
             for p in sorted(PASTA_PACOTE.rglob('*')) if p.is_file() and '__pycache__' not in p.parts}
 
 
-def _caixas_da_previa(r):
-    return {m['formato']: {e['id']: [float(x) for x in e['caixa']] for e in m['palco']['elementos']}
-            for m in r['membros']}
-
-
 def _derivacao(job, fid):
     from vapt.derivacao import nucleo as nd
     return contratos.ler(job / nd.PASTA / ('%s.json' % fid), nd.ESQUEMA)
 
 
-def _caixas(d):
-    return {e['id']: [float(x) for x in e['caixa']] for e in d['elementos']}
-
-
-def _rascunho(job):
-    """O rascunho gravado, relido quando o servidor da tela esta no meio da troca do arquivo (no Windows, o arquivo
-    trocado fica sem leitura por um instante)."""
-    fim = time.monotonic() + 5  # numero-neutro: segundos de teto da releitura
-    while True:
-        try:
-            return tgr._rascunho_gravado(job) or {}
-        except (PermissionError, ValueError):
-            if time.monotonic() > fim:
-                raise
-            time.sleep(0.05)  # numero-neutro: intervalo do teste
-
-
 def _edicoes(job, gid):
-    return (_rascunho(job).get('familias', {}).get(gid) or {}).get('edicoes') or []
+    return (alei.rascunho_relido(job).get('familias', {}).get(gid) or {}).get('edicoes') or []
 
 
 # ------------------------------------------------------------------ o DA na pagina, contado
@@ -183,14 +148,13 @@ class DA:
     def ponto(self, eid):
         """Um ponto de tela que pega o elemento: dentro da caixa dele ou, quando a etiqueta de um vizinho cobre a caixa
         (a linha fina embaixo do titulo), na etiqueta dele, que tambem e a alca do elemento."""
-        p = self.pg.evaluate(tgr.JS_PONTO, eid) or self.pg.evaluate(JS_PONTO_NA_ETIQUETA, eid)
+        p = self.pg.evaluate(apag.JS_PONTO, eid) or self.pg.evaluate(JS_PONTO_NA_ETIQUETA, eid)
         assert p, eid
         return p
 
     def arrastar(self, eid, dx, dy):
         """Arrasta o elemento (ou o grupo escolhido em que ele esta) dx, dy px da peca."""
-        import test_tela_palco as tp
-        k = tp._escala_do_palco(self.pg)
+        k = apag.escala_do_palco(self.pg)
         x, y = self.ponto(eid)
         self.pg.mouse.move(x, y)
         self.pg.mouse.down()
@@ -223,23 +187,24 @@ class DA:
         return _edicoes(self.job, gid)
 
     def esperar_edicao(self, gid, n):
-        """Espera o rascunho gravado com n edicoes na familia e a previa de volta."""
-        import test_tela_palco as tp
+        """Espera o rascunho gravado com n edicoes na familia e a previa de volta. O gesto marca o rascunho na hora
+        (tela.js, mudouRascunho), e o "salvo" so volta depois da resposta da gravacao: entre as leituras do disco, um
+        quadro e o "salvo"."""
         fim = time.monotonic() + 60  # numero-neutro: segundos de teto do teste
         while len(self.edicoes(gid)) < n:
             assert time.monotonic() < fim, ('a edicao nao foi gravada', gid, n, self.edicoes(gid))
-            self.pg.wait_for_timeout(50)  # numero-neutro: ms, intervalo do teste
-        tp._esperar(self.pg, SALVO)
+            self.pg.evaluate(apag.QUADROS, 1)
+            apag.esperar(self.pg, SALVO)
+        apag.esperar(self.pg, SALVO)
 
 
 def _escolhidos(pg):
-    return pg.evaluate(tgr.JS_ESCOLHIDOS)
+    return pg.evaluate(apag.JS_ESCOLHIDOS)
 
 
 def _abrir_familia(da, estado, gid, fid):
     """A aba da familia e, quando o palco nao a mostra, a ficha do formato: os cliques do DA."""
-    import test_tela_palco as tp
-    o, g, _co = tp._onde(estado, fid)
+    o, g, _co = apag.onde(estado, fid)
     assert g['id'] == gid
     aba = da.pg.evaluate('t => { const b = Array.from(document.querySelectorAll("#orientacoes [role=tab]"))'
                          '.find(x => x.textContent.startsWith(t)); return b.getAttribute("aria-selected"); }',
@@ -247,25 +212,24 @@ def _abrir_familia(da, estado, gid, fid):
     if aba != 'true':
         da.pg.locator('#orientacoes [role=tab]', has_text=o['rotulo']).first.click()
         da.conta['cliques'] += 1
-        tp._esperar(da.pg, '() => document.getElementById("palco").dataset.pronto || ""')
+        apag.esperar(da.pg, '() => document.getElementById("palco").dataset.pronto || ""')
     da.clicar('#composicoes [data-grupo="%s"]' % gid)
-    tp._esperar(da.pg, '() => document.getElementById("palco").dataset.pronto || ""')
-    if tp._no_palco(da.pg) != fid:
+    apag.esperar(da.pg, '() => document.getElementById("palco").dataset.pronto || ""')
+    if apag.no_palco(da.pg) != fid:
         da.clicar('.ficha[data-formato="%s"]' % fid)
-        tp._esperar(da.pg, '() => document.getElementById("palco").dataset.pronto || ""')
-    assert tp._no_palco(da.pg) == fid
-    tp._esperar(da.pg, PREVIA_PRONTA)
+        apag.esperar(da.pg, '() => document.getElementById("palco").dataset.pronto || ""')
+    assert apag.no_palco(da.pg) == fid
+    apag.esperar(da.pg, PREVIA_PRONTA)
 
 
 def _confirmar(da, seletor):
     """O botao e o "Confirmar" do dialogo da janela: dois cliques."""
-    import test_tela_palco as tp
-    tp._esperar(da.pg, '() => document.querySelector(%s).disabled ? "" : "1"' % json.dumps(seletor))
+    apag.esperar(da.pg, '() => document.querySelector(%s).disabled ? "" : "1"' % json.dumps(seletor))
     da.clicar(seletor)
-    tp._esperar(da.pg, '() => document.getElementById("confirmacao").open ? "1" : ""')
+    apag.esperar(da.pg, '() => document.getElementById("confirmacao").open ? "1" : ""')
     da.pg.locator('#confirmacao button').filter(has_text=re.compile(r'^Confirmar$')).click()
     da.conta['cliques'] += 1
-    tp._esperar(da.pg, '() => document.documentElement.dataset.estadoAto === "feito" ? "1" : ""')
+    apag.esperar(da.pg, '() => document.documentElement.dataset.estadoAto === "feito" ? "1" : ""')
 
 
 # ------------------------------------------------------------------ o que o DA faz em cada formato
@@ -357,25 +321,26 @@ def _bloco_na_margem_e_no_meio(da, gid, fid, ids):
 
 def _apoio_em_duas_linhas_e_bloco(da, gid, fid, ids):
     """KV A 1008x432: o apoio quebrado entre 'VOX AH' e 'HOAX' (um clique) e o bloco como no 2048x720."""
-    import test_quebra_na_tela as tqt
-    import test_tela_palco as tp
+    from playwright.sync_api import Error as ErroPw
     apoio = ids['apoio']
     previas = []
     da.pg.on('request', lambda r: previas.append(r.url) if '/api/familia/previa' in r.url else None)
     da.clicar_no_elemento(apoio)
     da.clicar('#ed-quebra')
-    tp._esperar(da.pg, '() => document.getElementById("editor-quebra").hidden ? "" : "1"')
-    assert da.pg.evaluate(tqt.JS_LINHAS_DO_CONTROLE) == [kv.APOIO]
+    apag.esperar(da.pg, '() => document.getElementById("editor-quebra").hidden ? "" : "1"')
+    assert da.pg.evaluate(apag.JS_LINHAS_DO_CONTROLE) == [kv.APOIO]
     antes = len(previas)
     da.clicar('#quebra-linhas button[data-pos="%d"]' % QUEBRA_APOIO)
-    assert da.pg.evaluate(tqt.JS_LINHAS_DO_CONTROLE) == ['VOX AH', 'HOAX']
+    assert da.pg.evaluate(apag.JS_LINHAS_DO_CONTROLE) == ['VOX AH', 'HOAX']
     fim = time.monotonic() + 60  # numero-neutro: segundos de teto do teste
     while len(previas) == antes:  # a previa da quebra sai 300 ms depois do clique
         assert time.monotonic() < fim, 'a pagina nao pediu a previa da quebra'
-        da.pg.wait_for_timeout(50)  # numero-neutro: ms, intervalo do teste
-    tp._esperar(da.pg, SALVO)
-    assert da.pg.evaluate(tqt.JS_LINHAS, apoio) == ['VOX AH', 'HOAX']
-    quebras = _rascunho(da.job)['familias'][gid].get('quebras') or []
+        # o proximo pedido da pagina, com o resto do teto; sem ele, o assert de cima diz o que faltou
+        with contextlib.suppress(ErroPw):
+            da.pg.wait_for_event('request', timeout=max(1, (fim - time.monotonic()) * 1000))  # numero-neutro: ms
+    apag.esperar(da.pg, SALVO)
+    assert da.pg.evaluate(apag.JS_LINHAS, apoio) == ['VOX AH', 'HOAX']
+    quebras = alei.rascunho_relido(da.job)['familias'][gid].get('quebras') or []
     assert [(q['elemento'], q['inseridas'], q['origem']) for q in quebras] == [(apoio, [QUEBRA_APOIO], 'da')]
     _bloco_na_margem_e_no_meio(da, gid, fid, ids)
 
@@ -406,7 +371,6 @@ def _resolver_pela_tela(j, chave):
     previas da tela, contas do DA, contagem do servidor, ids, familias, o antes da pergunta 5 por formato)."""
     from playwright.sync_api import sync_playwright
 
-    import test_tela_palco as tp
     from vapt.chromium import navegador
     from vapt.tela import atos as ta
     from vapt.tela import estado as te
@@ -420,7 +384,7 @@ def _resolver_pela_tela(j, chave):
     proposta = {}
     for fid, gid in familia.items():
         r = conteudo['editar']({'familia': gid, 'versao': None, 'edicoes': []})
-        proposta[fid] = {'caixas': _caixas_da_previa(r)[fid],
+        proposta[fid] = {'caixas': alei.caixas_da_previa(r)[fid],
                          'quadro': next(m['quadro'] for m in r['membros'] if m['formato'] == fid)}
     navegador.apontar_playwright()
     with ts.ServidorTela(conteudo, pasta=job, modo_teste=True,
@@ -431,7 +395,7 @@ def _resolver_pela_tela(j, chave):
                      **kv.passo_2(j['funcoes']))
         tr.gravar(job, corpo, job_id=srv.job_id, laudo_atual=srv.laudo_sha256, origem=srv.origem_rascunho)
         srv.estado = conteudo['recarregar']()
-        nav, pg = tp._pagina_da_tela(pw, srv, 1600, 900)  # numero-neutro: janela do teste
+        nav, pg = apag.pagina_da_tela(pw, srv, 1600, 900)  # numero-neutro: janela do teste
         da = DA(pg, job, conteudo)
         try:
             for fid, fazer in ROTEIRO[chave]:
@@ -447,13 +411,13 @@ def _resolver_pela_tela(j, chave):
             da.formato('salvar')
             inicio = time.monotonic()
             _confirmar(da, '#salvar-seguir')
-            tp._esperar(pg, '() => document.getElementById("salvo").hidden ? "" : "1"')
+            apag.esperar(pg, '() => document.getElementById("salvo").hidden ? "" : "1"')
             da.conta['tempo_s'] = time.monotonic() - inicio
-            texto = pg.evaluate(tp.JS_TEXTO_DA_MOLDURA)
-            assert not tp.IDENTIFICADOR.findall(texto), tp.IDENTIFICADOR.findall(texto)
+            texto = pg.evaluate(apag.JS_TEXTO_DA_MOLDURA)
+            assert not apag.IDENTIFICADOR.findall(texto), apag.IDENTIFICADOR.findall(texto)
             assert chr(0x2014) not in texto and chr(0x2013) not in texto
             # a previa que a tela mostrou ao DA no fim, por formato
-            rascunho = _rascunho(job)
+            rascunho = alei.rascunho_relido(job)
             previas = {}
             for fid, gid in familia.items():
                 f = rascunho['familias'][gid]
@@ -472,15 +436,15 @@ def _resolver_pela_tela(j, chave):
 def _conferir_packshot_menor(d, prop, ids, W, H):
     grupo = [ids[p] for p in kv.PACKSHOT]
     produtos = [ids[p] for p in kv.PRODUTOS]
-    cd, cp = _caixas(d), prop['caixas']
-    ud, up = _uniao([cd[i] for i in grupo]), _uniao([cp[i] for i in grupo])
+    cd, cp = alei.caixas(d), prop['caixas']
+    ud, up = alei.uniao([cd[i] for i in grupo]), alei.uniao([cp[i] for i in grupo])
     k = (cd[grupo[0]][2] - cd[grupo[0]][0]) / (cp[grupo[0]][2] - cp[grupo[0]][0])
-    tgr._confere_grupo(cp, cd, k, 0.5, 0.5, grupo, tol=TOL_GRUPO, ponto=False)
+    agru.confere_grupo(cp, cd, k, 0.5, 0.5, grupo, tol=TOL_GRUPO, ponto=False)
     inteiros = all(cd[i][0] >= 0 and cd[i][2] <= W for i in produtos)
     sangram = all(cd[i][3] > H for i in produtos)
-    return {'area': (_area(ud), _area(up)), 'centro_y': (_centro(ud)[1], _centro(up)[1]), 'fator': k,
+    return {'area': (_area(ud), _area(up)), 'centro_y': (alei.centro(ud)[1], alei.centro(up)[1]), 'fator': k,
             'inteiros_na_largura': inteiros, 'sangram_na_base': sangram,
-            'ok': _area(ud) < _area(up) and _centro(ud)[1] > _centro(up)[1] and inteiros and sangram}
+            'ok': _area(ud) < _area(up) and alei.centro(ud)[1] > alei.centro(up)[1] and inteiros and sangram}
 
 
 def _conferir_packshot_lateral(d, prop, antes, ids, W, H):
@@ -490,12 +454,12 @@ def _conferir_packshot_lateral(d, prop, antes, ids, W, H):
     4), a area do packshot fica menor e o centro dele mais baixo que na proposta (revisao 2 da fase D)."""
     grupo = [ids[p] for p in kv.PACKSHOT]
     produtos = [ids[p] for p in kv.PRODUTOS]
-    cd, cp = _caixas(d), prop['caixas']
-    ud, up = _uniao([cd[i] for i in grupo]), _uniao([cp[i] for i in grupo])
-    menor_e_mais_baixo = _area(ud) < _area(up) and _centro(ud)[1] > _centro(up)[1]
+    cd, cp = alei.caixas(d), prop['caixas']
+    ud, up = alei.uniao([cd[i] for i in grupo]), alei.uniao([cp[i] for i in grupo])
+    menor_e_mais_baixo = _area(ud) < _area(up) and alei.centro(ud)[1] > alei.centro(up)[1]
     por_id = {e['id']: e for e in d['elementos']}
     k = (cd[grupo[0]][2] - cd[grupo[0]][0]) / (antes[grupo[0]][2] - antes[grupo[0]][0])
-    tgr._confere_grupo(antes, cd, k, 0.5, 0.5, grupo, tol=TOL_GRUPO, ponto=False)
+    agru.confere_grupo(antes, cd, k, 0.5, 0.5, grupo, tol=TOL_GRUPO, ponto=False)
     proposta_sem_corte = all(cp[i][0] >= 0 and cp[i][2] <= W for i in produtos)
     antes_cortada = antes[ids['lata']][2] > W
     inteiros = all(cd[i][0] >= 0 and cd[i][2] <= W for i in produtos)
@@ -504,15 +468,15 @@ def _conferir_packshot_lateral(d, prop, antes, ids, W, H):
     return {'proposta_sem_corte_na_lateral': proposta_sem_corte, 'antes_lata_x1': (antes[ids['lata']][2], W),
             'fator': k, 'inteiros_na_largura': inteiros, 'sangram_na_base': sangram,
             'circulo_passa_da_direita': (cd[ids['circulo']][2], W),
-            'area': (_area(ud), _area(up)), 'centro_y': (_centro(ud)[1], _centro(up)[1]),
+            'area': (_area(ud), _area(up)), 'centro_y': (alei.centro(ud)[1], alei.centro(up)[1]),
             'ok': proposta_sem_corte and antes_cortada and abs(k - float(PACKSHOT_TAMANHO) / 100) < 0.01 and
             inteiros and sangram and circulo and menor_e_mais_baixo}  # numero-neutro: porcentagem e folga do fator
 
 
 def _conferir_packshot_esquerda(d, prop, ids):
     grupo = [ids[p] for p in kv.PACKSHOT]
-    cd, cp = _caixas(d), prop['caixas']
-    xd, xp = _centro(_uniao([cd[i] for i in grupo]))[0], _centro(_uniao([cp[i] for i in grupo]))[0]
+    cd, cp = alei.caixas(d), prop['caixas']
+    xd, xp = alei.centro(alei.uniao([cd[i] for i in grupo]))[0], alei.centro(alei.uniao([cp[i] for i in grupo]))[0]
     t, ln = ids['titulo'], ids['linha']
     dd, dp = _distancia(cd[t], cd[ln]), _distancia(cp[t], cp[ln])
     return {'centro_x': (xd, xp), 'titulo_linha': (dd, dp), 'ok': xd < xp and dd < dp}
@@ -520,7 +484,7 @@ def _conferir_packshot_esquerda(d, prop, ids):
 
 def _conferir_bloco(d, prop, ids, H):
     bloco = [ids[p] for p in kv.BLOCO]
-    u = _uniao([_caixas(d)[i] for i in bloco])
+    u = alei.uniao([alei.caixas(d)[i] for i in bloco])
     margem = prop['quadro']['margem']
     erro_borda, erro_meio = abs(u[0] - margem[0]), abs((u[1] + u[3]) / 2.0 - H / 2.0)
     return {'borda': (u[0], margem[0]), 'meio': ((u[1] + u[3]) / 2.0, H / 2.0), 'erro': (erro_borda, erro_meio),
@@ -529,7 +493,7 @@ def _conferir_bloco(d, prop, ids, H):
 
 def _conferir_assinatura(d, prop, ids):
     a, ap_ = ids['assinatura'], ids['apoio']
-    cd, cp = _caixas(d), prop['caixas']
+    cd, cp = alei.caixas(d), prop['caixas']
     escala = (cd[a][2] - cd[a][0]) / (cp[a][2] - cp[a][0])
     dd, dp = _distancia(cd[a], cd[ap_]), _distancia(cp[a], cp[ap_])
     return {'escala': escala, 'assinatura_apoio': (dd, dp), 'ok': escala >= ESCALA_MIN_ASSINATURA and dd < dp}
@@ -597,8 +561,8 @@ def test_seis_formatos_so_pela_tela(tmp_path_factory, medida_limpa):
             assert 'proposta_com_falha' not in registros, (chave, fid, d.get('registros'))
             assert d['proposta']['confirmada'] is True
             vistas = {e['id']: [float(x) for x in e['caixa']] for e in previas[fid]['palco']['elementos']}
-            assert sorted(vistas) == sorted(_caixas(d)), (chave, fid)
-            assert all(_caixas(d)[i] == pytest.approx(c, abs=0.01) for i, c in vistas.items()), (chave, fid)
+            assert sorted(vistas) == sorted(alei.caixas(d)), (chave, fid)
+            assert all(alei.caixas(d)[i] == pytest.approx(c, abs=0.01) for i, c in vistas.items()), (chave, fid)
             prop = proposta[fid]
             if chave == 'b' and fid in DESCER_PACKSHOT:
                 r = _conferir_packshot_menor(d, prop, ids, W, H)

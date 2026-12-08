@@ -22,20 +22,22 @@ import json
 
 import pytest
 
-import test_familia_diagonal as tfd
-import test_tela_escrita as tte
-import test_tela_familia_estavel as tfe
-import test_tela_servidor as tts
+from apoio import leitura as alei
+from apoio import confirmacao as aconf
+from apoio import diagonal as adia
+from apoio import familia_estavel as afes
+from apoio import pagina as apag
+from apoio import servidor as asrv
 from vapt import contratos, limites, plataforma
-from vapt.derivacao import galeria as mg
 from vapt.tela import atos as ta
 from vapt.tela import estado as te
 from vapt.tela import rascunho as tr
 from vapt.tela import servidor as ts
 from sinteticos import kv_diagonal as KD
 
+
 PLAT = plataforma.obter()
-TRAVESSOES = tfe.TRAVESSOES
+TRAVESSOES = afes.TRAVESSOES
 
 
 def _comps(*medidas):
@@ -132,9 +134,9 @@ def _grupos(orientacoes):
 
 
 def test_abas_separam_por_tamanho_com_o_motivo_e_familia_propria():
-    abas = tfe._abas([G, M, P, PP])
+    abas = afes.abas([G, M, P, PP])
     grupos = _grupos(abas)
-    assert tfe._ids(abas) == {'horizontal-1': ['g', 'm'], 'horizontal-2': ['p'], 'horizontal-3': ['pp']}
+    assert afes.ids(abas) == {'horizontal-1': ['g', 'm'], 'horizontal-2': ['p'], 'horizontal-3': ['pp']}
     assert 'separado_por_tamanho' not in grupos['horizontal-1'] and 'separado_de' not in grupos['horizontal-1']
     # o motivo leva o arquivo de referencia (o da regra do arquivo de edicao na composicao), que a tela nomeia
     assert grupos['horizontal-2']['separado_por_tamanho'] == {'de': '1920x1080', 'arquivo': 'g', 'escala': 0.3333,
@@ -147,9 +149,9 @@ def test_abas_separam_por_tamanho_com_o_motivo_e_familia_propria():
     assert [grupos[g]['arquivo_de_edicao'] for g in ('horizontal-1', 'horizontal-2', 'horizontal-3')] == ['g', 'p', 'pp']
     assert all(grupos[g]['separados'] == [] and grupos[g]['aviso'] == '' for g in grupos)
     # o vertical do Duda: 1080x1920 e 300x600 separam
-    abas = tfe._abas([V, VP])
+    abas = afes.abas([V, VP])
     grupos = _grupos(abas)
-    assert tfe._ids(abas) == {'vertical-1': ['v'], 'vertical-2': ['vp']}
+    assert afes.ids(abas) == {'vertical-1': ['v'], 'vertical-2': ['vp']}
     assert grupos['vertical-2']['separado_por_tamanho'] == {'de': '1080x1920', 'arquivo': 'v', 'escala': 0.2778,
                                                             'escala_menor': 0.2778}
     assert grupos['vertical-2']['separado_de'] == 'vertical-1'
@@ -160,15 +162,14 @@ def test_abas_separam_por_tamanho_com_o_motivo_e_familia_propria():
 def test_id_fica_com_a_parte_maior_e_a_confirmacao_da_menor_cai(tmp_path):
     # o job de antes desta regra conhecia a familia com os quatro formatos, confirmada
     conhecidas = {'horizontal-1': ['g', 'm', 'p', 'pp']}
-    abas = tfe._abas([G, M, P, PP], conhecidas=conhecidas)
-    assert tfe._ids(abas) == {'horizontal-1': ['g', 'm'], 'horizontal-2': ['p'], 'horizontal-3': ['pp']}
-    av = tfe._avisos(abas)
+    abas = afes.abas([G, M, P, PP], conhecidas=conhecidas)
+    assert afes.ids(abas) == {'horizontal-1': ['g', 'm'], 'horizontal-2': ['p'], 'horizontal-3': ['pp']}
+    av = afes.avisos(abas)
     assert 'saíram os formatos 640x360 e 300x170' in av['horizontal-1'] and 'confirme' in av['horizontal-1']
     assert 'outra família' in av['horizontal-2'] and 'outra família' in av['horizontal-3']
     assert not any(t in texto for texto in av.values() for t in TRAVESSOES)
     # a confirmacao feita com os quatro nao vale para nenhuma das partes
-    conf = {'origem': 'da', 'meio': 'tela', 'em': 'x',
-            'galeria': mg.GALERIA_VERSAO, 'formatos': ['g', 'm', 'p', 'pp'], 'arquivo_de_edicao': 'g'}
+    conf = aconf.confirmacao_do_da(em='x', formatos=['g', 'm', 'p', 'pp'], arquivo_de_edicao='g')
     f = {'versao': None, 'confirmada': True, 'edicoes': [], 'confirmacao': conf, 'formatos': ['g', 'm', 'p', 'pp']}
     assert tr.confirmada_para(f, ['g', 'm']) is False and tr.confirmada_para(f, ['p']) is False
 
@@ -176,24 +177,24 @@ def test_id_fica_com_a_parte_maior_e_a_confirmacao_da_menor_cai(tmp_path):
 def test_juntado_pelo_da_nao_e_separado_de_novo():
     # o DA juntou pp de volta a familia de p (horizontal-2): pp fica com p, e a regra nao o tira de la
     conhecidas = {'horizontal-1': ['g', 'm'], 'horizontal-2': ['p', 'pp']}
-    abas = tfe._abas([G, M, P, PP], conhecidas=conhecidas, juntados={'horizontal-2': ['pp']})
+    abas = afes.abas([G, M, P, PP], conhecidas=conhecidas, juntados={'horizontal-2': ['pp']})
     grupos = _grupos(abas)
-    assert tfe._ids(abas) == {'horizontal-1': ['g', 'm'], 'horizontal-2': ['p', 'pp']}
+    assert afes.ids(abas) == {'horizontal-1': ['g', 'm'], 'horizontal-2': ['p', 'pp']}
     # a faixa da frase vai ate o pp (0,16 contra o 1920x1080), que o DA levou para la
     assert grupos['horizontal-2']['separado_por_tamanho'] == {'de': '1920x1080', 'arquivo': 'g', 'escala': 0.3333,
                                                               'escala_menor': 0.1562}
     assert grupos['horizontal-2']['separado_de'] == 'horizontal-1' and grupos['horizontal-2']['aviso'] == ''
     # o DA juntou p (e pp) de volta a familia maior: tudo num grupo so, sem motivo
     conhecidas = {'horizontal-1': ['g', 'm', 'p', 'pp']}
-    abas = tfe._abas([G, M, P, PP], conhecidas=conhecidas, juntados={'horizontal-1': ['p', 'pp']})
+    abas = afes.abas([G, M, P, PP], conhecidas=conhecidas, juntados={'horizontal-1': ['p', 'pp']})
     grupos = _grupos(abas)
-    assert tfe._ids(abas) == {'horizontal-1': ['g', 'm', 'p', 'pp']}
+    assert afes.ids(abas) == {'horizontal-1': ['g', 'm', 'p', 'pp']}
     assert 'separado_por_tamanho' not in grupos['horizontal-1'] and 'separado_de' not in grupos['horizontal-1']
     # so p juntado a familia maior: pp e medido contra o 1920x1080, e nao contra o 640x360 que o DA levou
     conhecidas = {'horizontal-1': ['g', 'm', 'p'], 'horizontal-3': ['pp']}
-    abas = tfe._abas([G, M, P, PP], conhecidas=conhecidas, juntados={'horizontal-1': ['p']})
+    abas = afes.abas([G, M, P, PP], conhecidas=conhecidas, juntados={'horizontal-1': ['p']})
     grupos = _grupos(abas)
-    assert tfe._ids(abas) == {'horizontal-1': ['g', 'm', 'p'], 'horizontal-3': ['pp']}
+    assert afes.ids(abas) == {'horizontal-1': ['g', 'm', 'p'], 'horizontal-3': ['pp']}
     assert grupos['horizontal-3']['separado_por_tamanho'] == {'de': '1920x1080', 'arquivo': 'g', 'escala': 0.1562,
                                                               'escala_menor': 0.1562}
     assert grupos['horizontal-3']['separado_de'] == 'horizontal-1'
@@ -203,17 +204,17 @@ def test_juntado_vira_referencia_quando_o_maior_sai_do_job():
     # a isencao e do par, nao do formato: p foi juntado a familia de g e m; com os dois fora do job, p e a maior e o
     # pp (0,47 contra o 640x360) e medido contra ele e vai para grupo proprio, com o motivo
     conhecidas = {'horizontal-1': ['g', 'm', 'p']}
-    abas = tfe._abas([P, PP], conhecidas=conhecidas, juntados={'horizontal-1': ['p']})
+    abas = afes.abas([P, PP], conhecidas=conhecidas, juntados={'horizontal-1': ['p']})
     grupos = _grupos(abas)
-    assert tfe._ids(abas) == {'horizontal-1': ['p'], 'horizontal-2': ['pp']}
+    assert afes.ids(abas) == {'horizontal-1': ['p'], 'horizontal-2': ['pp']}
     assert grupos['horizontal-2']['separado_por_tamanho'] == {'de': '640x360', 'arquivo': 'p', 'escala': 0.4688,
                                                               'escala_menor': 0.4688}
     assert grupos['horizontal-2']['separado_de'] == 'horizontal-1'
     # a presa sem irmao nenhum no job segue a regra: pp foi juntado a p, que saiu; contra o g, pp sai
     conhecidas = {'horizontal-2': ['p', 'pp']}
-    abas = tfe._abas([G, PP], conhecidas=conhecidas, juntados={'horizontal-2': ['pp']})
+    abas = afes.abas([G, PP], conhecidas=conhecidas, juntados={'horizontal-2': ['pp']})
     grupos = _grupos(abas)
-    assert tfe._ids(abas) == {'horizontal-1': ['g'], 'horizontal-2': ['pp']}
+    assert afes.ids(abas) == {'horizontal-1': ['g'], 'horizontal-2': ['pp']}
     assert grupos['horizontal-2']['separado_por_tamanho']['de'] == '1920x1080'
     assert grupos['horizontal-2']['separado_de'] == 'horizontal-1'
 
@@ -240,7 +241,7 @@ def diag(tmp_path_factory):
     """O job da diagonal como a tela o monta pela primeira vez, sem o DA juntar nada (test_familia_diagonal junta)."""
     if PLAT.nome in ('sem-suporte', 'mac'):
         pytest.skip('sem isolador neste sistema')
-    j = KD.criar_job(tmp_path_factory.mktemp('grupo-por-tamanho'), tfd.FORMATOS)
+    j = KD.criar_job(tmp_path_factory.mktemp('grupo-por-tamanho'), adia.FORMATOS)
     j['conteudo'] = te.montar(j['job'])
     return j
 
@@ -250,16 +251,15 @@ def diag(tmp_path_factory):
 def test_cabecalho_da_familia_separada_diz_o_motivo_e_tem_o_botao(diag):
     from playwright.sync_api import sync_playwright
 
-    import test_tela_familia_0100 as tf
     from vapt.chromium import navegador
     job, conteudo = diag['job'], diag['conteudo']
-    menor = tfd._familia_de(conteudo, 'f300x600')
+    menor = alei.familia_de(conteudo, 'f300x600')
     navegador.apontar_playwright()
     with ts.ServidorTela(conteudo, pasta=job, modo_teste=True,
                          atos=ta.atos_do_job(job, conteudo=conteudo)) as srv, sync_playwright() as pw:
-        nav, pg = tf._pagina(pw, srv)
+        nav, pg = apag.pagina(pw, srv)
         try:
-            tf._abrir_familia(pg, conteudo['estado'], menor)
+            apag.abrir_familia(pg, conteudo['estado'], menor)
             vista = pg.evaluate('''() => ({
                 nota: (document.querySelector("#cabecalho-familia .cabecalho-nota") || {}).textContent || "",
                 botao: !!document.querySelector('#cabecalho-familia [data-ato="familia_juntar"]'),
@@ -276,16 +276,17 @@ def test_cabecalho_da_familia_separada_diz_o_motivo_e_tem_o_botao(diag):
 # ------------------------------------------------------------------ o ato "Juntar de volta" no job da diagonal
 def test_a_tela_separa_os_pequenos_e_o_juntar_de_volta_os_devolve(diag):
     job, conteudo = diag['job'], diag['conteudo']
-    gid = tfd._familia_de(conteudo, tfd.REF)
+    gid = alei.familia_de(conteudo, adia.REF)
     # o 1920x1080 girado 270 e um 1080x1920 (escala 1,0) e fica; o 640x360 girado 90 (360x640, 0,33) e o 300x600 (0,28)
     # saem juntos, com a referencia no 360x640 (o 300x600 fica com ele: 0,83)
     assert sorted(conteudo['familias'][gid]['formatos']) == ['f1080x1920', 'g1920x1080r270']
-    menor = tfd._familia_de(conteudo, 'f300x600')
+    menor = alei.familia_de(conteudo, 'f300x600')
     fam = conteudo['familias'][menor]
     assert sorted(fam['formatos']) == ['f300x600', 'g640x360r90'] and fam['arquivo_de_edicao'] == 'g640x360r90'
     # o arquivo de referencia e o sem giro (1080x1920 e 1920x1080 girado empatam na area em pe); a faixa vai do 300x600
     assert fam['separado_de'] == gid
-    assert fam['separado_por_tamanho'] == {'de': '1080x1920', 'arquivo': tfd.REF, 'escala': 0.3333, 'escala_menor': 0.2778}
+    assert fam['separado_por_tamanho'] == {'de': '1080x1920', 'arquivo': adia.REF, 'escala': 0.3333,
+                                           'escala_menor': 0.2778}
     assert conteudo['familias'][gid]['separado_por_tamanho'] is None
     grupo = next(g for o in conteudo['estado']['orientacoes'] for g in o['grupos'] if g['id'] == menor)
     assert grupo['separado_por_tamanho'] == fam['separado_por_tamanho'] and grupo['separado_de'] == gid
@@ -295,30 +296,30 @@ def test_a_tela_separa_os_pequenos_e_o_juntar_de_volta_os_devolve(diag):
     assert sorted(m['formato'] for m in r['membros']) == ['f300x600', 'g640x360r90']
     s = ts.ServidorTela(conteudo, pasta=job, modo_teste=True, atos=ta.atos_do_job(job, conteudo=conteudo)).iniciar()
     try:
-        biscoito = tts._entrar(s)
-        codigo, p = tte._pedir_ato(s, biscoito, nome='familia_juntar', dados={'familia': menor})
+        biscoito = asrv.entrar(s)
+        codigo, p = asrv.pedir_ato(s, biscoito, nome='familia_juntar', dados={'familia': menor})
         assert codigo == 200, p
         # a janela diz os arquivos pela medida, a familia pela do arquivo de edicao dela e o percentual inteiro
         assert 'voltam para a família do 1080x1920' in p['texto'], p['texto']
         assert 'fica entre 28% e 33% do tamanho' in p['texto'], p['texto']
         assert '300x600' in p['texto'] and '640x360 girado 90 graus' in p['texto'], p['texto']
         assert 'g640x360r90' not in p['texto'] and not any(t in p['texto'] for t in TRAVESSOES)
-        tfd._ato(s, biscoito, 'familia_juntar', {'familia': menor})
+        adia.ato(s, biscoito, 'familia_juntar', {'familia': menor})
         f = json.loads((job / tr.ARQUIVO).read_text(encoding='utf-8'))['familias'][gid]
         assert f['juntados'] == ['f300x600', 'g640x360r90'] and f['confirmada'] is False
-        assert sorted(f['formatos']) == sorted(tfd.VERTICAIS)
+        assert sorted(f['formatos']) == sorted(adia.VERTICAIS)
         # a tela monta as familias de novo: os quatro juntos, sem motivo, e o pedido do estado traz isso
-        estado = json.loads(tts._pedir(s, '/api/estado', cookie=biscoito)[2])
+        estado = json.loads(asrv.pedir(s, '/api/estado', cookie=biscoito)[2])
         grupos = {x['id']: x for o in estado['orientacoes'] for x in o['grupos']}
         g = grupos[gid]
-        assert sorted(x['id'] for c in g['composicoes'] for x in c['formatos']) == sorted(tfd.VERTICAIS)
+        assert sorted(x['id'] for c in g['composicoes'] for x in c['formatos']) == sorted(adia.VERTICAIS)
         assert 'separado_por_tamanho' not in g and 'separado_de' not in g and g['aviso'] == ''
         assert menor not in grupos
     finally:
         s.parar()
     # montada de novo do zero, a regra respeita o que o DA juntou
     novo = te.montar(job)
-    assert sorted(novo['familias'][gid]['formatos']) == sorted(tfd.VERTICAIS)
+    assert sorted(novo['familias'][gid]['formatos']) == sorted(adia.VERTICAIS)
     assert novo['familias'][gid]['separado_por_tamanho'] is None
     assert tr.estrutura(job)[2] == {gid: ['f300x600', 'g640x360r90']}
 
@@ -329,8 +330,8 @@ def _ato_e_montar(job, conteudo, nome, dados):
     """Pede e confirma o ato pelo servidor da tela e monta a tela de novo, como a pagina faz depois de um ato."""
     s = ts.ServidorTela(conteudo, pasta=job, modo_teste=True, atos=ta.atos_do_job(job, conteudo=conteudo)).iniciar()
     try:
-        biscoito = tts._entrar(s)
-        tfd._ato(s, biscoito, nome, dados)
+        biscoito = asrv.entrar(s)
+        adia.ato(s, biscoito, nome, dados)
     finally:
         s.parar()
     return te.montar(job)
@@ -339,39 +340,39 @@ def _ato_e_montar(job, conteudo, nome, dados):
 def test_juntar_de_volta_leva_o_separado_pelo_da_para_a_familia_que_recebe(tmp_path):
     if PLAT.nome in ('sem-suporte', 'mac'):
         pytest.skip('sem isolador neste sistema')
-    job = KD.criar_job(tmp_path, tfd.FORMATOS)['job']
+    job = KD.criar_job(tmp_path, adia.FORMATOS)['job']
     conteudo = te.montar(job)
-    menor = tfd._familia_de(conteudo, 'f300x600')
+    menor = alei.familia_de(conteudo, 'f300x600')
     assert sorted(conteudo['familias'][menor]['formatos']) == ['f300x600', 'g640x360r90']
     # (1) o DA separa o 300x600 da familia que a regra do tamanho separou
     conteudo = _ato_e_montar(job, conteudo, 'familia_separar', {'familia': menor, 'arquivo': 'f300x600'})
     assert conteudo['familias'][menor]['formatos'] == ['g640x360r90']
     assert conteudo['familias'][menor]['separados'] == ['f300x600']
-    assert conteudo['familias'][tfd._familia_de(conteudo, 'f300x600')]['separado_de'] == menor
+    assert conteudo['familias'][alei.familia_de(conteudo, 'f300x600')]['separado_de'] == menor
     # (2) o DA junta a familia separada por tamanho de volta: a dela some da tela, e o arquivo que ele separou dela
     # passa a ser separado da familia que a recebeu, para o grupo dele continuar dizendo de onde saiu
     conteudo = _ato_e_montar(job, conteudo, 'familia_juntar', {'familia': menor})
-    gid = tfd._familia_de(conteudo, tfd.REF)
+    gid = alei.familia_de(conteudo, adia.REF)
     assert menor not in conteudo['familias']
     assert sorted(conteudo['familias'][gid]['formatos']) == ['f1080x1920', 'g1920x1080r270', 'g640x360r90']
     assert tr.estrutura(job)[1:] == ({gid: ['f300x600']}, {gid: ['g640x360r90']})
-    sozinho = tfd._familia_de(conteudo, 'f300x600')
+    sozinho = alei.familia_de(conteudo, 'f300x600')
     fam = conteudo['familias'][sozinho]
     assert fam['separado_de'] == gid and not fam.get('separado_por_tamanho')
     # e o "Juntar de volta" dele vale: a janela abre com a frase do arquivo separado, e o ato o devolve
     s = ts.ServidorTela(conteudo, pasta=job, modo_teste=True, atos=ta.atos_do_job(job, conteudo=conteudo)).iniciar()
     try:
-        biscoito = tts._entrar(s)
-        codigo, p = tte._pedir_ato(s, biscoito, nome='familia_juntar', dados={'familia': sozinho})
+        biscoito = asrv.entrar(s)
+        codigo, p = asrv.pedir_ato(s, biscoito, nome='familia_juntar', dados={'familia': sozinho})
         assert codigo == 200, p
         assert p['texto'].startswith('O 300x600 volta para a família de onde saiu'), p['texto']
-        tfd._ato(s, biscoito, 'familia_juntar', {'familia': sozinho})
+        adia.ato(s, biscoito, 'familia_juntar', {'familia': sozinho})
     finally:
         s.parar()
     f = json.loads((job / tr.ARQUIVO).read_text(encoding='utf-8'))['familias'][gid]
-    assert 'separados' not in f and sorted(f['formatos']) == sorted(tfd.VERTICAIS)
+    assert 'separados' not in f and sorted(f['formatos']) == sorted(adia.VERTICAIS)
     # o 300x600 volta pelo juntar de um arquivo separado, que nao o poe em juntados: a regra do tamanho o mede de novo
     # contra o 1080x1920 e o grupo dele diz o motivo, com o mesmo "Juntar de volta"
     novo = te.montar(job)
-    fam = novo['familias'][tfd._familia_de(novo, 'f300x600')]
+    fam = novo['familias'][alei.familia_de(novo, 'f300x600')]
     assert fam['separado_de'] == gid and fam['separado_por_tamanho']['de'] == '1080x1920'

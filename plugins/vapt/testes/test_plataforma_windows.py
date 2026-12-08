@@ -10,6 +10,7 @@ import time
 
 import pytest
 
+from apoio import pagina as apag
 from vapt import limites, plataforma
 
 pytestmark = pytest.mark.skipif(sys.platform != 'win32', reason='isolador do Windows')
@@ -211,9 +212,8 @@ def test_filho_morre_quando_o_pai_morre(tmp_path):
     ''')
     pai = subprocess.Popen([sys.executable, '-I', '-c', codigo_pai, codigo_filho, str(arquivo_pid), str(trabalho)])
     try:
-        limite = time.monotonic() + 60
-        while not (arquivo_pid.exists() and arquivo_pid.read_text()) and time.monotonic() < limite:
-            time.sleep(0.05)
+        # o filho grava o pid quando sobe: a sondagem com teto do apoio
+        apag.esperar_ate(lambda: arquivo_pid.exists() and arquivo_pid.read_text(), 60)
         pid = int(arquivo_pid.read_text())
         k32 = ctypes.WinDLL('kernel32', use_last_error=True)
         k32.OpenProcess.restype = ctypes.c_void_p
@@ -318,7 +318,29 @@ def test_porta_livre_e_interpretador(win):
 
 
 def test_wintypes_so_no_isolador():
-    from conftest import PASTA_PACOTE
+    from apoio.job import PASTA_PACOTE
     usam = sorted(p.relative_to(PASTA_PACOTE).as_posix() for p in PASTA_PACOTE.rglob('*.py')
                   if 'wintypes' in p.read_text(encoding='utf-8'))
     assert usam == ['plataforma/windows.py']
+
+
+@pytest.mark.skipif(sys.platform != 'win32', reason='Toolhelp32 so no Windows')
+def test_ancestrais_do_windows_conferem_o_instante_de_criacao(monkeypatch):
+    from vapt import plataforma
+    from vapt.plataforma import windows as w
+    eu = os.getpid()
+    tabela = {eu: ('python.exe', 90), 90: ('powershell.exe', 80), 80: ('WindowsTerminal.exe', 70),
+              70: ('claude.exe', 1)}
+    inicios = {eu: 40, 90: 30, 80: 20, 70: 25}
+    monkeypatch.setattr(w, 'tabela_de_processos', lambda k32=None: tabela)
+    monkeypatch.setattr(w, 'identidade_do_processo', lambda pid: inicios.get(pid))
+    assert plataforma.obter().processos_ancestrais(32) == ('powershell.exe', 'WindowsTerminal.exe')
+
+
+def test_entrada_do_filho_conta_no_prazo(tmp_path, python):
+    from vapt import plataforma
+    filho = 'import sys, time\nsys.stdin.buffer.readline()\ntime.sleep(60)\n'
+    t0 = time.monotonic()
+    r = plataforma.obter().executar_isolado([python, '-I', '-B', '-c', filho], 1 << 30, 3, tmp_path,
+                                            entrada=b'x' * (64 << 20))
+    assert r.situacao == 'tempo' and time.monotonic() - t0 < 30

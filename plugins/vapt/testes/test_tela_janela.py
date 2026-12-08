@@ -15,24 +15,18 @@ import shutil
 import signal
 import subprocess
 import sys
-import tempfile
-import time
 from pathlib import Path
 
 import pytest
 
+from apoio import job as ajob
+from apoio import material as amat
+from apoio import pagina as apag
 from vapt import chromium, limites
 from vapt.chromium import navegador, processos
+from vapt.resultado import Codigo
 
 ESPERA_MORTE_S = 30  # teto do teste para o Chromium morrer depois do Python
-
-
-@pytest.fixture
-def temp_curta():
-    """Pasta curta na pasta temporaria do sistema, no lugar dela nos testes (a do pytest passa de 220 caracteres)."""
-    pasta = Path(tempfile.mkdtemp(prefix='dsdt-'))
-    yield pasta
-    shutil.rmtree(pasta, ignore_errors=True)
 
 
 def _python_que_dorme():
@@ -226,12 +220,11 @@ def _linhas_de_comando(pids):
 
 
 def _morreram(pids, teto_s):
-    fim = time.monotonic() + teto_s
-    while time.monotonic() < fim:
-        if all(processos.identidade(p) is None for p in pids):
-            return True
-        time.sleep(0.2)  # numero-neutro: intervalo do teste
-    return False
+    """Os processos morreram ate o teto: a sondagem com teto do apoio."""
+    try:
+        return apag.esperar_ate(lambda: all(processos.identidade(p) is None for p in pids), teto_s)
+    except AssertionError:
+        return False
 
 
 def test_janela_de_verdade_fecha_pelo_usuario_e_o_perfil_some(temp_curta):
@@ -282,12 +275,6 @@ def test_chromium_nao_sobrevive_ao_python_morto_e_a_varredura_apaga_a_orfa(temp_
 
 
 # ------------------------------------------------------------------ doctor
-def _browsers_falso(pasta, revisao='9001', versao='147.0.1.2'):
-    arq = pasta / 'browsers.json'
-    arq.write_text(json.dumps({'browsers': [{'name': 'chromium', 'revision': revisao, 'browserVersion': versao},
-                                            {'name': 'chromium-headless-shell', 'revision': revisao,
-                                             'browserVersion': versao}]}), encoding='utf-8')
-    return arq
 
 
 def _instalar_falso(navegadores, revisao='9001', versao='147.0.1.2'):
@@ -304,7 +291,7 @@ def _instalar_falso(navegadores, revisao='9001', versao='147.0.1.2'):
 
 def test_doctor_confere_o_chromium_com_janela(tmp_path):
     from vapt.doctor import chromium as vc
-    arq = _browsers_falso(tmp_path)
+    arq = amat.browsers_falso(tmp_path)
     navegadores = tmp_path / 'ms-playwright'
     v = vc.verificar_chromium_janela(navegadores, arq)
     assert v.id == 'chromium_janela' and v.situacao == 'aviso' and 'aval' in v.o_que_fazer  # download opcional
@@ -349,3 +336,97 @@ def test_doctor_registra_as_checagens_da_tela():
     lista, _sem = doctor.rodar_verificacoes(None, com_isolador=False, com_chromium=False)
     ids = [x.id for x in lista]
     assert 'chromium_janela' in ids and 'perfis_da_tela' in ids
+
+
+def _eventos(job):
+    arq = job / 'log' / 'eventos.jsonl'
+    return [json.loads(x) for x in arq.read_text(encoding='utf-8').splitlines()] if arq.exists() else []
+
+
+@pytest.fixture
+def fundo_falso(tmp_path, monkeypatch):
+    """O processo de fundo sem job de verdade: sem varredura de orfaos na pasta temporaria do sistema e com o perfil
+    numa pasta temporaria do teste."""
+    from vapt.chromium import navegador
+    temp = tmp_path / 'temp'
+    temp.mkdir()
+    monkeypatch.setattr(navegador, 'varrer_orfaos',
+                        lambda pasta_temp=None: {'removidas': 0, 'nao_removidas': 0, 'mantidas': 0})
+    real = navegador.perfil_tela
+    monkeypatch.setattr(navegador, 'perfil_tela', lambda pasta_temp=None: real(temp))
+    return ajob.pasta_com_estado(tmp_path / 'job'), temp
+
+
+def test_janela_que_nao_amarra_apaga_o_perfil(tmp_path, monkeypatch):
+    from vapt.chromium import navegador, processos
+    perfil = navegador.perfil_tela(tmp_path)
+    monkeypatch.setattr(processos, 'amarrar_ao_processo', lambda: False)
+    j = navegador.Janela(perfil)
+    with pytest.raises(navegador.ErroNavegador):
+        with j:
+            pass
+    assert not perfil.exists() and j.perfil_apagado is True
+
+
+def test_janela_sem_playwright_apaga_o_perfil(tmp_path, monkeypatch):
+    from vapt.chromium import navegador, processos
+    perfil = navegador.perfil_tela(tmp_path)
+    monkeypatch.setattr(processos, 'amarrar_ao_processo', lambda: True)
+    monkeypatch.setitem(sys.modules, 'playwright.sync_api', None)
+    j = navegador.Janela(perfil)
+    with pytest.raises(navegador.ErroNavegador):
+        with j:
+            pass
+    assert not perfil.exists() and j.perfil_apagado is True
+
+
+def test_fundo_apaga_o_perfil_quando_o_servidor_nao_sobe(fundo_falso, monkeypatch):
+    from vapt.tela import estado, processo, servidor
+    job, temp = fundo_falso
+    monkeypatch.setattr(estado, 'montar', lambda pasta: {'previas': {}, 'fontes': {}})
+
+    def quebra(conteudo):
+        raise ValueError('id fora do padrao')
+    monkeypatch.setattr(servidor, 'ServidorTela', quebra)
+    avisos = []
+    codigo = processo.executar(job, avisar=avisos.append)
+    assert avisos == ['recusado erro_interno'] and codigo == int(Codigo.ERRO_INTERNO)
+    # o servidor sobe antes do perfil existir: a recusa dele nao deixa pasta nenhuma
+    assert not list(temp.iterdir())
+    ev = _eventos(job)[-1]
+    assert ev['evento'] == 'tela_recusou' and ev['motivo'] == 'erro_interno' and ev.get('perfil_apagado') is not False
+
+
+def test_fundo_apaga_o_perfil_quando_a_janela_nao_amarra(fundo_falso, monkeypatch):
+    from vapt.chromium import processos
+    from vapt.tela import estado, processo
+    job, temp = fundo_falso
+    monkeypatch.setattr(estado, 'montar', lambda pasta: {'previas': {}, 'fontes': {}, 'assets': {},
+                                                         'estado': {}})
+    monkeypatch.setattr(processos, 'amarrar_ao_processo', lambda: False)
+    avisos = []
+    codigo = processo.executar(job, avisar=avisos.append)
+    assert avisos == ['recusado chromium_nao_abriu'] and codigo == int(Codigo.RECUSADO)
+    assert not list(temp.iterdir())
+    ev = _eventos(job)[-1]
+    assert ev['evento'] == 'tela_recusou' and ev['perfil_apagado'] is True
+
+
+def test_fundo_avisa_erro_interno_quando_a_montagem_quebra(fundo_falso, monkeypatch):
+    from vapt.tela import estado, processo
+    job, temp = fundo_falso
+
+    def quebra(pasta):
+        raise ValueError('json corrompido')
+    monkeypatch.setattr(estado, 'montar', quebra)
+    avisos = []
+    codigo = processo.executar(job, avisar=avisos.append)
+    assert avisos == ['recusado erro_interno'] and codigo == int(Codigo.ERRO_INTERNO)
+    ev = _eventos(job)[-1]
+    assert ev['evento'] == 'tela_recusou' and ev['motivo'] == 'erro_interno' and ev['excecao'] == 'ValueError'
+    assert not list(temp.iterdir())
+
+
+def test_janela_abre_maximizada():
+    from vapt.chromium import navegador
+    assert '--start-maximized' in navegador.ARGUMENTOS_JANELA

@@ -16,15 +16,20 @@ Tudo sintetico: o job de duas linhas de test_tela_ato_render (derivado, sem rend
 """
 import json
 import re
-import shutil
 import sys
 
 import pytest
 
-import test_tela_ato_render as tar
-import test_tela_palco as tp
-from test_tela_ato_render import modelo  # noqa: F401 - o job de duas linhas derivado, sem render
+from apoio import job as ajob
+from apoio import pagina as apag
+from apoio import ato_render as aren
 from vapt.tela import rascunho as tr
+
+
+@pytest.fixture(scope='module')
+def modelo(modelo_ato_render):
+    return modelo_ato_render
+
 
 pytestmark = pytest.mark.skipif(sys.platform != 'win32', reason='o isolador dos filhos roda no Windows')
 
@@ -42,9 +47,7 @@ ESPERA_MS = 1500  # numero-neutro: ms de folga, mais que a espera do rascunho (t
 
 @pytest.fixture
 def job(modelo, tmp_path):  # noqa: F811
-    destino = tmp_path / 'job'
-    shutil.copytree(modelo, destino)
-    return destino
+    return ajob.copiar_job(modelo, tmp_path)
 
 
 def _so_a_funcao(funcoes):
@@ -114,20 +117,20 @@ class _Tela:
         from vapt.chromium import navegador
         navegador.apontar_playwright()
         self.rede = _Rede(job)
-        self.srv = tar._servidor(job).iniciar()
+        self.srv = aren.servidor(job).iniciar()
         self.pw = sync_playwright().start()
         self.nav = self.pw.chromium.launch(headless=True, args=list(navegador.ARGUMENTOS))
         self.pg = self.nav.new_context(viewport={'width': 1366, 'height': 768}, device_scale_factor=1).new_page()
-        try:
-            self.pg.goto(self.srv.url_entrada, wait_until='commit')
-        except Exception:  # noqa: BLE001 - o 204 nao completa a navegacao
-            pass
+        # o relogio do Playwright: as negativas andam a pausa do rascunho no relogio da pagina
+        self.pg.clock.install()
+        apag.entrar(self.pg.context, self.srv)
         self.pg.goto(self.srv.url_pagina, wait_until='load')
-        tp._esperar(self.pg, tp.JS_PRONTO)
-        tp._esperar(self.pg, '() => document.documentElement.dataset.rascunho || ""', 'pronto')
+        apag.esperar(self.pg, apag.JS_PRONTO)
+        apag.esperar(self.pg, '() => document.documentElement.dataset.rascunho || ""', 'pronto')
         self.pg.route(re.compile(r'.*/api/rascunho$'), self.rede.rascunho)
         self.pg.route(re.compile(r'.*/api/ato/pedir$'), self.rede.ato)
         self.pg.evaluate(JS_BOTAO_DO_ATO)
+        self.pg.evaluate(apag.JS_ESPIAR_PEDIDOS)
 
     def __enter__(self):
         return self
@@ -142,22 +145,24 @@ class _Tela:
 
     def passo(self, passo):
         self.js('p => document.querySelector("#passos [data-passo=" + p + "]").click()', passo)
-        self.pg.wait_for_timeout(300)  # numero-neutro: ms para o passo montar
+        sinal = apag.SINAL_DO_PASSO[passo]
+        if sinal:
+            apag.esperar(self.pg, *sinal)
 
     def esperar(self, cond, teto_ms=15000):  # numero-neutro: ms, teto do teste
-        """Espera uma condicao do lado do teste, com o laco da pagina rodando (as rotas so andam assim)."""
-        passos = teto_ms // 50  # numero-neutro: ms por volta
-        for _ in range(passos):
-            if cond():
-                return
-            self.pg.wait_for_timeout(50)  # numero-neutro: ms por volta
-        raise AssertionError('a condicao nao chegou: %r' % (self.rede.eventos,))
+        """Espera uma condicao do lado do teste, com o laco da pagina rodando (as rotas so andam assim): cada olhada
+        passa pelo Playwright antes de ler a condicao."""
+        try:
+            apag.esperar_com_pagina(self.pg, cond, teto_ms / 1000)
+        except AssertionError:
+            raise AssertionError('a condicao nao chegou: %r' % (self.rede.eventos,)) from None
 
     def camada(self):
         """A primeira camada do passo 2: o id dela (a chave em funcoes)."""
         self.passo('funcoes')
+        self.pg.wait_for_selector('#arvore button[data-camada]', state='attached')
         self.js('() => document.querySelector("#arvore button[data-camada]").click()')
-        self.pg.wait_for_timeout(200)  # numero-neutro: ms para o detalhe montar
+        self.pg.wait_for_selector('#detalhe button[data-funcao]', state='attached')
         return self.js('() => document.querySelector("#arvore button[data-camada]").dataset.camada')
 
     def funcao(self, f):
@@ -167,6 +172,11 @@ class _Tela:
         """A mudanca do DA espera a pausa e sai: a gravacao fica presa, em voo."""
         self.esperar(lambda: len(self.rede.presos) == 1 and self.js('() => document.documentElement.dataset.rascunho')
                      == 'salvando')
+
+    def nada_sai(self, rascunho=True):
+        """Negativa: a pagina anda ESPERA_MS no relogio dela (a pausa do rascunho, a nova tentativa) e nenhum pedido
+        do ato sai; com rascunho, nenhuma gravacao sai tambem. Os pedidos sao contados na pagina, na hora do fetch."""
+        apag.nada_sai(self.pg, ESPERA_MS, rascunho=rascunho)
 
     def ocupado(self, seletor):
         return self.js('s => document.querySelector(s).getAttribute("aria-busy") === "true"', seletor)
@@ -181,7 +191,7 @@ def test_ato_espera_a_gravacao_em_voo(job):
         t.gravacao_presa()
         t.passo('lido')
         t.js('s => document.querySelector(s).click()', ATO)
-        t.pg.wait_for_timeout(ESPERA_MS)
+        t.nada_sai()
         antes = list(t.rede.eventos)
         trabalhando = t.ocupado(ATO)
         t.rede.soltar()
@@ -205,7 +215,7 @@ def test_mudanca_durante_a_gravacao_em_voo_grava_antes_do_ato(job):
         # a mudanca nova e o clique no ato, de uma vez, antes da pausa do rascunho
         t.js('([f, s]) => { document.querySelector("#detalhe button[data-funcao=" + f + "]").click();'
              ' document.querySelector(s).click(); }', ['grafismo', ATO])
-        t.pg.wait_for_timeout(ESPERA_MS)
+        t.nada_sai()
         antes = list(t.rede.eventos)
         t.rede.soltar()
         t.esperar(lambda: t.rede.atos() and not t.ocupado(ATO))
@@ -226,11 +236,13 @@ def test_gravacao_em_voo_que_falha_nao_deixa_o_ato_ir(job):
         t.gravacao_presa()
         t.passo('lido')
         t.js('s => document.querySelector(s).click()', ATO)
-        t.pg.wait_for_timeout(ESPERA_MS)
+        t.nada_sai()
         t.rede.falhar = True
         t.rede.soltar()
         t.esperar(lambda: not t.ocupado(ATO))
-        t.pg.wait_for_timeout(ESPERA_MS)
+        # depois da falha, o ato nao vai mais; a nova tentativa sozinha do rascunho pode sair e falhar de novo
+        t.nada_sai(rascunho=False)
+        t.esperar(lambda: t.js('() => document.documentElement.dataset.rascunho') != 'salvando')
         selo = t.js('() => document.getElementById("selo").textContent')
         rascunho = t.js('() => document.documentElement.dataset.rascunho')
         aviso = t.js('() => document.getElementById("aviso-acoes").textContent')
@@ -252,7 +264,7 @@ def test_gravacao_em_voo_que_falha_sem_motivo_tenta_de_novo(job, falhas):
         t.gravacao_presa()
         t.passo('lido')
         t.js('s => document.querySelector(s).click()', ATO)
-        t.pg.wait_for_timeout(ESPERA_MS)
+        t.nada_sai()
         t.rede.sem_motivo = falhas
         t.rede.soltar()
         if falhas == 1:
@@ -274,8 +286,8 @@ def test_gravacao_em_voo_que_falha_sem_motivo_tenta_de_novo(job, falhas):
 # ------------------------------------------------------------------ o ato longo do painel (pedirAtoLongo)
 def _painel_pronto(t):
     t.passo('formatos')
-    tp._esperar(t.pg, '() => document.documentElement.dataset.painel || ""', 'pronto')
-    tp._esperar(t.pg, '() => document.getElementById("renderizar-afetados").disabled ? "" : "1"')
+    apag.esperar(t.pg, '() => document.documentElement.dataset.painel || ""', 'pronto')
+    apag.esperar(t.pg, '() => document.getElementById("renderizar-afetados").disabled ? "" : "1"')
 
 
 def _painel(t):
@@ -292,7 +304,7 @@ def test_ato_longo_espera_a_gravacao_em_voo(job):
         t.gravacao_presa()
         _painel_pronto(t)
         t.js('() => document.getElementById("renderizar-afetados").click()')
-        t.pg.wait_for_timeout(ESPERA_MS)
+        t.nada_sai()
         antes = list(t.rede.eventos)
         t.rede.soltar()
         t.esperar(lambda: t.rede.atos() and _painel(t)['mensagem'])
@@ -315,7 +327,7 @@ def test_ato_longo_nao_vai_quando_a_gravacao_falha(job, em_voo):
             t.gravacao_presa()
             _painel_pronto(t)
             t.js('() => document.getElementById("renderizar-afetados").click()')
-            t.pg.wait_for_timeout(ESPERA_MS)
+            t.nada_sai()
             t.rede.falhar = True
             t.rede.soltar()
         else:
@@ -325,7 +337,9 @@ def test_ato_longo_nao_vai_quando_a_gravacao_falha(job, em_voo):
                  ' document.querySelector("#passos [data-passo=formatos]").click();'
                  ' document.getElementById("renderizar-afetados").click(); }')
         t.esperar(lambda: _painel(t)['mensagem'])
-        t.pg.wait_for_timeout(ESPERA_MS)
+        # depois da falha, o ato nao vai mais; a nova tentativa sozinha do rascunho pode sair e falhar de novo
+        t.nada_sai(rascunho=False)
+        t.esperar(lambda: t.js('() => document.documentElement.dataset.rascunho') != 'salvando')
         p = _painel(t)
         rascunho = t.js('() => document.documentElement.dataset.rascunho')
     assert t.rede.atos() == [], t.rede.eventos

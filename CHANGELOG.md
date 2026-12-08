@@ -2,6 +2,17 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.25.2 (08/12/2026): os testes param de depender uns dos outros
+
+A análise do codebase de 04/12 achou os testes importando outros arquivos de teste, helpers copiados em muitos lugares, esperas fixas na página e arquivos com nome de versão. Esta versão reorganiza só a pasta de testes. O Vapt faz o mesmo de antes.
+
+- Nada muda para o DA. Nenhum arquivo do motor, da tela ou das skills muda, salvo dois comentários que citavam arquivos de teste que mudaram de nome.
+- Os testes passam a usar um apoio comum, `testes/apoio/`. Nenhum arquivo de teste importa outro, e um teste novo falha se isso voltar.
+- Os laudos de teste saem completos e validados contra o esquema. A confirmação do DA, o Disparo, o job, o servidor e a página do Chromium têm uma fábrica no apoio.
+- As esperas fixas da página saíram. Os testes esperam o sinal que a página já publica ou um teto para disco e processo.
+- Os 16 arquivos com nome de versão se desfizeram. Cada teste foi para o arquivo do comportamento que confere.
+- Nenhum teste sumiu e cada um confere o mesmo de antes. As leituras do `tela.js`, do `tela.html` e do `tela.css` como texto foram para `test_fonte_da_tela.py`, com um leitor único.
+
 ## 0.25.1 (06/12/2026): três respostas do Duda sobre os vocabulários
 
 A 0.25.0 deixou dez perguntas sobre nomes que divergiam entre as cópias. O Duda respondeu às dez em 06/12 (decisão 232, item 7). Sete ficam como estão. Três mudam nesta versão.

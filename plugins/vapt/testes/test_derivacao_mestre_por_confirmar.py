@@ -6,11 +6,12 @@ util ou a area segura) desse formato espera a confirmacao do DA, a derivacao nun
 formato da mestre fica spec_por_confirmar e os outros formatos que derivam dessa mestre tambem esperam, devolvidos com
 motivo proprio (mestre_por_confirmar). Na tela, eles ficam sem galeria, a familia deles nao pode ser confirmada, a lista
 do que falta leva o DA a Valores de spec, no passo 1, e "Salvar e seguir" recusa.
-Tudo sintetico: o laudo e o briefing minimos de test_derivacao_apoio e uma folha em memoria."""
+Tudo sintetico: o laudo e o briefing minimos de apoio.derivacao e uma folha em memoria."""
 import copy
 import json
 
-import test_derivacao_apoio as ap
+from apoio import derivacao as ap
+from apoio import vocabulario as avoc
 from vapt.briefing import modelo as mb
 from vapt.derivacao import formatos as mf
 from vapt.derivacao import nucleo as nd
@@ -19,10 +20,6 @@ from vapt.tela import estado as te
 CHAVE = 'teste|circuito|300x600'
 CAIXAS = {1: [0, 0, 300, 600], 10: [20, 40, 280, 140], 20: [20, 200, 280, 230], 30: [200, 440, 280, 520],
           40: [20, 525, 180, 545]}
-
-
-def _sem_travessao(texto):
-    return '—' not in texto and '–' not in texto and 'motor' not in texto.lower()
 
 
 def _briefing():
@@ -69,7 +66,7 @@ def test_formato_da_mestre_propria_com_spec_por_confirmar_faz_a_familia_esperar(
     assert m['mesmo'][0] == 'derivado'
     assert {x['formato']: x['motivo'] for x in r['devolucoes']} == {'v300': 'spec_por_confirmar',
                                                                    'v320': 'mestre_por_confirmar'}
-    assert _sem_travessao(nd.O_QUE_FAZER['mestre_por_confirmar'])
+    assert avoc.sem_travessao(nd.O_QUE_FAZER['mestre_por_confirmar'])
     assert 'Valores de spec' in nd.O_QUE_FAZER['mestre_por_confirmar']
 
 
@@ -88,7 +85,7 @@ def test_tela_trata_a_familia_da_mestre_por_confirmar_como_a_spec_por_confirmar(
     assert pend == {'v300', 'v320'}
     assert te.texto_da_devolucao('mestre_por_confirmar') == te.MESTRE_POR_CONFIRMAR
     assert 'Valores de spec' in te.MESTRE_POR_CONFIRMAR and 'passo 1' in te.MESTRE_POR_CONFIRMAR
-    assert _sem_travessao(te.MESTRE_POR_CONFIRMAR) and _sem_travessao(te.MESTRE_POR_CONFIRMAR_FALTA)
+    assert avoc.sem_travessao(te.MESTRE_POR_CONFIRMAR) and avoc.sem_travessao(te.MESTRE_POR_CONFIRMAR_FALTA)
     lido_ = {'bloqueios': [], 'paradas': [], 'camadas_bloqueadas': [],
              'linkados': [], 'specs': {'pendentes': 0, 'formatos': [{'id': 'v300', 'rotacao': {'graus': 0}}],
                                        'folhas': 1},
@@ -101,18 +98,3 @@ def test_tela_trata_a_familia_da_mestre_por_confirmar_como_a_spec_por_confirmar(
     assert [x['detalhe'] for x in mestre] == ['v320'] and mestre[0]['ir'] == {'passo': 'lido'}
     assert [x['detalhe'] for x in itens if x['texto'] == te.SPEC_POR_CONFIRMAR_FALTA] == [CHAVE]
     assert not [x for x in itens if x['texto'].startswith('Sem proposta')]
-
-
-def test_botao_da_familia_desliga_tambem_com_a_mestre_por_confirmar():
-    """O tela.js desliga "Confirmar familia" pelos dois motivos, com o texto da mestre no segundo."""
-    from vapt.tela import estatico
-    from vapt.tela import vocabulario_da_pagina as vp
-    js = (estatico.PASTA_TELA / 'tela.js').read_text(encoding='utf-8')
-    # 0.25.0: os dois codigos chegam na tabela da meta vapt-vocabulario, e o tela.js nao guarda copia deles
-    assert 'V.codigos.MESTRE_POR_CONFIRMAR' in js and 'V.codigos.SPEC_POR_CONFIRMAR' in js
-    assert "'mestre_por_confirmar'" not in js and "'spec_por_confirmar'" not in js
-    assert 'FAMILIA_SEM_SPEC_DA_MESTRE' in js and 'V.textos.familia_sem_spec_da_mestre' in js
-    tabela = vp.da_pagina()
-    assert tabela['codigos']['SPEC_POR_CONFIRMAR'] == nd.MOTIVO_SPEC_POR_CONFIRMAR == 'spec_por_confirmar'
-    assert tabela['codigos']['MESTRE_POR_CONFIRMAR'] == nd.MOTIVO_MESTRE_POR_CONFIRMAR == 'mestre_por_confirmar'
-    assert _sem_travessao(tabela['textos']['familia_sem_spec_da_mestre'])

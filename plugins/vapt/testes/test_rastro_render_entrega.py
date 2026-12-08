@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pytest
 
-import conftest
-import test_entrega_validar as tev
+from apoio import leitura as alei
+from apoio import entrega as aent
 from vapt import __version__, contratos
 from vapt.chromium import navegador
 from vapt.derivacao import formatos as mod_formatos
@@ -70,8 +70,8 @@ def test_manifesto_que_nao_grava_deixa_rastro_e_a_entrega_segue(tmp_path, pessoa
             raise PermissionError(SENTINELA)
         return original(caminho, dados, nome_versao)
     monkeypatch.setattr(contratos, 'gravar', gravar)
-    rel1, anterior1 = tev._entregar(tmp_path, tev._itens_de([tev._limpo(1)]))
-    rel2, anterior2 = tev._entregar(tmp_path, tev._itens_de([tev._limpo(2)]))
+    rel1, anterior1 = aent.entregar(tmp_path, aent.itens_de([aent.limpo(1)]))
+    rel2, anterior2 = aent.entregar(tmp_path, aent.itens_de([aent.limpo(2)]))
     raiz = tmp_path / validar.PASTA_ENTREGA
     assert anterior1 is None and anterior2 == raiz / 'anteriores' / rel1['carimbo']
     assert rel2['contagens'] == {'aprovados': 1, 'reprovados': 0}
@@ -79,7 +79,7 @@ def test_manifesto_que_nao_grava_deixa_rastro_e_a_entrega_segue(tmp_path, pessoa
     assert validar.conferir_pasta(anterior2)['ok'] and validar.conferir_pasta(raiz)['ok']
     assert not (tmp_path / mod_relatorio.ARQUIVO_MANIFESTO).exists()
     assert validar.conferir_entrega(tmp_path)['manifesto'] == 'sem_manifesto'
-    linhas = conftest.rastro_do_job(tmp_path)
+    linhas = alei.rastro_do_job(tmp_path)
     assert [x['evento'] for x in linhas] == ['manifesto_nao_gravado'] * 2
     _linha(linhas[:1], 'manifesto_nao_gravado', 'vapt.entrega.validar:gravar', 'PermissionError',
            'vapt/entrega/validar.py')
@@ -106,7 +106,7 @@ def test_manifesto_com_estado_ilegivel_sai_sem_entradas_e_deixa_rastro(tmp_path,
     _ler_que_falha(monkeypatch, 'estado.json', 'estado/1')
     man = _manifesto(tmp_path)
     assert man['arquivos'] == []
-    _linha(conftest.rastro_do_job(tmp_path), 'estado_ilegivel_no_manifesto', 'vapt.entrega.relatorio:manifesto',
+    _linha(alei.rastro_do_job(tmp_path), 'estado_ilegivel_no_manifesto', 'vapt.entrega.relatorio:manifesto',
            'vapt.contratos.ErroContrato', 'vapt/entrega/relatorio.py')
     _sem_sentinela(tmp_path / 'log' / 'eventos.jsonl')
 
@@ -116,7 +116,7 @@ def test_manifesto_sem_estado_nao_grava_rastro(tmp_path, rastro_sem_job):
     man = _manifesto(tmp_path / 'sem-job')
     assert man['arquivos'] == []
     assert not (tmp_path / 'sem-job' / 'log').exists()
-    assert conftest.linhas_do_rastro(rastro_sem_job / 'rastro.jsonl') == []
+    assert alei.linhas_do_rastro(rastro_sem_job / 'rastro.jsonl') == []
 
 
 def test_manifesto_com_conferencia_fora_do_contrato_deixa_rastro(tmp_path, monkeypatch):
@@ -129,18 +129,18 @@ def test_manifesto_com_conferencia_fora_do_contrato_deixa_rastro(tmp_path, monke
     man = _manifesto(tmp_path)
     # a conferencia fica {}: o formato sai da extensao e nenhuma face entra
     assert man['arquivos'] == [{'nome': SENTINELA + '.otf', 'sha256': sha, 'formato': 'otf', 'faces': []}]
-    _linha(conftest.rastro_do_job(tmp_path), 'conferencia_ilegivel_no_manifesto', 'vapt.entrega.relatorio:manifesto',
+    _linha(alei.rastro_do_job(tmp_path), 'conferencia_ilegivel_no_manifesto', 'vapt.entrega.relatorio:manifesto',
            'vapt.contratos.ErroContrato', 'vapt/entrega/relatorio.py')
     _sem_sentinela(tmp_path / 'log' / 'eventos.jsonl')
 
 
 # ------------------------------------------------------------------ entrega/validar._arquivo_do_master
 def test_reencode_do_jpeg_que_falha_reprova_e_deixa_rastro_sem_job(rastro_sem_job, monkeypatch):
-    final, ctx = tev._limpo(1, jpeg=True)
+    final, ctx = aent.limpo(1, jpeg=True)
     assert final.extensao == 'jpg'
     itens, provado = validar._arquivo_do_master(final, None, ctx)
     assert itens[0]['regra'] is None and provado is not None
-    assert conftest.linhas_do_rastro(rastro_sem_job / 'rastro.jsonl') == []
+    assert alei.linhas_do_rastro(rastro_sem_job / 'rastro.jsonl') == []
 
     def falha(*_a, **_k):
         raise ValueError(SENTINELA)
@@ -148,7 +148,7 @@ def test_reencode_do_jpeg_que_falha_reprova_e_deixa_rastro_sem_job(rastro_sem_jo
     itens, provado = validar._arquivo_do_master(final, None, ctx)
     assert [i['regra'] for i in itens] == ['bytes_diferentes_do_reencode'] and provado is None
     assert itens[0]['situacao'] == 'reprova'
-    _linha(conftest.linhas_do_rastro(rastro_sem_job / 'rastro.jsonl'), 'reencode_do_jpeg_falhou',
+    _linha(alei.linhas_do_rastro(rastro_sem_job / 'rastro.jsonl'), 'reencode_do_jpeg_falhou',
            'vapt.entrega.validar:_arquivo_do_master', 'ValueError', 'vapt/entrega/validar.py')
     _sem_sentinela(rastro_sem_job / 'rastro.jsonl')
 
@@ -188,10 +188,10 @@ def test_montar_com_confirmacoes_ilegiveis_segue_sem_acoes_e_deixa_rastro(tmp_pa
         raise ValueError(SENTINELA)
     pasta = tmp_path / 'job'
     assert _montar_ate_as_confirmacoes(pasta, monkeypatch, falha) == ['sem_estrutura']
-    _linha(conftest.rastro_do_job(pasta), 'confirmacoes_de_spec_ilegiveis', 'vapt.render.contrato:montar',
+    _linha(alei.rastro_do_job(pasta), 'confirmacoes_de_spec_ilegiveis', 'vapt.render.contrato:montar',
            'ValueError', 'vapt/render/contrato.py')
     _sem_sentinela(pasta / 'log' / 'eventos.jsonl')
-    assert conftest.rastro_do_job(tmp_path / 'controle') == []
+    assert alei.rastro_do_job(tmp_path / 'controle') == []
 
 
 def test_montar_com_confirmacoes_que_faltam_nao_grava_rastro(tmp_path, monkeypatch):
@@ -202,7 +202,7 @@ def test_montar_com_confirmacoes_que_faltam_nao_grava_rastro(tmp_path, monkeypat
         # o ErroContrato de contratos.ler para o arquivo que nao existe (o FileNotFoundError fica no __context__)
         return original(pasta / 'specs' / 'nao-existe.json', importar.ESQUEMA_CONFIRMACOES)
     assert _montar_ate_as_confirmacoes(pasta, monkeypatch, ausente) == ['sem_estrutura']
-    assert conftest.rastro_do_job(pasta) == []
+    assert alei.rastro_do_job(pasta) == []
 
 
 # ------------------------------------------------------------------ render/derivado._derivacao_confere
@@ -217,7 +217,7 @@ def test_derivacao_que_nao_refaz_da_false_e_deixa_rastro(tmp_path, monkeypatch, 
         raise erro
     monkeypatch.setattr(nd, 'preparar', preparar)
     assert rd._derivacao_confere(tmp_path, 'kv-a', {}) is False
-    _linha(conftest.rastro_do_job(tmp_path), 'derivacao_nao_refeita', 'vapt.render.derivado:_derivacao_confere',
+    _linha(alei.rastro_do_job(tmp_path), 'derivacao_nao_refeita', 'vapt.render.derivado:_derivacao_confere',
            tipo, 'vapt/render/derivado.py')
     _sem_sentinela(tmp_path / 'log' / 'eventos.jsonl')
 
@@ -230,7 +230,7 @@ def test_derivacao_com_erro_de_derivacao_da_false_sem_rastro(tmp_path, monkeypat
         raise nd.ErroDerivacao(SENTINELA, 'briefing_nao_confirmado')
     monkeypatch.setattr(nd, 'preparar', preparar)
     assert rd._derivacao_confere(tmp_path, 'kv-a', {}) is False
-    assert conftest.rastro_do_job(tmp_path) == []
+    assert alei.rastro_do_job(tmp_path) == []
     assert not (tmp_path / 'log').exists()
 
 
@@ -263,7 +263,7 @@ def test_varredura_com_arquivo_que_nao_abre_conta_e_deixa_rastro(tmp_path, monke
     assert execucao.varrer_pdfs_no_job(pasta) == (2, 4)
     _read_bytes_que_falha(monkeypatch, PermissionError, errno.EACCES)
     assert execucao.varrer_pdfs_no_job(pasta) == (1, 4)
-    _linha(conftest.rastro_do_job(pasta), 'arquivo_do_job_nao_varrido', 'vapt.render.execucao:varrer_pdfs_no_job',
+    _linha(alei.rastro_do_job(pasta), 'arquivo_do_job_nao_varrido', 'vapt.render.execucao:varrer_pdfs_no_job',
            'PermissionError', 'vapt/render/execucao.py')
     _sem_sentinela(pasta / 'log' / 'eventos.jsonl')
 

@@ -18,8 +18,9 @@ Criterios de pronto cobertos aqui:
   - no processo da tela (filho, com a janela de verdade): o aberto e o mesmo para a previa e para a derivacao, o
     Chromium dele fica amarrado ao Job Object, morre junto com o Python morto, e o fecho da tela apaga o perfil e
     registra a varredura em tela_fechada.
-Tudo sintetico: os PSDs de test_tela_palco e de test_derivacao_apoio, com a fonte de autoteste do motor e a fonte
+Tudo sintetico: os PSDs de test_tela_palco e de apoio.derivacao, com a fonte de autoteste do motor e a fonte
 inventada dos testes."""
+import contextlib
 import json
 import os
 import shutil
@@ -33,11 +34,13 @@ from pathlib import Path
 
 import pytest
 
-import test_derivacao_apoio as ap
-import test_fontes_apoio as fap
-import test_medida_quebras_cache as tmc
-import test_render_apoio as rap
-import test_render_texto_editado as rte
+from apoio import derivacao as ap
+from apoio import fontes as fap
+from apoio import render as rap
+from apoio import job as ajob
+from apoio import pagina as apag
+from apoio import servidor as asrv
+from apoio import texto_editado as atex
 from vapt import contratos, limites
 from vapt.briefing import modelo as mb
 from vapt.chromium import aberto as ab
@@ -46,21 +49,20 @@ from vapt.derivacao import medida_quebras as mm
 from vapt.derivacao import quebras as mq
 from vapt.job import nucleo
 
-modelo = rte.modelo
-job = rte.job
-espiao = tmc.espiao
+
+@pytest.fixture(scope='module')
+def modelo(modelo_duas_linhas):
+    return modelo_duas_linhas
+
+
+@pytest.fixture
+def job(job_duas_linhas_copia):
+    return job_duas_linhas_copia
+
 
 pytestmark = pytest.mark.skipif(sys.platform != 'win32', reason='o isolador dos filhos roda no Windows')
 
 ESPERA_MORTE_S = 30  # numero-neutro: teto do teste para o Chromium morrer depois do Python
-
-
-@pytest.fixture
-def temp_curta():
-    """Pasta curta na pasta temporaria do sistema para o perfil do aberto (a do pytest passa de 220 caracteres)."""
-    pasta = Path(tempfile.mkdtemp(prefix='dsdt-'))
-    yield pasta
-    shutil.rmtree(pasta, ignore_errors=True)
 
 
 @pytest.fixture
@@ -79,7 +81,7 @@ def job_apoio(tmp_path_factory):
     """O job do texto de apoio 'AB ab' (o espaco na posicao 2) e do texto de duas cores, com a fonte inventada."""
     base = tmp_path_factory.mktemp('aberto')
     fontes = base / 'origem-fontes'
-    fap.gravar(fontes, 'inventada.ttf', fap.fonte(ps=rap.FONTE))
+    ajob.gravar(fontes, 'inventada.ttf', fap.fonte(ps=rap.FONTE))
     pasta = base / 'job'
     nucleo.criar(pasta, ap.psd_derivacao(base / 'origem' / 'kv.psd'), fontes=[fontes])
     r = nucleo.proxima(pasta, todas=True)
@@ -134,12 +136,13 @@ def _chrome_agora():
 
 
 def _morreram(pids, teto_s):
-    fim = time.monotonic() + teto_s
-    while time.monotonic() < fim:
-        if all(processos.identidade(p) is None for p in pids):
-            return True
-        time.sleep(0.2)  # numero-neutro: intervalo do teste
-    return False
+    """Os processos morreram ate o teto: a sondagem com teto do apoio."""
+    try:
+        # cada olhada enumera os processos: o intervalo de antes do C4
+        return apag.esperar_ate(lambda: all(processos.identidade(p) is None for p in pids), teto_s,
+                                intervalo=0.2)  # numero-neutro: intervalo do teste
+    except AssertionError:
+        return False
 
 
 # ------------------------------------------------------------------ a mesma medida do caminho frio
@@ -323,9 +326,10 @@ def test_aberto_travado_sai_pelo_caminho_frio_no_teto(job, modelo, temp_curta, e
         assert _medir(job, b) == frio and espiao['chromium'] == 2 and a.relatorio()['aberturas'] == 1
         solta.set()
         # o travado volta, fecha o Chromium dele e apaga o perfil; a proxima medida abre um aberto novo
-        fim = time.monotonic() + ESPERA_MORTE_S
-        while a.relatorio()['presos'] and time.monotonic() < fim:
-            time.sleep(0.1)  # numero-neutro: intervalo do teste
+        # sem o fim ate o teto, o assert de baixo diz o que ficou
+        with contextlib.suppress(AssertionError):
+            apag.esperar_ate(lambda: not a.relatorio()['presos'], ESPERA_MORTE_S,
+                             intervalo=0.1)  # numero-neutro: intervalo do teste
         assert a.relatorio()['presos'] == 0
         a.espera_s = espera
         mm.limpar_cache()
@@ -356,7 +360,7 @@ def test_aberto_sem_amarra_nao_abre_e_a_medida_sai_fria(job, modelo, temp_curta,
 
 def test_fora_da_tela_nada_fica_aberto(job, modelo, espiao):
     """Sem a tela, a medida e a de antes: o caminho frio, que abre e fecha o Chromium a cada medida sem cache."""
-    from conftest import PASTA_PACOTE
+    from apoio.job import PASTA_PACOTE
     assert mm._aberto is None
     b = {'quebras_por_familia': [_pedido(modelo['layer_id'])]}
     assert 'largura_texto' in _medir(job, b)[mq.chave(modelo['layer_id'], (), ())] and espiao['chromium'] == 1
@@ -429,9 +433,8 @@ gravar(fim=True, codigo=codigo)
 
 
 def _filho_tela(job_, registro, modo):
-    import test_tela_servidor as tts
     from vapt import chromium
-    navegadores = tts._pasta_com_janela()
+    navegadores = asrv.pasta_com_janela()
     if navegadores is None:
         pytest.skip('Chromium com janela fixado ausente nesta maquina')
     env = dict(os.environ, **{chromium.VARIAVEL_NAVEGADORES: str(navegadores)})
@@ -477,11 +480,15 @@ def test_chromium_do_aberto_morre_com_o_python_e_a_varredura_apaga_a_orfa(job, t
     registro = tmp_path / 'tela.jsonl'
     proc = _filho_tela(job, registro, 'matar')
     try:
-        fim = time.monotonic() + float(limites.valor('chromium.tempo_max_s')) * 2  # numero-neutro: teto do teste
-        aberta = None
-        while aberta is None and time.monotonic() < fim and proc.poll() is None:
-            aberta = next((x for x in _registros(registro) if x.get('aberta') or x.get('erro')), None)
-            time.sleep(0.2)  # numero-neutro: intervalo do teste
+        teto = float(limites.valor('chromium.tempo_max_s')) * 2  # numero-neutro: teto do teste
+
+        def aberta_ou_erro():
+            return next((x for x in _registros(registro) if x.get('aberta') or x.get('erro')), None)
+        # o registro do filho, ou o filho que saiu; sem nenhum ate o teto, o assert de baixo diz o que houve
+        with contextlib.suppress(AssertionError):
+            apag.esperar_ate(lambda: aberta_ou_erro() is not None or proc.poll() is not None, teto,
+                             intervalo=0.2)  # numero-neutro: intervalo do teste
+        aberta = aberta_ou_erro()
         assert aberta and 'erro' not in aberta, (aberta, proc.poll())
         assert aberta['chrome'] and all(aberta['no_job'])
         perfil = Path(aberta['perfil'])
@@ -501,12 +508,12 @@ def test_chromium_do_aberto_morre_com_o_python_e_a_varredura_apaga_a_orfa(job, t
 
 # ------------------------------------------------------------------ revisao 1 do aberto
 def _esperar(condicao, teto_s):
-    fim = time.monotonic() + teto_s
-    while time.monotonic() < fim:
-        if condicao():
-            return True
-        time.sleep(0.1)  # numero-neutro: intervalo do teste
-    return condicao()
+    """A condicao de processo ate o teto (a sondagem com teto do apoio); no teto, a ultima leitura."""
+    try:
+        # a condicao olha processos: o intervalo de antes do C4
+        return bool(apag.esperar_ate(condicao, teto_s, intervalo=0.1))  # numero-neutro: intervalo do teste
+    except AssertionError:
+        return condicao()
 
 
 def _driver_do_aberto(antes):
@@ -636,7 +643,7 @@ def test_montagem_da_tela_nao_abre_o_aberto(job, modelo, tela_no_pytest, espiao,
     """A montagem do job com a quebra gravada mede antes do "pronto" pelo caminho frio, como antes do aberto: abrir o
     aberto ali atrasaria a abertura da tela. Depois do "pronto", a previa mede no aberto."""
     from vapt.tela import processo
-    rte._com_quebra(job, modelo, None, manter=())
+    atex.com_quebra(job, modelo, None, manter=())
     mm.limpar_cache()
     espiao['chromium'] = 0
     visto = {}

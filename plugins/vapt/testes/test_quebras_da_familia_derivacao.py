@@ -16,8 +16,8 @@ A quebra da familia (quebras_por_familia com familia, C1) vale em todo membro da
 Material sintetico (test_quebras_da_familia: o texto 'VOX AH', quebra, 'OX HA', com espacos nas posicoes 3 e 9)."""
 import pytest
 
-import test_derivacao_apoio as ap
-import test_quebras_da_familia as q1
+from apoio import derivacao as ap
+from apoio import quebras as aque
 from vapt import contratos
 from vapt.briefing import modelo as mb
 from vapt.derivacao import diferenca as mdif
@@ -56,11 +56,11 @@ PADRAO = 'padrao'
 
 def _h(manter=(), inseridas=(), **k):
     """A quebra da familia horizontal (largo e perto, caminhos do motor)."""
-    return q1._quebra(manter=manter, inseridas=inseridas, familia='horizontal-1', formatos=HORIZONTAL, **k)
+    return aque.quebra(manter=manter, inseridas=inseridas, familia='horizontal-1', formatos=HORIZONTAL, **k)
 
 
 def _b(quebras, edicoes_h=None, edicoes_v=None, confirmada_h=True):
-    b = q1._b(quebras, edicoes=edicoes_v, edicoes_largo=edicoes_h)
+    b = aque.b(quebras, edicoes=edicoes_v, edicoes_largo=edicoes_h)
     b['formatos'].append(ap.formato('perto', 480, 300))
     b['familias'] = {'faixa': ap.decisao(3.0)}
     b['composicoes'][1]['formatos'] = list(HORIZONTAL)
@@ -72,8 +72,8 @@ def _b(quebras, edicoes_h=None, edicoes_v=None, confirmada_h=True):
 def _derivar(b, medidas=PADRAO):
     medidas = _medidas() if medidas == PADRAO else medidas
     contratos.validar(b, mb.ESQUEMA)
-    assert mb.conferir(q1._laudo(), b) == []
-    ctx = nd.contexto(q1._laudo(), b, medidas_quebras=medidas)
+    assert mb.conferir(aque.laudo(), b) == []
+    ctx = nd.contexto(aque.laudo(), b, medidas_quebras=medidas)
     return nd.derivar_em_memoria(ctx, specs={})['formatos']
 
 
@@ -123,7 +123,7 @@ def test_inserir_quebra_no_espaco_fora_da_mestre_propria():
 
 def test_quebra_na_familia_da_galeria():
     # v1 e v2 trocam de orientacao: saem da versao da galeria, com a caixa da quebra na mestre da galeria
-    fs = _derivar(_b([q1._quebra(manter=(0,), inseridas=(3,))]))
+    fs = _derivar(_b([aque.quebra(manter=(0,), inseridas=(3,))]))
     for fid in VERTICAL:
         d = fs[fid]
         # decisao 199: a galeria so no arquivo de edicao (o v2); o v1 copia a versao dele
@@ -156,7 +156,7 @@ def test_edicao_de_outro_elemento_mantem_a_quebra_e_a_escala_do_texto():
 
 # ------------------------------------------------------------------ texto editado com a quebra da familia (A7)
 def test_texto_editado_leva_a_quebra_da_familia_sem_medida():
-    editado = [q1._texto('AH VOX OX')]
+    editado = [aque.texto('AH VOX OX')]
     fs = _derivar(_b([_h(manter=(), inseridas=(2,))], edicoes_h=editado), medidas=None)
     for fid in HORIZONTAL:
         d = fs[fid]
@@ -178,7 +178,7 @@ def test_sem_medida_o_formato_volta_ao_da():
     for fid in HORIZONTAL:
         assert fs[fid]['situacao'] == 'devolvido'
         assert fs[fid]['devolucao']['motivo'] == 'quebra_sem_medida'
-    fs = _derivar(_b([q1._quebra()]), medidas=None)
+    fs = _derivar(_b([aque.quebra()]), medidas=None)
     for fid in VERTICAL:
         # a galeria sem a medida da quebra nao sai: o formato fica devolvido, com o registro. Decisao 199: a galeria
         # e so do arquivo de edicao (o v2); o v1, sem o que copiar, grava o motivo vindo dele
@@ -213,7 +213,7 @@ def test_quebra_proposta_pelo_motor_leva_a_origem_dela():
 
 # ------------------------------------------------------------------ determinismo
 def test_derivacao_com_quebra_da_familia_e_deterministica():
-    b = _b([_h(manter=(0,), inseridas=(3,)), q1._quebra(manter=(), inseridas=())])
+    b = _b([_h(manter=(0,), inseridas=(3,)), aque.quebra(manter=(), inseridas=())])
     um, dois = _derivar(b), _derivar(b)
     assert {k: _sem_carimbo(d) for k, d in um.items()} == {k: _sem_carimbo(d) for k, d in dois.items()}
 
@@ -230,8 +230,8 @@ def test_familia_sem_quebra_sai_como_antes():
 def test_pedidos_e_pagina_de_medida_levam_a_quebra_inserida():
     b = _b([_h(manter=(0,), inseridas=(3,))])
     assert (10, (0,), (3,)) in mq.pedidos(b)
-    c = mq.com_juntadas(q1._laudo()['camadas'][1], [0], [3])
-    assert c['texto']['conteudo'] == 'VOX' + q1.Q + 'AH' + q1.Q + 'OX HA' + q1.Q
+    c = mq.com_juntadas(aque.laudo()['camadas'][1], [0], [3])
+    assert c['texto']['conteudo'] == 'VOX' + aque.Q + 'AH' + aque.Q + 'OX HA' + aque.Q
     assert c['texto']['runs'][0]['texto'] == c['texto']['conteudo']
     # a chave sem inseridas e a de antes (a medida da faixa do M5 continua valendo)
     assert mq.chave(10, [0]) == mq.chave(10, [0], []) == '10:0'
@@ -239,7 +239,7 @@ def test_pedidos_e_pagina_de_medida_levam_a_quebra_inserida():
 
 
 def test_caixa_medida_ganha_uma_entrelinha_por_quebra_inserida():
-    camada = q1._laudo()['camadas'][1]
+    camada = aque.laudo()['camadas'][1]
     sem = mq.caixa_medida(camada, CAIXA_KV, [0], _medida(240.0))
     com = mq.caixa_medida(camada, CAIXA_KV, [0], _medida(240.0), inseridas=[3])
     assert sem == CAIXA_KV
@@ -248,7 +248,7 @@ def test_caixa_medida_ganha_uma_entrelinha_por_quebra_inserida():
 
 # ------------------------------------------------------------------ o render
 def test_render_junta_e_insere_a_quebra_da_familia():
-    texto = q1._laudo()['camadas'][1]['texto']
+    texto = aque.laudo()['camadas'][1]['texto']
     el = {'quebras': {'familia': [{'layer_id': 10, 'aprovadas': [], 'inseridas': [3], 'caixa_doc': INSERIDA}]}}
     assert rd.quebras_da_entrada(el, {'layer_id': 10, 'texto': texto}) == {'quebras_juntadas': [6],
                                                                         'quebras_inseridas': [3]}
@@ -280,8 +280,8 @@ def test_so_a_origem_da_quebra_nao_muda_a_impressao_nem_a_diferenca():
     for fid in HORIZONTAL:
         assert _el(fp[fid])['quebras_origem'] == 'proposta' and _el(fd[fid])['quebras_origem'] == 'da'
         assert _el(fp[fid])['quebras'] == _el(fd[fid])['quebras']
-        cp = mi.corpo(fp[fid], mi.resolvido(proposta, mb.resolver(q1._laudo(), proposta)[0]), fid)
-        cd = mi.corpo(fd[fid], mi.resolvido(do_da, mb.resolver(q1._laudo(), do_da)[0]), fid)
+        cp = mi.corpo(fp[fid], mi.resolvido(proposta, mb.resolver(aque.laudo(), proposta)[0]), fid)
+        cd = mi.corpo(fd[fid], mi.resolvido(do_da, mb.resolver(aque.laudo(), do_da)[0]), fid)
         assert mi.do_corpo(cp) == mi.do_corpo(cd)
         assert mdif.diferencas(cp, cd) == []
     # a quebra que muda de verdade continua dizendo que mudou

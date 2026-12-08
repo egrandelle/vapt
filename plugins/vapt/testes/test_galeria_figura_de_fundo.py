@@ -14,10 +14,13 @@ do conteudo, e o conteudo sobre ela nao e falha. So numeros: o KV A sintetico de
     foto que o DA apagou);
   - a validacao do motor: a foto de fundo sai da colisao, e a foto acima de um texto ou de um objeto solto na pilha
     reprova, com a frase da causa na galeria."""
+import math
+
 import pytest
 
-import test_derivacao_apoio as ap
-import test_galeria_generalidade as tgg
+from apoio import derivacao as ap
+from apoio import galeria as agal
+from apoio import galeria_densa as agd
 from vapt import contratos
 from vapt import limites
 from vapt.derivacao import escala as mesc
@@ -52,8 +55,8 @@ def _inter(a, b):
 
 
 def _kv_a(formatos=None):
-    laudo, funcoes, ancoras, fmts = tgg.kv_a()
-    b = ap.briefing(funcoes=funcoes, regras=tgg.REGRAS, ancoras=ancoras,
+    laudo, funcoes, ancoras, fmts = agal.kv_a()
+    b = ap.briefing(funcoes=funcoes, regras=agal.REGRAS, ancoras=ancoras,
                     formatos=[ap.formato(i, w, h) for i, w, h in (formatos or fmts)])
     ctx = nd.contexto(laudo, b)
     r = nd.derivar_em_memoria(ctx, specs={})
@@ -352,3 +355,116 @@ def test_foto_de_fundo_acima_do_conteudo_tem_frase_propria(kv_a, monkeypatch):
     d = {'elementos': [], 'registros': [{'codigo': proposta.CODIGO_APROVADO_COM_AVISO,
                                          'medidas': {'falhas': [f], 'validacoes': [item]}}]}
     assert estado.avisos_aceitos(d) == [f['texto']]
+
+
+# o conteudo do KV horizontal 1920 x 1080 dos casos de borda: titulo, apoio e marca a esquerda
+CONTEUDO_H = [(3, 'texto', [120, 160, 1000, 420], 120), (4, 'texto', [120, 470, 900, 560], 40),
+              (5, 'pixel', [120, 900, 420, 1000], None)]
+FUNCOES_H = {1: 'fundo', 2: 'sujeito', 3: 'titulo', 4: 'texto_de_apoio', 5: 'logo_principal'}
+ANCORAS_H = {'fundo': ('centro', 'meio'), 'sujeito': ('direita', 'meio'), 'titulo': ('esquerda', 'topo'),
+             'texto_de_apoio': ('esquerda', 'meio'), 'logo_principal': ('esquerda', 'base')}
+
+
+def _com_sujeito(caixa):
+    """O KV horizontal com o fundo, a foto na caixa dada e o conteudo a esquerda."""
+    return [(1, 'pixel', [0, 0, 1920, 1080], None), (2, 'pixel', caixa, None)] + CONTEUDO_H
+
+
+def _asset(kv, e_id, caixa):
+    """A borda do asset do elemento no formato (a caixa visivel mais o que passa da prancheta no KV)."""
+    e = next(x for x in kv['elementos'] if x['id'] == e_id)
+    m, am = e['caixa'], e.get('caixa_asset') or e['caixa']
+    s = (caixa[2] - caixa[0]) / (m[2] - m[0])
+    return [caixa[k] + s * (am[k] - m[k]) for k in range(4)]
+
+
+def test_foto_que_sangra_em_cima_e_embaixo_fica_limpa_na_banda():
+    """Achado 1 do revisor de codigo: a banda de lado centrava a foto que sangra em cima e embaixo dentro da area
+    util, com o corte a vista; so o solver a levava as bordas, e quando ele nao fechava ficavam a validacao_reprova do
+    enquadramento e o solver_nao_fecha (no 800 x 600 e no 300 x 250, nenhuma banda limpa). Agora ela ja sai do fluxo
+    passando das duas bordas, e as versoes com a foto ao lado saem limpas."""
+    ctx, kv, fs = agd.job(1920, 1080, _com_sujeito([1200, 0, 1700, 1080]), FUNCOES_H, ANCORAS_H,
+                       [('p800x600', 800, 600), ('r300x250', 300, 250)])
+    for fid, f in fs.items():
+        cf = mg._contexto(ctx, kv, f)
+        for lado in ('esq', 'dir'):
+            v = mg.gerar(cf, mg.parametros_do_id('figura_%s' % lado))
+            a = _asset(kv, 'el2', v['caixas']['el2'])
+            assert a[1] <= 0.0 and a[3] >= f['altura'], (fid, lado, a)
+        vs = mg.variantes(ctx, kv, f)
+        bandas = [v for v in vs if v['estrutura']['figura'] in ('esq', 'dir')]
+        assert bandas, (fid, [v['id'] for v in vs])
+        for v in bandas:
+            assert not v['falhas_obrigatorias'], (fid, v['id'], v['falhas_obrigatorias'])
+            c = next(e['caixa'] for e in v['elementos'] if e['id'] == 'el2')
+            a = _asset(kv, 'el2', c)
+            assert a[1] <= 0.0 and a[3] >= f['altura'], (fid, v['id'], a)
+
+
+def test_banda_do_lado_oposto_ao_corte_nao_existe():
+    """Achado 1: a banda que deixa a vista o corte do lado oposto (a foto que sangra embaixo posta na banda de cima;
+    a que sangra a esquerda e a direita posta numa banda de lado) nao gera candidata."""
+    ctx, kv, fs = agd.job(1920, 1080, _com_sujeito([1200, 0, 1700, 1080]), FUNCOES_H, ANCORAS_H,
+                          [('q1080', 1080, 1080)])
+    cf = mg._contexto(ctx, kv, fs['q1080'])
+    for lado in ('topo', 'base'):
+        assert mg.gerar(cf, mg.parametros_do_id('figura_%s' % lado)) is None, lado
+    ctx, kv, fs = agd.job(1920, 1080, _com_sujeito([0, 60, 1920, 1080]), FUNCOES_H, ANCORAS_H, [('w970x250', 970, 250)])
+    cf = mg._contexto(ctx, kv, fs['w970x250'])
+    for lado in ('esq', 'dir', 'topo'):
+        assert mg.gerar(cf, mg.parametros_do_id('figura_%s' % lado)) is None, lado
+
+
+def test_falha_prevista_conta_o_lado_que_sangra_sem_passar_da_borda():
+    """Achado 1: falhas_previstas nao conferia o lado que sangra, e a candidata com o corte a vista entrava com zero
+    falha prevista. Descer a foto da banda (o topo dela fica dentro da peca) soma uma falha prevista."""
+    ctx, kv, fs = agd.job(1920, 1080, _com_sujeito([1200, 0, 1700, 1080]), FUNCOES_H, ANCORAS_H,
+                          [('w970x250', 970, 250)])
+    cf = mg._contexto(ctx, kv, fs['w970x250'])
+    v = mg.gerar(cf, mg.parametros_do_id('figura_dir'))
+    antes = mg.falhas_previstas(cf, v['caixas'], v['sangra'])
+    c = v['caixas']['el2']
+    desce = 0.2 * cf['H']
+    caixas = dict(v['caixas'], el2=[c[0], c[1] + desce, c[2], c[3] + desce])
+    assert mg.falhas_previstas(cf, caixas, v['sangra']) >= antes + 1
+
+
+def test_foto_que_nao_cabe_em_banda_fica_de_fundo_com_versoes_limpas():
+    """Achado 1 (e o 2): a foto que cobre quase o KV todo (sangra a esquerda, a direita e embaixo) nao cabe em banda
+    nenhuma no 728 x 90. A galeria abre com uma versao limpa, de 3 versoes para cima (antes: 3 bandas com o corte a
+    vista e nenhuma limpa)."""
+    ctx, kv, fs = agd.job(1920, 1080, _com_sujeito([0, 60, 1920, 1080]), FUNCOES_H, ANCORAS_H, [('b728x90', 728, 90)])
+    vs = mg.variantes(ctx, kv, fs['b728x90'])
+    assert 3 <= len(vs) <= limites.valor('derivacao.galeria_variantes_max'), [v['id'] for v in vs]
+    assert not vs[0]['falhas_obrigatorias'], (vs[0]['id'], vs[0]['falhas_obrigatorias'])
+    assert all(v['estrutura']['figura'] is None for v in vs)
+
+
+def test_foto_no_meio_do_kv_nao_tem_lado():
+    """Achado menor: a foto centrada no KV contava como a direita (comparacao com <), e a nota punia a banda da
+    esquerda sem motivo. A mesma candidata com a foto de um lado ou do outro tem a mesma nota."""
+    ctx, kv, fs = agd.job(1920, 1080, _com_sujeito([760, 200, 1160, 1080]), FUNCOES_H,
+                       dict(ANCORAS_H, sujeito=('centro', 'base')), [('w970x250', 970, 250)])
+    cf = mg._contexto(ctx, kv, fs['w970x250'])
+    v = mg.gerar(cf, mg.parametros_do_id('figura_esq'))
+    outro = dict(v, p=dict(v['p'], fig=('x', 'dir')))
+    assert mg.nota(cf, v, 0) == pytest.approx(mg.nota(cf, outro, 0), abs=1e-12)
+
+
+def test_arte_livre_nao_passa_por_baixo_do_conteudo():
+    """Achado menor do revisor geral: no KV H em 1080 x 1920, a arte livre crescia para cobrir a largura e passava de
+    80% da altura, por baixo do conteudo. O que sobra dela sai pelo lado de fora da peca."""
+    ctx, kv, fs = agal.kv_horizontal_derivado([('alto', 1080, 1920)])
+    f = fs['alto']
+    vs = [v for v in mg.variantes(ctx, kv, f) if v['estrutura']['imagem_livre']]
+    assert vs
+    for v in vs:
+        cx = {e['id']: e['caixa'] for e in v['elementos']}
+        arte = cx['el80']
+        for e in kv['elementos']:
+            if mg.em_fluxo(e) and ms.conteudo_da_derivacao(e):
+                c = cx[e['id']]
+                inter = max(0.0, min(c[2], arte[2]) - max(c[0], arte[0])) * \
+                    max(0.0, min(c[3], arte[3]) - max(c[1], arte[1]))
+                assert inter <= FOLGA, (v['id'], e['id'], c, arte)
+        assert math.isclose(arte[2] - arte[0], f['largura'], rel_tol=1e-9) or arte[2] - arte[0] > f['largura']

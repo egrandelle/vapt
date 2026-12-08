@@ -18,8 +18,8 @@ import numpy as np
 import pytest
 from PIL import Image
 
-import test_fontes_apoio as ap
-import test_render_apoio as rap
+from apoio import fontes as ap
+from apoio import render as rap
 from vapt import arquivos, contratos, humano, limites
 from vapt.chromium import navegador, servidor
 from vapt.fontes import conferencia
@@ -30,32 +30,12 @@ from vapt.resultado import Codigo
 
 pytestmark = pytest.mark.skipif(sys.platform != 'win32', reason='o isolador dos filhos roda no Windows')
 
-def _disparo(monkeypatch=None):
-    """Disparo do render com o console simulado (a conferencia do console tem testes proprios)."""
-    from vapt import humano
-    original = humano.console_interativo
-    humano.console_interativo = lambda: (True, None)
-    try:
-        return humano.exigir('render')
-    finally:
-        humano.console_interativo = original
-
-
-def _job(base, psd, campanha=None):
-    fontes = base / 'origem-fontes'
-    ap.gravar(fontes, 'inventada.ttf', ap.fonte(ps=rap.FONTE))
-    job = base / 'job'
-    nucleo.criar(job, psd, fontes=[fontes], campanha=campanha)
-    r = nucleo.proxima(job, todas=True)
-    assert r.codigo == 0, (r.situacao, r.linhas_humanas)
-    return job
-
 
 @pytest.fixture(scope='module')
 def job_render(tmp_path_factory):
     base = tmp_path_factory.mktemp('render')
-    job = _job(base, rap.psd_render(base / 'origem' / 'kv.psd'))
-    rel = execucao.renderizar(job, disparo=_disparo())
+    job = rap.job(base, rap.psd_render(base / 'origem' / 'kv.psd'))
+    rel = execucao.renderizar(job, disparo=rap.disparo())
     master = (job / 'render' / 'origem' / 'master.png').read_bytes()
     return {'job': job, 'rel': rel, 'master': master, 'base': base}
 
@@ -204,7 +184,7 @@ def test_cdp_confirma_a_face_do_job_em_todos_os_trechos(job_render):
 
 
 def test_determinismo_pixel_a_pixel(job_render):
-    rel2 = execucao.renderizar(job_render['job'], disparo=_disparo())
+    rel2 = execucao.renderizar(job_render['job'], disparo=rap.disparo())
     segundo = (job_render['job'] / 'render' / 'origem' / 'master.png').read_bytes()
     assert segundo == job_render['master']
     assert np.array_equal(_pixels(segundo), _pixels(job_render['master']))
@@ -300,23 +280,23 @@ def test_render_no_terminal_pergunta_sem_resposta_padrao(job_render, pessoa, mon
 
 def test_divergencia_de_largura_pede_o_aceite_do_da(tmp_path):
     psd = ap.psd_textos(tmp_path / 'origem' / 'kv.psd', [([('ABC', rap.FONTE, 24.0, 0)], ap.largura('ABC', 24.0) * 1.05)])
-    job = _job(tmp_path, psd)
+    job = rap.job(tmp_path, psd)
     _c, bloqueios, confirmar = mc.montar(job)
     assert not bloqueios and [c['codigo'] for c in confirmar] == ['largura_divergente']
     with pytest.raises(execucao.ErroRender) as e:
-        execucao.renderizar(job, disparo=_disparo())
+        execucao.renderizar(job, disparo=rap.disparo())
     assert e.value.motivo == 'pede_decisao_do_da' and not (job / 'render' / 'origem' / 'master.png').exists()
-    rel = execucao.renderizar(job, disparo=_disparo(), aceites=['largura_divergente'])
+    rel = execucao.renderizar(job, disparo=rap.disparo(), aceites=['largura_divergente'])
     assert rel['aceites'][0]['codigo'] == 'largura_divergente'
 
 
 def test_fonte_faltando_bloqueia_o_render(tmp_path):
     psd = ap.psd_textos(tmp_path / 'origem' / 'kv.psd', [([('ABC', 'Sumida-Bold', 24.0, 0)], ap.largura('ABC', 24.0))])
-    job = _job(tmp_path, psd)
+    job = rap.job(tmp_path, psd)
     _c, bloqueios, _conf = mc.montar(job)
     assert 'fonte_bloqueante' in {b['codigo'] for b in bloqueios}
     with pytest.raises(execucao.ErroRender) as e:
-        execucao.renderizar(job, disparo=_disparo())
+        execucao.renderizar(job, disparo=rap.disparo())
     assert e.value.motivo == 'bloqueio'
 
 
@@ -340,7 +320,7 @@ def test_linkado_renderiza_com_o_asset_casado_e_confirmado(tmp_path):
     assert novos == 1 and dados_conf['linkados'][0]['arquivo'] == 'entrada/campanha/arte-linkada.png'
     sha = hashlib.sha256(dados).hexdigest()
     assert dados_conf['linkados'][0]['sha256'] == sha
-    rel = execucao.renderizar(job, disparo=_disparo())
+    rel = execucao.renderizar(job, disparo=rap.disparo())
     assets = [a for a in rel['assets'] if a['tipo'] == 'linkado']
     assert len(assets) == 1 and assets[0]['sha256'] == sha
     img = _pixels((job / 'render' / 'origem' / 'master.png').read_bytes())
@@ -406,3 +386,41 @@ def test_pacote_nao_leva_arquivo_de_fonte_nem_pdf():
         if p.is_file() and '__pycache__' not in p.parts:
             assert not arquivos.eh_arquivo_de_fonte(p), p.name
             assert not p.read_bytes().startswith(b'%PDF-'), p.name
+
+
+def _contrato_teste(entradas):
+    from vapt.render import autoteste
+    dados = autoteste.gerar_fonte()
+    c = autoteste.contrato_de_referencia(arquivos.sha256_bytes(dados))
+    c['entradas'] = entradas
+    return c, {'f01': (dados, 'font/ttf')}
+
+
+def _faixas(cob):
+    linhas = (cob > 0.5).any(axis=1)
+    return int(np.sum(linhas[1:] & ~linhas[:-1]) + linhas[0])
+
+
+def test_caixa_de_paragrafo_quebra_na_largura_da_caixa():
+    from vapt.render import autoteste, filho
+    e = autoteste._texto('e01', [0, 0, 480, 260], [1, 0, 0, 1, 20, 20], [('HOAV XOHA VXOA HOAX', 30.0, 'c0')],
+                         {'c0': [0, 0, 0]})
+    e['texto']['tipo_caixa'] = 'paragrafo'
+    e['texto']['box_bounds'] = [0.0, 0.0, 200.0, 220.0]
+    c, servidos = _contrato_teste([e])
+    pdfs, paginas, cdp, _cache, _v = execucao.texto_no_chromium(c, servidos, 'dsd-x')
+    p = paginas[0]
+    cob = filho.cobertura_do_pdf(pdfs[p['id']], p['largura'], p['altura'], 480, 260, 8)
+    assert _faixas(cob) >= 2
+    assert np.nonzero(cob.any(axis=0))[0].max() < 20 + 200 + 2
+
+
+def test_caractere_fora_do_bmp_em_linha_de_varias_cores():
+    from vapt.render import autoteste
+    e = autoteste._texto('e02', [0, 30, 480, 100], [1, 0, 0, 1, 10.0, 80.4],
+                         [('HO\U0001F600AV', 40.0, 'c0'), ('X OHA', 40.0, 'c1')], {'c0': [0, 0, 0], 'c1': [1, 0, 0]})
+    c, servidos = _contrato_teste([e])
+    try:
+        execucao.texto_no_chromium(c, servidos, 'dsd-x')
+    except execucao.ErroRender:
+        pass

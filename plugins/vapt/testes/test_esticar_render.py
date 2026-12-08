@@ -15,8 +15,13 @@ import sys
 
 import pytest
 
-import test_derivacao_apoio as ap
-import test_tela_grupo as tg
+from apoio import derivacao as ap
+from apoio import confirmacao as aconf
+from apoio import leitura as alei
+from apoio import job as ajob
+from apoio import grupo as agru
+from apoio import material as amat
+from apoio import disparo as adis
 from vapt import contratos
 from vapt.briefing import modelo as mb
 from vapt.derivacao import nucleo as nd
@@ -26,10 +31,6 @@ from vapt.render import filho
 LARANJA = (200, 90, 40)  # a cor do disco do packshot sintetico (test_tela_grupo._psd_packshot)
 PERTO_DA_COR = 40  # numero-neutro: soma das diferencas por canal para o pixel contar como da cor
 FOLGA_REAMOSTRAGEM = 3  # numero-neutro: px em volta das caixas que o filtro de reamostragem pode tocar
-
-
-def _esticar(eid, kx, ky, **extra):
-    return dict({'elemento': eid, 'acao': 'esticar', 'fator_x': kx, 'fator_y': ky}, **extra)
 
 
 # ------------------------------------------------------------------ 10. colocar_transformada
@@ -160,9 +161,9 @@ def test_diagnostico_o_elemento_sem_sx_e_sy_e_proporcional():
     sy passaria na conferencia da caixa do esticado com sx = sy = s: a premissa de que o elemento antigo e
     proporcional."""
     import oraculo_item7 as oi
-    listas = oi._listas(tg.GRUPO, 'el%d' % tg.GARRAFA, 'el%d' % tg.CIRCULO)
+    listas = oi._listas(agru.GRUPO, 'el%d' % amat.GARRAFA, 'el%d' % amat.CIRCULO)
     for nome, eds in sorted(listas.items()):
-        for fid, d in sorted(tg._derivar(eds).items()):
+        for fid, d in sorted(agru.derivar(eds).items()):
             assert all('sx' not in e['transformacao'] for e in d['elementos'])
             forjado = {'elementos': [dict(e, transformacao=dict(e['transformacao'], sx=e['transformacao']['s'],
                                                                sy=e['transformacao']['s']))
@@ -173,22 +174,21 @@ def test_diagnostico_o_elemento_sem_sx_e_sy_e_proporcional():
 # ------------------------------------------------------------------ 11 e 12. o job sintetico do packshot
 @pytest.fixture(scope='module')
 def job_render(tmp_path_factory):
-    import test_fontes_apoio as fap
     from vapt.job import nucleo
     from vapt.render import autoteste
     base = tmp_path_factory.mktemp('esticar-render')
     fontes = base / 'origem-fontes'
-    fap.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
+    ajob.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
     job = base / 'job'
-    nucleo.criar(job, tg._psd_packshot(base / 'origem' / 'kv.psd', autoteste.NOME_PS), fontes=[fontes])
+    nucleo.criar(job, amat.psd_packshot(base / 'origem' / 'kv.psd', autoteste.NOME_PS), fontes=[fontes])
     r = nucleo.proxima(job, todas=True)
     assert r.codigo == 0, (r.situacao, r.linhas_humanas)
     laudo = contratos.ler(job / 'laudo' / 'laudo.json', 'laudo/1')
     ids = {c['nome']: c['identidade']['layer_id'] for c in laudo['camadas']}
-    n = tg.NOMES
+    n = amat.NOMES
     funcoes = {ids[n['fundo']]: 'fundo', ids[n['titulo']]: 'titulo', ids[n['circulo']]: 'grafismo',
                ids[n['garrafa']]: 'sujeito', ids[n['copo']]: 'sujeito'}
-    b = ap.briefing(funcoes=funcoes, formatos=[ap.formato(i, w, h) for i, w, h in tg.HORIZONTAIS])
+    b = ap.briefing(funcoes=funcoes, formatos=[ap.formato(i, w, h) for i, w, h in agru.HORIZONTAIS])
     b.pop('cabecalho')
     b.pop('job_id')
     arq = base / 'fixture.json'
@@ -200,8 +200,9 @@ def job_render(tmp_path_factory):
 def _confirmar(job, edicoes):
     """A familia horizontal confirmada com as edicoes, gravada no briefing, e a derivacao do job."""
     b = contratos.ler(job / mb.ARQUIVO, 'briefing/1')
-    b['composicoes'] = [{'familia': 'horizontal-1', 'formatos': [i for i, _w, _h in tg.HORIZONTAIS], 'versao': None,
-                         'edicoes': list(edicoes), 'confirmada': True, 'confirmacao': dict(tg.CONF)}]
+    b['composicoes'] = [{'familia': 'horizontal-1', 'formatos': [i for i, _w, _h in agru.HORIZONTAIS], 'versao': None,
+                         'edicoes': list(edicoes), 'confirmada': True,
+                         'confirmacao': aconf.confirmacao(em='2026-11-11T10:00:00-03:00')}]
     contratos.gravar(job / mb.ARQUIVO, b, 'briefing/1')
     nd.derivar(job)
     d = contratos.ler(job / nd.PASTA / 'h1.json', nd.ESQUEMA)
@@ -217,7 +218,7 @@ def _master(job, monkeypatch, formato='h1'):
     from vapt.render import execucao
     contrato, bloqueios, confirmar = derivado.montar(job, formato)
     assert contrato is not None and bloqueios == [], bloqueios
-    monkeypatch.setattr(humano, 'console_interativo', lambda: (True, None))
+    adis.simular_console(monkeypatch)
     execucao.renderizar(job, disparo=humano.exigir('render'), formato=formato,
                         aceites=tuple(c['codigo'] for c in confirmar))
     return np.asarray(Image.open(job / 'render' / formato / 'master.png').convert('RGB')).astype(int)
@@ -251,7 +252,7 @@ def test_composicao_do_circulo_esticado_com_as_pilhas_do_render(job_render):
     from vapt.render import execucao
     job, circulo = job_render['job'], job_render['el']['circulo']
     try:
-        d = _confirmar(job, [_esticar(circulo, 1.5, 1, fx=0, fy=0.5)])
+        d = _confirmar(job, [alei.esticar(circulo, 1.5, 1, fx=0, fy=0.5)])
         contrato, bloqueios, _conf = derivado.montar(job, 'h1')
         assert contrato is not None and bloqueios == [], bloqueios
         mapa, _n = execucao.resolver_pilhas(job, contrato, plataforma.obter())
@@ -280,7 +281,7 @@ def test_render_estica_o_circulo_no_master(job_render, monkeypatch):
     job, circulo = job_render['job'], job_render['el']['circulo']
     d0 = _confirmar(job, [])
     antes = _master(job, monkeypatch)
-    d1 = _confirmar(job, [_esticar(circulo, 1.5, 1, fx=0, fy=0.5)])
+    d1 = _confirmar(job, [alei.esticar(circulo, 1.5, 1, fx=0, fy=0.5)])
     tr = next(e for e in d1['elementos'] if e['id'] == circulo)['transformacao']
     assert tr['sx'] == pytest.approx(1.5 * tr['sy'], abs=1e-4)
     depois = _master(job, monkeypatch)

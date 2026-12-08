@@ -8,34 +8,20 @@ from pathlib import Path
 
 import pytest
 
-from conftest import PASTA_MOTOR, RAIZ_PLUGIN
+from apoio.job import PASTA_MOTOR, RAIZ_PLUGIN
+from apoio import job as ajob
+from apoio import material as amat
 from vapt import chromium, contratos, limites, plataforma
 from vapt.doctor import verificacoes as v
 from vapt.plataforma import ResultadoFilho
 from vapt.resultado import Codigo
-
-# Limites que o plugin pediu ao integrador (pendencia). Enquanto nao estiverem em motor/fontes-de-limites.json,
-# os testes usam uma copia do registro com eles; depois de aplicados, a fixture nao muda nada.
-LIMITES_PROPOSTOS = [
-    {'id': 'ambiente.python_versoes_aceitas', 'valor': ['3.14'], 'unidade': 'versão maior.menor do CPython',
-     'fonte': {'arquivo': 'pesquisa/wf_ec5e3b89-c45-resultado.json',
-               'secao': 'A24, dependências do extra composite; ambiente da pesquisa com Python 3.14.2'},
-     'situacao': 'medido', 'efeito': 'reprova',
-     'nota': 'Só o 3.14 foi testado e o lock só tem hashes cp314. As rodas do 3.12 e do 3.13 existem no PyPI, mas '
-             'entram só com hashes no lock e regressão nessa versão.'},
-    {'id': 'ambiente.trava_preparo_max_s', 'valor': 900, 'unidade': 'segundos de idade da trava do preparo',
-     'fonte': {'arquivo': 'arquitetura-v1.md', 'secao': '3.6'}, 'situacao': 'a_calibrar', 'efeito': 'registra',
-     'nota': 'Trava mais velha que 900 s é de um preparo que morreu. A skill doctor roda o preparo com o timeout '
-             'de 600000 ms (600 s) da ferramenta Bash; os 300 s a mais cobrem o python que segue vivo depois do '
-             'corte da ferramenta.'},
-]
 
 
 @pytest.fixture
 def registro(tmp_path, monkeypatch):
     dados = json.loads(limites.ARQUIVO_REGISTRO.read_text(encoding='utf-8'))
     existentes = {x['id'] for x in dados['limites']}
-    dados['limites'].extend(x for x in LIMITES_PROPOSTOS if x['id'] not in existentes)
+    dados['limites'].extend(x for x in ajob.LIMITES_PROPOSTOS if x['id'] not in existentes)
     caminho = tmp_path / 'fontes-de-limites.json'
     caminho.write_text(json.dumps(dados, ensure_ascii=False), encoding='utf-8')
     monkeypatch.setattr(limites, 'ARQUIVO_REGISTRO', caminho)
@@ -301,3 +287,19 @@ def test_doctor_nao_confere_mais_a_biblioteca_da_agencia():
     assert not hasattr(v, 'verificar_biblioteca')
     lista, _sem = doctor.rodar_verificacoes(None, com_isolador=False, com_chromium=False)
     assert 'biblioteca_agencia' not in [x.id for x in lista]
+
+
+def test_doctor_so_avisa_quando_o_chromium_com_janela_falta(tmp_path):
+    from vapt.doctor import chromium as vc
+    v = vc.verificar_chromium_janela(tmp_path / 'ms-playwright', amat.browsers_falso(tmp_path))
+    assert v.situacao == 'aviso' and 'aval' in v.o_que_fazer
+
+
+@pytest.mark.skipif(sys.platform != 'win32', reason='o isolador dos filhos roda no Windows')
+def test_baixo_doctor_confere_o_highs():
+    import inspect
+
+    from vapt import doctor
+    from vapt.doctor import verificacoes as v
+    assert "('scipy_highs'" in inspect.getsource(doctor.rodar_verificacoes)
+    assert v.verificar_highs().situacao == 'ok'

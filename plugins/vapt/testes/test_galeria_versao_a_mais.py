@@ -87,9 +87,9 @@ import re
 
 import pytest
 
-import test_derivacao_apoio as ap
-import test_derivacao_galeria as tg
-import test_galeria_generalidade as tgg
+from apoio import derivacao as ap
+from apoio import galeria as agal
+from apoio import galeria_densa as agd
 from vapt import limites
 from vapt.derivacao import escala as mesc
 from vapt.derivacao import galeria as mg
@@ -110,7 +110,7 @@ CAMADAS_CENTRO = [(1, 'pixel', [0, 0, 1080, 1920], None), (2, 'pixel', [400, 100
                   (3, 'texto', [100, 300, 980, 700], 150), (4, 'texto', [150, 760, 946, 880], 44),
                   (5, 'texto', [296, 1620, 776, 1720], 50)]
 FUNCOES_CENTRO = {1: 'fundo', 2: 'logo_principal', 3: 'titulo', 4: 'texto_de_apoio', 5: 'cta'}
-REGRAS = dict(tgg.REGRAS, destaque_numerico='altura')
+REGRAS = dict(agal.REGRAS, destaque_numerico='altura')
 ANCORAS = {'fundo': ('centro', 'meio'), 'titulo': ('esquerda', 'topo'), 'destaque_numerico': ('esquerda', 'meio'),
            'texto_de_apoio': ('esquerda', 'meio'), 'cta': ('esquerda', 'base'), 'logo_principal': ('direita', 'topo')}
 # o mesmo KV com a chamada a 62 px da base (acima da margem minima, ainda colada a ela) e o logo a 30 px do topo (o item
@@ -147,23 +147,24 @@ def _job(laudo, funcoes, formatos, regras=REGRAS, ancoras=ANCORAS):
     return ctx, r, {f['id']: f for f in b['formatos']}
 
 
-def _laudo(largura, altura, camadas):
-    return ap.laudo(largura, altura, [ap.camada(lid, tipo, c, corpo=corpo) for lid, tipo, c, corpo in camadas])
+def _laudo(largura, altura, camadas, validar=True):
+    return ap.laudo(largura, altura, [ap.camada(lid, tipo, c, corpo=corpo, validar=validar)
+                                      for lid, tipo, c, corpo in camadas], validar=validar)
 
 
 def _kv_horizontal(formatos):
-    laudo, funcoes = tg._kv_horizontal()
+    laudo, funcoes = agal.kv_horizontal()
     return _job(laudo, funcoes, formatos, regras=None, ancoras=None)
 
 
 def _kv_a(formatos=None):
-    laudo, funcoes, ancoras, fmts = tgg.kv_a()
-    return _job(laudo, funcoes, formatos or fmts, regras=tgg.REGRAS, ancoras=ancoras)
+    laudo, funcoes, ancoras, fmts = agal.kv_a()
+    return _job(laudo, funcoes, formatos or fmts, regras=agal.REGRAS, ancoras=ancoras)
 
 
 def _kv_b():
-    laudo, funcoes, ancoras, fmts = tgg.kv_b()
-    return _job(laudo, funcoes, fmts, regras=tgg.REGRAS, ancoras=ancoras)
+    laudo, funcoes, ancoras, fmts = agal.kv_b()
+    return _job(laudo, funcoes, fmts, regras=agal.REGRAS, ancoras=ancoras)
 
 
 def _kv_base(formatos=(('w970x250', 970, 250), ('q1080', 1080, 1080))):
@@ -972,9 +973,9 @@ def test_legal_colado_da_peca_em_pe_fica_na_margem_de_antes():
     (cf['quadro']). KV B com o legal estreito, colado a base e a esquerda: nas candidatas sem figura ao lado, ele nunca
     sai do quadro do membro, e quando o lugar dele no KV o leva a borda, ele para no quadro do membro, e nao no quadro
     do fluxo."""
-    laudo, funcoes, ancoras, _f = tgg.kv_b()
+    laudo, funcoes, ancoras, _f = agal.kv_b()
     laudo['camadas'][-1] = ap.camada(10, 'texto', [60, 1868, 500, 1892], corpo=12)
-    ctx, r, fs = _job(laudo, funcoes, [('alto', 1080, 1920), ('m', 300, 600)], regras=tgg.REGRAS,
+    ctx, r, fs = _job(laudo, funcoes, [('alto', 1080, 1920), ('m', 300, 600)], regras=agal.REGRAS,
                       ancoras=dict(ancoras, texto_legal=('esquerda', 'base')))
     kv = r['kv']
     for fid, f in fs.items():
@@ -1085,11 +1086,10 @@ def test_bloco_da_base_da_peca_em_pe_fica_no_fim_do_quadro():
 
 
 def test_frase_da_versao_centralizada_sem_chamada_no_kv():
-    """A frase da versao centralizada so fala da chamada quando o KV tem uma: o KV denso de test_galeria_revisao (sem
-    cta) ganha ", com o texto centralizado"."""
-    import test_galeria_revisao as tr
-    W, H, cams, fun, anc = tr._kv_denso()
-    ctx, kv, fs = tr._job(W, H, cams, fun, anc, [('v300x600', 300, 600)], regras=dict(tr.REGRAS, texto_legal='altura'))
+    """A frase da versao centralizada so fala da chamada quando o KV tem uma: o KV denso de test_galeria_desempenho
+    (sem cta) ganha ", com o texto centralizado"."""
+    W, H, cams, fun, anc = agd.kv_denso()
+    ctx, kv, fs = agd.job(W, H, cams, fun, anc, [('v300x600', 300, 600)], regras=dict(agd.REGRAS, texto_legal='altura'))
     extra = _a_mais(mg.variantes(ctx, kv, fs['v300x600'], **KW))
     assert [v['a_mais'] for v in extra] == ['centralizado']
     assert extra[0]['descricao'].endswith(', com o texto centralizado') and 'chamada' not in extra[0]['descricao']
@@ -1129,7 +1129,7 @@ def test_linha_da_base_fica_na_escala_do_fluxo(camadas):
     Com o titulo acima da regra, ela fica no maior ponto fixo entre a regra e o titulo que ela deixa (o nome do teste
     vem da 1a correcao, que a punha so na escala do fluxo e a deixava menor que no layout do DA). Nos formatos deitados
     daqui (970 x 250, 728 x 90, 1200 x 628 e 300 x 50), o titulo da versao com a chamada na base nunca fica abaixo dos
-    outros textos sobre a regra (a mesma regra de test_galeria_revisao), e fica acima do piso. Neles o titulo da
+    outros textos sobre a regra (a mesma regra de test_galeria_piso_e_fluxo), e fica acima do piso. Neles o titulo da
     regular de origem fica acima da regra, menos no 1200 x 628 dos KVs linha_larga e figura_a_direita, em que fica um
     pouco abaixo dela; ali a linha tambem fica abaixo da regra, sob o titulo, e a mesma assercao vale. Revisao 4:
     antes, no 1200 x 628 e no 300 x 50 (e no 970 x 250 da
@@ -1363,7 +1363,7 @@ def test_derivar_com_a_versao_que_saiu_da_galeria_perde_a_escolha():
     (a confirmacao sem a versao da galeria) vale como nao confirmada (n 218, 7): a derivacao grava a proposta sem a
     confirmacao, e sem registro. A familia confirmada na galeria de agora, numa versao que a galeria ainda tem, fica
     confirmada."""
-    laudo, funcoes = tg._kv_horizontal()
+    laudo, funcoes = agal.kv_horizontal()
     formatos = [ap.formato('alto', 1080, 1920)]
     b0 = ap.briefing(funcoes=funcoes, formatos=formatos, regras=None, ancoras=None)
     ctx0 = nd.contexto(laudo, b0)
@@ -1473,10 +1473,9 @@ def test_legal_colado_de_lado_na_peca_em_pe_guarda_o_vao_ate_o_fluxo():
 def test_respiro_no_piso_da_133_fica_com_a_margem_de_antes(monkeypatch):
     """n 216, 1: quando o conteudo fica preso no piso da 133 com o respiro e com a margem de antes (a mesma menor
     escala sobre a regra nas duas), o empate fica com a margem de antes: o quadro do fluxo e mais estreito e so deixa
-    o conteudo igual ou pior. KV denso C de test_galeria_revisao em 300 x 1050: sem o desempate, as tres versoes
+    o conteudo igual ou pior. KV denso C de test_galeria_piso_e_fluxo em 300 x 1050: sem o desempate, as tres versoes
     ganhavam oito blocos fora do quadro a mais; com ele, a galeria e a mesma de sem o respiro."""
-    import test_galeria_revisao as tr
-    ctx, kv, fs = tr._job(*tr._kv_c(), [('v', 300, 1050)])
+    ctx, kv, fs = agd.job(*agd.kv_c(), [('v', 300, 1050)])
     cf = mg._contexto_da_galeria(ctx, kv, fs['v'], **KW)
     assert cf['quadro_do_fluxo'] != cf['quadro']
     empates = 0
@@ -1702,9 +1701,9 @@ def test_versao_centralizada_guarda_no_centro_a_marca_que_o_kv_centrava_no_texto
     marca da gemea centralizada de cada candidata em colunas fica no eixo do texto, e a versao centralizada sai igual a
     regular, entao a regra da repetida a tira e a galeria fica so com as regulares. Sem a regra, a marca ia para o
     comeco do titulo, e a versao centralizada entrava em 2o lugar com essa unica mudanca."""
-    laudo, funcoes, ancoras, _f = tgg.kv_b()
+    laudo, funcoes, ancoras, _f = agal.kv_b()
     ctx, r, fs = _job(laudo, funcoes, [('v1080x1920', 1080, 1920), ('v300x600', 300, 600), ('s160x600', 160, 600),
-                                       ('v300x1050', 300, 1050)], regras=tgg.REGRAS, ancoras=ancoras)
+                                       ('v300x1050', 300, 1050)], regras=agal.REGRAS, ancoras=ancoras)
     kv = r['kv']
     vistos = 0
     for fid, f in fs.items():
@@ -2281,7 +2280,9 @@ def test_versao_com_a_chamada_na_base_na_familia_de_dois_membros_e_a_da_galeria_
     estrutura forcada valia em todo passo da busca da escala da linha, que terminava em outra escala: o cartao da
     familia saia ate 264 px longe do da galeria e com a falha distancia_menor_que_na_mestre."""
     fmts = [('h1280x720', 1280, 720), ('h1920x1080', 1920, 1080)]
-    ctx, r, fs = _job(_laudo(1080, 1920, CAMADAS_DESTAQUE_E_LEGAL_EM_PE), FUNCOES_DESTAQUE_E_LEGAL_EM_PE, fmts,
+    # a caixa 817.6 nao e inteira como no laudo/1: o laudo fica sem a validacao do contrato
+    la = _laudo(1080, 1920, CAMADAS_DESTAQUE_E_LEGAL_EM_PE, validar=False)
+    ctx, r, fs = _job(la, FUNCOES_DESTAQUE_E_LEGAL_EM_PE, fmts,
                       ancoras=dict(ANCORAS, texto_legal=('esquerda', 'base')))
     kv = r['kv']
     vid = 'outra_estrutura__chamada_na_base'

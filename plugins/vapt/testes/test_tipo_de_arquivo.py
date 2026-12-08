@@ -13,40 +13,17 @@ Criterios cobertos aqui:
 """
 import pytest
 
-import test_specs as tsp
-import test_tela_lido as tl
+from apoio import lido as alid
+from apoio import tipos as atip
 from vapt import contratos
 from vapt.tela import estado as te
 from vapt.tela import tarefas as tt
 
-SO_MEDIDA = 'Formato\n1080x1920\n300x600\n'
-COM_TIPO = 'Formato;Tipos de arquivo\n1080x1920;JPG\n'
-
-
-def _job(tmp_path, texto):
-    from vapt.specs import importar
-    job = tsp._job(tmp_path, {'portal/folha.csv': texto})
-    importar.importar(job)
-    tl._laudo_de_mentira(job)
-    return job
-
-
-def _confirmar_tudo(job):
-    """Confirma pela tela, em lote, os valores simples da folha (as medidas)."""
-    ids = [x['valor_id'] for x in te.specs_pendentes(job) if x['em_lote']]
-    if not ids:
-        return
-    s = tl._servidor(job)
-    try:
-        assert tl._ato(s, 'spec_valores', {'valor_ids': ids})[:2] == (200, 200)
-    finally:
-        s.parar()
-
 
 @pytest.fixture
 def job_so_medida(tmp_path):
-    job = _job(tmp_path, SO_MEDIDA)
-    _confirmar_tudo(job)
+    job = atip.job(tmp_path, atip.SO_MEDIDA)
+    atip.confirmar_tudo(job)
     return job
 
 
@@ -60,12 +37,12 @@ def test_escolha_na_tela_grava_e_chega_a_folha_confirmada(job_so_medida):
     from vapt.specs import importar
     lista = te.formatos_sem_tipo(job_so_medida)
     chaves = [x['chave'] for x in lista]
-    s = tl._servidor(job_so_medida)
+    s = alid.servidor(job_so_medida)
     try:
-        c1, c2, p = tl._ato(s, 'spec_tipos', {'formatos': chaves, 'tipos': ['jpg']})
+        c1, c2, p = alid.ato(s, 'spec_tipos', {'formatos': chaves, 'tipos': ['jpg']})
         assert (c1, c2) == (200, 200)
         assert 'podem sair em JPEG' in p['texto'] and '1080x1920' in p['texto'], p
-        assert not any(x in p['texto'] + p['titulo'] for x in tl.PROIBIDOS), p
+        assert not any(x in p['texto'] + p['titulo'] for x in alid.PROIBIDOS), p
     finally:
         s.parar()
     acoes = [a for a in importar.ler_confirmacoes(job_so_medida)['acoes'] if a['acao'] == 'escolher_tipos']
@@ -87,17 +64,17 @@ def test_escolha_na_tela_grava_e_chega_a_folha_confirmada(job_so_medida):
 def test_escolha_seguinte_troca_a_anterior(job_so_medida):
     lista = te.formatos_sem_tipo(job_so_medida)
     um = lista[0]['chave']
-    s = tl._servidor(job_so_medida)
+    s = alid.servidor(job_so_medida)
     try:
-        assert tl._ato(s, 'spec_tipos', {'formatos': [um], 'tipos': ['jpg']})[:2] == (200, 200)
-        c1, c2, p = tl._ato(s, 'spec_tipos', {'formatos': [um], 'tipos': ['png', 'jpg']})
+        assert alid.ato(s, 'spec_tipos', {'formatos': [um], 'tipos': ['jpg']})[:2] == (200, 200)
+        c1, c2, p = alid.ato(s, 'spec_tipos', {'formatos': [um], 'tipos': ['png', 'jpg']})
         assert (c1, c2) == (200, 200)
         assert 'pode sair em JPEG e PNG' in p['texto'] and 'passa a JPEG' in p['texto'], p
         # 0.17.3: a janela diz o tipo de antes e que o render e a aprovacao caem
         assert '(era JPEG)' in p['texto'] and 'pede render e aprovação de novo' in p['texto'], p
         # revisao da 0.17.3: a mesma escolha de novo e recusada, sem gravar (trocaria a hora da confirmacao e a
         # impressao do formato sem nada mudar)
-        assert tl._ato(s, 'spec_tipos', {'formatos': [um], 'tipos': ['jpg', 'png']})[0] == 403
+        assert alid.ato(s, 'spec_tipos', {'formatos': [um], 'tipos': ['jpg', 'png']})[0] == 403
     finally:
         s.parar()
     from vapt.specs import importar
@@ -109,21 +86,21 @@ def test_escolha_seguinte_troca_a_anterior(job_so_medida):
 def test_pedido_fora_da_regra_e_recusado_sem_gravar(job_so_medida):
     from vapt.specs import importar
     um = te.formatos_sem_tipo(job_so_medida)[0]['chave']
-    s = tl._servidor(job_so_medida)
+    s = alid.servidor(job_so_medida)
     try:
         for dados in ({'formatos': [], 'tipos': ['jpg']}, {'formatos': [um], 'tipos': []},
                       {'formatos': [um], 'tipos': ['gif']}, {'formatos': [um, um], 'tipos': ['jpg']},
                       {'formatos': ['nao-existe'], 'tipos': ['jpg']}, {'formatos': [um], 'tipos': ['jpg', 'jpg']},
                       {'formatos': um, 'tipos': ['jpg']}, {'formatos': [um]}):
-            assert tl._ato(s, 'spec_tipos', dados)[0] == 403, dados
+            assert alid.ato(s, 'spec_tipos', dados)[0] == 403, dados
     finally:
         s.parar()
     assert not [a for a in importar.ler_confirmacoes(job_so_medida)['acoes'] if a['acao'] == 'escolher_tipos']
 
 
 def test_folha_que_diz_o_tipo_nao_pede_escolha(tmp_path):
-    job = _job(tmp_path, COM_TIPO)
-    _confirmar_tudo(job)
+    job = atip.job(tmp_path, atip.COM_TIPO)
+    atip.confirmar_tudo(job)
     assert te.formatos_sem_tipo(job) == []
 
 
@@ -140,4 +117,4 @@ def test_mensagem_do_aprovar_no_plural_com_o_motivo():
         {'id': 'b', 'nome': '300x150', 'codigos': ['contrato_desatualizado']}]})
     assert 'tipo de arquivo do formato 300x250' in misto and 'O formato 300x150 mudou' in misto, misto
     for texto in [um, varios, misto] + [p for par in tt.TEXTOS_DA_FALHA_DO_APROVAR.values() for p in par]:
-        assert not any(x in texto for x in tl.PROIBIDOS), texto
+        assert not any(x in texto for x in alid.PROIBIDOS), texto

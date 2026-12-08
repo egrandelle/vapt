@@ -15,60 +15,26 @@ import json
 
 import pytest
 
-import test_confirmacao_da_galeria as tcg
-import test_tela_salvar as tsv
-from test_tela_salvar import job, modelo  # noqa: F401  (as fixtures do job sintetico)
+from apoio import confirmacao as aconf
+from apoio import kv_hostil as ahos
+from apoio import sem_confirmacao as asem
 from vapt import contratos, humano
 from vapt.briefing import modelo as mb
 from vapt.derivacao import nucleo as nd
 from vapt.entrega import portao
 from vapt.render import execucao
 from vapt.tela import ato_render as tar
-from vapt.tela import rascunho as tr
 from vapt.tela import tarefas as tt
-
-IDS = [fid for fid, _w, _h in tsv.FORMATOS]
-VERTICAIS = [fid for fid, _w, _h in tsv.VERTICAIS]
-# nada de comando para o DA, de arquivo, de travessao, de codigo nem de Trezion (os de test_tela_ato_render)
-PROIBIDOS = ('"vapt', 'vapt render', '--', 'Rode', 'rode ', 'terminal', 'comando', '.json', 'render/',
-             'familia_sem_confirmacao', chr(0x2013), chr(0x2014), 'Trezion', '?')
-
-
-def _proposta(job, fid):
-    d = tsv._deriv(job, fid)
-    return d.get('caminho') in ('galeria', 'familia'), (d.get('proposta') or {}).get('confirmada')
-
-
-def _de_antes_so(job, formatos):
-    """Como test_confirmacao_da_galeria._de_antes, so na familia que tem os formatos: a confirmacao dela sem a versao
-    da galeria no rascunho e no briefing. Depois, o "vapt derivar" grava a proposta dela sem a confirmacao."""
-    alvo = set(formatos)
-    arq = job / tr.ARQUIVO
-    dados = json.loads(arq.read_text(encoding='utf-8'))
-    for f in dados['familias'].values():
-        if alvo & set(f.get('formatos') or []) and isinstance(f.get('confirmacao'), dict):
-            f['confirmacao'] = tcg._sem_a_galeria(f['confirmacao'])
-    contratos.gravar(arq, dados, tr.ESQUEMA)
-    b = mb.ler(job)
-    for c in b['composicoes']:
-        if alvo & set(c['formatos']):
-            c['confirmacao'] = tcg._sem_a_galeria(c['confirmacao'])
-    contratos.gravar(job / mb.ARQUIVO, b, mb.ESQUEMA)
-    nd.derivar(job)
 
 
 @pytest.fixture
-def sem_familia(job, modelo):
-    """O job com todas as familias confirmadas na tela (modo de teste) e a familia vertical de antes da 0.19.4,
-    derivado de novo. Devolve (job, formatos sem confirmacao, formatos confirmados)."""
-    tcg._salvo(job, modelo)
-    _de_antes_so(job, VERTICAIS)
-    fora = [fid for fid in IDS if _proposta(job, fid) == (True, False)]
-    dentro = [fid for fid in IDS if fid not in fora]
-    # o caso: a familia vertical saiu da galeria sem a confirmacao; as outras seguem confirmadas
-    assert fora and set(fora) <= set(VERTICAIS), fora
-    assert dentro and all(_proposta(job, fid)[1] is not False for fid in dentro), dentro
-    return job, fora, dentro
+def job(job_hostil):
+    return job_hostil
+
+
+@pytest.fixture(scope='module')
+def modelo(modelo_hostil):
+    return modelo_hostil
 
 
 @pytest.fixture
@@ -95,15 +61,6 @@ def _tarefa(formatos):
     return tt.Tarefa('render', formatos, marcador=False)
 
 
-def _nomes(job, fids):
-    return [tar._formatos_do_briefing(job)[f] for f in fids]
-
-
-def _sem_proibido(texto):
-    for p in PROIBIDOS:
-        assert p not in texto, (p, texto)
-
-
 def _eventos(job):
     return [json.loads(x) for x in (job / 'log' / 'eventos.jsonl').read_text(encoding='utf-8').splitlines()]
 
@@ -111,13 +68,13 @@ def _eventos(job):
 # ------------------------------------------------------------------ a regra e a da entrega
 def test_a_regra_do_render_e_a_da_entrega(sem_familia):
     job, fora, dentro = sem_familia
-    b = tcg._do_da(mb.ler(job))
+    b = aconf.do_da(mb.ler(job))
     for fid in fora:
         assert execucao.sem_familia_confirmada(job, fid) and portao.proposta_sem_confirmacao(job, fid), fid
-        assert 'proposta_sem_confirmacao' in tcg._codigos(portao.conferir_familia(job, b, fid)), fid
+        assert 'proposta_sem_confirmacao' in aconf.codigos(portao.conferir_familia(job, b, fid)), fid
     for fid in dentro:
         assert not execucao.sem_familia_confirmada(job, fid), fid
-        assert 'proposta_sem_confirmacao' not in tcg._codigos(portao.conferir_familia(job, b, fid)), fid
+        assert 'proposta_sem_confirmacao' not in aconf.codigos(portao.conferir_familia(job, b, fid)), fid
     # a origem nunca e proposta de familia
     assert not execucao.sem_familia_confirmada(job, 'origem')
 
@@ -130,15 +87,15 @@ def test_o_render_pula_o_que_a_entrega_recusa_pela_familia_inclusive_o_formato_d
     import argparse
 
     from vapt import render as cli_render
-    tcg._salvo(job, modelo)
-    _de_antes_so(job, ['mesma'])
-    d = tsv._deriv(job, 'mesma')
+    aconf.salvo(job, modelo)
+    asem.de_antes_so(job, ['mesma'])
+    d = ahos.deriv(job, 'mesma')
     assert d['caminho'] not in ('galeria', 'familia') and d['proposta']['confirmada'] is False
     assert not portao.proposta_sem_confirmacao(job, 'mesma')
     # a mesma regra: com a confirmacao do DA na janela, o render pula exatamente o que a entrega recusa pela familia
-    b = tcg._do_da(mb.ler(job))
-    for fid in IDS:
-        recusa = bool(tcg._codigos(portao.conferir_familia(job, b, fid)))
+    b = aconf.do_da(mb.ler(job))
+    for fid in asem.IDS:
+        recusa = bool(aconf.codigos(portao.conferir_familia(job, b, fid)))
         assert execucao.sem_familia_confirmada(job, fid) == recusa, fid
     assert execucao.sem_familia_confirmada(job, 'mesma')
     # a tela: o pedido so com ele nao faz nada e diz isso
@@ -158,17 +115,17 @@ def test_job_de_antes_sem_derivar_manda_confirmar_a_familia(job, modelo):
     """O job gravado antes da 0.19.4, aberto sem o "vapt derivar": as derivacoes ainda levam a proposta confirmada,
     mas as familias do briefing nao valem mais. O pedido diz que os formatos ficam sem arte e manda confirmar a
     familia (e nao so salvar de novo)."""
-    tcg._salvo(job, modelo)
-    tcg._de_antes(job)
-    assert not any(portao.proposta_sem_confirmacao(job, fid) for fid in IDS)
-    assert all(execucao.sem_familia_confirmada(job, fid) for fid in IDS)
+    aconf.salvo(job, modelo)
+    aconf.de_antes(job)
+    assert not any(portao.proposta_sem_confirmacao(job, fid) for fid in asem.IDS)
+    assert all(execucao.sem_familia_confirmada(job, fid) for fid in asem.IDS)
     with pytest.raises(tar.ErroAtoRender) as e:
-        tar.ato_de_render(job).preparar({'formatos': IDS}, _tarefa(IDS))
+        tar.ato_de_render(job).preparar({'formatos': asem.IDS}, _tarefa(asem.IDS))
     assert e.value.motivo == 'familia_sem_confirmacao'
     texto = tt.texto_do_motivo(e.value.motivo, e.value.resposta)
-    assert texto == '%s %s' % (tt.texto_sem_arte(_nomes(job, IDS)), tt.NADA_RENDERIZADO)
+    assert texto == '%s %s' % (tt.texto_sem_arte(asem.nomes(job, asem.IDS)), tt.NADA_RENDERIZADO)
     assert 'Confirme as famílias' in texto and 'Salvar e seguir' in texto
-    _sem_proibido(texto)
+    asem.sem_proibido(texto)
 
 
 def test_excecoes_da_entrega_o_modo_de_teste_e_o_briefing_sem_familias_renderizam(job, modelo):
@@ -176,12 +133,12 @@ def test_excecoes_da_entrega_o_modo_de_teste_e_o_briefing_sem_familias_renderiza
     a recusa, pela origem gravada no briefing. O briefing de teste sem as familias da tela nao tem proposta."""
     nd.derivar(job)
     assert mb.ler(job).get('composicoes') is None
-    assert not any(execucao.sem_familia_confirmada(job, fid) for fid in IDS)
-    tcg._salvo(job, modelo)
-    assert any(_proposta(job, fid)[0] for fid in IDS)
-    assert not any(execucao.sem_familia_confirmada(job, fid) for fid in IDS)
+    assert not any(execucao.sem_familia_confirmada(job, fid) for fid in asem.IDS)
+    aconf.salvo(job, modelo)
+    assert any(asem.proposta(job, fid)[0] for fid in asem.IDS)
+    assert not any(execucao.sem_familia_confirmada(job, fid) for fid in asem.IDS)
     b = mb.ler(job)
-    assert all('familia_sem_confirmacao' in tcg._codigos(portao.conferir_familia(job, b, fid)) for fid in IDS)
+    assert all('familia_sem_confirmacao' in aconf.codigos(portao.conferir_familia(job, b, fid)) for fid in asem.IDS)
 
 
 # ------------------------------------------------------------------ a tela: o pedido e o lote
@@ -192,12 +149,12 @@ def test_pedido_deixa_fora_a_familia_sem_confirmacao_e_diz_por_que(sem_familia):
     assert set(preparado['guardado']) == set(dentro)
     vista = preparado['vista']
     assert [f['id'] for f in vista['formatos']] == dentro
-    assert vista['sem_familia'] == [{'id': f, 'nome': n} for f, n in zip(fora, _nomes(job, fora))]
+    assert vista['sem_familia'] == [{'id': f, 'nome': n} for f, n in zip(fora, asem.nomes(job, fora))]
     texto = preparado['texto']
-    frase = tt.texto_sem_arte(_nomes(job, fora))
+    frase = tt.texto_sem_arte(asem.nomes(job, fora))
     assert frase in texto and 'sem arte' in frase and 'Confirme' in frase and 'render de novo' in frase
-    assert all(n in frase for n in _nomes(job, fora)) and not any(n in frase for n in _nomes(job, dentro))
-    _sem_proibido(texto)
+    assert all(n in frase for n in asem.nomes(job, fora)) and not any(n in frase for n in asem.nomes(job, dentro))
+    asem.sem_proibido(texto)
     # o pedido nao grava nada no job
     assert not (job / 'render').exists()
 
@@ -207,10 +164,10 @@ def test_pedido_com_todos_fora_nao_faz_nada_e_diz_isso(sem_familia):
     with pytest.raises(tar.ErroAtoRender) as e:
         tar.ato_de_render(job).preparar({'formatos': fora}, _tarefa(fora))
     assert e.value.motivo == 'familia_sem_confirmacao'
-    assert e.value.resposta == {'formatos': [{'id': f, 'nome': n} for f, n in zip(fora, _nomes(job, fora))]}
+    assert e.value.resposta == {'formatos': [{'id': f, 'nome': n} for f, n in zip(fora, asem.nomes(job, fora))]}
     texto = tt.texto_do_motivo(e.value.motivo, e.value.resposta)
-    assert texto == '%s %s' % (tt.texto_sem_arte(_nomes(job, fora)), tt.NADA_RENDERIZADO)
-    _sem_proibido(texto)
+    assert texto == '%s %s' % (tt.texto_sem_arte(asem.nomes(job, fora)), tt.NADA_RENDERIZADO)
+    asem.sem_proibido(texto)
     assert tt.TEXTOS_POR_MOTIVO['familia_sem_confirmacao'].endswith(tt.NADA_RENDERIZADO)
     assert not (job / 'render').exists()
 
@@ -224,7 +181,7 @@ def test_lote_renderiza_so_os_confirmados_e_gasta_o_selo_dos_outros(sem_familia,
     disparos = {f: humano.exigir_tela('render', sessao, confirmado=True, alvo=f) for f in pedido}
     resposta = ato.executar(disparos, {'formatos': pedido}, t, preparado)
     assert renders == dentro and resposta['feitos'] == dentro
-    assert resposta['sem_familia'] == [{'id': f, 'nome': n} for f, n in zip(fora, _nomes(job, fora))]
+    assert resposta['sem_familia'] == [{'id': f, 'nome': n} for f, n in zip(fora, asem.nomes(job, fora))]
     assert resposta['mudaram'] == [] and resposta['pararam'] == {}
     for f in pedido:
         with pytest.raises(humano.ErroHumano):
@@ -234,9 +191,9 @@ def test_lote_renderiza_so_os_confirmados_e_gasta_o_selo_dos_outros(sem_familia,
     # o fim do lote na tela: o render terminou, e a frase diz os formatos sem arte e o que fazer
     t.situacao, t.resposta = 'feita', resposta
     v = t.vista()
-    assert v['texto'] == '%s %s' % (tt.TEXTOS_POR_TAREFA['render']['feita'], tt.texto_sem_arte(_nomes(job, fora)))
+    assert v['texto'] == '%s %s' % (tt.TEXTOS_POR_TAREFA['render']['feita'], tt.texto_sem_arte(asem.nomes(job, fora)))
     assert v['faltam'] == fora
-    _sem_proibido(v['texto'])
+    asem.sem_proibido(v['texto'])
 
 
 def test_familia_que_cai_depois_do_pedido_tambem_fica_sem_arte(sem_familia, sessao, renders):
@@ -244,7 +201,7 @@ def test_familia_que_cai_depois_do_pedido_tambem_fica_sem_arte(sem_familia, sess
     confere de novo e nao manda o formato ao render (o contrato nao muda: a confirmacao e carimbo)."""
     job, fora, dentro = sem_familia
     ato = tar.ato_de_render(job)
-    alvo = next(f for f in dentro if _proposta(job, f) == (True, True))
+    alvo = next(f for f in dentro if asem.proposta(job, f) == (True, True))
     t = _tarefa(dentro)
     preparado = ato.preparar({'formatos': dentro}, t)['guardado']
     assert set(preparado) == set(dentro)
@@ -263,21 +220,21 @@ def test_familia_que_cai_depois_do_pedido_tambem_fica_sem_arte(sem_familia, sess
 def test_lote_em_que_todos_caem_diz_que_nada_foi_renderizado(job, modelo, sessao, renders):
     """O preparo viu a familia confirmada; antes do Confirmar, ela deixou de estar. Nenhum formato vai ao render, e o
     fim do lote diz isso, como o pedido diria (e nao "O render terminou")."""
-    tcg._salvo(job, modelo)
+    aconf.salvo(job, modelo)
     ato = tar.ato_de_render(job)
-    t = _tarefa(VERTICAIS)
-    preparado = ato.preparar({'formatos': VERTICAIS}, t)['guardado']
-    assert set(preparado) == set(VERTICAIS)
-    _de_antes_so(job, VERTICAIS)
-    disparos = {f: humano.exigir_tela('render', sessao, confirmado=True, alvo=f) for f in VERTICAIS}
-    resposta = ato.executar(disparos, {'formatos': VERTICAIS}, t, preparado)
+    t = _tarefa(asem.VERTICAIS)
+    preparado = ato.preparar({'formatos': asem.VERTICAIS}, t)['guardado']
+    assert set(preparado) == set(asem.VERTICAIS)
+    asem.de_antes_so(job, asem.VERTICAIS)
+    disparos = {f: humano.exigir_tela('render', sessao, confirmado=True, alvo=f) for f in asem.VERTICAIS}
+    resposta = ato.executar(disparos, {'formatos': asem.VERTICAIS}, t, preparado)
     assert renders == [] and resposta['feitos'] == []
-    assert [x['id'] for x in resposta['sem_familia']] == VERTICAIS
+    assert [x['id'] for x in resposta['sem_familia']] == asem.VERTICAIS
     t.situacao, t.resposta = 'feita', resposta
     texto = t.vista()['texto']
-    assert texto == '%s %s' % (tt.texto_sem_arte(_nomes(job, VERTICAIS)), tt.NADA_RENDERIZADO)
+    assert texto == '%s %s' % (tt.texto_sem_arte(asem.nomes(job, asem.VERTICAIS)), tt.NADA_RENDERIZADO)
     assert tt.TEXTOS_POR_TAREFA['render']['feita'] not in texto
-    _sem_proibido(texto)
+    asem.sem_proibido(texto)
 
 
 def test_lote_que_para_por_outro_motivo_diz_tambem_os_sem_arte():
@@ -303,7 +260,7 @@ def test_frase_no_singular_e_no_plural():
     for texto in (um, dois, tt.TEXTOS_POR_MOTIVO['familia_sem_confirmacao']):
         assert 'Salvar e seguir' in texto and texto.index('Confirme') < texto.index('Salvar e seguir'), texto
     for texto in (um, dois):
-        _sem_proibido(texto)
+        asem.sem_proibido(texto)
 
 
 # ------------------------------------------------------------------ o motor: a ultima trava e o comando

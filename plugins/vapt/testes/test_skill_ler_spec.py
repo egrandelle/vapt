@@ -17,7 +17,7 @@ import re
 from pathlib import Path
 
 from vapt import contratos
-from apoio_skills import (ATOS_DO_DA, LEGIVEIS_NO_JOB, LIMITE_DE_LINHAS, PASSOS_COMUNS, chamadas_do_motor,
+from apoio.skills import (ATOS_DO_DA, LEGIVEIS_NO_JOB, LIMITE_DE_LINHAS, PASSOS_COMUNS, chamadas_do_motor,
                           frontmatter, passos_citados, passos_por_nome, problemas_de_texto, subcomando,
                           texto_com_comuns)
 
@@ -278,8 +278,8 @@ def _esteira(pasta):
 
 
 def _job_com_folha(tmp_path):
-    import test_specs_apoio as apoio
-    from conftest import psd_minimo
+    from apoio import specs as apoio
+    from apoio.material import psd_minimo
     from vapt.job import nucleo
     origem = tmp_path / 'origem-specs' / 'veiculador'
     origem.mkdir(parents=True)

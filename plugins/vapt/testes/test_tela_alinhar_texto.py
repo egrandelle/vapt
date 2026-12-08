@@ -13,15 +13,21 @@ Criterios cobertos aqui:
 Tudo sintetico: o KV de duas linhas (HH e HHH, a esquerda) e a fonte de autoteste do motor."""
 import pytest
 
-import test_render_texto_editado as tre
-import test_tela_edicao as ted
-import test_tela_galeria as tg
-import test_tela_grupo as tgr
-import test_tela_palco as tp
+from apoio import leitura as alei
+from apoio import pagina as apag
 from vapt.tela import estado as te
 
-modelo = tre.modelo
-job = tre.job
+
+@pytest.fixture(scope='module')
+def modelo(modelo_duas_linhas):
+    return modelo_duas_linhas
+
+
+@pytest.fixture
+def job(job_duas_linhas_copia):
+    return job_duas_linhas_copia
+
+
 BOTOES = ('ed-tx-esquerda', 'ed-tx-centro', 'ed-tx-direita')
 TOL_PX = 1.0  # numero-neutro: px da tela, o arredondamento do desenho
 # as linhas do texto escolhido no palco: o retangulo do texto de cada linha (o avanco), em px da tela
@@ -46,7 +52,7 @@ def _linhas(pg, el):
 
 def _clicar(pg, botao):
     pg.evaluate('i => document.getElementById(i).click()', botao)
-    ted._esperar_salvo(pg)
+    apag.esperar_salvo(pg)
 
 
 def _caixa_tinta(pg):
@@ -61,15 +67,15 @@ def test_alinhar_o_texto_na_tela_do_chromium(job, modelo):
     from vapt.tela import atos as ta
     from vapt.tela import servidor as ts
     conteudo = te.montar(job)
-    gid = tre._familia_de(conteudo, 'mesma')
-    el = tre._titulo(conteudo, gid)
+    gid = alei.familia_de(conteudo, 'mesma')
+    el = alei.titulo(conteudo, gid)
     navegador.apontar_playwright()
     with ts.ServidorTela(conteudo, pasta=job, modo_teste=True,
                          atos=ta.atos_do_job(job, conteudo=conteudo)) as srv, sync_playwright() as pw:
-        nav, pg = tp._pagina_da_tela(pw, srv, 1600, 900)  # numero-neutro: janela do teste
+        nav, pg = apag.pagina_da_tela(pw, srv, 1600, 900)  # numero-neutro: janela do teste
         try:
-            tg._abrir(pg, conteudo['estado'], 'mesma')
-            tp._esperar(pg, '() => document.documentElement.dataset.previa === "pronta" ? "1" : ""')
+            apag.abrir(pg, conteudo['estado'], 'mesma')
+            apag.esperar(pg, '() => document.documentElement.dataset.previa === "pronta" ? "1" : ""')
             # sem nada escolhido, os tres botoes ficam desligados, com o nome no title e no leitor de tela
             assert all(pg.evaluate('i => document.getElementById(i).disabled', b) for b in BOTOES)
             nomes = [pg.evaluate('i => [document.getElementById(i).title, document.getElementById(i)'
@@ -80,9 +86,9 @@ def test_alinhar_o_texto_na_tela_do_chromium(job, modelo):
             # os botoes ficam em blocos, e a ordem e a de todo elemento com id na linha)
             ordem = pg.evaluate('() => Array.from(document.querySelectorAll(".barra-grupo [id]")).map(n => n.id)')
             assert ordem.index('ed-alinhar-texto') == ordem.index('ed-quebra') + 1
-            x, y = tgr._ponto(pg, el)
+            x, y = apag.ponto(pg, el)
             pg.mouse.click(x, y)
-            tp._esperar(pg, '() => document.getElementById("ed-tx-esquerda").disabled ? "" : "1"')
+            apag.esperar(pg, '() => document.getElementById("ed-tx-esquerda").disabled ? "" : "1"')
             assert pg.evaluate(JS_PRESSIONADO) == ['ed-tx-esquerda']
             antes = _linhas(pg, el)
             tinta_antes = _caixa_tinta(pg)
@@ -90,7 +96,7 @@ def test_alinhar_o_texto_na_tela_do_chromium(job, modelo):
             assert antes[0][0] == pytest.approx(antes[1][0], abs=TOL_PX)
             # a direita: uma edicao so; a linha mais larga fica no lugar, e a curta termina na borda direita dela
             _clicar(pg, 'ed-tx-direita')
-            assert tgr._edicoes(job, gid) == [{'elemento': el, 'acao': 'alinhar_texto', 'alinhamento': 'direita'}]
+            assert alei.edicoes(job, gid) == [{'elemento': el, 'acao': 'alinhar_texto', 'alinhamento': 'direita'}]
             depois = _linhas(pg, el)
             assert depois[1] == pytest.approx(antes[1], abs=TOL_PX), (depois, antes)
             assert depois[0][1] == pytest.approx(depois[1][1], abs=TOL_PX), depois
@@ -101,43 +107,43 @@ def test_alinhar_o_texto_na_tela_do_chromium(job, modelo):
             # o clique no alinhamento de agora nao grava nada
             pg.evaluate('() => document.getElementById("ed-tx-direita").click()')
             assert 'já está' in pg.evaluate('() => document.getElementById("ed-mensagem").textContent')
-            assert len(tgr._edicoes(job, gid)) == 1
+            assert len(alei.edicoes(job, gid)) == 1
             # o clique seguido no mesmo texto fica na mesma edicao: ao centro
             _clicar(pg, 'ed-tx-centro')
-            assert tgr._edicoes(job, gid) == [{'elemento': el, 'acao': 'alinhar_texto', 'alinhamento': 'centro'}]
+            assert alei.edicoes(job, gid) == [{'elemento': el, 'acao': 'alinhar_texto', 'alinhamento': 'centro'}]
             meio = _linhas(pg, el)
             assert meio[1] == pytest.approx(antes[1], abs=TOL_PX)
             assert (meio[0][0] + meio[0][1]) / 2 == pytest.approx((meio[1][0] + meio[1][1]) / 2, abs=TOL_PX)
             # voltar ao do KV tira a edicao
             _clicar(pg, 'ed-tx-esquerda')
-            assert tgr._edicoes(job, gid) == []
+            assert alei.edicoes(job, gid) == []
             assert 'voltou ao alinhamento do KV' in pg.evaluate(
                 '() => document.getElementById("ed-mensagem").textContent')
             assert sum(_linhas(pg, el), []) == pytest.approx(sum(antes, []), abs=TOL_PX)
             # Desfazer volta ao KV
             _clicar(pg, 'ed-tx-direita')
-            assert len(tgr._edicoes(job, gid)) == 1
+            assert len(alei.edicoes(job, gid)) == 1
             pg.evaluate('() => document.getElementById("ed-desfazer").click()')
-            ted._esperar_salvo(pg)
-            assert tgr._edicoes(job, gid) == []
-            tp._esperar(pg, '() => document.getElementById("ed-tx-esquerda").getAttribute("aria-pressed") === "true"'
+            apag.esperar_salvo(pg)
+            assert alei.edicoes(job, gid) == []
+            apag.esperar(pg, '() => document.getElementById("ed-tx-esquerda").getAttribute("aria-pressed") === "true"'
                             ' ? "1" : ""')
             assert sum(_linhas(pg, el), []) == pytest.approx(sum(antes, []), abs=TOL_PX)
             # com o grupo (o texto e o quadrado), os botoes desligam e dizem por que
             outro = next(e['id'] for e in conteudo['editar']({'familia': gid, 'versao': None, 'edicoes': []})
                          ['membros'][0]['palco']['elementos'] if e['funcao'] == 'logo_principal')
-            tgr._shift_clique(pg, outro)
-            tp._esperar(pg, '() => document.getElementById("ed-tx-esquerda").disabled ? "1" : ""')
+            apag.shift_clique(pg, outro)
+            apag.esperar(pg, '() => document.getElementById("ed-tx-esquerda").disabled ? "1" : ""')
             assert pg.evaluate('() => document.getElementById("ed-tx-centro").title') == \
                 'Para alinhar o texto, escolha um elemento só.'
             # o logo sozinho nao tem texto para alinhar
-            x, y = tgr._ponto(pg, outro)
+            x, y = apag.ponto(pg, outro)
             pg.mouse.click(x, y)
-            tp._esperar(pg, '() => document.getElementById("ed-tx-esquerda").disabled ? "1" : ""')
+            apag.esperar(pg, '() => document.getElementById("ed-tx-esquerda").disabled ? "1" : ""')
             assert pg.evaluate('() => document.getElementById("ed-tx-centro").title') == \
                 'Este elemento não tem texto para alinhar.'
-            texto = pg.evaluate(tp.JS_TEXTO_DA_MOLDURA)
-            assert not tp.IDENTIFICADOR.findall(texto), tp.IDENTIFICADOR.findall(texto)
+            texto = pg.evaluate(apag.JS_TEXTO_DA_MOLDURA)
+            assert not apag.IDENTIFICADOR.findall(texto), apag.IDENTIFICADOR.findall(texto)
             assert '—' not in texto and '–' not in texto
             # a barra cabe nas janelas comuns, sem rolagem de lado
             for w, h in ((1280, 800), (1366, 768)):  # numero-neutro: as janelas comuns
@@ -165,44 +171,44 @@ def test_linha_mais_larga_fica_no_lugar_no_palco_e_o_foco_fica_no_tamanho(job, m
     from vapt.tela import atos as ta
     from vapt.tela import servidor as ts
     conteudo = te.montar(job)
-    gid = tre._familia_de(conteudo, 'mesma')
-    el = tre._titulo(conteudo, gid)
+    gid = alei.familia_de(conteudo, 'mesma')
+    el = alei.titulo(conteudo, gid)
     navegador.apontar_playwright()
     with ts.ServidorTela(conteudo, pasta=job, modo_teste=True,
                          atos=ta.atos_do_job(job, conteudo=conteudo)) as srv, sync_playwright() as pw:
-        nav, pg = tp._pagina_da_tela(pw, srv, 1600, 900)  # numero-neutro: janela do teste
+        nav, pg = apag.pagina_da_tela(pw, srv, 1600, 900)  # numero-neutro: janela do teste
         try:
-            tg._abrir(pg, conteudo['estado'], 'mesma')
-            tp._esperar(pg, '() => document.documentElement.dataset.previa === "pronta" ? "1" : ""')
-            x, y = tgr._ponto(pg, el)
+            apag.abrir(pg, conteudo['estado'], 'mesma')
+            apag.esperar(pg, '() => document.documentElement.dataset.previa === "pronta" ? "1" : ""')
+            x, y = apag.ponto(pg, el)
             pg.mouse.click(x, y)
-            tp._esperar(pg, '() => document.getElementById("ed-tx-esquerda").disabled ? "" : "1"')
+            apag.esperar(pg, '() => document.getElementById("ed-tx-esquerda").disabled ? "" : "1"')
             # (2) o foco: o Tamanho com Enter fica com o foco; o clique no alinhamento que ja vale nao o tira depois
             pg.evaluate('() => document.getElementById("ed-tx-esquerda").click()')
             assert 'já está' in pg.evaluate('() => document.getElementById("ed-mensagem").textContent')
             pg.fill('#ed-tamanho', '90')
             pg.keyboard.press('Enter')
-            ted._esperar_salvo(pg)
-            tp._esperar(pg, '() => document.documentElement.dataset.previa === "pronta" ? "1" : ""')
+            apag.esperar_salvo(pg)
+            apag.esperar(pg, '() => document.documentElement.dataset.previa === "pronta" ? "1" : ""')
             assert pg.evaluate('() => document.activeElement.id') == 'ed-tamanho'
             pg.evaluate('() => document.getElementById("ed-desfazer").click()')
-            ted._esperar_salvo(pg)
+            apag.esperar_salvo(pg)
             # (1) o texto editado HH sobre ' HHH'
             pg.evaluate('() => document.getElementById("ed-texto").click()')
             pg.fill('#ed-campo-texto', 'HH\n HHH')
             pg.evaluate('() => document.getElementById("ed-texto-aplicar").click()')
-            tp._esperar(pg, '() => document.getElementById("editor-texto").hidden ? "1" : ""')
-            ted._esperar_salvo(pg)
-            tp._esperar(pg, '() => document.documentElement.dataset.previa === "pronta" ? "1" : ""')
+            apag.esperar(pg, '() => document.getElementById("editor-texto").hidden ? "1" : ""')
+            apag.esperar_salvo(pg)
+            apag.esperar(pg, '() => document.documentElement.dataset.previa === "pronta" ? "1" : ""')
             antes = _linhas(pg, el)
             for botao in ('ed-tx-direita', 'ed-tx-centro'):
                 _clicar(pg, botao)
-                tp._esperar(pg, '() => document.documentElement.dataset.previa === "pronta" ? "1" : ""')
+                apag.esperar(pg, '() => document.documentElement.dataset.previa === "pronta" ? "1" : ""')
                 depois = _linhas(pg, el)
                 # a linha mais larga (' HHH') fica no lugar
                 assert depois[1] == pytest.approx(antes[1], abs=0.5), (botao, depois, antes)  # numero-neutro: px
                 if botao == 'ed-tx-direita':
                     assert depois[0][1] == pytest.approx(depois[1][1], abs=TOL_PX), depois
-            assert [e['acao'] for e in tgr._edicoes(job, gid)] == ['texto', 'alinhar_texto']
+            assert [e['acao'] for e in alei.edicoes(job, gid)] == ['texto', 'alinhar_texto']
         finally:
             nav.close()

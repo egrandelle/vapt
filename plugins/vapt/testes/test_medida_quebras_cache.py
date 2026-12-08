@@ -13,47 +13,36 @@ Criterios de pronto cobertos aqui:
 Tudo sintetico: o PSD de duas linhas de test_tela_palco e a fonte de autoteste do motor."""
 import copy
 import json
-import re
 
 import pytest
 
-import test_derivacao_apoio as ap
-import test_render_texto_editado as rte
-import test_tela_palco as tp
+from apoio import derivacao as ap
+from apoio import confirmacao as aconf
+from apoio import leitura as alei
+from apoio import material as amat
+from apoio import pagina as apag
+from apoio import texto_editado as atex
 from vapt import contratos
 from vapt.briefing import modelo as mb
 from vapt.chromium import navegador
-from vapt.derivacao import galeria as mg
 from vapt.derivacao import medida_quebras as mm
 from vapt.derivacao import nucleo as nd
 from vapt.derivacao import quebras as mq
-from vapt.fontes import medicao
 from vapt.job import nucleo
 from vapt.tela import estado as te
 
-modelo = rte.modelo
-job = rte.job
-CONF = rte.CONF
+
+@pytest.fixture(scope='module')
+def modelo(modelo_duas_linhas):
+    return modelo_duas_linhas
 
 
 @pytest.fixture
-def espiao(monkeypatch):
-    """Conta as aberturas do Chromium da medida e os textos de cada pagina de medida (o real continua medindo)."""
-    real_conferir, real_montar = navegador.conferir, medicao.montar
-    visto = {'chromium': 0, 'textos': []}
+def job(job_duas_linhas_copia):
+    return job_duas_linhas_copia
 
-    def conferir(*a, **k):
-        visto['chromium'] += 1
-        return real_conferir(*a, **k)
 
-    def montar(textos, *a, **k):
-        visto['textos'].append(len(textos))
-        return real_montar(textos, *a, **k)
-    monkeypatch.setattr(mm.navegador, 'conferir', conferir)
-    monkeypatch.setattr(mm.medicao, 'montar', montar)
-    mm.limpar_cache()
-    yield visto
-    mm.limpar_cache()
+CONF = aconf.confirmacao_do_da()
 
 
 def _briefing(job_, layer_id, *pedidos):
@@ -130,7 +119,7 @@ def test_chave_da_medida_muda_com_o_texto_as_quebras_e_as_faces():
 
 # ------------------------------------------------------------------ a previa da familia com a quebra do rascunho
 def _quebra(conteudo, gid, modelo, manter=(), inseridas=()):
-    el = rte._titulo(conteudo, gid)
+    el = alei.titulo(conteudo, gid)
     return el, {'elemento': el, 'layer_id': modelo['layer_id'], 'manter': list(manter),
                 'inseridas': list(inseridas), 'origem': 'da', 'aprovada': True}
 
@@ -142,28 +131,28 @@ def _linhas_do_texto(palco, layer_id):
 
 def test_previa_mede_a_quebra_do_rascunho_uma_vez_e_junta_as_linhas(job, modelo, espiao):
     conteudo = te.montar(job)
-    gid = rte._familia_de(conteudo, 'mesma')
+    gid = alei.familia_de(conteudo, 'mesma')
     sem = conteudo['editar']({'familia': gid, 'versao': None, 'edicoes': []})
-    assert all(_linhas_do_texto(m['palco'], modelo['layer_id']) == list(tp.LINHAS_DUAS) for m in sem['membros'])
+    assert all(_linhas_do_texto(m['palco'], modelo['layer_id']) == list(amat.LINHAS_DUAS) for m in sem['membros'])
     espiao['chromium'] = 0
     _el, q = _quebra(conteudo, gid, modelo)
     dados = {'familia': gid, 'versao': None, 'edicoes': [], 'quebras': [q]}
     r = conteudo['editar'](dados)
     assert r is not None and r['membros']
     for m in r['membros']:
-        assert _linhas_do_texto(m['palco'], modelo['layer_id']) == [' '.join(tp.LINHAS_DUAS)], m['formato']
+        assert _linhas_do_texto(m['palco'], modelo['layer_id']) == [' '.join(amat.LINHAS_DUAS)], m['formato']
     assert espiao['chromium'] == 1
     # a pagina pede de novo (outra edicao, a mesma quebra): a medida guardada vale
     assert conteudo['editar'](copy.deepcopy(dados))['membros'] and espiao['chromium'] == 1
     # tirar a quebra no rascunho volta as linhas do KV, sem medir
     r0 = conteudo['editar'](dict(dados, quebras=[]))
-    assert all(_linhas_do_texto(m['palco'], modelo['layer_id']) == list(tp.LINHAS_DUAS) for m in r0['membros'])
+    assert all(_linhas_do_texto(m['palco'], modelo['layer_id']) == list(amat.LINHAS_DUAS) for m in r0['membros'])
     assert espiao['chromium'] == 1
 
 
 def test_previa_recusa_quebra_fora_de_espaco_ou_de_outro_elemento(job, modelo, espiao):
     conteudo = te.montar(job)
-    gid = rte._familia_de(conteudo, 'mesma')
+    gid = alei.familia_de(conteudo, 'mesma')
     _el, q = _quebra(conteudo, gid, modelo)
     base = {'familia': gid, 'versao': None, 'edicoes': []}
     # o texto do KV nao tem espaco: nenhuma posicao inserida cabe nele
@@ -183,49 +172,32 @@ def test_previa_recusa_quebra_fora_de_espaco_ou_de_outro_elemento(job, modelo, e
 
 def test_previa_e_derivacao_gravada_usam_a_mesma_medida(job, modelo, espiao):
     conteudo = te.montar(job)
-    gid = rte._familia_de(conteudo, 'mesma')
+    gid = alei.familia_de(conteudo, 'mesma')
     el, q = _quebra(conteudo, gid, modelo)
     r = conteudo['editar']({'familia': gid, 'versao': None, 'edicoes': [], 'quebras': [q]})
     assert espiao['chromium'] == 1
     caixas = {m['formato']: next(e['caixa'] for e in m['palco']['elementos'] if e['id'] == el) for m in r['membros']}
     # "Salvar e seguir" grava a mesma quebra: a derivacao pega a medida guardada, sem abrir o Chromium
-    _el, membros = rte._com_quebra(job, modelo, None, manter=())
+    _el, membros = atex.com_quebra(job, modelo, None, manter=())
     assert espiao['chromium'] == 1
     assert set(membros) == set(caixas)
     for fid in membros:
-        d = rte._deriv(job, fid)
+        d = atex.deriv(job, fid)
         x = next(e for e in d['elementos'] if e['id'] == el)
         assert x['quebras']['familia'][0]['aprovadas'] == []
         assert x['caixa'] == pytest.approx(caixas[fid], abs=0.01), fid  # numero-neutro: o arredondamento do palco
 
 
 # ------------------------------------------------------------------ a pagina
-def test_pagina_manda_a_quebra_e_espera_300_ms_sem_clique():
-    """A pagina leva a quebra do rascunho da familia em cada previa e, quando so a quebra muda, espera 300 ms sem
-    clique antes de pedir (o controle da quebra no palco, C4, chama pedirPreviaDaQuebra)."""
-    from vapt.tela import estatico
-    js = (estatico.PASTA_TELA / 'tela.js').read_text(encoding='utf-8')
-    assert re.search(r'const ESPERA_QUEBRA_MS = 300;', js)
-    corpo = js[js.index('function pedirPrevia()'):js.index('function tirarRecusadas')]
-    assert 'quebras' in corpo and 'clearTimeout(ed.esperaQuebra)' in corpo
-    espera = js[js.index('function pedirPreviaDaQuebra()'):]
-    espera = espera[:espera.index('\n  }\n') + 4]
-    assert 'setTimeout(pedirPrevia, ESPERA_QUEBRA_MS)' in espera
-    # um clique durante a espera recomeca a espera
-    assert re.search(r"addEventListener\('pointerdown', function \(\) \{\s*"
-                     r"if \(ed\.esperaQuebra\) pedirPreviaDaQuebra\(\);", js)
-
-
 @pytest.mark.skipif(__import__('sys').platform != 'win32', reason='o isolador dos filhos roda no Windows')
 def test_pagina_leva_a_quebra_do_rascunho_ao_palco(job, modelo, espiao):
     from playwright.sync_api import sync_playwright
 
-    import test_tela_galeria as tg
     from vapt.tela import atos as ta
     from vapt.tela import rascunho as tr
     from vapt.tela import servidor as ts
     conteudo = te.montar(job)
-    gid = rte._familia_de(conteudo, 'mesma')
+    gid = alei.familia_de(conteudo, 'mesma')
     _el, q = _quebra(conteudo, gid, modelo)
     laudo_sha = tr.laudo_sha256(job)
     familias = {g: {'versao': None, 'confirmada': False, 'edicoes': []} for g in conteudo['familias']}
@@ -235,15 +207,15 @@ def test_pagina_leva_a_quebra_do_rascunho_ao_palco(job, modelo, espiao):
     navegador.apontar_playwright()
     with ts.ServidorTela(conteudo, pasta=job, modo_teste=True,
                          atos=ta.atos_do_job(job, conteudo=conteudo)) as srv, sync_playwright() as pw:
-        nav, pg = tp._pagina_da_tela(pw, srv, 1600, 900)  # numero-neutro: janela do teste
+        nav, pg = apag.pagina_da_tela(pw, srv, 1600, 900)  # numero-neutro: janela do teste
         try:
-            tg._abrir(pg, conteudo['estado'], 'mesma')
-            tp._esperar(pg, '() => document.documentElement.dataset.previa === "pronta" ? "1" : ""')
+            apag.abrir(pg, conteudo['estado'], 'mesma')
+            apag.esperar(pg, '() => document.documentElement.dataset.previa === "pronta" ? "1" : ""')
             linhas = pg.evaluate('() => Array.from(document.querySelectorAll("#palco .texto .linha"))'
                                  '.map(l => l.textContent)')
         finally:
             nav.close()
-    assert ' '.join(tp.LINHAS_DUAS) in linhas, linhas
+    assert ' '.join(amat.LINHAS_DUAS) in linhas, linhas
     assert espiao['chromium'] == 1
     assert json.loads((job / tr.ARQUIVO).read_text(encoding='utf-8'))['familias'][gid]['quebras'] == [q]
 
@@ -253,22 +225,14 @@ def test_previa_sem_quebra_no_pedido_volta_as_linhas_do_kv(job, modelo, espiao):
     """O briefing gravado tem a quebra do DA que junta as linhas; o DA a tira no palco e o rascunho fica sem quebra
     nesta familia. A previa sem o campo quebras e a previa com a lista vazia desenham as linhas do KV, as que "Salvar
     e seguir" grava: a previa nunca volta a quebra do briefing de antes."""
-    rte._com_quebra(job, modelo, None, manter=())
+    atex.com_quebra(job, modelo, None, manter=())
     conteudo = te.montar(job)
-    gid = rte._familia_de(conteudo, 'mesma')
+    gid = alei.familia_de(conteudo, 'mesma')
     sem_campo = conteudo['editar']({'familia': gid, 'versao': None, 'edicoes': []})
     vazia = conteudo['editar']({'familia': gid, 'versao': None, 'edicoes': [], 'quebras': []})
     for r in (sem_campo, vazia):
         assert r['membros']
-        assert all(_linhas_do_texto(m['palco'], modelo['layer_id']) == list(tp.LINHAS_DUAS) for m in r['membros'])
-
-
-def test_pagina_manda_a_lista_de_quebras_mesmo_vazia():
-    """A pagina leva sempre as quebras do rascunho da familia na previa, a lista vazia quando o DA tirou a ultima."""
-    from vapt.tela import estatico
-    js = (estatico.PASTA_TELA / 'tela.js').read_text(encoding='utf-8')
-    corpo = js[js.index('function pedirPrevia()'):js.index('function pedirPreviaDaQuebra')]
-    assert re.search(r"quebras: \(fam && fam\.quebras\) \|\| \[\]", corpo), corpo
+        assert all(_linhas_do_texto(m['palco'], modelo['layer_id']) == list(amat.LINHAS_DUAS) for m in r['membros'])
 
 
 @pytest.mark.skipif(__import__('sys').platform != 'win32', reason='o isolador dos filhos roda no Windows')
@@ -277,14 +241,13 @@ def test_pagina_sem_quebra_no_rascunho_mostra_as_linhas_do_kv(job, modelo):
     quebras do KV). O palco mostra as linhas do KV, as da derivacao que "Salvar e seguir" grava."""
     from playwright.sync_api import sync_playwright
 
-    import test_tela_galeria as tg
     from vapt.tela import atos as ta
     from vapt.tela import rascunho as tr
     from vapt.tela import servidor as ts
     conteudo = te.montar(job)
-    gid = rte._familia_de(conteudo, 'mesma')
+    gid = alei.familia_de(conteudo, 'mesma')
     b = contratos.ler(job / mb.ARQUIVO, 'briefing/1')
-    conf = {'origem': mb.ORIGEM_FIXTURE, 'meio': 'tela', 'em': '2026-11-06T10:00:00', 'galeria': mg.GALERIA_VERSAO}
+    conf = aconf.confirmacao(mb.ORIGEM_FIXTURE, 'tela')
     b['composicoes'] = [{'familia': g, 'formatos': f['formatos'], 'versao': None, 'edicoes': [], 'confirmada': True,
                          'confirmacao': dict(conf)} for g, f in conteudo['familias'].items()]
     b['quebras_por_familia'] = [{'layer_id': modelo['layer_id'], 'familia': gid,
@@ -300,17 +263,17 @@ def test_pagina_sem_quebra_no_rascunho_mostra_as_linhas_do_kv(job, modelo):
     mm.limpar_cache()
     with ts.ServidorTela(conteudo, pasta=job, modo_teste=True,
                          atos=ta.atos_do_job(job, conteudo=conteudo)) as srv, sync_playwright() as pw:
-        nav, pg = tp._pagina_da_tela(pw, srv, 1600, 900)  # numero-neutro: janela do teste
+        nav, pg = apag.pagina_da_tela(pw, srv, 1600, 900)  # numero-neutro: janela do teste
         try:
-            tg._abrir(pg, conteudo['estado'], 'mesma')
-            tp._esperar(pg, '() => document.documentElement.dataset.previa === "pronta" ? "1" : ""')
+            apag.abrir(pg, conteudo['estado'], 'mesma')
+            apag.esperar(pg, '() => document.documentElement.dataset.previa === "pronta" ? "1" : ""')
             linhas = pg.evaluate('() => Array.from(document.querySelectorAll("#palco .texto .linha"))'
                                  '.map(l => l.textContent)')
         finally:
             nav.close()
             mm.limpar_cache()
-    assert ' '.join(tp.LINHAS_DUAS) not in linhas, linhas
-    assert all(x in linhas for x in tp.LINHAS_DUAS), linhas
+    assert ' '.join(amat.LINHAS_DUAS) not in linhas, linhas
+    assert all(x in linhas for x in amat.LINHAS_DUAS), linhas
 
 
 @pytest.mark.parametrize('chromium_falha', [False, True])

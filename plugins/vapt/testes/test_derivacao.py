@@ -14,7 +14,8 @@ import random
 import pytest
 from pathlib import Path
 
-import test_derivacao_apoio as ap
+from apoio import blocos as ablo
+from apoio import derivacao as ap
 from vapt import contratos, limites
 from vapt.briefing import modelo as mb
 from vapt.derivacao import elementos as mel
@@ -371,16 +372,11 @@ def test_colisao_nova_e_inventario_reprovam():
 
 
 # ------------------------------------------------------------------ mestre propria, mestres, base, rotacao
-def _propria(caixas=None):
-    caixas = caixas or {1: [0, 0, 300, 600], 10: [20, 40, 280, 140], 20: [20, 200, 280, 230], 30: [200, 500, 280, 580],
-                        40: [20, 560, 180, 580]}
-    return {'id': 'vertical', 'tipo': 'propria', 'formato': 'v300',
-            'elementos': [{'layer_id': k, 'caixa': v, 'quebras': 'origem'} for k, v in sorted(caixas.items())]}
 
 
 def test_mestre_propria_sai_das_caixas_do_da_e_vira_familia_dos_verticais():
     formatos = [ap.formato('v300', 300, 600), ap.formato('v320', 320, 560)]
-    b = ap.briefing(formatos=formatos, mestres=[{'id': 'kv', 'tipo': 'kv'}, _propria()])
+    b = ap.briefing(formatos=formatos, mestres=[{'id': 'kv', 'tipo': 'kv'}, ap.propria()])
     r = _derivar(briefing=b)
     d = r['formatos']['v300']
     assert d['caminho'] == 'mestre_propria' and d['situacao'] == 'derivado', d['devolucao']
@@ -394,11 +390,11 @@ def test_mestre_propria_sai_das_caixas_do_da_e_vira_familia_dos_verticais():
 
 def test_mestre_propria_incompleta_e_acima_do_numero_de_mestres_voltam():
     caixas = {1: [0, 0, 300, 600], 10: [20, 40, 280, 140]}
-    b = ap.briefing(formatos=[ap.formato('v300', 300, 600)], mestres=[{'id': 'kv', 'tipo': 'kv'}, _propria(caixas)])
+    b = ap.briefing(formatos=[ap.formato('v300', 300, 600)], mestres=[{'id': 'kv', 'tipo': 'kv'}, ap.propria(caixas)])
     d = _derivar(briefing=b)['formatos']['v300']
     assert d['devolucao']['motivo'] == 'mestre_propria_incompleta' and set(d['devolucao']['elementos']) == {'el20', 'el30', 'el40'}
     b = ap.briefing(formatos=[ap.formato('v300', 300, 600), ap.formato('v320', 320, 560)],
-                    mestres=[{'id': 'kv', 'tipo': 'kv'}, _propria()], familias={'mestres_max': ap.decisao(1)})
+                    mestres=[{'id': 'kv', 'tipo': 'kv'}, ap.propria()], familias={'mestres_max': ap.decisao(1)})
     r = _derivar(briefing=b)
     # a propria que passa do numero vira acima_do_numero_de_mestres; o formato sem familia guarda o motivo dele
     assert r['formatos']['v300']['devolucao']['motivo'] == 'acima_do_numero_de_mestres'
@@ -440,7 +436,7 @@ def test_derivacao_e_a_mesma_em_processos_diferentes(tmp_path, python):
     codigo = chr(10).join([
         'import sys, json; sys.path[:0] = [%r, %r]',
         'lixo = [object() for _ in range(int(sys.argv[1]))]',
-        'import test_derivacao_apoio as ap',
+        'from apoio import derivacao as ap',
         'from vapt.derivacao import nucleo as nd',
         "saida = {}",
         "r = nd.derivar_em_memoria(nd.contexto(ap.laudo(), ap.briefing()), specs={})",
@@ -499,3 +495,37 @@ def test_familias_combinam_todos_os_pares():
     for (w1, h1), (w2, h2) in itertools.product([(400, 200), (200, 400), (300, 300)], repeat=2):
         f = mfmt.familia((w1, h1), (w2, h2), 2.0)
         assert f['na_faixa'] == (f['troca'] is None and f['fator'] <= 2.0)
+
+
+def _icones(ancora_icones=None):
+    b = ap.briefing(funcoes=ablo.FUNCOES_ICONES, formatos=[ap.formato('largo', 760, 240)], ancoras=ablo.ANCORAS_ICONES,
+                    familias={'faixa': ap.decisao(3.0)})
+    if ancora_icones:
+        b['ancoras'].append({'layer_id': 5, 'funcao': None, 'x': ap.decisao(ancora_icones[0]),
+                             'y': ap.decisao(ancora_icones[1])})
+    return ap.laudo(400, 200, ablo.icones()), b
+
+
+def test_m1_ancora_do_da_num_membro_do_grupo_vale_e_fica_registrada():
+    laudo, b0 = _icones()
+    d0 = nd.derivar_em_memoria(nd.contexto(laudo, b0), specs={})['formatos']['largo']
+    laudo, b1 = _icones(('direita', 'topo'))
+    d1 = nd.derivar_em_memoria(nd.contexto(laudo, b1), specs={})['formatos']['largo']
+    assert d1['situacao'] == 'derivado', d1['devolucao']
+    reg = [x for x in d1['restricoes'] if x['nome'].startswith('ancora_do_grupo_y')]
+    assert reg and reg[0]['forca'] == 'registro' and reg[0]['elementos'][0] == 'el5'
+    g0 = {e['id']: e['caixa'] for e in d0['elementos']}
+    g1 = {e['id']: e['caixa'] for e in d1['elementos']}
+    assert g0['el5'] != g1['el5']
+
+
+@pytest.mark.parametrize('opacidade', [20, 0])
+def test_m3_objeto_solto_exige_opacidade(opacidade):
+    cams = ablo.icones()
+    cams[2]['aparencia']['opacidade'] = opacidade
+    b = ap.briefing(funcoes=ablo.FUNCOES_ICONES, formatos=[ap.formato('largo', 760, 240)], ancoras=ablo.ANCORAS_ICONES,
+                    familias={'faixa': ap.decisao(3.0)})
+    d = nd.derivar_em_memoria(nd.contexto(ap.laudo(400, 200, cams), b), specs={})['formatos']['largo']
+    assert not any('el5' in x['elementos'] for x in d['restricoes'] if x['nome'].startswith(('nao_sobrepor', 'proximidade')))
+    lim = limites.obter('derivacao.objeto_solto_opacidade_min')
+    assert lim.fonte and lim.situacao == 'a_calibrar'

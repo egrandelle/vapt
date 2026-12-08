@@ -16,8 +16,8 @@ from pathlib import Path
 
 import pytest
 
-from conftest import RAIZ_PLUGIN
-from test_doctor import LIMITES_PROPOSTOS
+from apoio.job import RAIZ_PLUGIN
+from apoio import job as ajob
 
 SCRIPT = RAIZ_PLUGIN / 'scripts' / 'preparar_ambiente.py'
 
@@ -36,7 +36,7 @@ def _raiz_falsa(pasta, lock='aggdraw==1.4.1 \\\n    --hash=sha256:aa\n', aceitas
     """Pasta com a forma minima do plugin: motor/requirements.lock e motor/fontes-de-limites.json."""
     (pasta / 'motor').mkdir(parents=True)
     (pasta / 'motor' / 'requirements.lock').write_text(lock, encoding='utf-8')
-    limites = [dict(x) for x in LIMITES_PROPOSTOS]
+    limites = [dict(x) for x in ajob.LIMITES_PROPOSTOS]
     if aceitas is not None:
         limites[0]['valor'] = aceitas
     (pasta / 'motor' / 'fontes-de-limites.json').write_text(

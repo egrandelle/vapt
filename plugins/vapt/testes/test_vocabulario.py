@@ -16,7 +16,7 @@ import sys
 
 import pytest
 
-from conftest import PASTA_MOTOR, PASTA_PACOTE
+from apoio.job import PASTA_MOTOR, PASTA_PACOTE
 from vapt.vocabulario import funcoes_de_camada as vf
 from vapt.vocabulario import motivos as vmot
 from vapt.vocabulario import origem_do_disparo as vori

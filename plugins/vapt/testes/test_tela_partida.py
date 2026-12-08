@@ -22,12 +22,15 @@ import json
 
 import pytest
 
-import test_fontes_apoio as fap
-import test_render_apoio as rap
-import test_specs_apoio as sap
-import test_tela_escrita as tte
-import test_tela_palco as tp
-import test_tela_servidor as tts
+from apoio import fontes as fap
+from apoio import render as rap
+from apoio import specs as sap
+from apoio.derivacao import ROT0
+from apoio import material as amat
+from apoio import pagina as apag
+from apoio import partida as apar
+from apoio import servidor as asrv
+from apoio import vocabulario as avoc
 from vapt import contratos
 from vapt.briefing import modelo as mb
 from vapt.derivacao import nucleo as nd
@@ -36,12 +39,6 @@ from vapt.tela import estado as te
 from vapt.tela import rascunho as tr
 from vapt.tela import servidor as ts
 
-USADAS = {'fundo': ('cover', 'centro', 'meio'), 'titulo': ('raiz_area', 'esquerda', 'topo'),
-          'logo_principal': ('raiz_area', 'direita', 'base'), 'texto_de_apoio': ('raiz_area', 'esquerda', 'meio')}
-# duas folhas no jeito das paginas de midia kit: a mesma proporcao do KV (320 x 160) e uma vertical
-FOLHAS = {'globo/mesma.html': sap.html_ficha('Mesma Exemplo', [('dimensão', '640x320'), ('peso (hosted)', 'até 250KB')]),
-          'globo/meia.html': sap.html_meia_pagina()}
-ROT0 = {'graus': 0, 'sentido': None}
 ROT180 = {'graus': 180, 'sentido': None}
 
 
@@ -53,101 +50,31 @@ def _psd_com_pranchetas(destino, ps):
     p = PSDImage.new('RGB', (320, 160), color=(255, 255, 255))
     a = p.create_group(name='peca-sintetica')
     a.create_pixel_layer(Image.new('RGBA', (320, 160), (240, 236, 220, 255)), name='fundo-sintetico')
-    g = a.create_group(name=tp.NOME_FORM)
-    t1 = g.create_pixel_layer(Image.new('RGBA', (200, 30), (20, 20, 20, 255)), name=tp.NOME_IMG, top=20, left=10)
-    fap._virar_texto(t1, [('HOAX', 0, 28.0, 0)], [ps], fap.largura('HOAX', 28.0, avancos=tp.AVANCOS), x=12.0, y=44.0)
+    g = a.create_group(name=amat.NOME_FORM)
+    t1 = g.create_pixel_layer(Image.new('RGBA', (200, 30), (20, 20, 20, 255)), name=amat.NOME_IMG, top=20, left=10)
+    fap.virar_texto(t1, [('HOAX', 0, 28.0, 0)], [ps], fap.largura('HOAX', 28.0, avancos=amat.AVANCOS), x=12.0, y=44.0)
     g.create_pixel_layer(Image.new('RGBA', (100, 4), (30, 30, 120, 255)), name='linha-sintetica', top=56, left=12)
     a.create_pixel_layer(Image.new('RGBA', (40, 40), (0, 120, 60, 255)), name='quadrado-sintetico', top=100, left=260)
-    t2 = a.create_pixel_layer(Image.new('RGBA', (200, 30), (20, 20, 20, 255)), name=tp.NOME_APOIO, top=110, left=10)
-    fap._virar_texto(t2, [('VOX AH', 0, 20.0, 0)], [ps], fap.largura('VOX AH', 20.0, avancos=tp.AVANCOS), x=20.0,
+    t2 = a.create_pixel_layer(Image.new('RGBA', (200, 30), (20, 20, 20, 255)), name=amat.NOME_APOIO, top=110, left=10)
+    fap.virar_texto(t2, [('VOX AH', 0, 20.0, 0)], [ps], fap.largura('VOX AH', 20.0, avancos=amat.AVANCOS), x=20.0,
                      y=130.0)
     a.create_pixel_layer(Image.new('RGBA', (20, 20), (220, 0, 0, 255)), name='solto-sintetico', top=70, left=200)
     b = p.create_group(name='outra-sintetica')
     b.create_pixel_layer(Image.new('RGBA', (320, 160), (20, 40, 200, 255)), name='fundo-outro')
     b.visible = False
-    return rap._salvar(p, destino)
-
-
-def _criar(tmp_path, psd=None, folhas=FOLHAS):
-    """Job sintetico novo: laudo, fontes e specs lidos, sem briefing nenhum. Devolve (job, funcoes por layer_id)."""
-    from vapt.job import nucleo
-    from vapt.render import autoteste
-    fontes = tmp_path / 'origem-fontes'
-    fap.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
-    specs = None
-    if folhas:
-        specs = tmp_path / 'origem-specs'
-        for rel, texto in folhas.items():
-            (specs / rel).parent.mkdir(parents=True, exist_ok=True)
-            (specs / rel).write_text(texto, encoding='utf-8')
-    job = tmp_path / 'job'
-    psd = psd or tp._psd_hostil
-    nucleo.criar(job, psd(tmp_path / 'origem' / 'kv.psd', autoteste.NOME_PS), fontes=[fontes], specs=specs)
-    r = nucleo.proxima(job, todas=True)
-    assert r.codigo == 0, (r.situacao, r.linhas_humanas)
-    laudo = contratos.ler(job / 'laudo' / 'laudo.json', 'laudo/1')
-    ids = {c['nome']: c['identidade']['layer_id'] for c in laudo['camadas']}
-    funcoes = {ids['fundo-sintetico']: 'fundo', ids[tp.NOME_FORM]: 'titulo', ids['quadrado-sintetico']: 'logo_principal',
-               ids[tp.NOME_APOIO]: 'texto_de_apoio', ids['solto-sintetico']: 'fora_da_peca'}
-    return job, funcoes
+    return rap.salvar_psd(p, destino)
 
 
 @pytest.fixture
 def novo(tmp_path):
     """Job sintetico novo: laudo, fontes e specs lidos, sem briefing nenhum."""
-    return _criar(tmp_path)
+    return apar.criar(tmp_path)
 
 
 @pytest.fixture
 def com_pranchetas(tmp_path):
     """Job sintetico novo com duas pranchetas no PSD (a peca e uma oculta)."""
-    return _criar(tmp_path, psd=_psd_com_pranchetas)
-
-
-def _passo_2(funcoes):
-    return {'funcoes': {str(k): {'funcao': v, 'observacao': None} for k, v in funcoes.items()},
-            'design': {f: {'regra': r, 'x': x, 'y': y} for f, (r, x, y) in USADAS.items()}}
-
-
-def _ato(s, biscoito, nome, dados):
-    codigo, p = tte._pedir_ato(s, biscoito, nome=nome, dados=dados)
-    if codigo != 200:
-        return codigo, None
-    return codigo, tte._escrever(s, '/api/ato/confirmar', {'pedido': p['pedido'], 'resposta': 'confirmar'},
-                                 cookie=biscoito)[0]
-
-
-def _estado(s, biscoito):
-    codigo, _cab, corpo = tts._pedir(s, '/api/estado', cookie=biscoito)[:3]
-    assert codigo == 200
-    return json.loads(corpo)
-
-
-def _previa(s, biscoito, fid):
-    codigo, _cab, corpo = tts._pedir(s, '/api/previa/%s' % fid, cookie=biscoito)[:3]
-    assert codigo == 200, fid
-    return json.loads(corpo)
-
-
-def _rascunho(s, biscoito, familias, passo_2):
-    corpo = dict({'job_id': s.job_id, 'laudo_sha256': s.laudo_sha256, 'familias': familias}, **passo_2)
-    return tte._escrever(s, '/api/rascunho', corpo, cookie=biscoito)[0]
-
-
-def _vista(job):
-    dados = json.loads((job / tr.ARQUIVO).read_text(encoding='utf-8'))
-    return {k: dados[k] for k in ('job_id', 'laudo_sha256', 'familias', 'funcoes', 'cobertas', 'design',
-                                  'design_camadas', 'quadro', 'rotacoes') if k in dados}
-
-
-def _sem_travessao(texto):
-    return '—' not in texto and '–' not in texto and 'motor' not in texto.lower()
-
-
-def _servidor(job):
-    conteudo = te.montar(job)
-    s = ts.ServidorTela(conteudo, pasta=job, modo_teste=True, atos=ta.atos_do_job(job, conteudo=conteudo)).iniciar()
-    return conteudo, s
+    return apar.criar(tmp_path, psd=_psd_com_pranchetas)
 
 
 def test_tela_abre_no_job_novo_sem_gravar_briefing(novo):
@@ -168,72 +95,13 @@ def test_tela_abre_no_job_novo_sem_gravar_briefing(novo):
     assert 'modo_dados' not in e['lido']
     assert all(f['rotacao'] is None and f['giro_da_folha'] is None for f in formatos.values())
     giro = next(x for x in e['faltam'] if x['texto'] == te.GIRO_SEM_ESCOLHA)
-    assert giro['ir'] == {'passo': 'lido'} and _sem_travessao(giro['texto'])
+    assert giro['ir'] == {'passo': 'lido'} and avoc.sem_travessao(giro['texto'])
     assert e['lido']['quadros'] == []  # sem pranchetas no PSD, nada a escolher
-    assert e['passo_3']['aguarda_passo_2'] is True and _sem_travessao(e['passo_3']['texto'])
+    assert e['passo_3']['aguarda_passo_2'] is True and avoc.sem_travessao(e['passo_3']['texto'])
     assert e['orientacoes'] == [] and conteudo['familias'] == {}
     assert all(n['funcao'] is None for n in e['funcoes']['arvore'])
     assert e['funcoes']['palco_kv']['pecas'], 'o KV aparece no passo 2 antes das funcoes'
     assert e['briefing']['salvo'] is False and e['briefing']['avisos'] == []
-
-
-def _passo_1(e, rotacoes=None, quadro=None):
-    """As escolhas do passo 1 que vao ao rascunho: o giro de cada formato (pela chave da folha) e a prancheta."""
-    rotacoes = rotacoes or {}
-    saida = {'rotacoes': {f['chave']: rotacoes.get(f['id'], ROT0) for f in e['lido']['specs']['formatos']}}
-    if quadro is not None:
-        saida['quadro'] = quadro
-    return saida
-
-
-def _confirmar_medida(s, biscoito, job, sufixo=''):
-    """O clique do DA em Valores de spec, no passo 1: confirma a dimensao do formato cuja chave termina no sufixo (a
-    primeira dimensao pendente sem sufixo). Devolve a chave."""
-    alvo = next(x for x in te.specs_pendentes(job) if x['campo'] == 'dimensão' and not x['leituras'] and
-                x['onde'].endswith(sufixo))
-    assert _ato(s, biscoito, 'spec_valor', {'valor_id': alvo['valor_id']}) == (200, 200)
-    return alvo['onde']
-
-
-def _confirmar_medidas(s, biscoito, job):
-    """Confirma a dimensao de todo formato: a derivacao so monta a peca com a medida confirmada (revisao dos becos)."""
-    while any(x['campo'] == 'dimensão' and not x['leituras'] for x in te.specs_pendentes(job)):
-        _confirmar_medida(s, biscoito, job)
-
-
-def _ate_salvar(s, biscoito, job, funcoes, quadro=None, rotacoes=None):
-    """Do job novo ao "Salvar e seguir" pelas rotas de escrita, no modo de teste: o DA confirma a medida de cada
-    formato no passo 1 e segue. Devolve as familias do rascunho."""
-    _confirmar_medidas(s, biscoito, job)
-    # sem o passo 2, o passo 3 espera e nada e salvo
-    assert _ato(s, biscoito, 'salvar', {'rascunho': {}})[0] == 403
-    p2 = dict(_passo_2(funcoes), **_passo_1(_estado(s, biscoito), rotacoes, quadro))
-    assert _rascunho(s, biscoito, {}, p2) == 200
-    assert not (job / mb.ARQUIVO).exists()
-    # o GET do estado traz o passo 3 montado do passo 2 do rascunho, sem abrir a tela de novo
-    e = _estado(s, biscoito)
-    assert e['passo_3']['aguarda_passo_2'] is False, e['passo_3']
-    grupos = [g for o in e['orientacoes'] for g in o['grupos']]
-    assert len(grupos) == 2
-    familias = {}
-    for g in grupos:
-        fids = [x['id'] for c in g['composicoes'] for x in c['formatos']]
-        versao = None
-        for fid in fids:
-            variantes = ((_previa(s, biscoito, fid).get('galeria') or {}).get('variantes')) or []
-            if variantes:
-                versao = variantes[0]['id']
-                break
-        familias[g['id']] = {'versao': versao, 'confirmada': False, 'edicoes': []}
-    assert any(f['versao'] for f in familias.values()), 'a vertical vem da galeria'
-    # o DA escolhe a versao de cada familia (o clique grava no rascunho) e confirma cada uma
-    assert _rascunho(s, biscoito, familias, p2) == 200
-    for gid, f in familias.items():
-        assert _ato(s, biscoito, 'familia', {'familia': gid, 'versao': f['versao'], 'edicoes': []}) == (200, 200), gid
-    assert not (job / mb.ARQUIVO).exists()
-    assert _ato(s, biscoito, 'salvar', {'rascunho': _vista(job)}) == (200, 200)
-    assert _estado(s, biscoito)['briefing']['salvo'] is True
-    return familias
 
 
 def test_confirmar_uma_medida_mantem_os_outros_formatos_e_a_fase_em_dia(novo):
@@ -241,14 +109,14 @@ def test_confirmar_uma_medida_mantem_os_outros_formatos_e_a_fase_em_dia(novo):
     ato da tela deixa a fase das specs em dia (a tela reabre e a derivacao prepara sem passo no terminal)."""
     from vapt.job import nucleo
     job, _funcoes = novo
-    _conteudo, s = _servidor(job)
+    _conteudo, s = apar.servidor(job)
     try:
-        biscoito = tts._entrar(s)
+        biscoito = asrv.entrar(s)
         alvo = next(x for x in te.specs_pendentes(job) if x['campo'] == 'dimensão' and not x['leituras'])
-        assert _ato(s, biscoito, 'spec_valor', {'valor_id': alvo['valor_id']}) == (200, 200)
+        assert apar.ato(s, biscoito, 'spec_valor', {'valor_id': alvo['valor_id']}) == (200, 200)
         assert mb.arquivo_de_specs(job) == mb.ARQUIVO_FORMATOS  # ja ha formato confirmado
         assert 'specs' not in nucleo.fases_invalidas(job)
-        e = _estado(s, biscoito)
+        e = apar.estado(s, biscoito)
         assert not e.get('aviso_atualizacao')
         assert {f['chave'].rsplit('|', 1)[1] for f in e['lido']['specs']['formatos']} == {'640x320', '300x600'}
         assert e['lido']['specs']['confirmados'] >= 1
@@ -272,14 +140,14 @@ def test_tela_avisa_quando_nao_consegue_se_atualizar(novo):
     conteudo['atualizar'] = falha('fases_desatualizadas')
     s = ts.ServidorTela(conteudo, pasta=job, modo_teste=True).iniciar()
     try:
-        biscoito = tts._entrar(s)
-        e = _estado(s, biscoito)
-        assert e['aviso_atualizacao'] == ts.AVISO_SEM_ATUALIZAR and _sem_travessao(e['aviso_atualizacao'])
+        biscoito = asrv.entrar(s)
+        e = apar.estado(s, biscoito)
+        assert e['aviso_atualizacao'] == ts.AVISO_SEM_ATUALIZAR and avoc.sem_travessao(e['aviso_atualizacao'])
         conteudo['atualizar'] = falha('job_ocupado')
-        e = _estado(s, biscoito)
-        assert e['aviso_atualizacao'] == ts.AVISO_JOB_OCUPADO and _sem_travessao(e['aviso_atualizacao'])
+        e = apar.estado(s, biscoito)
+        assert e['aviso_atualizacao'] == ts.AVISO_JOB_OCUPADO and avoc.sem_travessao(e['aviso_atualizacao'])
         conteudo['atualizar'] = lambda: None
-        assert not _estado(s, biscoito).get('aviso_atualizacao')
+        assert not apar.estado(s, biscoito).get('aviso_atualizacao')
     finally:
         s.parar()
 
@@ -300,17 +168,20 @@ def test_giro_de_cada_formato_e_escolha_do_da_no_rascunho(novo):
     o quarto de volta pede o sentido, e sem o giro de todos os formatos nada e salvo."""
     from vapt.briefing import salvar
     job, funcoes = novo
-    conteudo, s = _servidor(job)
+    conteudo, s = apar.servidor(job)
     try:
-        biscoito = tts._entrar(s)
-        fs = _estado(s, biscoito)['lido']['specs']['formatos']
+        biscoito = asrv.entrar(s)
+        fs = apar.estado(s, biscoito)['lido']['specs']['formatos']
         largo = next(f for f in fs if f['chave'].endswith('640x320'))
         meia = next(f for f in fs if f['chave'].endswith('300x600'))
-        p2 = _passo_2(funcoes)
-        assert _rascunho(s, biscoito, {}, dict(p2, rotacoes={largo['chave']: {'graus': 90, 'sentido': None}})) == 403
-        assert _rascunho(s, biscoito, {}, dict(p2, rotacoes={largo['chave']: {'graus': 0, 'sentido': 'horario'}})) == 403
-        assert _rascunho(s, biscoito, {}, dict(p2, rotacoes={largo['chave']: {'graus': 90, 'sentido': 'horario'}})) == 200
-        e = _estado(s, biscoito)
+        p2 = apar.passo_2(funcoes)
+        assert apar.rascunho(s, biscoito, {},
+                             dict(p2, rotacoes={largo['chave']: {'graus': 90, 'sentido': None}})) == 403
+        assert apar.rascunho(s, biscoito, {},
+                             dict(p2, rotacoes={largo['chave']: {'graus': 0, 'sentido': 'horario'}})) == 403
+        assert apar.rascunho(s, biscoito, {},
+                             dict(p2, rotacoes={largo['chave']: {'graus': 90, 'sentido': 'horario'}})) == 200
+        e = apar.estado(s, biscoito)
         por_id = {f['id']: f for f in e['lido']['specs']['formatos']}
         assert por_id[largo['id']]['rotacao'] == {'graus': 90, 'sentido': 'horario'}
         assert por_id[meia['id']]['rotacao'] is None
@@ -335,24 +206,24 @@ def test_familia_de_antes_do_giro_nao_e_confirmada_nem_salva(novo):
     estado de novo, ja ve as familias novas: a familia que sumiu nao e confirmada, e o briefing nunca sai com as
     familias de antes do giro."""
     job, funcoes = novo
-    _conteudo, s = _servidor(job)
+    _conteudo, s = apar.servidor(job)
     try:
-        biscoito = tts._entrar(s)
-        p2 = dict(_passo_2(funcoes), **_passo_1(_estado(s, biscoito)))
-        assert _rascunho(s, biscoito, {}, p2) == 200
-        e = _estado(s, biscoito)
+        biscoito = asrv.entrar(s)
+        p2 = dict(apar.passo_2(funcoes), **apar.passo_1(apar.estado(s, biscoito)))
+        assert apar.rascunho(s, biscoito, {}, p2) == 200
+        e = apar.estado(s, biscoito)
         antes = {g['id']: [x['id'] for c in g['composicoes'] for x in c['formatos']]
                  for o in e['orientacoes'] for g in o['grupos']}
         largo = next(f for f in e['lido']['specs']['formatos'] if f['chave'].endswith('640x320'))
         sozinha = next(g for g, fids in antes.items() if fids == [largo['id']])
         # o DA gira o largo um quarto de volta: ele passa para a familia vertical
         girado = dict(p2, rotacoes=dict(p2['rotacoes'], **{largo['chave']: {'graus': 90, 'sentido': 'horario'}}))
-        assert _rascunho(s, biscoito, {g: {'versao': None, 'confirmada': False, 'edicoes': []} for g in antes},
+        assert apar.rascunho(s, biscoito, {g: {'versao': None, 'confirmada': False, 'edicoes': []} for g in antes},
                          girado) == 200
-        assert _ato(s, biscoito, 'familia', {'familia': sozinha, 'versao': None, 'edicoes': []})[0] == 403
-        assert _ato(s, biscoito, 'salvar', {'rascunho': _vista(job)})[0] == 403
+        assert apar.ato(s, biscoito, 'familia', {'familia': sozinha, 'versao': None, 'edicoes': []})[0] == 403
+        assert apar.ato(s, biscoito, 'salvar', {'rascunho': apar.vista(job)})[0] == 403
         depois = {g['id']: [x['id'] for c in g['composicoes'] for x in c['formatos']]
-                  for o in _estado(s, biscoito)['orientacoes'] for g in o['grupos']}
+                  for o in apar.estado(s, biscoito)['orientacoes'] for g in o['grupos']}
         assert sozinha not in depois
     finally:
         s.parar()
@@ -371,21 +242,21 @@ def test_pranchetas_do_job_novo_ao_briefing_que_passa_no_giro_e_nas_familias(com
     quadros = {q['nome']: q['id'] for q in laudo['documento']['quadros']}
     assert set(quadros) == {'peca-sintetica', 'outra-sintetica'}
     peca = quadros['peca-sintetica']
-    conteudo, s = _servidor(job)
+    conteudo, s = apar.servidor(job)
     e = conteudo['estado']
     assert {q['id'] for q in e['lido']['quadros']} == set(quadros.values())
     assert all(q['escolhido'] is False and 'palco' in q for q in e['lido']['quadros'])
     assert next(q for q in e['lido']['quadros'] if q['id'] == peca)['palco']['pecas']
     assert e['passo_3']['aguarda_passo_2'] is True and e['passo_3']['texto'] == te.AGUARDA_QUADRO
-    assert _sem_travessao(te.AGUARDA_QUADRO)
+    assert avoc.sem_travessao(te.AGUARDA_QUADRO)
     assert any(x['texto'] == te.QUADRO_SEM_ESCOLHA and x['ir'] == {'passo': 'lido'} for x in e['faltam'])
     meia = next(f['id'] for f in e['lido']['specs']['formatos'] if f['chave'].endswith('300x600'))
     try:
-        biscoito = tts._entrar(s)
+        biscoito = asrv.entrar(s)
         # prancheta que o PSD nao tem: recusada
-        assert _rascunho(s, biscoito, {}, {'quadro': 'q99'}) == 403
-        familias = _ate_salvar(s, biscoito, job, funcoes, quadro=peca, rotacoes={meia: ROT180})
-        e = _estado(s, biscoito)
+        assert apar.rascunho(s, biscoito, {}, {'quadro': 'q99'}) == 403
+        familias = apar.ate_salvar(s, biscoito, job, funcoes, quadro=peca, rotacoes={meia: ROT180})
+        e = apar.estado(s, biscoito)
         assert next(q for q in e['lido']['quadros'] if q['id'] == peca)['escolhido'] is True
     finally:
         s.parar()
@@ -422,23 +293,23 @@ def test_briefing_salvo_de_outras_specs_abre_a_tela_do_rascunho(novo):
     carimbados como atuais."""
     from vapt.briefing import salvar
     job, funcoes = novo
-    conteudo, s = _servidor(job)
+    conteudo, s = apar.servidor(job)
     try:
-        biscoito = tts._entrar(s)
-        _ate_salvar(s, biscoito, job, funcoes)
+        biscoito = asrv.entrar(s)
+        apar.ate_salvar(s, biscoito, job, funcoes)
         assert salvar.pendencias(job, conteudo) == []
         alvo = next(x for x in te.specs_pendentes(job) if not x['leituras'])
-        assert _ato(s, biscoito, 'spec_valor', {'valor_id': alvo['valor_id']}) == (200, 200)
+        assert apar.ato(s, biscoito, 'spec_valor', {'valor_id': alvo['valor_id']}) == (200, 200)
         assert mb.desatualizado(job, mb.ler(job)) == ['specs_sha256']
         reaberta = te.montar(job)['estado']  # a tela abre de novo, sem passo no terminal
-        assert reaberta['briefing']['avisos'] == [te.AVISO_SPECS_MUDARAM] and _sem_travessao(te.AVISO_SPECS_MUDARAM)
-        e = _estado(s, biscoito)
+        assert reaberta['briefing']['avisos'] == [te.AVISO_SPECS_MUDARAM] and avoc.sem_travessao(te.AVISO_SPECS_MUDARAM)
+        e = apar.estado(s, biscoito)
         assert not e.get('aviso_atualizacao')
         assert e['briefing']['salvo'] is False and e['briefing']['avisos'] == [te.AVISO_SPECS_MUDARAM]
         assert e['passo_3']['aguarda_passo_2'] is False  # o passo 2 do rascunho continua valendo
         assert all(f['rotacao'] == ROT0 for f in e['lido']['specs']['formatos'])  # o giro tambem
         assert 'briefing_desatualizado' not in [p['codigo'] for p in salvar.pendencias(job, conteudo)]
-        assert _ato(s, biscoito, 'salvar', {'rascunho': _vista(job)}) == (200, 200)
+        assert apar.ato(s, biscoito, 'salvar', {'rascunho': apar.vista(job)}) == (200, 200)
     finally:
         s.parar()
     b = mb.ler(job)
@@ -454,10 +325,10 @@ def test_briefing_salvo_com_quebra_da_familia_e_de_outras_specs_abre_o_passo_3(n
     passa. A quebra da faixa (M5), que nao e de familia, continua."""
     job, funcoes = novo
     lid = next(k for k, v in funcoes.items() if v == 'texto_de_apoio')
-    conteudo, s = _servidor(job)
+    conteudo, s = apar.servidor(job)
     try:
-        biscoito = tts._entrar(s)
-        _ate_salvar(s, biscoito, job, funcoes)
+        biscoito = asrv.entrar(s)
+        apar.ate_salvar(s, biscoito, job, funcoes)
         b = mb.ler(job)
         comp = b['composicoes'][0]
         da_familia = {'layer_id': lid, 'familia': comp['familia'], 'formatos': list(comp['formatos']),
@@ -467,7 +338,7 @@ def test_briefing_salvo_com_quebra_da_familia_e_de_outras_specs_abre_o_passo_3(n
         b['quebras_por_familia'] = [da_familia]
         contratos.gravar(job / mb.ARQUIVO, b, 'briefing/1')
         alvo = next(x for x in te.specs_pendentes(job) if not x['leituras'])
-        assert _ato(s, biscoito, 'spec_valor', {'valor_id': alvo['valor_id']}) == (200, 200)
+        assert apar.ato(s, biscoito, 'spec_valor', {'valor_id': alvo['valor_id']}) == (200, 200)
         assert mb.desatualizado(job, mb.ler(job)) == ['specs_sha256']
     finally:
         s.parar()
@@ -481,13 +352,13 @@ def test_briefing_salvo_com_quebra_da_familia_e_de_outras_specs_abre_o_passo_3(n
              'quebras': {'valor': [], 'situacao': 'confirmado', 'origem': {'tipo': 'fixture_de_teste', 'ref': None}}}
     gravado = dict(mb.ler(job), quebras_por_familia=[faixa, da_familia])
     assert mb.retomada(job, gravado)['quebras_por_familia'] == [faixa]
-    conteudo, s = _servidor(job)
+    conteudo, s = apar.servidor(job)
     try:
-        biscoito = tts._entrar(s)
-        e = _estado(s, biscoito)
+        biscoito = asrv.entrar(s)
+        e = apar.estado(s, biscoito)
         assert e['passo_3']['aguarda_passo_2'] is False, e['passo_3']['texto']
         assert conteudo['familias']
-        assert _ato(s, biscoito, 'salvar', {'rascunho': _vista(job)}) == (200, 200)
+        assert apar.ato(s, biscoito, 'salvar', {'rascunho': apar.vista(job)}) == (200, 200)
     finally:
         s.parar()
 
@@ -512,59 +383,37 @@ def test_retomada_nao_reaproveita_decisao_de_outro_psd(novo):
     assert r['funcoes'][0]['funcao']['situacao'] == 'pendente' and r['funcoes'][0]['funcao']['valor'] is None
     assert r['formatos'][0]['rotacao'] == ROT180
     avisos = te.avisos_de_retomada(job, outro)
-    assert te.AVISO_PSD_MUDOU in avisos and all(_sem_travessao(t) for t in avisos)
+    assert te.AVISO_PSD_MUDOU in avisos and all(avoc.sem_travessao(t) for t in avisos)
 
 
 def test_specs_sem_formato_em_pixels_dizem_o_que_fazer(tmp_path):
     """Revisao do M7a, beco 6: sem formato em pixels nas specs, o passo 3 e a lista do que falta dizem o que falta e o
     que o DA faz, e "Salvar e seguir" nao segue sem formato."""
     from vapt.briefing import salvar
-    job, funcoes = _criar(tmp_path, folhas=None)
+    job, funcoes = apar.criar(tmp_path, folhas=None)
     conteudo = te.montar(job)
     e = conteudo['estado']
     assert e['lido']['specs']['formatos'] == []
     assert e['passo_3']['aguarda_passo_2'] is True and e['passo_3']['texto'] == te.SEM_FORMATOS
     item = next(x for x in e['faltam'] if x['texto'] == te.SEM_FORMATOS_FALTA)
     assert item['ir'] == {'passo': 'lido'} and item['detalhe'] == te.SEM_FOLHA_DE_SPEC
-    assert all(_sem_travessao(t) for t in (te.SEM_FORMATOS, te.SEM_FORMATOS_FALTA, te.SEM_FOLHA_DE_SPEC,
+    assert all(avoc.sem_travessao(t) for t in (te.SEM_FORMATOS, te.SEM_FORMATOS_FALTA, te.SEM_FOLHA_DE_SPEC,
                                            te.SEM_MEDIDA_EM_PIXELS))
     tr.gravar(job, dict({'job_id': e['job_id'], 'laudo_sha256': tr.laudo_sha256(job), 'familias': {}},
-                        **_passo_2(funcoes)), job_id=e['job_id'], laudo_atual=tr.laudo_sha256(job),
+                        **apar.passo_2(funcoes)), job_id=e['job_id'], laudo_atual=tr.laudo_sha256(job),
               origem=mb.ORIGEM_FIXTURE)
     assert {'codigo': 'sem_formatos'} in salvar.pendencias(job, conteudo)
 
 
 def test_do_job_novo_ao_primeiro_briefing_so_por_cliques(novo):
     job, funcoes = novo
-    _conteudo, s = _servidor(job)
+    _conteudo, s = apar.servidor(job)
     try:
-        biscoito = tts._entrar(s)
-        familias = _ate_salvar(s, biscoito, job, funcoes)
+        biscoito = asrv.entrar(s)
+        familias = apar.ate_salvar(s, biscoito, job, funcoes)
     finally:
         s.parar()
-    _depois_do_primeiro_salvar(job, funcoes, familias)
-
-
-def _depois_do_primeiro_salvar(job, funcoes, familias):
-    b = mb.ler(job)
-    assert b is not None and b['cabecalho']['origem'] == mb.ORIGEM_FIXTURE  # o modo de teste da tela
-    estado = contratos.ler(job / 'estado.json', 'estado/1')
-    laudo = contratos.ler(job / mb.ARQUIVO_LAUDO, 'laudo/1')
-    assert mb.conferir(laudo, b, estado['job_id']) == [] and mb.desatualizado(job, b) == []
-    assert {x['layer_id']: x['funcao']['valor'] for x in b['funcoes']} == funcoes
-    assert 'modo_dados' not in b
-    assert {f['chave'].rsplit('|', 1)[1] for f in b['formatos']} == {'640x320', '300x600'}
-    assert all(f['rotacao'] == ROT0 for f in b['formatos'])
-    assert {c['familia'] for c in b['composicoes']} == set(familias)
-    assert all(c['confirmada'] for c in b['composicoes'])
-    # a derivacao gravada: todo formato derivado, nenhum devolvido
-    for f in b['formatos']:
-        d = contratos.ler(job / 'derivacao' / ('%s.json' % f['id']), 'derivacao/1')
-        assert d['situacao'] == 'derivado', (f['id'], d['devolucao'])
-    dev = json.loads((job / nd.ARQUIVO_DEVOLUCOES).read_text(encoding='utf-8'))
-    assert dev['devolucoes'] == []
-    # o entregar continua recusando o briefing do modo de teste
-    assert mb.conferir_para_entrega(job) == (False, 'briefing_de_fixture_de_teste')
+    apar.depois_do_primeiro_salvar(job, funcoes, familias)
 
 
 def test_passo_1_no_chromium_escolhe_prancheta_e_giro(com_pranchetas):
@@ -596,15 +445,10 @@ def test_passo_1_no_chromium_escolhe_prancheta_e_giro(com_pranchetas):
     navegador.apontar_playwright()
     with ts.ServidorTela(conteudo, pasta=job, modo_teste=True,
                          atos=ta.atos_do_job(job, conteudo=conteudo)) as srv, sync_playwright() as pw:
-        nav = pw.chromium.launch(headless=True, args=list(navegador.ARGUMENTOS))
-        pg = nav.new_context(viewport={'width': 1280, 'height': 800}, device_scale_factor=1).new_page()
+        nav = apag.lancar(pw)
+        p = apag.Pagina.abrir(nav, srv, janela=(1280, 800), passo=None)  # numero-neutro: janela do teste
+        pg = p.pg
         try:
-            try:
-                pg.goto(srv.url_entrada, wait_until='commit')
-            except Exception:  # noqa: BLE001 - o 204 nao completa a navegacao
-                pass
-            pg.goto(srv.url_pagina, wait_until='load')
-            tp._esperar(pg, tp.JS_PRONTO)
             assert not pg.evaluate('() => document.getElementById("bloco-quadros").hidden')
             botoes = pg.evaluate('() => Array.from(document.querySelectorAll("#lido-quadros button")).map(b => '
                                  '[b.dataset.quadro, b.getAttribute("aria-pressed"), b.querySelectorAll(".peca").length])')
@@ -615,24 +459,25 @@ def test_passo_1_no_chromium_escolhe_prancheta_e_giro(com_pranchetas):
             assert pg.evaluate('() => document.getElementById("salvar-seguir").disabled') is True
             # a prancheta: um clique, salvo no rascunho
             clicar('#lido-quadros button[data-quadro="%s"]' % peca)
-            tp._esperar(pg, salvo)
+            apag.esperar(pg, salvo)
             assert gravado()['quadro'] == peca
             # o quarto de volta pede o sentido: sem ele, nada do giro vai ao rascunho
             clicar(giro(meia, 90))
             assert pg.evaluate('s => !!document.querySelector(s)', giro(meia, 90, 'horario'))
-            pg.wait_for_timeout(int(srv.espera_rascunho_ms) + 300)  # numero-neutro: a espera do rascunho e folga
+            # depois da espera do rascunho, o que a pagina gravou ja esta no disco
+            apag.parado(pg)
             assert meia['chave'] not in (gravado().get('rotacoes') or {})
             clicar(giro(meia, 90, 'horario'))
-            tp._esperar(pg, salvo)
+            apag.esperar(pg, salvo)
             clicar(giro(largo, 0))
-            tp._esperar(pg, salvo)
-            pg.wait_for_timeout(int(srv.espera_rascunho_ms) + 300)  # numero-neutro: a espera do rascunho e folga
+            # o "salvo" so vem com nada esperando (tela.js, gravarRascunho)
+            apag.esperar(pg, salvo)
             assert gravado()['rotacoes'] == {meia['chave']: {'graus': 90, 'sentido': 'horario'},
                                              largo['chave']: {'graus': 0, 'sentido': None}}
             # a pagina nao corre para o lado, e os textos novos nao falam de motor
             assert pg.evaluate('() => document.documentElement.scrollWidth <= window.innerWidth')
             texto = pg.evaluate('() => document.getElementById("passo-lido").innerText')
-            assert _sem_travessao(texto)
+            assert avoc.sem_travessao(texto)
             pasta = os.environ.get('VAPT_CAPTURA_TELA')
             if pasta:
                 pg.screenshot(path=os.path.join(pasta, 'passo-1.png'), full_page=True)
@@ -663,16 +508,16 @@ def test_previa_depois_de_salvar_confere_a_regra_nova_do_design_system(novo):
     layout com a regra nova do rascunho e confere contra o mesmo briefing, e nunca contra o gravado no disco: nenhum
     formato reprova regra_por_funcao nem vira devolvido por isso."""
     job, funcoes = novo
-    _conteudo, s = _servidor(job)
+    _conteudo, s = apar.servidor(job)
     try:
-        biscoito = tts._entrar(s)
-        _ate_salvar(s, biscoito, job, funcoes)
+        biscoito = asrv.entrar(s)
+        apar.ate_salvar(s, biscoito, job, funcoes)
         _ctx, r0 = _ctx_da_tela(job)
         assert all(not v for v in _reprovas_da_regra(r0).values())
-        p2 = _passo_2(funcoes)
+        p2 = apar.passo_2(funcoes)
         p2['design']['titulo']['regra'] = 'largura'  # o DA troca a regra do titulo
-        p2.update(_passo_1(_estado(s, biscoito)))
-        assert _rascunho(s, biscoito, tr.ler(job, tr.laudo_sha256(job))[0]['familias'], p2) == 200
+        p2.update(apar.passo_1(apar.estado(s, biscoito)))
+        assert apar.rascunho(s, biscoito, tr.ler(job, tr.laudo_sha256(job))[0]['familias'], p2) == 200
     finally:
         s.parar()
     ctx, r = _ctx_da_tela(job)
@@ -689,7 +534,7 @@ def _situacoes(s, biscoito, e):
         for g in o['grupos']:
             for c in g['composicoes']:
                 for x in c['formatos']:
-                    pv = _previa(s, biscoito, x['id'])
+                    pv = apar.previa(s, biscoito, x['id'])
                     saida[x['id']] = (pv['situacao'], (pv.get('devolucao') or {}).get('motivo'),
                                       len(((pv.get('galeria') or {}).get('variantes')) or []))
     return saida
@@ -710,17 +555,17 @@ def test_formato_com_medida_por_confirmar_tem_estado_proprio_e_item_no_que_falta
     devolvido com motivo proprio (spec_por_confirmar, e nao formato_sem_folha), sem galeria. A lista do que falta
     nomeia o formato e leva ao passo 1, e o passo 1 diz que a spec dele nao esta confirmada."""
     job, funcoes = novo
-    _conteudo, s = _servidor(job)
+    _conteudo, s = apar.servidor(job)
     try:
-        biscoito = tts._entrar(s)
-        chave = _confirmar_medida(s, biscoito, job, '640x320')
+        biscoito = asrv.entrar(s)
+        chave = apar.confirmar_medida(s, biscoito, job, '640x320')
         assert mb.arquivo_de_specs(job) == mb.ARQUIVO_FORMATOS
-        p2 = dict(_passo_2(funcoes), **_passo_1(_estado(s, biscoito)))
-        assert _rascunho(s, biscoito, {}, p2) == 200
-        e = _estado(s, biscoito)
+        p2 = dict(apar.passo_2(funcoes), **apar.passo_1(apar.estado(s, biscoito)))
+        assert apar.rascunho(s, biscoito, {}, p2) == 200
+        e = apar.estado(s, biscoito)
         sit = _situacoes(s, biscoito, e)
         outro = next(f for f in e['lido']['specs']['formatos'] if f['chave'] != chave)
-        previa = _previa(s, biscoito, outro['id'])
+        previa = apar.previa(s, biscoito, outro['id'])
     finally:
         s.parar()
     confirmado = next(f for f in e['lido']['specs']['formatos'] if f['chave'] == chave)
@@ -731,8 +576,8 @@ def test_formato_com_medida_por_confirmar_tem_estado_proprio_e_item_no_que_falta
     # o que falta: um item do formato, com a chave dele, que leva ao passo 1
     itens = _itens_da_medida(e)
     assert [x['detalhe'] for x in itens] == [outro['chave']] and itens[0]['ir'] == {'passo': 'lido'}
-    assert _sem_travessao(te.SPEC_POR_CONFIRMAR_FALTA) and _sem_travessao(te.texto_da_devolucao('spec_por_confirmar'))
-    assert _sem_travessao(nd.O_QUE_FAZER['spec_por_confirmar'])
+    assert avoc.sem_travessao(te.SPEC_POR_CONFIRMAR_FALTA) and avoc.sem_travessao(te.texto_da_devolucao('spec_por_confirmar'))
+    assert avoc.sem_travessao(nd.O_QUE_FAZER['spec_por_confirmar'])
     assert not any(x['detalhe'] == outro['id'] and x['texto'].startswith('Sem proposta') for x in e['faltam'])
 
 
@@ -742,15 +587,15 @@ def test_sem_medida_confirmada_nenhum_formato_deriva_do_rascunho(novo):
     no que falta, e o passo 1 nunca diz "Com spec confirmada". Confirmar a medida de um formato muda so ele."""
     job, funcoes = novo
     assert mb.arquivo_de_specs(job) == mb.ARQUIVO_RASCUNHO_SPECS
-    _conteudo, s = _servidor(job)
+    _conteudo, s = apar.servidor(job)
     try:
-        biscoito = tts._entrar(s)
-        p2 = dict(_passo_2(funcoes), **_passo_1(_estado(s, biscoito)))
-        assert _rascunho(s, biscoito, {}, p2) == 200
-        e0 = _estado(s, biscoito)
+        biscoito = asrv.entrar(s)
+        p2 = dict(apar.passo_2(funcoes), **apar.passo_1(apar.estado(s, biscoito)))
+        assert apar.rascunho(s, biscoito, {}, p2) == 200
+        e0 = apar.estado(s, biscoito)
         sit0 = _situacoes(s, biscoito, e0)
-        _confirmar_medida(s, biscoito, job, '640x320')
-        e1 = _estado(s, biscoito)
+        apar.confirmar_medida(s, biscoito, job, '640x320')
+        e1 = apar.estado(s, biscoito)
         sit1 = _situacoes(s, biscoito, e1)
     finally:
         s.parar()
@@ -769,26 +614,26 @@ def test_familia_com_medida_por_confirmar_nao_e_confirmada_as_cegas(novo):
     O que falta pede a medida, e nunca a confirmacao da familia; "Confirmar familia" e "Salvar e seguir" recusam.
     Depois que o DA confirma a medida, a galeria aparece, e o que falta leva o DA a ela."""
     job, funcoes = novo
-    _conteudo, s = _servidor(job)
+    _conteudo, s = apar.servidor(job)
     try:
-        biscoito = tts._entrar(s)
-        _confirmar_medida(s, biscoito, job, '640x320')
-        p2 = dict(_passo_2(funcoes), **_passo_1(_estado(s, biscoito)))
-        assert _rascunho(s, biscoito, {}, p2) == 200
-        e = _estado(s, biscoito)
+        biscoito = asrv.entrar(s)
+        apar.confirmar_medida(s, biscoito, job, '640x320')
+        p2 = dict(apar.passo_2(funcoes), **apar.passo_1(apar.estado(s, biscoito)))
+        assert apar.rascunho(s, biscoito, {}, p2) == 200
+        e = apar.estado(s, biscoito)
         v = next(f['id'] for f in e['lido']['specs']['formatos'] if f['chave'].endswith('300x600'))
         h = next(f['id'] for f in e['lido']['specs']['formatos'] if f['chave'].endswith('640x320'))
         gv, gh = _familia_de(e, v), _familia_de(e, h)
         familias = {g: {'versao': None, 'confirmada': False, 'edicoes': []} for g in (gv, gh)}
-        assert _rascunho(s, biscoito, familias, p2) == 200
+        assert apar.rascunho(s, biscoito, familias, p2) == 200
         pede_familia = [x['detalhe'] for x in e['faltam'] if x['texto'] == te.FAMILIA_SEM_CONFIRMACAO]
-        recusa = _ato(s, biscoito, 'familia', {'familia': gv, 'versao': None, 'edicoes': []})
+        recusa = apar.ato(s, biscoito, 'familia', {'familia': gv, 'versao': None, 'edicoes': []})
         if gh != gv:
-            assert _ato(s, biscoito, 'familia', {'familia': gh, 'versao': None, 'edicoes': []}) == (200, 200)
-        salvar = _ato(s, biscoito, 'salvar', {'rascunho': _vista(job)})
-        _confirmar_medida(s, biscoito, job, '300x600')
-        e2 = _estado(s, biscoito)
-        pv = _previa(s, biscoito, v)
+            assert apar.ato(s, biscoito, 'familia', {'familia': gh, 'versao': None, 'edicoes': []}) == (200, 200)
+        salvar = apar.ato(s, biscoito, 'salvar', {'rascunho': apar.vista(job)})
+        apar.confirmar_medida(s, biscoito, job, '300x600')
+        e2 = apar.estado(s, biscoito)
+        pv = apar.previa(s, biscoito, v)
         fam = tr.ler(job, tr.laudo_sha256(job))[0]['familias'][gv]
     finally:
         s.parar()
@@ -812,12 +657,12 @@ def test_folha_trocada_depois_de_salvar_pede_a_familia_de_novo(tmp_path):
     e outra: a confirmacao feita sobre a peca de antes nao conta sozinha. O que falta pede a familia de novo e "Salvar
     e seguir" recusa ate o DA confirmar a familia com a peca nova."""
     from vapt.job import nucleo
-    job, funcoes = _criar(tmp_path)
-    _conteudo, s = _servidor(job)
+    job, funcoes = apar.criar(tmp_path)
+    _conteudo, s = apar.servidor(job)
     try:
-        b = tts._entrar(s)
-        _ate_salvar(s, b, job, funcoes)
-        e0 = _estado(s, b)
+        b = asrv.entrar(s)
+        apar.ate_salvar(s, b, job, funcoes)
+        e0 = apar.estado(s, b)
         h = next(f['id'] for f in e0['lido']['specs']['formatos'] if f['chave'].endswith('640x320'))
         gid = _familia_de(e0, h)
         nova = tmp_path / 'nova' / 'mesma.html'
@@ -829,13 +674,13 @@ def test_folha_trocada_depois_de_salvar_pede_a_familia_de_novo(tmp_path):
         for campo in ('dimensao', 'area_segura'):
             alvo = next(x for x in te.specs_pendentes(job) if x['onde'].endswith('640x320') and
                         x['valor_id'].endswith('/' + campo) and not x['leituras'])
-            assert _ato(s, b, 'spec_valor', {'valor_id': alvo['valor_id']}) == (200, 200)
-        e1 = _estado(s, b)
-        salvar = _ato(s, b, 'salvar', {'rascunho': _vista(job)})
-        lido_pela_pagina = json.loads(tts._pedir(s, '/api/rascunho', cookie=b)[2])
+            assert apar.ato(s, b, 'spec_valor', {'valor_id': alvo['valor_id']}) == (200, 200)
+        e1 = apar.estado(s, b)
+        salvar = apar.ato(s, b, 'salvar', {'rascunho': apar.vista(job)})
+        lido_pela_pagina = json.loads(asrv.pedir(s, '/api/rascunho', cookie=b)[2])
         versao = tr.versao_gravada(job, gid)
-        de_novo = _ato(s, b, 'familia', {'familia': gid, 'versao': versao, 'edicoes': []})
-        e2 = _estado(s, b)
+        de_novo = apar.ato(s, b, 'familia', {'familia': gid, 'versao': versao, 'edicoes': []})
+        e2 = apar.estado(s, b)
     finally:
         s.parar()
     assert _pede_familia(e1, gid), [x['texto'] for x in e1['faltam']]
@@ -849,20 +694,21 @@ def test_confirmacao_sem_galeria_nao_vale_quando_a_galeria_aparece(tmp_path):
     """Revisao 3 da regra spec_por_confirmar: um rascunho de antes da regra tem a familia do 300x600 confirmada sem
     versao, de quando a medida dele estava em rascunho e nao havia galeria. Depois que o DA confirma a medida, a
     galeria aparece, e a confirmacao de antes nao conta: o 300x600 segue no que falta e "Salvar e seguir" recusa."""
-    job, funcoes = _criar(tmp_path)
-    _conteudo, s = _servidor(job)
+    job, funcoes = apar.criar(tmp_path)
+    _conteudo, s = apar.servidor(job)
     try:
-        b = tts._entrar(s)
-        _confirmar_medida(s, b, job, '640x320')
-        p2 = dict(_passo_2(funcoes), **_passo_1(_estado(s, b)))
-        assert _rascunho(s, b, {}, p2) == 200
-        e = _estado(s, b)
+        b = asrv.entrar(s)
+        apar.confirmar_medida(s, b, job, '640x320')
+        p2 = dict(apar.passo_2(funcoes), **apar.passo_1(apar.estado(s, b)))
+        assert apar.rascunho(s, b, {}, p2) == 200
+        e = apar.estado(s, b)
         v = next(f['id'] for f in e['lido']['specs']['formatos'] if f['chave'].endswith('300x600'))
         hh = next(f['id'] for f in e['lido']['specs']['formatos'] if f['chave'].endswith('640x320'))
         gv, gh = _familia_de(e, v), _familia_de(e, hh)
         assert gv != gh
-        assert _rascunho(s, b, {g: {'versao': None, 'confirmada': False, 'edicoes': []} for g in (gv, gh)}, p2) == 200
-        assert _ato(s, b, 'familia', {'familia': gh, 'versao': None, 'edicoes': []}) == (200, 200)
+        assert apar.rascunho(s, b, {g: {'versao': None, 'confirmada': False, 'edicoes': []} for g in (gv, gh)},
+                             p2) == 200
+        assert apar.ato(s, b, 'familia', {'familia': gh, 'versao': None, 'edicoes': []}) == (200, 200)
         # o estado de antes da regra: a familia do 300x600 confirmada como a tela de antes gravava (versao None, sem
         # galeria, sem a impressao das pecas)
         dados = json.loads((job / tr.ARQUIVO).read_text(encoding='utf-8'))
@@ -871,10 +717,10 @@ def test_confirmacao_sem_galeria_nao_vale_quando_a_galeria_aparece(tmp_path):
                              for c in g['composicoes'] for x in c['formatos']]
         dados['familias'][gv] = {'versao': None, 'confirmada': True, 'edicoes': [], 'confirmacao': velha}
         (job / tr.ARQUIVO).write_text(json.dumps(dados, ensure_ascii=False), encoding='utf-8')
-        _confirmar_medida(s, b, job, '300x600')
-        e2 = _estado(s, b)
-        pv = _previa(s, b, v)
-        salvar = _ato(s, b, 'salvar', {'rascunho': _vista(job)})
+        apar.confirmar_medida(s, b, job, '300x600')
+        e2 = apar.estado(s, b)
+        pv = apar.previa(s, b, v)
+        salvar = apar.ato(s, b, 'salvar', {'rascunho': apar.vista(job)})
     finally:
         s.parar()
     assert ((pv.get('galeria') or {}).get('variantes'))
@@ -888,27 +734,26 @@ def test_botao_da_familia_com_spec_por_confirmar_fica_desligado_no_chromium(tmp_
     de novo."""
     from playwright.sync_api import sync_playwright
 
-    import test_tela_galeria as tg
     from vapt.chromium import navegador
-    job, funcoes = _criar(tmp_path)
-    _c, s = _servidor(job)
+    job, funcoes = apar.criar(tmp_path)
+    _c, s = apar.servidor(job)
     try:
-        b = tts._entrar(s)
-        _confirmar_medida(s, b, job, '640x320')
-        p2 = dict(_passo_2(funcoes), **_passo_1(_estado(s, b)))
-        assert _rascunho(s, b, {}, p2) == 200
+        b = asrv.entrar(s)
+        apar.confirmar_medida(s, b, job, '640x320')
+        p2 = dict(apar.passo_2(funcoes), **apar.passo_1(apar.estado(s, b)))
+        assert apar.rascunho(s, b, {}, p2) == 200
     finally:
         s.parar()
-    conteudo, srv = _servidor(job)
+    conteudo, srv = apar.servidor(job)
     e = conteudo['estado']
     v = next(f['id'] for f in e['lido']['specs']['formatos'] if f['chave'].endswith('300x600'))
     navegador.apontar_playwright()
     try:
         with sync_playwright() as pw:
-            nav, pg = tp._pagina_da_tela(pw, srv, 1600, 900)
+            nav, pg = apag.pagina_da_tela(pw, srv, 1600, 900)
             try:
-                tg._abrir(pg, e, v)
-                tp._esperar(pg, '() => document.documentElement.dataset.previa === "pronta" ? "1" : ""')
+                apag.abrir(pg, e, v)
+                apag.esperar(pg, '() => document.documentElement.dataset.previa === "pronta" ? "1" : ""')
                 botao = pg.evaluate('() => { const b = document.getElementById("confirmar-familia");'
                                     ' return [b.disabled, b.title]; }')
             finally:
@@ -916,14 +761,14 @@ def test_botao_da_familia_com_spec_por_confirmar_fica_desligado_no_chromium(tmp_
     finally:
         srv.parar()
     assert botao[0] is True, botao
-    assert 'Valores de spec' in botao[1] and _sem_travessao(botao[1])
+    assert 'Valores de spec' in botao[1] and avoc.sem_travessao(botao[1])
 
 
 def test_dimensao_confirmada_com_faixa_em_rascunho_espera_o_da(tmp_path):
     """Revisao da correcao, beco 5: o DA confirma so a dimensao, e a faixa da folha segue em rascunho. Os formatos do
     job levam so a dimensao, e o formato nunca deriva sem a faixa como se a spec estivesse completa: fica
     spec_por_confirmar, sem spec, ate o DA confirmar a faixa."""
-    import test_derivacao_apoio as ap
+    from apoio import derivacao as ap
     from vapt.derivacao import formatos as mf
     chave = 'teste|faixa|480x300'
     y = ap.spec(chave, {'dimensao': {'largura': 480, 'altura': 300}, 'faixas': [{'lado': 'inferior', 'px': 48}]})

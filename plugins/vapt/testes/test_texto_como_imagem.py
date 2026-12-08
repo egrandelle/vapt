@@ -25,10 +25,14 @@ from pathlib import Path
 
 import pytest
 
-import test_derivacao_apoio as ap
-import test_fontes_apoio as fap
-import test_tela_escrita as tte
-import test_tela_servidor as tts
+from apoio import derivacao as ap
+from apoio import fontes as fap
+from apoio import job as ajob
+from apoio import material as amat
+from apoio import pagina as apag
+from apoio import servidor as asrv
+from apoio import disparo as adis
+from vapt.vocabulario import origem_do_disparo as vori
 from vapt import arquivos, contratos, humano
 from vapt.briefing import modelo as mb
 from vapt.derivacao import nucleo as nd
@@ -91,13 +95,13 @@ def _limpar_ambiente(mp):
 
 def _ato(job, dados, teste=True, nome='texto_como_imagem'):
     """Pede o ato pela rota generica da tela e confirma. (codigo do pedido, codigo da confirmacao, pedido)."""
-    s = ts.ServidorTela(tts._conteudo(), pasta=job, modo_teste=teste, atos=ta.atos_do_job(job)).iniciar()
+    s = ts.ServidorTela(asrv.conteudo(), pasta=job, modo_teste=teste, atos=ta.atos_do_job(job)).iniciar()
     try:
-        biscoito = tts._entrar(s)
-        codigo, p = tte._pedir_ato(s, biscoito, nome=nome, dados=dados)
+        biscoito = asrv.entrar(s)
+        codigo, p = asrv.pedir_ato(s, biscoito, nome=nome, dados=dados)
         if codigo != 200:
             return codigo, None, None
-        c2 = tte._escrever(s, '/api/ato/confirmar', {'pedido': p['pedido'], 'resposta': 'confirmar'},
+        c2 = asrv.escrever(s, '/api/ato/confirmar', {'pedido': p['pedido'], 'resposta': 'confirmar'},
                            cookie=biscoito)[0]
         return codigo, c2, p
     finally:
@@ -132,9 +136,7 @@ def job_base(tmp_path_factory):
 
 @pytest.fixture
 def job(job_base, tmp_path):
-    destino = tmp_path / 'job'
-    shutil.copytree(job_base, destino)
-    return destino
+    return ajob.copiar_job(job_base, tmp_path)
 
 
 @pytest.fixture(scope='module')
@@ -261,8 +263,7 @@ def test_declaracao_pela_tela_de_verdade_libera_a_fase_e_grava_quem_e_quando(job
 def test_sem_disparo_da_tela_o_motor_recusa(job):
     with pytest.raises(humano.ErroHumano):
         ci.gravar(job, PS, 'declarar', disparo=None)
-    sessao = humano.abrir_sessao_tela(teste=True)
-    outro = humano.exigir_tela('familia confirmar', sessao, confirmado=True)
+    outro = adis.disparo('familia confirmar', meio=vori.MEIO_TELA)
     with pytest.raises(humano.ErroHumano):
         ci.gravar(job, PS, 'declarar', disparo=outro)
     assert ci.ler(job) is None
@@ -346,7 +347,7 @@ def test_render_do_formato_sai_com_os_pixels_da_camada_sem_fonte(job_derivado, t
     shutil.copytree(job_derivado, job)
     ids = _ids(job)
     with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(humano, 'console_interativo', lambda: (True, None))
+        adis.simular_console(mp)
         execucao.renderizar(job, disparo=humano.exigir('render'), formato='p800')
     assert not [r for r in nucleo.ler_estado(job)['entradas'] if r.startswith('entrada/fontes/')]  # nenhuma fonte
     rj = contratos.ler(job / 'render' / 'p800' / 'render.json', execucao.ESQUEMA_RENDER)
@@ -400,14 +401,13 @@ def test_palco_mostra_a_camada_como_imagem_sem_editar_texto(job_derivado):
 def test_palco_no_chromium_com_o_selo(job_derivado, tmp_path):
     from playwright.sync_api import sync_playwright
 
-    import test_tela_palco as tp
     from vapt.chromium import navegador
     ids = _ids(job_derivado)
     c = te.montar(job_derivado)
     navegador.apontar_playwright()
     destino = Path(os.environ.get('VAPT_FOTOS_TEXTO_IMAGEM') or tmp_path)
     with ts.ServidorTela(c) as srv, sync_playwright() as pw:
-        nav, pg = tp._pagina_da_tela(pw, srv, 1400, 900)
+        nav, pg = apag.pagina_da_tela(pw, srv, 1400, 900)
         try:
             pecas = pg.evaluate('''() => Array.from(document.querySelectorAll("#palco .como-imagem"))
                 .map(n => [n.parentElement.dataset.camada, n.parentElement.dataset.elemento,
@@ -436,7 +436,6 @@ def test_palco_no_chromium_com_o_selo(job_derivado, tmp_path):
 def test_passo_1_no_chromium_botao_janela_e_desfazer(job, tmp_path):
     from playwright.sync_api import sync_playwright
 
-    import test_tela_palco as tp
     from vapt.chromium import navegador
     c = te.montar(job)
     navegador.apontar_playwright()
@@ -447,12 +446,9 @@ def test_passo_1_no_chromium_botao_janela_e_desfazer(job, tmp_path):
         nav = pw.chromium.launch(headless=True, args=list(navegador.ARGUMENTOS))
         pg = nav.new_context(viewport={'width': 1400, 'height': 900}).new_page()
         try:
-            try:
-                pg.goto(srv.url_entrada, wait_until='commit')
-            except Exception:  # noqa: BLE001 - o 204 nao completa a navegacao
-                pass
+            apag.entrar(pg.context, srv)
             pg.goto(srv.url_pagina, wait_until='load')
-            tp._esperar(pg, tp.JS_PRONTO)
+            apag.esperar(pg, apag.JS_PRONTO)
             assert pg.evaluate('s => document.querySelector(s).textContent', botao) == \
                 'Não tenho esta fonte: usar o texto como imagem'
             # revisao da tela, D5: a nota antes do clique fala do que acontece se o DA decidir, no plural certo
@@ -462,7 +458,7 @@ def test_passo_1_no_chromium_botao_janela_e_desfazer(job, tmp_path):
             pg.evaluate('s => document.querySelector(s).scrollIntoView()', botao)
             pg.screenshot(path=str(destino / 'passo-1-botao.png'))
             pg.evaluate('s => document.querySelector(s).click()', botao)
-            tp._esperar(pg, '() => document.getElementById("confirmacao").open ? "1" : ""')
+            apag.esperar(pg, '() => document.getElementById("confirmacao").open ? "1" : ""')
             extra = pg.evaluate('() => Array.from(document.querySelectorAll("#confirmacao-extra li"))'
                                 '.map(x => x.textContent)')
             assert sorted(extra) == sorted([kv.NOMES['titulo'], kv.NOMES['apoio']])
@@ -471,8 +467,8 @@ def test_passo_1_no_chromium_botao_janela_e_desfazer(job, tmp_path):
             pg.screenshot(path=str(destino / 'passo-1-janela.png'))
             pg.evaluate('''() => Array.from(document.querySelectorAll("#confirmacao button"))
                 .find(b => b.textContent === "Confirmar").click()''')
-            tp._esperar(pg, '() => document.documentElement.dataset.estadoAto === "feito" ? "1" : ""')
-            tp._esperar(pg, '() => document.querySelector("#fontes .fonte-como-imagem") ? "1" : ""')
+            apag.esperar(pg, '() => document.documentElement.dataset.estadoAto === "feito" ? "1" : ""')
+            apag.esperar(pg, '() => document.querySelector("#fontes .fonte-como-imagem") ? "1" : ""')
             assert ci.ler(job)['faces'][0]['nome_ps'] == PS
             pg.evaluate('() => document.querySelector("#fontes .fonte-como-imagem").scrollIntoView()')
             pg.screenshot(path=str(destino / 'passo-1-decidido.png'))
@@ -522,13 +518,12 @@ def test_manifesto_e_relatorio_registram_a_decisao_sem_recusar(job_derivado):
 # ------------------------------------------------------------------ revisoes adversariais do 0.9.1
 def _fonte_que_confere(pasta):
     """A fonte PS com as larguras do KV A (as de test_tela_palco.AVANCOS): a conferencia passa sem motivo."""
-    import test_tela_palco as tp
-    return fap.gravar(pasta, 'confere.ttf', fap.fonte(ps=PS, familia='FonteInventada', avancos=tp.AVANCOS))
+    return ajob.gravar(pasta, 'confere.ttf', fap.fonte(ps=PS, familia='FonteInventada', avancos=amat.AVANCOS))
 
 
 def _fonte_que_nao_confere(pasta):
     """A fonte PS de outra versao: casa pelo nome PostScript, mas a largura diverge da do PSD."""
-    return fap.gravar(pasta, 'outra-versao.ttf', fap.fonte(ps=PS, familia='FonteInventada'))
+    return ajob.gravar(pasta, 'outra-versao.ttf', fap.fonte(ps=PS, familia='FonteInventada'))
 
 
 def test_releitura_do_mesmo_psd_mantem_a_declaracao(job, tmp_path):

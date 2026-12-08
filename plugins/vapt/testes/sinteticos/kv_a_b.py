@@ -17,6 +17,9 @@ Geradores:
 import json
 from pathlib import Path
 
+from apoio import job as ajob
+from apoio import material as amat
+
 LARGURA, ALTURA = 400, 200
 # os seis formatos do criterio: o mesmo trio nos dois KVs (os ids nao aparecem como identificador na tela)
 FORMATOS = [('p2048', 2048, 720), ('p1008', 1008, 432), ('p800', 800, 600)]
@@ -66,9 +69,8 @@ def psd(destino, kv, ps):
     from PIL import Image, ImageDraw
     from psd_tools import PSDImage
 
-    import test_fontes_apoio as fap
-    import test_render_apoio as rap
-    import test_tela_palco as tp
+    from apoio import fontes as fap
+    from apoio import render as rap
     c = CAIXAS[kv]
     p = PSDImage.new('RGB', (LARGURA, ALTURA), color=(255, 255, 255))
     p.create_pixel_layer(Image.new('RGBA', (LARGURA, ALTURA), CORES['fundo']), name=NOMES['fundo'])
@@ -80,7 +82,7 @@ def psd(destino, kv, ps):
     for papel, texto, corpo in (('titulo', TITULO, CORPO_TITULO), ('apoio', APOIO, CORPO_APOIO)):
         tam, x0, y0 = caixa(papel)
         t = p.create_pixel_layer(Image.new('RGBA', tam, (20, 20, 20, 255)), name=NOMES[papel], top=y0, left=x0)
-        fap._virar_texto(t, [(texto, 0, corpo, 0)], [ps], fap.largura(texto, corpo, avancos=tp.AVANCOS),
+        fap.virar_texto(t, [(texto, 0, corpo, 0)], [ps], fap.largura(texto, corpo, avancos=amat.AVANCOS),
                          x=float(x0 + 2), y=float(y0 + tam[1] - 4))
     for papel in ('linha', 'icone1', 'icone2', 'assinatura'):
         tam, x0, y0 = caixa(papel)
@@ -92,22 +94,22 @@ def psd(destino, kv, ps):
     for papel in PRODUTOS:
         tam, x0, y0 = caixa(papel)
         p.create_pixel_layer(Image.new('RGBA', tam, CORES[papel]), name=NOMES[papel], top=y0, left=x0)
-    return rap._salvar(p, destino)
+    return rap.salvar_psd(p, destino)
 
 
 def criar_job(base, kv):
     """O job do KV kv em base/kv-<kv>: o PSD, a fonte de autoteste, o laudo e o briefing de teste (as funcoes, as
     regras e os tres formatos, com o giro ja decidido). Devolve {'job', 'ids': papel -> layer_id, 'funcoes':
     layer_id -> funcao}."""
-    import test_derivacao_apoio as ap
-    import test_fontes_apoio as fap
+    from apoio import derivacao as ap
+    from apoio import fontes as fap
     from vapt import contratos
     from vapt.briefing import modelo as mb
     from vapt.job import nucleo
     from vapt.render import autoteste
     base = Path(base) / ('kv-%s' % kv)
     fontes = base / 'origem-fontes'
-    fap.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
+    ajob.gravar(fontes, 'autoteste.ttf', autoteste.gerar_fonte())
     job = base / 'job'
     nucleo.criar(job, psd(base / 'origem' / ('kv-%s.psd' % kv), kv, autoteste.NOME_PS), fontes=[fontes])
     r = nucleo.proxima(job, todas=True)

@@ -14,8 +14,9 @@ import textwrap
 
 import pytest
 
+from apoio.job import PASTA_MOTOR
+from apoio import derivacao as ap
 import familia_geometria as G
-from conftest import PASTA_MOTOR
 from vapt import limites
 from vapt.derivacao import familia as F
 
@@ -196,28 +197,10 @@ def test_mutacao_crescer_a_forma_em_volta_do_centro_faz_a_familia_falhar(monkeyp
 
 
 # ------------------------------------------------------------------ protecao de fundo
-def _faixa_branca(com_legal=False):
-    """Fundo azul, faixa branca estreita no meio (sangra dos dois lados) com a assinatura dentro, e o texto 5 px
-    acima da faixa. A faixa anda com o texto (o mais perto da borda dela); a assinatura, mais perto da base."""
-    ref = {'id': 'f1080x1920', 'W': 1080.0, 'H': 1920.0, 'quadros': G.quadros(1080.0, 1920.0)}
-    els = [
-        {'id': 'fundo', 'classe': 'base', 'funcao': 'fundo', 'caixa': [0.0, 0.0, 1080.0, 1920.0],
-         'sangra': dict(G.TODOS)},
-        {'id': 'faixa', 'classe': 'base', 'funcao': 'grafismo', 'caixa': [0.0, 1000.0, 1080.0, 1100.0],
-         'caixa_asset': [-20.0, 1000.0, 1100.0, 1100.0], 'sangra': {'esq': True, 'dir': True}},
-        {'id': 'titulo', 'classe': 'texto', 'funcao': 'titulo', 'caixa': [100.0, 100.0, 980.0, 300.0]},
-        {'id': 'texto', 'classe': 'texto', 'funcao': 'texto_de_apoio', 'caixa': [100.0, 900.0, 980.0, 995.0]},
-        {'id': 'assinatura', 'classe': 'marca', 'funcao': 'assinatura_institucional',
-         'caixa': [390.0, 1020.0, 690.0, 1080.0]},
-    ]
-    if com_legal:
-        els.append({'id': 'legal', 'classe': 'texto', 'funcao': 'texto_legal', 'caixa': [150.0, 1110.0, 930.0, 1160.0]})
-    sil = {'faixa': {'poligono': [[0, 0], [1, 0], [1, 1], [0, 1]]}}
-    return F.extrair_modelo(ref, els, silhuetas=sil)
 
 
 def test_protecao_de_fundo_desfaz_a_ancora_que_tiraria_a_assinatura_da_faixa_branca(monkeypatch):
-    m = _faixa_branca()
+    m = ap.faixa_branca()
     assert m['bases']['faixa']['hospede'] == 'texto'
     assert _relacao(m, 'dentro_da_tinta:assinatura:faixa')
     membro = G.membro('f300x600', 300, 600)

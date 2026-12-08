@@ -9,6 +9,7 @@ import json
 
 import pytest
 
+from apoio import derivacao as ap
 import familia_geometria as G
 from vapt import limites
 from vapt.derivacao import familia as F
@@ -132,8 +133,7 @@ def test_sem_saida_acima_do_piso_pede_ajuste_com_o_valor():
 
 
 def _faixa(com_legal=False):
-    from test_familia_transferencia import _faixa_branca
-    return _faixa_branca(com_legal=com_legal)
+    return ap.faixa_branca(com_legal=com_legal)
 
 
 def test_escolher_menor_custo_e_no_empate_f1_f2_f3():

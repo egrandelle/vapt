@@ -19,7 +19,9 @@ from pathlib import Path
 
 import pytest
 
-from conftest import linhas_do_rastro, rastro_do_job
+from apoio.leitura import linhas_do_rastro, rastro_do_job
+from apoio import job as ajob
+from apoio import servidor as asrv
 import vapt
 from vapt import contratos, rastro
 from vapt.resultado import Codigo
@@ -31,11 +33,7 @@ QUANDO_DO_MARCADOR = '2026-11-09T10:00:00-03:00'
 
 def _job(tmp_path):
     """Pasta com estado.json (o destino do rastro e o log do job) e o laudo que o servidor da tela le."""
-    j = tmp_path / 'job'
-    (j / 'laudo').mkdir(parents=True)
-    (j / 'laudo' / 'laudo.json').write_text('{"laudo": "sintetico"}', encoding='utf-8')
-    (j / 'estado.json').write_text('{}', encoding='utf-8')
-    return j
+    return ajob.pasta_de_job(tmp_path, estado=True)
 
 
 def _log(job):
@@ -304,18 +302,17 @@ def test_cronometro_que_nao_confirma_depois_do_ato_deixa_rastro(tmp_path, capsys
 
 
 def test_ato_que_quebra_responde_500_e_deixa_rastro(tmp_path, monkeypatch, capsys):
-    import test_tela_servidor as tts
     from vapt.tela import servidor as ts
     job = _job(tmp_path)
-    s = ts.ServidorTela(tts._conteudo(), pasta=job, modo_teste=True).iniciar()
+    s = ts.ServidorTela(asrv.conteudo(), pasta=job, modo_teste=True).iniciar()
     try:
         def quebra(chave, dados):
             raise RuntimeError(SENTINELA)
         monkeypatch.setattr(s, '_escrever', quebra)
-        biscoito = tts._entrar(s)
+        biscoito = asrv.entrar(s)
         cab = [('Origin', s.origem), ('Sec-Fetch-Site', 'same-origin'), ('Content-Type', 'application/json'),
                (ts.CABECALHO_CSRF, s.csrf)]
-        codigo, _cab, corpo = tts._pedir(s, '/api/rascunho', metodo='POST', cookie=biscoito, extra=cab,
+        codigo, _cab, corpo = asrv.pedir(s, '/api/rascunho', metodo='POST', cookie=biscoito, extra=cab,
                                          corpo=json.dumps({'job_id': 'x'}).encode('utf-8'))
         contagem = s.contagem['erro_do_ato']
     finally:

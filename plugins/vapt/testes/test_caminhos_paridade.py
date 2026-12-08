@@ -16,8 +16,9 @@ from pathlib import Path, PurePosixPath
 
 import pytest
 
-import test_fontes_apoio as ap
-from conftest import PASTA_PACOTE
+from apoio import fontes as ap
+from apoio.job import PASTA_PACOTE
+from apoio import job as ajob
 from vapt import arquivos_do_job, caminhos_do_job, contratos, plataforma
 
 # ------------------------------------------------------------------ 1. apelidos de feature
@@ -315,7 +316,7 @@ def test_faces_do_disco_tem_os_ids_e_os_shas_da_conferencia(tmp_path):
     psd = ap.psd_textos(tmp_path / 'origem' / 'kv.psd', camadas)
     pasta_fontes = tmp_path / 'origem' / 'fontes'
     for nome, dados in _fontes().items():
-        ap.gravar(pasta_fontes, nome, dados)
+        ajob.gravar(pasta_fontes, nome, dados)
     job = tmp_path / 'job'
     nucleo.criar(job, psd, fontes=[pasta_fontes])
     nucleo.proxima(job, fases=FASES_M1)

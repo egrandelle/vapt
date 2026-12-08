@@ -20,14 +20,13 @@ Com VAPT_FOTOS_ESTICAR apontando para uma pasta, o teste das fotos grava shots7-
 import json
 import os
 import re
-import time
 from pathlib import Path
 
 import pytest
 
-import test_tela_galeria as tg
-import test_tela_palco as tp
-from test_tela_grupo import HORIZONTAIS, _limpar_rascunho, conteudo_grupo, job_grupo  # noqa: F401 - fixtures
+from apoio import copia_familias as acop
+from apoio import job as ajob
+from apoio import pagina as apag
 from vapt.tela import edicao as te_ed
 from vapt.tela import rascunho as tr
 
@@ -66,58 +65,45 @@ JS_PECA = '''i => { const p = document.querySelector('#palco .recorte[data-eleme
 
 
 # ------------------------------------------------------------------ 0.25.0: a folga e a reserva da escala
-def test_folga_vem_da_tabela_e_a_reserva_da_escala_e_a_dos_limites():
-    """A folga do arredondamento chega na tabela da meta vapt-vocabulario (decisao 232). O ESCALA_PADRAO continua no
-    tela.js como reserva, para o estado sem escala_min ou escala_max, e e igual aos limites do Vapt."""
-    from vapt.tela import vocabulario_da_pagina as vp
-    js = (tp.PASTA_TELA / 'tela.js').read_text(encoding='utf-8')
-    assert vp.da_pagina()['folga_escala'] == te_ed.FOLGA_ESCALA == 1e-4
-    assert re.search(r'const FOLGA_ESCALA = V\.folga_escala;', js)
-    m = re.search(r'const ESCALA_PADRAO = \[([0-9.e+-]+), ([0-9.e+-]+)\];', js)
-    assert m, 'tela.js sem o ESCALA_PADRAO'
-    assert (float(m.group(1)), float(m.group(2))) == te_ed.limites_da_escala()
-
-
 # ------------------------------------------------------------------ 7.3.17 o destino da copia entre familias (antes da pagina do modulo: o Playwright sincrono
 # nao abre dentro de outro)
 def test_destino_da_copia_nao_mostra_a_linha_so_pela_copia(tmp_path):
     from playwright.sync_api import sync_playwright
 
-    import test_copia_entre_familias_pagina as tcp
-    import test_familia_diagonal as tfd
-    import test_tela_edicao as tted
-    import test_tela_familia_0100 as tf
+    from apoio import diagonal as tfd
     from vapt.chromium import navegador
     from vapt.tela import atos as ta
     from vapt.tela import servidor as ts
-    j = tcp._job_deitado(tmp_path)
+    j = acop.job_deitado(tmp_path)
     job, conteudo, g, el = j['job'], j['conteudo'], j['gid'], j['el']
     destino, origem = g['v1080x1350'], g['v1080x1920']
     circ = el['circulo']
     navegador.apontar_playwright()
     with ts.ServidorTela(conteudo, pasta=job, modo_teste=True,
                          atos=ta.atos_do_job(job, conteudo=conteudo)) as srv, sync_playwright() as pw:
-        nav, pg = tf._pagina(pw, srv)
+        nav = apag.lancar(pw)
         try:
+            p = apag.Pagina.abrir(nav, srv, janela=apag.TELA)
+            pg = p.pg
             # na origem, o circulo esticado pela barrinha e
-            tf._abrir_familia(pg, conteudo['estado'], origem)
+            apag.abrir_familia(pg, conteudo['estado'], origem)
             x, y = _ponto(pg, circ)
             pg.mouse.click(x, y)
             a = _alcas(pg)
             assert 'e' in a
             _arrastar(pg, a['e']['x'], a['e']['y'], 40, 0)  # numero-neutro: px de tela
-            tted._esperar_salvo(pg)
-            assert [e['acao'] for e in tcp._familia(job, origem)['edicoes']] == ['esticar']
+            apag.esperar_salvo(pg)
+            assert [e['acao'] for e in acop.familia(job, origem)['edicoes']] == ['esticar']
             assert pg.evaluate(JS_LINHA)['texto'].startswith('Largura ')
             # no destino, a copia do layout: o circulo copiado e o novo 100%, sem a linha dos eixos
-            tf._abrir_familia(pg, conteudo['estado'], destino)
-            tcp._abrir_copiar(pg)
-            tcp._responder(pg, 'sim')
-            tp._esperar(pg, tcp.JS_COM_A_COPIA)
-            tcp._caixas_paradas(pg)
+            apag.abrir_familia(pg, conteudo['estado'], destino)
+            acop.abrir_copiar(pg)
+            acop.responder(pg, 'sim')
+            apag.esperar(pg, acop.JS_COM_A_COPIA)
+            acop.caixas_paradas(p)
             # a caixa copiada leva a marca do esticado (frente B, edicoes_da_copia)
             assert any(e['acao'] == 'caixa' and e['elemento'] == circ and e.get('esticado') is True
-                       for e in tcp._familia(job, destino)['edicoes'])
+                       for e in acop.familia(job, destino)['edicoes'])
             x, y = _ponto(pg, circ)
             pg.mouse.click(x, y)
             assert not pg.evaluate(JS_LINHA)['texto'].startswith('Largura ')
@@ -125,8 +111,8 @@ def test_destino_da_copia_nao_mostra_a_linha_so_pela_copia(tmp_path):
             a = _alcas(pg)
             assert 'e' in a
             _arrastar(pg, a['e']['x'], a['e']['y'], 30, 0)  # numero-neutro: px de tela
-            tted._esperar_salvo(pg)
-            assert tcp._familia(job, destino)['edicoes'][-1]['acao'] == 'esticar'
+            apag.esperar_salvo(pg)
+            assert acop.familia(job, destino)['edicoes'][-1]['acao'] == 'esticar'
             assert pg.evaluate(JS_LINHA)['texto'].startswith('Largura ')
             assert tfd  # o modulo da familia diagonal e usado pelo _job_deitado
         finally:
@@ -142,7 +128,7 @@ def tela(job_grupo, conteudo_grupo):  # noqa: F811 - as fixtures importadas de t
     from vapt.tela import atos as ta
     from vapt.tela import servidor as ts
     job = job_grupo['job']
-    _limpar_rascunho(job)
+    ajob.limpar_rascunho(job)
     estado = conteudo_grupo['estado']
     gid = next(g for g, f in conteudo_grupo['familias'].items() if 'h1' in f['formatos'])
     base = conteudo_grupo['editar']({'familia': gid, 'versao': None, 'edicoes': []})
@@ -152,15 +138,18 @@ def tela(job_grupo, conteudo_grupo):  # noqa: F811 - as fixtures importadas de t
     navegador.apontar_playwright()
     with ts.ServidorTela(conteudo_grupo, pasta=job, modo_teste=True,
                          atos=ta.atos_do_job(job, conteudo=conteudo_grupo)) as srv, sync_playwright() as pw:
-        nav, pg = tp._pagina_da_tela(pw, srv, *TELA)
+        nav = apag.lancar(pw)
         try:
-            yield {'pg': pg, 'srv': srv, 'job': job, 'gid': gid, 'estado': estado, 'conteudo': conteudo_grupo,
+            # o relogio do Playwright: o teste adianta as esperas da pagina (a janela, a juncao das setas)
+            p = apag.Pagina.abrir(nav, srv, janela=TELA, relogio=True)
+            pg = p.pg
+            yield {'pg': pg, 'p': p, 'srv': srv, 'job': job, 'gid': gid, 'estado': estado, 'conteudo': conteudo_grupo,
                    'titulo': titulo, 'circulo': circulo, 'garrafa': garrafa, 'copo': copo,
                    'grupo': job_grupo['grupo']}
         finally:
             nav.close()
         contagem = dict(srv.contagem)
-    _limpar_rascunho(job)
+    ajob.limpar_rascunho(job)
     assert contagem['proibido'] == 0 and contagem['csrf_recusado'] == 0
 
 
@@ -184,25 +173,24 @@ def _abrir(t, edicoes=None):
             _abrir(t)
             _escolher(t, t['circulo'])
             pg.keyboard.press('ArrowRight')
-            tp._esperar(pg, SALVO)
+            apag.esperar(pg, SALVO)
         r = _rascunho(t)
         r['familias'][t['gid']]['edicoes'] = edicoes
         r['familias'][t['gid']]['confirmada'] = False
         r['familias'][t['gid']].pop('confirmacao', None)
         (t['job'] / tr.ARQUIVO).write_text(json.dumps(r), encoding='utf-8')
     else:
-        _limpar_rascunho(t['job'])
+        ajob.limpar_rascunho(t['job'])
     pg.goto(srv.url_pagina, wait_until='load')
-    tp._esperar(pg, tp.JS_PRONTO)
+    apag.esperar(pg, apag.JS_PRONTO)
     pg.evaluate('() => document.querySelector("#passos [data-passo=pecas]").click()')
-    tp._esperar(pg, '() => document.getElementById("palco").dataset.pronto || ""')
-    tg._abrir(pg, t['estado'], 'h1')
-    tp._esperar(pg, PRONTA)
+    apag.esperar(pg, '() => document.getElementById("palco").dataset.pronto || ""')
+    apag.abrir(pg, t['estado'], 'h1')
+    apag.esperar(pg, PRONTA)
 
 
 def _ponto(pg, eid):
-    import test_tela_grupo as tgr
-    return tgr._ponto(pg, eid)
+    return apag.ponto(pg, eid)
 
 
 def _escolher(t, eid):
@@ -231,7 +219,7 @@ def _puxar(t, canto, dx, dy=0, antes_de_soltar=None):
     pg = t['pg']
     a = _alcas(pg)[canto]
     lido = _arrastar(pg, a['x'], a['y'], dx, dy, antes_de_soltar=antes_de_soltar)
-    tp._esperar(pg, SALVO)
+    apag.esperar(pg, SALVO)
     return lido
 
 
@@ -245,8 +233,23 @@ def _foto(pg, nome, clip=None):
     if not pasta:
         return
     Path(pasta).mkdir(parents=True, exist_ok=True)
-    pg.wait_for_timeout(300)  # numero-neutro: ms, o fim das entradas animadas antes da foto
+    # sem espera das entradas animadas: a pagina abre com o movimento reduzido (tela.css desliga as animacoes)
     pg.screenshot(path=str(Path(pasta) / ('shots7-%s.png' % nome)), clip=clip)
+
+
+JUNTAR_TECLAS_MS = 800  # numero-neutro: ms, tela.js JUNTAR_TECLAS_MS
+ESPERA_DA_JANELA_MS = 100  # numero-neutro: ms, tela.js o setTimeout do resize
+
+
+def _reajuste_da_janela(pg):
+    """A janela mudou: o resize chega num quadro, o reajuste espera ESPERA_DA_JANELA_MS no relogio da pagina e
+    o palco se redesenha no quadro seguinte."""
+    apag.quadros(pg)
+    pg.clock.run_for(ESPERA_DA_JANELA_MS + 1)
+    apag.quadros(pg)
+
+
+PEDIDOS_QUE_GRAVAM = ('**/api/familia/previa', '**/api/rascunho')
 
 
 def _clip_do_rotulo(pg, eid, folga=60):
@@ -273,10 +276,9 @@ def test_alcas_do_circulo_do_titulo_e_do_grupo(tela):
     a = _alcas(pg)
     assert sorted(a) == ['ne', 'nw', 'se', 'sw'] and not any(v['lateral'] for v in a.values())
     # o grupo: so os 4 cantos da caixa do grupo, nenhuma barrinha
-    import test_tela_grupo as tgr
     pg.keyboard.press('Escape')
     for eid in t['grupo']:
-        tgr._shift_clique(pg, eid)
+        apag.shift_clique(pg, eid)
     assert pg.evaluate('() => document.querySelectorAll("#palco .caixa-grupo .alca").length') == 4  # numero-neutro
     assert pg.evaluate('() => document.querySelectorAll("#palco .alca-lateral").length') == 0
     assert pg.evaluate(JS_LINHA)['visivel'] == 'hidden'
@@ -308,7 +310,6 @@ def test_regra_do_tamanho_das_barrinhas_em_dois_zooms(tela):
     vistas = []
     for _ in range(8):  # numero-neutro: cliques de Afastar, ate o copo perder barrinha
         pg.evaluate('() => document.getElementById("afastar").click()')
-        pg.wait_for_timeout(50)  # numero-neutro: ms
         vistas.append(_confere_regra(pg, t['copo']))
         if len(vistas[-1]) < 4:
             break
@@ -318,7 +319,6 @@ def test_regra_do_tamanho_das_barrinhas_em_dois_zooms(tela):
     # aproximar de volta: as barrinhas voltam, sem escolher de novo
     for _ in range(len(vistas)):
         pg.evaluate('() => document.getElementById("aproximar").click()')
-        pg.wait_for_timeout(50)  # numero-neutro: ms
     assert len(_confere_regra(pg, t['copo'])) == 4
     assert pg.evaluate(JS_LINHA)['visivel'] == 'hidden'
     assert _edicoes(t) == []
@@ -336,7 +336,6 @@ def test_fio_fino_nao_tem_barrinha_e_o_meio_move(tela):
         if r['mundo'][3] * pg.evaluate(JS_K) < ATRAVES:
             break
         pg.evaluate('() => document.getElementById("afastar").click()')
-        pg.wait_for_timeout(50)  # numero-neutro: ms
     r = pg.evaluate(JS_ROTULO, circ)
     assert r['mundo'][3] * pg.evaluate(JS_K) < ATRAVES
     assert pg.evaluate('() => document.querySelectorAll("#palco .alca-lateral").length') == 0
@@ -347,7 +346,7 @@ def test_fio_fino_nao_tem_barrinha_e_o_meio_move(tela):
     n = len(_edicoes(t))
     x, y = r['tela'][0] + r['tela'][2] / 2, r['tela'][1] + r['tela'][3] / 2
     _arrastar(pg, x, y, 30, 0)
-    tp._esperar(pg, SALVO)
+    apag.esperar(pg, SALVO)
     eds = _edicoes(t)
     assert len(eds) == n + 1 and eds[-1]['acao'] == 'mover' and eds[-1]['elemento'] == circ
 
@@ -452,7 +451,7 @@ def test_campo_tamanho_e_linha_dos_eixos(tela):
     # digitar 200: um escalar com fator 2, e a deformacao fica
     pg.fill('#ed-tamanho', '200')
     pg.press('#ed-tamanho', 'Enter')
-    tp._esperar(pg, SALVO)
+    apag.esperar(pg, SALVO)
     eds = _edicoes(t)
     assert eds[-1]['acao'] == 'escalar' and eds[-1]['fator'] == 2
     linha = pg.evaluate(JS_LINHA)
@@ -480,7 +479,7 @@ def test_voltar_a_proporcao(tela):
     eds = _edicoes(t)
     assert [e['acao'] for e in eds] == ['esticar', 'esticar']
     pg.evaluate('() => document.getElementById("ed-proporcao").click()')
-    tp._esperar(pg, SALVO)
+    apag.esperar(pg, SALVO)
     eds = _edicoes(t)
     assert len(eds) == 3
     e = eds[-1]
@@ -518,7 +517,7 @@ def test_altura_da_barra_nao_muda(tela):
     for largura in (1280, 1920):
         _abrir(t, [{'elemento': circ, 'acao': 'esticar', 'fator_x': 1.2, 'fator_y': 1, 'fx': 0, 'fy': 0.5}])
         pg.set_viewport_size({'width': largura, 'height': TELA[1]})
-        pg.wait_for_timeout(300)  # numero-neutro: ms, o reajuste da janela
+        _reajuste_da_janela(pg)
         pg.keyboard.press('Escape')
         medidas = [(pg.evaluate(altura), pg.evaluate(palco))]
         _escolher(t, t['titulo'])
@@ -545,7 +544,6 @@ def test_limites_por_eixo(tela):
         if pg.evaluate(JS_ROTULO, circ)['tela'][2] < 60:  # numero-neutro: px de tela
             break
         pg.evaluate('() => document.getElementById("afastar").click()')
-        pg.wait_for_timeout(50)  # numero-neutro: ms
     assert 'e' in _alcas(pg)
     w = pg.evaluate(JS_ROTULO, circ)['tela'][2]
     _puxar(t, 'e', 11 * w)  # numero-neutro: alem de 1000%
@@ -560,7 +558,7 @@ def test_limites_por_eixo(tela):
     _escolher(t, circ)
     pg.fill('#ed-tamanho', '2000')
     pg.press('#ed-tamanho', 'Enter')
-    tp._esperar(pg, SALVO)
+    apag.esperar(pg, SALVO)
     eds = _edicoes(t)
     assert eds[-1]['acao'] == 'escalar' and eds[-1]['fator'] == 20
     # o numero que leva a largura acima de 1000%: a frase diz o eixo e a faixa do Tamanho aqui
@@ -573,7 +571,7 @@ def test_limites_por_eixo(tela):
     # depois de um Diminuir, o numero que o campo mostra e aceito de volta
     pg.keyboard.press('Escape')
     pg.evaluate('() => document.getElementById("ed-diminuir").click()')
-    tp._esperar(pg, SALVO)
+    apag.esperar(pg, SALVO)
     n = len(_edicoes(t))
     valor = pg.evaluate('() => document.getElementById("ed-tamanho").value')
     pg.fill('#ed-tamanho', valor)
@@ -587,14 +585,14 @@ def test_grupo_com_um_esticado_confere_cada_eixo_no_numero_digitado(tela):
     largura do esticado acima de 1000% e recusado pela pagina, como o Vapt recusa (escala_fora por eixo). Antes, a
     pagina deixava passar, e a previa e o rascunho davam erro."""
     t, pg = tela, tela['pg']
-    import test_tela_grupo as tgr
     circ, gar = t['circulo'], t['garrafa']
     _abrir(t, [{'elemento': circ, 'acao': 'esticar', 'fator_x': 1.5, 'fator_y': 1, 'fx': 0.5, 'fy': 0.5}])
     _escolher(t, circ)
-    tgr._shift_clique(pg, gar)
-    assert pg.evaluate(tgr.JS_ESCOLHIDOS) == sorted([circ, gar])
+    apag.shift_clique(pg, gar)
+    assert pg.evaluate(apag.JS_ESCOLHIDOS) == sorted([circ, gar])
     assert pg.evaluate('() => document.getElementById("ed-tamanho").value') == '100'
     antes = list(_edicoes(t))
+    pedidos = t['p'].contar(PEDIDOS_QUE_GRAVAM)
     # 900% leva a largura do circulo a 1350%: o Vapt recusa
     assert te_ed.escala_fora(antes + [{'elemento': gar, 'elementos': [gar, circ], 'acao': 'escalar', 'fator': 9}],
                              antes) == [circ]
@@ -603,13 +601,14 @@ def test_grupo_com_um_esticado_confere_cada_eixo_no_numero_digitado(tela):
     assert pg.evaluate('() => document.getElementById("ed-tamanho").getAttribute("aria-invalid")') == 'true'
     assert pg.evaluate(JS_MENSAGEM) == ('Com esse número, um dos elementos escolhidos passaria do limite. Aqui o '
                                         'Tamanho vai de 25% a 666,7%.')
-    pg.wait_for_timeout(1500)  # numero-neutro: ms, o tempo de uma previa que nao deve sair
+    # nenhuma previa e nenhuma gravacao saiu do numero recusado
+    t['p'].nada_saiu(PEDIDOS_QUE_GRAVAM, pedidos)
     assert pg.evaluate('() => document.documentElement.dataset.previa') != 'erro'
     assert _edicoes(t) == antes
     # dentro da faixa do eixo, o grupo continua mudando por igual
     pg.fill('#ed-tamanho', '600')
     pg.press('#ed-tamanho', 'Enter')
-    tp._esperar(pg, SALVO)
+    apag.esperar(pg, SALVO)
     eds = _edicoes(t)
     assert len(eds) == len(antes) + 1 and eds[-1]['acao'] == 'escalar' and eds[-1]['fator'] == 6
     assert sorted(eds[-1]['elementos']) == sorted([circ, gar])
@@ -625,7 +624,7 @@ def test_mais_depois_do_esticar_cresce_em_volta_do_meio(tela):
     _puxar(t, 'e', 40)  # numero-neutro: px de tela
     pg.evaluate('i => document.querySelector(\'#palco .rotulo[data-elemento="\' + i + \'"]\').focus()', circ)
     pg.keyboard.press('+')
-    tp._esperar(pg, SALVO)
+    apag.esperar(pg, SALVO)
     e = _edicoes(t)[-1]
     # o circulo nao chega a borda da peca: o ponto fixo e o meio (sem fx e fy)
     assert e['acao'] == 'escalar' and 'fx' not in e and 'fy' not in e
@@ -640,10 +639,10 @@ def test_teclado_continua_movendo(tela):
     url = pg.url
     for tecla, passo in (('Alt+ArrowRight', 1), ('ArrowRight', 1), ('Shift+ArrowRight', 10), ('Alt+Shift+ArrowRight', 10)):
         n = len(_edicoes(t))
-        time.sleep(0.9)  # numero-neutro: s, mais que a juncao das setas (tela.js, JUNTAR_TECLAS_MS)
+        pg.clock.run_for(JUNTAR_TECLAS_MS + 1)  # mais que a juncao das setas, no relogio da pagina
         pg.evaluate('i => document.querySelector(\'#palco .rotulo[data-elemento="\' + i + \'"]\').focus()', circ)
         pg.keyboard.press(tecla)
-        tp._esperar(pg, SALVO)
+        apag.esperar(pg, SALVO)
         eds = _edicoes(t)
         assert len(eds) == n + 1 and eds[-1]['acao'] == 'mover' and eds[-1]['elemento'] == circ, (tecla, eds)
         assert eds[-1]['dx'] > 0 and eds[-1]['dy'] == 0
@@ -662,7 +661,7 @@ def test_desfazer_tira_o_esticar(tela):
     _puxar(t, 'e', 50)  # numero-neutro: px de tela
     assert pg.evaluate(JS_ROTULO, circ)['mundo'] != pytest.approx(antes, abs=0.01)
     pg.evaluate('() => document.getElementById("ed-desfazer").click()')
-    tp._esperar(pg, SALVO)
+    apag.esperar(pg, SALVO)
     assert _edicoes(t) == []
     assert pg.evaluate(JS_ROTULO, circ)['mundo'] == pytest.approx(antes, abs=0.01)
 
@@ -671,7 +670,7 @@ def test_desfazer_tira_o_esticar(tela):
 def test_esticar_forjado_do_titulo_sai_com_a_frase(tela):
     t, pg = tela, tela['pg']
     _abrir(t, [{'elemento': t['titulo'], 'acao': 'esticar', 'fator_x': 1.5, 'fator_y': 1, 'fx': 0, 'fy': 0.5}])
-    tp._esperar(pg, SALVO)
+    apag.esperar(pg, SALVO)
     assert not [e for e in _edicoes(t) if e['acao'] == 'esticar']
     assert pg.evaluate(JS_MENSAGEM) == te_ed.TEXTO_ESTICAR_TEXTO
     assert t['estado']['edicao']['esticar']['frases'][t['titulo']] == te_ed.TEXTO_ESTICAR_TEXTO
@@ -679,7 +678,7 @@ def test_esticar_forjado_do_titulo_sai_com_a_frase(tela):
 
 # ------------------------------------------------------------------ 7.3.16 a Ajuda
 def test_ajuda_fala_da_barrinha():
-    texto = (tp.PASTA_TELA / 'tela.html').read_text(encoding='utf-8')
+    texto = (ajob.PASTA_TELA / 'tela.html').read_text(encoding='utf-8')
     ajuda = texto[texto.index('id="ed-ajuda-painel"'):texto.index('id="ed-ajuda-fechar"')]
     assert 'meio de uma borda' in ajuda and 'aproxime o palco' in ajuda and 'novo 100%' in ajuda
     assert 'Voltar à proporção' in ajuda
@@ -689,7 +688,7 @@ def test_ajuda_fala_da_barrinha():
     # E1 e E2: o icone de CTA e o elemento sem funcao tambem ficam sem barrinha, e a Ajuda diz (a pagina nao mostra a
     # frase do servidor: o elemento so fica sem barrinha)
     assert 'ícone de CTA' in ajuda and 'passo 2' in ajuda
-    changelog = (tp.RAIZ_PLUGIN.parent.parent / 'CHANGELOG.md').read_text(encoding='utf-8')
+    changelog = (ajob.RAIZ_PLUGIN.parent.parent / 'CHANGELOG.md').read_text(encoding='utf-8')
     entrada = changelog[changelog.index('## 0.20.0'):changelog.index('## 0.19.7')]
     assert 'ícone de CTA' in entrada and 'passo 2' in entrada
 

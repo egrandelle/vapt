@@ -22,10 +22,12 @@ import random
 
 import pytest
 
-import test_copia_entre_familias as tcf
-import test_derivacao_apoio as ap
-import test_galeria_generalidade as tgg
-import test_tela_grupo as tg
+from apoio import derivacao as ap
+from apoio import leitura as alei
+from apoio import copia_familias as acop
+from apoio import galeria as agal
+from apoio import grupo as agru
+from apoio import material as amat
 from vapt import contratos, limites
 from vapt.briefing import modelo as mb
 from vapt.derivacao import galeria as mg
@@ -38,14 +40,10 @@ KW = {'specs': {}, 'arquivo_specs': None, 'params': None}
 CASOS = 300  # numero-neutro: casos aleatorios das provas de igualdade exata
 SEMENTE = 222  # numero-neutro: a semente fixa das provas (o numero da decisao)
 FUNDO, LOGO = 'el1', 'el30'
-CIRCULO, GARRAFA, COPO = 'el%d' % tg.CIRCULO, 'el%d' % tg.GARRAFA, 'el%d' % tg.COPO
-FIDS = [i for i, _w, _h in tg.HORIZONTAIS]
+CIRCULO, GARRAFA, COPO = 'el%d' % amat.CIRCULO, 'el%d' % amat.GARRAFA, 'el%d' % amat.COPO
+FIDS = [i for i, _w, _h in agru.HORIZONTAIS]
 SANGRA_NADA = {'esq': False, 'topo': False, 'dir': False, 'base': False}
 SANGRA_TUDO = {'esq': True, 'topo': True, 'dir': True, 'base': True}
-
-
-def _esticar(eid, kx, ky, **extra):
-    return dict({'elemento': eid, 'acao': 'esticar', 'fator_x': kx, 'fator_y': ky}, **extra)
 
 
 def _tr(d, eid):
@@ -64,18 +62,18 @@ def _sem_gerado(d):
 def _derivar(edicoes, funcoes=None):
     """A derivacao em memoria da familia confirmada do packshot, com as funcoes trocadas quando funcoes vem."""
     if funcoes is None:
-        return tg._derivar(edicoes)
-    b = tg._briefing(edicoes)
-    fun = {**tg.FUN, **funcoes}
+        return agru.derivar(edicoes)
+    b = agru.briefing(edicoes)
+    fun = {**agru.FUN, **funcoes}
     b['funcoes'] = [{'layer_id': k, 'funcao': ap.decisao(v), 'observacao': None} for k, v in sorted(fun.items())]
     contratos.validar(b, mb.ESQUEMA)
-    return nd.derivar_em_memoria(nd.contexto(tg._laudo(), b), specs={})['formatos']
+    return nd.derivar_em_memoria(nd.contexto(agru.laudo(), b), specs={})['formatos']
 
 
 def _kv_packshot(silhuetas=None):
     """(ctx, kv, derivados) do packshot sem familia confirmada: a partida da previa (layout_da_familia)."""
-    b = ap.briefing(funcoes=tg.FUN, formatos=[ap.formato(i, w, h) for i, w, h in tg.HORIZONTAIS])
-    ctx = nd.contexto(tg._laudo(), b, silhuetas=silhuetas)
+    b = ap.briefing(funcoes=agru.FUN, formatos=[ap.formato(i, w, h) for i, w, h in agru.HORIZONTAIS])
+    ctx = nd.contexto(agru.laudo(), b, silhuetas=silhuetas)
     r = nd.derivar_em_memoria(ctx, specs={})
     return ctx, r['kv'], r['formatos']
 
@@ -132,7 +130,7 @@ def test_escalas_sem_esticados_sao_as_de_antes_e_com_eles_o_menor_eixo():
 
 # ------------------------------------------------------------------ 2. a derivacao da familia confirmada
 def test_derivacao_grava_sx_e_sy_so_nos_esticados():
-    eds = [_esticar(CIRCULO, 1.5, 1, fx=0, fy=0.5), _esticar(GARRAFA, 1, 0.8, fx=0.5, fy=1)]
+    eds = [alei.esticar(CIRCULO, 1.5, 1, fx=0, fy=0.5), alei.esticar(GARRAFA, 1, 0.8, fx=0.5, fy=1)]
     um = _derivar(eds)
     dois = _derivar(copy.deepcopy(eds))
     sem = _derivar([])
@@ -161,7 +159,7 @@ def test_derivacao_grava_sx_e_sy_so_nos_esticados():
 @pytest.mark.parametrize('kx, ky, eixo', [(1, 0.3, 'altura'), (0.3, 1, 'largura')])
 def test_piso_mede_o_menor_eixo_e_diz_qual(kx, ky, eixo):
     j = _kv_packshot()
-    lays = _familia(j, [_esticar(GARRAFA, kx, ky, fx=0.5, fy=1)])
+    lays = _familia(j, [alei.esticar(GARRAFA, kx, ky, fx=0.5, fy=1)])
     lay = lays['h3']
     assert lay['esticados'] == [GARRAFA]
     # na previa (o mexido pelo DA): decisao dele, com a frase do eixo, sem falha e sem travar
@@ -278,14 +276,14 @@ def test_validacao_membros_do_bloco_por_eixo():
 # ------------------------------------------------------------------ 6 e 14. o filtro da familia
 def test_briefing_forjado_com_esticar_no_logo_da_os_mesmos_elementos():
     sem = _derivar([])
-    com = _derivar([_esticar(LOGO, 1.5, 1, fx=0, fy=0.5)])
+    com = _derivar([alei.esticar(LOGO, 1.5, 1, fx=0, fy=0.5)])
     for fid in FIDS:
         assert com[fid]['elementos'] == sem[fid]['elementos'], fid
 
 
 def test_imagem_esticada_que_vira_logo_perde_o_esticar():
-    eds = [_esticar(CIRCULO, 1.5, 1, fx=0, fy=0.5)]
-    funcoes = {tg.CIRCULO: 'logo_principal'}
+    eds = [alei.esticar(CIRCULO, 1.5, 1, fx=0, fy=0.5)]
+    funcoes = {amat.CIRCULO: 'logo_principal'}
     com, sem = _derivar(eds, funcoes), _derivar([], funcoes)
     for fid in FIDS:
         assert 'sx' not in _tr(com[fid], CIRCULO) and 'sy' not in _tr(com[fid], CIRCULO)
@@ -300,13 +298,13 @@ def _caixa_copiada_esticada(d):
     c = [c[0], c[1], c[0] + 1.5 * (c[2] - c[0]), c[3]]
     W, H = 880.0, 400.0
     return {'elemento': CIRCULO, 'acao': 'caixa', 'arquivo': 'h3', 'medida': [W, H],
-            'caixa': [c[0] / W, c[1] / H, c[2] / W, c[3] / H], 'doc': list(tg.CAIXAS_KV[tg.CIRCULO]),
+            'caixa': [c[0] / W, c[1] / H, c[2] / W, c[3] / H], 'doc': list(amat.CAIXAS_KV[amat.CIRCULO]),
             'sangra': dict(SANGRA_NADA), 'esticado': True}
 
 
 @pytest.mark.parametrize('funcao', ['logo_principal', 'titulo'])
 def test_caixa_copiada_esticada_de_quem_nao_estica_volta_a_caixa_da_versao(funcao):
-    funcoes = {tg.CIRCULO: funcao}
+    funcoes = {amat.CIRCULO: funcao}
     sem = _derivar([], funcoes)
     cop = _caixa_copiada_esticada(sem['h3'])
     com = _derivar([cop], funcoes)
@@ -324,9 +322,9 @@ def test_caixa_copiada_esticada_de_quem_nao_estica_volta_a_caixa_da_versao(funca
 
 def test_filtro_sem_nada_a_tirar_devolve_a_mesma_lista():
     j = _kv_packshot()
-    eds = [{'elemento': GARRAFA, 'acao': 'mover', 'dx': 0.01, 'dy': 0}, _esticar(CIRCULO, 1.2, 1)]
+    eds = [{'elemento': GARRAFA, 'acao': 'mover', 'dx': 0.01, 'dy': 0}, alei.esticar(CIRCULO, 1.2, 1)]
     assert proposta.sem_esticar_recusado(j[1], eds) is eds
-    tirado = proposta.sem_esticar_recusado(j[1], eds + [_esticar(LOGO, 1.2, 1)])
+    tirado = proposta.sem_esticar_recusado(j[1], eds + [alei.esticar(LOGO, 1.2, 1)])
     assert tirado == eds
 
 
@@ -344,7 +342,7 @@ def _grade_cheia(n=8):
 
 
 def _silhuetas():
-    return {tg.CIRCULO: {'caixa_asset': [float(v) for v in tg.CAIXAS_KV[tg.CIRCULO]], 'grade': _grade_disco()},
+    return {amat.CIRCULO: {'caixa_asset': [float(v) for v in amat.CAIXAS_KV[amat.CIRCULO]], 'grade': _grade_disco()},
             1: {'caixa_asset': [0.0, 0.0, 400.0, 200.0], 'grade': _grade_cheia()}}
 
 
@@ -369,7 +367,7 @@ def test_modelo_leva_a_caixa_do_asset_por_eixo():
     j = _kv_packshot(_silhuetas())
     # o circulo esticado 1,5 na largura passa da borda direita do h3 (sangria do DA): base que nao cobre o canvas; o
     # fundo esticado 1,2 na altura continua cobrindo o canvas
-    eds = [_esticar(CIRCULO, 1.5, 1, fx=0, fy=0.5), _esticar(FUNDO, 1, 1.2)]
+    eds = [alei.esticar(CIRCULO, 1.5, 1, fx=0, fy=0.5), alei.esticar(FUNDO, 1, 1.2)]
     lays = _familia(j, eds)
     lay = lays['h3']
     cf = lay['cf']
@@ -456,13 +454,13 @@ def test_pisos_sem_esticados_sao_os_de_antes_e_com_eles_o_menor_eixo():
 # ------------------------------------------------------------------ 9. a copia entre familias leva o esticado
 @pytest.fixture(scope='module')
 def kv_em_pe():
-    return tcf._kv(tgg.kv_b(), tcf.VERTICAIS)
+    return acop.kv(agal.kv_b(), acop.VERTICAIS)
 
 
 @pytest.mark.parametrize('de,para', [('v1080x1350', 'v1080x1920'), ('v1080x1920', 'v1080x1350')])
 def test_copia_entre_familias_leva_o_esticado(kv_em_pe, de, para):
-    eds_o = [_esticar('el5', 1.3, 1, fx=0, fy=0.5)]
-    lay_o, lay_t, eds, lay_d = tcf._copiar(kv_em_pe, de, para, eds_o)
+    eds_o = [alei.esticar('el5', 1.3, 1, fx=0, fy=0.5)]
+    lay_o, lay_t, eds, lay_d = acop.copiar(kv_em_pe, de, para, eds_o)
     assert lay_o['esticados'] == ['el5'] and lay_t['esticados'] == ['el5']
     caixas = [e for e in eds if e['acao'] == 'caixa']
     assert [e['elemento'] for e in caixas if e.get('esticado')] == ['el5']
@@ -477,7 +475,7 @@ def test_copia_entre_familias_leva_o_esticado(kv_em_pe, de, para):
 
 
 def test_copia_sem_esticar_nao_ganha_campo_novo(kv_em_pe):
-    _o, lay_t, eds, lay_d = tcf._copiar(kv_em_pe, 'v1080x1350', 'v1080x1920', tcf.EDICOES_O)
+    _o, lay_t, eds, lay_d = acop.copiar(kv_em_pe, 'v1080x1350', 'v1080x1920', acop.EDICOES_O)
     assert 'esticados' not in lay_t and 'esticados' not in lay_d
     assert not [e for e in eds if 'esticado' in e]
 
@@ -621,7 +619,7 @@ def test_familia_sem_esticar_roda_com_as_funcoes_de_assinatura_fixa(monkeypatch)
     monkeypatch.setattr(galeria, 'validacoes_do_layout', validacoes_do_layout)
     monkeypatch.setattr(proposta, '_pisos', _pisos)
     monkeypatch.setattr(mv, 'validar', validar_fixo)
-    eds = [{'elemento': tg.GRUPO[0], 'elementos': tg.GRUPO, 'acao': 'escalar', 'fator': 0.8, 'fx': 0.5, 'fy': 1.0}]
-    fs = tg._derivar(eds)
+    eds = [{'elemento': agru.GRUPO[0], 'elementos': agru.GRUPO, 'acao': 'escalar', 'fator': 0.8, 'fx': 0.5, 'fy': 1.0}]
+    fs = agru.derivar(eds)
     assert all(fs[f]['situacao'] == 'derivado' for f in FIDS)
     assert set(chamadas) == {'conferir_edicao', 'elementos_do_layout', 'validacoes_do_layout', '_pisos', 'validar'}

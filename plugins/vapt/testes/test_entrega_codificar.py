@@ -25,7 +25,7 @@ import numpy as np
 import pytest
 from PIL import Image, ImageCms, JpegImagePlugin
 
-from conftest import PASTA_MOTOR
+from apoio.job import PASTA_MOTOR
 from vapt import limites
 from vapt.entrega import codificar
 

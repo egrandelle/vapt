@@ -17,7 +17,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from apoio_skills import (ATOS_DO_DA, chamadas_do_motor, passos_por_nome, subcomando, texto_com_comuns)
+from apoio.skills import (ATOS_DO_DA, chamadas_do_motor, passos_por_nome, subcomando, texto_com_comuns)
 
 RAIZ_PLUGIN = Path(__file__).resolve().parents[1]
 RAIZ_REPO = RAIZ_PLUGIN.parents[1]

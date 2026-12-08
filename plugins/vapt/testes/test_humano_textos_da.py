@@ -24,7 +24,7 @@ from pathlib import Path
 
 import pytest
 
-from conftest import RAIZ_PLUGIN
+from apoio.job import RAIZ_PLUGIN
 from vapt import humano, tela
 from vapt.job import fases as mod_fases
 from vapt.job import nucleo

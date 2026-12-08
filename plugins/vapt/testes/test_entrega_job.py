@@ -24,7 +24,6 @@ import io
 import json
 import os
 import shutil
-import subprocess
 import sys
 from argparse import Namespace
 from pathlib import Path
@@ -33,12 +32,15 @@ import numpy as np
 import pytest
 from PIL import Image
 
-import test_derivacao_apoio as ap
-import test_fontes_apoio as fap
-import test_render_apoio as rap
+from apoio import derivacao as ap
+from apoio import fontes as fap
+from apoio import render as rap
+from apoio import disparo as adis
+from apoio import job as ajob
+from apoio.derivacao import ROT0
+from apoio import confirmacao as aconf
 from vapt import arquivos, contratos, entrega, humano
 from vapt.briefing import modelo as mb
-from vapt.derivacao import galeria as mg
 from vapt.entrega import aprovacao, codificar, portao
 from vapt.job import nucleo
 from vapt.render import execucao
@@ -46,14 +48,8 @@ from vapt.resultado import Codigo
 
 pytestmark = pytest.mark.skipif(sys.platform != 'win32', reason='o isolador dos filhos roda no Windows')
 
-ROT0 = {'graus': 0, 'sentido': None}
 FORMATOS = [ap.formato('mesma', 640, 320, rotacao=ROT0), ap.formato('perto', 400, 240, rotacao=ROT0)]
 IDS = [f['id'] for f in FORMATOS]
-
-
-def _cli(python, *args):
-    r = subprocess.run([python, '-m', 'vapt', '--envelope', *args], capture_output=True, timeout=300)
-    return r.returncode, json.loads(r.stdout.decode('utf-8').strip().splitlines()[-1])
 
 
 def _mudar_briefing(job, **cabecalho):
@@ -63,8 +59,7 @@ def _mudar_briefing(job, **cabecalho):
         # o briefing do DA sai do gravador da tela, sempre com as familias confirmadas na janela (revisao do M7a)
         b['composicoes'] = [{'familia': 'familia-%s' % f['id'], 'formatos': [f['id']], 'versao': None, 'edicoes': [],
                              'confirmada': True,
-                             'confirmacao': {'origem': 'da', 'meio': 'tela', 'em': '2026-11-05T10:00:00',
-                                             'galeria': mg.GALERIA_VERSAO}}
+                             'confirmacao': aconf.confirmacao_do_da(em='2026-11-05T10:00:00')}
                             for f in b['formatos']]
     contratos.gravar(job / mb.ARQUIVO, b, 'briefing/1')
 
@@ -82,7 +77,7 @@ def _mudar_funcao(job):
 def job_ent(tmp_path_factory):
     base = tmp_path_factory.mktemp('entrega')
     fontes = base / 'origem-fontes'
-    fap.gravar(fontes, 'inventada.ttf', fap.fonte(ps=rap.FONTE))
+    ajob.gravar(fontes, 'inventada.ttf', fap.fonte(ps=rap.FONTE))
     job = base / 'job'
     nucleo.criar(job, ap.psd_derivacao(base / 'origem' / 'kv.psd'), fontes=[fontes])
     r = nucleo.proxima(job, todas=True)
@@ -94,10 +89,10 @@ def job_ent(tmp_path_factory):
     mb.importar_teste(job, arq)
     # o briefing do DA so chega com a tela (M7): aqui a origem e trocada a mao, antes de derivar e renderizar
     _mudar_briefing(job, origem='da', meio='terminal')
-    cod, env = _cli(sys.executable, 'derivar', '--job', str(job))
+    cod, env = ajob.cli(sys.executable, 'derivar', '--job', str(job))
     assert cod == 0, env
     with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(humano, 'console_interativo', lambda: (True, None))
+        adis.simular_console(mp)
         for fid in IDS:
             execucao.renderizar(job, disparo=humano.exigir('render'), formato=fid)
     return job
@@ -379,7 +374,7 @@ def job_aprovado(job_ent, tmp_path_factory):
     job = tmp_path_factory.mktemp('aprovado') / 'job'
     shutil.copytree(job_ent, job)
     with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(humano, 'console_interativo', lambda: (True, None))
+        adis.simular_console(mp)
         mp.setattr(codificar, 'arquivo_final', _encoder_de_teste())
         mp.setattr(humano, 'ler', lambda pergunta: 'sim')
         assert entrega._aprovar(Namespace(job=str(job), formato=list(IDS))).codigo == 0
@@ -468,7 +463,7 @@ def _gravar_specs(job, campos_por_formato):
 
 
 def _gravar_parametros(job, por_formato):
-    quem = {'meio': 'terminal', 'usuario': 'teste', 'maquina': 'teste', 'quando': '2026-11-04T10:00:00-03:00'}
+    quem = adis.registro()
     formatos = {fid: {k: {'valor': v, 'confirmado_por': quem} for k, v in campos.items()}
                 for fid, campos in por_formato.items()}
     contratos.gravar(job / portao.ARQUIVO_PARAMETROS, {'esquema': portao.ESQUEMA_PARAMETROS, 'formatos': formatos},
@@ -564,7 +559,7 @@ def job_girado(tmp_path_factory):
     pelo caminho do Disparo (console simulado, como no job_ent)."""
     base = tmp_path_factory.mktemp('girado')
     fontes = base / 'origem-fontes'
-    fap.gravar(fontes, 'inventada.ttf', fap.fonte(ps=rap.FONTE))
+    ajob.gravar(fontes, 'inventada.ttf', fap.fonte(ps=rap.FONTE))
     job = base / 'job'
     nucleo.criar(job, ap.psd_derivacao(base / 'origem' / 'kv.psd'), fontes=[fontes])
     assert nucleo.proxima(job, todas=True).codigo == 0
@@ -575,10 +570,10 @@ def job_girado(tmp_path_factory):
     arq.write_text(json.dumps(b), encoding='utf-8')
     mb.importar_teste(job, arq)
     _mudar_briefing(job, origem='da', meio='terminal')
-    cod, env = _cli(sys.executable, 'derivar', '--job', str(job))
+    cod, env = ajob.cli(sys.executable, 'derivar', '--job', str(job))
     assert cod == 0, env
     with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(humano, 'console_interativo', lambda: (True, None))
+        adis.simular_console(mp)
         execucao.renderizar(job, disparo=humano.exigir('render'), formato='girado')
     return job
 
@@ -613,7 +608,7 @@ def job_entregue(tmp_path_factory):
     (console simulado, como no job_ent)."""
     base = tmp_path_factory.mktemp('entregue')
     fontes = base / 'origem-fontes'
-    fap.gravar(fontes, 'inventada.ttf', fap.fonte(ps=rap.FONTE))
+    ajob.gravar(fontes, 'inventada.ttf', fap.fonte(ps=rap.FONTE))
     job = base / 'job'
     nucleo.criar(job, ap.psd_derivacao(base / 'origem' / 'kv.psd'), fontes=[fontes])
     assert nucleo.proxima(job, todas=True).codigo == 0
@@ -634,10 +629,10 @@ def job_entregue(tmp_path_factory):
     arq.write_text(json.dumps(b), encoding='utf-8')
     mb.importar_teste(job, arq)
     _mudar_briefing(job, origem='da', meio='terminal')
-    cod, env = _cli(sys.executable, 'derivar', '--job', str(job))
+    cod, env = ajob.cli(sys.executable, 'derivar', '--job', str(job))
     assert cod == 0, env
     with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(humano, 'console_interativo', lambda: (True, None))
+        adis.simular_console(mp)
         for fid in IDS:
             execucao.renderizar(job, disparo=humano.exigir('render'), formato=fid)
         mp.setattr(humano, 'ler', lambda pergunta: 'sim')
@@ -678,13 +673,13 @@ def test_conferir_entrega_pela_cli_so_le(job_entregue, tmp_path):
         return {p.relative_to(job).as_posix(): (p.is_file() and arquivos.sha256_arquivo(p), p.stat().st_mtime_ns)
                 for p in job.rglob('*')}
     antes = foto()
-    cod, env = _cli(sys.executable, 'conferir-entrega', '--job', str(job))
+    cod, env = ajob.cli(sys.executable, 'conferir-entrega', '--job', str(job))
     assert cod == 0 and env['contagens']['conferem'] == 2, env
     assert foto() == antes
     arq = job / 'entrega' / 'aprovados' / 'mesma.jpg'
     arq.write_bytes(arq.read_bytes() + b'\0')
     meio = foto()
-    cod, env = _cli(sys.executable, 'conferir-entrega', '--job', str(job))
+    cod, env = ajob.cli(sys.executable, 'conferir-entrega', '--job', str(job))
     assert cod == int(Codigo.RECUSADO) and env['contagens']['divergem'] == 1, env
     assert foto() == meio
 

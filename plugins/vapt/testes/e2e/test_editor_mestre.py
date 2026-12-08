@@ -21,6 +21,7 @@ Conferencias:
 Os numeros medidos vao para o arquivo da variavel de ambiente VAPT_MEDICAO_EDITOR_MESTRE, quando ela existe (fora
 do repositorio; sem ela, nada e gravado fora da pasta temporaria do teste).
 Tudo sintetico: o PSD de test_tela_palco (o texto de apoio 'VOX AH', o titulo 'HOAX') e a fonte de autoteste."""
+import contextlib
 import json
 import os
 import platform
@@ -31,37 +32,41 @@ from pathlib import Path
 
 import pytest
 
-import test_tela_salvar as tsv
+from apoio import leitura as alei
+from apoio import kv_hostil as ahos
+from apoio import pagina as apag
 from vapt import arquivos, contratos, humano
 from vapt.briefing import modelo as mb
 from vapt.tela import estado as te
 from vapt.tela import rascunho as tr
 
-modelo = tsv.modelo
-job = tsv.job
+
+@pytest.fixture(scope='module')
+def modelo(modelo_hostil):
+    return modelo_hostil
+
+
+@pytest.fixture
+def job(job_hostil):
+    return job_hostil
+
+
 APOIO = 'VOX AH'
 TITULO = 'HOAX HOAX'  # o titulo editado: uma linha so, mais larga que a caixa do KV e dentro dos membros
-MEMBROS = tuple(fid for fid, _w, _h in tsv.VERTICAIS)
+MEMBROS = tuple(fid for fid, _w, _h in ahos.VERTICAIS)
 VARIAVEL_MEDICAO = 'VAPT_MEDICAO_EDITOR_MESTRE'
 FOLGA_CAIXA = 0.01  # numero-neutro: px, a folga entre a previa da tela e a derivacao gravada (test_tela_salvar)
 
 
-@pytest.fixture
-def medida_limpa():
-    """O cache da medida da quebra (por processo) vazio na entrada e na saida: o roteiro mede do zero e nao deixa a
-    medida dele pronta para o teste seguinte (a previa de test_quebra_na_tela espera ver a remedicao)."""
-    from vapt.derivacao import medida_quebras
-    medida_quebras.limpar_cache()
-    yield
-    medida_quebras.limpar_cache()
-
-
 def _esperar_pedido(pg, pedidos, quantos, teto_s=60):
-    """Espera a pagina mandar o pedido de numero quantos (pg.on('request') anota)."""
+    """Espera a pagina mandar o pedido de numero quantos (pg.on('request') anota): entre as contas, o proximo pedido
+    da pagina, com o resto do teto."""
+    from playwright.sync_api import Error as ErroPw
     fim = time.monotonic() + teto_s
     while len(pedidos) < quantos:
         assert time.monotonic() < fim, 'a pagina nao pediu a previa'
-        pg.wait_for_timeout(50)  # numero-neutro: ms, intervalo do teste
+        with contextlib.suppress(ErroPw):
+            pg.wait_for_event('request', timeout=max(1, (fim - time.monotonic()) * 1000))  # numero-neutro: ms
 
 
 def _sem_gerado_em(d):
@@ -141,20 +146,14 @@ def _gravar_medicao(texto):
 
 
 def _abrir_familia(pg, conteudo, fid):
-    import test_tela_galeria as tg
-    import test_tela_palco as tp
-    tg._abrir(pg, conteudo['estado'], fid)
-    tp._esperar(pg, '() => document.documentElement.dataset.previa === "pronta" ? "1" : ""')
+    apag.abrir(pg, conteudo['estado'], fid)
+    apag.esperar(pg, '() => document.documentElement.dataset.previa === "pronta" ? "1" : ""')
 
 
 @pytest.mark.skipif(sys.platform != 'win32', reason='o isolador dos filhos roda no Windows')
 def test_editor_de_mestre_de_ponta_a_ponta(job, modelo, medida_limpa):
     from playwright.sync_api import sync_playwright
 
-    import test_quebra_na_tela as tqt
-    import test_tela_edicao as ted
-    import test_tela_familia_estavel as tfe
-    import test_tela_palco as tp
     from vapt.chromium import navegador
     from vapt.derivacao import formatos as mf
     from vapt.derivacao import nucleo as nd
@@ -162,20 +161,20 @@ def test_editor_de_mestre_de_ponta_a_ponta(job, modelo, medida_limpa):
     from vapt.tela import cronometro as tc
     from vapt.tela import servidor as ts
     conteudo = te.montar(job)
-    gv = tsv._familia_de(conteudo, MEMBROS[0])
+    gv = alei.familia_de(conteudo, MEMBROS[0])
     assert sorted(conteudo['familias'][gv]['formatos']) == sorted(MEMBROS)
-    apoio, lid = tsv._apoio(modelo)
-    titulo = tsv._titulo(conteudo, gv)
+    apoio, lid = ahos.apoio(modelo)
+    titulo = alei.titulo(conteudo, gv)
     navegador.apontar_playwright()
     tempos = {}
     with ts.ServidorTela(conteudo, pasta=job, modo_teste=True,
                          atos=ta.atos_do_job(job, conteudo=conteudo)) as srv, sync_playwright() as pw:
         # o passo 2 e as outras familias ja decididos; a familia vertical fica com o DA, so com a versao da galeria
         # escolhida
-        escolhas = tsv._escolhas(conteudo)
+        escolhas = ahos.escolhas_do_da(conteudo)
         escolhas[gv] = {'versao': escolhas[gv]['versao'], 'confirmada': False, 'edicoes': []}
         corpo = dict({'job_id': srv.job_id, 'laudo_sha256': srv.laudo_sha256, 'familias': escolhas},
-                     **tsv._passo_2(modelo['funcoes']))
+                     **ahos.passo_2_do_da(modelo['funcoes']))
         tr.gravar(job, corpo, job_id=srv.job_id, laudo_atual=srv.laudo_sha256, origem=srv.origem_rascunho)
         for gid, f in escolhas.items():
             if gid != gv:
@@ -187,7 +186,7 @@ def test_editor_de_mestre_de_ponta_a_ponta(job, modelo, medida_limpa):
                                      # 0.10.0 (decisao 199): a confirmacao leva o arquivo de edicao, como o ato da janela
                                      arquivo_de_edicao=conteudo['familias'][gid]['arquivo_de_edicao'])
         srv.estado = conteudo['recarregar']()
-        nav, pg = tp._pagina_da_tela(pw, srv, 1600, 900)  # numero-neutro: janela do teste
+        nav, pg = apag.pagina_da_tela(pw, srv, 1600, 900)  # numero-neutro: janela do teste
         previas = []
         pg.on('request', lambda r: previas.append(r.url) if '/api/familia/previa' in r.url else None)
         try:
@@ -195,48 +194,48 @@ def test_editor_de_mestre_de_ponta_a_ponta(job, modelo, medida_limpa):
             # abrir a aba da familia
             _abrir_familia(pg, conteudo, MEMBROS[0])
             # mover uma caixa: o titulo desce pela seta
-            ted._focar(pg, titulo)
+            apag.focar(pg, titulo)
             pg.keyboard.press('ArrowDown')
-            ted._esperar_salvo(pg)
+            apag.esperar_salvo(pg)
             # mudar uma quebra: um clique entre as duas palavras do apoio
-            tqt._abrir_controle(pg, apoio)
-            assert pg.evaluate(tqt.JS_LINHAS_DO_CONTROLE) == [APOIO]
+            apag.abrir_controle(pg, apoio)
+            assert pg.evaluate(apag.JS_LINHAS_DO_CONTROLE) == [APOIO]
             antes = len(previas)
             pg.evaluate('() => document.querySelector(\'#quebra-linhas button[data-pos="3"]\').click()')
-            assert pg.evaluate(tqt.JS_LINHAS_DO_CONTROLE) == ['VOX', 'AH']
+            assert pg.evaluate(apag.JS_LINHAS_DO_CONTROLE) == ['VOX', 'AH']
             _esperar_pedido(pg, previas, antes + 1)  # a previa da quebra, 300 ms depois do clique
-            ted._esperar_salvo(pg)
-            assert pg.evaluate(tqt.JS_LINHAS, apoio) == ['VOX', 'AH']
+            apag.esperar_salvo(pg)
+            assert pg.evaluate(apag.JS_LINHAS, apoio) == ['VOX', 'AH']
             # o texto novo do titulo, mais largo que a caixa do KV: Linhas do DA (0.9.4), uma linha so, sem proposta de
             # quebra nem aprovacao; o texto cabe nos membros, entao a faixa da borda fica escondida
-            tqt._escolher(pg, titulo)
+            apag.escolher(pg, titulo)
             pg.evaluate('() => document.getElementById("ed-texto").click()')
             pg.fill('#ed-campo-texto', TITULO)
             pg.evaluate('() => document.getElementById("ed-texto-aplicar").click()')
-            tp._esperar(pg, '() => document.getElementById("editor-texto").hidden ? "1" : ""')
-            ted._esperar_salvo(pg)
-            tp._esperar(pg, '() => document.documentElement.dataset.previa === "pronta" ? "1" : ""')
-            assert tqt._do_elemento(ted._rascunho_gravado(job), gv, titulo) == []
-            assert pg.evaluate(tqt.JS_LINHAS, titulo) == [TITULO]
+            apag.esperar(pg, '() => document.getElementById("editor-texto").hidden ? "1" : ""')
+            apag.esperar_salvo(pg)
+            apag.esperar(pg, '() => document.documentElement.dataset.previa === "pronta" ? "1" : ""')
+            assert apag.do_elemento(alei.rascunho_gravado(job), gv, titulo) == []
+            assert pg.evaluate(apag.JS_LINHAS, titulo) == [TITULO]
             assert pg.evaluate('() => document.getElementById("texto-borda").hidden') is True
             assert pg.evaluate('() => document.getElementById("confirmar-familia").disabled') is False
             # o ultimo sinal do cronometro chega antes da confirmacao
-            tp._esperar(pg, '() => document.documentElement.dataset.sinal === "enviado" ? "1" : ""')
+            apag.esperar(pg, '() => document.documentElement.dataset.sinal === "enviado" ? "1" : ""')
             # confirmar a familia e "Salvar e seguir"
-            tfe._confirmar_na_pagina(pg, '#confirmar-familia')
+            apag.confirmar_na_pagina(pg, '#confirmar-familia')
             tempos['desenho_s'] = time.monotonic() - inicio
-            tp._esperar(pg, tfe.SALVAR_DESABILITADO + ' ? "" : "1"')
+            apag.esperar(pg, apag.SALVAR_DESABILITADO + ' ? "" : "1"')
             antes_de_salvar = time.monotonic()
-            tfe._confirmar_na_pagina(pg, '#salvar-seguir')
-            tp._esperar(pg, '() => document.getElementById("salvo").hidden ? "" : "1"')
+            apag.confirmar_na_pagina(pg, '#salvar-seguir')
+            apag.esperar(pg, '() => document.getElementById("salvo").hidden ? "" : "1"')
             tempos['salvar_s'] = time.monotonic() - antes_de_salvar
-            linhas = {e: pg.evaluate(tqt.JS_LINHAS, e) for e in (apoio, titulo)}
-            texto = pg.evaluate(tp.JS_TEXTO_DA_MOLDURA)
-            assert not tp.IDENTIFICADOR.findall(texto), tp.IDENTIFICADOR.findall(texto)
+            linhas = {e: pg.evaluate(apag.JS_LINHAS, e) for e in (apoio, titulo)}
+            texto = pg.evaluate(apag.JS_TEXTO_DA_MOLDURA)
+            assert not apag.IDENTIFICADOR.findall(texto), apag.IDENTIFICADOR.findall(texto)
         finally:
             nav.close()
     # fechado: o que ficou gravado
-    rascunho = ted._rascunho_gravado(job)
+    rascunho = alei.rascunho_gravado(job)
     f = rascunho['familias'][gv]
     assert f['confirmada'] is True
     assert [e['acao'] for e in f['edicoes']] == ['mover', 'texto']
@@ -280,15 +279,15 @@ def test_editor_de_mestre_de_ponta_a_ponta(job, modelo, medida_limpa):
     assert conteudo2['estado']['briefing']['salvo'] is True
     with ts.ServidorTela(conteudo2, pasta=job, modo_teste=True,
                          atos=ta.atos_do_job(job, conteudo=conteudo2)) as srv, sync_playwright() as pw:
-        nav, pg = tp._pagina_da_tela(pw, srv, 1600, 900)  # numero-neutro: janela do teste
+        nav, pg = apag.pagina_da_tela(pw, srv, 1600, 900)  # numero-neutro: janela do teste
         try:
             _abrir_familia(pg, conteudo2, MEMBROS[0])
-            assert {e: pg.evaluate(tqt.JS_LINHAS, e) for e in (apoio, titulo)} == linhas
+            assert {e: pg.evaluate(apag.JS_LINHAS, e) for e in (apoio, titulo)} == linhas
             assert pg.evaluate('() => document.getElementById("texto-borda").hidden') is True
             assert pg.evaluate('() => document.getElementById("confirmar-familia").textContent') == 'Família confirmada'
             assert pg.evaluate('() => document.getElementById("salvo").hidden') is False
-            tqt._abrir_controle(pg, apoio)
-            assert pg.evaluate(tqt.JS_LINHAS_DO_CONTROLE) == ['VOX', 'AH']
+            apag.abrir_controle(pg, apoio)
+            assert pg.evaluate(apag.JS_LINHAS_DO_CONTROLE) == ['VOX', 'AH']
         finally:
             nav.close()
     # relido depois de reabrir: 100% igual
@@ -305,7 +304,7 @@ def test_editor_de_mestre_de_ponta_a_ponta(job, modelo, medida_limpa):
     assert iguais['arquivos'] == list(shas), shas
     assert iguais['campos'] == (total, total, total, [])
     assert iguais['derivacoes'] == list(MEMBROS) and iguais['refeitas'] == list(MEMBROS)
-    assert ted._rascunho_gravado(job) == rascunho and mb.ler(job) == b
+    assert alei.rascunho_gravado(job) == rascunho and mb.ler(job) == b
 
     # o cronometro da mestre: a familia vertical numa sessao, confirmada, com as duas edicoes e a quebra do DA
     medicao = tc.ler(job)

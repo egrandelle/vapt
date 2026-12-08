@@ -20,7 +20,7 @@ import json
 import pytest
 from PIL import Image
 
-from conftest import RAIZ_PLUGIN
+from apoio.job import RAIZ_PLUGIN
 from vapt import arquivos, cli, contratos, humano
 from vapt.briefing import modelo as mb
 from vapt.entrega import aprovacao, codificar, portao

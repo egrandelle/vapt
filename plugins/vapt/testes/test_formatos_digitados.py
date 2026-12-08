@@ -13,7 +13,7 @@ nao tem formato, e o passo 3 nunca monta familia. Criterios cobertos aqui:
   - o Claude nao digita formatos: o motor recusa sem o Disparo da tela, e a skill instrui a nao escrever o arquivo;
   - a folha que traz a mesma medida vale, e o formato digitado volta quando a folha sai;
   - nenhuma proposta do Claude alcanca o formato digitado, e o pacote das specs nao o oferece.
-Tudo sintetico: o PSD de test_tela_palco, a fonte de autoteste do motor e as fichas HTML de test_specs_apoio.
+Tudo sintetico: o PSD de test_tela_palco, a fonte de autoteste do motor e as fichas HTML de apoio.specs.
 """
 import json
 import os
@@ -21,11 +21,13 @@ import shutil
 
 import pytest
 
-import test_specs_apoio as sap
-import test_tela_escrita as tte
-import test_tela_palco as tp
-import test_tela_partida as tpa
-import test_tela_servidor as tts
+from apoio import specs as sap
+from apoio import pagina as apag
+from apoio import partida as apar
+from apoio import servidor as asrv
+from apoio import jobs_da_tela as ajt
+from apoio import disparo as adis
+from vapt.vocabulario import origem_do_disparo as vori
 from vapt import contratos, humano, limites
 from vapt.briefing import modelo as mb
 from vapt.job import nucleo
@@ -50,13 +52,13 @@ def _limpar_ambiente(mp):
 
 def _ato(job, dados, teste=True):
     """Pede o ato pela rota generica da tela e confirma. (codigo do pedido, codigo da confirmacao, pedido)."""
-    s = ts.ServidorTela(tts._conteudo(), pasta=job, modo_teste=teste, atos=ta.atos_do_job(job)).iniciar()
+    s = ts.ServidorTela(asrv.conteudo(), pasta=job, modo_teste=teste, atos=ta.atos_do_job(job)).iniciar()
     try:
-        biscoito = tts._entrar(s)
-        codigo, p = tte._pedir_ato(s, biscoito, nome=ATO, dados=dados)
+        biscoito = asrv.entrar(s)
+        codigo, p = asrv.pedir_ato(s, biscoito, nome=ATO, dados=dados)
         if codigo != 200:
             return codigo, None, None
-        c2 = tte._escrever(s, '/api/ato/confirmar', {'pedido': p['pedido'], 'resposta': 'confirmar'},
+        c2 = asrv.escrever(s, '/api/ato/confirmar', {'pedido': p['pedido'], 'resposta': 'confirmar'},
                            cookie=biscoito)[0]
         return codigo, c2, p
     finally:
@@ -81,12 +83,12 @@ def _confirmar_spec(job, valor_id):
     """O DA confirma o valor de spec da folha na tela (ato spec_valor, rota generica)."""
     with pytest.MonkeyPatch.context() as mp:
         _limpar_ambiente(mp)
-        s = ts.ServidorTela(tts._conteudo(), pasta=job, modo_teste=False, atos=ta.atos_do_job(job)).iniciar()
+        s = ts.ServidorTela(asrv.conteudo(), pasta=job, modo_teste=False, atos=ta.atos_do_job(job)).iniciar()
         try:
-            biscoito = tts._entrar(s)
-            codigo, p = tte._pedir_ato(s, biscoito, nome='spec_valor', dados={'valor_id': valor_id})
+            biscoito = asrv.entrar(s)
+            codigo, p = asrv.pedir_ato(s, biscoito, nome='spec_valor', dados={'valor_id': valor_id})
             assert codigo == 200, p
-            assert tte._escrever(s, '/api/ato/confirmar', {'pedido': p['pedido'], 'resposta': 'confirmar'},
+            assert asrv.escrever(s, '/api/ato/confirmar', {'pedido': p['pedido'], 'resposta': 'confirmar'},
                                  cookie=biscoito)[0] == 200
         finally:
             s.parar()
@@ -103,7 +105,7 @@ def _digitados_no_rascunho(job):
 @pytest.fixture(scope='module')
 def base_sem_folha(tmp_path_factory):
     """O job sintetico novo, sem folha de spec: laudo e fontes lidos, sem formato nenhum."""
-    return tpa._criar(tmp_path_factory.mktemp('digitados-sem-folha'), folhas=None)
+    return apar.criar(tmp_path_factory.mktemp('digitados-sem-folha'), folhas=None)
 
 
 @pytest.fixture
@@ -216,8 +218,7 @@ def test_sem_disparo_da_tela_o_motor_recusa(sem_folha):
     job, _funcoes = sem_folha
     with pytest.raises(humano.ErroHumano):
         dg.gravar(job, _acrescentar('640x320'), disparo=None)
-    sessao = humano.abrir_sessao_tela(teste=True)
-    outro = humano.exigir_tela('familia confirmar', sessao, confirmado=True)
+    outro = adis.disparo('familia confirmar', meio=vori.MEIO_TELA)
     with pytest.raises(humano.ErroHumano):
         dg.gravar(job, _acrescentar('640x320'), disparo=outro)
     assert dg.ler(job) is None and not (job / dg.ARQUIVO).exists()
@@ -275,19 +276,19 @@ def test_familias_aparecem_no_passo_3_depois_do_ato(sem_folha):
     assert e['passo_3']['texto'] == te.SEM_FORMATOS and e['orientacoes'] == []
     item = next(x for x in e['faltam'] if x['texto'] == te.SEM_FORMATOS_FALTA)
     assert item['detalhe'] == te.SEM_FOLHA_DE_SPEC and 'Valores de spec' in te.SEM_FOLHA_DE_SPEC
-    _conteudo, s = tpa._servidor(job)
+    _conteudo, s = apar.servidor(job)
     try:
-        biscoito = tts._entrar(s)
-        assert tpa._ato(s, biscoito, ATO, _acrescentar('640x320, 300x600')) == (200, 200)
-        e = tpa._estado(s, biscoito)
+        biscoito = asrv.entrar(s)
+        assert apar.ato(s, biscoito, ATO, _acrescentar('640x320, 300x600')) == (200, 200)
+        e = apar.estado(s, biscoito)
         assert {f['id'] for f in e['lido']['specs']['formatos']} == {'digitado-tela-640x320', 'digitado-tela-300x600'}
         assert te.SEM_FORMATOS_FALTA not in [x['texto'] for x in e['faltam']]
         assert e['passo_3']['texto'] != te.SEM_FORMATOS  # agora so falta o passo 2
         # o mesmo caminho do job com folha: o passo 2 pelo rascunho, as familias, a versao e o Salvar e seguir
-        familias = tpa._ate_salvar(s, biscoito, job, funcoes)
+        familias = apar.ate_salvar(s, biscoito, job, funcoes)
     finally:
         s.parar()
-    tpa._depois_do_primeiro_salvar(job, funcoes, familias)
+    apar.depois_do_primeiro_salvar(job, funcoes, familias)
     b = mb.ler(job)
     assert {f['id'] for f in b['formatos']} == {'digitado-tela-640x320', 'digitado-tela-300x600'}
     assert 'specs' not in nucleo.fases_invalidas(job)
@@ -327,7 +328,7 @@ def test_folha_com_a_mesma_medida_vale_a_folha_e_o_digitado_volta_sem_ela(sem_fo
 
 
 def test_medida_da_folha_recusa_o_digitado_igual(tmp_path):
-    job, _funcoes = tpa._criar(tmp_path)
+    job, _funcoes = apar.criar(tmp_path)
     # revisao do 0.9.2: a medida da folha em rascunho nao recusa (ela ainda nao esta em Formatos e giro)
     assert dg.conferir(job, _acrescentar('640x320')) is None
     da_folha = next(f for f in _rascunho(job)['formatos']
@@ -405,7 +406,7 @@ def test_conferir_literais_aceita_o_digitado_e_recusa_o_numero_de_fora(sem_folha
 
 
 def test_resumo_conta_formatos_digitados_e_zero_nos_jobs_de_folha(tmp_path):
-    job, _funcoes = tpa._criar(tmp_path)
+    job, _funcoes = apar.criar(tmp_path)
     assert _rascunho(job)['resumo']['formatos_digitados'] == 0
 
 
@@ -453,11 +454,6 @@ def test_ato_da_tela_registrado_no_humano():
 
 
 # ------------------------------------------------------------------ a pagina no Chromium
-def _valor(pg, seletor, texto):
-    pg.evaluate('([s, t]) => { const c = document.querySelector(s); c.value = t; '
-                'c.dispatchEvent(new Event("input", {bubbles: true})); }', [seletor, texto])
-
-
 def _parse_da_pagina(pg):
     return pg.evaluate('() => { const d = document.getElementById("digitados"); '
                        'return [JSON.parse(d.dataset.medidas || "[]"), JSON.parse(d.dataset.codigos || "[]")]; }')
@@ -479,22 +475,19 @@ def test_passo_1_no_chromium_colar_confirmar_e_remover(sem_folha):
         nav = pw.chromium.launch(headless=True, args=list(navegador.ARGUMENTOS))
         pg = nav.new_context(viewport={'width': 1280, 'height': 800}, device_scale_factor=1).new_page()
         try:
-            try:
-                pg.goto(srv.url_entrada, wait_until='commit')
-            except Exception:  # noqa: BLE001 - o 204 nao completa a navegacao
-                pass
+            apag.entrar(pg.context, srv)
             pg.goto(srv.url_pagina, wait_until='load')
-            tp._esperar(pg, tp.JS_PRONTO)
+            apag.esperar(pg, apag.JS_PRONTO)
             # o parser da pagina e o do motor dao o mesmo resultado
             for texto, _m, _c in CASOS_DE_ERRO + [('1080x1920, 300x600', 0, 0), ('1080 x 1920; 300\u00d7600', 0, 0),
                                                   ('1080X1920\n300*600', 0, 0), ('  1080 px x 1920 px ,\r\n', 0, 0),
                                                   ('1.080 x 1.920', 0, 0), ('1.08x1920', 0, 0)]:
-                _valor(pg, '#digitados-campo', texto)
+                apag.valor(pg, '#digitados-campo', texto)
                 medidas, codigos = _parse_da_pagina(pg)
                 m_motor, e_motor = dg.interpretar(texto)
                 assert ([tuple(x) for x in medidas], codigos) == (m_motor, [e['codigo'] for e in e_motor]), texto
             # o erro na hora, ligado ao campo
-            _valor(pg, '#digitados-campo', '640x320, abc')
+            apag.valor(pg, '#digitados-campo', '640x320, abc')
             assert pg.evaluate('() => document.getElementById("digitados-acrescentar").disabled') is True
             erro = pg.evaluate('() => document.getElementById("digitados-erro").innerText')
             assert 'abc' in erro and not any(x in erro for x in PROIBIDOS)
@@ -503,7 +496,7 @@ def test_passo_1_no_chromium_colar_confirmar_e_remover(sem_folha):
             if pasta:
                 pg.locator('#digitados').screenshot(path=os.path.join(pasta, 'digitados-erro.png'))
             # a previa e o Acrescentar
-            _valor(pg, '#digitados-campo', '640x320, 300x600')
+            apag.valor(pg, '#digitados-campo', '640x320, 300x600')
             assert pg.evaluate('() => document.getElementById("digitados-previa").innerText') == \
                 'Vão entrar: 640 x 320 e 300 x 600.'
             if pasta:
@@ -515,7 +508,7 @@ def test_passo_1_no_chromium_colar_confirmar_e_remover(sem_folha):
             if pasta:
                 pg.screenshot(path=os.path.join(pasta, 'digitados-janela.png'))
             pg.evaluate('() => document.querySelector("#confirmacao [data-resposta=sim]").click()')
-            tp._esperar(pg, feito)
+            apag.esperar(pg, feito)
             assert pg.evaluate('() => document.querySelectorAll("#digitados-lista li").length') == 2
             # decisao 209: uma linha da tabela "Formatos do job" por formato, com a origem "escrito por você"
             assert pg.evaluate('() => document.querySelectorAll("#lido-formatos tr[data-formato]").length') == 2
@@ -532,7 +525,7 @@ def test_passo_1_no_chromium_colar_confirmar_e_remover(sem_folha):
             pg.wait_for_selector('#confirmacao[open]')
             assert 'sai do job' in pg.evaluate('() => document.getElementById("confirmacao-texto").innerText')
             pg.evaluate('() => document.querySelector("#confirmacao [data-resposta=sim]").click()')
-            tp._esperar(pg, '() => document.querySelectorAll("#digitados-lista li").length === 1 ? "1" : ""')
+            apag.esperar(pg, '() => document.querySelectorAll("#digitados-lista li").length === 1 ? "1" : ""')
             assert dg.lista(job) == [(640, 320)]
         finally:
             nav.close()
@@ -637,7 +630,47 @@ def test_revisao_folha_do_veiculador_digitado_nao_vira_formato_digitado(tmp_path
     """D5: a pasta entrada/specs/digitado/ da a folha um veiculador proprio, sem colidir com o dos formatos escritos
     na tela."""
     folhas = {'digitado/ficha.html': sap.html_ficha('Mesma Exemplo', [('dimensão', '640x320')])}
-    job, _f = tpa._criar(tmp_path, folhas=folhas)
+    job, _f = apar.criar(tmp_path, folhas=folhas)
     e = te.montar(job)['estado']
     assert e['lido']['specs']['formatos'] and not any(f['digitado'] for f in e['lido']['specs']['formatos'])
     assert sm.VEICULADOR_DIGITADO not in {v['id'] for v in _rascunho(job)['veiculadores']}
+
+
+@pytest.fixture(scope='module')
+def base(base_da_tela):
+    return base_da_tela
+
+
+def _digitar(pg, texto):
+    apag.passo(pg, 'lido')
+    apag.valor(pg, '#digitados-campo', texto)
+    pg.evaluate('() => document.getElementById("digitados-acrescentar").click()')
+    pg.wait_for_selector('#confirmacao[open]')
+    pg.evaluate('() => document.querySelector("#confirmacao [data-resposta=sim]").click()')
+    # o "feito" vem depois do estado recarregado (tela.js, pedirAto)
+    apag.esperar(pg, '() => document.documentElement.dataset.estadoAto === "feito" ? "1" : ""')
+
+
+def test_espera_das_familias_acompanha_os_formatos_escritos(base, pw, tmp_path):
+    """D1: depois do ato dos formatos escritos, o texto da espera nas Familias deixa de dizer que o job nao tem
+    formato (a lista ja dizia "Feito. 3 formatos no job")."""
+    job, _f = ajt.copia(base, 'sem-folha', tmp_path)
+    with apag.Tela(pw, job) as pg:
+        _digitar(pg, '640x320, 300x600, 1080x1920')
+        apag.passo(pg, 'pecas')
+        texto = pg.evaluate('() => document.getElementById("espera-texto").textContent')
+        lista = pg.evaluate('() => document.getElementById("espera-checklist").innerText')
+    assert 'Feito. 3 formatos no job' in lista
+    assert texto != te.SEM_FORMATOS and 'nenhum formato' not in texto, texto
+
+
+def test_formato_escrito_aparece_pela_medida_sem_id_do_motor(base, pw, tmp_path):
+    """D4: em Formatos e giro e no que falta, o formato escrito na tela aparece pela medida."""
+    job, _f = ajt.copia(base, 'sem-folha', tmp_path)
+    with apag.Tela(pw, job) as pg:
+        _digitar(pg, '1080x1920')
+        texto = pg.evaluate('() => document.getElementById("lido-formatos").innerText')
+    assert 'digitado-' not in texto and '1080x1920' in texto.replace(' ', ''), texto
+    e = te.montar(job)['estado']
+    giro = [i for i in e['faltam'] if i['texto'] == te.GIRO_SEM_ESCOLHA]
+    assert giro and 'digitado-' not in giro[0]['detalhe'] and '1080 x 1920' in giro[0]['detalhe']

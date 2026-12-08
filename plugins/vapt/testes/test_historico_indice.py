@@ -5,12 +5,12 @@ Cada gravacao do briefing (briefing.modelo.gravar_com_historico) deixa uma entra
 numero em sequencia, sha anterior e novo do briefing, carimbo, origem e meio, formatos afetados e o sha da entrada
 anterior (a cadeia). Apagar, trocar ou reordenar uma entrada e detectado na leitura e vira aviso na tela. A cadeia so
 pega a adulteracao ingenua (risco 177 continua: quem reescreve o indice inteiro passa). Material sintetico
-(test_derivacao_apoio), sem PSD."""
+(apoio.derivacao), sem PSD."""
 import json
 
 import pytest
 
-import test_derivacao_apoio as ap
+from apoio import derivacao as ap
 from vapt import arquivos, contratos
 from vapt.briefing import historico as bh
 from vapt.briefing import modelo as mb

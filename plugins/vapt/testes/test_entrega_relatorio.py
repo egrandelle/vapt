@@ -26,7 +26,7 @@ import json
 
 import pytest
 
-import test_entrega_validar as tv
+from apoio import entrega as aent
 from vapt import arquivos, contratos, humano, limites
 from vapt.doctor import verificacoes as dv
 from vapt.entrega import aprovacao, codificar, validar
@@ -39,7 +39,7 @@ CAMPOS_DE_LICENCA = ('canal', 'eula', 'kit_web', 'fstype', 'restricao', 'desktop
 
 
 def _itens(casos, origem=None):
-    itens = tv._itens_de(casos)
+    itens = aent.itens_de(casos)
     for it in itens:
         it['origem'] = dict(origem or H)
         it['render'] = {'versoes': {'chromium': 'x', 'playwright': 'y', 'pypdfium2': 'z', 'pdfium': 'w'},
@@ -55,7 +55,7 @@ class _Quem:
     """So o registro de quem entregou (o relatorio nao confere o disparo; o gravar confere)."""
 
     def registro(self):
-        return dict(tv.QUEM)
+        return dict(aent.QUEM)
 
 
 def _disparo():
@@ -63,7 +63,7 @@ def _disparo():
 
 
 def _limpos():
-    return [tv._limpo(1), tv._limpo(2, jpeg=True), tv._byte_acima()]
+    return [aent.limpo(1), aent.limpo(2, jpeg=True), aent.byte_acima()]
 
 
 # ------------------------------------------------------------------ nenhum numero sem fonte
@@ -172,7 +172,7 @@ def _piso(monkeypatch, valor):
 
 def test_qualidade_abaixo_do_piso_so_avisa_e_nao_reprova(monkeypatch, tmp_path, pessoa):
     _piso(monkeypatch, 101)  # acima da qualidade maxima: todo JPEG fica abaixo do piso
-    f, ctx = tv._limpo(2, jpeg=True)
+    f, ctx = aent.limpo(2, jpeg=True)
     itens = _itens([(f, ctx)])
     q = next(v for v in itens[0]['verificacoes'] if v['nome'] == 'qualidade_jpeg')
     assert q['regra'] == 'qualidade_abaixo_do_piso' and q['situacao'] == 'avisa' and q['medidas']['piso'] == 101
@@ -180,7 +180,7 @@ def test_qualidade_abaixo_do_piso_so_avisa_e_nao_reprova(monkeypatch, tmp_path, 
     assert rel['arquivos'][0]['pasta'] == validar.APROVADOS
     assert rel['resumo']['avisos'] == {'qualidade_abaixo_do_piso': 1} and rel['resumo']['aprovados_sem_aviso'] == 0
     _piso(monkeypatch, 1)
-    q = next(v for v in tv._itens_de([tv._limpo(2, jpeg=True)])[0]['verificacoes'] if v['nome'] == 'qualidade_jpeg')
+    q = next(v for v in aent.itens_de([aent.limpo(2, jpeg=True)])[0]['verificacoes'] if v['nome'] == 'qualidade_jpeg')
     assert q['situacao'] == 'ok' and q['regra'] is None
 
 
@@ -204,7 +204,7 @@ def test_relatorio_diz_a_aprovacao_e_o_que_mudou_por_formato(pessoa):
     # segunda entrega: o master do primeiro formato mudou, o segundo saiu com outro arquivo, o terceiro e novo
     novos = _itens(_limpos())
     novos[0]['origem']['master_sha256'] = 'a' * 64
-    novos[1]['final'] = tv._limpo(5, jpeg=True)[0]
+    novos[1]['final'] = aent.limpo(5, jpeg=True)[0]
     novos[2]['formato'] = 'kv-a-novo'
     segundo = _rel(novos, anterior=primeiro)
     mudou = [a['mudou_desde_a_entrega_anterior'] for a in segundo['arquivos']]
@@ -232,9 +232,9 @@ def test_resumo_em_portugues_diz_o_que_passou_avisou_e_ficou_so_como_registro():
 
 # ------------------------------------------------------------------ manifesto de licenca
 def _entradas_com_fontes():
-    return {'entrada/kv.psd': {'sha256': '1' * 64, 'bytes': 1, 'congelada_em': tv.QUEM['quando']},
-                'entrada/fontes/inventada-a.ttf': {'sha256': '2' * 64, 'bytes': 1, 'congelada_em': tv.QUEM['quando']},
-                'entrada/fontes/inventada-b.otf': {'sha256': '3' * 64, 'bytes': 1, 'congelada_em': tv.QUEM['quando']}}
+    return {'entrada/kv.psd': {'sha256': '1' * 64, 'bytes': 1, 'congelada_em': aent.QUEM['quando']},
+                'entrada/fontes/inventada-a.ttf': {'sha256': '2' * 64, 'bytes': 1, 'congelada_em': aent.QUEM['quando']},
+                'entrada/fontes/inventada-b.otf': {'sha256': '3' * 64, 'bytes': 1, 'congelada_em': aent.QUEM['quando']}}
 
 
 def test_manifesto_na_raiz_do_job_sem_campo_de_licenca(tmp_path, pessoa, monkeypatch):

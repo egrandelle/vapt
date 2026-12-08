@@ -29,10 +29,10 @@ import pytest
 from vapt import contratos
 from vapt.sugestao import pacote
 from vapt.vocabulario import funcoes_de_camada as vf
-from apoio_skills import (ATOS_DO_DA, LEGIVEIS_NO_JOB, LIMITE_DE_LINHAS, PASSOS_COMUNS, chamadas_do_motor,
+from apoio.skills import (ATOS_DO_DA, LEGIVEIS_NO_JOB, LIMITE_DE_LINHAS, PASSOS_COMUNS, chamadas_do_motor,
                           frontmatter, passos_citados, passos_por_nome, problemas_de_texto, subcomando,
                           texto_com_comuns)
-from test_sugestao_apoio import camada, laudo
+from apoio.sugestao import camada, laudo
 
 RAIZ_PLUGIN = Path(__file__).resolve().parents[1]
 SKILL = RAIZ_PLUGIN / 'skills' / 'sugerir-funcoes'

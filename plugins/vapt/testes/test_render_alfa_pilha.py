@@ -72,7 +72,7 @@ def test_veu_sozinho_tem_alfa_arredondado_e_cor_identica(tmp_path, modo):
 
 def _geradores():
     import sinteticos
-    import test_render_apoio as ra
+    from apoio import render as ra
     return [('simples', lambda p: sinteticos.simples(p)), ('coberta', lambda p: sinteticos.coberta(p)),
             ('quadros', lambda p: sinteticos.quadros(p)), ('render', lambda p: ra.psd_render(p / 'r.psd')),
             ('ajuste', lambda p: ra.psd_ajuste_sobre_texto(p / 'a.psd')),
