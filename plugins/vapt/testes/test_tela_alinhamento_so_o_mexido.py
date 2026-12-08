@@ -11,8 +11,8 @@ Criterios de pronto cobertos aqui:
   - o elemento mexido preso a uma linha do quadro (alinhar) nao anda naquele eixo, e o vizinho tambem nao;
   - a mesma regra vale quando o rascunho inteiro e refeito (a previa e o "Salvar e seguir" refazem todas as edicoes
     da familia): cada edicao alinha so o que ela mexeu, na hora dela;
-  - a confirmacao da familia com edicoes feita pela regra de antes cai uma vez (decisao 175); a da familia sem
-    edicao continua valendo;
+  - a confirmacao feita pela regra de antes cai uma vez (decisao 175), e o corpo da impressao das pecas de agora
+    fica igual (o sha guardado);
   - revisao da 185: cada edicao parte do que a tela mostra (o arraste solta onde o DA soltou, o grupo anda e alinha
     inteiro, o canto fixo do Tamanho fica); a linha que a edicao deixou para tras nao puxa o mexido de volta (a seta
     anda 1 px nos dois sentidos), e o eixo em que ele nao andou nao encaixa (o alinhar na largura nao muda a altura);
@@ -168,6 +168,25 @@ def test_confirmacao_pela_regra_de_antes_cai(monkeypatch):
     assert estado.impressao_das_pecas(['f1'], {'f1': {}}, []) != agora
 
 
+def test_impressao_das_pecas_fica_igual():
+    # a impressao que a confirmacao guarda (decisao 175, com o arquivo de edicao da 0.10.0). Os shas foram calculados
+    # na 0.25.2, antes de as regras de antes da 0.10.0 sairem. Se o corpo do hash mudar, toda familia confirmada na
+    # galeria de agora cai uma vez: so com decisao do Duda
+    formatos = {
+        'f1': {'formato': {'composicao': 'horizontal'}, 'situacao': 'derivado', 'devolucao': None,
+               'areas': {'area_util': {'caixa': [0, 0, 300, 250]},
+                         'faixas': [{'lado': 'baixo', 'px': 20, 'caixa': [0, 230, 300, 20]}],
+                         'area_segura': {'caixa': [10, 10, 280, 230], 'lados': {'cima': 10}}}},
+        'f2': {'formato': {'composicao': 'vertical'}, 'situacao': 'devolvido',
+               'devolucao': {'motivo': 'spec_por_confirmar'}, 'areas': {}},
+    }
+    assert estado.REGRA_DA_PREVIA == 'arquivo_de_edicao'
+    assert estado.impressao_das_pecas(['f1', 'f2'], formatos, ['v1'], arquivo='f1') == \
+        '0a2879f3110390bfaec04e2b878d31aaeaf9f2cca175a5c93b4fa484450a71be'
+    assert estado.impressao_das_pecas(['f1', 'f2'], formatos, []) == \
+        '2058b598a1b71ba0e2d0755b5b7d8467db790176edeed35991a5cead61072833'
+
+
 # ------------------------------------------------------------------ revisao da 185: a edicao parte do que a tela mostra
 # tela.js mede o arraste, o Tamanho e o alinhar sobre a caixa que o palco mostra, ja com o encaixe; o motor tambem
 def test_grupo_alinhado_na_margem_depois_de_um_encaixe_vai_inteiro_para_a_margem():
@@ -267,33 +286,6 @@ def test_edicao_de_texto_depois_do_encaixe_nao_devolve_alinhado():
     inicio = {'u': [100.0, 50.0, 300.0, 90.0], 'a': [600.0, 300.0, 900.0, 350.0]}
     edicoes = [_mover('a', -496.0, 0.0), {'elemento': 'a', 'acao': 'texto', 'texto': 'Novo'}]
     assert ed.editar(inicio, edicoes, W, H, conteudo=('u', 'a'))[4] == []
-
-
-def test_familia_sem_edicao_vista_antes_da_185_continua_valendo():
-    from vapt.derivacao import galeria as mg
-    from vapt.tela import rascunho
-    formatos = {'f1': {'formato': {'composicao': 'c'}, 'situacao': 'derivado'}}
-    agora = estado.impressao_das_pecas(['f1'], formatos, [])
-    antes = estado.impressao_das_pecas(['f1'], formatos, [], regra=estado.REGRA_SEM_EDICAO)
-    assert antes != agora
-    # 0.10.0 (decisao 199, resposta 3 do Duda): a confirmacao sem o arquivo de edicao e de antes da 0.10.0 e cai uma
-    # vez, tambem sem edicao. A regra de antes da 185 continua conferida na confirmacao que leva o arquivo de edicao
-    velha = {'confirmada': True, 'edicoes': [], 'confirmacao': {'formatos': ['f1'], 'pecas': antes}}
-    assert not rascunho.confirmada_para(velha, ['f1'], agora, sem_edicao=antes)
-    # n 218 (7): a confirmacao leva a versao da galeria de agora (sem ela, a familia nao vale como confirmada)
-    sem = {'confirmada': True, 'edicoes': [],
-           'confirmacao': {'formatos': ['f1'], 'pecas': antes, 'arquivo_de_edicao': 'f1',
-                           'galeria': mg.GALERIA_VERSAO}}
-    assert rascunho.confirmada_para(sem, ['f1'], agora, sem_edicao=antes)
-    assert rascunho.sem_confirmacao_velha({'familias': {'g': sem}}, {'g': ['f1']}, {'g': agora},
-                                          {'g': antes})['familias']['g']['confirmada']
-    # a familia com edicoes vista pela regra de antes pede o clique de novo: a previa dela pode mudar
-    com = dict(sem, edicoes=[_mover('f', 1.0, 0.0)])
-    assert not rascunho.confirmada_para(com, ['f1'], agora, sem_edicao=antes)
-    assert rascunho.confirmada_para(dict(com, confirmacao={'formatos': ['f1'], 'pecas': agora,
-                                                           'arquivo_de_edicao': 'f1',
-                                                           'galeria': mg.GALERIA_VERSAO}), ['f1'], agora,
-                                    sem_edicao=antes)
 
 
 def test_docs_sem_a_regra_de_antes_da_185():

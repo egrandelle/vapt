@@ -71,19 +71,9 @@ POR = {'camada': 'camada', 'grupo': 'grupo', 'decisao_10': 'decisao_10'}
 # 0.9.6 (decisao 196, proposta da 198): o texto editado vale nas linhas do DA (caixa_visivel) para alinhar, para o
 # Tamanho e para a conferencia. A previa da familia com texto editado muda, e a confirmacao feita antes dela cai
 # 0.10.0 (decisao 199): os outros arquivos da familia copiam o layout aprovado no arquivo de edicao, e a impressao
-# leva o arquivo de edicao. A confirmacao feita antes cai uma vez, tambem na familia sem edicao (resposta 3 do Duda em
-# 18/11), com a frase RECONFIRMAR_0100
+# leva o arquivo de edicao. Toda confirmacao feita antes da galeria de agora ja cai pela regra da galeria
+# (decisoes-v1.md, n 218, 7; rascunho.confirmada_para), com o item de sempre e sem frase propria
 REGRA_DA_PREVIA = 'arquivo_de_edicao'
-# a frase da familia confirmada antes da 0.10.0, no lugar do aviso da familia, ate o DA confirmar de novo
-RECONFIRMAR_0100 = ('Esta família foi confirmada antes da versão 0.10.0 do Vapt. Agora os outros arquivos seguem o '
-                    'layout do arquivo de edição, e por isso ela pede a sua confirmação de novo. Confira os arquivos e '
-                    'confirme outra vez.')
-# a regra de antes da 0.9.6: a familia sem texto editado mostra a mesma previa pelas duas, e a confirmacao dela
-# continua valendo (rascunho.confirmada_para, sem_texto)
-REGRA_SEM_TEXTO_EDITADO = 'alinha_so_o_mexido'
-# a regra de antes da decisao 185: a previa da familia sem edicao do DA e a mesma pelas duas (sem edicao nao ha o que
-# alinhar), e a familia vista por ela sem nenhuma edicao continua valendo (rascunho.confirmada_para, sem_edicao)
-REGRA_SEM_EDICAO = 'previa_igual_ao_salvar'
 # O que a tela diz do formato que a derivacao devolve, em lugar do o_que_fazer do motor: o DA nunca e chamado a
 # desenhar uma mestre por orientacao (n 164 e comentarios de 05/11), e o texto da tela nao leva identificador do motor.
 PROPOSTA_DEPOIS = 'A proposta do Vapt para este arquivo chega com a galeria de variantes, na próxima versão.'
@@ -1477,21 +1467,19 @@ def por_confirmar(formatos):
             if (d.get('devolucao') or {}).get('motivo') in nd.MOTIVOS_POR_CONFIRMAR}
 
 
-def familias_confirmadas(pasta, familias, pendentes=(), pecas=None, sem_edicao=None):
+def familias_confirmadas(pasta, familias, pendentes=(), pecas=None):
     """Os ids das familias confirmadas no rascunho da tela agora (decisoes-v1.md, 167), so para os formatos que cada
     uma tem hoje (familias: {id: [formatos]}; vapt.tela.rascunho.confirmada_para). A familia com formato em
     pendentes (por_confirmar) nunca conta como confirmada: o DA nao viu a galeria dele. pecas: {id: impressao}
-    (impressao_das_pecas); com ela, a confirmacao feita sobre outras pecas nao conta. sem_edicao: {id: impressao pela
-    REGRA_SEM_EDICAO}, que vale para a familia sem edicao (rascunho.confirmada_para)."""
+    (impressao_das_pecas); com ela, a confirmacao feita sobre outras pecas nao conta."""
     from vapt.tela import rascunho
     dados, _de_outro = rascunho.ler(pasta, rascunho.laudo_sha256(pasta))
     return {g for g, f in ((dados or {}).get('familias') or {}).items()
-            if rascunho.confirmada_para(f, familias.get(g, ()), None if pecas is None else pecas.get(g, ''),
-                                        sem_edicao=(sem_edicao or {}).get(g))
+            if rascunho.confirmada_para(f, familias.get(g, ()), None if pecas is None else pecas.get(g, ''))
             and not set(familias.get(g, ())) & set(pendentes)}
 
 
-def impressao_das_pecas(fids, formatos, versoes, regra=None, arquivo=None):
+def impressao_das_pecas(fids, formatos, versoes, arquivo=None):
     """A impressao do que a tela mostra da familia (revisao 3 da regra spec_por_confirmar): de cada formato, a
     composicao, a situacao, o motivo da devolucao e as areas que vem da spec (a area util, as faixas e a area segura),
     e se a familia tem galeria. A folha trocada (outra area segura) ou a galeria que aparece depois da confirmacao
@@ -1502,8 +1490,9 @@ def impressao_das_pecas(fids, formatos, versoes, regra=None, arquivo=None):
     A impressao leva
     tambem a regra da previa (REGRA_DA_PREVIA): a confirmacao feita numa tela que mostrava a familia por outra regra
     (sem as falhas que o "Salvar e seguir" acha, por exemplo) cai, e o DA confirma de novo o que a tela mostra agora.
-    formatos: {id: derivacao}. regra: outra regra da previa (REGRA_SEM_EDICAO); None, a de agora. arquivo: o arquivo
-    de edicao da familia (decisao 199, 5; 0.10.0): trocar o arquivo de edicao muda a impressao."""
+    formatos: {id: derivacao}. arquivo: o arquivo de edicao da familia (decisao 199, 5; 0.10.0): trocar o arquivo de
+    edicao muda a impressao. O corpo do hash nao muda sem decisao: toda familia confirmada cairia uma vez (o teste
+    test_impressao_das_pecas_fica_igual guarda o sha)."""
     import hashlib
     import json
     itens = []
@@ -1515,7 +1504,7 @@ def impressao_das_pecas(fids, formatos, versoes, regra=None, arquivo=None):
                       (d.get('devolucao') or {}).get('motivo'), au and au.get('caixa'),
                       [[x.get('lado'), x.get('px'), x.get('caixa')] for x in a.get('faixas') or []],
                       seg and [seg.get('caixa'), seg.get('lados')]])
-    corpo = {'formatos': itens, 'galeria': bool(versoes), 'regra_da_previa': regra or REGRA_DA_PREVIA}
+    corpo = {'formatos': itens, 'galeria': bool(versoes), 'regra_da_previa': REGRA_DA_PREVIA}
     if arquivo is not None:
         corpo['arquivo_de_edicao'] = arquivo
     texto = json.dumps(corpo, sort_keys=True, ensure_ascii=True)
@@ -2548,8 +2537,7 @@ def _painel_e_aprovacoes(pasta, lidas=None):
     mudancas = _mudancas_por_formato(pasta, entradas)
     linhas = []
     # a familia confirmada noutra versao da galeria (decisoes-v1.md, n 218, 7) conta como nao confirmada
-    confirmados = {x for c in b.get('composicoes') or []
-                   if c.get('confirmada') and mg.confirmacao_da_galeria_de_agora(c.get('confirmacao'))
+    confirmados = {x for c in b.get('composicoes') or [] if mg.confirmada_na_galeria_de_agora(c)
                    for x in c.get('formatos') or []}
     # 0.15.0: o formato cuja folha nao diz o tipo de arquivo, sem a escolha do DA, nao tem arquivo final (o portao
     # recusa com sem_tipos_aceitos_confirmados): o painel diz antes do clique em Aprovar
@@ -2796,31 +2784,22 @@ def montar(pasta):
                              for o in estado['orientacoes']]
     pecas = {gid: impressao_das_pecas(fids, r['formatos'], versoes[gid], arquivo=arquivos.get(gid))
              for gid, fids in familias.items()}
-    # a familia sem edicao vista pela regra de antes da 185 continua valendo: a previa dela e a mesma. A familia sem
-    # texto editado vista pela regra de antes da 0.9.6 tambem (rascunho.confirmada_para, 'sem_texto')
-    sem_edicao = {gid: {'sem_edicao': impressao_das_pecas(fids, r['formatos'], versoes[gid], regra=REGRA_SEM_EDICAO),
-                        'sem_texto': impressao_das_pecas(fids, r['formatos'], versoes[gid],
-                                                         regra=REGRA_SEM_TEXTO_EDITADO)}
-                  for gid, fids in familias.items()}
-    confirmadas = familias_confirmadas(pasta, familias, por_confirmar(r['formatos']), pecas, sem_edicao)
+    confirmadas = familias_confirmadas(pasta, familias, por_confirmar(r['formatos']), pecas)
     estado['faltam'] = faltam(lido_, r['formatos'], n_variantes, familias, confirmadas, arquivos)
     # decisao 219: as familias que o servidor conta como confirmadas; so delas a pagina oferece os apagados
     estado['confirmadas'] = sorted(confirmadas)
 
     def com_a_reconfirmacao(orientacoes):
-        # decisao 199 (5): a familia confirmada antes da 0.10.0 cai uma vez, e a tela diz por que (reconfirmar), ate
-        # o DA confirmar de novo. Revisao da 0.10.0: o arquivo de edicao que saiu da familia editada tambem, com os
-        # nomes dos dois arquivos
+        # revisao da 0.10.0 (decisao 199, 5): o arquivo de edicao que saiu da familia editada pede a confirmacao de
+        # novo, e a tela diz por que (reconfirmar), com os nomes dos dois arquivos, ate o DA confirmar de novo
         dados_r, _de_outro = mod_rascunho.ler(pasta, mod_rascunho.laudo_sha256(pasta))
         fams_r = (dados_r or {}).get('familias') or {}
-        velhas = {g for g, f in fams_r.items() if mod_rascunho.confirmada_de_antes(f)}
 
         def frase(g):
-            partes = [RECONFIRMAR_0100] if g['id'] in velhas else []
             t = arquivo_trocado(fams_r.get(g['id']), g)
-            if t:
-                partes.append(frase_do_arquivo_trocado(t['de'], t['para'], nomes_dos_formatos_do_job, t.get('copia')))
-            return ' '.join(partes)
+            if not t:
+                return ''
+            return frase_do_arquivo_trocado(t['de'], t['para'], nomes_dos_formatos_do_job, t.get('copia'))
         return [dict(o, grupos=[dict(g, reconfirmar=frase(g)) for g in o['grupos']]) for o in orientacoes]
     estado['orientacoes'] = com_a_reconfirmacao(estado['orientacoes'])
 
@@ -2839,7 +2818,7 @@ def montar(pasta):
         lidas_agora = {}
         painel, aprovacoes = _painel_e_aprovacoes(pasta, lidas_agora)
         com_os_layouts_salvos(lidas_agora)
-        confirmadas_agora = familias_confirmadas(pasta, familias, por_confirmar(r['formatos']), pecas, sem_edicao)
+        confirmadas_agora = familias_confirmadas(pasta, familias, por_confirmar(r['formatos']), pecas)
         return dict(estado, lido=novo_lido, orientacoes=com_os_avisos_de_agora(),
                     faltam=faltam(novo_lido, r['formatos'], n_variantes, familias, confirmadas_agora, arquivos),
                     confirmadas=sorted(confirmadas_agora),
@@ -2866,7 +2845,7 @@ def montar(pasta):
                                    # n 216 (4): a versao de partida (a 1a sem falha), a da familia nao confirmada cuja
                                    # versao gravada saiu da galeria (rascunho.versao_na_pagina)
                                    'partida': editor.versao_de_partida(gid) if editor else None,
-                                   'pecas': pecas[gid], 'pecas_sem_edicao': sem_edicao[gid],
+                                   'pecas': pecas[gid],
                                    'por_confirmar': sorted(set(fids) & por_confirmar(r['formatos'])),
                                    'aviso': avisos[gid],
                                    # decisao 199: o arquivo de edicao (o gravado ou a regra), os separados dela e a

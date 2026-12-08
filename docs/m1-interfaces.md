@@ -3384,3 +3384,19 @@ Onde foram os testes dos arquivos por versão (as seções anteriores deste arqu
 - `test_tela_vidro_0130.py`: `test_tela_salvar.py`, `test_tela_palco.py`, `test_tela_rascunho_gravacao.py`, `test_tela_tema.py`, `test_tela_vocabulario.py`
 
 `motor_versao` dos perfis em `biblioteca-specs/` fica em 0.22.0. Só o `plugin.json` sobe para 0.25.2.
+
+## 0.25.3: a confirmação de família ganha um dono (nº235)
+
+Caso: o C5 do relatório de 04/12. As regras da decisão 185 (`REGRA_SEM_EDICAO`), da 0.9.6 (`REGRA_SEM_TEXTO_EDITADO`) e da 0.10.0 (`confirmacao_da_0100`, `confirmada_de_antes`, `RECONFIRMAR_0100`) estavam empilhadas em `rascunho.confirmada_para`. A regra da galeria (nº218, 7; nº225, d) recusa antes delas toda confirmação que elas aceitariam, porque nenhuma confirmação da galeria 0.20.3 é gravada sem o arquivo de edição ou com a impressão de outra regra. Elas saem sem migração.
+
+O que muda:
+
+- `tela/estado.py`: saem `REGRA_SEM_EDICAO`, `REGRA_SEM_TEXTO_EDITADO`, `RECONFIRMAR_0100` e o campo `pecas_sem_edicao` das famílias. `impressao_das_pecas` perde o parâmetro `regra`; o corpo do hash fica igual, com `regra_da_previa` (`REGRA_DA_PREVIA`) e `arquivo_de_edicao`. `familias_confirmadas` perde `sem_edicao`. `com_a_reconfirmacao` fica só com a frase do arquivo de edição trocado, e o campo `reconfirmar` do grupo continua.
+- `tela/rascunho.py`: saem `_vale_pela_regra_de_antes`, `confirmacao_da_0100`, `confirmada_de_antes` e `confirmada_na_galeria_de_agora`. Sai o parâmetro `sem_edicao` de `confirmada_para`, `sem_confirmacao_velha`, `versao_da_pagina` (agora `(f, formatos, pecas, versoes, partida)`), `confirmar_familia` e `copiar_layout`. `confirmada_para` é o predicado único do lado do rascunho: galeria, peças, cedidos e formatos.
+- `derivacao/galeria.py` ganha `confirmada_na_galeria_de_agora(familia)`: a família confirmada e na galeria de agora. Chamam o painel do estado, `confirmada_para`, `versao_na_pagina`, `mesma_vista`, o texto da cópia em `atos.py`, `salvar.situacao_na_tela` e `proposta.aplicar`. `entrega/portao.py` continua com `confirmacao_da_galeria_de_agora`. `mesma_vista` e o texto da cópia continuam olhando só a galeria.
+- `tela/servidor.py` e `tela/atos.py` deixam de montar e passar `pecas_sem_edicao`.
+- As seções anteriores que citam essas funções, constantes e parâmetros contam a história. A API de hoje é esta.
+
+Testes: `test_impressao_das_pecas_fica_igual` (`test_tela_alinhamento_so_o_mexido.py`) fixa o sha de duas impressões calculadas no HEAD 7b17546. Saem `test_confirmacao_de_antes_da_096_cai_so_na_familia_com_texto_editado` e `test_familia_sem_edicao_vista_antes_da_185_continua_valendo`, que só existiam para as regras que saíram. Em `test_tela_arquivo_de_edicao.py` sai o trecho da 0.10.0, e o teste vira `test_confirmacao_leva_o_arquivo_e_os_layouts`. `test_confirmacao_da_galeria.py` confere que nenhum grupo leva frase de reconfirmação.
+
+`motor_versao` dos perfis em `biblioteca-specs/` fica em 0.22.0. Só o `plugin.json` sobe para 0.25.3.

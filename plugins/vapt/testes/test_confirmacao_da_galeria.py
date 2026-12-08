@@ -137,7 +137,7 @@ def test_job_de_antes_sem_layout_no_passo_5_espera_a_decisao_em_familias(job, mo
 
 def test_job_de_antes_pede_a_confirmacao_de_novo_e_o_salvar_nao_refaz_o_que_nao_mudou(job, modelo):
     """O DA abre a tela do job de antes, sem layout mexido pelo motor: o briefing nao esta salvo, toda familia pede a
-    confirmacao com o item e o rodape de sempre (nem a frase da 0.10.0), a pagina a recebe sem a confirmacao, e o
+    confirmacao com o item e o rodape de sempre (sem frase propria), a pagina a recebe sem a confirmacao, e o
     "Salvar e seguir" com a vista da pagina recusa com a frase de sempre, sem gravar nada. O DA confirma (um clique
     por familia) e salva: o briefing e o rascunho levam a galeria de agora, as derivacoes ficam com os mesmos shas (a
     versao da galeria e a hora sao carimbo), e o render e a entrega seguem."""
@@ -151,7 +151,8 @@ def test_job_de_antes_pede_a_confirmacao_de_novo_e_o_salvar_nao_refaz_o_que_nao_
     assert c2['estado']['briefing']['salvo'] is False
     pedem = [x for x in c2['estado']['faltam'] if x['texto'] == te.FAMILIA_SEM_CONFIRMACAO]
     assert len(pedem) == len(fams), c2['estado']['faltam']
-    assert te.RECONFIRMAR_0100 not in json.dumps(c2, ensure_ascii=False, default=str)
+    # a tela nao ganha frase nova (n 218, 7): nenhuma familia diz por que pede a confirmacao de novo
+    assert {g.get('reconfirmar') for o in c2['estado']['orientacoes'] for g in o['grupos']} == {''}
     s2 = asrv.servidor_tela(job, c2)
     try:
         biscoito = asrv.entrar(s2)

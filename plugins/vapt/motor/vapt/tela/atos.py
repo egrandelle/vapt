@@ -313,11 +313,11 @@ def _gravada(pasta, gid):
 
 def _versao_da_pagina(f, fam):
     """A versao da familia f do rascunho gravado como a pagina a recebe (rascunho.versao_da_pagina), com a familia fam
-    do conteudo da tela ({'formatos', 'pecas', 'pecas_sem_edicao', 'versoes', 'partida'})."""
+    do conteudo da tela ({'formatos', 'pecas', 'versoes', 'partida'})."""
     from vapt.tela import rascunho
     fam = fam or {}
-    return rascunho.versao_da_pagina(f, fam.get('formatos') or [], fam.get('pecas'), fam.get('pecas_sem_edicao'),
-                                     fam.get('versoes'), fam.get('partida'))
+    return rascunho.versao_da_pagina(f, fam.get('formatos') or [], fam.get('pecas'), fam.get('versoes'),
+                                     fam.get('partida'))
 
 
 def _ato_da_familia(pasta, conteudo):
@@ -434,8 +434,7 @@ def _ato_da_familia(pasta, conteudo):
                                        quebras=d.get('quebras', []),
                                        formatos=fam['formatos'], pecas=fam.get('pecas'), versoes=fam['versoes'],
                                        arquivo_de_edicao=fam.get('arquivo_de_edicao'), layouts=layouts,
-                                       partida=fam.get('partida'), sem_edicao=fam.get('pecas_sem_edicao'),
-                                       efetiva=efetiva)
+                                       partida=fam.get('partida'), efetiva=efetiva)
         return {'familia': d['familia'], 'confirmada': f['confirmada']}
     def titulo(d):
         n = len(conteudo['familias'][d['familia']]['formatos'])
@@ -631,13 +630,14 @@ def _atos_da_estrutura(pasta, conteudo):
         return 'O Vapt não conseguiu montar a cópia no %s. Nada foi gravado. Fale com a Trezion.' % dest
 
     def copiar_texto(d):
+        from vapt.derivacao import galeria as mg
         from vapt.tela import edicao
         dest, orig = nomes_da_copia(d)
         r = conteudo['copiar'](d['familia'], d['de'])
         f = gravada(d['familia'])
         # a confirmacao dada noutra versao da galeria (decisoes-v1.md, n 218, 7) ja nao vale: a pagina mostra a familia
         # sem ela, e a janela tambem
-        confirmada = rascunho.confirmada_na_galeria_de_agora(f)
+        confirmada = mg.confirmada_na_galeria_de_agora(f)
         partes = ['O %s passa a partir do layout que o %s tem agora: a posição e o tamanho de cada elemento, os '
                   'elementos apagados, o texto editado, as quebras de linha e o alinhamento das linhas.' % (dest, orig)]
         if f.get('edicoes') or f.get('quebras'):
@@ -694,8 +694,7 @@ def _atos_da_estrutura(pasta, conteudo):
                                edicoes=r['edicoes'], quebras=r['quebras'],
                                copiado_de=dict(r['copiado_de'], em=modelo.agora()),
                                antes=(p['versao'], p['edicoes'], p['quebras']), versoes=fam.get('versoes'),
-                               partida=fam.get('partida'), pecas=fam.get('pecas'),
-                               sem_edicao=fam.get('pecas_sem_edicao'), **comum(disparo))
+                               partida=fam.get('partida'), pecas=fam.get('pecas'), **comum(disparo))
         dest, orig = nomes_da_copia(d)
         return {'familia': d['familia'], 'de': d['de'], 'situacao': r['situacao'],
                 'mensagem': MENSAGEM_COPIADA % (orig, dest)}

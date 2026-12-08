@@ -93,6 +93,15 @@ def confirmacao_da_galeria_de_agora(conf):
     return isinstance(conf, dict) and conf.get('galeria') == GALERIA_VERSAO
 
 
+def confirmada_na_galeria_de_agora(familia):
+    """A familia esta confirmada, e na galeria de agora (n 218, 7). familia: a do rascunho da tela ou a composicao do
+    briefing, com 'confirmada' e 'confirmacao'. A tela, o salvar e a derivacao o chamam; vapt.entrega.portao faz o
+    mesmo teste com confirmacao_da_galeria_de_agora. A regra inteira do lado do rascunho (formatos, pecas e cedidos)
+    fica em vapt.tela.rascunho.confirmada_para."""
+    f = familia or {}
+    return bool(f.get('confirmada')) and confirmacao_da_galeria_de_agora(f.get('confirmacao'))
+
+
 DESEMPATE = 1e-12  # numero-neutro: folga numerica ao comparar a pontuacao de duas particoes
 FOLGA_COTA = 1e-9  # numero-neutro: folga numerica da cota de cima da pontuacao (so corta o que certamente perde)
 MESMA_ESCALA = 1e-6  # numero-neutro: a escala do fluxo igual a provisoria (a reserva do legal nao muda mais)

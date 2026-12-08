@@ -70,42 +70,6 @@ def test_rascunho_velho_com_proposta_no_texto_editado_confirma_a_familia(job, mo
         s.parar()
 
 
-def test_confirmacao_de_antes_da_096_cai_so_na_familia_com_texto_editado():
-    from vapt.derivacao import galeria as mg
-    from vapt.tela import rascunho
-    formatos = {'f1': {'formato': {'composicao': 'c'}, 'situacao': 'derivado'}}
-    agora = te.impressao_das_pecas(['f1'], formatos, [])
-    antes = te.impressao_das_pecas(['f1'], formatos, [], regra=te.REGRA_SEM_TEXTO_EDITADO)
-    sem = te.impressao_das_pecas(['f1'], formatos, [], regra=te.REGRA_SEM_EDICAO)
-    assert len({agora, antes, sem}) == 3
-    alt = {'sem_edicao': sem, 'sem_texto': antes}
-    mover = {'elemento': 'a', 'acao': 'mover', 'dx': 0.1, 'dy': 0.0}
-    texto = {'elemento': 'a', 'acao': 'texto', 'texto': 'X'}
-
-    # 0.10.0 (decisao 199, resposta 3 do Duda): a confirmacao sem o arquivo de edicao (de antes da 0.10.0) cai uma
-    # vez, tambem sem edicao; as regras de antes continuam conferidas na que leva o arquivo de edicao
-    assert not rascunho.confirmada_para({'confirmada': True, 'edicoes': [], 'confirmacao': {
-        'formatos': ['f1'], 'pecas': antes}}, ['f1'], agora, sem_edicao=alt)
-
-    def fam(edicoes, pecas):
-        # n 218 (7): a confirmacao leva a versao da galeria de agora (sem ela, a familia nao vale como confirmada)
-        return {'confirmada': True, 'edicoes': edicoes,
-                'confirmacao': {'formatos': ['f1'], 'pecas': pecas, 'arquivo_de_edicao': 'f1',
-                                'galeria': mg.GALERIA_VERSAO}}
-    # a familia sem texto editado confirmada na 0.9.5 continua confirmada: a previa dela nao mudou
-    assert rascunho.confirmada_para(fam([mover], antes), ['f1'], agora, sem_edicao=alt)
-    assert rascunho.confirmada_para(fam([], antes), ['f1'], agora, sem_edicao=alt)
-    assert rascunho.confirmada_para(fam([], sem), ['f1'], agora, sem_edicao=alt)
-    # a familia com texto editado confirmada antes cai uma vez: a caixa das linhas do DA muda o alinhar e o Tamanho
-    assert not rascunho.confirmada_para(fam([mover, texto], antes), ['f1'], agora, sem_edicao=alt)
-    assert not rascunho.confirmada_para(fam([mover], sem), ['f1'], agora, sem_edicao=alt)
-    assert rascunho.confirmada_para(fam([mover, texto], agora), ['f1'], agora, sem_edicao=alt)
-    # a impressao sem edicao sozinha (o valor de antes da 0.9.6) continua aceita
-    assert rascunho.confirmada_para(fam([], sem), ['f1'], agora, sem_edicao=sem)
-    assert rascunho.sem_confirmacao_velha({'familias': {'g': fam([texto], antes)}}, {'g': ['f1']}, {'g': agora},
-                                          {'g': alt})['familias']['g']['confirmada'] is False
-
-
 def test_job_salvo_numa_versao_de_antes_com_devolvido_volta_a_pedir_salvar(tmp_path, monkeypatch):
     # o job do Duda: salvo na 0.9.5 com o formato devolvido (validacao_obrigatoria_reprovou) numa familia confirmada.
     # Na 0.9.6 a tela abre com "Salvar e seguir" ligado e o motivo que leva a ele; o clique monta o layout

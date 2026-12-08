@@ -185,7 +185,7 @@ def pendencias(pasta, conteudo, origem=None, detalhes=None):
                           'formatos': list(fam['por_confirmar'])})
             continue
         # a confirmacao vale so para os formatos que a familia tinha quando o DA confirmou (revisao do M7a)
-        if not f or not rascunho.confirmada_para(f, fam['formatos'], fam.get('pecas'), fam.get('pecas_sem_edicao')) or \
+        if not f or not rascunho.confirmada_para(f, fam['formatos'], fam.get('pecas')) or \
                 (f.get('confirmacao') or {}).get('origem') not in origens:
             saida.append({'codigo': vmot.FAMILIA_SEM_CONFIRMACAO, 'familia': gid})
             continue
@@ -453,9 +453,8 @@ def situacao_na_tela(pasta, familias, sugestoes=None, separado_de=None):
         return nao
     for gid, fids in familias.items():
         c, f = comps[gid], dados['familias'].get(gid) or {}
-        if c['formatos'] != list(fids) or not f.get('confirmada') or not c['confirmada'] or \
-                not mg.confirmacao_da_galeria_de_agora(f.get('confirmacao')) or \
-                not mg.confirmacao_da_galeria_de_agora(c.get('confirmacao')):
+        if c['formatos'] != list(fids) or not mg.confirmada_na_galeria_de_agora(f) or \
+                not mg.confirmada_na_galeria_de_agora(c):
             return nao
     origem = b['cabecalho']['origem']
     try:

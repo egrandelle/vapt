@@ -41,10 +41,6 @@ def _gid(conteudo):
     return alei.familia_de(conteudo, REF)
 
 
-def _grupo(conteudo, gid):
-    return next(g for o in conteudo['estado']['orientacoes'] for g in o['grupos'] if g['id'] == gid)
-
-
 def _servidor(job, conteudo):
     s = ts.ServidorTela(conteudo, pasta=job, modo_teste=True, atos=ta.atos_do_job(job, conteudo=conteudo)).iniciar()
     return s, asrv.entrar(s)
@@ -159,7 +155,7 @@ def test_rascunho_grava_o_arquivo_de_edicao_pela_regra_e_ignora_o_da_pagina(diag
         s.parar()
 
 
-def test_confirmacao_leva_o_arquivo_e_os_layouts_e_a_de_antes_cai_uma_vez(novo):
+def test_confirmacao_leva_o_arquivo_e_os_layouts(novo):
     job, conteudo = novo['job'], novo['conteudo']
     gid = _gid(conteudo)
     s, biscoito = _servidor(job, conteudo)
@@ -181,25 +177,6 @@ def test_confirmacao_leva_o_arquivo_e_os_layouts_e_a_de_antes_cai_uma_vez(novo):
     assert conf['layouts'] == ted.hash_dos_layouts(previa) and sorted(conf['layouts']) == sorted(VERTICAIS)
     assert gid in te.familias_confirmadas(job, {gid: conteudo['familias'][gid]['formatos']},
                                           pecas={gid: conteudo['familias'][gid]['pecas']})
-    # a confirmacao de antes da 0.10.0 (sem o arquivo de edicao) cai uma vez, tambem sem edicao, e a tela diz por que
-    velha = copy.deepcopy(dados)
-    for k in ('arquivo_de_edicao', 'layouts'):
-        velha['familias'][gid]['confirmacao'].pop(k)
-    _escrever_rascunho(job, velha)
-    outro = te.montar(job)
-    g = _grupo(outro, gid)
-    assert g['reconfirmar'] == te.RECONFIRMAR_0100
-    assert '—' not in te.RECONFIRMAR_0100 and '–' not in te.RECONFIRMAR_0100
-    assert gid not in te.familias_confirmadas(job, {gid: outro['familias'][gid]['formatos']},
-                                              pecas={gid: outro['familias'][gid]['pecas']})
-    assert any(i['texto'] == te.FAMILIA_SEM_CONFIRMACAO for i in outro['estado']['faltam'])
-    # confirmada de novo pela tela da 0.10.0, a frase sai
-    s, biscoito = _servidor(job, outro)
-    try:
-        adia.ato(s, biscoito, 'familia', {'familia': gid, 'versao': None, 'edicoes': [], 'quebras': []})
-    finally:
-        s.parar()
-    assert _grupo(te.montar(job), gid)['reconfirmar'] == ''
 
 
 def test_salvar_grava_o_arquivo_de_edicao_e_recusa_o_layout_diferente(novo):

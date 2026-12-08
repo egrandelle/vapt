@@ -2,6 +2,15 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.25.3 (08/12/2026): a confirmação de família ganha um dono
+
+A análise do codebase de 04/12 achou quatro regras de confirmação de família empilhadas. Três eram de versões antigas, e a regra da galeria já recusava antes delas toda confirmação que elas aceitariam. Esta versão tira as três e deixa uma regra só, com um dono.
+
+- O job confirmado antes da 0.10.0 (18/11) não mostra mais a frase própria de reconfirmação. A família continua pedindo a confirmação, com o botão e o rodapé de sempre, como as decisões 218 e 225 já mandavam.
+- Fora disso, nada muda para o DA. As confirmações dadas na galeria de agora continuam valendo: a impressão das peças ficou igual, e um teste novo fixa o hash dela.
+- A tela faz menos conta: deixa de calcular duas impressões a mais por família a cada montagem.
+- O `motor_versao` dos perfis da biblioteca de specs continua em 0.22.0.
+
 ## 0.25.2 (08/12/2026): os testes param de depender uns dos outros
 
 A análise do codebase de 04/12 achou os testes importando outros arquivos de teste, helpers copiados em muitos lugares, esperas fixas na página e arquivos com nome de versão. Esta versão reorganiza só a pasta de testes. O Vapt faz o mesmo de antes.
