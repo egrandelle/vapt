@@ -95,7 +95,8 @@ def test_tela_abre_no_job_novo_sem_gravar_briefing(novo):
     assert 'modo_dados' not in e['lido']
     assert all(f['rotacao'] is None and f['giro_da_folha'] is None for f in formatos.values())
     giro = next(x for x in e['faltam'] if x['texto'] == te.GIRO_SEM_ESCOLHA)
-    assert giro['ir'] == {'passo': 'lido'} and avoc.sem_travessao(giro['texto'])
+    # C3 (0.26.2): o item do passo 1 leva o bloco onde se resolve (estado.ir_no_lido)
+    assert giro['ir'] == {'passo': 'lido', 'alvo': 'lido-formatos'} and avoc.sem_travessao(giro['texto'])
     assert e['lido']['quadros'] == []  # sem pranchetas no PSD, nada a escolher
     assert e['passo_3']['aguarda_passo_2'] is True and avoc.sem_travessao(e['passo_3']['texto'])
     assert e['orientacoes'] == [] and conteudo['familias'] == {}
@@ -249,7 +250,9 @@ def test_pranchetas_do_job_novo_ao_briefing_que_passa_no_giro_e_nas_familias(com
     assert next(q for q in e['lido']['quadros'] if q['id'] == peca)['palco']['pecas']
     assert e['passo_3']['aguarda_passo_2'] is True and e['passo_3']['texto'] == te.AGUARDA_QUADRO
     assert avoc.sem_travessao(te.AGUARDA_QUADRO)
-    assert any(x['texto'] == te.QUADRO_SEM_ESCOLHA and x['ir'] == {'passo': 'lido'} for x in e['faltam'])
+    # C3 (0.26.2): o item do passo 1 leva o bloco onde se resolve (estado.ir_no_lido)
+    assert any(x['texto'] == te.QUADRO_SEM_ESCOLHA and x['ir'] == {'passo': 'lido', 'alvo': 'bloco-quadros'}
+               for x in e['faltam'])
     meia = next(f['id'] for f in e['lido']['specs']['formatos'] if f['chave'].endswith('300x600'))
     try:
         biscoito = asrv.entrar(s)
@@ -396,7 +399,9 @@ def test_specs_sem_formato_em_pixels_dizem_o_que_fazer(tmp_path):
     assert e['lido']['specs']['formatos'] == []
     assert e['passo_3']['aguarda_passo_2'] is True and e['passo_3']['texto'] == te.SEM_FORMATOS
     item = next(x for x in e['faltam'] if x['texto'] == te.SEM_FORMATOS_FALTA)
-    assert item['ir'] == {'passo': 'lido'} and item['detalhe'] == te.SEM_FOLHA_DE_SPEC
+    # C3 (0.26.2): sem folha, o item leva ao campo dos formatos digitados (estado.ir_no_lido)
+    assert item['ir'] == {'passo': 'lido', 'alvo': 'digitados', 'foco': 'digitados-campo'}
+    assert item['detalhe'] == te.SEM_FOLHA_DE_SPEC
     assert all(avoc.sem_travessao(t) for t in (te.SEM_FORMATOS, te.SEM_FORMATOS_FALTA, te.SEM_FOLHA_DE_SPEC,
                                            te.SEM_MEDIDA_EM_PIXELS))
     tr.gravar(job, dict({'job_id': e['job_id'], 'laudo_sha256': tr.laudo_sha256(job), 'familias': {}},
@@ -575,7 +580,9 @@ def test_formato_com_medida_por_confirmar_tem_estado_proprio_e_item_no_que_falta
     assert confirmado['tem_spec'] is True and outro['tem_spec'] is False
     # o que falta: um item do formato, com a chave dele, que leva ao passo 1
     itens = _itens_da_medida(e)
-    assert [x['detalhe'] for x in itens] == [outro['chave']] and itens[0]['ir'] == {'passo': 'lido'}
+    # C3 (0.26.2): o item do passo 1 leva o bloco onde se resolve (estado.ir_no_lido)
+    assert [x['detalhe'] for x in itens] == [outro['chave']]
+    assert itens[0]['ir'] == {'passo': 'lido', 'alvo': 'bloco-specs'}
     assert avoc.sem_travessao(te.SPEC_POR_CONFIRMAR_FALTA) and avoc.sem_travessao(te.texto_da_devolucao('spec_por_confirmar'))
     assert avoc.sem_travessao(nd.O_QUE_FAZER['spec_por_confirmar'])
     assert not any(x['detalhe'] == outro['id'] and x['texto'].startswith('Sem proposta') for x in e['faltam'])

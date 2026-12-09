@@ -356,12 +356,17 @@
       body: JSON.stringify(dados)
     }).then(function (r) {
       if (!r.ok) {
-        /* revisao 0.9.3: a recusa que o DA resolve vem com {motivo} em portugues (vapt.tela.servidor.Recusa); a
-           recusa de seguranca vem sem corpo. O erro leva o status e o motivo, quando ha */
+        /* revisao 0.9.3: a recusa que o DA resolve vem com {codigo, motivo} (vapt.tela.servidor.Recusa): o codigo
+           decide (V.recusas), e o motivo e o texto em portugues para o DA. A recusa de seguranca vem sem corpo. O erro
+           leva o status, o codigo e o motivo, quando ha */
         const erro = new Error('rota ' + r.status);
         erro.status = r.status;
         return r.text().then(function (t) {
-          try { const d = JSON.parse(t); if (d && typeof d.motivo === 'string') erro.motivo = d.motivo; } catch (e) { /* sem corpo */ }
+          try {
+            const d = JSON.parse(t);
+            if (d && typeof d.motivo === 'string') erro.motivo = d.motivo;
+            if (d && typeof d.codigo === 'string') erro.codigo = d.codigo;
+          } catch (e) { /* sem corpo */ }
           throw erro;
         }, function () { throw erro; });
       }
@@ -486,7 +491,7 @@
         rascunho.recusada = !!(e && e.motivo);
         // decisao 215 (M5): a copia do layout mudou no servidor (o ato da janela gravou outra): a pagina le o rascunho
         // gravado de novo, e o que ela tinha antes da copia sai
-        if (e && e.motivo === MSG_COPIA_MUDOU) return copiaMudou();
+        if (e && e.codigo === V.recusas.COPIA_MUDOU) return copiaMudou();
         // revisao 0.9.3: o motivo do servidor vale para o DA, e gravar de novo sozinho nao resolve
         if (e && e.motivo) rascunho.tentativas = REPETIR_RASCUNHO_MS.length;
         marcarRascunho('erro');
@@ -937,7 +942,8 @@
   }
   function pedirAto(nome, dados, aoRecusar, origem) {
     /* aoRecusar (revisao do M3): quem chama sabe dizer ao DA por que o motor recusou o pedido (403 antes da janela);
-       entao o aviso fica com ele, sem a frase de tentar de novo, que nao resolve. origem: o botao clicado (revisao
+       entao o aviso fica com ele, sem a frase de tentar de novo, que nao resolve. aoRecusar(erro) recebe o erro do
+       pedido e devolve true quando mostrou a recusa; com false, ela vai ao rodape. origem: o botao clicado (revisao
        0.9.3), que mostra o trabalho e perto do qual a recusa aparece */
     let recusado = false;
     let erroDoPedido = null;
@@ -953,7 +959,7 @@
       // rascunho gravado, e a mudanca feita enquanto ele confere so vai ao rascunho se a janela fechar sem o ato
       if (ATOS_DA_ESTRUTURA.indexOf(nome) >= 0) estrutura = { emVoo: abrirAtoDaEstrutura() };
       return enviar('/api/ato/pedir', { ato: nome, dados: comVista(nome, dados || {}) }).catch(function (e) {
-        recusado = !!(e && e.message === 'rota 403');
+        recusado = !!(e && e.status === 403);
         erroDoPedido = e;
         throw e;
       });
@@ -989,7 +995,8 @@
       raiz.dataset.estadoAto = 'erro';
       if (estrutura) soltarAtoDaEstrutura(estrutura.emVoo);
       const motivo = (erroDoPedido && erroDoPedido.motivo) || (e && e.motivo) || null;
-      if (recusado && aoRecusar && !motivo) { trabalhando(origem, false); aoRecusar(); return; }
+      // aoRecusar diz se mostrou a recusa do pedido no lugar dela (o 403 sem corpo, ou o codigo que ele conhece)
+      if (recusado && aoRecusar && aoRecusar(erroDoPedido)) { trabalhando(origem, false); return; }
       // revisao 0.9.3: o motivo que o servidor deu, no rodape; nunca "Tente de novo" quando nao resolve
       const selo = document.getElementById('selo');
       if (e && e.message === 'rascunho') {
@@ -1134,22 +1141,6 @@
     document.getElementById('lista-faltam').hidden = true;
     document.getElementById('faltam').setAttribute('aria-expanded', 'false');
   }
-  /* 0.9.2 (A4, A6): o lugar do passo 1 onde cada item se resolve, pelo que o item diz (o servidor manda so o passo) */
-  function alvoDoLido(f) {
-    const l = (estado && estado.lido) || null;
-    const t = String(f.texto || '').toLowerCase();
-    if (l && !l.specs.formatos.length && (t.indexOf('medida em pixels') >= 0 || f.detalhe === l.specs.sem_formatos)) {
-      return { alvo: l.specs.folhas ? 'bloco-specs' : 'digitados', foco: l.specs.folhas ? null : 'digitados-campo' };
-    }
-    if (t.indexOf('fonte') >= 0) return { alvo: 'fontes', foco: null };
-    if (t.indexOf('prancheta') >= 0) return { alvo: 'bloco-quadros', foco: null };
-    if (t.indexOf('giro') >= 0) return { alvo: 'lido-formatos', foco: null };
-    // decisao 209: o tipo de arquivo se escolhe na tabela "Formatos do job"
-    if (t.indexOf('tipo de arquivo') >= 0) return { alvo: 'lido-formatos', foco: null };
-    if (t.indexOf('linkad') >= 0) return { alvo: 'lido-linkados', foco: null };
-    if (t.indexOf('spec') >= 0 || t.indexOf('medida') >= 0) return { alvo: 'bloco-specs', foco: null };
-    return { alvo: null, foco: null };
-  }
   /* rola ate o lugar, marca por um instante e poe o foco no primeiro controle dele (ou no indicado) */
   function chegarEm(idAlvo, idFoco) {
     const alvo = idAlvo ? document.getElementById(idAlvo) : null;
@@ -1164,7 +1155,8 @@
       alvo.querySelector('button:not(:disabled), textarea:not(:disabled), input:not(:disabled)');
     if (foco && !foco.disabled) foco.focus({ preventScroll: true });
   }
-  /* o "Ir até aqui" de cada item: o passo e, quando a tela sabe, o lugar dentro dele */
+  /* o "Ir até aqui" de cada item: o passo e, quando o servidor diz, o lugar dentro dele (C3: no passo 1, o alvo e o
+     foco vem no item, vapt.tela.estado.ir_no_lido) */
   function irPara(ir) {
     ir = ir || {};
     if (ir.passo === 'pecas' && ir.formato) irParaFormato(ir.formato);
@@ -1175,11 +1167,6 @@
       mostrarPasso(ir.passo || 'lido');
       if (ir.alvo) chegarEm(ir.alvo, ir.foco);
     }
-  }
-  function comAlvo(f) {
-    if (!f.ir || f.ir.passo !== 'lido' || f.ir.alvo) return f;
-    const a = alvoDoLido(f);
-    return a.alvo ? Object.assign({}, f, { ir: Object.assign({}, f.ir, a) }) : f;
   }
   function montarFaltam(lista) {
     const botaoFaltam = document.getElementById('faltam');
@@ -1195,7 +1182,7 @@
     });
     let passoAntes = null;
     ordem.forEach(function (par) {
-      const f = comAlvo(par[0]);
+      const f = par[0];
       const passo = (f.ir && f.ir.passo) || 'lido';
       const li = el('li');
       if (passo !== passoAntes) {
@@ -1450,8 +1437,12 @@
     const campo = document.getElementById('digitados-campo');
     const b = document.getElementById('digitados-acrescentar');
     if (b.disabled) return;
-    pedirAto('formatos_digitados', { acao: 'acrescentar', texto: campo.value }, function () {
-      mostrarErroDigitados([mensagemDigitado({ codigo: 'recusado' }, digitadosRegras)]);
+    /* C3: a recusa do servidor com o codigo dos digitados traz o motivo certo (a medida ja na folha, por exemplo); o
+       403 sem corpo mostra a frase de sempre. As outras recusas com motivo vao ao rodape */
+    pedirAto('formatos_digitados', { acao: 'acrescentar', texto: campo.value }, function (e) {
+      if (e && e.codigo && e.codigo !== V.recusas.FORMATO_DIGITADO) return false;
+      mostrarErroDigitados([e && e.motivo ? e.motivo : mensagemDigitado({ codigo: 'recusado' }, digitadosRegras)]);
+      return true;
     });
   }
   function ligarDigitados() {
@@ -2402,8 +2393,10 @@
     if (!m || m.codigo === V.codigos.SEM_FORMATOS || m.codigo === V.codigos.QUADRO_SEM_ESCOLHA) return [];
     // o motivo sem lugar na tela (a regra de bloco, revisao adversarial 0.9.3, D2) leva as Familias, onde a espera
     // diz que o Claude resolve
-    return [{ texto: m.curto ? m.curto + '.' : m.texto, detalhe: m.texto, ir: irDoMotivo(m) || { passo: 'pecas' },
-      tipo: 'motivo' }];
+    // C3: no passo 1, o bloco onde o motivo se resolve vem do servidor (motivo.alvo)
+    const ir = irDoMotivo(m) || { passo: 'pecas' };
+    if (ir.passo === 'lido' && m.alvo) Object.assign(ir, { alvo: m.alvo }, m.foco ? { foco: m.foco } : {});
+    return [{ texto: m.curto ? m.curto + '.' : m.texto, detalhe: m.texto, ir: ir, tipo: 'motivo' }];
   }
   function idsDasFamilias() {
     const ids = [];
@@ -2430,7 +2423,8 @@
     if (!p3 || !p3.aguarda_passo_2 || escolhasEmVoo() || rascunhoNaoSalvo()) return null;
     const m = p3.motivo || {};
     return { texto: m.texto || p3.texto, curto: m.curto || '', passo: m.passo || p3.ir || null,
-      funcoes: m.funcoes || [], codigo: m.codigo || null, inteiro: p3.texto };
+      funcoes: m.funcoes || [], codigo: m.codigo || null, inteiro: p3.texto, alvo: m.alvo || null,
+      foco: m.foco || null };
   }
   function irDoMotivo(m) {
     if (!m || !m.passo) return null;

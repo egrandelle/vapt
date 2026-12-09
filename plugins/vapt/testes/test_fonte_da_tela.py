@@ -5,7 +5,9 @@ vapt-vocabulario e as contas que o tela.js guarda porque rodam a cada tecla ou g
 
 Cada teste veio do arquivo do seu comportamento (C4): o corpo e o mesmo, e a leitura passa pelo leitor unico abaixo.
 O comportamento na pagina fica nos testes de Chromium de cada arquivo. Tudo sintetico."""
+import ast
 import re
+from pathlib import Path
 
 from apoio import vocabulario as avoc
 from apoio.galeria import NOTA
@@ -18,6 +20,7 @@ from vapt.tela import edicao as te_ed
 from vapt.tela import estado as te
 from vapt.tela import estatico
 from vapt.tela import funcoes as tf
+from vapt.tela import servidor as ts
 from vapt.tela import vocabulario_da_pagina as vp
 from vapt.vocabulario import funcoes_de_camada as vf
 
@@ -146,6 +149,24 @@ def test_todo_codigo_e_texto_citado_existe_e_toda_chave_e_usada():
     assert set(t) <= citados_topo, sorted(set(t) - citados_topo)
     assert set(t['codigos']) <= citados_codigos, sorted(set(t['codigos']) - citados_codigos)
     assert set(t['textos']) <= citados_textos, sorted(set(t['textos']) - citados_textos)
+    # C3 (0.26.2): a pagina decide pelo codigo da recusa. Ela recebe todos (a tabela e o dono, servidor.Recusa) e
+    # cita so os que decidem alguma coisa nela
+    citados_recusas = set(re.findall(r'\bV\.recusas\.([A-Za-z_0-9]+)', js))
+    assert citados_recusas == {'COPIA_MUDOU', 'FORMATO_DIGITADO'}, sorted(citados_recusas)
+    assert citados_recusas <= set(t['recusas']), sorted(citados_recusas - set(t['recusas']))
+    assert sorted(t['recusas'].values()) == sorted(ts.CODIGOS_DA_RECUSA)
+
+
+def test_pagina_decide_pelo_codigo_da_recusa_e_pelo_alvo_do_servidor():
+    """C3 (0.26.2): nenhuma decisao compara o texto do motivo da recusa, e o bloco do passo 1 vem do servidor
+    (vapt.tela.estado.ir_no_lido): a pagina nao procura palavras no texto do item."""
+    js = _js()
+    # o erro de enviar() chega como e, erro ou erroDoPedido
+    assert not re.search(r'\b(?:e|erro|erroDoPedido)\.motivo\s*[!=]==', js)
+    assert 'e.codigo === V.recusas.COPIA_MUDOU' in js
+    assert 'function alvoDoLido' not in js and 'function comAlvo' not in js
+    assert "indexOf('medida em pixels')" not in js
+    assert "e.message === 'rota 403'" not in js
 
 
 def test_tela_js_le_a_meta_e_sai_sem_ela():
@@ -290,6 +311,34 @@ def test_codigos_do_espelho_dos_digitados_estao_nas_mensagens():
     assert codigos >= {'vazio', 'texto_longo', 'nao_inteiro', 'nao_entendido', 'pequeno', 'grande',
                        'repetido_no_texto', 'ja_na_lista', 'ja_na_folha', 'demais', 'recusado'}, sorted(codigos)
     assert codigos <= set(digitados.MENSAGENS), sorted(codigos - set(digitados.MENSAGENS))
+
+
+def _alvos_do_servidor():
+    """Os ids de alvo e de foco que o servidor manda no ir de um item (C3), lidos do codigo: os de PALAVRAS_DO_LIDO e
+    os escritos em qualquer dicionario com 'passo' nos modulos da tela."""
+    ids = {alvo for _palavra, alvo in te.PALAVRAS_DO_LIDO}
+    for arq in sorted(Path(te.__file__).parent.glob('*.py')):
+        for no in ast.walk(ast.parse(arq.read_text(encoding='utf-8'))):
+            if not isinstance(no, ast.Dict):
+                continue
+            chaves = {k.value: v for k, v in zip(no.keys, no.values) if isinstance(k, ast.Constant)}
+            if 'passo' not in chaves:
+                continue
+            for chave in ('alvo', 'foco'):
+                v = chaves.get(chave)
+                if isinstance(v, ast.Constant) and isinstance(v.value, str):
+                    ids.add(v.value)
+    return ids
+
+
+def test_alvos_do_servidor_existem_na_pagina():
+    """O Ir de um item rola ate o id que o servidor manda. O id que a pagina nao tem deixaria o botao sem destino."""
+    ids = _alvos_do_servidor()
+    # o detector achou os ids do PALAVRAS_DO_LIDO e os escritos a mao no ir_no_lido
+    assert len(ids) > len({alvo for _palavra, alvo in te.PALAVRAS_DO_LIDO}), sorted(ids)
+    na_pagina = set(re.findall(r'\bid="([^"]+)"', _fonte('tela.html')))
+    na_pagina |= set(re.findall(r"\.id = '([^']+)';", _js()))
+    assert ids <= na_pagina, sorted(ids - na_pagina)
 
 
 # o item de edicao no tela.js: o objeto montado ({ elemento: ..., acao: '...' }), o pedido a edicaoDe(ids, '...') e a

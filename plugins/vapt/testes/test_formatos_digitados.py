@@ -249,6 +249,59 @@ def test_ato_recusa_antes_da_janela(sem_folha, dados):
     assert dg.ler(job) is None
 
 
+def _corpo_do_pedido(job, dados):
+    """(codigo HTTP, corpo lido como JSON ou None) do pedido do ato pela rota generica."""
+    s = ts.ServidorTela(asrv.conteudo(), pasta=job, modo_teste=True, atos=ta.atos_do_job(job)).iniciar()
+    try:
+        codigo, _cab, corpo = asrv.escrever(s, '/api/ato/pedir', {'ato': ATO, 'dados': dados}, cookie=asrv.entrar(s))
+    finally:
+        s.parar()
+    return codigo, (json.loads(corpo) if corpo else None)
+
+
+@pytest.mark.parametrize('dados, codigo', [
+    ({'acao': 'acrescentar', 'texto': '640x320', 'extra': 1}, 'dados_invalidos'),
+    ({'acao': 'apagar', 'texto': '640x320'}, 'dados_invalidos'),
+    ({'acao': 'acrescentar', 'texto': 'abc'}, 'nao_entendido'),
+    ({'acao': 'acrescentar', 'texto': '1080.5x1920'}, 'nao_inteiro'),
+    ({'acao': 'remover', 'largura': 300, 'altura': 600}, 'fora_da_lista'),
+    ('demais', 'demais'),
+])
+def test_recusa_do_pedido_leva_o_codigo_e_a_mensagem_do_erro(sem_folha, dados, codigo):
+    """C3 (0.26.2): a recusa que o DA resolve leva o codigo dos digitados e a mensagem do erro inteiro, a mesma do
+    espelho da pagina. O pedido fora da forma (dados_invalidos) continua sem corpo."""
+    job, _funcoes = sem_folha
+    if dados == 'demais':
+        dados = _acrescentar(_muitos(limites.valor('specs.digitados_max') + 1))
+    erro = dg.erro_do_pedido(job, dados)
+    assert erro['codigo'] == codigo == dg.conferir(job, dados)
+    http, corpo = _corpo_do_pedido(job, dados)
+    assert http == 403
+    if codigo == 'dados_invalidos':
+        assert corpo is None
+    else:
+        assert corpo == {'codigo': ts.RECUSA_FORMATO_DIGITADO, 'motivo': dg.mensagem(erro)}
+        assert '{' not in corpo['motivo']
+
+
+def test_recusa_do_ja_na_lista_diz_a_medida(sem_folha):
+    job, _funcoes = sem_folha
+    assert _ato(job, _acrescentar('640x320'))[:2] == (200, 200)
+    erro = dg.erro_do_pedido(job, _acrescentar('300x600, 640 x 320'))
+    assert erro == {'codigo': 'ja_na_lista', 'trecho': None, 'largura': 640, 'altura': 320}
+    assert _corpo_do_pedido(job, _acrescentar('300x600, 640 x 320')) == (
+        403, {'codigo': ts.RECUSA_FORMATO_DIGITADO, 'motivo': 'O formato 640 x 320 já está na sua lista.'})
+
+
+def test_recusa_do_remover_fora_da_lista_manda_abrir_a_tela_de_novo(sem_folha):
+    """O formato ja saiu da lista e a pagina nao rele o estado: tentar de novo nao resolve, e a frase diz isso."""
+    job, _funcoes = sem_folha
+    assert _corpo_do_pedido(job, {'acao': 'remover', 'largura': 300, 'altura': 600}) == (
+        403, {'codigo': ts.RECUSA_FORMATO_DIGITADO,
+              'motivo': 'O formato 300 x 600 já saiu da sua lista. Feche esta janela e peça ao Claude para abrir a '
+                        'tela de novo.'})
+
+
 def test_ato_recusa_o_que_ja_esta_na_lista(sem_folha):
     job, _funcoes = sem_folha
     assert _ato(job, _acrescentar('640x320'))[:2] == (200, 200)

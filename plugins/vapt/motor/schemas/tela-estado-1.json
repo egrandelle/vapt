@@ -242,7 +242,9 @@
         "curto": {"type": "string"},
         "passo": {"type": "string"},
         "camadas": {"type": "array"},
-        "funcoes": {"type": "array"}
+        "funcoes": {"type": "array"},
+        "alvo": {"description": "O bloco do passo 1 onde o motivo se resolve, quando o passo e o 1.", "type": "string"},
+        "foco": {"description": "O campo do bloco que recebe o foco.", "type": "string"}
       }
     },
     "falta": {
@@ -258,7 +260,9 @@
           "required": ["passo"],
           "properties": {
             "passo": {"type": "string"},
-            "formato": {"type": "string"}
+            "formato": {"type": "string"},
+            "alvo": {"description": "O bloco do passo 1 onde o item se resolve.", "type": "string"},
+            "foco": {"description": "O campo do bloco que recebe o foco.", "type": "string"}
           }
         }
       }

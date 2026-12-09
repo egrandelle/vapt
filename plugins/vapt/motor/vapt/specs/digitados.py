@@ -57,6 +57,9 @@ MENSAGENS = {
     'ja_na_folha': 'O formato {largura} x {altura} já vem da folha de spec. Ele já está em Formatos do job.',
     'demais': 'O job aceita até {max} formatos digitados. Remova algum da lista antes de acrescentar outros.',
     'texto_longo': 'O texto ficou longo demais. Acrescente os formatos em partes.',
+    # o Remover de um formato que ja saiu da lista: a pagina nao rele a lista sozinha, e so abrir de novo a mostra
+    'fora_da_lista': ('O formato {largura} x {altura} já saiu da sua lista. Feche esta janela e peça ao Claude para '
+                      'abrir a tela de novo.'),
     'recusado': 'O Vapt não aceitou estes formatos agora. Confira a lista e tente de novo.',
     'lista_ilegivel': ('A lista de formatos que você escreveu neste job não pôde ser lida, e nada foi gravado por cima '
                        'dela. Conte ao Claude, no chat, o que aparece aqui.'),
@@ -74,7 +77,7 @@ DECIMAL = re.compile(r'[0-9][.][0-9]')
 
 
 class ErroDigitado(Exception):
-    """O pedido nao vale agora (o codigo de MENSAGENS, ou dados_invalidos e fora_da_lista)."""
+    """O pedido nao vale agora (o codigo de MENSAGENS, ou dados_invalidos)."""
 
     def __init__(self, codigo):
         super().__init__(codigo)
@@ -215,29 +218,41 @@ def _inteiro(x):
 def conferir(pasta, dados):
     """None quando o pedido vale agora; senao o codigo da recusa. dados: {'acao': 'acrescentar', 'texto'} ou {'acao':
     'remover', 'largura', 'altura'}."""
+    erro = erro_do_pedido(pasta, dados)
+    return None if erro is None else erro['codigo']
+
+
+def erro_do_pedido(pasta, dados):
+    """None quando o pedido vale agora; senao o erro inteiro ({'codigo', 'trecho', 'largura', 'altura'}), com a medida
+    que a recusa cita. mensagem(erro) e o texto dele para o DA (C3: a tela mostra a recusa do servidor com o motivo)."""
     if not isinstance(dados, dict) or dados.get('acao') not in ACOES:
-        return 'dados_invalidos'
+        return _erro('dados_invalidos')
     if ler_com_problema(pasta)[1] is not None:
         # o arquivo de outro job ou ilegivel: nada e gravado por cima dele, e o historico fica (revisao do 0.9.2)
-        return 'lista_ilegivel'
+        return _erro('lista_ilegivel')
     atual = lista(pasta)
     if dados['acao'] == 'remover':
         if set(dados) != {'acao', 'largura', 'altura'} or not (_inteiro(dados['largura']) and
                                                               _inteiro(dados['altura'])):
-            return 'dados_invalidos'
-        return None if (dados['largura'], dados['altura']) in atual else 'fora_da_lista'
+            return _erro('dados_invalidos')
+        if (dados['largura'], dados['altura']) in atual:
+            return None
+        return _erro('fora_da_lista', largura=dados['largura'], altura=dados['altura'])
     if set(dados) != {'acao', 'texto'} or not isinstance(dados['texto'], str):
-        return 'dados_invalidos'
+        return _erro('dados_invalidos')
     r = regras()
     medidas, erros = interpretar(dados['texto'], r)
     if erros:
-        return erros[0]['codigo']
-    if any(m in atual for m in medidas):
-        return 'ja_na_lista'
-    if any(m in medidas_da_folha(rascunho_gravado(pasta)) for m in medidas):
-        return 'ja_na_folha'
+        return erros[0]
+    na_lista = [m for m in medidas if m in atual]
+    if na_lista:
+        return _erro('ja_na_lista', largura=na_lista[0][0], altura=na_lista[0][1])
+    da_folha = medidas_da_folha(rascunho_gravado(pasta))
+    na_folha = [m for m in medidas if m in da_folha]
+    if na_folha:
+        return _erro('ja_na_folha', largura=na_folha[0][0], altura=na_folha[0][1])
     if len(atual) + len(medidas) > r['max']:
-        return 'demais'
+        return _erro('demais')
     return None
 
 

@@ -84,6 +84,12 @@ FOTO_0240 = {
         'TAREFA_FEITA': 'feita',
     },
     'tarefas_vivas': ['na_fila', 'rodando'],
+    # C3 (0.26.2): os codigos da recusa que o DA resolve, que a pagina compara no lugar do texto do motivo
+    'recusas': {
+        'PSD_RELIDO': 'psd_relido', 'COPIA_MUDOU': 'copia_mudou', 'TAREFA_EM_ANDAMENTO': 'tarefa_em_andamento',
+        'COPIA_RECUSADA': 'copia_recusada', 'SEM_FAMILIAS': 'sem_familias', 'RASCUNHO_GRAVANDO': 'rascunho_gravando',
+        'SALVAR_COM_PENDENCIA': 'salvar_com_pendencia', 'FORMATO_DIGITADO': 'formato_digitado_recusado',
+    },
     'textos': {
         'copia_mudou': ('O layout copiado desta família mudou no Vapt enquanto você editava. A tela mostra agora o '
                         'que está gravado.'),

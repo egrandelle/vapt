@@ -13,8 +13,9 @@ Regras (cada uma com teste em testes/test_tela_servidor.py e testes/test_tela_es
     recusa sai sem ler o corpo), JSON em UTF-8 e o esquema da rota conferido antes da gravacao atomica. Toda recusa e
     403 ou 404, sem corpo e sem dizer o motivo. A excecao (revisao 0.9.3, Recusa): a escrita que passou por todas
     essas conferencias e que o DA resolve na tela (o "Salvar e seguir" que ainda nao pode salvar, o rascunho de uma
-    pagina aberta antes de o PSD ser lido de novo) e recusada com 403 e {'motivo': texto em portugues para o DA}, sem
-    codigo, caminho nem detalhe tecnico. O ato ou a previa pedidos com uma tarefa em andamento tambem levam o motivo,
+    pagina aberta antes de o PSD ser lido de novo) e recusada com 403 e {'codigo', 'motivo'}: o codigo da recusa
+    (CODIGOS_DA_RECUSA), pelo qual a pagina decide, e o texto em portugues para o DA, sem caminho nem detalhe tecnico.
+    O ato ou a previa pedidos com uma tarefa em andamento tambem levam o codigo e o motivo,
     so quando o corpo tem a forma da rota (forma_da_rota); fora dela, a recusa e a de esquema, sem corpo;
   - rascunho (POST e GET /api/rascunho): briefing/rascunho.json (vapt.tela.rascunho), com a chave do hash do
     laudo; o rascunho de outro laudo e recusado na gravacao e nunca volta calado na leitura;
@@ -196,12 +197,39 @@ class _ServidorExclusivo(http.server.ThreadingHTTPServer):
         """Nada e impresso: um erro numa requisicao so fecha a conexao dela."""
 
 
+# os codigos da Recusa (C3). Este modulo e o dono deles: so a tela os usa, e a pagina os le na meta vapt-vocabulario
+# (vapt.tela.vocabulario_da_pagina), como os outros codigos. A pagina decide pelo codigo, nunca pelo texto do motivo
+RECUSA_PSD_RELIDO = 'psd_relido'
+RECUSA_COPIA_MUDOU = 'copia_mudou'
+RECUSA_TAREFA_EM_ANDAMENTO = 'tarefa_em_andamento'
+# os dos atos (vapt.tela.atos): a copia do layout que nao se faz, o "Salvar e seguir" sem familia, com o rascunho
+# ainda gravando ou com pendencia, e os formatos digitados (vapt.specs.digitados)
+RECUSA_COPIA_RECUSADA = 'copia_recusada'
+RECUSA_SEM_FAMILIAS = 'sem_familias'
+RECUSA_RASCUNHO_GRAVANDO = 'rascunho_gravando'
+RECUSA_SALVAR_COM_PENDENCIA = 'salvar_com_pendencia'
+RECUSA_FORMATO_DIGITADO = 'formato_digitado_recusado'
+CODIGOS_DA_RECUSA = (RECUSA_PSD_RELIDO, RECUSA_COPIA_MUDOU, RECUSA_TAREFA_EM_ANDAMENTO, RECUSA_COPIA_RECUSADA,
+                     RECUSA_SEM_FAMILIAS, RECUSA_RASCUNHO_GRAVANDO, RECUSA_SALVAR_COM_PENDENCIA,
+                     RECUSA_FORMATO_DIGITADO)
+
+
 @dataclass(frozen=True)
 class Recusa:
     """A recusa de uma escrita que passou por todas as conferencias de seguranca e que o DA resolve na tela (revisao
-    0.9.3): a resposta e 403 com {'motivo': texto} em portugues para o DA, sem codigo, caminho nem detalhe tecnico. As
-    recusas de seguranca (cookie, origem, CSRF, corpo, esquema) continuam 403 ou 404 sem corpo."""
+    0.9.3): a resposta e 403 com {'codigo', 'motivo'}. O codigo e um de CODIGOS_DA_RECUSA, e o motivo e o texto em
+    portugues para o DA, sem caminho nem detalhe tecnico. As recusas de seguranca (cookie, origem, CSRF, corpo,
+    esquema) continuam 403 ou 404 sem corpo."""
+    codigo: str
     motivo: str
+
+    def __post_init__(self):
+        if self.codigo not in CODIGOS_DA_RECUSA:
+            raise ValueError('codigo de recusa sem dono: %r' % (self.codigo,))
+
+    def corpo(self):
+        """O corpo da resposta 403, em JSON UTF-8."""
+        return json.dumps({'codigo': self.codigo, 'motivo': self.motivo}, ensure_ascii=False).encode('utf-8')
 
 
 # o rascunho de uma pagina aberta antes de o PSD ser lido de novo: gravar outra vez nao resolve (revisao 0.9.3)
@@ -220,8 +248,9 @@ MOTIVO_TAREFA_EM_ANDAMENTO = ('O Vapt está terminando outra tarefa, como um ren
 class Ato:
     """Um ato humano da tela: o comando humano (humano.COMANDOS ou humano.ATOS_DA_TELA) do Disparo, o texto do dialogo
     de confirmacao (do motor, nunca da pagina) e quem executa. executar(disparo, dados) -> dict da resposta;
-    validar(dados) -> bool (sem ele, o ato nao aceita dados). texto pode ser uma funcao dos dados ja validados
-    (texto(dados) -> str), para o dialogo dizer o que sera gravado. longo: o ato roda como tarefa em segundo plano
+    validar(dados) -> True, False ou Recusa (sem ele, o ato nao aceita dados; a Recusa vale no pedido e no
+    Confirmar). texto pode ser uma funcao dos dados ja validados (texto(dados) -> str), para o dialogo dizer o que sera
+    gravado. longo: o ato roda como tarefa em segundo plano
     (vapt.tela.tarefas), com executar(disparo, dados, tarefa); formatos(dados) -> [ids] diz os formatos dela.
     preparar(dados, tarefa) -> {'texto', 'vista', 'guardado'} (M7b, B2): o pedido nao monta o texto no fio do pedido
     HTTP; ele vira uma tarefa (fio de trabalho, com a trava do job e fora da trava de escrita) que confere o que o ato
@@ -844,7 +873,7 @@ class ServidorTela:
         if laudo_agora != self.laudo_sha256:
             # o PSD foi relido com a tela aberta: o rascunho desta pagina e de outro laudo, e o DA precisa saber que
             # gravar de novo nao resolve (revisao 0.9.3)
-            return Recusa(MOTIVO_PSD_RELIDO)
+            return Recusa(RECUSA_PSD_RELIDO, MOTIVO_PSD_RELIDO)
         try:
             # cada familia mexida guarda os formatos que a tela mostra para ela agora (revisao do M7b, fase A)
             gravado = rascunho.gravar(self.pasta, dados, job_id=self.job_id, laudo_atual=laudo_agora,
@@ -853,7 +882,7 @@ class ServidorTela:
         except rascunho.ErroRascunho as e:
             # decisao 215: a pagina que mandou a familia de antes da copia (ou mexeu nas caixas copiadas) le o rascunho
             # de novo; gravar de novo sozinho nao resolve
-            return Recusa(MOTIVO_COPIA_MUDOU) if e.motivo == 'copia' else None
+            return Recusa(RECUSA_COPIA_MUDOU, MOTIVO_COPIA_MUDOU) if e.motivo == 'copia' else None
         # revisao 2 da 215: o Desfazer da copia devolve o aviso de arquivo trocado de antes dela, e o estado so monta
         # essa frase no recarregar: o proximo pedido do estado recarrega, como depois de um ato (a pagina o pede)
         if any(isinstance(f, dict) and f.get('copia_desfeita') for f in (dados.get('familias') or {}).values()):
@@ -976,6 +1005,14 @@ class ServidorTela:
         self._recarregar_depois = True
         return 202, {'tarefa': t.id}  # numero-neutro: codigo HTTP
 
+    def _recusa_do_pedido_derrubado(self, pendente):
+        """C3: o pedido que a tela montada de novo derrubou nunca executa. Quando os dados dele ja nao valem na tela
+        de agora e o DA resolve isso (Recusa), ele le o motivo; senao, a recusa sai sem corpo, como antes."""
+        _pedido, nome, dados_ato, _preparado = pendente
+        ato = self.atos[nome]
+        valido = ato.validar(dados_ato) if ato.validar is not None else None
+        return valido if isinstance(valido, Recusa) else None
+
     def _confirmar_ato(self, dados):
         from vapt import humano
         if not isinstance(dados, dict) or set(dados) != {'pedido', 'resposta'}:
@@ -984,16 +1021,21 @@ class ServidorTela:
             return None
         # a tela montada de novo depois do pedido (o rascunho mudou no meio) derruba o pedido: o DA confirma de novo
         # sobre o que a tela mostra agora (_atualizar zera o pedido)
+        pendente = self._pendente
         self._atualizar()
         if not self._pedido_vivo(dados['pedido']):
-            return None
+            return self._recusa_do_pedido_derrubado(pendente)
         _pedido, nome, dados_ato, preparado = self._pendente
         self._pendente = None  # o pedido morre antes do ato
         ato = self.atos[nome]
         # os dados valem de novo no Confirmar: o que mudou no disco depois do pedido nao ganha o clique do DA. O ato
         # com preparo confere de novo, na tarefa, o que o preparo guardou (o contrato de cada formato, no render)
-        if ato.validar is not None and ato.validar(dados_ato) is not True:
-            return None
+        if ato.validar is not None:
+            valido = ato.validar(dados_ato)
+            if isinstance(valido, Recusa):
+                return valido  # C3: a recusa que o DA resolve leva o codigo e o motivo tambem no Confirmar
+            if valido is not True:
+                return None
         if ato.longo:
             return self._iniciar_tarefa(nome, ato, dados_ato, preparado)
         try:
@@ -1110,7 +1152,7 @@ class ServidorTela:
                         return self._negar(403, 'dado_recusado')  # numero-neutro: codigo HTTP
                     dono._contar('tarefa_em_andamento')
                     self.close_connection = True
-                    corpo = json.dumps({'motivo': MOTIVO_TAREFA_EM_ANDAMENTO}, ensure_ascii=False).encode('utf-8')
+                    corpo = Recusa(RECUSA_TAREFA_EM_ANDAMENTO, MOTIVO_TAREFA_EM_ANDAMENTO).corpo()
                     return self._responder(403, corpo, MIME_JSON)  # numero-neutro: codigo HTTP
                 try:
                     feito = dono._escrever(chave, dados)
@@ -1120,11 +1162,10 @@ class ServidorTela:
                 if feito is None:
                     return self._negar(403, 'dado_recusado')  # numero-neutro: codigo HTTP
                 if isinstance(feito, Recusa):
-                    # revisao 0.9.3: a recusa que o DA resolve leva o motivo dele, em portugues
+                    # revisao 0.9.3: a recusa que o DA resolve leva o motivo dele, em portugues, e o codigo (C3)
                     dono._contar('dado_recusado')
                     self.close_connection = True
-                    corpo = json.dumps({'motivo': feito.motivo}, ensure_ascii=False).encode('utf-8')
-                    return self._responder(403, corpo, MIME_JSON)  # numero-neutro: codigo HTTP
+                    return self._responder(403, feito.corpo(), MIME_JSON)  # numero-neutro: codigo HTTP
                 codigo, resposta = feito
                 dono._contar(chave)
                 if resposta is None:

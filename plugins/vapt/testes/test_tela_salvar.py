@@ -1226,9 +1226,10 @@ def _rascunho_do_relato(job, s, ids, design):
     tr.gravar(job, corpo, job_id=s.job_id, laudo_atual=s.laudo_sha256, origem=s.origem_rascunho)
 
 
-def _motivo_da_recusa(corpo):
+def _motivo_da_recusa(corpo, codigo):
     d = json.loads(corpo.decode('utf-8'))
-    assert set(d) == {'motivo'}, d
+    # C3 (0.26.2): a recusa leva o codigo dela, pelo qual a pagina decide
+    assert set(d) == {'codigo', 'motivo'} and d['codigo'] == codigo, d
     m = d['motivo']
     assert m and '\\' not in m and '/' not in m and '_' not in m, m
     assert chr(0x2014) not in m and chr(0x2013) not in m and 'Tente de novo' not in m, m
@@ -1371,12 +1372,12 @@ def test_recusa_do_salvar_aparece_no_rodape_e_o_botao_mostra_que_trabalha(base, 
     assert 'Tente de novo' not in p['selo'] and p['salvar']['texto'] == 'Salvar e seguir', p
 
 
-@pytest.mark.parametrize('design,trecho', [
-    (kr.DESIGN, 'andam juntas num bloco'),
+@pytest.mark.parametrize('design,trecho,recusa', [
+    (kr.DESIGN, 'andam juntas num bloco', ts.RECUSA_SEM_FAMILIAS),
     # decisao 208: o 300x600 sai do 1080x1920 por tamanho (escala 0,28); o job do relato tem quatro familias
-    (kr.DESIGN_MESMA_REGRA, 'Falta confirmar 4 famílias'),
+    (kr.DESIGN_MESMA_REGRA, 'Falta confirmar 4 famílias', ts.RECUSA_SALVAR_COM_PENDENCIA),
 ])
-def test_salvar_recusado_devolve_o_motivo_em_portugues(base, tmp_path, design, trecho):
+def test_salvar_recusado_devolve_o_motivo_em_portugues(base, tmp_path, design, trecho, recusa):
     job, ids = ajt.copia(base, 'relato', tmp_path)
     _conteudo, s = apar.servidor(job)
     try:
@@ -1391,7 +1392,7 @@ def test_salvar_recusado_devolve_o_motivo_em_portugues(base, tmp_path, design, t
     finally:
         s.parar()
     assert codigo == 403, (codigo, corpo)
-    assert trecho in _motivo_da_recusa(corpo)
+    assert trecho in _motivo_da_recusa(corpo, recusa)
     assert sem_csrf[0] == 403 and sem_csrf[2] == b''
     if design is kr.DESIGN:
         m = e['passo_3']['motivo']

@@ -174,7 +174,9 @@ def test_o_que_falta_pede_o_tipo_de_arquivo_dos_formatos_sem_escolha():
     sem_tipo = [{'chave': CHAVE, 'nome': '1080x1920', 'tipos': [], 'texto': ''},
                 {'chave': CHAVE_2, 'nome': '300x600', 'tipos': ['jpg'], 'texto': 'JPEG'}]
     itens = [x for x in te.faltam(_lido(sem_tipo), {}) if x['texto'] == te.TIPO_SEM_ESCOLHA]
-    assert itens == [{'texto': te.TIPO_SEM_ESCOLHA, 'detalhe': '1080x1920', 'ir': {'passo': 'lido'}}]
+    # C3 (0.26.2): o item do passo 1 leva o bloco onde se resolve (estado.ir_no_lido)
+    assert itens == [{'texto': te.TIPO_SEM_ESCOLHA, 'detalhe': '1080x1920',
+                      'ir': {'passo': 'lido', 'alvo': 'lido-formatos'}}]
     # com o tipo de todos escolhido, o item some
     sem_tipo[0]['tipos'] = ['png']
     assert not [x for x in te.faltam(_lido(sem_tipo), {}) if x['texto'] == te.TIPO_SEM_ESCOLHA]

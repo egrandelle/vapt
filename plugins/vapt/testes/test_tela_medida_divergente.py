@@ -86,8 +86,9 @@ def test_passo_1_lista_o_formato_sem_medida_e_salvar_recusa(job):
                                        'folhas': 1, 'sem_medida': sem},
              'quadros': [], 'fontes_que_faltam': []}
     falta = [x for x in te.faltam(lido_, {}) if x['texto'] == te.MEDIDA_A_ESCOLHER_FALTA]
+    # C3 (0.26.2): o item do passo 1 leva o bloco onde se resolve (estado.ir_no_lido)
     assert falta == [{'texto': te.MEDIDA_A_ESCOLHER_FALTA, 'detalhe': '1080 x 1920 px ou 1080 x 1350 px',
-                      'ir': {'passo': 'lido'}}]
+                      'ir': {'passo': 'lido', 'alvo': 'bloco-specs'}}]
     for texto in (te.MEDIDA_A_ESCOLHER_FALTA, te.ONDE_SEM_MEDIDA):
         assert '—' not in texto and '–' not in texto and 'motor' not in texto.lower()
     # Salvar e seguir recusa enquanto a medida espera a escolha

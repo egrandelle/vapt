@@ -2,6 +2,16 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.26.2 (09/12/2026): a recusa ganha código
+
+Passo 2 do C3. A página decide pelo código da recusa, e não mais pelo texto em português. O "Ir" do passo 1 leva ao lugar que o servidor diz.
+
+- Formato digitado recusado: o DA lê o motivo certo, com a medida, no lugar de "Confira a lista e tente de novo". Exemplo: "O formato 640 x 320 já vem da folha de spec. Ele já está em Formatos do job."
+- Recusa no Confirmar (formatos digitados, Salvar e cópia): o rodapé mostra o motivo do servidor, no lugar de mandar fechar a janela e pedir ao Claude.
+- Remover um formato que já saiu da lista: a frase diz isso e pede para abrir a tela de novo.
+- O "Ir" dos itens do passo 1 leva ao mesmo lugar de antes.
+- Nada mais muda para o DA.
+
 ## 0.26.1 (09/12/2026): a página ganha uma foto antes do C3
 
 Primeiro passo do C3 (a página passa a mostrar o que o servidor calcula). Só entram testes. Eles guardam o que a página mostra hoje, para os próximos passos não mudarem nada sem aviso.

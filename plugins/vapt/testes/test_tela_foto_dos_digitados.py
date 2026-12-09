@@ -16,11 +16,13 @@ from vapt.chromium import navegador
 from vapt.specs import digitados as dg
 
 
-# HOJE_DIGITADOS: o texto que a pagina mostra hoje nos dois casos, ainda o generico. O passo 2 do C3 troca estes
-# textos de proposito (a recusa com o motivo do servidor): quem mexer la muda aqui, e so aqui.
+# HOJE_DIGITADOS: o texto que a pagina mostra nos dois casos. A recusa do servidor leva o codigo dos digitados e o
+# motivo (servidor.Recusa): no Acrescentar, a caixa do campo mostra a mensagem do erro com a medida; no Confirmar, o
+# rodape mostra a mesma mensagem.
+MOTIVO_JA_NA_FOLHA = 'O formato 640 x 320 já vem da folha de spec. Ele já está em Formatos do job.'
 HOJE_DIGITADOS = {
     'ja na folha, depois do Acrescentar': {
-        'erro': 'O Vapt não aceitou estes formatos agora. Confira a lista e tente de novo.',
+        'erro': MOTIVO_JA_NA_FOLHA,
         'previa': 'Vai entrar: 640 x 320.',
         'campo': '640x320',
         'lista': [],
@@ -43,7 +45,7 @@ HOJE_DIGITADOS = {
         'campo': '640x320',
         'lista': [],
         'janela': False,
-        'rodape': 'O Vapt não aceitou este clique. Feche esta janela e peça ao Claude para abrir a tela de novo.',
+        'rodape': MOTIVO_JA_NA_FOLHA,
         'selo': 'O clique não foi registrado. O motivo está no rodapé.',
         'ato': 'erro'},
 }
@@ -63,6 +65,7 @@ def test_formato_ja_na_folha_depois_que_a_pagina_abriu(pw, tmp_path):
         foto = afd.foto(pg)
     assert foto == HOJE_DIGITADOS['ja na folha, depois do Acrescentar']
     assert dg.conferir(job, {'acao': 'acrescentar', 'texto': '640x320'}) == 'ja_na_folha'
+    assert dg.mensagem(dg.erro_do_pedido(job, {'acao': 'acrescentar', 'texto': '640x320'})) == MOTIVO_JA_NA_FOLHA
     assert dg.lista(job) == []
 
 

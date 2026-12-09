@@ -42,6 +42,17 @@ def da_pagina():
             'TAREFA_FEITA': tarefas.SITUACAO_FEITA,
         },
         'tarefas_vivas': list(tarefas.SITUACOES_VIVAS),
+        # C3: os codigos da recusa que o DA resolve (vapt.tela.servidor.Recusa); a pagina decide por eles
+        'recusas': {
+            'PSD_RELIDO': servidor.RECUSA_PSD_RELIDO,
+            'COPIA_MUDOU': servidor.RECUSA_COPIA_MUDOU,
+            'TAREFA_EM_ANDAMENTO': servidor.RECUSA_TAREFA_EM_ANDAMENTO,
+            'COPIA_RECUSADA': servidor.RECUSA_COPIA_RECUSADA,
+            'SEM_FAMILIAS': servidor.RECUSA_SEM_FAMILIAS,
+            'RASCUNHO_GRAVANDO': servidor.RECUSA_RASCUNHO_GRAVANDO,
+            'SALVAR_COM_PENDENCIA': servidor.RECUSA_SALVAR_COM_PENDENCIA,
+            'FORMATO_DIGITADO': servidor.RECUSA_FORMATO_DIGITADO,
+        },
         'textos': {
             'copia_mudou': servidor.MOTIVO_COPIA_MUDOU,
             'painel_falta_familia': estado.FALTA_CONFIRMAR_A_FAMILIA,

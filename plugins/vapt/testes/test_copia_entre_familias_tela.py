@@ -257,7 +257,8 @@ def test_copiar_pelo_ato_grava_e_o_desfazer_volta(srv, job):
     velho = {gid: acop.familia_dada(x.get('versao'), x.get('edicoes'), x.get('quebras')) for gid, x in fams.items()}
     velho[destino] = acop.familia_dada(edicoes=mexida)
     codigo, corpo = _post(srv, velho)
-    assert codigo == 403 and corpo == {'motivo': ts.MOTIVO_COPIA_MUDOU}
+    # C3 (0.26.2): a recusa leva o codigo, que a pagina compara no lugar do texto
+    assert codigo == 403 and corpo == {'codigo': ts.RECUSA_COPIA_MUDOU, 'motivo': ts.MOTIVO_COPIA_MUDOU}
     assert _rascunho(job)['familias'][destino] == f
     # a pagina que releu o rascunho grava de novo: o copiado_de que ela manda e jogado fora
     agora = {gid: acop.familia_dada(x.get('versao'), x.get('edicoes'), x.get('quebras')) for gid, x in fams.items()}
@@ -365,7 +366,9 @@ def test_copiar_recusa_com_a_frase_e_nada_e_gravado(srv, job, monkeypatch, r, fr
     _com_o_rascunho(srv, job)
     antes = (job['job'] / tr.ARQUIVO).read_bytes()
     monkeypatch.setitem(job['conteudo'], 'copiar', lambda d, o: r)
-    assert _pedir(srv, 'familia_copiar', _dados(job, destino, origem)) == (403, {'motivo': frase})
+    # C3 (0.26.2): a recusa leva o codigo dela junto da frase
+    assert _pedir(srv, 'familia_copiar', _dados(job, destino, origem)) == (403, {'codigo': ts.RECUSA_COPIA_RECUSADA,
+                                                                              'motivo': frase})
     assert (job['job'] / tr.ARQUIVO).read_bytes() == antes
 
 

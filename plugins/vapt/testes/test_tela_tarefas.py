@@ -653,7 +653,8 @@ def test_tarefa_em_andamento_da_motivo_so_ao_pedido_com_a_forma_da_rota(tmp_path
     for r in (lixo, sem_ato, previa, resposta_errada):
         assert r[0] == 403 and r[2] == b'', r
     for r in (certo, previa_certa):
-        assert r[0] == 403 and json.loads(r[2]) == {'motivo': ts.MOTIVO_TAREFA_EM_ANDAMENTO}, r
+        assert r[0] == 403 and json.loads(r[2]) == {'codigo': ts.RECUSA_TAREFA_EM_ANDAMENTO,
+                                                    'motivo': ts.MOTIVO_TAREFA_EM_ANDAMENTO}, r
 
 
 def test_motivo_do_render_parado_vira_texto_com_o_formato():

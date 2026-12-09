@@ -297,11 +297,22 @@ def _ato_formatos_digitados(pasta):
         return ('O formato %s sai do job. Se ele estava numa família já confirmada, a família volta a pedir a sua '
                 'confirmação.' % nome)
 
+    def valido(d):
+        # C3: o pedido que o DA resolve volta com o motivo dele (a mensagem do erro, com a medida). O pedido fora da
+        # forma (dados_invalidos) e recusa de esquema, sem corpo
+        from vapt.tela import servidor
+        erro = digitados.erro_do_pedido(pasta, d)
+        if erro is None:
+            return True
+        if erro['codigo'] == 'dados_invalidos':
+            return False
+        return servidor.Recusa(servidor.RECUSA_FORMATO_DIGITADO, digitados.mensagem(erro))
+
     def executar(disparo, d):
         gravado = digitados.gravar(pasta, d, disparo=disparo)
         return {'formatos_digitados': d['acao'], 'n': len(gravado['formatos'])}
     return Ato(comando=digitados.COMANDO, titulo='Formatos digitados', texto=texto, sim=SIM, nao=NAO,
-               executar=executar, validar=lambda d: digitados.conferir(pasta, d) is None)
+               executar=executar, validar=valido)
 
 
 def _gravada(pasta, gid):
@@ -599,7 +610,7 @@ def _atos_da_estrutura(pasta, conteudo):
         return nomes.get(dest, dest), nomes.get(orig, orig)
 
     def copiar_valido(d):
-        from vapt.tela.servidor import Recusa
+        from vapt.tela import servidor
         familias = conteudo.get('familias') or {}
         if not _chaves(d, 'familia', 'de', 'vista') or not isinstance(d['familia'], str) or \
                 not isinstance(d['de'], str) or d['familia'] not in familias or d['de'] not in familias or \
@@ -615,7 +626,7 @@ def _atos_da_estrutura(pasta, conteudo):
                 not vista_gravada(d['familia'], v['para']):
             return False
         r = conteudo['copiar'](d['familia'], d['de'])
-        return Recusa(recusa_da_copia(d, r)) if 'motivo' in r else True
+        return servidor.Recusa(servidor.RECUSA_COPIA_RECUSADA, recusa_da_copia(d, r)) if 'motivo' in r else True
 
     def recusa_da_copia(d, r):
         dest, orig = nomes_da_copia(d)
@@ -820,15 +831,15 @@ def _ato_de_salvar(pasta, conteudo):
         # a pagina manda o rascunho como a janela o mostra; ele tem de ser o gravado (revisao do M7a). Sem familia
         # (o passo 3 ainda espera o passo 2), nada e salvo. Revisao 0.9.3: a recusa que o DA resolve leva o motivo
         # em portugues (servidor.Recusa), e a pagina o mostra ao lado do botao
-        from vapt.tela.servidor import Recusa
+        from vapt.tela import servidor
         if not _chaves(d, 'rascunho') or not isinstance(d['rascunho'], dict):
             return False
         if not conteudo.get('familias'):
-            return Recusa(motivo_sem_familias(conteudo))
+            return servidor.Recusa(servidor.RECUSA_SEM_FAMILIAS, motivo_sem_familias(conteudo))
         versoes = {g: f.get('versoes') or [] for g, f in conteudo['familias'].items()}
         partidas = {g: f.get('partida') for g, f in conteudo['familias'].items()}
         if not rascunho.mesma_vista(pasta, d['rascunho'], versoes, partidas):
-            return Recusa(MOTIVO_RASCUNHO_GRAVANDO)
+            return servidor.Recusa(servidor.RECUSA_RASCUNHO_GRAVANDO, MOTIVO_RASCUNHO_GRAVANDO)
         detalhes = {}
         pend = salvar.pendencias(pasta, conteudo, detalhes=detalhes)
         quedas = {p['familia']: p.get('formatos') or [] for p in pend if p['codigo'] == 'layout_diferente_do_confirmado'}
@@ -843,7 +854,7 @@ def _ato_de_salvar(pasta, conteudo):
                     ref = (conteudo['familias'].get(p['familia']) or {}).get('arquivo_de_edicao')
                     p['nomes'] = [nomes.get(f, f) for f in p.get('formatos') or []]
                     p['nome_da_familia'] = nomes.get(ref, ref) if ref else None
-        return Recusa(motivo_do_salvar(pend, detalhes)) if pend else True
+        return servidor.Recusa(servidor.RECUSA_SALVAR_COM_PENDENCIA, motivo_do_salvar(pend, detalhes)) if pend else True
 
     def texto(_d):
         n = len(conteudo['familias'])

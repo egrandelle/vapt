@@ -1518,11 +1518,36 @@ def impressao_das_pecas(fids, formatos, versoes, arquivo=None):
     return hashlib.sha256(texto.encode('utf-8')).hexdigest()
 
 
+# C3: o bloco do passo 1 onde um item do "Faltam" se resolve, pelo que o item diz; o "Ir" do item rola ate ele. A
+# primeira palavra da lista que aparece no texto decide. O servidor e o dono da regra, e a pagina so segue o alvo
+PALAVRAS_DO_LIDO = (('fonte', 'fontes'), ('prancheta', 'bloco-quadros'), ('giro', 'lido-formatos'),
+                    ('tipo de arquivo', 'lido-formatos'), ('linkad', 'lido-linkados'), ('spec', 'bloco-specs'),
+                    ('medida', 'bloco-specs'))
+# o item do job sem formato: sem folha, o DA escreve os formatos no campo dos digitados
+SEM_FORMATOS_NO_TEXTO = 'medida em pixels'
+
+
+def ir_no_lido(texto, detalhe, specs):
+    """O ir de um item do passo 1: {'passo': 'lido'} e, quando o texto diz onde, o alvo (o id do bloco) e o foco (o
+    id do campo, so quando nao e o primeiro controle do bloco). specs: lido['specs'], ou None."""
+    t = (texto or '').lower()
+    if specs is not None and not specs.get('formatos') and (SEM_FORMATOS_NO_TEXTO in t or
+                                                            detalhe == specs.get('sem_formatos')):
+        if specs.get('folhas'):
+            return {'passo': 'lido', 'alvo': 'bloco-specs'}
+        return {'passo': 'lido', 'alvo': 'digitados', 'foco': 'digitados-campo'}
+    for palavra, alvo in PALAVRAS_DO_LIDO:
+        if palavra in t:
+            return {'passo': 'lido', 'alvo': alvo}
+    return {'passo': 'lido'}
+
+
 def faltam(lido_, formatos, variantes=None, familias=None, confirmadas=(), arquivos=None):
     """A lista unica do que falta, cada item com o lugar da tela que leva a ele. variantes: {id do formato: quantas
     variantes a galeria montou}; o formato devolvido com versoes pede a escolha de uma. familias: {id: [formatos]}; a
     familia sem confirmacao no rascunho pede a confirmacao, e a confirmada deixa de pedir a escolha da versao.
-    arquivos: {id: arquivo de edicao} das familias como a tela mostra (decisao 199; sem ele, a regra)."""
+    arquivos: {id: arquivo de edicao} das familias como a tela mostra (decisao 199; sem ele, a regra). O item do
+    passo 1 leva tambem o bloco onde se resolve (ir_no_lido)."""
     variantes = variantes or {}
     familias = familias or {}
     resolvidos = {f for g in confirmadas for f in familias.get(g, ())}
@@ -1603,6 +1628,9 @@ def faltam(lido_, formatos, variantes=None, familias=None, confirmadas=(), arqui
             inicio = 'Escolha uma das versões do Vapt. ' if variantes.get(fid) else 'Sem proposta do Vapt. '
             itens.append({'texto': inicio + MOTIVOS_TELA.get(motivo, MOTIVO_GERAL),
                           'detalhe': fid, 'ir': {'passo': 'pecas', 'formato': fid}})
+    for item in itens:
+        if item['ir'] == {'passo': 'lido'}:
+            item['ir'] = ir_no_lido(item['texto'], item.get('detalhe'), lido_.get('specs'))
     return itens
 
 
@@ -2098,9 +2126,14 @@ def motivo_da_conferencia(erros, laudo, resolvidas=None):
     return None
 
 
-def passo_3_na_tela(espera, motivo, aplicado):
+def passo_3_na_tela(espera, motivo, aplicado, specs=None):
     """O passo 3 do estado da tela: se espera, o texto do servidor, o motivo estruturado e o passo para onde o botao da
-    espera leva (ir), e se a pagina ja mostra o passo 2 do rascunho."""
+    espera leva (ir), e se a pagina ja mostra o passo 2 do rascunho. O motivo do passo 1 leva o alvo do item que a
+    pagina poe no "Faltam" (ir_no_lido, pelo texto curto como a pagina o mostra). specs: lido['specs']."""
+    # o job sem formato e a prancheta sem escolha ja tem o item deles no "Faltam" (faltam), e a pagina nao repete
+    if motivo and motivo['passo'] == 'lido' and motivo['codigo'] not in (MOTIVO_SEM_FORMATOS, vmot.QUADRO_SEM_ESCOLHA):
+        ir = ir_no_lido(motivo['curto'] + '.' if motivo['curto'] else motivo['texto'], motivo['texto'], specs)
+        motivo = dict(motivo, **{k: v for k, v in ir.items() if k != 'passo'})
     return {'aguarda_passo_2': espera is not None, 'texto': espera or '', 'passo_2_aplicado': aplicado,
             'ir': motivo['passo'] if (espera is not None and motivo) else None,
             'motivo': motivo if espera is not None else None}
@@ -2860,7 +2893,8 @@ def _estado(base, rascunho, estado_job=None):
     # familias ainda sao as de antes. A espera e o motivo saem do contexto da base com o rascunho de agora
     espera, motivo = espera_e_motivo(pasta, base.ctx, rascunho)
     aplicado = base.passo_2_entrou or _sem_passo_2(pasta, rascunho)
-    return dict(base.fixo, orientacoes=orientacoes, lido=lido_, passo_3=passo_3_na_tela(espera, motivo, aplicado),
+    passo_3 = passo_3_na_tela(espera, motivo, aplicado, lido_['specs'])
+    return dict(base.fixo, orientacoes=orientacoes, lido=lido_, passo_3=passo_3,
                 faltam=faltam(lido_, base.formatos, base.n_variantes, base.familias, confirmadas, base.arquivos),
                 briefing=dict(salvar.situacao_na_tela(pasta, base.familias, sugestoes=base.ler_sugestoes,
                                                       separado_de=base.separado_de, rascunho=rascunho),

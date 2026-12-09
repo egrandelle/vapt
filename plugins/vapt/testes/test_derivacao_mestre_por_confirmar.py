@@ -95,6 +95,7 @@ def test_tela_trata_a_familia_da_mestre_por_confirmar_como_a_spec_por_confirmar(
                       te.familias_confirmadas(tmp_path, familias, pend))
     assert not [x for x in itens if x['texto'] == te.FAMILIA_SEM_CONFIRMACAO]
     mestre = [x for x in itens if x['texto'] == te.MESTRE_POR_CONFIRMAR_FALTA]
-    assert [x['detalhe'] for x in mestre] == ['v320'] and mestre[0]['ir'] == {'passo': 'lido'}
+    # C3 (0.26.2): o item do passo 1 leva o bloco onde se resolve (estado.ir_no_lido)
+    assert [x['detalhe'] for x in mestre] == ['v320'] and mestre[0]['ir'] == {'passo': 'lido', 'alvo': 'bloco-specs'}
     assert [x['detalhe'] for x in itens if x['texto'] == te.SPEC_POR_CONFIRMAR_FALTA] == [CHAVE]
     assert not [x for x in itens if x['texto'].startswith('Sem proposta')]

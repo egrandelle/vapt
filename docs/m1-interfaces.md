@@ -3436,3 +3436,16 @@ Caso: o passo 1 do plano `plano-c3-2026-12-09.md`. Só testes; o motor e o `tela
 - `test_tela_foto_dos_digitados.py`: as recusas dos formatos digitados, com os textos de hoje em `HOJE_DIGITADOS`.
 
 Cada passo seguinte do C3 que mudar uma foto diz no commit qual diferença é de propósito.
+
+## 0.26.2: a recusa ganha código (nº238)
+
+Caso: o passo 2 do plano `plano-c3-2026-12-09.md`.
+
+- `tela/servidor.py`: `Recusa` ganha `codigo`, e o corpo do 403 passa a ser `{codigo, motivo}`. Os códigos moram ao lado da `Recusa`, em `CODIGOS_DA_RECUSA` (`psd_relido`, `copia_mudou`, `tarefa_em_andamento`, `copia_recusada`, `sem_familias`, `rascunho_gravando`, `salvar_com_pendencia`, `formato_digitado_recusado`), porque só a tela os emite. Código fora da lista dá erro. O pedido mal formado (`dados_invalidos`), a sessão sem cookie (404) e as negações de origem, tipo e CSRF continuam sem corpo.
+- No Confirmar, quando os dados do ato deixam de valer (também quando a tela se monta de novo e derruba o pedido), a resposta leva a `Recusa` com o motivo. O ato que muda nada executa.
+- `tela/atos.py`: as recusas dos atos levam código. O ato dos formatos digitados devolve a `Recusa` com a mensagem inteira do erro (`specs/digitados.erro_do_pedido`). `fora_da_lista` ganha mensagem própria em `MENSAGENS`.
+- `tela/vocabulario_da_pagina.py`: a meta `vapt-vocabulario` ganha a tabela `recusas`.
+- `tela/estado.py`: `ir_no_lido` e `PALAVRAS_DO_LIDO` dão o alvo e o foco dos itens do passo 1 em `faltam` e do motivo do passo 1 em `passo_3`. O esquema `tela-estado/1` ganha `alvo` e `foco`, opcionais, no `ir` e no `motivo`.
+- `tela/tela.js`: `enviar` guarda `e.codigo`; a cópia que mudou é reconhecida por `V.recusas.COPIA_MUDOU`; o pedido recusado por `e.status === 403`. Saem `alvoDoLido` e `comAlvo`.
+
+Testes: `test_tela_alvo_do_passo_1.py` (novo: a foto do alvo texto a texto e o "Ir" no Chromium); `test_fonte_da_tela.py` (os `V.recusas` citados, a proibição de comparar o texto do motivo e a guarda de que todo alvo e foco do servidor existe na página); `HOJE_DIGITADOS` com os textos novos. Na guarda do estado servido, todos os shas mudam: os do job em espera pelo `alvo` em dois itens de `faltam`, e todos pela frase nova de `fora_da_lista`, que a página recebe em `specs.digitados.mensagens`.
