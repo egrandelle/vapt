@@ -3423,3 +3423,16 @@ Testes novos:
 - Os três jobs sintéticos e o autosave do passo 2 moram em `testes/apoio/estado_da_tela.py`, com as fixtures no conftest.
 
 `motor_versao` dos perfis em `biblioteca-specs/` fica em 0.22.0. Só o `plugin.json` sobe para 0.26.0.
+
+## 0.26.1: a página ganha uma foto antes do C3 (nº237)
+
+Caso: o passo 1 do plano `plano-c3-2026-12-09.md`. Só testes; o motor e o `tela.js` não mudam.
+
+- `testes/apoio/foto_da_tela.py`: PSD com duas camadas cobertas, a leitura do Faltam, da árvore (com a observação do Indeterminado) e das Famílias, e `pendencias_na_tela`.
+- `testes/apoio/foto_da_copia.py`: hora parada, foto da família, os fluxos de cópia e Desfazer, a escuta do autosave, a medida contra `KEEPALIVE_MAX` e o roteiro do caso entre as duas leituras do rascunho.
+- `testes/apoio/foto_dos_digitados.py`: a foto do passo 1 e a confirmação da folha por um servidor à parte.
+- `test_tela_foto_do_passo_2.py`: as fotos dos dois roteiros e a paridade item a item do Faltam com `funcoes.pendencias`.
+- `test_tela_foto_da_copia.py`: o Desfazer da cópia em três casos, o caso entre as duas leituras e o fechamento com edição pendente (`gravarAoFechar` troca `pendente` por `salvando` na hora, sem perguntar ao DA).
+- `test_tela_foto_dos_digitados.py`: as recusas dos formatos digitados, com os textos de hoje em `HOJE_DIGITADOS`.
+
+Cada passo seguinte do C3 que mudar uma foto diz no commit qual diferença é de propósito.

@@ -2,6 +2,16 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.26.1 (09/12/2026): a página ganha uma foto antes do C3
+
+Primeiro passo do C3 (a página passa a mostrar o que o servidor calcula). Só entram testes. Eles guardam o que a página mostra hoje, para os próximos passos não mudarem nada sem aviso.
+
+- Nada muda para o DA.
+- O que falta no passo 2 e no Design system, os rótulos da árvore e a lista das Famílias ficam guardados em dois roteiros fixos. O Faltam da página é conferido item a item contra o motor.
+- O Desfazer da cópia fica guardado em três casos: cópia simples, cópia de cópia e Desfazer com a janela do ato aberta.
+- As recusas dos formatos digitados ficam guardadas com o texto de hoje, num lugar só, porque o próximo passo vai trocá-lo pelo motivo certo.
+- Achado: num intervalo de milissegundos entre duas leituras do rascunho, a página pode mostrar "Família confirmada" para uma família que o rascunho do servidor não conta. O caso fica guardado como está, e o passo 4 do C3 o conserta.
+
 ## 0.26.0 (09/12/2026): o estado da tela ganha uma forma declarada
 
 A análise do codebase de 04/12 achou o estado da tela calculado por três caminhos, com quatro detectores de mudança, o rascunho relido cerca de 13 vezes a cada montagem e a família espalhada em uma dúzia de dicionários paralelos. Esta versão deixa um caminho só, com a forma declarada. A tela mostra o mesmo de antes.
