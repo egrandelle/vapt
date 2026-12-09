@@ -3449,3 +3449,14 @@ Caso: o passo 2 do plano `plano-c3-2026-12-09.md`.
 - `tela/tela.js`: `enviar` guarda `e.codigo`; a cópia que mudou é reconhecida por `V.recusas.COPIA_MUDOU`; o pedido recusado por `e.status === 403`. Saem `alvoDoLido` e `comAlvo`.
 
 Testes: `test_tela_alvo_do_passo_1.py` (novo: a foto do alvo texto a texto e o "Ir" no Chromium); `test_fonte_da_tela.py` (os `V.recusas` citados, a proibição de comparar o texto do motivo e a guarda de que todo alvo e foco do servidor existe na página); `HOJE_DIGITADOS` com os textos novos. Na guarda do estado servido, todos os shas mudam: os do job em espera pelo `alvo` em dois itens de `faltam`, e todos pela frase nova de `fora_da_lista`, que a página recebe em `specs.digitados.mensagens`.
+
+## 0.26.3: as prévias da página ganham paridade (nº239)
+
+Caso: o passo 3 do plano `plano-c3-2026-12-09.md`.
+
+- `tela/tela.js`: o bloco `ESPELHO`, entre `// ESPELHO, comeco` e `// ESPELHO, fim`, logo depois da leitura da meta. Ele não lê a página, o estado nem a meta; tudo chega por parâmetro. Moram nele a herança e as pendências do passo 2 (`resolver`, `geometria`, `designDe`, `vistasDoDesign`, `pendenciasP2`), a geometria ao vivo (`membros`, `tamanhoDe`, `tamanhoXY`, `faixaDoEixo`, `faixaDoFator`, `fracao`, `naFaixa`) e o leitor dos formatos digitados (`interpretarFormatos` e as regex `DIGITADOS_*`). As funções da página viram atalhos de uma linha. O piso `ESCALA_MIN` fica fora do bloco e chega por parâmetro.
+- O limite do texto dos formatos digitados conta caracteres (`Array.from`), como o `len` do motor.
+- `testes/test_tela_espelho.py` (novo): recorta o bloco e o roda num Chromium com a página em branco, sem servidor, com semente fixa, contra `funcoes.resolver` e `funcoes.pendencias`, `edicao.escalas` e `escalas_xy`, `escala_fora`, o `round` do motor e `digitados.interpretar`. Três diferenças conhecidas ficam como `xfail`: o `trim` do JS contra o `strip` do Python na observação do Indeterminado, o piso `ESCALA_MIN` do arraste e a frase do número acima de 2^53.
+- `test_fonte_da_tela.py`: o recorte do leitor passa a achá-lo dentro do bloco.
+
+A guarda do estado servido e a rede do passo 1 não mudam.

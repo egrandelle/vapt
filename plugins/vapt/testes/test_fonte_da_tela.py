@@ -298,9 +298,13 @@ def test_funcoes_que_viajam_sao_as_da_resposta_do_duda():
 # ------------------------------------------------------------------ o que o tela.js guarda (roda a cada gesto)
 def test_codigos_do_espelho_dos_digitados_estao_nas_mensagens():
     js = _js()
-    inicio = js.index('function interpretarFormatos(')
-    fim = js.index('\n  }\n', js.index('function conferirDigitados('))
-    bloco = js[inicio:fim]
+    # o leitor mora no bloco ESPELHO; o que a pagina confere alem dele fica em conferirDigitados
+    espelho = js[js.index('// ESPELHO, comeco'):js.index('// ESPELHO, fim')]
+    inicio = espelho.index('function interpretarFormatos(')
+    leitor = espelho[inicio:espelho.index('\n    }\n', inicio)]
+    conferir = js.index('function conferirDigitados(')
+    bloco = leitor + js[conferir:js.index('\n  }\n', conferir)]
+    assert 'texto_longo' in leitor and 'ja_na_lista' not in leitor and 'ja_na_folha' in bloco
     codigos = set(re.findall(r"erro\('([a-z_]+)'", bloco))
     for a, b in re.findall(r"\?\s*'([a-z_]+)'\s*:\s*'([a-z_]+)'", bloco):
         codigos |= {a, b}

@@ -52,6 +52,169 @@
     raiz.dataset.pronto = 'erro';
     return;
   }
+  // ESPELHO, comeco
+  /* as contas que a pagina faz sem esperar o Vapt. Cada uma espelha uma conta do motor, citada ao lado. O bloco nao
+     le a pagina, o estado nem a meta: tudo chega por parametro. Assim um teste recorta o texto entre as duas marcas e
+     o roda num Chromium sem servidor, contra o Python (test_tela_espelho.py). As funcoes da pagina com o mesmo nome so
+     chamam o bloco */
+  const ESPELHO = (function () {
+    /* a heranca do motor (briefing/modelo.py resolver): a camada coberta no KV nao herda da pasta; as outras pegam a
+       escolha mais proxima, da propria camada para cima. p2: as escolhas do passo 2. arvore: os nos, o mapa por camada
+       e as opcoes do passo 2. inversa: a troca da sugestao da decisao 10 */
+    function resolver(n, p2, arvore, inversa) {
+      if (!n) return null;
+      const lid = String(n.camada);
+      if (n.folha && n.coberta && !p2.funcoes[lid]) {
+        const d = p2.cobertas[lid], sug = n.coberta.sugestao;
+        if (d && inversa[sug]) return { funcao: d === 'aceita' ? sug : inversa[sug], por: 'decisao_10', raiz: n.camada };
+        return null;
+      }
+      let x = n;
+      while (x) {
+        const e = p2.funcoes[String(x.camada)];
+        if (e) return { funcao: e.funcao, por: x === n ? 'camada' : 'grupo', raiz: x.camada };
+        x = x.pai === null ? null : arvore.por.get(x.pai);
+      }
+      return null;
+    }
+    // a funcao pede regra de escala e ancora (vapt/tela/funcoes.py opcoes)
+    function geometria(f, opcoes) {
+      const o = (opcoes.funcoes || []).find(function (x) { return x.id === f; });
+      return o ? o.geometria : true;
+    }
+    function chaveDesign(r) { return r.funcao === 'indeterminado' ? 'c' + r.raiz : 'f' + r.funcao; }
+    function designDe(chave, p2) {
+      return (chave.charAt(0) === 'c' ? p2.design_camadas[chave.slice(1)] : p2.design[chave.slice(1)]) || null;
+    }
+    /* o que o Design system pede: uma entrada por funcao com geometria e uma por elemento indeterminado, na ordem do
+       painel (vapt/tela/funcoes.py pendencias) */
+    function vistasDoDesign(p2, arvore, inversa) {
+      const vistas = [], por = new Map();
+      arvore.nos.forEach(function (n) {
+        if (!n.folha) return;
+        const r = resolver(n, p2, arvore, inversa);
+        if (!r || !geometria(r.funcao, arvore.opcoes)) return;
+        const k = chaveDesign(r);
+        if (!por.has(k)) { por.set(k, { chave: k, funcao: r.funcao, raiz: r.raiz, camadas: [] }); vistas.push(por.get(k)); }
+        por.get(k).camadas.push(n.camada);
+      });
+      return vistas;
+    }
+    /* o que falta no passo 2 e no Design system, na ordem do painel (vapt/tela/funcoes.py pendencias). nomeDaVista:
+       o nome da funcao ou do elemento no detalhe do item */
+    function pendenciasP2(p2, arvore, inversa, nomeDaVista) {
+      const out = [];
+      arvore.nos.forEach(function (n) {
+        if (!n.folha || resolver(n, p2, arvore, inversa)) return;
+        const coberta = !!n.coberta && !p2.funcoes[String(n.camada)];
+        out.push({ texto: coberta ? 'Decida a camada que fica coberta no KV.' : 'Escolha a função da camada.',
+          detalhe: n.nome, ir: { passo: 'funcoes', camada: n.camada }, tipo: coberta ? 'coberta' : 'funcao' });
+      });
+      vistasDoDesign(p2, arvore, inversa).forEach(function (v) {
+        const d = designDe(v.chave, p2) || {};
+        const nome = nomeDaVista(v);
+        if (!d.regra) out.push({ texto: 'Escolha a regra de escala.', detalhe: nome, ir: { passo: 'design', chave: v.chave }, tipo: 'regra' });
+        if (!d.x || !d.y) out.push({ texto: 'Escolha a âncora.', detalhe: nome, ir: { passo: 'design', chave: v.chave }, tipo: 'ancora' });
+      });
+      return out;
+    }
+    // os elementos que a edicao mexe: o grupo (M7b, D1) ou o elemento so
+    function membros(e) { return e.elementos || [e.elemento]; }
+    /* o tamanho por igual de cada elemento (vapt.tela.edicao.escalas): o produto dos fatores das edicoes de escalar
+       que o levam, sozinho ou no grupo. Apagar e a caixa copiada (decisao 215) voltam a 1 */
+    function tamanhoDe(id, edicoes) {
+      let s = 1;
+      edicoes.forEach(function (e) {
+        if ((e.acao === 'apagar' || e.acao === 'caixa') && e.elemento === id) s = 1;
+        else if (e.acao === 'escalar' && membros(e).indexOf(id) >= 0) s *= e.fator;
+      });
+      return s;
+    }
+    /* decisao 222: [largura, altura] do elemento sobre o tamanho antes das edicoes do DA (vapt.tela.edicao.escalas_xy):
+       apagar e caixa voltam a [1, 1], o escalar multiplica os dois eixos e o esticar cada um pelo seu. Sem esticar, os
+       dois sao o mesmo produto de tamanhoDe, na mesma ordem */
+    function tamanhoXY(id, edicoes) {
+      let sx = 1;
+      let sy = 1;
+      edicoes.forEach(function (e) {
+        if ((e.acao === 'apagar' || e.acao === 'caixa') && e.elemento === id) { sx = 1; sy = 1; }
+        else if (e.acao === 'escalar' && membros(e).indexOf(id) >= 0) { sx *= e.fator; sy *= e.fator; }
+        else if (e.acao === 'esticar' && e.elemento === id) { sx *= e.fator_x; sy *= e.fator_y; }
+      });
+      return [sx, sy];
+    }
+    /* [menor, maior] fator do eixo (0 largura, 1 altura) que deixa ele dentro dos limites do tamanho. lim: [menor,
+       maior] tamanho (vapt.tela.edicao.limites_da_escala) */
+    function faixaDoEixo(id, eixo, edicoes, lim) {
+      const t = tamanhoXY(id, edicoes)[eixo];
+      return [lim[0] / t, lim[1] / t];
+    }
+    /* [menor, maior] fator que deixa cada escolhido dentro dos limites do tamanho, em cada eixo (decisao 222; sem
+       esticar, os dois eixos sao o tamanho de antes e a faixa e a mesma). O motor confere em escala_fora */
+    function faixaDoFator(ids, edicoes, lim) {
+      let fmin = 0;
+      let fmax = Infinity;
+      ids.forEach(function (i) {
+        const xy = tamanhoXY(i, edicoes);
+        fmin = Math.max(fmin, lim[0] / xy[0], lim[0] / xy[1]);
+        fmax = Math.min(fmax, lim[1] / xy[0], lim[1] / xy[1]);
+      });
+      return [fmin, fmax];
+    }
+    /* o fator dentro da faixa, nas setas, nos botoes e no arraste. piso: o menor fator do arraste, que so a pagina
+       tem */
+    function naFaixa(faixa, f, piso) {
+      return Math.min(faixa[1], Math.max(piso === undefined ? faixa[0] : Math.max(piso, faixa[0]), f));
+    }
+    // o fator gravado, com as casas da fracao
+    function fracao(v, casas) { return Math.round(v * casas) / casas; }
+    /* o leitor dos formatos digitados (0.9.2), espelho de vapt.specs.digitados.interpretar. So os brancos comuns
+       (espaco, tab, espaco duro) e so os digitos 0 a 9: o \s e o \d do Python e do JS sao outros */
+    const DIGITADOS_BRANCO = '[ \\t\\u00a0]';
+    const DIGITADOS_SEPARADOR = /[,;\r\n]+/;
+    const DIGITADOS_APARAR = new RegExp('^' + DIGITADOS_BRANCO + '+|' + DIGITADOS_BRANCO + '+$', 'g');
+    // o numero aceita o milhar com ponto, como o DA escreve no Brasil ("1.080 x 1.920"; revisao do 0.9.2)
+    const DIGITADOS_NUMERO = '([0-9]{1,3}(?:[.][0-9]{3})+|[0-9]+)';
+    const DIGITADOS_MEDIDA = new RegExp('^' + DIGITADOS_BRANCO + '*' + DIGITADOS_NUMERO + DIGITADOS_BRANCO + '*(?:px)?' +
+      DIGITADOS_BRANCO + '*[xX×*]' + DIGITADOS_BRANCO + '*' + DIGITADOS_NUMERO + DIGITADOS_BRANCO + '*(?:px)?' +
+      DIGITADOS_BRANCO + '*$', 'i');
+    const DIGITADOS_DECIMAL = /[0-9][.][0-9]/;
+    /* {medidas: [[l, a]], erros: [{codigo, trecho, largura, altura}]}. r: os limites do motor (lido.specs.digitados) */
+    function interpretarFormatos(texto, r) {
+      const erro = function (codigo, trecho, l, a) {
+        return { codigo: codigo, trecho: trecho === undefined ? null : trecho, largura: l === undefined ? null : l, altura: a === undefined ? null : a };
+      };
+      if (typeof texto !== 'string') return { medidas: [], erros: [erro('vazio')] };
+      // o limite conta caracteres, como o len do motor. O length do JS conta o emoji duas vezes
+      if (texto.length > r.texto_max && Array.from(texto).length > r.texto_max) {
+        return { medidas: [], erros: [erro('texto_longo')] };
+      }
+      const pedacos = texto.split(DIGITADOS_SEPARADOR).map(function (p) { return p.replace(DIGITADOS_APARAR, ''); })
+        .filter(function (p) { return p !== ''; });
+      if (!pedacos.length) return { medidas: [], erros: [erro('vazio')] };
+      const medidas = [];
+      const erros = [];
+      const repetidas = new Set();
+      pedacos.forEach(function (p) {
+        const m = DIGITADOS_MEDIDA.exec(p);
+        if (!m) { erros.push(erro(DIGITADOS_DECIMAL.test(p) ? 'nao_inteiro' : 'nao_entendido', p)); return; }
+        const l = Number(m[1].split('.').join(''));
+        const a = Number(m[2].split('.').join(''));
+        const chave = l + 'x' + a;
+        if (Math.min(l, a) < r.lado_min) erros.push(erro('pequeno', null, l, a));
+        else if (Math.max(l, a) > r.lado_max) erros.push(erro('grande', null, l, a));
+        else if (medidas.some(function (x) { return x[0] === l && x[1] === a; })) {
+          if (!repetidas.has(chave)) { repetidas.add(chave); erros.push(erro('repetido_no_texto', null, l, a)); }
+        } else medidas.push([l, a]);
+      });
+      return { medidas: medidas, erros: erros };
+    }
+    return { resolver: resolver, geometria: geometria, designDe: designDe, vistasDoDesign: vistasDoDesign,
+      pendenciasP2: pendenciasP2, membros: membros, tamanhoDe: tamanhoDe, tamanhoXY: tamanhoXY,
+      faixaDoEixo: faixaDoEixo, faixaDoFator: faixaDoFator, naFaixa: naFaixa, fracao: fracao,
+      DIGITADOS_APARAR: DIGITADOS_APARAR, interpretarFormatos: interpretarFormatos };
+  })();
+  // ESPELHO, fim
   const SELOS = {
     proposta: 'Primeira tentativa: proposta, não aprovada',
     escala_pura: 'Escala pura, medida',
@@ -1333,15 +1496,8 @@
      texto a cada tecla com o mesmo parser do motor (vapt.specs.digitados.interpretar; as regras, os limites e as
      mensagens vem do motor em lido.specs.digitados), mostra a previa e o erro na hora, e o motor confere de novo no
      pedido e no Confirmar. O campo fica no HTML: o que o DA escreveu nao se perde quando o passo 1 e redesenhado */
-  const DIGITADOS_BRANCO = '[ \\t\\u00a0]';
-  const DIGITADOS_SEPARADOR = /[,;\r\n]+/;
-  const DIGITADOS_APARAR = new RegExp('^' + DIGITADOS_BRANCO + '+|' + DIGITADOS_BRANCO + '+$', 'g');
-  // o numero aceita o milhar com ponto, como o DA escreve no Brasil ("1.080 x 1.920"; revisao do 0.9.2)
-  const DIGITADOS_NUMERO = '([0-9]{1,3}(?:[.][0-9]{3})+|[0-9]+)';
-  const DIGITADOS_MEDIDA = new RegExp('^' + DIGITADOS_BRANCO + '*' + DIGITADOS_NUMERO + DIGITADOS_BRANCO + '*(?:px)?' +
-    DIGITADOS_BRANCO + '*[xX×*]' + DIGITADOS_BRANCO + '*' + DIGITADOS_NUMERO + DIGITADOS_BRANCO + '*(?:px)?' +
-    DIGITADOS_BRANCO + '*$', 'i');
-  const DIGITADOS_DECIMAL = /[0-9][.][0-9]/;
+  // o leitor do texto esta no ESPELHO; o aparar serve tambem ao campo vazio
+  const DIGITADOS_APARAR = ESPELHO.DIGITADOS_APARAR;
   const DIGITADOS_ERROS_VISIVEIS = 3;
   let digitadosRegras = null;
   function medidaNaTela(l, a) { return l + ' x ' + a; }
@@ -1349,33 +1505,8 @@
     const nomes = ms.map(function (m) { return medidaNaTela(m[0], m[1]); });
     return nomes.length === 1 ? nomes[0] : nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1];
   }
-  /* o espelho de vapt.specs.digitados.interpretar: {medidas: [[l, a]], erros: [{codigo, trecho, largura, altura}]} */
-  function interpretarFormatos(texto, r) {
-    const erro = function (codigo, trecho, l, a) {
-      return { codigo: codigo, trecho: trecho === undefined ? null : trecho, largura: l === undefined ? null : l, altura: a === undefined ? null : a };
-    };
-    if (typeof texto !== 'string') return { medidas: [], erros: [erro('vazio')] };
-    if (texto.length > r.texto_max) return { medidas: [], erros: [erro('texto_longo')] };
-    const pedacos = texto.split(DIGITADOS_SEPARADOR).map(function (p) { return p.replace(DIGITADOS_APARAR, ''); })
-      .filter(function (p) { return p !== ''; });
-    if (!pedacos.length) return { medidas: [], erros: [erro('vazio')] };
-    const medidas = [];
-    const erros = [];
-    const repetidas = new Set();
-    pedacos.forEach(function (p) {
-      const m = DIGITADOS_MEDIDA.exec(p);
-      if (!m) { erros.push(erro(DIGITADOS_DECIMAL.test(p) ? 'nao_inteiro' : 'nao_entendido', p)); return; }
-      const l = Number(m[1].split('.').join(''));
-      const a = Number(m[2].split('.').join(''));
-      const chave = l + 'x' + a;
-      if (Math.min(l, a) < r.lado_min) erros.push(erro('pequeno', null, l, a));
-      else if (Math.max(l, a) > r.lado_max) erros.push(erro('grande', null, l, a));
-      else if (medidas.some(function (x) { return x[0] === l && x[1] === a; })) {
-        if (!repetidas.has(chave)) { repetidas.add(chave); erros.push(erro('repetido_no_texto', null, l, a)); }
-      } else medidas.push([l, a]);
-    });
-    return { medidas: medidas, erros: erros };
-  }
+  // o espelho de vapt.specs.digitados.interpretar, no ESPELHO
+  function interpretarFormatos(texto, r) { return ESPELHO.interpretarFormatos(texto, r); }
   function mensagemDigitado(e, r) {
     const campos = { trecho: e.trecho || '', largura: e.largura, altura: e.altura, min: r.lado_min,
       max: e.codigo === 'demais' ? r.max : r.lado_max };
@@ -2313,73 +2444,23 @@
     box.appendChild(el('p', 'Nada fica gravado até você clicar em Usar ou escolher outra função abaixo.', 'nota sugestao-nota'));
     return box;
   }
-  function geometria(f) {
-    const o = (p2idx.opcoes.funcoes || []).find(function (x) { return x.id === f; });
-    return o ? o.geometria : true;
-  }
+  function geometria(f) { return ESPELHO.geometria(f, p2idx.opcoes); }
   /* a classe da funcao (base, texto, marca, global, fora, indeterminado), para o ponto de cor na lista e nos botoes */
   function classeDe(f) {
     const o = ((p2idx.opcoes && p2idx.opcoes.funcoes) || []).find(function (x) { return x.id === f; });
     return o ? o.classe : '';
   }
   function maiuscula(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : t; }
-  /* a heranca do motor (briefing/modelo.py resolver): a camada coberta no KV nao herda da pasta; as outras pegam a
-     escolha mais proxima, da propria camada para cima */
-  function resolver(n) {
-    if (!n) return null;
-    const lid = String(n.camada);
-    if (n.folha && n.coberta && !p2.funcoes[lid]) {
-      const d = p2.cobertas[lid], sug = n.coberta.sugestao;
-      if (d && INVERSA[sug]) return { funcao: d === 'aceita' ? sug : INVERSA[sug], por: 'decisao_10', raiz: n.camada };
-      return null;
-    }
-    let x = n;
-    while (x) {
-      const e = p2.funcoes[String(x.camada)];
-      if (e) return { funcao: e.funcao, por: x === n ? 'camada' : 'grupo', raiz: x.camada };
-      x = x.pai === null ? null : p2idx.por.get(x.pai);
-    }
-    return null;
-  }
-  function chaveDesign(r) { return r.funcao === 'indeterminado' ? 'c' + r.raiz : 'f' + r.funcao; }
-  function designDe(chave) {
-    return (chave.charAt(0) === 'c' ? p2.design_camadas[chave.slice(1)] : p2.design[chave.slice(1)]) || null;
-  }
-  /* o que o Design system pede: uma entrada por funcao com geometria e uma por elemento indeterminado, na ordem do
-     painel (vapt/tela/funcoes.py pendencias) */
-  function vistasDoDesign() {
-    const vistas = [], por = new Map();
-    p2idx.nos.forEach(function (n) {
-      if (!n.folha) return;
-      const r = resolver(n);
-      if (!r || !geometria(r.funcao)) return;
-      const k = chaveDesign(r);
-      if (!por.has(k)) { por.set(k, { chave: k, funcao: r.funcao, raiz: r.raiz, camadas: [] }); vistas.push(por.get(k)); }
-      por.get(k).camadas.push(n.camada);
-    });
-    return vistas;
-  }
+  // a heranca do motor e o que o Design system pede, no ESPELHO
+  function resolver(n) { return ESPELHO.resolver(n, p2, p2idx, INVERSA); }
+  function designDe(chave) { return ESPELHO.designDe(chave, p2); }
+  function vistasDoDesign() { return ESPELHO.vistasDoDesign(p2, p2idx, INVERSA); }
   function nomeDaVista(v) {
     if (v.funcao !== 'indeterminado') return maiuscula(nomeFuncao(v.funcao));
     const n = p2idx.por.get(v.raiz);
     return 'Outra função: ' + (n ? n.nome : '');
   }
-  function pendenciasP2() {
-    const out = [];
-    p2idx.nos.forEach(function (n) {
-      if (!n.folha || resolver(n)) return;
-      const coberta = !!n.coberta && !p2.funcoes[String(n.camada)];
-      out.push({ texto: coberta ? 'Decida a camada que fica coberta no KV.' : 'Escolha a função da camada.',
-        detalhe: n.nome, ir: { passo: 'funcoes', camada: n.camada }, tipo: coberta ? 'coberta' : 'funcao' });
-    });
-    vistasDoDesign().forEach(function (v) {
-      const d = designDe(v.chave) || {};
-      const nome = nomeDaVista(v);
-      if (!d.regra) out.push({ texto: 'Escolha a regra de escala.', detalhe: nome, ir: { passo: 'design', chave: v.chave }, tipo: 'regra' });
-      if (!d.x || !d.y) out.push({ texto: 'Escolha a âncora.', detalhe: nome, ir: { passo: 'design', chave: v.chave }, tipo: 'ancora' });
-    });
-    return out;
-  }
+  function pendenciasP2() { return ESPELHO.pendenciasP2(p2, p2idx, INVERSA, nomeDaVista); }
   function atualizarFaltam() {
     const doP2 = p2idx.opcoes ? pendenciasP2() : [];
     montarFaltam((estado.faltam || []).concat(doP2, doP2.length ? [] : pendenciaDaEspera()));
@@ -4458,7 +4539,7 @@
   function versaoDaFamilia() { return temGaleria() ? (vista.variante || null) : null; }
   function familiaConfirmada() { const f = rascunho.familias[vista.familia]; return !!(f && f.confirmada); }
   function editavel() { return escrita && rascunho.espera !== null && !!vista.familia; }
-  function fracao(v) { return Math.round(v * CASAS_FRACAO) / CASAS_FRACAO; }
+  function fracao(v) { return ESPELHO.fracao(v, CASAS_FRACAO); }
   function mensagem(texto, erro) {
     const no = document.getElementById('ed-mensagem');
     no.textContent = texto || '';
@@ -5170,7 +5251,7 @@
   function escalarPor(ids, fator, fx, fy) {
     if (!ids || ![].concat(ids).length) return null;
     const faixa = faixaDoFator([].concat(ids));
-    const f = Math.min(faixa[1], Math.max(faixa[0], fator));
+    const f = ESPELHO.naFaixa(faixa, fator);
     if (Math.abs(f - 1) <= FATOR_IGUAL) {
       ed.focar = false;
       mensagem(fraseDoLimiteDoTamanho([].concat(ids), fator > 1));
@@ -5188,8 +5269,8 @@
   function esticarPor(id, kx, ky, fx, fy) {
     const fxs = faixaDoEixo(id, 0);
     const fys = faixaDoEixo(id, 1);
-    const x = Math.min(fxs[1], Math.max(fxs[0], kx));
-    const y = Math.min(fys[1], Math.max(fys[0], ky));
+    const x = ESPELHO.naFaixa(fxs, kx);
+    const y = ESPELHO.naFaixa(fys, ky);
     if (Math.abs(x - 1) <= FATOR_IGUAL && Math.abs(y - 1) <= FATOR_IGUAL) {
       const eixo = Math.abs(kx - 1) > FATOR_IGUAL ? 0 : 1;
       ed.focar = false;
@@ -5245,29 +5326,10 @@
     return [typeof e.escala_min === 'number' ? e.escala_min : ESCALA_PADRAO[0],
       typeof e.escala_max === 'number' ? e.escala_max : ESCALA_PADRAO[1]];
   }
-  function membrosDa(e) { return e.elementos || [e.elemento]; }
-  function tamanhoDe(id) {
-    let s = 1;
-    edicoesDa().forEach(function (e) {
-      // decisao 215: a caixa copiada e o tamanho de partida, como o apagar (vapt.tela.edicao.escalas)
-      if ((e.acao === 'apagar' || e.acao === 'caixa') && e.elemento === id) s = 1;
-      else if (e.acao === 'escalar' && membrosDa(e).indexOf(id) >= 0) s *= e.fator;
-    });
-    return s;
-  }
-  /* decisao 222: [largura, altura] do elemento sobre o tamanho antes das edicoes do DA (vapt.tela.edicao.escalas_xy):
-     apagar e caixa voltam a [1, 1], o escalar multiplica os dois eixos e o esticar cada um pelo seu. Sem esticar, os
-     dois sao o mesmo produto de tamanhoDe, na mesma ordem */
-  function tamanhoXY(id) {
-    let sx = 1;
-    let sy = 1;
-    edicoesDa().forEach(function (e) {
-      if ((e.acao === 'apagar' || e.acao === 'caixa') && e.elemento === id) { sx = 1; sy = 1; }
-      else if (e.acao === 'escalar' && membrosDa(e).indexOf(id) >= 0) { sx *= e.fator; sy *= e.fator; }
-      else if (e.acao === 'esticar' && e.elemento === id) { sx *= e.fator_x; sy *= e.fator_y; }
-    });
-    return [sx, sy];
-  }
+  // as contas do tamanho estao no ESPELHO, sobre as edicoes da familia aberta
+  function membrosDa(e) { return ESPELHO.membros(e); }
+  function tamanhoDe(id) { return ESPELHO.tamanhoDe(id, edicoesDa()); }
+  function tamanhoXY(id) { return ESPELHO.tamanhoXY(id, edicoesDa()); }
   /* o esticar vale: a largura ou a altura difere do tamanho por igual (mesmo que as duas tenham ficado iguais entre si,
      a linha dos eixos aparece para o numero do campo nunca mentir) */
   function temEsticar(id) {
@@ -5282,11 +5344,7 @@
     return !!(e && e.pode && e.pode.indexOf(id) >= 0);
   }
   /* [menor, maior] fator do eixo (0 largura, 1 altura) que deixa ele dentro dos limites do tamanho */
-  function faixaDoEixo(id, eixo) {
-    const t = tamanhoXY(id)[eixo];
-    const lim = limitesEscala();
-    return [lim[0] / t, lim[1] / t];
-  }
+  function faixaDoEixo(id, eixo) { return ESPELHO.faixaDoEixo(id, eixo, edicoesDa(), limitesEscala()); }
   const NOME_DO_EIXO = ['largura', 'altura'];
   function maiuscula(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
   /* o eixo que limita o tamanho por igual do elemento esticado: o maior para crescer, o menor para diminuir */
@@ -5344,17 +5402,7 @@
   }
   /* [menor, maior] fator que deixa cada escolhido dentro dos limites do tamanho, em cada eixo (decisao 222; sem
      esticar, os dois eixos sao o tamanho de antes e a faixa e a mesma) */
-  function faixaDoFator(ids) {
-    const lim = limitesEscala();
-    let fmin = 0;
-    let fmax = Infinity;
-    ids.forEach(function (i) {
-      const xy = tamanhoXY(i);
-      fmin = Math.max(fmin, lim[0] / xy[0], lim[0] / xy[1]);
-      fmax = Math.min(fmax, lim[1] / xy[0], lim[1] / xy[1]);
-    });
-    return [fmin, fmax];
-  }
+  function faixaDoFator(ids) { return ESPELHO.faixaDoFator(ids, edicoesDa(), limitesEscala()); }
   function porcento(v) { return String(Math.round(v * CASAS_TAMANHO) / CASAS_TAMANHO).replace('.', ','); }
   function fraseDaFaixa() {
     const lim = limitesEscala();
@@ -6069,8 +6117,7 @@
     const v = [a.movel[0] - a.fixo[0], a.movel[1] - a.fixo[1]];
     const p = [v[0] + dx, v[1] + dy];
     // o canto para no limite do tamanho de cada escolhido (M7b, D3)
-    a.f = Math.min(a.faixa[1], Math.max(ESCALA_MIN, a.faixa[0],
-      (p[0] * v[0] + p[1] * v[1]) / ((v[0] * v[0] + v[1] * v[1]) || 1)));
+    a.f = ESPELHO.naFaixa(a.faixa, (p[0] * v[0] + p[1] * v[1]) / ((v[0] * v[0] + v[1] * v[1]) || 1), ESCALA_MIN);
     a.nos.forEach(function (n) {
       n.style.transformOrigin = (a.fixo[0] - a.g.x0 - parseFloat(n.style.left)) + 'px ' +
         (a.fixo[1] - a.g.y0 - parseFloat(n.style.top)) + 'px';
@@ -6086,7 +6133,7 @@
     const v = a.movel[i] - a.fixo[i];
     const bruto = (v + (i ? dy : dx)) / (v || 1);
     const piso = Math.max(ESCALA_MIN, a.faixa[0]);
-    let f = Math.min(a.faixa[1], Math.max(piso, bruto));
+    let f = ESPELHO.naFaixa(a.faixa, bruto, ESCALA_MIN);
     a.naProporcao = Math.abs((f - a.proporcao) * v) * a.k <= ENCAIXE_PROPORCAO_PX;
     a.limite = a.naProporcao ? 0 : (bruto > a.faixa[1] ? 1 : (bruto < piso ? -1 : 0));
     if (a.naProporcao) f = a.proporcao;

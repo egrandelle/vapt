@@ -2,6 +2,14 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.26.3 (09/12/2026): as prévias da página ganham paridade
+
+Passo 3 do C3. As contas que a página faz sem esperar o Vapt ficam num bloco só e são conferidas contra o motor.
+
+- Um texto com emoji perto do limite de 2000 caracteres passa a ter a mesma resposta na página e no motor. O emoji conta como um caractere.
+- Nada mais muda para o DA. A árvore, o Faltam, o Design system, o arraste, as setas e a prévia dos formatos digitados continuam iguais.
+- Três diferenças entre a página e o motor ficam registradas nos testes, sem conserto: a observação do Indeterminado feita só de caracteres invisíveis, o piso do arraste e a frase de um número com mais de 16 dígitos.
+
 ## 0.26.2 (09/12/2026): a recusa ganha código
 
 Passo 2 do C3. A página decide pelo código da recusa, e não mais pelo texto em português. O "Ir" do passo 1 leva ao lugar que o servidor diz.
