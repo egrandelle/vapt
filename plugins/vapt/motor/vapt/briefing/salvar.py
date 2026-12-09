@@ -422,7 +422,7 @@ def _decisoes(b, sem_sugestoes_ref=False):
     return saida
 
 
-def situacao_na_tela(pasta, familias, sugestoes=None, separado_de=None):
+def situacao_na_tela(pasta, familias, sugestoes=None, separado_de=None, rascunho=None):
     """{'salvo', 'em'} para a tela: salvo quando "Salvar e seguir" nao mudaria o briefing gravado, que vale para os
     arquivos do job e tem as familias da tela confirmadas. O briefing que o gravador montaria agora sai do mesmo montar
     (o rascunho da tela: passo 1, passo 2 e Design system, familias com versao, edicoes e quebras; o resto do
@@ -433,7 +433,8 @@ def situacao_na_tela(pasta, familias, sugestoes=None, separado_de=None):
     separado_de: {id: familia de onde saiu ou None}, como a tela mostra (vapt.tela.estado.abas, com a familia que a
     regra do tamanho separou, decisao 208); sem ele, so a familia que o DA separou (_com_a_estrutura). A familia
     confirmada noutra versao da galeria (decisoes-v1.md, n 218, 7: o job gravado antes da 0.19.4), no rascunho ou no
-    briefing, conta como nao confirmada."""
+    briefing, conta como nao confirmada. rascunho: o par que a montagem da tela ja leu (vapt.tela.rascunho.par_lido);
+    sem ele, uma leitura nova."""
     from vapt.briefing import modelo as mb
     from vapt.derivacao import galeria as mg
     nao = {'salvo': False, 'em': None}
@@ -445,7 +446,7 @@ def situacao_na_tela(pasta, familias, sugestoes=None, separado_de=None):
         return nao
     if mb.desatualizado(pasta, b):
         return nao
-    dados, _de_outro = _rascunho(pasta)
+    dados, _de_outro = _rascunho(pasta) if rascunho is None else rascunho
     if dados is None:
         return nao
     comps = {c['familia']: c for c in b['composicoes']}

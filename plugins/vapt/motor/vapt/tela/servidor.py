@@ -323,17 +323,6 @@ class ServidorTela:
         self.recarregar = conteudo.get('recarregar')
         # editar(dados, origem) -> previa da edicao por familia, ou None quando os dados nao seguem o formato
         self.editar = conteudo.get('editar')
-        # {id: [formatos]} das familias da tela: o rascunho lido pela pagina perde a confirmacao de outros formatos
-        self.familias_da_tela = {g: list(f.get('formatos') or ())
-                                 for g, f in (conteudo.get('familias') or {}).items()}
-        self.pecas_da_tela = {g: f.get('pecas') for g, f in (conteudo.get('familias') or {}).items()}
-        # n 216 (4): as versoes da galeria de cada familia; a nao confirmada cuja versao gravada saiu perde a escolha
-        self.versoes_da_tela = {g: list(f.get('versoes') or ()) for g, f in (conteudo.get('familias') or {}).items()}
-        # e a versao de partida (a 1a sem falha): a da familia com a copia de outra familia valendo, que trava a galeria
-        self.partidas_da_tela = {g: f.get('partida') for g, f in (conteudo.get('familias') or {}).items()}
-        # decisao 199 (0.10.0): o arquivo de edicao de cada familia como a tela mostra; a primeira gravacao da familia
-        # o grava no rascunho (vapt.tela.rascunho._com_a_estrutura)
-        self.arquivos_da_tela = {g: f.get('arquivo_de_edicao') for g, f in (conteudo.get('familias') or {}).items()}
         # {id do elemento: [layer_ids]} da mestre da tela: a quebra de linha do rascunho cita um deles (revisao 2 do C)
         self.elementos_da_tela = conteudo.get('elementos')
         self.previas = dict(conteudo.get('previas') or {})
@@ -428,6 +417,14 @@ class ServidorTela:
     @property
     def escreve(self):
         return self.pasta is not None
+
+    @property
+    def familias(self):
+        """{id: vapt.tela.forma.Familia} das familias da tela agora: o mesmo mapa do conteudo que os atos leem, e
+        _atualizar o troca no lugar. Vazio na espera do passo 3. Com ele, o rascunho lido pela pagina perde a
+        confirmacao de outros formatos ou de outras pecas, a versao que saiu da galeria volta a partida (n 216, 4), e
+        a primeira gravacao da familia grava o arquivo de edicao que a tela mostra (decisao 199)."""
+        return self._conteudo.get('familias') or {}
 
     # --------------------------------------------------------------
     @property
@@ -722,11 +719,6 @@ class ServidorTela:
         self.previas = previas
         self.recarregar = novo.get('recarregar')
         self.editar = novo.get('editar')
-        self.familias_da_tela = {g: list(f.get('formatos') or ()) for g, f in (novo.get('familias') or {}).items()}
-        self.pecas_da_tela = {g: f.get('pecas') for g, f in (novo.get('familias') or {}).items()}
-        self.versoes_da_tela = {g: list(f.get('versoes') or ()) for g, f in (novo.get('familias') or {}).items()}
-        self.partidas_da_tela = {g: f.get('partida') for g, f in (novo.get('familias') or {}).items()}
-        self.arquivos_da_tela = {g: f.get('arquivo_de_edicao') for g, f in (novo.get('familias') or {}).items()}
         self.elementos_da_tela = novo.get('elementos')
         self._pendente = None  # o pedido de ato aberto e de antes do passo 3 novo
 
@@ -744,9 +736,8 @@ class ServidorTela:
             dados, de_outro = rascunho.ler(self.pasta, rascunho.laudo_sha256(self.pasta))
         if dados is not None and dados['laudo_sha256'] != self.laudo_sha256:
             dados, de_outro = None, True
-        if dados is not None and self.familias_da_tela:
-            dados = rascunho.sem_confirmacao_velha(dados, self.familias_da_tela, self.pecas_da_tela,
-                                                   self.versoes_da_tela, self.partidas_da_tela)
+        if dados is not None and self.familias:
+            dados = rascunho.sem_confirmacao_velha(dados, self.familias)
         corpo = {'rascunho': dados, 'de_outro_laudo': de_outro, 'espera_ms': self.espera_rascunho_ms,
                  'job_id': self.job_id, 'laudo_sha256': self.laudo_sha256}
         return json.dumps(corpo, ensure_ascii=False).encode('utf-8'), MIME_JSON
@@ -813,7 +804,7 @@ class ServidorTela:
         tela mostra agora (ou nenhuma, fora do passo 3). Fora da trava de escrita: o cronometro tem a dele. So o sinal
         sem edicao de uma familia le o rascunho, e essa leitura espera a trava (_confirmada_na_tela)."""
         from vapt.tela import cronometro
-        sinal = cronometro.conferir_sinal(dados, set(self.familias_da_tela))
+        sinal = cronometro.conferir_sinal(dados, set(self.familias))
         if sinal is None:
             return None
         # M7c, S4: o passo 2 aberto e a sugestao do Claude a vista, quando a pagina os manda
@@ -833,9 +824,8 @@ class ServidorTela:
             return False  # o rascunho que nao se le agora: a familia conta como aberta
         if dados is None or dados['laudo_sha256'] != self.laudo_sha256:
             return False
-        if self.familias_da_tela:
-            dados = rascunho.sem_confirmacao_velha(dados, self.familias_da_tela, self.pecas_da_tela,
-                                                   self.versoes_da_tela, self.partidas_da_tela)
+        if self.familias:
+            dados = rascunho.sem_confirmacao_velha(dados, self.familias)
         return bool(((dados.get('familias') or {}).get(familia) or {}).get('confirmada'))
 
     def _cronometro_depois_do_ato(self, ato, resposta):
@@ -858,8 +848,7 @@ class ServidorTela:
         try:
             # cada familia mexida guarda os formatos que a tela mostra para ela agora (revisao do M7b, fase A)
             gravado = rascunho.gravar(self.pasta, dados, job_id=self.job_id, laudo_atual=laudo_agora,
-                                      origem=self.origem_rascunho, familias_da_tela=self.familias_da_tela,
-                                      arquivos_da_tela=self.arquivos_da_tela,
+                                      origem=self.origem_rascunho, familias_da_tela=self.familias,
                                       elementos_da_tela=self.elementos_da_tela)
         except rascunho.ErroRascunho as e:
             # decisao 215: a pagina que mandou a familia de antes da copia (ou mexeu nas caixas copiadas) le o rascunho

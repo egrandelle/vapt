@@ -3400,3 +3400,26 @@ O que muda:
 Testes: `test_impressao_das_pecas_fica_igual` (`test_tela_alinhamento_so_o_mexido.py`) fixa o sha de duas impressões calculadas no HEAD 7b17546. Saem `test_confirmacao_de_antes_da_096_cai_so_na_familia_com_texto_editado` e `test_familia_sem_edicao_vista_antes_da_185_continua_valendo`, que só existiam para as regras que saíram. Em `test_tela_arquivo_de_edicao.py` sai o trecho da 0.10.0, e o teste vira `test_confirmacao_leva_o_arquivo_e_os_layouts`. `test_confirmacao_da_galeria.py` confere que nenhum grupo leva frase de reconfirmação.
 
 `motor_versao` dos perfis em `biblioteca-specs/` fica em 0.22.0. Só o `plugin.json` sobe para 0.25.3.
+
+## 0.26.0: o estado da tela ganha uma forma declarada (nº236)
+
+Caso: o C1 do relatório de 04/12, no recorte do plano `plano-c1-c5-2026-12-08.md`. Ficam de fora, com o sim do Duda: dividir o `estado.py`, cortar a volta entre o briefing e a tela, e reescrever o `test_tela_salvar.py`.
+
+O que muda:
+
+- `tela/rascunho.py` ganha `par_lido(pasta, rascunho=None)`: o par (dados, de_outro) já lido, ou uma leitura nova sem ele. `estrutura` ganha `rascunho=`. Os consumidores do rascunho em `estado.py` (passo 1, passo 2, espera, famílias conhecidas, marcas, avisos, confirmadas e outros) e `briefing/salvar.situacao_na_tela` recebem o par por `rascunho=`; sem ele, leem como antes. A montagem lê o par uma vez, dentro da `nucleo.Trava`.
+- `tela/forma.py` (novo): `Familia`, TypedDict do registro da família (formatos, versoes, partida, pecas, por_confirmar, arquivo_de_edicao, separados, separado_de, separado_por_tamanho, orientacao, copiar_de), a função `familia(...)` que o monta, e `Estado`, TypedDict que espelha o esquema `tela-estado/1`. O conteúdo continua dict, e a página recebe as mesmas chaves. O campo `aviso` sai de `conteudo['familias'][id]`: nenhum código o lia dali, e ele continua no grupo de `estado['orientacoes']`.
+- `tela/servidor.py`: os cinco dicionários paralelos da família (versões, partidas, peças e os outros campos) viram um mapa só, a property `familias`, lida de `conteudo['familias']`.
+- `tela/estado.py`: `montar(pasta)` é `curar_specs`, depois `_base(pasta)` (a parte cara: contexto, derivação em memória, prévias, galerias, abas, Editor, registro das famílias e a chave da base) e depois `_estado(base, rascunho)` (a parte barata: lido, painel e aprovações, layouts salvos, confirmadas, faltam, avisos e reconfirmar, situação do briefing e `passo_3`). O `recarregar` é `_estado` sobre a base guardada e o par relido. O `atualizar` decide pela chave de `_chave_de_agora(base, pasta)`: hashes do job, estrutura efetiva, passo 1 e se o passo 2 entrou. Chave diferente monta de novo; igual devolve o `_estado` novo, ou None quando ele não mudou. `_com_o_passo_2(pasta, ctx, rascunho)` devolve `(ctx, entrou)`, e `com_o_passo_2_do_rascunho` fica como invólucro dela. Saem as comparações por identidade de objeto (`ctx is ctx_base`). Quando a marca do passo 2 (`_marca_do_passo_2`: a assinatura das escolhas e a origem) é a da base ou a última vista, o 'entrou' guardado vale, sem conferir de novo.
+- Mudança declarada: o `recarregar` e o atalho do passo 3 refazem a parte barata inteira, com o `passo_3` do rascunho de agora. Os valores são os de uma montagem nova no mesmo momento.
+- `motor/schemas/tela-estado-1.json` (novo): `$id urn:vapt:schema:tela-estado:1`, `esquema` const, 18 chaves obrigatórias da montagem e 4 opcionais do servidor (`tarefa`, `edicao_bloqueada`, `render_inacabado`, `aviso_atualizacao`). Sem `$ref` URN e sem enum do vocabulário. O estado é validado só nos testes.
+- Ficam com campos soltos as funções do rascunho que os atos chamam (`confirmar_familia`, `copiar_layout`, `versao_da_pagina`, `mesma_vista`).
+
+Testes novos:
+- `test_tela_estado_servido.py`: a guarda do estado servido, com o sha de cada caso (montar, recarregar, atalho do passo 3 e mudança de estrutura) em três jobs.
+- `test_tela_leitura_unica.py`: uma leitura do rascunho por cálculo.
+- `test_tela_um_caminho.py`: o recarregar igual a uma montagem nova, o recarregar e o atalho sem derivar, e o GET sem mudança sem conferir o passo 2.
+- `test_tela_estado_esquema.py`: o estado dos três caminhos contra o esquema, e o `Estado` com as chaves do esquema.
+- Os três jobs sintéticos e o autosave do passo 2 moram em `testes/apoio/estado_da_tela.py`, com as fixtures no conftest.
+
+`motor_versao` dos perfis em `biblioteca-specs/` fica em 0.22.0. Só o `plugin.json` sobe para 0.26.0.

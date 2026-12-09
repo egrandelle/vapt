@@ -238,15 +238,16 @@ def _presas(membros, juntados, conhecidas):
     return saida
 
 
-def familias_conhecidas(pasta):
+def familias_conhecidas(pasta, rascunho=None):
     """{id da familia: [formatos] ou None} das familias que o job ja conhece (revisao do M7b, fase A): as do rascunho
     da tela, com os formatos que a tela mostrava quando o DA mexeu nelas (ou, no rascunho de antes desta revisao, os
     da confirmacao), e as composicoes do briefing gravado, mesmo de outra versao dos arquivos do job (o id e os
     formatos dele continuam dizendo de onde as edicoes vieram). O rascunho vale sobre o briefing; None e o id do
-    rascunho velho sem formato nenhum (abas o deixa com o grupo da mesma posicao, como antes)."""
+    rascunho velho sem formato nenhum (abas o deixa com o grupo da mesma posicao, como antes). rascunho: o par ja
+    lido nesta conta (vapt.tela.rascunho.par_lido)."""
     from vapt import contratos
     from vapt.briefing import modelo as mb
-    from vapt.tela import rascunho
+    from vapt.tela import rascunho as mod_rascunho
     saida = {}
     try:
         gravado = mb.ler(pasta)
@@ -254,7 +255,7 @@ def familias_conhecidas(pasta):
         gravado = None
     for c in (gravado or {}).get('composicoes') or []:
         saida[c['familia']] = list(c['formatos'])
-    dados, _de_outro = rascunho.ler(pasta, rascunho.laudo_sha256(pasta))
+    dados, _de_outro = mod_rascunho.par_lido(pasta, rascunho)
     for gid, f in ((dados or {}).get('familias') or {}).items():
         fids = f.get('formatos')
         if fids is None:
@@ -266,14 +267,15 @@ def familias_conhecidas(pasta):
     return saida
 
 
-def marcas_das_familias(pasta):
+def marcas_das_familias(pasta, rascunho=None):
     """(editadas, cedidos) das familias que o job ja conhece, para a frase da tela (revisao do M7b, fase A).
     editadas: os ids com edicao no palco ou quebra de linha (o rascunho vale sobre o briefing gravado), e so delas a
     frase diz que as edicoes ficam guardadas; cedidos: {id: [formatos]} que outra familia levou depois que o DA mexeu
-    nesta (vapt.tela.rascunho._ceder): o formato que volta para ela entrou de novo, mesmo estando na lista velha."""
+    nesta (vapt.tela.rascunho._ceder): o formato que volta para ela entrou de novo, mesmo estando na lista velha.
+    rascunho: o par ja lido nesta conta (vapt.tela.rascunho.par_lido)."""
     from vapt import contratos
     from vapt.briefing import modelo as mb
-    from vapt.tela import rascunho
+    from vapt.tela import rascunho as mod_rascunho
     try:
         gravado = mb.ler(pasta)
     except contratos.ErroContrato:
@@ -282,7 +284,7 @@ def marcas_das_familias(pasta):
     com_quebra = {q['familia'] for q in (gravado or {}).get('quebras_por_familia') or [] if q.get('familia')}
     editadas = {c['familia'] for c in (gravado or {}).get('composicoes') or []
                 if c.get('edicoes') or c['familia'] in com_quebra}
-    dados, _de_outro = rascunho.ler(pasta, rascunho.laudo_sha256(pasta))
+    dados, _de_outro = mod_rascunho.par_lido(pasta, rascunho)
     cedidos = {}
     for gid, f in ((dados or {}).get('familias') or {}).items():
         if f.get('edicoes') or f.get('quebras'):
@@ -359,12 +361,16 @@ def _aviso(gid, fids, conhecidas, editadas, cedidos, nomes=None):
     return aviso_de_familia_nova(de_outra, bool(de_editada), nomes) if de_outra else ''
 
 
-def avisos_das_familias(pasta, familias, nomes=None):
+def avisos_das_familias(pasta, familias, nomes=None, rascunho=None):
     """{id: frase} das familias que a tela mostra (familias: {id: [formatos]}, os ids ja dados por abas), contra o
     que o job conhece agora: depois de um ato (a familia confirmada) a frase muda sem os ids mudarem. O id conhecido
-    sem formatos (o rascunho velho) vale com os formatos do grupo de mesmo id."""
-    conhecidas = {g: set(familias.get(g, ()) if f is None else f) for g, f in familias_conhecidas(pasta).items()}
-    editadas, cedidos = marcas_das_familias(pasta)
+    sem formatos (o rascunho velho) vale com os formatos do grupo de mesmo id. rascunho: o par ja lido nesta conta
+    (vapt.tela.rascunho.par_lido)."""
+    from vapt.tela import rascunho as mod_rascunho
+    rascunho = mod_rascunho.par_lido(pasta, rascunho)
+    conhecidas = {g: set(familias.get(g, ()) if f is None else f)
+                  for g, f in familias_conhecidas(pasta, rascunho).items()}
+    editadas, cedidos = marcas_das_familias(pasta, rascunho)
     return {gid: _aviso(gid, set(fids), conhecidas, editadas, cedidos, nomes) for gid, fids in familias.items()}
 
 
@@ -1467,15 +1473,16 @@ def por_confirmar(formatos):
             if (d.get('devolucao') or {}).get('motivo') in nd.MOTIVOS_POR_CONFIRMAR}
 
 
-def familias_confirmadas(pasta, familias, pendentes=(), pecas=None):
+def familias_confirmadas(pasta, familias, pendentes=(), pecas=None, rascunho=None):
     """Os ids das familias confirmadas no rascunho da tela agora (decisoes-v1.md, 167), so para os formatos que cada
     uma tem hoje (familias: {id: [formatos]}; vapt.tela.rascunho.confirmada_para). A familia com formato em
     pendentes (por_confirmar) nunca conta como confirmada: o DA nao viu a galeria dele. pecas: {id: impressao}
-    (impressao_das_pecas); com ela, a confirmacao feita sobre outras pecas nao conta."""
-    from vapt.tela import rascunho
-    dados, _de_outro = rascunho.ler(pasta, rascunho.laudo_sha256(pasta))
+    (impressao_das_pecas); com ela, a confirmacao feita sobre outras pecas nao conta. rascunho: o par ja lido nesta
+    conta (vapt.tela.rascunho.par_lido)."""
+    from vapt.tela import rascunho as mod_rascunho
+    dados, _de_outro = mod_rascunho.par_lido(pasta, rascunho)
     return {g for g, f in ((dados or {}).get('familias') or {}).items()
-            if rascunho.confirmada_para(f, familias.get(g, ()), None if pecas is None else pecas.get(g, ''))
+            if mod_rascunho.confirmada_para(f, familias.get(g, ()), None if pecas is None else pecas.get(g, ''))
             and not set(familias.get(g, ())) & set(pendentes)}
 
 
@@ -1699,31 +1706,54 @@ def _com_alfa_visivel(dados, dados_alfa):
 
 
 # ------------------------------------------------------------------ montagem
-def com_o_passo_2_do_rascunho(pasta, ctx):
+def com_o_passo_2_do_rascunho(pasta, ctx, rascunho=None):
     """O contexto da derivacao com as funcoes, as cobertas e o Design system do rascunho da tela por cima do briefing
     gravado, ou do de partida no job novo (revisao do M7a): as familias do passo 3 partem do que "Salvar e seguir" vai
     gravar (vapt.briefing.salvar.montar). Sem passo 2 no rascunho, ou com ele ainda incompleto (a conferencia do
     motor acha problema), fica o contexto de antes. O passo 2 mudado com a tela aberta vale no proximo GET do estado
-    (montar, atualizar); as confirmacoes das familias caem na gravacao (vapt.tela.rascunho.gravar)."""
+    (montar, atualizar); as confirmacoes das familias caem na gravacao (vapt.tela.rascunho.gravar). rascunho: o par
+    ja lido nesta conta (vapt.tela.rascunho.par_lido)."""
+    return _com_o_passo_2(pasta, ctx, rascunho)[0]
+
+
+def _com_o_passo_2(pasta, ctx, rascunho=None):
+    """(contexto, entrou): o contexto de com_o_passo_2_do_rascunho e se o passo 2 do rascunho entrou nele. entrou e
+    False sem passo 2 no rascunho ou com ele recusado pela conferencia do motor: o contexto e o de antes. A montagem
+    guarda entrou na chave da base e no passo 3 (passo_2_aplicado)."""
     from vapt.derivacao import nucleo as nd
-    conferido = conferencia_do_passo_2(pasta, ctx)
-    if conferido is None or conferido[1]:
-        return ctx
+    conferido = conferencia_do_passo_2(pasta, ctx, rascunho)
+    if not _entrou(conferido):
+        return ctx, False
     novo = conferido[0]
     return nd.contexto(ctx['laudo'], novo, ds=ctx['ds'], job_id=ctx['estado']['job_id'], pasta=ctx['pasta'],
                        briefing_sha256=ctx['briefing_sha256'], portao_fontes=ctx['portao_fontes'],
-                       medidas_quebras=ctx['medidas_quebras'], da_tela=True, silhuetas=ctx.get('silhuetas'))
+                       medidas_quebras=ctx['medidas_quebras'], da_tela=True, silhuetas=ctx.get('silhuetas')), True
 
 
-def conferencia_do_passo_2(pasta, ctx):
+def _entrou(conferido):
+    """Se o passo 2 do rascunho entra no contexto, pela conferencia_do_passo_2: existe e o motor nao acha erro."""
+    return conferido is not None and not conferido[1]
+
+
+def _marca_do_passo_2(pasta, rascunho):
+    """Tudo o que a conferencia_do_passo_2 le do rascunho: a assinatura das escolhas e a origem. Com a mesma marca
+    sobre o mesmo contexto, o passo 2 entra ou fica de fora do mesmo jeito. rascunho: o par ja lido nesta conta."""
+    from vapt.tela import rascunho as mod_rascunho
+    dados = mod_rascunho.par_lido(pasta, rascunho)[0] or {}
+    return assinatura_do_passo_2(pasta, rascunho), dados.get('origem')
+
+
+def conferencia_do_passo_2(pasta, ctx, rascunho=None):
     """(briefing com o passo 2 e o Design system do rascunho por cima, erros da conferencia do motor), ou None sem
-    passo 2 no rascunho. Os erros dizem tambem o motivo da espera das Familias (revisao do 0.9.2)."""
+    passo 2 no rascunho. Os erros dizem tambem o motivo da espera das Familias (revisao do 0.9.2). rascunho: o par ja
+    lido nesta conta (vapt.tela.rascunho.par_lido)."""
     import copy
 
     from vapt.briefing import modelo as mb
     from vapt.briefing import salvar
-    from vapt.tela import funcoes, rascunho
-    dados, _de_outro = rascunho.ler(pasta, rascunho.laudo_sha256(pasta))
+    from vapt.tela import funcoes
+    from vapt.tela import rascunho as mod_rascunho
+    dados, _de_outro = mod_rascunho.par_lido(pasta, rascunho)
     if not dados or not dados.get('funcoes'):
         return None
     base = ctx['briefing']
@@ -1933,17 +1963,17 @@ def _avisos_do_job(pasta):
     return retomada + historico.avisos(pasta)
 
 
-def com_o_passo_1_do_rascunho(pasta, ctx):
+def com_o_passo_1_do_rascunho(pasta, ctx, rascunho=None):
     """O contexto da derivacao com as escolhas do passo 1 do rascunho da tela (a prancheta e o giro de cada formato;
     vapt.briefing.salvar.escolhas_do_passo_1) por cima do briefing, como "Salvar e seguir" vai gravar. Vale mesmo
     com o passo 2 incompleto: a prancheta escolhe as camadas que o passo 2 mostra. Sem escolha nova, o contexto de
-    antes."""
+    antes. rascunho: o par ja lido nesta conta (vapt.tela.rascunho.par_lido)."""
     from vapt.briefing import modelo as mb
     from vapt.briefing import salvar
     from vapt.derivacao import nucleo as nd
-    from vapt.tela import rascunho
-    dados, _de_outro = rascunho.ler(pasta, rascunho.laudo_sha256(pasta))
-    if not dados or not any(dados.get(k) for k in rascunho.CAMPOS_DO_PASSO_1):
+    from vapt.tela import rascunho as mod_rascunho
+    dados, _de_outro = mod_rascunho.par_lido(pasta, rascunho)
+    if not dados or not any(dados.get(k) for k in mod_rascunho.CAMPOS_DO_PASSO_1):
         return ctx
     tipo = mb.ORIGEM_FIXTURE if dados.get('origem') == mb.ORIGEM_FIXTURE else mb.ORIGEM_DA
     novo = salvar.escolhas_do_passo_1(ctx['briefing'], dados, ctx['laudo'], tipo)
@@ -1954,30 +1984,31 @@ def com_o_passo_1_do_rascunho(pasta, ctx):
                        medidas_quebras=ctx['medidas_quebras'], da_tela=True, silhuetas=ctx.get('silhuetas'))
 
 
-def _sem_passo_2(pasta):
-    """O rascunho da tela ainda nao tem nada do passo 2 nem do Design system."""
-    from vapt.tela import rascunho
-    dados = rascunho.ler(pasta, rascunho.laudo_sha256(pasta))[0] or {}
-    return not any(dados.get(k) for k in rascunho.CAMPOS_DO_PASSO_2)
+def _sem_passo_2(pasta, rascunho=None):
+    """O rascunho da tela ainda nao tem nada do passo 2 nem do Design system. rascunho: o par ja lido nesta conta
+    (vapt.tela.rascunho.par_lido)."""
+    from vapt.tela import rascunho as mod_rascunho
+    dados = mod_rascunho.par_lido(pasta, rascunho)[0] or {}
+    return not any(dados.get(k) for k in mod_rascunho.CAMPOS_DO_PASSO_2)
 
 
-def _escolhas_do_passo_1(pasta):
+def _escolhas_do_passo_1(pasta, rascunho=None):
     import json
 
-    from vapt.tela import rascunho
-    dados = rascunho.ler(pasta, rascunho.laudo_sha256(pasta))[0] or {}
-    return json.dumps({k: dados.get(k) for k in rascunho.CAMPOS_DO_PASSO_1}, sort_keys=True)
+    from vapt.tela import rascunho as mod_rascunho
+    dados = mod_rascunho.par_lido(pasta, rascunho)[0] or {}
+    return json.dumps({k: dados.get(k) for k in mod_rascunho.CAMPOS_DO_PASSO_1}, sort_keys=True)
 
 
-def assinatura_do_passo_2(pasta):
+def assinatura_do_passo_2(pasta, rascunho=None):
     """A prancheta, o giro (passo 1), o passo 2 e o Design system do rascunho da tela agora, em texto canonico (as
     familias ficam de fora): quando muda, o passo 3 e montado de novo (montar, atualizar). pasta None: a assinatura do
-    rascunho sem escolha nenhuma."""
+    rascunho sem escolha nenhuma. rascunho: o par ja lido nesta conta (vapt.tela.rascunho.par_lido)."""
     import json
 
-    from vapt.tela import rascunho
-    dados = None if pasta is None else rascunho.ler(pasta, rascunho.laudo_sha256(pasta))[0]
-    return json.dumps({k: (dados or {}).get(k) or {} for k in rascunho.CAMPOS_DAS_ESCOLHAS}, sort_keys=True)
+    from vapt.tela import rascunho as mod_rascunho
+    dados = None if pasta is None else mod_rascunho.par_lido(pasta, rascunho)[0]
+    return json.dumps({k: (dados or {}).get(k) or {} for k in mod_rascunho.CAMPOS_DAS_ESCOLHAS}, sort_keys=True)
 
 
 def espera_do_passo_3(pasta, ctx):
@@ -1986,13 +2017,14 @@ def espera_do_passo_3(pasta, ctx):
     return espera_e_motivo(pasta, ctx)[0]
 
 
-def espera_e_motivo(pasta, ctx):
+def espera_e_motivo(pasta, ctx, rascunho=None):
     """(aviso do passo 3 que espera ou None, motivo ou None). O motivo (revisao 0.9.3) e o que a pagina usa para nunca
     contradizer o servidor: {'codigo', 'texto', 'curto', 'passo', 'camadas', 'funcoes'}, com o passo onde a espera se
     resolve ('lido', 'funcoes', 'design', 'pecas' ou None), o nome das camadas e as funcoes envolvidas (a pagina marca os
-    cartoes do Design system delas)."""
+    cartoes do Design system delas). rascunho: o par ja lido nesta conta (vapt.tela.rascunho.par_lido)."""
     from vapt.briefing import modelo as mb
-    from vapt.tela import funcoes, rascunho
+    from vapt.tela import funcoes
+    from vapt.tela import rascunho as mod_rascunho
     if not ctx['briefing']['formatos']:
         return SEM_FORMATOS, _motivo(MOTIVO_SEM_FORMATOS, SEM_FORMATOS, CURTO_SEM_FORMATOS, 'lido')
     erros = mb.conferir(ctx['laudo'], ctx['briefing'], ctx['estado']['job_id'])
@@ -2001,7 +2033,8 @@ def espera_e_motivo(pasta, ctx):
     quadro = next((e for e in erros if e['codigo'] in (vmot.QUADRO_SEM_ESCOLHA, 'quadro_invalido')), None)
     if quadro is not None:
         return AGUARDA_QUADRO, motivo_da_conferencia([quadro], ctx['laudo'])
-    dados, _de_outro = rascunho.ler(pasta, rascunho.laudo_sha256(pasta))
+    rascunho = mod_rascunho.par_lido(pasta, rascunho)
+    dados, _de_outro = rascunho
     pend = funcoes.pendencias(ctx['laudo'], dados or {}, ctx['info'].get('quadro'))
     if pend:
         primeira = pend[0]
@@ -2010,7 +2043,7 @@ def espera_e_motivo(pasta, ctx):
         return AGUARDA_PASSO_2, _motivo(MOTIVO_PASSO_2_INCOMPLETO, AGUARDA_PASSO_2, CURTO_PASSO_2, passo,
                                         funcoes=[f] if f else [])
     # o motivo vem da conferencia do briefing com o passo 2 do rascunho por cima (o ctx pode ser o de antes dele)
-    conferido = conferencia_do_passo_2(pasta, ctx)
+    conferido = conferencia_do_passo_2(pasta, ctx, rascunho)
     briefing = conferido[0] if conferido else ctx['briefing']
     try:
         resolvidas = mb.resolver(ctx['laudo'], briefing)[0]
@@ -2611,44 +2644,63 @@ def montar(pasta):
     'familias', 'elementos', 'atualizar', 'sugestoes', 'copiar'}. copiar(destino, origem): a copia do layout de outra
     familia (decisao 215; vapt.tela.edicao.Editor.copia_entre_familias), None na espera. editar(dados, origem) e a
     previa da edicao por familia
-    (vapt.tela.edicao.Editor.previa); familias: {id: {'formatos', 'versoes', 'pecas', 'por_confirmar', 'aviso'}}
-    para o ato de confirmar a familia (o id e o que o job ja conhece para esses formatos; familias_conhecidas e abas);
+    (vapt.tela.edicao.Editor.previa); familias: {id: vapt.tela.forma.Familia}, o registro que os atos, o servidor e o
+    salvar leem (o id e o que o job ja conhece para esses formatos; familias_conhecidas e abas);
     elementos: {id: [layer_ids]} da mestre da tela (None enquanto o passo 3 espera), que o rascunho usa para conferir
     a quebra de linha. ErroTela com o motivo (texto fixo do
-    motor) quando o job nao tem o que mostrar. recarregar() refaz o passo 1, a lista do que falta e a frase de cada familia (aviso; a familia
-    confirmada deixa de dizer que mudou) depois de um ato da tela, sem derivar de novo: as composicoes e os ids das
-    familias seguem os da abertura. atualizar() monta tudo de novo quando o passo 2 do rascunho mudou desde
-    esta montagem (None quando nao mudou): o GET do estado leva o passo 3 novo a pagina, sem abrir a tela de novo.
+    motor) quando o job nao tem o que mostrar.
+
+    A montagem tem duas partes. A base (_base) e a parte cara: o contexto, a derivacao em memoria, as previas, as
+    galerias, as abas, o Editor e o registro das familias. O estado (_estado) e a parte barata: o passo 1, o painel,
+    as confirmadas, o que falta, a frase de cada familia, a situacao do briefing e o passo 3. montar e a base mais o
+    estado. recarregar() refaz o estado sobre a mesma base, com o rascunho de agora, depois de um ato da tela: as
+    composicoes e os ids das familias seguem os da abertura. atualizar() compara a chave da base (os arquivos do job,
+    a estrutura das familias, o passo 1 e o passo 2 que entrou) com a de agora: diferente, monta tudo de novo; igual,
+    devolve o conteudo com o estado refeito quando as escolhas do rascunho mudaram, ou None. O GET do estado leva o
+    passo 3 novo a pagina, sem abrir a tela de novo.
 
     No job novo, sem briefing confirmado, a tela parte do briefing de partida (vapt.briefing.modelo.partida: os
     formatos das specs do job e tudo o mais pendente), e nada e gravado na abertura. Enquanto o passo 2 nao passa na
     conferencia do motor, o passo 3 espera (estado passo_3), sem familia nem previa."""
+    from vapt.sugestao import pacote as sugestao_pacote
+    pasta = Path(pasta).resolve()
+    # a fase specs atrasada so pelo mapeamento do Claude e refeita aqui, antes de a tela recusar por fase
+    # desatualizada: o DA nunca precisa do terminal (revisao 2 da correcao A do M7c, E1)
+    sugestao_pacote.curar_specs(pasta)
+    base = _base(pasta)
+    return _conteudo(base, _estado(base, base.rascunho, base.estado_job))
+
+
+def _base(pasta):
+    """A parte cara da montagem (montar), feita uma vez por montagem: o rascunho lido sob a Trava, o contexto com os
+    passos 1 e 2 dele, a derivacao em memoria, as previas, as galerias, as abas, o Editor e o registro das familias.
+    O estado fixo (fixo) e o que nao muda sem a base mudar. chave: o que a base usou do job e do rascunho
+    (_chave_de_agora); outra chave pede outra base."""
+    from types import SimpleNamespace
+
+    from vapt.briefing import modelo as mb
     from vapt.derivacao import formatos as mf
     from vapt.derivacao import nucleo as nd
     from vapt.fontes import casamento
     from vapt.job import nucleo
-    pasta = Path(pasta).resolve()
-    from vapt.briefing import modelo as mb
-    from vapt.sugestao import pacote as sugestao_pacote
-    # a fase specs atrasada so pelo mapeamento do Claude e refeita aqui, antes de a tela recusar por fase
-    # desatualizada: o DA nunca precisa do terminal (revisao 2 da correcao A do M7c, E1)
-    sugestao_pacote.curar_specs(pasta)
-    assinatura = assinatura_do_passo_2(pasta)
-    passo_1 = _escolhas_do_passo_1(pasta)
+    from vapt.tela import rascunho as mod_rascunho
     try:
         with nucleo.Trava(pasta):
             estado_job = nucleo.ler_estado(pasta)
             # os arquivos do job desta montagem: o ato de spec da tela (ou outro que mude o laudo, as specs, o design
             # system ou as fontes) pede a tela montada de novo no proximo GET do estado (atualizar)
             arquivos_feitos = mb.hashes_atuais(pasta)
+            # o rascunho da tela e lido uma vez, sob a Trava, e todo o estado sai deste retrato: o autosave que grava
+            # no meio da montagem fica para o proximo GET (atualizar compara a chave e as escolhas com ele)
+            rascunho_lido = mod_rascunho.par_lido(pasta)
+            marca = _marca_do_passo_2(pasta, rascunho_lido)
+            assinatura = marca[0]
+            passo_1 = _escolhas_do_passo_1(pasta, rascunho_lido)
             ctx_gravado = nd.preparar(pasta, partida=True)
             # a prancheta e o giro do passo 1 valem antes do passo 2: a prancheta escolhe as camadas que ele mostra
-            ctx_base = com_o_passo_1_do_rascunho(pasta, ctx_gravado)
-            ctx = com_o_passo_2_do_rascunho(pasta, ctx_base)
-            # o passo 3 mostra o passo 2 do rascunho (ou o rascunho nao tem passo 2): a pagina tira o aviso de que as
-            # familias ainda sao as de antes
-            aplicado = ctx is not ctx_base or _sem_passo_2(pasta)
-            espera, motivo_da_espera = espera_e_motivo(pasta, ctx)
+            ctx_base = com_o_passo_1_do_rascunho(pasta, ctx_gravado, rascunho_lido)
+            ctx, entrou = _com_o_passo_2(pasta, ctx_base, rascunho_lido)
+            espera, _motivo_da_espera = espera_e_motivo(pasta, ctx, rascunho_lido)
             specs, arquivo_specs = mf.specs_do_job(pasta)
             params = mf.parametros(pasta, ctx['briefing'])
             if espera is None:
@@ -2660,7 +2712,6 @@ def montar(pasta):
                 r = {'formatos': {}, 'devolucoes': [], 'kv': None}
             fontes, lista_fontes, faces = fontes_do_job(pasta, estado_job)
             assets, asset_por_camada = assets_das_camadas(pasta, ctx['laudo'])
-            lido_ = lido(pasta, estado_job, ctx['laudo'], ctx['briefing'], r['formatos'], lista_fontes)
     except nd.ErroDerivacao as e:
         raise ErroTela(str(e), e.motivo) from None
     except nucleo.ErroJob as e:
@@ -2673,28 +2724,21 @@ def montar(pasta):
         return f['id'] if f is not None and f['id'] in fontes else None
 
     from vapt.tela import edicao
+    from vapt.tela import forma
     from vapt.tela import funcoes as funcoes_da_tela
     b, laudo = ctx['briefing'], ctx['laudo']
-    base = pecas_base(laudo, asset_por_camada, face_de)
-
-    def com_previas_dos_quadros(l):
-        # a previa de cada prancheta no passo 1: as camadas dela como estao no KV, so desenho
-        for q in l['quadros']:
-            q['palco'] = palco_do_documento(laudo, base, ctx['resolvidas'], q['id'])
-        return l
-    com_previas_dos_quadros(lido_)
-    previas = {fid: palco(d, r['kv'], laudo, base) for fid, d in r['formatos'].items()}
+    pecas_do_kv = pecas_base(laudo, asset_por_camada, face_de)
+    previas = {fid: palco(d, r['kv'], laudo, pecas_do_kv) for fid, d in r['formatos'].items()}
     brutos = {}
     gals = {}
     # os ids das familias que o job ja conhece: cada id fica com os formatos dele, e nao com a posicao do grupo
-    conhecidas = familias_conhecidas(pasta)
-    editadas, cedidos = marcas_das_familias(pasta)
+    conhecidas = familias_conhecidas(pasta, rascunho_lido)
+    editadas, cedidos = marcas_das_familias(pasta, rascunho_lido)
     # decisao 199 (0.10.0): o arquivo de edicao gravado de cada familia e os arquivos separados em familia propria;
     # decisao 208: os que o DA juntou de volta depois que a regra do tamanho os separou
-    from vapt.tela import rascunho as mod_rascunho
-    arquivos_gravados, separados, juntados = mod_rascunho.estrutura(pasta)
+    arquivos_gravados, separados, juntados = mod_rascunho.estrutura(pasta, rascunho_lido)
     if espera is None:
-        gals = galerias(ctx, r['kv'], laudo, base, r['formatos'],
+        gals = galerias(ctx, r['kv'], laudo, pecas_do_kv, r['formatos'],
                         abas(laudo, b, r['formatos'], conhecidas=conhecidas, editadas=editadas, cedidos=cedidos,
                              arquivos=arquivos_gravados, separados=separados, juntados=juntados),
                         specs=specs, arquivo_specs=arquivo_specs, params=params, brutos=brutos)
@@ -2704,202 +2748,259 @@ def montar(pasta):
         dv['texto'] = texto_da_devolucao(dv['motivo'], len(gal['variantes']))
     n_variantes = {fid: len(gal['variantes']) for fid, gal in gals.items()}
     quadro = ctx['info'].get('quadro')
-    kv_palco = palco_kv(r['kv'], laudo, base) if espera is None else \
-        palco_do_documento(laudo, base, ctx['resolvidas'], quadro)
-    estado = {'esquema': ESQUEMA, 'job_id': estado_job['job_id'], 'somente_leitura': True,
-              'briefing_origem': b['cabecalho']['origem'],
-              'mestre': {'largura': laudo['documento']['largura'], 'altura': laudo['documento']['altura']},
-              'orientacoes': abas(laudo, b, r['formatos'], n_variantes, conhecidas, editadas, cedidos,
-                                  arquivos_gravados, separados, juntados),
-              'fontes': lista_fontes,
-              'assets': [{'id': i} for i in sorted(assets)], 'devolucoes': len(r['devolucoes']),
-              'lido': lido_,
-              'funcoes': {'arvore': arvore(laudo, b, ctx['resolvidas'], quadro),
-                          'resumo': resumo_das_funcoes(b, ctx['resolvidas']), 'palco_kv': kv_palco,
-                          'decisoes': decisoes_do_passo_2(laudo, quadro)},
-              'passo_3': passo_3_na_tela(espera, motivo_da_espera, aplicado),
-              'faltam': [],
-              # a tolerancia da intencao de alinhamento e os limites do tamanho no palco (M7b, D3)
-              'edicao': {'tolerancia_alinhamento': limites.valor('derivacao.alinhamento_intencao_tolerancia'),
-                         # a folga, em px da peca, do elemento que chega a borda: a mesma da derivacao e do render
-                         'tolerancia_borda_px': limites.valor('derivacao.enquadramento_tolerancia_px'),
-                         'escala_min': limites.valor('tela.escala_min'),
-                         'escala_max': limites.valor('tela.escala_max'),
-                         # decisao 222: quem pode achatar ou esticar, e a frase de quem nao pode (fora do palco: o
-                         # hash dos layouts nao muda)
-                         'esticar': esticar_na_tela((r['kv'] or {}).get('elementos') or [])}}
+    kv_palco = palco_kv(r['kv'], laudo, pecas_do_kv) if espera is None else \
+        palco_do_documento(laudo, pecas_do_kv, ctx['resolvidas'], quadro)
+    # a frase de cada grupo (aviso) e a reconfirmacao saem do rascunho: o estado as refaz (_estado)
+    orientacoes = abas(laudo, b, r['formatos'], n_variantes, conhecidas, editadas, cedidos, arquivos_gravados,
+                       separados, juntados)
     familias = {g['id']: [x['id'] for co in g['composicoes'] for x in co['formatos']]
-                for o in estado['orientacoes'] for g in o['grupos']}
-    # o nome de cada arquivo para o DA nas frases (revisao da 0.10.0)
-    nomes_dos_formatos_do_job = nomes_dos_formatos_da_derivacao(r['formatos'], [f['id'] for f in b['formatos']])
-    avisos = {g['id']: g['aviso'] for o in estado['orientacoes'] for g in o['grupos']}
-    grupos_da_tela = {g['id']: g for o in estado['orientacoes'] for g in o['grupos']}
+                for o in orientacoes for g in o['grupos']}
+    grupos_da_tela = {g['id']: g for o in orientacoes for g in o['grupos']}
     # decisao 199: o arquivo de edicao de cada familia como a tela mostra (o gravado ou a regra)
     arquivos = {gid: g['arquivo_de_edicao'] for gid, g in grupos_da_tela.items()}
-    from vapt.briefing import salvar
 
     # M7c, S4: a leitura das sugestoes do KV de agora (a rota /api/sugestoes e o salvar); a situacao do briefing usa a
     # mesma (0.18.0)
     def ler_sugestoes():
         return funcoes_da_tela.sugestoes_na_tela(pasta)
-    # a familia de onde cada uma saiu, como a tela mostra e o "Salvar e seguir" grava (com a da regra do tamanho,
-    # decisao 208): a situacao do briefing compara com o mesmo
-    separado_de = {gid: g.get('separado_de') for gid, g in grupos_da_tela.items()}
-    estado['briefing'] = dict(salvar.situacao_na_tela(pasta, familias, sugestoes=ler_sugestoes,
-                                                      separado_de=separado_de),
-                              avisos=_avisos_do_job(pasta))
-    # a aprovacao de cada formato do briefing (M7b, B4): aprovado, caiu (com o campo e o motivo para o DA) ou sem
-    # aprovacao, e o painel de situacao por formato (M7b, B5), medidos a cada montagem e depois de cada ato
-    # (recarregar)
-    lidas = {}
-    estado['painel'], estado['aprovacoes'] = _painel_e_aprovacoes(pasta, lidas)
-
-    def com_os_layouts_salvos(lidas):
-        # a previa do layout salvo de cada formato (o passo 5; revisao do M7b, fase B) vai no mesmo dict que o
-        # servidor serve em /api/previa/<id>, na chave 'salvo'. A chave existe desde a montagem e so o valor troca
-        # depois de cada ato: a leitura da rota nunca ve o dict mudar de tamanho
-        salvos = palcos_salvos({fid: lidas.get(fid) for fid in previas}, r['kv'], laudo, base, pasta=pasta) \
-            if r['kv'] is not None else {}
-        for fid, p in previas.items():
-            p['salvo'] = salvos.get(fid)
-    com_os_layouts_salvos(lidas)
     if espera is not None:
         editor = None
     else:
-        editor = edicao.Editor(ctx, r['kv'], laudo, base, r['formatos'], brutos, familias,
+        editor = edicao.Editor(ctx, r['kv'], laudo, pecas_do_kv, r['formatos'], brutos, familias,
                                [f for f in faces if f['id'] in fontes], specs=specs, arquivo_specs=arquivo_specs,
                                params=params, arquivos=arquivos)
-    versoes = {gid: sorted(editor.versoes(gid)) if editor else [] for gid in familias}
-    # decisao 215: as familias de onde cada familia pode copiar o layout (as da mesma orientacao que passam na regra do
-    # tamanho, sem a mestre propria; Editor.origens_da_copia), vazio na espera. Dependem so da estrutura e dos quadros:
-    # o recarregar nao as refaz
-    orientacao_de = {g['id']: o['id'] for o in estado['orientacoes'] for g in o['grupos']}
-    irmas = {g['id']: [x['id'] for x in o['grupos']] for o in estado['orientacoes'] for g in o['grupos']}
-    copiar_de = {gid: editor.origens_da_copia(gid, irmas.get(gid) or []) if editor else [] for gid in familias}
+    # cada familia num registro so (vapt.tela.forma), o que os atos, o servidor e o salvar leem dela. A galeria, a
+    # partida e as origens da copia (decisao 215: as da mesma orientacao que passam na regra do tamanho, sem a mestre
+    # propria; Editor.origens_da_copia) ficam vazias na espera. Dependem so da estrutura e dos quadros: o estado
+    # nao as refaz
+    pendentes = por_confirmar(r['formatos'])
+    registros = {}
+    for o in orientacoes:
+        irmas = [x['id'] for x in o['grupos']]
+        for g in o['grupos']:
+            gid = g['id']
+            versoes = sorted(editor.versoes(gid)) if editor else []
+            registros[gid] = forma.familia(
+                g, o['id'], familias[gid], versoes=versoes,
+                partida=editor.versao_de_partida(gid) if editor else None,
+                pecas=impressao_das_pecas(familias[gid], r['formatos'], versoes, arquivo=arquivos.get(gid)),
+                por_confirmar=pendentes, copiar_de=editor.origens_da_copia(gid, irmas) if editor else [])
     # decisao 219: a familia fora da oferta dos apagados de outra familia (como origem e como destino), pela regra da
-    # copia (Editor.fora_da_copia); True na espera. Tambem so da estrutura e dos quadros: o recarregar nao a refaz
-    fora_do_c = {gid: editor.fora_da_copia(gid) if editor else True for gid in familias}
-    estado['orientacoes'] = [dict(o, grupos=[dict(g, copiar_de=copiar_de.get(g['id']) or [],
-                                                  fora_do_c=fora_do_c.get(g['id'], True)) for g in o['grupos']])
-                             for o in estado['orientacoes']]
-    pecas = {gid: impressao_das_pecas(fids, r['formatos'], versoes[gid], arquivo=arquivos.get(gid))
-             for gid, fids in familias.items()}
-    confirmadas = familias_confirmadas(pasta, familias, por_confirmar(r['formatos']), pecas)
-    estado['faltam'] = faltam(lido_, r['formatos'], n_variantes, familias, confirmadas, arquivos)
-    # decisao 219: as familias que o servidor conta como confirmadas; so delas a pagina oferece os apagados
-    estado['confirmadas'] = sorted(confirmadas)
+    # copia (Editor.fora_da_copia); True na espera. Tambem so da estrutura e dos quadros: o estado nao a refaz
+    orientacoes = [dict(o, grupos=[dict(g, copiar_de=registros[g['id']]['copiar_de'],
+                                        fora_do_c=editor.fora_da_copia(g['id']) if editor else True)
+                                   for g in o['grupos']])
+                   for o in orientacoes]
+    fixo = {'esquema': ESQUEMA, 'job_id': estado_job['job_id'], 'somente_leitura': True,
+            'briefing_origem': b['cabecalho']['origem'],
+            'mestre': {'largura': laudo['documento']['largura'], 'altura': laudo['documento']['altura']},
+            'orientacoes': orientacoes,
+            'fontes': lista_fontes,
+            'assets': [{'id': i} for i in sorted(assets)], 'devolucoes': len(r['devolucoes']),
+            'funcoes': {'arvore': arvore(laudo, b, ctx['resolvidas'], quadro),
+                        'resumo': resumo_das_funcoes(b, ctx['resolvidas']), 'palco_kv': kv_palco,
+                        'decisoes': decisoes_do_passo_2(laudo, quadro)},
+            # a tolerancia da intencao de alinhamento e os limites do tamanho no palco (M7b, D3)
+            'edicao': {'tolerancia_alinhamento': limites.valor('derivacao.alinhamento_intencao_tolerancia'),
+                       # a folga, em px da peca, do elemento que chega a borda: a mesma da derivacao e do render
+                       'tolerancia_borda_px': limites.valor('derivacao.enquadramento_tolerancia_px'),
+                       'escala_min': limites.valor('tela.escala_min'),
+                       'escala_max': limites.valor('tela.escala_max'),
+                       # decisao 222: quem pode achatar ou esticar, e a frase de quem nao pode (fora do palco: o
+                       # hash dos layouts nao muda)
+                       'esticar': esticar_na_tela((r['kv'] or {}).get('elementos') or [])}}
+    # a chave da base, parte a parte como _chave_de_agora a refaz: o passo 2 so conta quando entrou no contexto. Fora
+    # dele, a mudanca do passo 2 refaz so o estado (o passo 3 que espera)
+    chave = {'arquivos': arquivos_feitos,
+             'estrutura': _estrutura_efetiva(pasta, rascunho_lido, familias, arquivos),
+             'passo_1': passo_1,
+             'passo_2': assinatura if entrou else None}
+    return SimpleNamespace(
+        pasta=pasta, rascunho=rascunho_lido, estado_job=estado_job, assinatura=assinatura, chave=chave,
+        ctx_base=ctx_base, ctx=ctx, passo_2_entrou=entrou,
+        # as marcas do passo 2 com o que a conferencia deu para elas (_chave_de_agora): a da base e a ultima vista
+        passo_2_da_base=(marca, entrou), passo_2_visto=(marca, entrou),
+        laudo=laudo, briefing=b, formatos=r['formatos'],
+        kv=r['kv'], fontes=fontes, lista_fontes=lista_fontes, assets=assets, pecas_do_kv=pecas_do_kv,
+        previas=previas, n_variantes=n_variantes, familias=familias, arquivos=arquivos,
+        # a familia de onde cada uma saiu, como a tela mostra e o "Salvar e seguir" grava (com a da regra do tamanho,
+        # decisao 208): a situacao do briefing compara com o mesmo
+        separado_de={gid: g.get('separado_de') for gid, g in grupos_da_tela.items()},
+        # o nome de cada arquivo para o DA nas frases (revisao da 0.10.0)
+        nomes=nomes_dos_formatos_da_derivacao(r['formatos'], [f['id'] for f in b['formatos']]),
+        pendentes=pendentes, impressoes={gid: f['pecas'] for gid, f in registros.items()}, registros=registros,
+        editor=editor, ler_sugestoes=ler_sugestoes, fixo=fixo)
 
-    def com_a_reconfirmacao(orientacoes):
-        # revisao da 0.10.0 (decisao 199, 5): o arquivo de edicao que saiu da familia editada pede a confirmacao de
-        # novo, e a tela diz por que (reconfirmar), com os nomes dos dois arquivos, ate o DA confirmar de novo
-        dados_r, _de_outro = mod_rascunho.ler(pasta, mod_rascunho.laudo_sha256(pasta))
-        fams_r = (dados_r or {}).get('familias') or {}
 
-        def frase(g):
-            t = arquivo_trocado(fams_r.get(g['id']), g)
-            if not t:
-                return ''
-            return frase_do_arquivo_trocado(t['de'], t['para'], nomes_dos_formatos_do_job, t.get('copia'))
-        return [dict(o, grupos=[dict(g, reconfirmar=frase(g)) for g in o['grupos']]) for o in orientacoes]
-    estado['orientacoes'] = com_a_reconfirmacao(estado['orientacoes'])
+def _estado(base, rascunho, estado_job=None):
+    """A parte barata da montagem (montar): o estado da tela sobre a base (_base) com o rascunho lido (o par de
+    vapt.tela.rascunho.par_lido). Refaz o passo 1, o painel e as aprovacoes, a previa do layout salvo, as
+    confirmadas, o que falta, a frase e a reconfirmacao de cada familia, a situacao do briefing e o passo 3. Nao deriva
+    nem refaz as familias: e o mesmo calculo na montagem, no recarregar e no atualizar que so muda o estado.
+    estado_job: o estado do job ja lido (a montagem o le sob a Trava); None le de novo."""
+    from vapt.briefing import salvar
+    from vapt.job import nucleo
+    pasta = base.pasta
+    if estado_job is None:
+        estado_job = nucleo.ler_estado(pasta)
+    lido_ = _com_previas_dos_quadros(base, lido(pasta, estado_job, base.laudo, base.briefing, base.formatos,
+                                                base.lista_fontes))
+    # a aprovacao de cada formato do briefing (M7b, B4): aprovado, caiu (com o campo e o motivo para o DA) ou sem
+    # aprovacao, e o painel de situacao por formato (M7b, B5), medidos a cada montagem e depois de cada ato
+    lidas = {}
+    painel, aprovacoes = _painel_e_aprovacoes(pasta, lidas)
+    _com_os_layouts_salvos(base, lidas)
+    confirmadas = familias_confirmadas(pasta, base.familias, base.pendentes, base.impressoes, rascunho)
+    # a frase de cada familia segue o rascunho de agora (a familia confirmada deixa de dizer que mudou); os ids e os
+    # formatos ficam os da base
+    avisos = avisos_das_familias(pasta, base.familias, base.nomes, rascunho)
+    orientacoes = _com_a_reconfirmacao(base, [dict(o, grupos=[dict(g, aviso=avisos[g['id']]) for g in o['grupos']])
+                                              for o in base.fixo['orientacoes']], rascunho)
+    # o passo 3 mostra o passo 2 do rascunho (ou o rascunho nao tem passo 2): a pagina tira o aviso de que as
+    # familias ainda sao as de antes. A espera e o motivo saem do contexto da base com o rascunho de agora
+    espera, motivo = espera_e_motivo(pasta, base.ctx, rascunho)
+    aplicado = base.passo_2_entrou or _sem_passo_2(pasta, rascunho)
+    return dict(base.fixo, orientacoes=orientacoes, lido=lido_, passo_3=passo_3_na_tela(espera, motivo, aplicado),
+                faltam=faltam(lido_, base.formatos, base.n_variantes, base.familias, confirmadas, base.arquivos),
+                briefing=dict(salvar.situacao_na_tela(pasta, base.familias, sugestoes=base.ler_sugestoes,
+                                                      separado_de=base.separado_de, rascunho=rascunho),
+                              avisos=_avisos_do_job(pasta)),
+                painel=painel, aprovacoes=aprovacoes,
+                # decisao 219: as familias que o servidor conta como confirmadas; so delas a pagina oferece os apagados
+                confirmadas=sorted(confirmadas))
 
-    def com_os_avisos_de_agora():
-        # a familia confirmada (ou mexida) depois da montagem: os ids e os formatos ficam, e so a frase de cada uma
-        # segue o rascunho de agora, no estado e no que os atos leem (conteudo['familias'])
-        agora = avisos_das_familias(pasta, familias, nomes_dos_formatos_do_job)
-        for gid, aviso in agora.items():
-            conteudo['familias'][gid]['aviso'] = aviso
-        return com_a_reconfirmacao([dict(o, grupos=[dict(g, aviso=agora[g['id']]) for g in o['grupos']])
-                                    for o in estado['orientacoes']])
+
+def _com_previas_dos_quadros(base, lido_):
+    # a previa de cada prancheta no passo 1: as camadas dela como estao no KV, so desenho
+    for q in lido_['quadros']:
+        q['palco'] = palco_do_documento(base.laudo, base.pecas_do_kv, base.ctx['resolvidas'], q['id'])
+    return lido_
+
+
+def _com_os_layouts_salvos(base, lidas):
+    # a previa do layout salvo de cada formato (o passo 5; revisao do M7b, fase B) vai no mesmo dict que o servidor
+    # serve em /api/previa/<id>, na chave 'salvo'. A chave existe desde a montagem e so o valor troca depois de cada
+    # ato: a leitura da rota nunca ve o dict mudar de tamanho
+    salvos = palcos_salvos({fid: lidas.get(fid) for fid in base.previas}, base.kv, base.laudo, base.pecas_do_kv,
+                           pasta=base.pasta) if base.kv is not None else {}
+    for fid, p in base.previas.items():
+        p['salvo'] = salvos.get(fid)
+
+
+def _com_a_reconfirmacao(base, orientacoes, rascunho):
+    # revisao da 0.10.0 (decisao 199, 5): o arquivo de edicao que saiu da familia editada pede a confirmacao de novo,
+    # e a tela diz por que (reconfirmar), com os nomes dos dois arquivos, ate o DA confirmar de novo. rascunho: o par
+    # que a conta ja leu
+    dados_r, _de_outro = rascunho
+    fams_r = (dados_r or {}).get('familias') or {}
+
+    def frase(g):
+        t = arquivo_trocado(fams_r.get(g['id']), g)
+        if not t:
+            return ''
+        return frase_do_arquivo_trocado(t['de'], t['para'], base.nomes, t.get('copia'))
+    return [dict(o, grupos=[dict(g, reconfirmar=frase(g)) for g in o['grupos']]) for o in orientacoes]
+
+
+def _estrutura_efetiva(pasta, rascunho, familias, arquivos):
+    # o arquivo de edicao efetivo de cada familia mostrada (o gravado que ainda esta nela, senao o da base), os
+    # separados e os juntados (decisao 208): a primeira gravacao da familia, que grava o arquivo da regra, nao monta
+    # a tela de novo. rascunho: o par que a conta ja leu
+    from vapt.tela import rascunho as mod_rascunho
+    gravados, seps, junts = mod_rascunho.estrutura(pasta, rascunho)
+    efetivos = {gid: (gravados[gid] if gravados.get(gid) in fids else arquivos.get(gid))
+                for gid, fids in familias.items()}
+    return efetivos, {g: sorted(v) for g, v in seps.items()}, {g: sorted(v) for g, v in junts.items()}
+
+
+def _chave_de_agora(base, pasta):
+    """(chave, rascunho): a chave da base (_base) com o job e o rascunho de agora, e o par lido para ela. As partes
+    vao na ordem do custo, e a primeira diferente da guardada encerra a conta: a chave ja e outra, e a tela e montada
+    de novo. Com os arquivos do job mudados, o rascunho nem e lido (None): a montagem nova le o dela.
+      - arquivos: os hashes do laudo, das specs, do design system e das fontes (o ato de spec do passo 1);
+      - estrutura: o arquivo de edicao efetivo, os separados e os juntados de cada familia (decisoes 199 e 208);
+      - passo_1: a prancheta e o giro do rascunho, que valem antes do passo 2;
+      - passo_2: a assinatura das escolhas quando o passo 2 do rascunho entra no contexto, senao None. O passo 2 que
+        muda e segue sem fechar deixa a chave igual: so o estado muda (o passo 3 que espera).
+    Se o passo 2 entra depende so do contexto da base e da marca do rascunho (_marca_do_passo_2). A marca igual a da
+    base, ou a da ultima conta, ja tem a resposta: o GET sem mudanca nao roda a conferencia do motor. A marca nova roda
+    a conferencia uma vez, sem montar o contexto."""
+    from vapt.briefing import modelo as mb
+    from vapt.tela import rascunho as mod_rascunho
+    chave = {'arquivos': mb.hashes_atuais(pasta)}
+    if chave['arquivos'] != base.chave['arquivos']:
+        return chave, None
+    rascunho = mod_rascunho.par_lido(pasta)
+
+    def passo_2():
+        marca = _marca_do_passo_2(pasta, rascunho)
+        entrou = next((e for m, e in (base.passo_2_da_base, base.passo_2_visto) if m == marca), None)
+        if entrou is None:
+            entrou = _entrou(conferencia_do_passo_2(pasta, base.ctx_base, rascunho))
+            # uma tupla nova de uma vez: o GET de outra thread ve a velha ou a nova, nunca a metade
+            base.passo_2_visto = (marca, entrou)
+        return marca[0] if entrou else None
+    partes = (('estrutura', lambda: _estrutura_efetiva(pasta, rascunho, base.familias, base.arquivos)),
+              ('passo_1', lambda: _escolhas_do_passo_1(pasta, rascunho)),
+              ('passo_2', passo_2))
+    for nome, conta in partes:
+        chave[nome] = conta()
+        if chave[nome] != base.chave[nome]:
+            break
+    return chave, rascunho
+
+
+def _conteudo(base, estado):
+    """O conteudo do servidor (montar) com a base e o estado dados."""
+    from vapt.tela import rascunho as mod_rascunho
+    editor, pasta = base.editor, base.pasta
 
     def recarregar():
-        novo_job = nucleo.ler_estado(pasta)
-        novo_lido = com_previas_dos_quadros(lido(pasta, novo_job, laudo, b, r['formatos'], lista_fontes))
-        lidas_agora = {}
-        painel, aprovacoes = _painel_e_aprovacoes(pasta, lidas_agora)
-        com_os_layouts_salvos(lidas_agora)
-        confirmadas_agora = familias_confirmadas(pasta, familias, por_confirmar(r['formatos']), pecas)
-        return dict(estado, lido=novo_lido, orientacoes=com_os_avisos_de_agora(),
-                    faltam=faltam(novo_lido, r['formatos'], n_variantes, familias, confirmadas_agora, arquivos),
-                    confirmadas=sorted(confirmadas_agora),
-                    briefing=dict(salvar.situacao_na_tela(pasta, familias, sugestoes=ler_sugestoes,
-                                                          separado_de=separado_de),
-                                  avisos=_avisos_do_job(pasta)),
-                    aprovacoes=aprovacoes, painel=painel)
+        # depois de um ato: o estado sobre a mesma base, com o rascunho de depois do ato lido uma vez
+        return _estado(base, mod_rascunho.par_lido(pasta))
 
-    def copiar_com(ed):
-        def copiar(destino, origem):
-            # o rascunho gravado das duas familias agora: a janela confere a vista dela contra ele (vapt.tela.atos)
-            dados_r, _de_outro = mod_rascunho.ler(pasta, mod_rascunho.laudo_sha256(pasta))
-            fams = (dados_r or {}).get('familias') or {}
-            # resposta 1 do Duda (26/11): a origem menor que o destino vem da copia (origem_menor, Editor._copiar)
-            return ed.copia_entre_familias(destino, origem, fams.get(origem) or {}, fams.get(destino) or {})
-        return copiar
+    def copiar(destino, origem):
+        # o rascunho gravado das duas familias agora: a janela confere a vista dela contra ele (vapt.tela.atos)
+        dados_r, _de_outro = mod_rascunho.ler(pasta, mod_rascunho.laudo_sha256(pasta))
+        fams = (dados_r or {}).get('familias') or {}
+        # resposta 1 do Duda (26/11): a origem menor que o destino vem da copia (origem_menor, Editor._copiar)
+        return editor.copia_entre_familias(destino, origem, fams.get(origem) or {}, fams.get(destino) or {})
 
-    conteudo = {'estado': estado, 'previas': previas, 'assets': assets, 'fontes': fontes, 'recarregar': recarregar,
+    conteudo = {'estado': estado, 'previas': base.previas, 'assets': base.assets, 'fontes': base.fontes,
+                'recarregar': recarregar,
                 'editar': editor.previa if editor is not None else _sem_previa,
                 # os elementos da mestre que a tela mostra, para o rascunho conferir a quebra de linha (revisao 2 do C)
-                'elementos': ({e['id']: list(e['layer_ids']) for e in r['kv']['elementos']}
+                'elementos': ({e['id']: list(e['layer_ids']) for e in base.kv['elementos']}
                               if editor is not None else None),
-                'familias': {gid: {'formatos': fids, 'versoes': versoes[gid],
-                                   # n 216 (4): a versao de partida (a 1a sem falha), a da familia nao confirmada cuja
-                                   # versao gravada saiu da galeria (rascunho.versao_na_pagina)
-                                   'partida': editor.versao_de_partida(gid) if editor else None,
-                                   'pecas': pecas[gid],
-                                   'por_confirmar': sorted(set(fids) & por_confirmar(r['formatos'])),
-                                   'aviso': avisos[gid],
-                                   # decisao 199: o arquivo de edicao (o gravado ou a regra), os separados dela e a
-                                   # familia de onde ela saiu, quando o DA a separou; decisao 208: o motivo, quando
-                                   # foi a regra do tamanho que a separou
-                                   'arquivo_de_edicao': arquivos.get(gid),
-                                   'separados': list(grupos_da_tela[gid].get('separados') or []),
-                                   'separado_de': grupos_da_tela[gid].get('separado_de'),
-                                   'separado_por_tamanho': grupos_da_tela[gid].get('separado_por_tamanho'),
-                                   # decisao 215: a orientacao da aba e as familias de onde ela pode copiar o layout
-                                   'orientacao': orientacao_de.get(gid), 'copiar_de': copiar_de.get(gid) or []}
-                             for gid, fids in familias.items()},
+                # {id: vapt.tela.forma.Familia}
+                'familias': base.registros,
                 # decisao 215: a copia do layout de outra familia, com o rascunho gravado das duas (Editor.copia_entre_
                 # familias, guardada no Editor); None na espera
-                'copiar': copiar_com(editor) if editor is not None else None,
+                'copiar': copiar if editor is not None else None,
                 # M7c, S4: a rota leve /api/sugestoes le de novo, a cada pedido, o arquivo validado do KV de agora,
                 # sem gravar nada (vapt.tela.funcoes.sugestoes_na_tela)
-                'sugestoes': ler_sugestoes}
-
-    def atualizador(feita, atual):
-        def atualizar():
-            # cada pedido do estado (e o servidor antes de cada ato): a fase specs atrasada so pelo mapeamento e
-            # refeita, e o rascunho novo pede a tela montada de novo
-            sugestao_pacote.curar_specs(pasta)
-            if mb.hashes_atuais(pasta) != arquivos_feitos:
-                # o laudo, as specs, o design system ou as fontes mudaram com a tela aberta (o ato de spec do passo
-                # 1): os formatos e o briefing de onde a tela parte sao outros
-                return montar(pasta)
-            if estrutura_de_agora() != estrutura_feita:
-                # decisao 199 (0.10.0): o ato da janela trocou o arquivo de edicao ou separou (ou juntou) um arquivo:
-                # as familias da tela sao outras
-                return montar(pasta)
-            nova = assinatura_do_passo_2(pasta)
-            if nova == feita:
-                return None
-            if ctx is ctx_base and _escolhas_do_passo_1(pasta) == passo_1 and                     com_o_passo_2_do_rascunho(pasta, ctx_base) is ctx_base:
-                # o passo 2 mudou e ainda nao fecha, como antes: as familias e as previas sao as mesmas, e so o aviso
-                # do passo 3 muda (sem derivar de novo a cada clique do DA)
-                espera_nova, motivo_novo = espera_e_motivo(pasta, ctx_base)
-                p3 = passo_3_na_tela(espera_nova, motivo_novo, _sem_passo_2(pasta))
-                novo = dict(atual, estado=dict(atual['estado'], passo_3=p3),
-                            recarregar=lambda: dict(recarregar(), passo_3=p3))
-                novo['atualizar'] = atualizador(nova, novo)
-                return novo
-            return montar(pasta)
-        return atualizar
-    def estrutura_de_agora():
-        # o arquivo de edicao efetivo de cada familia mostrada (o gravado que ainda esta nela, senao o de agora), os
-        # separados e os juntados (decisao 208): a primeira gravacao da familia, que grava o arquivo da regra, nao
-        # monta a tela de novo
-        gravados, seps, junts = mod_rascunho.estrutura(pasta)
-        efetivos = {gid: (gravados[gid] if gravados.get(gid) in fids else arquivos.get(gid))
-                    for gid, fids in familias.items()}
-        return efetivos, {g: sorted(v) for g, v in seps.items()}, {g: sorted(v) for g, v in junts.items()}
-    estrutura_feita = estrutura_de_agora()
-    conteudo['atualizar'] = atualizador(assinatura, conteudo)
+                'sugestoes': base.ler_sugestoes}
+    conteudo['atualizar'] = _atualizador(base, base.assinatura, conteudo)
     return conteudo
+
+
+def _atualizador(base, feita, atual):
+    """O atualizar do conteudo atual: feita e a assinatura das escolhas do rascunho que o estado dele usou."""
+    from vapt.sugestao import pacote as sugestao_pacote
+
+    def atualizar():
+        # cada pedido do estado (e o servidor antes de cada ato): a fase specs atrasada so pelo mapeamento e refeita,
+        # e a chave da base decide entre montar de novo, refazer so o estado ou nada
+        sugestao_pacote.curar_specs(base.pasta)
+        chave, agora_r = _chave_de_agora(base, base.pasta)
+        if chave != base.chave:
+            return montar(base.pasta)
+        nova = assinatura_do_passo_2(base.pasta, agora_r)
+        if nova == feita:
+            return None
+        # as escolhas mudaram sem mudar a base (o passo 2 que segue sem fechar): o estado inteiro sai do rascunho de
+        # agora, sem derivar de novo a cada clique do DA. As outras chaves sao as do conteudo atual
+        novo = dict(atual, estado=_estado(base, agora_r))
+        novo['atualizar'] = _atualizador(base, nova, novo)
+        return novo
+    return atualizar

@@ -14,6 +14,7 @@ from apoio import ato_render as aren
 from apoio import derivacao_job as ajder
 from apoio import disparo as adis
 from apoio import escala as aesc
+from apoio import estado_da_tela as aest
 from apoio import galeria as agal
 from apoio import grupo as agru
 from apoio import jobs_da_tela as ajt
@@ -182,6 +183,37 @@ def job_hostil(modelo_hostil, tmp_path):
 @pytest.fixture(scope='module')
 def job_sangria(tmp_path_factory):
     return asan.job_sangria(tmp_path_factory)
+
+
+# os tres jobs das provas do estado da tela (apoio.estado_da_tela), cada caso numa copia nova
+@pytest.fixture(scope='module')
+def modelo_estado_espera(tmp_path_factory):
+    return aest.modelo_espera(tmp_path_factory.mktemp('estado-espera'))
+
+
+@pytest.fixture
+def job_estado_espera(modelo_estado_espera, tmp_path):
+    return aest.espera(modelo_estado_espera, tmp_path)
+
+
+@pytest.fixture(scope='module')
+def modelo_estado_derivado(tmp_path_factory):
+    return aest.modelo_derivado(tmp_path_factory.mktemp('estado-derivado'))
+
+
+@pytest.fixture
+def job_estado_derivado(modelo_estado_derivado, tmp_path):
+    return aest.derivado(modelo_estado_derivado, tmp_path)
+
+
+@pytest.fixture(scope='module')
+def modelo_estado_salvo(tmp_path_factory):
+    return aest.modelo_salvo(tmp_path_factory.mktemp('estado-salvo'))
+
+
+@pytest.fixture
+def job_estado_salvo(modelo_estado_salvo, tmp_path):
+    return aest.salvo(modelo_estado_salvo, tmp_path)
 
 
 @pytest.fixture(scope='module')

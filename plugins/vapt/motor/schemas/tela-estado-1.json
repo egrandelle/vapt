@@ -1,0 +1,288 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:vapt:schema:tela-estado:1",
+  "title": "Estado da tela de briefing (tela-estado/1)",
+  "description": "O estado que o servidor da tela serve em /api/estado (vapt.tela.estado, montar). Nao e arquivo do job: vive so na memoria do servidor e vai para a pagina como JSON. As chaves obrigatorias sao as que a montagem sempre poe. As opcionais sao as que o servidor acrescenta: tarefa e edicao_bloqueada no servidor que grava, render_inacabado na janela aberta depois de um render pela metade, aviso_atualizacao quando a tela nao conseguiu se atualizar. lido, funcoes, painel e aprovacoes ficam soltos: a forma deles e da pagina. O espelho em Python e vapt.tela.forma.Estado. Validado so nos testes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["esquema", "job_id", "somente_leitura", "briefing_origem", "mestre", "orientacoes", "fontes", "assets",
+               "devolucoes", "funcoes", "edicao", "lido", "passo_3", "faltam", "briefing", "painel", "aprovacoes",
+               "confirmadas"],
+  "properties": {
+    "esquema": {"const": "tela-estado/1"},
+    "job_id": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+    "somente_leitura": {"description": "A tela nunca escreve no job por esta chave; os atos passam pelo servidor.", "const": true},
+    "briefing_origem": {"description": "A origem do briefing da tela (o gravado ou o de partida).", "type": "string"},
+    "mestre": {
+      "description": "A medida do KV em pixels.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["largura", "altura"],
+      "properties": {
+        "largura": {"type": "number", "exclusiveMinimum": 0},
+        "altura": {"type": "number", "exclusiveMinimum": 0}
+      }
+    },
+    "orientacoes": {
+      "description": "As abas da tela, na ordem horizontal, quadrado, vertical. Vazia enquanto o passo 3 espera.",
+      "type": "array",
+      "items": {"$ref": "#/$defs/orientacao"}
+    },
+    "fontes": {"type": "array", "items": {"$ref": "#/$defs/fonte"}},
+    "assets": {
+      "description": "Os ids dos PNG das camadas que o servidor serve.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id"],
+        "properties": {"id": {"type": "string"}}
+      }
+    },
+    "devolucoes": {"description": "Quantos formatos a derivacao em memoria devolveu.", "type": "integer", "minimum": 0},
+    "funcoes": {"description": "O passo 2: a arvore das camadas, o resumo, o palco do KV e as decisoes.", "type": "object"},
+    "edicao": {
+      "description": "As tolerancias e os limites da edicao no palco.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tolerancia_alinhamento", "tolerancia_borda_px", "escala_min", "escala_max", "esticar"],
+      "properties": {
+        "tolerancia_alinhamento": {"type": "number"},
+        "tolerancia_borda_px": {"type": "number"},
+        "escala_min": {"type": "number"},
+        "escala_max": {"type": "number"},
+        "esticar": {
+          "description": "Os elementos que podem achatar ou esticar e a frase de cada um que nao pode.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["pode", "frases"],
+          "properties": {
+            "pode": {"type": "array", "items": {"type": "string"}},
+            "frases": {"type": "object", "additionalProperties": {"type": "string"}}
+          }
+        }
+      }
+    },
+    "lido": {"description": "O passo 1: o que o motor leu do job.", "type": "object"},
+    "passo_3": {
+      "description": "Se o passo 3 espera o passo 2, com o texto e o motivo, e se a pagina ja mostra o passo 2 do rascunho.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["aguarda_passo_2", "texto", "passo_2_aplicado", "ir", "motivo"],
+      "properties": {
+        "aguarda_passo_2": {"type": "boolean"},
+        "texto": {"type": "string"},
+        "passo_2_aplicado": {"type": "boolean"},
+        "ir": {"type": ["string", "null"]},
+        "motivo": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/motivo"}]}
+      }
+    },
+    "faltam": {
+      "description": "A lista unica do que falta, cada item com o lugar da tela que leva a ele.",
+      "type": "array",
+      "items": {"$ref": "#/$defs/falta"}
+    },
+    "briefing": {
+      "description": "Se o Salvar e seguir mudaria o briefing gravado, e os avisos do job.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["salvo", "em", "avisos"],
+      "properties": {
+        "salvo": {"type": "boolean"},
+        "em": {"description": "A hora do briefing gravado, ou null sem ele.", "type": ["string", "null"]},
+        "refazer_layout": {"type": "array", "items": {"type": "string"}},
+        "sem_layout": {"type": "array", "items": {"type": "string"}},
+        "avisos": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "painel": {"description": "O passo 5: a situacao de cada formato e o historico do briefing.", "type": "object"},
+    "aprovacoes": {
+      "description": "A situacao da aprovacao de cada formato do briefing, por id.",
+      "type": "object",
+      "additionalProperties": {"type": "object"}
+    },
+    "confirmadas": {
+      "description": "As familias que o servidor conta como confirmadas, em ordem.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"type": "string"}
+    },
+    "tarefa": {
+      "description": "So no servidor que grava: a ultima tarefa longa (vapt.tela.tarefas, vista), ou null.",
+      "oneOf": [{"type": "null"}, {"$ref": "#/$defs/tarefa"}]
+    },
+    "edicao_bloqueada": {"description": "So no servidor que grava: uma tarefa longa esta rodando.", "type": "boolean"},
+    "render_inacabado": {
+      "description": "O aviso do render que a janela anterior deixou pela metade (vapt.tela.tarefas, recuperar).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["texto", "formatos", "quando"],
+      "properties": {
+        "texto": {"type": "string"},
+        "formatos": {"type": "array", "items": {"type": "string"}},
+        "quando": {"type": ["string", "null"]}
+      }
+    },
+    "aviso_atualizacao": {"description": "A frase de que a tela nao conseguiu se atualizar.", "type": "string"}
+  },
+  "$defs": {
+    "orientacao": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "rotulo", "grupos"],
+      "properties": {
+        "id": {"type": "string"},
+        "rotulo": {"type": "string"},
+        "grupos": {"type": "array", "items": {"$ref": "#/$defs/grupo"}}
+      }
+    },
+    "grupo": {
+      "description": "Uma aba de familia. O id e o da familia, e os campos da familia (vapt.tela.forma.Familia) que a pagina le vao aqui.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "proporcao", "escala_pura", "composicoes", "aviso", "arquivo_de_edicao", "separados",
+                   "copiar_de", "fora_do_c", "reconfirmar"],
+      "properties": {
+        "id": {"type": "string"},
+        "proporcao": {
+          "description": "[menor, maior] das composicoes do grupo.",
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {"type": "number"}
+        },
+        "escala_pura": {"type": "boolean"},
+        "composicoes": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/composicao"}},
+        "aviso": {"description": "A frase da familia que mudou de formatos desde a edicao do DA, ou vazia.", "type": "string"},
+        "arquivo_de_edicao": {"description": "Decisao 199: o gravado, enquanto estiver no grupo, senao a regra.", "type": ["string", "null"]},
+        "separados": {"description": "Os arquivos que o DA separou desta familia.", "type": "array", "items": {"type": "string"}},
+        "separado_de": {"description": "A familia de onde esta saiu, pelo DA ou pela regra do tamanho.", "type": "string"},
+        "separado_por_tamanho": {
+          "description": "Decisao 208: por que a regra do tamanho separou esta familia.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["de", "escala", "escala_menor", "arquivo"],
+          "properties": {
+            "de": {"description": "LxA da referencia de onde a familia saiu.", "type": "string"},
+            "escala": {"type": "number"},
+            "escala_menor": {"type": "number"},
+            "arquivo": {"type": "string"}
+          }
+        },
+        "copiar_de": {
+          "description": "Decisao 215: as familias de onde esta pode copiar o layout, cada uma com o arquivo de edicao dela.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["familia", "arquivo"],
+            "properties": {
+              "familia": {"type": "string"},
+              "arquivo": {"type": "string"}
+            }
+          }
+        },
+        "fora_do_c": {"description": "Decisao 219: a familia fica fora da oferta dos apagados de outra familia.", "type": "boolean"},
+        "reconfirmar": {"description": "Por que a familia pede a confirmacao de novo, ou vazia.", "type": "string"}
+      }
+    },
+    "composicao": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "largura", "altura", "proporcao", "escala_pura", "familia", "rotulo_familia", "formatos"],
+      "properties": {
+        "id": {"type": "string"},
+        "largura": {"type": "integer", "minimum": 1},
+        "altura": {"type": "integer", "minimum": 1},
+        "proporcao": {"type": "number"},
+        "escala_pura": {"type": "boolean"},
+        "familia": {"type": "string"},
+        "rotulo_familia": {"type": "string"},
+        "formatos": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/formato"}}
+      }
+    },
+    "formato": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "largura", "altura", "rotacao_graus", "situacao", "caminho", "motivo", "variantes", "nome"],
+      "properties": {
+        "id": {"type": "string"},
+        "largura": {"type": "number"},
+        "altura": {"type": "number"},
+        "rotacao_graus": {"type": "integer"},
+        "situacao": {"type": "string"},
+        "caminho": {"type": ["string", "null"]},
+        "motivo": {"description": "O motivo da devolucao, ou null.", "type": ["string", "null"]},
+        "variantes": {"description": "Quantas versoes a galeria montou.", "type": "integer", "minimum": 0},
+        "nome": {"description": "O nome do arquivo para o DA: a medida e o giro.", "type": "string"}
+      }
+    },
+    "fonte": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "sha256", "formato", "familia_css", "familia", "estilo", "nome_ps"],
+      "properties": {
+        "id": {"type": "string"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "formato": {"type": "string"},
+        "familia_css": {"type": "string"},
+        "familia": {"type": ["string", "null"]},
+        "estilo": {"type": ["string", "null"]},
+        "nome_ps": {"type": ["string", "null"]}
+      }
+    },
+    "motivo": {
+      "description": "Por que o passo 3 espera, sem contradizer o servidor.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["codigo", "texto", "curto", "passo", "camadas", "funcoes"],
+      "properties": {
+        "codigo": {"type": "string"},
+        "texto": {"type": "string"},
+        "curto": {"type": "string"},
+        "passo": {"type": "string"},
+        "camadas": {"type": "array"},
+        "funcoes": {"type": "array"}
+      }
+    },
+    "falta": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["texto", "detalhe", "ir"],
+      "properties": {
+        "texto": {"type": "string"},
+        "detalhe": {"type": "string"},
+        "ir": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["passo"],
+          "properties": {
+            "passo": {"type": "string"},
+            "formato": {"type": "string"}
+          }
+        }
+      }
+    },
+    "tarefa": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "nome", "situacao", "etapa", "etapa_texto", "formato", "formatos", "feitos", "faltam",
+                   "decorrido_s", "texto", "motivo", "resposta"],
+      "properties": {
+        "id": {"type": "string"},
+        "nome": {"type": "string"},
+        "situacao": {"type": "string"},
+        "etapa": {"type": ["string", "null"]},
+        "etapa_texto": {"type": ["string", "null"]},
+        "formato": {"type": ["string", "null"]},
+        "formatos": {"type": "array", "items": {"type": "string"}},
+        "feitos": {"type": "array", "items": {"type": "string"}},
+        "faltam": {"type": "array", "items": {"type": "string"}},
+        "decorrido_s": {"type": "number"},
+        "texto": {"type": ["string", "null"]},
+        "motivo": {"type": ["string", "null"]},
+        "resposta": {"type": ["object", "null"]}
+      }
+    }
+  }
+}

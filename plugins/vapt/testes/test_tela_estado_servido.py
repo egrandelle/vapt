@@ -1,0 +1,276 @@
+# -*- coding: utf-8 -*-
+"""Guarda do estado que a tela serve (vapt.tela.estado), sem Chromium.
+
+Cada caso tira o sha256 do conteudo servido: o conteudo sem as funcoes, em JSON com as chaves ordenadas, os bytes de
+assets e fontes trocados pelo sha deles e a pasta do job e o job_id trocados por marcadores. A hora do Vapt
+(vapt.briefing.modelo.agora) fica parada em aest.HORA na criacao dos jobs e nos atos: o painel mostra a data de cada
+versao do briefing.
+
+Os casos passam pela montagem, pelo recarregar depois de um ato e pelo atualizar (sem mudanca, pelo atalho do passo 3
+e com a estrutura das familias nova) nos tres jobs sinteticos de apoio.estado_da_tela, cada caso numa copia nova. Os
+atos passam pelo servidor da tela no modo de teste, como nos outros testes sem Chromium.
+
+O atalho do passo 3 (o atualizar que refaz so o estado, sem a base) e guardado pela contagem de montagens (te.montar)
+e pelas previas da abertura: no job que espera, montar de novo tambem nao deriva e daria o mesmo conteudo.
+
+Trocar um sha em SHAS pede, na mensagem do commit, a explicacao da diferenca no conteudo servido.
+"""
+import hashlib
+import json
+
+import pytest
+
+from apoio import estado_da_tela as aest
+from apoio import leitura as alei
+from apoio import servidor as asrv
+from apoio.previa import ato
+from vapt import arquivos_do_job
+from vapt.briefing import modelo as mb
+from vapt.derivacao import nucleo as nd
+from vapt.tela import estado as te
+from vapt.tela import rascunho as tr
+
+
+# o sha256 do conteudo servido em cada caso
+SHAS = {
+    # a montagem do job que espera o passo 2, sem familia nem previa; o atualizar sem mudanca deixa o mesmo conteudo
+    'espera_montar': '71d790b4962922820532c43b8b9fc6dbd305c20b441519b3e037151beaac3ee4',
+    # o estado refeito com o passo 2 pela metade no rascunho, pelo recarregar, pelo atalho do passo 3 e pelo
+    # recarregar do atalho: os tres dao o mesmo, e da montagem so muda o passo 3 (passo_2_aplicado False)
+    'espera_recarregar': 'fdde8db749e61f3366182257ecd8c204940693ee0dcc3b2b766ff5dd770c5f55',
+    'espera_atalho_do_passo_3': 'fdde8db749e61f3366182257ecd8c204940693ee0dcc3b2b766ff5dd770c5f55',
+    'espera_recarregar_do_atalho': 'fdde8db749e61f3366182257ecd8c204940693ee0dcc3b2b766ff5dd770c5f55',
+    # a montagem com tres familias derivadas, uma separada pela regra do tamanho, e a horizontal confirmada; o
+    # registro de cada familia (vapt.tela.forma.Familia) sem o aviso, que fica so no grupo do estado
+    'derivado_montar': '95bcc3c02bd6831c01cb3ee859741aa005733309242e1f1853aad07a873ff104',
+    # o estado depois de confirmar a vertical: as duas confirmadas, o que falta, o painel e a frase de cada familia
+    'derivado_recarregar': 'c36e1dfc4d4e12a0c9ed2581921d124112f3dbd94a65c8459b2f662605c49e7e',
+    # a montagem nova depois de "Juntar de volta" na familia que a regra do tamanho separou
+    'derivado_estrutura': '69e7d12ae6901f8c1a22b6f632a8e50569687e94b70fdfff663708a247c53627',
+    # a montagem com o briefing salvo e o passo 2 mudado sem fechar; o atalho do passo 3 e o recarregar dele, com o
+    # passo 2 mudado de novo e ainda sem fechar, dao o mesmo conteudo
+    'salvo_montar': '49566fe88971cddf23061c03f50c1a75d4513746a098e45e4dfa1732173656f4',
+    'salvo_atalho_do_passo_3': '49566fe88971cddf23061c03f50c1a75d4513746a098e45e4dfa1732173656f4',
+    'salvo_recarregar_do_atalho': '49566fe88971cddf23061c03f50c1a75d4513746a098e45e4dfa1732173656f4',
+}
+
+
+def _canonico(v):
+    if isinstance(v, dict):
+        return {str(k): _canonico(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_canonico(x) for x in v]
+    if isinstance(v, (bytes, bytearray)):
+        return 'sha256:' + hashlib.sha256(v).hexdigest()
+    if v is None or isinstance(v, (str, int, float, bool)):
+        return v
+    raise TypeError('tipo fora do conteudo servido: %r' % type(v))
+
+
+def impressao(conteudo, job, base, marcadores=None):
+    """(sha256, texto) do conteudo servido sem as funcoes. A pasta do job e o job_id viram marcadores, e cada texto
+    de marcadores ({texto: marcador}) tambem; nenhum outro caminho da pasta temporaria pode sobrar."""
+    dados = _canonico({k: v for k, v in conteudo.items() if not callable(v)})
+    texto = json.dumps(dados, sort_keys=True, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
+    job = job.resolve()
+    for forma in (str(job), job.as_posix()):
+        texto = texto.replace(json.dumps(forma)[1:-1], '<job>')
+    texto = texto.replace(conteudo['estado']['job_id'], '<job_id>')
+    for de, para in (marcadores or {}).items():
+        texto = texto.replace(de, para)
+    for forma in (str(base.resolve()), base.resolve().as_posix()):
+        assert json.dumps(forma)[1:-1] not in texto, 'sobrou caminho temporario no conteudo servido'
+    return hashlib.sha256(texto.encode('utf-8')).hexdigest(), texto
+
+
+def conferir(caso, conteudo, job, base, marcadores=None):
+    sha, _texto = impressao(conteudo, job, base, marcadores)
+    assert sha == SHAS[caso], '%s: %s' % (caso, sha)
+
+
+@pytest.fixture(autouse=True)
+def _hora_parada():
+    with aest.hora_parada():
+        yield
+
+
+@pytest.fixture
+def raiz(tmp_path_factory):
+    """A pasta temporaria de toda a sessao, onde ficam os modelos e as copias dos jobs."""
+    return tmp_path_factory.getbasetemp()
+
+
+@pytest.fixture
+def derivacoes(monkeypatch):
+    """Quantas vezes a tela derivou de novo (nd.derivar_em_memoria): o atalho do passo 3 nao deriva."""
+    contas = []
+    real = nd.derivar_em_memoria
+
+    def contar(*a, **k):
+        contas.append(1)
+        return real(*a, **k)
+    monkeypatch.setattr(nd, 'derivar_em_memoria', contar)
+    return contas
+
+
+@pytest.fixture
+def montagens(monkeypatch):
+    """Quantas vezes a tela foi montada de novo (te.montar, que o atualizar chama pelo nome do modulo). No job que
+    espera, montar de novo nao deriva: so esta conta separa o atalho do passo 3 de uma montagem nova."""
+    contas = []
+    real = te.montar
+
+    def contar(*a, **k):
+        contas.append(1)
+        return real(*a, **k)
+    monkeypatch.setattr(te, 'montar', contar)
+    return contas
+
+
+# ------------------------------------------------------------------ o job na espera do passo 2
+def test_espera_montar_e_atualizar_sem_mudanca(job_estado_espera, raiz):
+    """A montagem do job sem briefing: o passo 3 espera o passo 2, sem familia nem previa. O atualizar logo depois,
+    sem nada mudado no job, devolve None, e o conteudo segue o mesmo."""
+    job, _funcoes = job_estado_espera
+    conteudo = te.montar(job)
+    assert conteudo['estado']['passo_3']['aguarda_passo_2'] is True
+    assert conteudo['familias'] == {} and conteudo['editar'] is te._sem_previa
+    conferir('espera_montar', conteudo, job, raiz)
+    assert conteudo['atualizar']() is None
+    conferir('espera_montar', conteudo, job, raiz)
+
+
+def test_espera_recarregar_depois_do_autosave(job_estado_espera, raiz):
+    """O recarregar depois do autosave do passo 2 pela metade, como o servidor o chama depois de cada ato. Ele refaz
+    o estado inteiro com o rascunho de agora, o passo 3 tambem: o rascunho ja tem passo 2, que nao entrou, e por isso
+    passo_2_aplicado sai False. O resto e o da montagem, e o conteudo e o mesmo do atalho do passo 3."""
+    job, funcoes = job_estado_espera
+    conteudo = te.montar(job)
+    recarregar = conteudo['recarregar']
+    s = asrv.servidor_tela(job, conteudo)
+    try:
+        aest.passo_2_pela_metade(s, job, funcoes)
+    finally:
+        s.parar()
+    conferir('espera_recarregar', dict(conteudo, estado=recarregar()), job, raiz)
+
+
+def no_atalho(conteudo, novo, montagens, derivacoes):
+    """O atualizar tomou o atalho do passo 3: nenhuma montagem nova, nenhuma derivacao, e as previas e as familias
+    sao os mesmos objetos da abertura."""
+    assert novo is not None
+    assert montagens == [] and derivacoes == []
+    assert novo['previas'] is conteudo['previas'] and novo['familias'] is conteudo['familias']
+
+
+def test_espera_atalho_do_passo_3(job_estado_espera, raiz, derivacoes, montagens):
+    """O atualizar quando o passo 2 muda e continua sem fechar (o atalho do passo 3): a tela nao e montada de novo,
+    nada e derivado, as previas e as familias sao as da montagem, e o estado e refeito com o rascunho de agora (aqui
+    so o passo_3 muda). O recarregar que o atalho deixa (o servidor o chama depois de cada ato) da o mesmo estado."""
+    job, funcoes = job_estado_espera
+    conteudo = te.montar(job)
+    atualizar = conteudo['atualizar']
+    s = asrv.servidor_tela(job, conteudo)
+    try:
+        aest.passo_2_pela_metade(s, job, funcoes)
+    finally:
+        s.parar()
+    montagens.clear()
+    derivacoes.clear()
+    novo = atualizar()
+    no_atalho(conteudo, novo, montagens, derivacoes)
+    assert novo['estado']['passo_3'] != conteudo['estado']['passo_3']
+    conferir('espera_atalho_do_passo_3', novo, job, raiz)
+    estado = novo['recarregar']()
+    assert estado == novo['estado'] and montagens == [] and derivacoes == []
+    conferir('espera_recarregar_do_atalho', dict(novo, estado=estado), job, raiz)
+
+
+# ------------------------------------------------------------------ o job com familias derivadas
+def test_derivado_montar_e_atualizar_sem_mudanca(job_estado_derivado, modelo_estado_derivado, raiz):
+    """A montagem do job com tres familias derivadas, uma separada pela regra do tamanho e a horizontal confirmada.
+    O atualizar logo depois, sem nada mudado no job, devolve None, e o conteudo segue o mesmo."""
+    job = job_estado_derivado
+    conteudo = te.montar(job)
+    assert conteudo['estado']['passo_3']['aguarda_passo_2'] is False
+    assert conteudo['estado']['confirmadas'] == [modelo_estado_derivado['horizontal']]
+    assert any(f['separado_por_tamanho'] for f in conteudo['familias'].values())
+    conferir('derivado_montar', conteudo, job, raiz)
+    assert conteudo['atualizar']() is None
+    conferir('derivado_montar', conteudo, job, raiz)
+
+
+def test_derivado_recarregar_depois_de_confirmar(job_estado_derivado, modelo_estado_derivado, raiz):
+    """O recarregar depois do ato "Confirmar familia" na vertical, que grava o rascunho: as duas familias confirmadas,
+    a lista do que falta, o painel e a frase de cada familia de agora, sem derivar de novo."""
+    job = job_estado_derivado
+    conteudo = te.montar(job)
+    recarregar = conteudo['recarregar']
+    vertical = alei.familia_de(conteudo, 'f1080x1920')
+    f = tr.ler(job, tr.laudo_sha256(job))[0]['familias'][vertical]
+    s = asrv.servidor_tela(job, conteudo)
+    try:
+        ato(s, asrv.entrar(s), 'familia', {'familia': vertical, 'versao': f['versao'], 'edicoes': [], 'quebras': []})
+    finally:
+        s.parar()
+    estado = recarregar()
+    assert estado['confirmadas'] == sorted([modelo_estado_derivado['horizontal'], vertical])
+    conferir('derivado_recarregar', dict(conteudo, estado=estado), job, raiz)
+
+
+def test_derivado_atualizar_com_estrutura_nova(job_estado_derivado, raiz, derivacoes, montagens):
+    """O atualizar depois do ato "Juntar de volta" na familia que a regra do tamanho separou: a estrutura das
+    familias muda, e a tela e montada de novo, com derivacao."""
+    job = job_estado_derivado
+    conteudo = te.montar(job)
+    atualizar = conteudo['atualizar']
+    separada = next(g for g, f in conteudo['familias'].items() if f['separado_por_tamanho'])
+    s = asrv.servidor_tela(job, conteudo)
+    try:
+        ato(s, asrv.entrar(s), 'familia_juntar', {'familia': separada})
+    finally:
+        s.parar()
+    montagens.clear()
+    derivacoes.clear()
+    novo = atualizar()
+    assert novo is not None and montagens == [1] and derivacoes
+    assert separada not in novo['familias']
+    conferir('derivado_estrutura', novo, job, raiz)
+
+
+# ------------------------------------------------------------------ o job com o briefing salvo e o passo 2 mudado
+def _marcas_do_salvo(job):
+    """A hora do briefing salvo e a marca do layout gravado de cada formato (estado.painel) viram marcadores: o ato
+    de salvar grava com a hora do relogio, fora da hora parada, e a marca do layout muda a cada rodada."""
+    quando = mb.ler(job)['cabecalho']['quando']
+    marcas = {} if quando == aest.HORA else {quando: '<salvo_em>'}
+    for fid, _l, _a in aest.FORMATOS:
+        marca = te._marca_do_layout(arquivos_do_job.ler_derivacao(job, fid))
+        if marca is not None:
+            marcas[marca] = '<layout_%s>' % fid
+    return marcas
+
+
+def test_salvo_atalho_do_passo_3(job_estado_salvo, raiz, derivacoes, montagens):
+    """O atalho do passo 3 com familias na tela: o briefing salvo da as familias, e o passo 2 mudado de novo continua
+    sem fechar. A tela nao e montada de novo, nada e derivado, e o estado e refeito com o rascunho de agora. O
+    recarregar que o atalho deixa da o mesmo estado."""
+    job, funcoes = job_estado_salvo
+    marcas = _marcas_do_salvo(job)
+    conteudo = te.montar(job)
+    assert conteudo['estado']['passo_3']['aguarda_passo_2'] is False and conteudo['familias']
+    conferir('salvo_montar', conteudo, job, raiz, marcas)
+    atualizar = conteudo['atualizar']
+    s = asrv.servidor_tela(job, conteudo)
+    try:
+        aest.passo_2(s, job, funcoes, sorted(funcoes)[1])
+    finally:
+        s.parar()
+    montagens.clear()
+    derivacoes.clear()
+    novo = atualizar()
+    no_atalho(conteudo, novo, montagens, derivacoes)
+    conferir('salvo_atalho_do_passo_3', novo, job, raiz, marcas)
+    estado = novo['recarregar']()
+    assert estado == novo['estado'] and montagens == [] and derivacoes == []
+    conferir('salvo_recarregar_do_atalho', dict(novo, estado=estado), job, raiz, marcas)

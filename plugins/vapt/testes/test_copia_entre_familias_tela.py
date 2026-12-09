@@ -591,9 +591,8 @@ def _gravar_versao(job, gid, versao):
 
 def _com_a_galeria(monkeypatch, srv, job, gid):
     fam = dict(job['conteudo']['familias'][gid], versoes=list(GALERIA), partida=GALERIA[0])
+    # o servidor le o mesmo mapa das familias do conteudo (ServidorTela.familias)
     monkeypatch.setitem(job['conteudo']['familias'], gid, fam)
-    srv.versoes_da_tela = dict(srv.versoes_da_tela, **{gid: list(GALERIA)})
-    srv.partidas_da_tela = dict(srv.partidas_da_tela, **{gid: GALERIA[0]})
 
 
 def _da_pagina(srv):
@@ -692,7 +691,8 @@ def test_desfazer_da_copia_nao_devolve_a_versao_que_saiu_da_galeria(monkeypatch,
     assert gravada.get('versao') == GALERIA[0] and not gravada.get('copiado_de')
     vista = {gid: {k: v for k, v in f.items() if k != 'copia_desfeita'} for gid, f in familias.items()}
     assert tr.mesma_vista(job['job'], {'job_id': srv.job_id, 'laudo_sha256': srv.laudo_sha256, 'familias': vista},
-                          srv.versoes_da_tela, srv.partidas_da_tela)
+                          {g: x['versoes'] for g, x in srv.familias.items()},
+                          {g: x['partida'] for g, x in srv.familias.items()})
     codigo, p = _pedir(srv, 'familia', {'familia': destino, 'versao': GALERIA[0], 'edicoes': gravada['edicoes'],
                                         'quebras': gravada.get('quebras') or []})
     assert codigo == 200, p
@@ -725,9 +725,8 @@ def test_desfazer_da_copia_de_copia_devolve_a_partida_da_copia_de_antes(monkeypa
 def _com_a_galeria_de(monkeypatch, srv, job, gid, galeria):
     """A tela e o Editor com a galeria dada na familia gid (a 1a e a partida)."""
     fam = dict(job['conteudo']['familias'][gid], versoes=list(galeria), partida=galeria[0])
+    # o servidor le o mesmo mapa das familias do conteudo (ServidorTela.familias)
     monkeypatch.setitem(job['conteudo']['familias'], gid, fam)
-    srv.versoes_da_tela = dict(srv.versoes_da_tela, **{gid: list(galeria)})
-    srv.partidas_da_tela = dict(srv.partidas_da_tela, **{gid: galeria[0]})
     ed = job['editor']
     versoes, partida = type(ed).versoes.__get__(ed), type(ed).versao_de_partida.__get__(ed)
     monkeypatch.setattr(ed, 'versoes', lambda g: set(galeria) if g == gid else versoes(g))
@@ -902,7 +901,7 @@ def test_tela_montada_de_novo_troca_a_galeria_e_a_partida_da_vista_da_pagina(mon
     _gravar_versao(job, destino, 'r4')
     _com_a_galeria_de(monkeypatch, srv, job, destino, GALERIA + ['r4'])  # a montagem de antes, ainda com a r4
     assert _da_pagina(srv)['familias'][destino]['versao'] == 'r4'
-    assert srv.partidas_da_tela[destino] == GALERIA[0]  # a partida de antes, que continua na galeria nova
+    assert srv.familias[destino]['partida'] == GALERIA[0]  # a partida de antes, que continua na galeria nova
     familias = dict(job['conteudo']['familias'])
     familias[destino] = dict(familias[destino], versoes=list(GALERIA), partida=GALERIA[1])
     novo = dict(job['conteudo'], familias=familias, atualizar=lambda: None)

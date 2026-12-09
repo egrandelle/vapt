@@ -2,6 +2,17 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.26.0 (09/12/2026): o estado da tela ganha uma forma declarada
+
+A análise do codebase de 04/12 achou o estado da tela calculado por três caminhos, com quatro detectores de mudança, o rascunho relido cerca de 13 vezes a cada montagem e a família espalhada em uma dúzia de dicionários paralelos. Esta versão deixa um caminho só, com a forma declarada. A tela mostra o mesmo de antes.
+
+- Nada muda para o DA. A tela mostra os mesmos textos, botões e avisos.
+- O rascunho da tela é lido uma vez por cálculo do estado, e não mais uma vez para cada parte. O estado sai de um retrato só do rascunho, mesmo quando o autosave grava no meio da conta.
+- A família vira um registro só, no estado e no servidor.
+- O cálculo do estado tem uma parte cara (derivação, galerias e prévias), feita só quando o job, a estrutura das famílias ou o passo 1 e o passo 2 mudam, e uma parte barata, refeita a cada mudança do rascunho. Uma chave só decide qual das duas refazer.
+- O formato do estado que a página recebe passa a ter um esquema, `tela-estado/1`, conferido pelos testes.
+- O `motor_versao` dos perfis da biblioteca de specs continua em 0.22.0.
+
 ## 0.25.3 (08/12/2026): a confirmação de família ganha um dono
 
 A análise do codebase de 04/12 achou quatro regras de confirmação de família empilhadas. Três eram de versões antigas, e a regra da galeria já recusava antes delas toda confirmação que elas aceitariam. Esta versão tira as três e deixa uma regra só, com um dono.

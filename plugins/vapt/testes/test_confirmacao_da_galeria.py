@@ -73,7 +73,7 @@ def test_confirmacao_sem_a_galeria_ou_de_outra_versao_nao_vale_na_tela():
     assert [tr.confirmada_para(f, ['a']) for f in (base, outra, agora)] == [False, False, True]
     assert not mg.confirmacao_da_galeria_de_agora(None) and not mg.confirmacao_da_galeria_de_agora({})
     vista = tr.sem_confirmacao_velha({'familias': {'B': base, 'O': outra, 'G': agora}},
-                                     {'B': ['a'], 'O': ['a'], 'G': ['a']})
+                                     {g: {'formatos': ['a']} for g in 'BOG'})
     assert {g: f['confirmada'] for g, f in vista['familias'].items()} == {'B': False, 'O': False, 'G': True}
     assert 'confirmacao' not in vista['familias']['B'] and 'confirmacao' not in vista['familias']['O']
     # a versao que saiu da galeria volta a partida tambem na confirmada de antes (n 216, 4)

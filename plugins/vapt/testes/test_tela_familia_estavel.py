@@ -178,8 +178,10 @@ JOB = 'a' * 32
 
 
 def _gravar(pasta, familias, tela):
+    # tela: {id: [formatos]}; o servidor manda o registro de cada familia (vapt.tela.forma.Familia)
     return tr.gravar(pasta, {'job_id': JOB, 'laudo_sha256': LAUDO, 'familias': familias}, job_id=JOB,
-                     laudo_atual=LAUDO, origem='rascunho', familias_da_tela=tela)
+                     laudo_atual=LAUDO, origem='rascunho',
+                     familias_da_tela={g: {'formatos': fs} for g, fs in tela.items()})
 
 
 def _fam(edicoes=(), **extra):
@@ -310,11 +312,11 @@ def test_formato_que_entra_na_familia_tira_a_confirmacao_e_a_tela_avisa(job, mod
     assert novo['familias'][gv]['pecas'] != conteudo['familias'][gv]['pecas']
     assert te.familias_confirmadas(job, agora, (), pecas) == set(agora) - {gv}
     assert bs.pendencias(job, novo) == [{'codigo': 'familia_sem_confirmacao', 'familia': gv}]
-    # a frase da tela, no grupo e na familia do conteudo
+    # a frase da tela, so no grupo do estado: o registro da familia nao a leva
     aviso = afes.grupo(novo['estado'], gv)['aviso']
     assert 'entrou o formato 182x320' in aviso and 'confirme' in aviso, aviso
     assert not any(t in aviso for t in afes.TRAVESSOES)
-    assert novo['familias'][gv]['aviso'] == aviso
+    assert 'aviso' not in novo['familias'][gv]
     assert {g['aviso'] for o in novo['estado']['orientacoes'] for g in o['grupos'] if g['id'] != gv} == {''}
     assert any(x['texto'] == te.FAMILIA_SEM_CONFIRMACAO and 'v4' in x['detalhe'] for x in novo['estado']['faltam'])
 
@@ -459,6 +461,7 @@ def test_aviso_sai_do_estado_depois_de_confirmar(job, modelo):
     try:
         biscoito = asrv.entrar(s)
         assert afes.grupo(asrv.estado_servido(s, biscoito), gv)['aviso']
+        registros = json.loads(json.dumps(novo['familias']))
         f = tr.ler(job, s.laudo_sha256)[0]['familias'][gv]
         assert asrv.ato(s, biscoito, 'familia', {'familia': gv, 'versao': f['versao'],
                                                  'edicoes': f['edicoes']})[1] == 200
@@ -466,7 +469,8 @@ def test_aviso_sai_do_estado_depois_de_confirmar(job, modelo):
         e = asrv.estado_servido(s, biscoito)
         assert not any(x['texto'] == te.FAMILIA_SEM_CONFIRMACAO for x in e['faltam'])
         assert afes.grupo(e, gv)['aviso'] == ''
-        assert novo['familias'][gv]['aviso'] == ''
+        # o recarregar refaz a frase so no estado: o registro das familias que os atos leem nao muda
+        assert novo['familias'] == registros
         # os ids e os formatos das familias sao os mesmos: so a frase mudou
         assert {g['id']: g['composicoes'] for o in e['orientacoes'] for g in o['grupos']} == \
             {g['id']: g['composicoes'] for o in novo['estado']['orientacoes'] for g in o['grupos']}

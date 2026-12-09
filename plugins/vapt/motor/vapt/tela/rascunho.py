@@ -98,6 +98,13 @@ def ler(pasta, laudo_atual):
     return sem_proposta_velha(dados), False
 
 
+def par_lido(pasta, rascunho=None):
+    """O par (rascunho, de_outro_laudo) de ler: o que a conta ja leu (rascunho), ou uma leitura nova quando ele e
+    None. A montagem da tela le uma vez e passa o par a cada consumidor: todos veem o mesmo retrato do arquivo, mesmo
+    com o autosave gravando no meio. Quem recebe o par so le: os dados sao de todos os consumidores da conta."""
+    return ler(pasta, laudo_sha256(pasta)) if rascunho is None else rascunho
+
+
 def _proposta_no_editado(f, q):
     """A quebra q da familia f e a proposta do Vapt (aprovada ou nao) num texto editado pelo DA na familia."""
     from vapt.derivacao import quebras as mq
@@ -125,20 +132,18 @@ def origem_gravada(pasta):
     return dados.get('origem') if isinstance(dados, dict) else None
 
 
-def gravar(pasta, recebido, *, job_id, laudo_atual, origem, familias_da_tela=None, elementos_da_tela=None,
-           arquivos_da_tela=None):
+def gravar(pasta, recebido, *, job_id, laudo_atual, origem, familias_da_tela=None, elementos_da_tela=None):
     """Confere o rascunho mandado pela pagina e grava de forma atomica. ErroRascunho quando ele e de outro job, de
     outro laudo, nao segue o esquema, cita um elemento que a mestre da tela nao tem ou um grupo que nao comeca pelo
     elemento da edicao (vapt.tela.edicao.ids_conferem, 'edicao') ou leva um elemento a um tamanho fora dos limites
     da escala (vapt.tela.edicao.escala_fora, M7b, D3). Essas duas conferencias valem so para a familia com edicao
     nova, e o tamanho que o rascunho gravado ja tinha fora dos limites passa enquanto nao for para mais longe deles
     (revisao 1 da fase D): o que ja estava gravado nunca trava o job.
-    familias_da_tela: {id: [formatos]} das familias que a tela mostra
-    agora (o servidor da tela); com elas, cada familia guarda os formatos de quando o DA mexeu nela (_com_os_formatos).
-    elementos_da_tela: {id do elemento: [layer_ids]} da mestre que a tela mostra agora; com eles, a quebra de linha
-    so cita o elemento que existe e uma camada dele (_conferir_quebras). arquivos_da_tela: {id: arquivo de edicao}
-    que a tela mostra agora (decisao 199, 1); com eles, a familia sem arquivo de edicao gravado (ou com um que saiu
-    dela) grava o da tela (_com_a_estrutura). Devolve o que foi gravado."""
+    familias_da_tela: {id: vapt.tela.forma.Familia} das familias que a tela mostra
+    agora (o servidor da tela); com elas, cada familia guarda os formatos de quando o DA mexeu nela (_com_os_formatos),
+    e a familia sem arquivo de edicao gravado (ou com um que saiu dela) grava o da tela (decisao 199, 1;
+    _com_a_estrutura). elementos_da_tela: {id do elemento: [layer_ids]} da mestre que a tela mostra agora; com eles, a
+    quebra de linha so cita o elemento que existe e uma camada dele (_conferir_quebras). Devolve o que foi gravado."""
     from vapt.briefing import modelo
     from vapt.tela import funcoes
     if not isinstance(recebido, dict) or not set(CAMPOS_DA_PAGINA) <= set(recebido) or             not set(recebido) <= set(CAMPOS_DA_PAGINA + CAMPOS_DAS_ESCOLHAS):
@@ -149,9 +154,10 @@ def gravar(pasta, recebido, *, job_id, laudo_atual, origem, familias_da_tela=Non
         raise ErroRascunho('outro_laudo')
     familias = _familias_com_a_confirmacao(pasta, recebido['familias'], laudo_atual)
     anterior, _de_outro = ler(pasta, laudo_atual)
-    familias = _com_os_formatos(familias, (anterior or {}).get('familias') or {}, familias_da_tela or {})
-    familias = _com_a_estrutura(familias, (anterior or {}).get('familias') or {}, familias_da_tela or {},
-                                arquivos_da_tela or {})
+    tela = {g: list(f.get('formatos') or ()) for g, f in (familias_da_tela or {}).items()}
+    arquivos = {g: f.get('arquivo_de_edicao') for g, f in (familias_da_tela or {}).items()}
+    familias = _com_os_formatos(familias, (anterior or {}).get('familias') or {}, tela)
+    familias = _com_a_estrutura(familias, (anterior or {}).get('familias') or {}, tela, arquivos)
     familias = _com_a_copia(familias, (anterior or {}).get('familias') or {})
     if any((recebido.get(k) or {}) != ((anterior or {}).get(k) or {}) for k in CAMPOS_DAS_ESCOLHAS):
         # a prancheta, o giro, o passo 2 e o Design system mudam o layout de todas as familias: nenhuma confirmacao
@@ -567,11 +573,11 @@ def derrubar_por_layout(pasta, laudo_atual, quedas):
     return dados
 
 
-def estrutura(pasta):
+def estrutura(pasta, rascunho=None):
     """({id: arquivo de edicao gravado}, {id: [separados]}, {id: [juntados]}) do rascunho gravado agora (decisao 199;
     0.10.0; juntados: decisao 208), vazios sem rascunho valido. A tela (vapt.tela.estado.abas) e a previa
-    (vapt.tela.edicao.Editor) os leem."""
-    dados, _de_outro = ler(pasta, laudo_sha256(pasta))
+    (vapt.tela.edicao.Editor) os leem. rascunho: o par ja lido nesta conta (par_lido)."""
+    dados, _de_outro = par_lido(pasta, rascunho)
     arquivos, separados, juntados = {}, {}, {}
     for gid, f in ((dados or {}).get('familias') or {}).items():
         if f.get('arquivo_de_edicao'):
@@ -696,10 +702,10 @@ def confirmada_para(familia, formatos, pecas=None):
     return conf.get('formatos') == list(formatos)
 
 
-def sem_confirmacao_velha(dados, familias, pecas=None, versoes=None, partidas=None):
+def sem_confirmacao_velha(dados, familias):
     """O rascunho com a confirmacao tirada da familia que hoje tem outros formatos ou outras pecas (ou que a tela nao
-    tem mais). familias: {id: [formatos]}; pecas: {id: impressao} (confirmada_para). versoes: {id: [ids
-    da galeria da familia na tela agora]}; partidas: {id: a versao de partida dela}; com elas, a familia nao
+    tem mais). familias: {id: vapt.tela.forma.Familia} da tela agora; de cada uma valem os formatos e as pecas
+    (confirmada_para), e a galeria (versoes) e a partida; com elas, a familia nao
     confirmada cuja versao gravada a galeria nao tem mais (a 4a regular que saiu quando a versao a mais entrou,
     decisoes-v1.md, n 216, 4) perde a escolha e volta a 1a (versao_na_pagina): a partida, e a pagina confirma sem
     clique na galeria (sem a partida na galeria, None, e a pagina pede o clique). A familia confirmada noutra versao da
@@ -709,10 +715,13 @@ def sem_confirmacao_velha(dados, familias, pecas=None, versoes=None, partidas=No
         return None
     saida = dict(dados, familias={})
     for g, f in (dados.get('familias') or {}).items():
-        if f.get('confirmada') and not confirmada_para(f, familias.get(g, ()), (pecas or {}).get(g)):
+        fam = familias.get(g) or {}
+        if f.get('confirmada') and not confirmada_para(f, fam.get('formatos') or (), fam.get('pecas')):
             f = {k: v for k, v in f.items() if k != 'confirmacao'}
             f['confirmada'] = False
         saida['familias'][g] = f
+    versoes = {g: fam.get('versoes') for g, fam in familias.items()}
+    partidas = {g: fam.get('partida') for g, fam in familias.items()}
     saida['familias'] = _sem_a_versao_que_saiu(saida['familias'], versoes, partidas)
     return saida
 

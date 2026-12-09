@@ -33,9 +33,10 @@ def test_familia_nao_confirmada_perde_a_versao_que_saiu_da_galeria_e_volta_a_1a(
                           'G': {'versao': 'r2', 'confirmada': False, 'edicoes': []},
                           'E': {'versao': 'r4', 'confirmada': False, 'edicoes': []},
                           'N': {'versao': 'r4', 'confirmada': False, 'edicoes': []}}}
-    vista = tr.sem_confirmacao_velha(dados, {'F': ['a'], 'G': ['b'], 'E': ['c'], 'N': ['d']},
-                                     versoes={'F': GALERIA, 'G': GALERIA, 'E': [], 'N': GALERIA},
-                                     partidas={'F': 'r1', 'G': 'r1', 'E': 'r1', 'N': None})
+    vista = tr.sem_confirmacao_velha(dados, {'F': {'formatos': ['a'], 'versoes': GALERIA, 'partida': 'r1'},
+                                             'G': {'formatos': ['b'], 'versoes': GALERIA, 'partida': 'r1'},
+                                             'E': {'formatos': ['c'], 'versoes': [], 'partida': 'r1'},
+                                             'N': {'formatos': ['d'], 'versoes': GALERIA, 'partida': None}})
     assert [vista['familias'][g]['versao'] for g in 'FGEN'] == ['r1', 'r2', 'r4', None]
     assert dados['familias']['F']['versao'] == 'r4'
     assert tr.versao_na_pagina(dados['familias']['F'], GALERIA, 'r1') == 'r1'
@@ -53,8 +54,8 @@ def test_familia_com_a_copia_valendo_recebe_a_partida_no_lugar_da_versao_que_sai
                           'C': {'versao': 'r4', 'confirmada': True, 'edicoes': [caixa], 'copiado_de': cop,
                                 'confirmacao': {'formatos': ['b'], 'galeria': mg.GALERIA_VERSAO}},
                           'S': {'versao': 'r4', 'confirmada': False, 'edicoes': [], 'copiado_de': cop}}}
-    vista = tr.sem_confirmacao_velha(dados, {'F': ['a'], 'C': ['b'], 'S': ['c']},
-                                     versoes={g: GALERIA for g in 'FCS'}, partidas={g: 'r1' for g in 'FCS'})
+    vista = tr.sem_confirmacao_velha(dados, {g: {'formatos': [x], 'versoes': GALERIA, 'partida': 'r1'}
+                                             for g, x in zip('FCS', 'abc')})
     assert [vista['familias'][g]['versao'] for g in 'FCS'] == ['r1', 'r4', 'r1']
     assert dados['familias']['F']['versao'] == 'r4'
 
