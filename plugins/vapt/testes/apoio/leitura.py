@@ -82,7 +82,9 @@ def fotografia(pasta):
 
 
 def edicoes(job, gid):
-    return ((rascunho_gravado(job) or {}).get('familias', {}).get(gid) or {}).get('edicoes') or []
+    """As edicoes da familia no rascunho gravado. Le com a releitura, porque os testes esperam por ela com o servidor
+    da tela gravando."""
+    return (rascunho_relido(job).get('familias', {}).get(gid) or {}).get('edicoes') or []
 
 
 def briefing_e_linha(job, fid):
