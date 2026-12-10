@@ -375,10 +375,9 @@
           "pattern": "^[a-z0-9][a-z0-9-]*$"
         },
         "s": {
-          "description": "A escala unica da copia (199, 1): nunca passa de 1.",
+          "description": "A escala unica da copia (199, 1), sem o teto de 1 (242): do arquivo menor para o maior, o conteudo cresce.",
           "type": "number",
-          "exclusiveMinimum": 0,
-          "maximum": 1
+          "exclusiveMinimum": 0
         },
         "situacao": {
           "enum": [

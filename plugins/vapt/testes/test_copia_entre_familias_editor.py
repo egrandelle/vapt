@@ -53,11 +53,11 @@ def test_origens_da_copia_na_mesma_orientacao_com_a_escala_que_passa(job):
     minimo = float(limites.valor('derivacao.grupo_escala_min'))
     todas = list(g.values())
     o1350 = ed.origens_da_copia(g['f1080x1350'], todas)
-    # a outra orientacao e a propria familia ficam de fora; do menor para o maior a copia vale (s = 1, resposta 1)
+    # a outra orientacao e a propria familia ficam de fora; do menor para o maior a copia cresce (decisao 242)
     assert [x['familia'] for x in o1350] == sorted([g['f1080x1920'], g['f300x600']],
                                                    key=lambda x: ed.arquivo_de_edicao(x))
     assert {x['arquivo'] for x in o1350} == {'f1080x1920', 'f300x600'}
-    assert ed.escala_da_copia(g['f300x600'], g['f1080x1350']) == 1.0
+    assert ed.escala_da_copia(g['f300x600'], g['f1080x1350']) > 1.0
     # do 1080x1920 para o 300x600 a escala fica abaixo do minimo: fora
     assert ed.escala_da_copia(g['f1080x1920'], g['f300x600']) < minimo
     assert ed.origens_da_copia(g['f300x600'], todas) == []
@@ -125,23 +125,26 @@ def test_copia_do_maior_para_o_menor(job, copia_1920_1350):
     assert len(m['falhas']) == r['n_piso'] + len(r['falhas_d'])
 
 
-def test_copia_do_menor_para_o_maior_pede_ajuste(job):
+def test_copia_do_menor_para_o_maior_cresce_e_so_pede_ajuste_pelo_que_mede(job):
     ed, g = job['editor'], job['gid']
     r = ed.copia_entre_familias(g['f1080x1920'], g['f1080x1350'],
                                 acop.familia_dada(edicoes=acop.edicoes_o(job['el'])[:2]),
                                 acop.familia_dada())
     assert 'motivo' not in r, r
-    assert r['s'] == 1.0 and r['origem_menor'] is True
+    # decisao 242: a escala sem teto, a das margens dos dois arquivos de edicao
+    assert r['s'] == pytest.approx(ed.escala_da_copia(g['f1080x1350'], g['f1080x1920']), abs=1e-12)
+    assert r['s'] >= 1.0 and r['copiado_de']['s'] == r['s'] and 'origem_menor' not in r
     p = job['conteudo']['editar']({'familia': g['f1080x1920'], 'versao': r['versao'], 'edicoes': r['edicoes'],
                                    'quebras': r['quebras']}, antes=r['edicoes'])
     m = next(x for x in p['membros'] if x['formato'] == 'f1080x1920')
     assert r['n_piso'] == sum(1 for f in m['falhas'] if f['codigo'] == 'abaixo_do_piso_da_regra')
     assert r['falhas_d'] == [f['texto'] for f in m['falhas'] if f['codigo'] != 'abaixo_do_piso_da_regra']
-    # resposta 1 do Duda: do menor para o maior a copia pede ajuste, com ou sem piso furado
-    assert r['situacao'] == 'pede_ajuste' and r['copiado_de']['situacao'] == 'pede_ajuste'
-    # do maior para o menor, nunca origem_menor
-    assert ed.copia_entre_familias(g['f1080x1350'], g['f1080x1920'], acop.familia_dada(),
-                                   acop.familia_dada())['origem_menor'] is False
+    # a situacao vem so do que a copia mede (a resposta 1 do Duda, que pedia ajuste nesse sentido, saiu com a 242)
+    assert r['copiado_de']['situacao'] == r['situacao']
+    if not r['n_piso'] and not r['falhas_d']:
+        assert r['situacao'] != 'pede_ajuste'
+    assert 'origem_menor' not in ed.copia_entre_familias(g['f1080x1350'], g['f1080x1920'], acop.familia_dada(),
+                                                         acop.familia_dada())
 
 
 def test_copia_oferecida_do_300x600_para_o_1080x1920_passa_na_conferencia(job):

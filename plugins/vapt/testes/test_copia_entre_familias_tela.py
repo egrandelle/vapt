@@ -205,16 +205,15 @@ def test_estado_tem_copiar_de_a_orientacao_e_a_copia(job):
     assert all(grupos[gid]['copiar_de'] == c['familias'][gid]['copiar_de'] for gid in c['familias'])
 
 
-def test_origem_menor_so_do_menor_para_o_maior(srv, job):
+def test_do_menor_para_o_maior_a_copia_cresce(srv, job):
     g = job['gid']
     _com_o_rascunho(srv, job)
     menor = job['conteudo']['copiar'](g['f1080x1920'], g['f1080x1350'])
     maior = job['conteudo']['copiar'](g['f1080x1350'], g['f1080x1920'])
     assert 'motivo' not in menor and 'motivo' not in maior
-    assert menor['s'] == 1.0 and menor['origem_menor'] is True
-    assert maior['s'] < 1.0 and maior['origem_menor'] is False
-    # resposta 1 do Duda: do menor para o maior a copia pede ajuste, mesmo sem piso furado
-    assert menor['situacao'] == 'pede_ajuste' and menor['copiado_de']['situacao'] == 'pede_ajuste'
+    # decisao 242: do menor para o maior a escala nao tem teto; o campo origem_menor saiu
+    assert menor['s'] >= 1.0 and maior['s'] < 1.0
+    assert 'origem_menor' not in menor and 'origem_menor' not in maior
     # o corte na borda do encaixe e aviso deste arquivo, nao ajuste para caber
     assert menor['avisos'] and not menor['ajustes']
     codigo, p = _pedir(srv, 'familia_copiar', _dados(job, g['f1080x1920'], g['f1080x1350']))
@@ -374,7 +373,7 @@ def test_copiar_recusa_com_a_frase_e_nada_e_gravado(srv, job, monkeypatch, r, fr
 
 def _r(**k):
     base = {'edicoes': [], 'quebras': [], 'versao': None, 'copiado_de': {}, 's': 1.0, 'situacao': 'igual',
-            'frases': [], 'ajustes': [], 'avisos': [], 'n_piso': 0, 'falhas_d': [], 'origem_menor': False}
+            'frases': [], 'ajustes': [], 'avisos': [], 'n_piso': 0, 'falhas_d': []}
     return dict(base, **k)
 
 
@@ -390,16 +389,21 @@ def test_texto_da_janela_em_cada_caso(srv, job, monkeypatch):
         return ato.texto(d)
     t = texto()
     assert 'O conteúdo fica do mesmo tamanho que tem no 1080x1920.' in t and 'Tudo ficou como no 1080x1920.' in t
+    # frase J3 (10/12): sai "O Vapt não aumenta o conteúdo"
+    assert 'não aumenta' not in t and 'espaço que sobra' not in t
     assert 'saem' not in t and 'Os outros arquivos' not in t and 'Confira e confirme a família depois.' in t
-    # resposta 1 do Duda: do menor para o maior, copia e avisa
-    t = texto(origem_menor=True, n_piso=3, situacao='pede_ajuste')
-    assert 'O 1080x1920 é menor que o 1080x1350, e o Vapt não aumenta o conteúdo' in t
-    assert 'copie dele para o menor' in t and 'mesmo tamanho' not in t
-    assert 'No 1080x1350, 3 elementos ficam abaixo do tamanho mínimo deste arquivo.' in t
-    assert 'Tudo ficou' not in t
-    # do menor para o maior sem piso furado nem aviso: nunca 'Tudo ficou como no ...' (pede ajuste)
-    t = texto(origem_menor=True, situacao='pede_ajuste')
-    assert 'O 1080x1920 é menor que o 1080x1350' in t and 'Tudo ficou' not in t
+    # decisao 242, frases J1, J2 e J4 (10/12): do menor para o maior, o conteudo cresce, e "Tudo ficou" volta quando
+    # nada pede ajuste
+    t = texto(s=2.0)
+    assert 'O conteúdo cresce para 200% do tamanho que tem no 1080x1920, na mesma medida da peça.' in t
+    assert 'Tudo ficou como no 1080x1920.' in t
+    assert 'mesmo tamanho' not in t and 'não aumenta' not in t and 'é menor que' not in t
+    t = texto(s=2.0, n_piso=3, situacao='pede_ajuste')
+    assert 'O conteúdo cresce para 200%' in t
+    assert 'No 1080x1350, 3 elementos ficam abaixo do tamanho mínimo deste arquivo.' in t and 'Tudo ficou' not in t
+    # o arredondamento: 0,5% acima de 1 conta como o mesmo tamanho
+    t = texto(s=1.004)
+    assert 'O conteúdo fica do mesmo tamanho que tem no 1080x1920.' in t and 'cresce' not in t
     t = texto(n_piso=1)
     assert 'No 1080x1350, um elemento fica abaixo do tamanho mínimo deste arquivo. Aumente no palco se precisar.' in t
     t = texto(s=0.8123, frases=['O título andou 12 px para caber.'], ajustes=['O título andou 12 px para caber.'],

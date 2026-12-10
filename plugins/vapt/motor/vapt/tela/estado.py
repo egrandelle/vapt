@@ -3028,7 +3028,6 @@ def _conteudo(base, estado):
         # o rascunho gravado das duas familias agora: a janela confere a vista dela contra ele (vapt.tela.atos)
         dados_r, _de_outro = mod_rascunho.ler(pasta, mod_rascunho.laudo_sha256(pasta))
         fams = (dados_r or {}).get('familias') or {}
-        # resposta 1 do Duda (26/11): a origem menor que o destino vem da copia (origem_menor, Editor._copiar)
         return editor.copia_entre_familias(destino, origem, fams.get(origem) or {}, fams.get(destino) or {})
 
     conteudo = {'estado': estado, 'previas': base.previas, 'assets': base.assets, 'fontes': base.fontes,

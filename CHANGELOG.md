@@ -2,6 +2,20 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.28.0 (10/12/2026): a cópia entre famílias acompanha a escala
+
+Passo 2 da F10, com a decisão 242 do Duda ("Sim, só na cópia").
+
+- "Copiar layout de outra família" da peça menor para a maior: o conteúdo cresce na mesma medida da peça. Antes, ele ficava do tamanho que tinha na peça menor.
+- Crescer não conta como ajuste. A cópia nesse sentido deixa de sair sempre como "Pede ajuste": ela só pede ajuste pelo que mede, como o tamanho mínimo ou um elemento que passa da borda.
+- Na janela da cópia, com as quatro frases aprovadas pelo Duda:
+  - "O conteúdo cresce para N% do tamanho que tem no X, na mesma medida da peça.";
+  - sai o aviso de que o Vapt não aumenta o conteúdo;
+  - no mesmo tamanho, fica só "O conteúdo fica do mesmo tamanho que tem no X.";
+  - "Tudo ficou como no X." volta a aparecer quando nada pede ajuste.
+- Dentro de cada família nada muda: as outras peças continuam sem crescer além do que o DA viu.
+- Uma cópia feita antes continua como estava. Ela só muda se o DA copiar de novo.
+
 ## 0.27.1 (10/12/2026): a rede de testes da escala da cópia
 
 Passo 1 da F10, só testes. Nada muda para o DA.

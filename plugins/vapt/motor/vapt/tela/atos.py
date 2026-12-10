@@ -660,14 +660,13 @@ def _atos_da_estrutura(pasta, conteudo):
         s = float(r['s'])
         if s < edicao.S_IGUAL:
             partes.append('Para caber, o conteúdo fica com %d%% do tamanho que tem no %s.' % (int(round(s * 100)), orig))
-        elif r.get('origem_menor'):
-            # resposta 1 do Duda (26/11): do arquivo menor para o maior, copia e avisa
-            partes.append('O %s é menor que o %s, e o Vapt não aumenta o conteúdo: ele fica do tamanho que tem no %s. '
-                          'Aumente no palco o que precisar. Se der, faça o layout no arquivo maior e copie dele para '
-                          'o menor.' % (orig, dest, orig))
+        elif s > edicao.S_CRESCE:
+            # decisao 242 (frase J1, sim do Duda em 10/12): do arquivo menor para o maior, o conteudo cresce
+            partes.append('O conteúdo cresce para %d%% do tamanho que tem no %s, na mesma medida da peça.'
+                          % (int(round(s * 100)), orig))
         else:
-            partes.append('O conteúdo fica do mesmo tamanho que tem no %s. O Vapt não aumenta o conteúdo: o espaço '
-                          'que sobra fica entre os blocos.' % orig)
+            # frase J3 (sim do Duda em 10/12)
+            partes.append('O conteúdo fica do mesmo tamanho que tem no %s.' % orig)
         # resposta 6 do Duda (26/11): as frases da escada ficam na janela e no resumo, nao no palco. Os ajustes para
         # caber ficam separados dos avisos do encaixe neste arquivo (o corte na borda, por exemplo)
         if r['ajustes']:
@@ -685,8 +684,8 @@ def _atos_da_estrutura(pasta, conteudo):
             partes.append('Estes pontos pedem ajuste seu no %s: %s%s' % (
                 dest, ' '.join(r['falhas_d'][:FALHAS_NA_JANELA]),
                 (' E mais %d.' % mais) if mais > 0 else ''))
-        if not r['frases'] and not r['n_piso'] and not r['falhas_d'] and s >= edicao.S_IGUAL and \
-                not r.get('origem_menor'):
+        # frase J4 (sim do Duda em 10/12): volta tambem do arquivo menor para o maior, quando nada pede ajuste
+        if not r['frases'] and not r['n_piso'] and not r['falhas_d'] and s >= edicao.S_IGUAL:
             partes.append('Tudo ficou como no %s.' % orig)
         if len(conteudo['familias'][d['familia']]['formatos']) > 1:
             partes.append('Os outros arquivos desta família seguem o layout novo do %s.' % dest)

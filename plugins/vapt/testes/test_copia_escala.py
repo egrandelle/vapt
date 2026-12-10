@@ -1,14 +1,13 @@
 # -*- coding: utf-8 -*-
-"""A escala da copia do layout entre familias (decisao 242; passo 1 do plano da F10, so testes).
+"""A escala da copia do layout entre familias (decisao 242; passos 1 e 2 do plano da F10).
 
 A rede antes de mexer: mede o tamanho de cada elemento de conteudo na copia, nos dois sentidos, em pecas de
 proporcao igual ou parecida e tamanho muito diferente.
   - do maior para o menor: cada conteudo diminui pela escala unica da copia (proposta.escala_da_copia), que e a
     razao entre os dois arquivos no eixo que aperta mais. O teste do Duda (10/12) viu essa copia fora de escala na
     tela; a conta do motor nao reproduz, e esta rede trava a conta;
-  - do menor para o maior: hoje o conteudo fica do tamanho que tinha (s = 1, nº199, 1, e nº215, 3). A decisao 242
-    tira esse teto so na copia: os testes de "hoje" travam o que existe, e os de "decisao 242" ficam como xfail
-    estrito ate o passo 2 da F10 (0.28.0).
+  - do menor para o maior: a decisao 242 (0.28.0) tira o teto de 1 da nº199 so na copia, e cada conteudo cresce
+    pela razao das margens. Ate a 0.27.1 ele ficava do tamanho que tinha na origem.
 A figura que cresce para continuar sangrando (a base com crescimento, nº199, 2) fica de fora da medida.
 Tudo sintetico: os KVs de apoio.galeria, montados a mao."""
 import pytest
@@ -116,19 +115,7 @@ MENOR_PARA_MAIOR = [
 
 
 @pytest.mark.parametrize('kv,de,para', MENOR_PARA_MAIOR)
-def test_hoje_do_menor_para_o_maior_o_conteudo_fica_do_tamanho_da_origem(request, kv, de, para):
-    # nº199, 1, e nº215, 3: s nunca passa de 1. A decisao 242 muda isto no passo 2 da F10
-    j = request.getfixturevalue(kv)
-    lay_o, lay_t, lay_d = _copia(j, de, para, [])
-    assert lay_t['transferencia']['s'] == 1.0
-    assert _escala_da_copia(j, de, para) == 1.0
-    for k, r in _razoes(lay_o, lay_t, lay_d).items():
-        assert r == pytest.approx(1.0, rel=REL), (k, r)
-
-
-@pytest.mark.xfail(strict=True, reason='decisao 242: a escala da copia passa de 1 no passo 2 da F10 (0.28.0)')
-@pytest.mark.parametrize('kv,de,para', MENOR_PARA_MAIOR)
-def test_decisao_242_do_menor_para_o_maior_cada_conteudo_cresce_pela_razao_dos_arquivos(request, kv, de, para):
+def test_do_menor_para_o_maior_cada_conteudo_cresce_pela_razao_das_margens(request, kv, de, para):
     j = request.getfixturevalue(kv)
     lay_o, lay_t, lay_d = _copia(j, de, para, [])
     alvo = _razao_das_margens(j, de, para)
@@ -138,16 +125,16 @@ def test_decisao_242_do_menor_para_o_maior_cada_conteudo_cresce_pela_razao_dos_a
         assert r == pytest.approx(alvo, rel=REL), (k, r, alvo)
 
 
-def test_ida_e_volta_entre_tamanhos_hoje_nao_volta_ao_tamanho_de_partida(em_pe):
-    # do 1080x1920 ao 540x960 e de volta: hoje o conteudo volta com metade do tamanho de partida. Com a decisao 242
-    # (passo 2 da F10) ele volta ao tamanho de partida, e este teste muda
+def test_ida_e_volta_entre_tamanhos_volta_ao_tamanho_de_partida(em_pe):
+    # do 1080x1920 ao 540x960 e de volta: com a decisao 242 o conteudo volta ao tamanho de partida (ate a 0.27.1
+    # voltava com a metade)
     j = em_pe
     lay_a, _t1, lay_b = _copia(j, 'v1080x1920', 'v540x960', [])
     lay_bt = proposta.copia_entre_familias(j['ctx'], j['kv'], lay_b, j['formatos']['v1080x1920'], **acop.KW)
-    assert lay_bt['transferencia']['s'] == 1.0
+    assert lay_bt['transferencia']['s'] == pytest.approx(2.0, abs=CASAS_S)
     crescem = {k for k, g in (lay_bt['transferencia'].get('crescimento') or {}).items() if g != 1.0}
     medidos = [k for k in lay_bt['caixas'] if k in lay_a['caixas'] and k not in crescem
                and _largura(lay_a['caixas'][k]) > 0]
     assert medidos
     for k in medidos:
-        assert _largura(lay_bt['caixas'][k]) / _largura(lay_a['caixas'][k]) == pytest.approx(0.5, rel=REL), k
+        assert lay_bt['caixas'][k] == pytest.approx(lay_a['caixas'][k], abs=1e-6), k

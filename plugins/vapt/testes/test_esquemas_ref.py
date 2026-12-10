@@ -72,7 +72,25 @@ def _com_a_observacao_obrigatoria(esquema):
     return esquema
 
 
-MUDANCAS_DEPOIS_DA_0240 = {'rascunho-tela/1': _com_a_observacao_obrigatoria}
+# A escala da copia entre familias perdeu o teto de 1 (decisao 242): do arquivo menor para o maior, o conteudo cresce.
+def _com_o_teto_da_escala(no):
+    s = no['properties']['s']
+    assert 'maximum' not in s
+    s['maximum'] = 1
+    return no
+
+
+def _rascunho_de_antes(esquema):
+    _com_o_teto_da_escala(esquema['$defs']['copiado_de'])
+    return _com_a_observacao_obrigatoria(esquema)
+
+
+def _briefing_de_antes(esquema):
+    _com_o_teto_da_escala(esquema['properties']['composicoes']['items']['properties']['copiado_de'])
+    return esquema
+
+
+MUDANCAS_DEPOIS_DA_0240 = {'rascunho-tela/1': _rascunho_de_antes, 'briefing/1': _briefing_de_antes}
 
 
 # onde cada esquema cita o vocabulario-1: (contrato, ponteiro do no com o $ref) -> nome do $defs citado

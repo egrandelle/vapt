@@ -563,7 +563,7 @@ def _aviso_do_modelo(modelo, a):
     return {'codigo': a['codigo'], 'texto': texto, 'elementos': [k]}
 
 
-def _copia(ctx, cf, modelo, lay_ref, membro, fundo=()):
+def _copia(ctx, cf, modelo, lay_ref, membro, fundo=(), teto=True):
     """O layout de um arquivo da familia que nao e o de edicao (199, 2 e 3): a copia do modelo (transferir), a escada
     do menor ajuste (ajustar_minimo, com o piso da 133) e a conferencia de hoje (conferir_edicao). A relacao do KV que
     a conferencia acha (relacao_quebrada) sai: no arquivo copiado, quem diz o que vale sao as relacoes do layout
@@ -572,10 +572,11 @@ def _copia(ctx, cf, modelo, lay_ref, membro, fundo=()):
     contexto dele (galeria.fundo_da_versao): o arquivo deitado da familia confere a figura como conteudo. Devolve o
     layout na forma de layout_do_membro, mais 'situacao' (igual, ajustado ou pede_ajuste), 'frases' e
     'transferencia' (o registro da copia). O elemento copiado de outra familia que era decisao do DA la (decisao 215,
-    lay_ref['copiados_do_da']) continua decisao dele aqui."""
+    lay_ref['copiados_do_da']) continua decisao dele aqui. teto: o teto de 1 da escala; so a copia entre familias o
+    tira (decisao 242)."""
     from vapt.derivacao import familia as mod_familia
     from vapt.derivacao import galeria as mg
-    col = mod_familia.transferir(modelo, membro)
+    col = mod_familia.transferir(modelo, membro, teto=teto)
     de_fundo = [k for k in modelo['ordem'] if k == lay_ref.get('figura_de_fundo')]
     # decisao 222: os esticados do arquivo de edicao continuam esticados na copia (transferir leva a caixa inteira com
     # uma escala so e preserva o aspecto). O argumento novo so entra na chamada quando tem conteudo
@@ -850,15 +851,17 @@ CASAS_DOC = 4  # numero-neutro: casas da caixa da mestre na caixa copiada, as da
 def escala_da_copia(quadros_o, quadros_d):
     """A escala unica s da copia do layout de outra familia (decisao 215): a mesma conta da 199
     (vapt.derivacao.familia.escala_unica), com os quadros do arquivo de edicao da origem (quadros_o) e do destino
-    (quadros_d), na forma de quadros_do_membro. Nunca passa de 1."""
+    (quadros_d), na forma de quadros_do_membro. Sem o teto de 1 (decisao 242): do arquivo menor para o maior, o
+    conteudo cresce na razao das margens."""
     from vapt.derivacao import familia as mod_familia
-    return mod_familia.escala_unica(quadros_d, quadros_o)
+    return mod_familia.escala_unica(quadros_d, quadros_o, teto=False)
 
 
 def copia_entre_familias(ctx_o, kv, lay_o, formato_d, *, specs, arquivo_specs, params):
     """O layout do arquivo de edicao de outra familia (lay_o: o layout do arquivo de edicao da origem, de
     layout_da_familia, com 'cf', 'mestre', 'edicoes_efetivas' e 'arquivo_de_edicao') levado ao arquivo formato_d
-    (decisao 215): a conta da 199 (_modelo, transferir, ajustar_minimo e conferir_edicao, com s <= 1), com a mestre da
+    (decisao 215): a conta da 199 (_modelo, transferir, ajustar_minimo e conferir_edicao), sem o teto de 1 da escala
+    (decisao 242: do arquivo menor para o maior, o conteudo cresce na razao das margens), com a mestre da
     origem, as quebras e o texto dela. ctx_o: o contexto da derivacao em que lay_o saiu (com as quebras da origem).
     A figura de fundo da origem continua de fundo (as duas familias tem a mesma orientacao). Devolve o layout na forma
     de _copia, com 'cf' (o contexto do destino com a mestre da origem). Puro: nada e gravado."""
@@ -868,7 +871,7 @@ def copia_entre_familias(ctx_o, kv, lay_o, formato_d, *, specs, arquivo_specs, p
     modelo = _modelo(ctx_o, lay_o['cf'], lay_o, lay_o['edicoes_efetivas'], lay_o['arquivo_de_edicao'])
     membro = dict(membros_na_composicao([formato_d])[0], quadros=quadros_do_membro(cf_t))
     fundo_t = (lay_o['figura_de_fundo'],) if lay_o.get('figura_de_fundo') else ()
-    lay_t = _copia(ctx_o, cf_t, modelo, lay_o, membro, fundo=fundo_t)
+    lay_t = _copia(ctx_o, cf_t, modelo, lay_o, membro, fundo=fundo_t, teto=False)
     lay_t['cf'] = cf_t
     return lay_t
 

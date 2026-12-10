@@ -4,7 +4,7 @@
 A copia vira edicoes e quebras da familia destino: a 'caixa' de cada elemento (a caixa de geometria em fracao do
 arquivo de edicao, com a caixa dele na mestre de onde saiu, a sangra, a sangria do DA, do_da e fundo), o texto, o
 alinhamento das linhas e os apagados. Aqui so a conta pura, em memoria, sem job:
-  - E1: familia.escala_unica da o mesmo s de transferir;
+  - E1: familia.escala_unica da o mesmo s de transferir; a copia, sem o teto de 1 (decisao 242);
   - E2: a 'caixa' em edicao.aplicar e editar (a caixa exata, sem encaixe, fora das intencoes e do tamanho), a caixa
     levada a mestre de agora pela mesma transformacao (caixa_copiada) e os leitores das edicoes;
   - E3: os esquemas do rascunho, do briefing e da derivacao;
@@ -48,12 +48,16 @@ def test_escala_unica_e_o_s_de_transferir(W, H, seg):
     m = F.extrair_modelo(ref, els, silhuetas=sil)
     membro = G.membro('m', W, H, area_segura=seg)
     assert F.escala_unica(F._quadros(membro), m['quadros']) == F.transferir(m, membro)['s']
-    assert proposta.escala_da_copia(m['quadros'], F._quadros(membro)) == F.transferir(m, membro)['s']
+    assert proposta.escala_da_copia(m['quadros'], F._quadros(membro)) == F.transferir(m, membro, teto=False)['s']
 
 
-def test_escala_unica_nunca_passa_de_1():
-    pequeno, grande = G.quadros(1080.0, 1350.0), G.quadros(1080.0, 1920.0)
-    assert proposta.escala_da_copia(pequeno, grande) == 1.0
+def test_escala_unica_nunca_passa_de_1_e_a_copia_passa():
+    pequeno, grande = G.quadros(1080.0, 1350.0), G.quadros(2160.0, 3840.0)
+    # dentro da familia nada amplia (nº199, 1)
+    assert F.escala_unica(grande, pequeno) == 1.0
+    # a copia entre familias cresce na razao das margens (decisao 242)
+    s = proposta.escala_da_copia(pequeno, grande)
+    assert s > 1.0 and s == F.escala_unica(grande, pequeno, teto=False)
     assert proposta.escala_da_copia(grande, pequeno) < 1.0
 
 
@@ -198,7 +202,9 @@ def test_esquema_do_rascunho_aceita_o_copiado_de_com_a_familia_de_antes():
     assert _valida(_rascunho([_ed_caixa()], copiado_de=_copiado_de(antes=antes)), rascunho.ESQUEMA)
     assert _valida(_rascunho([], copiado_de={k: v for k, v in _copiado_de().items() if k != 'antes'}),
                    rascunho.ESQUEMA)
-    for ruim in ({'s': 1.2}, {'s': 0}, {'situacao': 'outra'}, {'frases': ['x' * 501]}, {'outro': 1},
+    # decisao 242: a escala da copia passa de 1 do arquivo menor para o maior
+    assert _valida(_rascunho([], copiado_de=_copiado_de(s=1.2)), rascunho.ESQUEMA)
+    for ruim in ({'s': 0}, {'situacao': 'outra'}, {'frases': ['x' * 501]}, {'outro': 1},
                  {'frases': ['x'] * 51}):
         assert not _valida(_rascunho([], copiado_de=_copiado_de(**ruim)), rascunho.ESQUEMA), ruim
     assert not _valida(_rascunho([], copiado_de={k: v for k, v in _copiado_de().items() if k != 'em'}),
@@ -223,7 +229,9 @@ def test_esquema_do_briefing_aceita_a_caixa_e_o_copiado_de():
     assert not _valida(_briefing_valido([ed]), mb.ESQUEMA)
     assert not _valida(_briefing_valido([{'elemento': 'el12', 'acao': 'texto', 'texto': 'X',
                                           'sangra': dict(SANGRA_NADA)}]), mb.ESQUEMA)
-    assert not _valida(_briefing_valido([], copiado_de=dict(cop, s=2)), mb.ESQUEMA)
+    # decisao 242: a escala da copia passa de 1 do arquivo menor para o maior; nunca chega a 0
+    assert _valida(_briefing_valido([], copiado_de=dict(cop, s=2)), mb.ESQUEMA)
+    assert not _valida(_briefing_valido([], copiado_de=dict(cop, s=0)), mb.ESQUEMA)
     assert not _valida(_briefing_valido([], copiado_de=dict(cop, antes={})), mb.ESQUEMA)
 
 
@@ -460,7 +468,9 @@ def test_ida_e_volta_no_kv_em_pe(kv_em_pe, de, para):
     assert {e['elemento'] for e in eds if e.get('do_da')} >= {'el2', 'el9', 'el3'}
     s = lay_t['transferencia']['s']
     W_o, W_d = kv_em_pe['formatos'][de]['largura'], kv_em_pe['formatos'][para]['largura']
-    assert s <= 1.0 and (W_d >= W_o or s < 1.0)
+    # decisao 242: a escala nao tem teto; ela passa de 1 so quando o destino e maior nos dois eixos
+    H_o, H_d = kv_em_pe['formatos'][de]['altura'], kv_em_pe['formatos'][para]['altura']
+    assert (s >= 1.0) == (W_d >= W_o and H_d >= H_o)
 
 
 def test_s_vem_dos_quadros_nunca_da_medida(kv_em_pe):
@@ -507,28 +517,47 @@ def _editor_em_pe(j):
     return edicao.Editor(j['ctx'], j['kv'], j['laudo'], None, j['derivados'], {}, familias, [], **acop.KW)
 
 
-def test_origem_so_movida_para_o_arquivo_maior_o_piso_da_copia_e_falha(kv_em_pe):
-    # o piso que so a copia fura no arquivo maior (o 1080x1350 vai a 35% no 2160x3840) continua falha (pede
-    # ajuste), e nao vira decisao do DA (revisao da 215, resposta 1 do Duda)
+EDICOES_GALERIA_SO_MOVIDA = [{'elemento': k, 'acao': 'mover', 'dx': 0.0, 'dy': 0.002} for k in ('el2', 'el3', 'el9')]
+
+
+@pytest.fixture(scope='module')
+def kv_galeria_estreita():
+    return acop.kv(agal.kv_a(), [('v1080x1920', 1080, 1920), ('v300x600', 300, 600)])
+
+
+def test_piso_que_so_a_copia_fura_e_falha_e_nao_decisao_do_da(kv_galeria_estreita):
+    # o piso que so a copia fura continua falha (pede ajuste) e nao vira decisao do DA (revisao da 215). Com a decisao
+    # 242, a copia para o arquivo maior cresce e nao fura mais; o caso fica na copia que encolhe pelo eixo que aperta
+    # (do 1080x1920 para o 300x600, a 28% pela largura), com a origem so movida e sem piso nenhum la
+    lay_o, _t, eds, lay_d = acop.copiar(kv_galeria_estreita, 'v1080x1920', 'v300x600', EDICOES_GALERIA_SO_MOVIDA)
+    assert not [f for f in lay_o['falhas'] + lay_o['decisoes_do_da'] if f['codigo'] in mg.PISOS_DO_DA]
+    assert {e['elemento'] for e in eds if e.get('do_da')} >= {'el2', 'el3', 'el9'}
+    assert not [e for e in eds if e.get('piso_do_da')]
+    assert [f for f in lay_d['falhas'] if f['codigo'] == 'abaixo_do_piso_da_regra']
+    assert not [f for f in lay_d['decisoes_do_da'] if f['codigo'] in mg.PISOS_DO_DA]
+
+
+
+def test_origem_so_movida_para_o_arquivo_maior_cresce_e_nao_pede_ajuste_so_por_ser_menor(kv_em_pe):
+    # decisao 242: do 1080x1350 para o 2160x3840 o conteudo cresce na razao das margens, e o piso da copia nao fura
     lay_d = _copia_so_movida(kv_em_pe, 'v1080x1350')
-    n_piso = [f for f in lay_d['falhas'] if f['codigo'] == 'abaixo_do_piso_da_regra']
-    assert n_piso, lay_d['decisoes_do_da']
+    assert not [f for f in lay_d['falhas'] if f['codigo'] in mg.PISOS_DO_DA], lay_d['falhas']
     r = _editor_em_pe(kv_em_pe)._copiar('gv2160x3840', 'gv1080x1350', {'edicoes': EDICOES_SO_MOVIDA}, {})
-    assert r['n_piso'] == len(n_piso) and r['situacao'] == 'pede_ajuste'
+    assert 'motivo' not in r, r
+    assert r['s'] > 1.0 and r['n_piso'] == 0 and 'origem_menor' not in r
 
 
-def test_origem_so_movida_duas_vezes_menor_fica_no_piso_sem_falha_e_pede_ajuste_pela_janela(kv_em_pe):
-    # o 1080x1920 para o 2160x3840 e exatamente 2x: a copia fica no mesmo ponto da origem, exatamente no piso
-    # (fracao 0,5, minimo 0,5). Com as 10 casas (proposta.CASAS_FRACAO) a caixa sai exata: nenhuma falha nem
-    # decisao de piso no destino. A resposta 1 do Duda (do menor para o maior pede ajuste) vale pela janela e pelo
-    # copiado_de: o Editor marca pede_ajuste so pela origem menor
+def test_origem_so_movida_duas_vezes_menor_cresce_2x_e_fica_igual(kv_em_pe):
+    # o 1080x1920 para o 2160x3840 e exatamente 2x: com a decisao 242 o conteudo cresce 2x e fica no mesmo lugar da
+    # peca. Crescer nao e ajuste: sem piso nem falha, a copia fica igual (a resposta 1 do Duda, que pedia ajuste
+    # nesse sentido, saiu com a 242)
     lay_d = _copia_so_movida(kv_em_pe, 'v1080x1920')
     assert not [f for f in lay_d['falhas'] if f['codigo'] in mg.PISOS_DO_DA], lay_d['falhas']
     r = _editor_em_pe(kv_em_pe)._copiar('gv2160x3840', 'gv1080x1920', {'edicoes': EDICOES_SO_MOVIDA}, {})
     assert 'motivo' not in r, r
     assert r['n_piso'] == 0 and r['falhas_d'] == []
-    assert r['s'] == 1.0 and r['origem_menor'] is True
-    assert r['situacao'] == 'pede_ajuste' and r['copiado_de']['situacao'] == 'pede_ajuste'
+    assert r['s'] == 2.0 and r['copiado_de']['s'] == 2.0 and 'origem_menor' not in r
+    assert r['situacao'] == 'igual' and r['copiado_de']['situacao'] == 'igual'
 
 
 def test_piso_que_era_decisao_na_origem_leva_piso_do_da_na_copia():

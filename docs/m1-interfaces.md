@@ -3494,3 +3494,21 @@ Caso: o teste do Duda em 10/12. A cópia do layout de outra família saía fora 
 
 Testes: `test_copia_escala.py` (21 passam, 4 xfail estritos). A guarda do estado servido não muda.
 
+## 0.28.0: a cópia entre famílias acompanha a escala (passo 2 da F10, nº242)
+
+Caso: a decisão nº242 (10/12, "Sim, só na cópia" do Duda), com o sim dele às frases J1 a J4 do plano `plano-f10-2026-12-10.md`. Revisa a nº215, (3) e a resposta 1 de (6), e a nº199, (1), só no caminho da cópia.
+
+- `derivacao/familia.py`: `escala_unica(quadros_m, quadros_r, teto=True)` e `transferir(modelo, membro, teto=True)`. Com `teto=False`, a escala é a razão das margens sem o corte em 1. As outras peças da família (`copiar_familia`, `_copia` dos membros) seguem com o teto.
+- `derivacao/proposta.py`: `escala_da_copia` usa `teto=False`; `_copia(..., teto=True)` passa o teto a `transferir`, e `copia_entre_familias` chama com `teto=False`.
+- `tela/edicao.py`: sai `origem_menor` do resultado de `Editor._copiar` e do pede ajuste. A situação vem só do que a cópia mede (piso, falhas, ajustes e `s < S_IGUAL`). `copiado_de.s` grava a escala inteira. Novo `S_CRESCE = 1.005`.
+- `tela/atos.py`, janela da cópia: J1 (`s > S_CRESCE`: "O conteúdo cresce para N% do tamanho que tem no X, na mesma medida da peça."), J2 (sai a frase da origem menor), J3 (sai "O Vapt não aumenta o conteúdo: o espaço que sobra fica entre os blocos.") e J4 ("Tudo ficou como no X." sem a condição da origem menor).
+- Esquemas: `copiado_de.s` perde o `maximum: 1` em `briefing-1.json` e em `rascunho-tela-1.json`. Só alarga o que é aceito; os arquivos antigos continuam válidos. A prova dos esquemas (`test_esquemas_ref.py`) desfaz a mudança nos dois antes de comparar com a 0.24.0.
+- A imagem ampliada pela cópia continua conferida pela validação do motor (`folga_de_resolucao`, `derivacao/validacao.py`), que roda em todo formato derivado. Não há teste dedicado: os KVs sintéticos não têm folga de resolução.
+
+Testes:
+- `test_copia_escala.py`: os testes da nº242 deixam de ser xfail, e a ida e volta volta ao tamanho de partida.
+- `test_copia_entre_familias.py`: a escala da família com teto e a da cópia sem; os esquemas aceitam `s > 1`. O piso que só a cópia fura passa a ser provado na cópia que encolhe pelo eixo que aperta (KV da galeria, 1080x1920 para 300x600). O 1080x1920 para o 2160x3840 cresce 2x e fica igual.
+- `test_copia_entre_familias_editor.py` e `test_copia_entre_familias_tela.py`: sem `origem_menor`, com as frases J1 a J4.
+
+A guarda do estado servido não muda: as frases da janela não passam pelo estado.
+

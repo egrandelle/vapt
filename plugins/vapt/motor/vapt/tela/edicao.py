@@ -151,6 +151,7 @@ TEXTO_QUEBRA_SEM_MEDIDA = ('A quebra de linha desta família ficou sem medida. S
 # decisao 215: a copia do layout de outra familia
 TOL_COPIA = 1e-3  # numero-neutro: px, a conferencia da copia (as 10 casas da fracao, ampliadas pela ida a mestre)
 S_IGUAL = 0.995  # numero-neutro: abaixo disto a escala da copia aparece ao DA (o arredondamento da porcentagem)
+S_CRESCE = 1.005  # numero-neutro: acima disto o crescimento da copia aparece ao DA (decisao 242; o mesmo arredondamento)
 FRASES_MAX = 50  # numero-neutro: as frases guardadas da hora da copia (o tamanho do rascunho)
 FRASE_MAX = 500  # numero-neutro: caracteres de cada frase guardada
 
@@ -1599,11 +1600,12 @@ class Editor:
         """A copia do layout de agora do arquivo de edicao da familia origem para o da familia destino (decisao 215),
         sem gravar nada. f_o, f_d: as familias no rascunho gravado ({'versao', 'edicoes', 'quebras', ...}). Devolve
         {'edicoes', 'quebras', 'versao', 'copiado_de', 's', 'situacao', 'frases', 'ajustes', 'avisos', 'n_piso',
-        'falhas_d', 'origem_menor'}: as edicoes e as quebras que o destino grava (substituem as dele), a versao de
+        'falhas_d'}: as edicoes e as quebras que o destino grava (substituem as dele), a versao de
         partida dele, o copiado_de do rascunho (com a familia de antes, para o Desfazer de um clique), a escala, a
         situacao, as frases da escada (os ajustes para caber e os avisos do encaixe, tambem em separado), quantos
-        elementos ficam abaixo do piso da 133, os textos das outras falhas do destino e se a origem e menor que o
-        destino (resposta 1 do Duda: pede ajuste). Ou {'motivo': codigo, ...}: SEM_LAYOUT
+        elementos ficam abaixo do piso da 133 e os textos das outras falhas do destino. Do arquivo menor para o maior,
+        o conteudo cresce (decisao 242, que tira o pede ajuste da resposta 1 do Duda). Ou {'motivo': codigo, ...}:
+        SEM_LAYOUT
         (o arquivo de edicao da origem sem layout), ESCALA_PEQUENA (com 's'), FONTE (com 'elemento' e 'texto') e
         ERRO_NA_COPIA (com 'detalhe'). Antes de devolver, o destino e derivado com as edicoes e as quebras novas e
         conferido contra a copia (a conferencia M4): o que nao bate e ERRO_NA_COPIA. Guardada pela chave dos dados."""
@@ -1690,10 +1692,9 @@ class Editor:
         # os ajustes para caber (transferencia.ajustes) e os avisos do encaixe neste arquivo (as outras frases)
         ajustes = [a['frase'] for a in (lay_t['transferencia'] or {}).get('ajustes') or [] if a.get('frase')]
         avisos = [f for f in escada if f not in ajustes]
-        # resposta 1 do Duda (26/11): a origem menor que o destino. A copia nunca aumenta (s = 1), e no sentido
-        # contrario ela encolheria: a copia do menor para o maior pede ajuste, e a janela avisa
-        origem_menor = s >= S_IGUAL and self.escala_da_copia(destino, origem) < S_IGUAL
-        if falhas_d or n_piso or lay_t['situacao'] == 'pede_ajuste' or origem_menor:
+        # decisao 242: do arquivo menor para o maior o conteudo cresce (s > 1), e crescer nao e ajuste. O pede ajuste
+        # que a resposta 1 do Duda (26/11) dava a origem menor sai; a situacao vem so do que a copia mede
+        if falhas_d or n_piso or lay_t['situacao'] == 'pede_ajuste':
             situacao = 'pede_ajuste'
         elif lay_t['situacao'] == 'ajustado' or (lay_t['transferencia'] or {}).get('ajustes') or s < S_IGUAL:
             situacao = 'ajustado'
@@ -1712,13 +1713,13 @@ class Editor:
         for k in ('arquivo_trocado', 'layout_mudou'):
             if f_d.get(k):
                 antes[k] = mod_copy.deepcopy(f_d[k])
-        copiado_de = {'familia': origem, 'arquivo': ref_o, 'para': ref_d, 's': min(s, 1.0), 'situacao': situacao,
+        copiado_de = {'familia': origem, 'arquivo': ref_o, 'para': ref_d, 's': s, 'situacao': situacao,
                       'frases': [f[:FRASE_MAX] for f in (escada + falhas_d)[:FRASES_MAX]], 'em': mb.agora(),
                       'quebras': sorted({q['layer_id'] for q in qs if mq.texto_editado(eds, q['elemento']) is None}),
                       'antes': antes}
         return {'edicoes': eds, 'quebras': qs, 'versao': versao_d, 'copiado_de': copiado_de, 's': s,
                 'situacao': situacao, 'frases': escada, 'ajustes': ajustes, 'avisos': avisos, 'n_piso': n_piso,
-                'falhas_d': falhas_d, 'origem_menor': origem_menor}
+                'falhas_d': falhas_d}
 
     def _sem_copia(self, fid, viva, sem_arquivo, erro):
         """O membro sem layout da familia, como o "Salvar e seguir" o grava (decisao 199; previa igual ao Salvar): o

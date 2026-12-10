@@ -758,27 +758,29 @@ def _deslocamento(b, eixo, qr, qm, s):
     return cb, (cm - cr) + (cb - cr) * (s - 1.0)
 
 
-def escala_unica(quadros_m, quadros_r):
+def escala_unica(quadros_m, quadros_r, teto=True):
     """A escala unica s do membro (199, 1): a menor razao das margens nos dois eixos, nunca acima de 1. Pura.
     quadros_m e quadros_r: {'margem': [x0, y0, x1, y1], ...} do membro e da referencia. A copia entre familias (215)
-    usa a mesma conta."""
-    # s nunca passa de 1 (199, 1; revisao da 0.10.0): o arquivo de edicao e o maior em area, mas a area segura dele
-    # pode apertar o quadro mais que a do membro, e a razao dos quadros passaria de 1. Nada amplia alem do que o DA
-    # viu: a sobra fica nos eixos
-    return min(_lado(quadros_m['margem'], 'x') / _lado(quadros_r['margem'], 'x'),
-               _lado(quadros_m['margem'], 'y') / _lado(quadros_r['margem'], 'y'), 1.0)
+    usa a mesma conta, sem o teto (teto=False; decisao 242): ali o conteudo cresce na razao das margens."""
+    s = min(_lado(quadros_m['margem'], 'x') / _lado(quadros_r['margem'], 'x'),
+            _lado(quadros_m['margem'], 'y') / _lado(quadros_r['margem'], 'y'))
+    # s nunca passa de 1 dentro da familia (199, 1; revisao da 0.10.0): o arquivo de edicao e o maior em area, mas a
+    # area segura dele pode apertar o quadro mais que a do membro, e a razao dos quadros passaria de 1. Nada amplia
+    # alem do que o DA viu: a sobra fica nos eixos
+    return min(s, 1.0) if teto else s
 
 
-def transferir(modelo, membro):
+def transferir(modelo, membro, teto=True):
     """O layout de um arquivo da familia, copiado do modelo (199, 2). Conta fechada, sem otimizador. Puro.
-    membro: {'id', 'W', 'H', 'quadros': {'margem', 'area_segura'}} na composicao (em pe).
+    membro: {'id', 'W', 'H', 'quadros': {'margem', 'area_segura'}} na composicao (em pe). teto: o teto de 1 da
+    escala (escala_unica); so a copia entre familias o tira (decisao 242).
     Devolve {'membro', 'W', 'H', 'quadros', 's', 'sobra', 'caixas', 'caixas_asset', 'geometrias', 'fatores',
     'blocos', 'bloco_do_elemento', 'bases', 'ajustes', 'avisos'}: caixas em px do membro; o texto leva o corpo x s
     (fatores, 1 enquanto a escada nao diminui o bloco); bases[k]: a semelhanca da base {'origem', 'destino',
     'escala' (s x g), 'crescimento' (g), 'hospede', 'modo'}; ajustes: as ancoras desfeitas pelo fundo."""
     W, H = float(membro['W']), float(membro['H'])
     qm, qr = _quadros(membro), modelo['quadros']
-    s = escala_unica(qm, qr)
+    s = escala_unica(qm, qr, teto=teto)
     els = modelo['elementos']
     est = {'membro': membro.get('id'), 'W': W, 'H': H, 'quadros': qm, 's': s, 'sobra': {}, 'caixas': {},
            'caixas_asset': {}, 'recortes': {}, 'geometrias': {}, 'fatores': {}, 'blocos': {'x': {}, 'y': {}},
