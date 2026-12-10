@@ -632,7 +632,8 @@ def versao_da_pagina(f, formatos, pecas=None, versoes=None, partida=None):
     confirmacao velha para a tela (confirmada_para, com formatos e pecas da familia na tela agora), e so
     depois vale versao_na_pagina. Os conferidores do servidor (o "Confirmar familia" e a copia de outra familia) a usam
     para aceitar a versao que a pagina mostra (n 216, 4); sem isto, a familia confirmada sobre outras pecas guardava o
-    id que saiu da galeria, e o servidor recusava sem motivo."""
+    id que saiu da galeria, e o servidor recusava sem motivo. A regra da spec por confirmar (confirmada_na_tela) fica
+    de fora: o ato "Confirmar familia" ja recusa a familia com formato de spec por confirmar (vapt.tela.atos)."""
     f = f or {}
     if f.get('confirmada') and not confirmada_para(f, formatos or (), pecas):
         f = dict(f, confirmada=False)
@@ -702,10 +703,25 @@ def confirmada_para(familia, formatos, pecas=None):
     return conf.get('formatos') == list(formatos)
 
 
+def confirmada_na_tela(familia, formatos, pecas=None, por_confirmar=()):
+    """A familia do rascunho conta como confirmada na tela agora. Vale confirmada_para, e nenhum formato dela pode ter
+    spec por confirmar (por_confirmar): o DA nao viu a galeria desse formato. O estado (vapt.tela.estado,
+    familias_confirmadas) e a leitura do rascunho (sem_confirmacao_velha) usam esta regra."""
+    return confirmada_para(familia, formatos, pecas) and not set(formatos) & set(por_confirmar or ())
+
+
+def campos_do_servidor(dados):
+    """{id: {campo: valor}} com os campos que so o servidor grava (CAMPOS_DO_SERVIDOR) de cada familia de dados. A
+    resposta do autosave os leva a pagina. A familia sem nenhum deles vai vazia."""
+    return {g: {k: f[k] for k in CAMPOS_DO_SERVIDOR if k in f}
+            for g, f in ((dados or {}).get('familias') or {}).items() if isinstance(f, dict)}
+
+
 def sem_confirmacao_velha(dados, familias):
-    """O rascunho com a confirmacao tirada da familia que hoje tem outros formatos ou outras pecas (ou que a tela nao
-    tem mais). familias: {id: vapt.tela.forma.Familia} da tela agora; de cada uma valem os formatos e as pecas
-    (confirmada_para), e a galeria (versoes) e a partida; com elas, a familia nao
+    """O rascunho com a confirmacao tirada da familia que hoje tem outros formatos ou outras pecas, que tem formato com
+    spec por confirmar ou que a tela nao tem mais (confirmada_na_tela). familias: {id: vapt.tela.forma.Familia} da
+    tela agora; de cada uma valem os formatos, as pecas e os formatos por confirmar, e a galeria (versoes) e a
+    partida; com elas, a familia nao
     confirmada cuja versao gravada a galeria nao tem mais (a 4a regular que saiu quando a versao a mais entrou,
     decisoes-v1.md, n 216, 4) perde a escolha e volta a 1a (versao_na_pagina): a partida, e a pagina confirma sem
     clique na galeria (sem a partida na galeria, None, e a pagina pede o clique). A familia confirmada noutra versao da
@@ -716,7 +732,8 @@ def sem_confirmacao_velha(dados, familias):
     saida = dict(dados, familias={})
     for g, f in (dados.get('familias') or {}).items():
         fam = familias.get(g) or {}
-        if f.get('confirmada') and not confirmada_para(f, fam.get('formatos') or (), fam.get('pecas')):
+        if f.get('confirmada') and not confirmada_na_tela(f, fam.get('formatos') or (), fam.get('pecas'),
+                                                          fam.get('por_confirmar')):
             f = {k: v for k, v in f.items() if k != 'confirmacao'}
             f['confirmada'] = False
         saida['familias'][g] = f

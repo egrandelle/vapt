@@ -3460,3 +3460,14 @@ Caso: o passo 3 do plano `plano-c3-2026-12-09.md`.
 - `test_fonte_da_tela.py`: o recorte do leitor passa a achá-lo dentro do bloco.
 
 A guarda do estado servido e a rede do passo 1 não mudam.
+
+## 0.26.4: cada campo do rascunho e a confirmação com um dono (nº240)
+
+Caso: o passo 4 do plano `plano-c3-2026-12-09.md`, com a regra única de spec por confirmar que o Duda pôs nele.
+
+- `tela/rascunho.py`: `confirmada_na_tela(familia, formatos, pecas=None, por_confirmar=())` é o predicado único: `confirmada_para` e nenhum formato com spec por confirmar. `sem_confirmacao_velha` o usa com `fam['por_confirmar']`, e `estado.familias_confirmadas` também. `campos_do_servidor(dados)` dá os campos que só o servidor grava (`CAMPOS_DO_SERVIDOR`). `versao_da_pagina` fica sem a regra da spec por confirmar, porque o ato "Confirmar família" já recusa essa família.
+- `tela/servidor.py`: a resposta do POST do autosave leva `atualizado_em` e `familias`, os campos do servidor de cada família depois de `sem_confirmacao_velha`, iguais aos do GET `/api/rascunho`. O cronômetro, que lê a confirmação pelo servidor, segue a mesma regra.
+- `tela/vocabulario_da_pagina.py`: a meta `vapt-vocabulario` ganha `campos_do_servidor`.
+- `tela/tela.js`: `corpoDoRascunho` não manda os campos do servidor. `aplicarCamposDoServidor` aplica a resposta do autosave; nunca põe confirmação, só tira a que o servidor não conta. A resposta vale quando o número do pedido é maior que o da última resposta aplicada (`rascunho.pedido` e `rascunho.aplicado`). `desfazerCopia` e `devolverPendentes` não calculam mais `copiado_de`, `layout_mudou` nem `arquivo_trocado`. `tirarConfirmacao(f)` é o único lugar que tira a confirmação. `confirmacao` e `confirmada` saem de `ESCOLHAS_DA_PAGINA`.
+
+Testes: varredura em `test_fonte_da_tela.py` (`confirmada = false` só em `tirarConfirmacao`); `test_derivacao_mestre_por_confirmar.py` (estado e rascunho concordam); `test_tela_escrita.py` (a resposta do autosave igual ao GET); `test_tela_foto_da_copia.py` (o caso entre as duas leituras consertado em `SEIS_B_ENTRE_AS_LEITURAS`, a resposta que tira a confirmação, a resposta velha fora de ordem e a resposta velha que vale quando a mais nova falha). A guarda do estado servido não muda.

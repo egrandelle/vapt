@@ -15,7 +15,8 @@ do DA (a aprovacao da quebra proposta nao e mudanca). Regras:
     trocar de familia, sair do passo 3 ou confirmar nunca contam o mesmo tempo duas vezes;
   - a familia confirmada para: olhar a familia depois nao conta. Ela volta a contar quando o DA mexe nela (o sinal com
     edicao ou quebra) ou quando a confirmacao caiu (o passo 2 mudou, ou a confirmacao ficou velha porque a familia
-    ganhou um formato: a mesma regra da tela, revisao do C5); o total segue da abertura;
+    ganhou um formato ou tem formato com spec por confirmar: a mesma regra da tela, revisao do C5); o total segue da
+    abertura;
   - uma sessao por janela aberta (um servidor da tela), gravada so no primeiro sinal, com o id dela; familias soma as
     sessoes. Cada gravacao le o arquivo de agora e troca so a sessao da propria janela (pelo id), no lugar dela: duas
     janelas abertas no mesmo job nunca apagam o que a outra mediu (revisao 2 do C). Cada janela grava a sessao dela

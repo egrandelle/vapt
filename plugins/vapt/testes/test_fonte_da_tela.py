@@ -398,3 +398,22 @@ def test_pagina_manda_a_lista_de_quebras_mesmo_vazia():
     js = _js()
     corpo = js[js.index('function pedirPrevia()'):js.index('function pedirPreviaDaQuebra')]
     assert re.search(r"quebras: \(fam && fam\.quebras\) \|\| \[\]", corpo), corpo
+
+
+def test_so_tirar_confirmacao_tira_a_confirmacao_na_pagina():
+    """A pagina tira a confirmacao num lugar so (tirarConfirmacao). A confirmacao nasce do ato da janela e o servidor
+    a confere: a pagina nunca a devolve nem a manda como campo dela."""
+    js = _js()
+    inicio = js.index('function tirarConfirmacao(f) {')
+    fim = js.index('\n  }\n', inicio)
+    for padrao in (r"confirmada['\"]?\]?\s*=\s*false", r"delete\s+[\w.\[\]'\"]+\.confirmacao\b"):
+        achados = [m.start() for m in re.finditer(padrao, js)]
+        assert len(achados) == 1 and inicio < achados[0] < fim, (padrao, achados)
+    # devolverPendentes so devolve as escolhas do DA; a confirmacao volta so tirada
+    escolhas = re.search(r'const ESCOLHAS_DA_PAGINA = \[([^\]]*)\]', js).group(1)
+    assert 'confirma' not in escolhas, escolhas
+    # o autosave tira os campos do servidor (a confirmacao entre eles) e aplica os que a resposta traz
+    corpo = js[js.index('function corpoDoRascunho()'):js.index('function tirarConfirmacao(f)')]
+    assert 'CAMPOS_DO_SERVIDOR.indexOf(k) < 0' in corpo
+    assert 'const CAMPOS_DO_SERVIDOR = V.campos_do_servidor' in js
+    assert 'aplicarCamposDoServidor(resposta && resposta.familias)' in js

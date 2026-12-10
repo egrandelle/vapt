@@ -1,16 +1,16 @@
 # -*- coding: utf-8 -*-
-"""C3, passo 1 (a rede antes de mexer): a familia depois do Desfazer da copia do layout, e o autosave com tres copias
-encadeadas.
+"""A familia depois do Desfazer da copia do layout, e o autosave com tres copias encadeadas.
 
-Hoje a pagina refaz o Desfazer da copia (tela.js, desfazerCopia, e devolverPendentes quando a janela de um ato estava
-aberta) e manda no autosave os campos que so o servidor grava, com a copia inteira e o antes dela. O passo 4 do C3
-tira essa conta da pagina. Aqui fica guardado, no Chromium, o que o DA le da familia depois do Desfazer gravado
+O Desfazer da copia e conta do servidor (rascunho._com_a_copia): a pagina manda so as escolhas do DA, sem os campos
+que so o servidor grava, e mostra a copia e os avisos que voltam na resposta do autosave (tela.js,
+aplicarCamposDoServidor). Aqui fica guardado, no Chromium, o que o DA le da familia depois do Desfazer gravado
 (cabecalho, avisos, selo do palco, mensagem, nota da galeria e rodape), em tres casos:
   - a copia simples, com os avisos de layout mudado e de arquivo trocado que a familia tinha antes dela;
   - a copia de copia: o primeiro Desfazer volta a primeira copia, o segundo tira a copia;
   - o Desfazer feito enquanto a janela de outra copia estava aberta, com o aviso de layout mudado.
 E o corpo do autosave com tres copias encadeadas, contra o teto do pedido que sobrevive ao fechamento (KEEPALIVE_MAX).
-E a hipotese 6b do C3: devolverPendentes devolve a confirmacao de uma familia que a leitura do rascunho ja tirou.
+E a hipotese 6b: a confirmacao que a leitura do rascunho tirou depois de um ato da estrutura nao volta na pagina
+(devolverPendentes).
 Tudo sintetico: o KV A deitado (apoio.copia_familias.job_deitado), com a hora do Vapt parada.
 """
 import re
@@ -20,6 +20,7 @@ from apoio import foto_da_copia as afc
 from apoio import pagina as apag
 from apoio.job import RAIZ_PLUGIN
 from vapt.chromium import navegador
+from vapt.tela import rascunho as tr
 
 
 # os textos que se repetem na foto; de e para sao os arquivos da copia (o destino recebe o layout da origem)
@@ -236,8 +237,11 @@ def caso_tres_copias(pw, j):
         _conferir_servidor(srv)
     tamanhos = [afc.tamanho(c)[0] for c in corpos[:antes_de_fechar]]
     n, corpo = afc.tamanho(ultimo)
+    # os campos que so o servidor grava, em qualquer familia de qualquer corpo do autosave
+    do_servidor = {k for c in corpos[:antes_de_fechar] + [ao_fechar] for f in afc.tamanho(c)[1]['familias'].values()
+                   for k in f if k in tr.CAMPOS_DO_SERVIDOR}
     return {'tamanhos': tamanhos, 'ultimo': n, 'cadeia': afc.profundidade_da_copia(corpo['familias'][destino]),
-            'fechar': fechar, 'ao_fechar': afc.tamanho(ao_fechar)[0]}
+            'do_servidor': sorted(do_servidor), 'fechar': fechar, 'ao_fechar': afc.tamanho(ao_fechar)[0]}
 
 
 def caso_seis_b(pw, j, na_segunda_leitura):
@@ -251,23 +255,24 @@ def caso_seis_b(pw, j, na_segunda_leitura):
     return r
 
 
-# a hipotese 6b, hoje. A origem X confirmada perde a confirmacao na leitura (os cedidos no disco) enquanto a janela
-# da copia para o destino espera, com uma mudanca do DA marcada no destino.
+# a hipotese 6b. A origem X confirmada perde a confirmacao na leitura (os cedidos no disco) enquanto a janela da
+# copia para o destino espera, com uma mudanca do DA marcada no destino.
 #  - perdida antes do Confirmar: a leitura do recarregarEstado (sincronizarConfirmacoes) ja tira a confirmacao da
 #    pagina antes da foto que devolverPendentes guarda, e nada volta;
-#  - perdida entre a leitura do recarregarEstado e a do depoisDaEstrutura: devolverPendentes devolve a confirmacao, a
-#    pagina grava X confirmada, o servidor aceita (o disco ainda a tinha) e a pagina mostra "Família confirmada"; o
-#    GET /api/rascunho diz que X nao esta confirmada, e a lista confirmadas do estado ainda a tem.
+#  - perdida entre a leitura do recarregarEstado e a do depoisDaEstrutura: devolverPendentes so devolve a confirmacao
+#    tirada, e X fica como a leitura a deixou. A pagina nada grava, mostra "Confirmar família" e concorda com o GET
+#    /api/rascunho. A lista confirmadas do estado servido ainda tem X: o teste grava os cedidos no disco por fora do
+#    servidor, depois da montagem que seguiu o ato, e o estado servido nao le o rascunho de novo ate outra montagem.
 HOJE_6B_ANTES_DO_CONFIRMAR = {
     'antes': {'disco': True, 'rascunho_lido': True, 'estado': True},
     'gravou_depois_do_ato': False,
     'depois': {'disco': True, 'cedidos': True, 'rascunho_lido': False, 'estado': False},
     'pagina_em_x': {'botao': 'Confirmar família', 'desligado': False, 'selo_do_palco': SELO_EDITADO}}
-HOJE_6B_ENTRE_AS_LEITURAS = {
+SEIS_B_ENTRE_AS_LEITURAS = {
     'antes': {'disco': True, 'rascunho_lido': True, 'estado': True},
-    'gravou_depois_do_ato': True,
+    'gravou_depois_do_ato': False,
     'depois': {'disco': True, 'cedidos': True, 'rascunho_lido': False, 'estado': True},
-    'pagina_em_x': {'botao': 'Família confirmada', 'desligado': True, 'selo_do_palco': 'Família confirmada'}}
+    'pagina_em_x': {'botao': 'Confirmar família', 'desligado': False, 'selo_do_palco': SELO_EDITADO}}
 
 
 def _seis_b(r):
@@ -307,13 +312,11 @@ def test_autosave_com_tres_copias_encadeadas_cabe_no_pedido_do_fechamento(pw, tm
     with afc.hora_parada():
         r = caso_tres_copias(pw, _job(tmp_path))
     teto = _keepalive_max()
-    # hoje a pagina manda a cadeia inteira das copias no autosave (o passo 4 do C3 tira isso de proposito)
-    assert r['cadeia'] == 3  # numero-neutro: as tres copias encadeadas do roteiro
-    # cada copia faz o corpo crescer (hoje perto de 2,7 mil caracteres por copia, no KV A), e com tres ele ainda
-    # cabe no pedido que sobrevive ao fechamento
+    # a pagina nunca manda os campos que so o servidor grava: a cadeia das copias fica no servidor
+    assert r['cadeia'] == 0 and r['do_servidor'] == [], r
+    # o corpo nao cresce com a cadeia: com tres copias ele cabe no pedido que sobrevive ao fechamento
     t = r['tamanhos']
-    assert t == sorted(t) and len(set(t)) == len(t) and r['ultimo'] == t[-1], t
-    assert r['ultimo'] < teto, (r['ultimo'], teto)
+    assert r['ultimo'] == t[-1] and max(t) < teto, (t, teto)
     # o fechamento com a gravacao pendente manda o corpo pelo pedido do fechamento, sem perguntar ao DA
     assert r['fechar'] == {'antes': 'pendente', 'depois': 'salvando', 'perguntou': False}, r['fechar']
     assert r['ao_fechar'] < teto
@@ -325,10 +328,62 @@ def test_confirmacao_perdida_antes_do_confirmar_da_copia_nao_volta(pw, tmp_path)
     assert _seis_b(r) == HOJE_6B_ANTES_DO_CONFIRMAR
 
 
-def test_confirmacao_perdida_entre_as_leituras_volta_na_pagina(pw, tmp_path):
-    """A hipotese 6b reproduz so na janela entre as duas leituras do rascunho que seguem o Confirmar (simulada com a
-    rota: os cedidos vao ao disco antes da segunda)."""
+def test_confirmacao_perdida_entre_as_leituras_nao_volta_na_pagina(pw, tmp_path):
+    """A hipotese 6b, na janela entre as duas leituras do rascunho que seguem o Confirmar (simulada com a rota: os
+    cedidos vao ao disco antes da segunda). A pagina nao mostra confirmada a familia que o servidor nao conta."""
     with afc.hora_parada():
         r = caso_seis_b(pw, _job(tmp_path), na_segunda_leitura=True)
-    assert r['leituras'] >= 2 and r['situacao'] == 'salvo', r  # numero-neutro: as duas leituras depois do Confirmar
-    assert _seis_b(r) == HOJE_6B_ENTRE_AS_LEITURAS
+    # numero-neutro: as duas leituras depois do Confirmar; nada fica por gravar
+    assert r['leituras'] >= 2 and r['situacao'] == 'pronto', r
+    assert _seis_b(r) == SEIS_B_ENTRE_AS_LEITURAS
+
+
+def test_resposta_do_autosave_que_tira_a_confirmacao_vale_na_pagina(pw, tmp_path):
+    """A resposta do autosave leva os campos do servidor de cada familia, lidos como o GET os le
+    (aplicarCamposDoServidor). A familia que a leitura deixou de contar como confirmada pede o "Confirmar familia" na
+    pagina, sem outra leitura do rascunho."""
+    j = _job(tmp_path)
+    with afc.hora_parada(), afc.servidor(j) as srv:
+        nav, pg = apag.pagina(pw, srv)
+        try:
+            r = afc.tirada_no_autosave(pg, srv, j)
+        finally:
+            nav.close()
+    assert r['antes'] == 'Família confirmada' and r['leituras'] == 0 and r['servidor'] is False, r
+    assert {k: r['pagina_em_x'][k] for k in ('botao', 'desligado', 'selo_do_palco')} == \
+        {'botao': 'Confirmar família', 'desligado': False, 'selo_do_palco': SELO_EDITADO}, r
+
+
+def test_resposta_de_autosave_mais_velho_nao_volta_os_campos_velhos(pw, tmp_path):
+    """A pagina so aplica a resposta do autosave mais novo que a ultima aplicada. A resposta do primeiro, segura na
+    rota, volta depois da do segundo e nao poe de volta o aviso de layout mudado que o servidor ja tirou."""
+    j = _job(tmp_path)
+    destino = j['gid']['v1080x1350']
+    with afc.hora_parada():
+        afc.com_avisos(pw, j, destino, layout_mudou=['v1080x1350'])
+        with afc.servidor(j) as srv:
+            nav, pg = apag.pagina(pw, srv)
+            try:
+                r = afc.respostas_fora_de_ordem(pg, j, destino)
+            finally:
+                nav.close()
+            _conferir_servidor(srv)
+    assert r == {'aberta': AVISO_LAYOUT_MUDOU, 'segunda': '', 'primeira': '', 'disco': None}, r
+
+
+def test_resposta_de_autosave_mais_velho_vale_quando_o_mais_novo_falha(pw, tmp_path):
+    """O autosave mais novo falha (a rota responde 500 so para ele). A resposta do mais velho, que gravou, volta depois
+    e e aplicada: o aviso de layout mudado que o servidor ja tirou sai da pagina."""
+    j = _job(tmp_path)
+    destino = j['gid']['v1080x1350']
+    with afc.hora_parada():
+        afc.com_avisos(pw, j, destino, layout_mudou=['v1080x1350'])
+        with afc.servidor(j) as srv:
+            nav, pg = apag.pagina(pw, srv)
+            try:
+                r = afc.mais_novo_falha(pg, j, destino)
+            finally:
+                nav.close()
+            _conferir_servidor(srv)
+    assert r == {'aberta': AVISO_LAYOUT_MUDOU, 'falhou': AVISO_LAYOUT_MUDOU, 'primeira': '', 'salvo': '',
+                 'disco': None}, r

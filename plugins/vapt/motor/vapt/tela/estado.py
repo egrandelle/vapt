@@ -1475,15 +1475,16 @@ def por_confirmar(formatos):
 
 def familias_confirmadas(pasta, familias, pendentes=(), pecas=None, rascunho=None):
     """Os ids das familias confirmadas no rascunho da tela agora (decisoes-v1.md, 167), so para os formatos que cada
-    uma tem hoje (familias: {id: [formatos]}; vapt.tela.rascunho.confirmada_para). A familia com formato em
-    pendentes (por_confirmar) nunca conta como confirmada: o DA nao viu a galeria dele. pecas: {id: impressao}
-    (impressao_das_pecas); com ela, a confirmacao feita sobre outras pecas nao conta. rascunho: o par ja lido nesta
-    conta (vapt.tela.rascunho.par_lido)."""
+    uma tem hoje (familias: {id: [formatos]}). A regra e a da leitura do rascunho
+    (vapt.tela.rascunho.confirmada_na_tela): a familia com formato em pendentes (por_confirmar) nunca conta como
+    confirmada, porque o DA nao viu a galeria dele. pecas: {id: impressao} (impressao_das_pecas); com ela, a
+    confirmacao feita sobre outras pecas nao conta. rascunho: o par ja lido nesta conta
+    (vapt.tela.rascunho.par_lido)."""
     from vapt.tela import rascunho as mod_rascunho
     dados, _de_outro = mod_rascunho.par_lido(pasta, rascunho)
     return {g for g, f in ((dados or {}).get('familias') or {}).items()
-            if mod_rascunho.confirmada_para(f, familias.get(g, ()), None if pecas is None else pecas.get(g, ''))
-            and not set(familias.get(g, ())) & set(pendentes)}
+            if mod_rascunho.confirmada_na_tela(f, familias.get(g, ()), None if pecas is None else pecas.get(g, ''),
+                                               pendentes)}
 
 
 def impressao_das_pecas(fids, formatos, versoes, arquivo=None):

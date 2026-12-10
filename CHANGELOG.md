@@ -2,6 +2,15 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.26.4 (09/12/2026): cada campo do rascunho e a confirmação com um dono
+
+Passo 4 do C3. A página para de gravar os campos que são do servidor, e a confirmação segue uma regra só.
+
+- A página não mostra mais "Família confirmada" para uma família que o servidor já não conta. Ela mostra "Confirmar família", com o botão ligado.
+- Uma família com valor de spec por confirmar deixa de contar como confirmada também no rascunho e no cronômetro, como já não contava na tela. O cronômetro volta a contar o tempo dela.
+- Desfazer da cópia: o cabeçalho e os avisos mudam quando a gravação volta, uma fração de segundo depois do clique. O resultado final é o mesmo.
+- Nada mais muda para o DA.
+
 ## 0.26.3 (09/12/2026): as prévias da página ganham paridade
 
 Passo 3 do C3. As contas que a página faz sem esperar o Vapt ficam num bloco só e são conferidas contra o motor.

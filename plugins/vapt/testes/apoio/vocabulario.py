@@ -110,6 +110,9 @@ FOTO_0240 = {
     'marca_geral': 'Atenção',
     'alinhamentos_do_texto': {'esquerda': 'à esquerda', 'centro': 'ao centro', 'direita': 'à direita'},
     'folga_escala': 1e-4,
+    # os campos da familia que so o servidor grava (rascunho.CAMPOS_DO_SERVIDOR), que o autosave da pagina nao manda
+    'campos_do_servidor': ['confirmacao', 'formatos', 'cedidos', 'arquivo_de_edicao', 'separados', 'juntados',
+                           'layout_mudou', 'arquivo_trocado', 'copiado_de'],
 }
 
 

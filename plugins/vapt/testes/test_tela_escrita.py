@@ -9,7 +9,8 @@ Criterios de pronto cobertos aqui (decisoes-v1.md, 159, 164, 167 e 170; proposta
   - o token CSRF vai so na pagina servida (meta), por sessao, e nunca no estado;
   - o rascunho (briefing/rascunho.json): ida e volta, gravacao atomica, a espera da gravacao vem do registro de
     limites, a chave e o hash do laudo (rascunho de outro laudo nunca volta calado) e o preparar e o portao de entrega
-    so leem o briefing confirmado;
+    so leem o briefing confirmado; a resposta do autosave leva os campos do servidor de cada familia, lidos como o
+    GET os le;
   - o Disparo da tela (meio tela) nasce so de um pedido de uso unico confirmado na janela; cancelar nao grava nada;
     o modo de teste grava origem fixture_de_teste e meio medicao, nunca num job com briefing ou rascunho do DA;
   - o servidor de verdade nao abre a escrita num processo com as marcas do Claude, e o processo de fundo cai para so
@@ -24,12 +25,15 @@ import json
 
 import pytest
 
+from apoio import derivacao as ap
 from apoio import leitura as alei
 from apoio import job as ajob
 from apoio import pagina as apag
 from apoio import servidor as asrv
-from vapt import humano, limites
+from vapt import contratos, humano, limites
 from vapt.briefing import modelo as mb
+from vapt.derivacao import galeria as mg
+from vapt.tela import forma
 from vapt.tela import rascunho as tr
 from vapt.tela import servidor as ts
 
@@ -170,6 +174,49 @@ def test_rascunho_ida_e_volta(srv, job):
     # gravacao atomica: nenhum temporario fica na pasta
     assert sorted(p.name for p in (job / 'briefing').iterdir()) == ['rascunho.json']
     assert srv.contagem['rascunho'] == 1 and srv.contagem['rascunho_lido'] == 1
+
+
+def _confirmada(formatos, pecas):
+    """A familia confirmada pelo ato da janela, como o rascunho a grava."""
+    conf = {'origem': mb.ORIGEM_FIXTURE, 'meio': 'tela', 'em': '2026-12-09T10:00:00', 'galeria': mg.GALERIA_VERSAO,
+            'formatos': list(formatos), 'pecas': pecas}
+    return {'versao': None, 'confirmada': True, 'edicoes': [], 'confirmacao': conf}
+
+
+def test_resposta_do_autosave_leva_os_campos_do_servidor_como_o_get(job, chamadas):
+    """A resposta do POST do autosave leva, de cada familia, os campos que so o servidor grava, ja lidos pela regra
+    da confirmacao do GET (rascunho.sem_confirmacao_velha). A familia confirmada que perde a confirmacao na leitura
+    (um formato com spec por confirmar, um formato que saiu) ja vem sem ela."""
+    pecas = {'espera': '1' * 64, 'segue': '2' * 64, 'saiu': '3' * 64}
+    formatos = {'espera': ['v300'], 'segue': ['mesmo'], 'saiu': ['a', 'b']}
+    conteudo = asrv.conteudo()
+    # na tela agora: o v300 espera a spec, e o b saiu da familia 'saiu'
+    conteudo['familias'] = {
+        g: forma.familia({}, None, fs if g != 'saiu' else ['a'], versoes=[], partida=None, pecas=pecas[g],
+                         por_confirmar={'v300'}, copiar_de=[]) for g, fs in formatos.items()}
+    gravado = {'esquema': tr.ESQUEMA, 'job_id': ap.JOB, 'laudo_sha256': tr.laudo_sha256(job),
+               'origem': mb.ORIGEM_FIXTURE, 'atualizado_em': '2026-12-09T10:00:00',
+               'familias': {g: dict(_confirmada(fs, pecas[g]), formatos=list(fs)) for g, fs in formatos.items()}}
+    (job / 'briefing').mkdir()
+    contratos.gravar(job / tr.ARQUIVO, gravado, tr.ESQUEMA)
+    s = ts.ServidorTela(conteudo, pasta=job, modo_teste=True, atos=asrv.atos(chamadas)).iniciar()
+    try:
+        biscoito = asrv.entrar(s)
+        # a pagina manda as tres confirmadas, com as escolhas gravadas e sem os campos do servidor
+        pagina = {g: {'versao': None, 'confirmada': True, 'edicoes': []} for g in formatos}
+        codigo, _cab, corpo = asrv.escrever(s, '/api/rascunho', asrv.rascunho(s, **pagina), cookie=biscoito)
+        assert codigo == 200, codigo
+        resposta = json.loads(corpo)['familias']
+        lido = json.loads(asrv.pedir(s, '/api/rascunho', cookie=biscoito)[2])['rascunho']
+    finally:
+        s.parar()
+    assert resposta == tr.campos_do_servidor(lido)
+    assert {g for g, f in lido['familias'].items() if f['confirmada']} == {'segue'}
+    # a confirmacao fica gravada no disco: so a leitura a tira
+    disco = json.loads((job / tr.ARQUIVO).read_text(encoding='utf-8'))['familias']
+    assert all(f['confirmada'] and 'confirmacao' in f for f in disco.values())
+    assert resposta['segue'] == {'confirmacao': gravado['familias']['segue']['confirmacao'], 'formatos': ['mesmo']}
+    assert resposta['espera'] == {'formatos': ['v300']} and resposta['saiu'] == {'formatos': ['a', 'b']}
 
 
 def test_rascunho_de_outro_laudo_e_recusado_e_nunca_volta_calado(srv, job):

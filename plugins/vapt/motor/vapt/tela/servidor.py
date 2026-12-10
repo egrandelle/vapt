@@ -18,7 +18,8 @@ Regras (cada uma com teste em testes/test_tela_servidor.py e testes/test_tela_es
     O ato ou a previa pedidos com uma tarefa em andamento tambem levam o codigo e o motivo,
     so quando o corpo tem a forma da rota (forma_da_rota); fora dela, a recusa e a de esquema, sem corpo;
   - rascunho (POST e GET /api/rascunho): briefing/rascunho.json (vapt.tela.rascunho), com a chave do hash do
-    laudo; o rascunho de outro laudo e recusado na gravacao e nunca volta calado na leitura;
+    laudo; o rascunho de outro laudo e recusado na gravacao e nunca volta calado na leitura. A resposta do POST leva
+    os campos que so o servidor grava de cada familia (rascunho.campos_do_servidor), lidos como o GET os le;
   - cronometro da mestre (POST /api/medicao; M7b, C5): o sinal de clique ou tecla da pagina, com a familia aberta e as
     edicoes e as quebras feitas, vai ao cronometro da janela (vapt.tela.cronometro), que grava so
     medicoes/tela.json; o ato "Confirmar familia" feito para o cronometro da familia. Se a familia esta confirmada, o
@@ -844,7 +845,8 @@ class ServidorTela:
         """A familia esta confirmada como a tela a mostra agora, para o cronometro (revisao do C5): o rascunho e lido
         sob a trava de escrita, como _rascunho_lido (no Windows, o arquivo aberto para leitura faz a troca atomica do
         autosave falhar), e a confirmacao velha sai pela mesma regra da pagina (rascunho.sem_confirmacao_velha: a
-        familia que ganhou ou perdeu formatos, ou mudou de pecas, pede a confirmacao de novo)."""
+        familia que ganhou ou perdeu formatos, que mudou de pecas ou que tem formato com spec por confirmar pede a
+        confirmacao de novo)."""
         from vapt.tela import rascunho
         try:
             with self._trava_escrita:
@@ -887,7 +889,11 @@ class ServidorTela:
         # essa frase no recarregar: o proximo pedido do estado recarrega, como depois de um ato (a pagina o pede)
         if any(isinstance(f, dict) and f.get('copia_desfeita') for f in (dados.get('familias') or {}).values()):
             self._recarregar_depois = True
-        return 200, {'atualizado_em': gravado['atualizado_em']}  # numero-neutro: codigo HTTP
+        # a pagina nunca manda os campos que so o servidor grava. A resposta os leva de cada familia, com a mesma
+        # regra da confirmacao do GET (_rascunho_lido), e a pagina os poe no lugar dos dela
+        lido = rascunho.sem_confirmacao_velha(gravado, self.familias) if self.familias else gravado
+        return 200, {'atualizado_em': gravado['atualizado_em'],  # numero-neutro: codigo HTTP
+                     'familias': rascunho.campos_do_servidor(lido)}
 
     def _pedido_vivo(self, recebido):
         p = self._pendente

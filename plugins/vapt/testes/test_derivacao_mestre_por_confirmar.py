@@ -99,3 +99,40 @@ def test_tela_trata_a_familia_da_mestre_por_confirmar_como_a_spec_por_confirmar(
     assert [x['detalhe'] for x in mestre] == ['v320'] and mestre[0]['ir'] == {'passo': 'lido', 'alvo': 'bloco-specs'}
     assert [x['detalhe'] for x in itens if x['texto'] == te.SPEC_POR_CONFIRMAR_FALTA] == [CHAVE]
     assert not [x for x in itens if x['texto'].startswith('Sem proposta')]
+
+
+def test_leitura_do_rascunho_e_estado_concordam_na_familia_com_spec_por_confirmar(tmp_path):
+    """A familia confirmada que passou a ter formato com spec por confirmar deixa de contar como confirmada nos dois
+    lados: no estado (familias_confirmadas) e na leitura do rascunho que o /api/rascunho, a resposta do autosave e o
+    cronometro do servidor usam (sem_confirmacao_velha). Os dois chamam a mesma regra (rascunho.confirmada_na_tela)."""
+    from vapt.derivacao import galeria as mg
+    from vapt.tela import forma
+    from vapt.tela import rascunho as tr
+    r = _derivar(tmp_path, faixa_confirmada=False)
+    pend = te.por_confirmar(r['formatos'])
+    assert pend == {'v300', 'v320'}
+    formatos = {'espera': ['v300', 'v320'], 'segue': ['mesmo']}
+    pecas = {'espera': 'p-espera', 'segue': 'p-segue'}
+
+    def confirmada(g):
+        conf = {'origem': 'da', 'meio': 'tela', 'em': 'x', 'galeria': mg.GALERIA_VERSAO, 'formatos': formatos[g],
+                'pecas': pecas[g]}
+        return {'versao': None, 'confirmada': True, 'edicoes': [], 'confirmacao': conf}
+    dados = {'familias': {g: confirmada(g) for g in formatos}}
+    registros = {g: forma.familia({}, None, fs, versoes=[], partida=None, pecas=pecas[g], por_confirmar=pend,
+                                  copiar_de=[]) for g, fs in formatos.items()}
+    assert registros['espera']['por_confirmar'] == ['v300', 'v320'] and registros['segue']['por_confirmar'] == []
+    estado = te.familias_confirmadas(tmp_path, formatos, pend, pecas, rascunho=(dados, False))
+    lido = tr.sem_confirmacao_velha(dados, registros)
+    na_leitura = {g for g, f in lido['familias'].items() if f['confirmada']}
+    assert estado == na_leitura == {'segue'}
+    assert 'confirmacao' not in lido['familias']['espera']
+    # a resposta do autosave leva os campos do servidor como a leitura: a familia que espera vai sem a confirmacao
+    campos = tr.campos_do_servidor(lido)
+    assert 'confirmacao' not in campos['espera'] and campos['segue']['confirmacao'] == dados['familias']['segue'][
+        'confirmacao']
+    # sem spec por confirmar, as duas contam de novo
+    assert te.familias_confirmadas(tmp_path, formatos, (), pecas, rascunho=(dados, False)) == {'espera', 'segue'}
+    sem = {g: dict(f, por_confirmar=[]) for g, f in registros.items()}
+    assert {g for g, f in tr.sem_confirmacao_velha(dados, sem)['familias'].items() if f['confirmada']} == \
+        {'espera', 'segue'}

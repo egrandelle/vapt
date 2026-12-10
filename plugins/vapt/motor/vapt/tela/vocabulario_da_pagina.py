@@ -17,7 +17,7 @@ from vapt.vocabulario import tipos_de_arquivo as vtip
 def da_pagina():
     # os módulos da tela entram só aqui, e importar este módulo continua leve
     from vapt.derivacao import diferenca
-    from vapt.tela import atos, edicao, estado, servidor, tarefas
+    from vapt.tela import atos, edicao, estado, rascunho, servidor, tarefas
     return {
         'funcoes': [{'id': f.id, 'classe': f.classe, 'rotulo': f.rotulo} for f in vf.FUNCOES],
         'classes': [list(c) for c in vf.ROTULOS_DAS_CLASSES],
@@ -68,6 +68,8 @@ def da_pagina():
         'marca_geral': vmot.MARCA_GERAL,
         'alinhamentos_do_texto': dict(diferenca.ALINHAMENTOS_DO_TEXTO),
         'folga_escala': edicao.FOLGA_ESCALA,
+        # os campos da familia que so o servidor grava: a pagina os mostra e nunca os manda no autosave
+        'campos_do_servidor': list(rascunho.CAMPOS_DO_SERVIDOR),
     }
 
 

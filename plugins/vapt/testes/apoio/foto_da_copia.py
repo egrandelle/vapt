@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""A foto da familia depois do Desfazer da copia do layout, e o corpo do autosave com copias encadeadas (C3, passo 1).
+"""A foto da familia depois do Desfazer da copia do layout, e o corpo do autosave com copias encadeadas.
 
-Hoje o Desfazer da copia e refeito na pagina (desfazerCopia e devolverPendentes, no tela.js) e no servidor
-(rascunho._com_a_copia). O passo 4 do C3 tira a conta da pagina: o cabecalho e os avisos da familia nao podem mudar
-sem aviso. Tudo no KV A deitado (apoio.copia_familias.job_deitado), com a hora do Vapt parada."""
+O Desfazer da copia e conta do servidor (rascunho._com_a_copia). A pagina mostra a copia e os avisos que voltam na
+resposta do autosave: o cabecalho e os avisos da familia nao podem mudar sem aviso. Tudo no KV A deitado
+(apoio.copia_familias.job_deitado), com a hora do Vapt parada."""
 import contextlib
 import json
 
@@ -151,7 +151,7 @@ def com_avisos(pw, j, gid, **avisos):
     j['conteudo'] = te.montar(j['job'])
 
 
-# ------------------------------------------------------------------ a hipotese 6b do C3: devolverPendentes
+# ------------------------------------------------------------------ a hipotese 6b: devolverPendentes
 # o botao da familia aberta e o rodape: o que a pagina diz da confirmacao dela
 JS_CONFIRMACAO_NA_PAGINA = '''() => {
   const b = document.getElementById('confirmar-familia');
@@ -254,4 +254,137 @@ def seis_b(pg, srv, j, na_segunda_leitura=True):
     apag.abrir_familia(pg, conteudo['estado'], origem)
     apag.esperar_ate(lambda: pg.evaluate(JS_GRAVACAO_PARADA))
     r['pagina_em_x'] = pg.evaluate(JS_CONFIRMACAO_NA_PAGINA)
+    return r
+
+
+# ------------------------------------------------------------------ a resposta do autosave na pagina
+def tirada_no_autosave(pg, srv, j):
+    """A origem X confirmada. Os cedidos dela vao ao disco por fora do servidor: na leitura, a confirmacao de X deixa de
+    valer. O DA mexe no destino, e so a resposta desse autosave diz a pagina que X perdeu a confirmacao (nenhuma
+    leitura do rascunho no meio). Devolve o que a pagina e o servidor dizem de X."""
+    job, conteudo, g, el = j['job'], j['conteudo'], j['gid'], j['el']
+    destino, origem = g['v1080x1350'], g['v1080x1920']
+    confirmar_familia(pg, conteudo['estado'], origem, el['assinatura'])
+    apag.rede_ociosa(pg)
+    r = {'antes': pg.evaluate(JS_CONFIRMACAO_NA_PAGINA)['botao']}
+    ceder_no_disco(job, origem)
+    leituras = []
+
+    def contar(q):
+        if q.method == 'GET' and q.url.endswith('/api/rascunho'):
+            leituras.append(q.url)
+    pg.on('request', contar)
+    apag.abrir_familia(pg, conteudo['estado'], destino)
+    mover(pg, el['assinatura'])
+    apag.abrir_familia(pg, conteudo['estado'], origem)
+    apag.rede_ociosa(pg)
+    pg.remove_listener('request', contar)
+    r['leituras'] = len(leituras)
+    r['pagina_em_x'] = pg.evaluate(JS_CONFIRMACAO_NA_PAGINA)
+    r['servidor'] = no_servidor(srv, pg, origem)['rascunho_lido']
+    return r
+
+
+# o aviso acima do palco da familia aberta
+JS_AVISO_DA_FAMILIA = '() => document.getElementById("aviso-familia").textContent'
+
+
+def sem_layout_mudou_no_disco(job, gid):
+    """Tira do rascunho gravado o aviso de layout mudado da familia gid (um campo que so o servidor grava)."""
+    dados = acop.rascunho(job)
+    dados['familias'][gid].pop('layout_mudou', None)
+    contratos.gravar(job / tr.ARQUIVO, dados, tr.ESQUEMA)
+
+
+def respostas_fora_de_ordem(pg, j, gid):
+    """A familia gid aberta, com o aviso de layout mudado gravado. O DA mexe no palco e a rota segura a resposta desse
+    primeiro autosave, ja feito no servidor. O aviso sai do disco, o DA mexe de novo, e o segundo autosave volta
+    antes. Depois a resposta do primeiro volta. Devolve o aviso da familia depois de cada resposta."""
+    job, el = j['job'], j['el']
+    apag.abrir_familia(pg, j['conteudo']['estado'], gid)
+    r = {'aberta': pg.evaluate(JS_AVISO_DA_FAMILIA)}
+    presos = []
+
+    def rota(q):
+        if q.request.method == 'POST' and not presos:
+            # o pedido vai ao servidor com os cabecalhos da pagina. O Chromium so poe o Sec-Fetch-Site depois da rota,
+            # e o servidor o exige na escrita: ele vai aqui com o valor que o Chromium poria
+            cab = dict(q.request.all_headers(), **{'sec-fetch-site': 'same-origin'})
+            presos.append((q, q.fetch(headers=cab)))
+        else:
+            q.continue_()
+    pg.route('**/api/rascunho', rota)
+    try:
+        apag.focar(pg, el['assinatura'])
+        pg.keyboard.press('ArrowRight')
+        apag.esperar_com_pagina(pg, lambda: presos)
+        sem_layout_mudou_no_disco(job, gid)
+        apag.focar(pg, el['assinatura'])
+        pg.keyboard.press('ArrowRight')
+        apag.esperar_salvo(pg)
+        r['segunda'] = pg.evaluate(JS_AVISO_DA_FAMILIA)
+        primeira, resposta = presos[0]
+        primeira.fulfill(response=resposta)
+        apag.rede_ociosa(pg)
+        apag.esperar_salvo(pg)
+        apag.quadros(pg)
+        r['primeira'] = pg.evaluate(JS_AVISO_DA_FAMILIA)
+    finally:
+        pg.unroute('**/api/rascunho')
+    r['disco'] = acop.familia(job, gid).get('layout_mudou')
+    return r
+
+
+# a gravacao do rascunho em erro, e a familia aberta sem aviso
+JS_RASCUNHO_EM_ERRO = '() => document.documentElement.dataset.rascunho === "erro" ? "1" : ""'
+JS_SEM_AVISO_DA_FAMILIA = '() => document.getElementById("aviso-familia").textContent ? "" : "1"'
+
+
+def mais_novo_falha(pg, j, gid):
+    """A familia gid aberta, com o aviso de layout mudado na pagina e fora do disco. O DA mexe no palco e a rota segura
+    a resposta desse primeiro autosave, ja feito no servidor. O DA mexe de novo, e a rota responde 500 ao segundo, sem
+    passar pelo servidor. A nova tentativa da pagina fica presa. Depois a resposta do primeiro volta, e por fim a nova
+    tentativa passa. Devolve o aviso da familia em cada etapa."""
+    job, el = j['job'], j['el']
+    apag.abrir_familia(pg, j['conteudo']['estado'], gid)
+    r = {'aberta': pg.evaluate(JS_AVISO_DA_FAMILIA)}
+    sem_layout_mudou_no_disco(job, gid)
+    posts, presos, depois, soltos = [], [], [], []
+
+    def rota(q):
+        if q.request.method != 'POST':
+            q.continue_()
+            return
+        posts.append(q.request.url)
+        if len(posts) == 1:
+            # o Sec-Fetch-Site vai com o valor que o Chromium poria (respostas_fora_de_ordem)
+            cab = dict(q.request.all_headers(), **{'sec-fetch-site': 'same-origin'})
+            presos.append((q, q.fetch(headers=cab)))
+        elif len(posts) == 2:
+            q.fulfill(status=500, body='')  # numero-neutro: HTTP
+        elif soltos:
+            q.continue_()
+        else:
+            depois.append(q)
+    pg.route('**/api/rascunho', rota)
+    try:
+        apag.focar(pg, el['assinatura'])
+        pg.keyboard.press('ArrowRight')
+        apag.esperar_com_pagina(pg, lambda: presos)
+        apag.focar(pg, el['assinatura'])
+        pg.keyboard.press('ArrowRight')
+        apag.esperar(pg, JS_RASCUNHO_EM_ERRO)
+        r['falhou'] = pg.evaluate(JS_AVISO_DA_FAMILIA)
+        primeira, resposta = presos[0]
+        primeira.fulfill(response=resposta)
+        apag.esperar(pg, JS_SEM_AVISO_DA_FAMILIA)
+        r['primeira'] = pg.evaluate(JS_AVISO_DA_FAMILIA)
+        soltos.append(True)
+        for q in depois:
+            q.continue_()
+        apag.esperar_salvo(pg)
+        r['salvo'] = pg.evaluate(JS_AVISO_DA_FAMILIA)
+    finally:
+        pg.unroute('**/api/rascunho')
+    r['disco'] = acop.familia(job, gid).get('layout_mudou')
     return r

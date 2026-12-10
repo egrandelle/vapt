@@ -300,7 +300,10 @@
   const metaCsrf = document.querySelector('meta[name="dsd-csrf"]');
   const csrf = metaCsrf ? metaCsrf.content : '';
   const escrita = csrf !== '';
-  const rascunho = { job: null, laudo: null, espera: null, espera_id: null, gravando: null, recusada: false, familias: {}, tentativas: 0 };
+  /* pedido: o numero do autosave mais novo mandado. aplicado: o numero do autosave cuja resposta a pagina aplicou
+     por ultimo (gravarRascunho) */
+  const rascunho = { job: null, laudo: null, espera: null, espera_id: null, gravando: null, recusada: false, familias: {},
+    tentativas: 0, pedido: 0, aplicado: 0 };
   /* revisao 1 da fase D: as esperas antes de cada nova tentativa do rascunho que nao gravou */
   const REPETIR_RASCUNHO_MS = [1000, 2000, 4000, 8000, 8000];
   /* as escolhas do passo 2 e do Design system, na forma do rascunho (vapt/tela/funcoes.py) */
@@ -595,12 +598,58 @@
       marcarRascunho(r.de_outro_laudo ? 'outro_laudo' : 'pronto');
     }).catch(function () { marcarRascunho('erro'); });
   }
+  /* os campos da familia que so o servidor grava (vapt.tela.rascunho.CAMPOS_DO_SERVIDOR). A pagina os guarda para
+     mostrar e nunca os manda no autosave: eles voltam na resposta dele (aplicarCamposDoServidor) */
+  const CAMPOS_DO_SERVIDOR = V.campos_do_servidor || [];
   function corpoDoRascunho() {
-    const corpo = { job_id: rascunho.job, laudo_sha256: rascunho.laudo, familias: rascunho.familias };
+    const familias = {};
+    Object.keys(rascunho.familias).forEach(function (g) {
+      const f = rascunho.familias[g];
+      if (!f || typeof f !== 'object') { familias[g] = f; return; }
+      const da = {};
+      Object.keys(f).forEach(function (k) { if (CAMPOS_DO_SERVIDOR.indexOf(k) < 0) da[k] = f[k]; });
+      familias[g] = da;
+    });
+    const corpo = { job_id: rascunho.job, laudo_sha256: rascunho.laudo, familias: familias };
     CAMPOS_P2.forEach(function (k) { if (Object.keys(p2[k]).length) corpo[k] = p2[k]; });
     if (p1.quadro) corpo.quadro = p1.quadro;
     if (Object.keys(p1.rotacoes).length) corpo.rotacoes = p1.rotacoes;
     return corpo;
+  }
+  /* a familia f deixa de estar confirmada na pagina. E o unico lugar da pagina que tira a confirmacao: ela so nasce
+     do ato "Confirmar família" da janela, e o servidor confere a que a pagina manda (vapt.tela.rascunho) */
+  function tirarConfirmacao(f) {
+    f.confirmada = false;
+    delete f.confirmacao;
+  }
+  /* os avisos da familia que vem dos campos do servidor: a copia, o layout mudado e o arquivo trocado */
+  const CAMPOS_DOS_AVISOS = ['copiado_de', 'layout_mudou', 'arquivo_trocado'];
+  /* a resposta do autosave traz os campos do servidor de cada familia, lidos com a regra da confirmacao do GET
+     (rascunho.sem_confirmacao_velha). Eles ficam no lugar dos da pagina. A confirmacao so fica na familia que a pagina
+     ainda tem confirmada; a que o servidor nao conta mais deixa de estar confirmada aqui tambem. A familia aberta
+     redesenha o cabecalho e o aviso quando a copia ou um aviso dela mudou */
+  function aplicarCamposDoServidor(familias) {
+    if (!familias || typeof familias !== 'object') return;
+    let tirou = false;
+    let redesenhar = false;
+    Object.keys(familias).forEach(function (g) {
+      const f = rascunho.familias[g];
+      const r = familias[g];
+      if (!f || typeof f !== 'object' || !r || typeof r !== 'object') return;
+      const avisos = function () {
+        return JSON.stringify(CAMPOS_DOS_AVISOS.map(function (k) { return f[k] === undefined ? null : f[k]; }));
+      };
+      const antes = avisos();
+      CAMPOS_DO_SERVIDOR.forEach(function (k) {
+        if (k === 'confirmacao') return;
+        if (r[k] === undefined) delete f[k]; else f[k] = r[k];
+      });
+      if (f.confirmada && r.confirmacao === undefined) { tirarConfirmacao(f); tirou = true; }
+      else if (f.confirmada) f.confirmacao = r.confirmacao;
+      if (g === vista.familia && avisos() !== antes) redesenhar = true;
+    });
+    if (redesenhar && vista.grupo) { montarCabecalho(vista.grupo); mostrarAvisoDaFamilia(vista.grupo); }
+    if ((tirou || redesenhar) && vista.familia) { atualizarSelo(); atualizarBotaoFamilia(); }
   }
   function gravarRascunho() {
     rascunho.espera_id = null;
@@ -618,10 +667,19 @@
       const f = rascunho.familias[g];
       if (f && f.copia_desfeita) desfeitas[g] = f.copia_desfeita;
     });
+    const pedido = ++rascunho.pedido;
     // a gravacao em voo fica em rascunho.gravando ate o fim: o ato espera por ela (gravarAntesDoAto)
     const emVoo = enviar('/api/rascunho', corpoDoRascunho())
-      .then(function () {
+      .then(function (resposta) {
         gravou = true;
+        // os campos do servidor que a gravacao deixou (a copia desfeita volta com os avisos de antes dela). Vale a
+        // resposta mais nova que a ultima aplicada, mesmo com um pedido mais novo em voo ou que falhou. A de um pedido
+        // mais velho que a ultima aplicada traz os campos de antes e fica de fora
+        const vale = pedido > rascunho.aplicado;
+        if (vale) {
+          rascunho.aplicado = pedido;
+          aplicarCamposDoServidor(resposta && resposta.familias);
+        }
         rascunho.tentativas = 0;
         rascunho.recusada = false;
         if (rascunho.espera_id === null) marcarRascunho('salvo');
@@ -630,11 +688,15 @@
         rascunho.falha = null;
         avisarNoRodape('');
         // revisao 2 da 215: o Desfazer da copia gravou. copia_desfeita sai da familia (o servidor ja tirou a copia, e
-        // a hora dela nao vale mais la), e a frase do Desfazer que esperava a gravacao tambem sai
-        Object.keys(desfeitas).forEach(function (g) {
-          const f = rascunho.familias[g];
-          if (f && f.copia_desfeita === desfeitas[g]) delete f.copia_desfeita;
-        });
+        // a hora dela nao vale mais la), e a frase do Desfazer que esperava a gravacao tambem sai. Ele so sai com a
+        // resposta aplicada: e ela que traz a copia de antes. A resposta que fica de fora deixa o campo como esta, e
+        // a resposta mais nova ja aplicada, que o levou tambem, ja o tirou
+        if (vale) {
+          Object.keys(desfeitas).forEach(function (g) {
+            const f = rascunho.familias[g];
+            if (f && f.copia_desfeita === desfeitas[g]) delete f.copia_desfeita;
+          });
+        }
         if (document.getElementById('ed-mensagem').textContent === MSG_DESFAZER_NAO_SALVO) mensagem('');
       })
       .then(function () { return refazer ? refazerPasso3().then(function (x) { fim(); return x; }, function (e) { fim(); throw e; }) : conferirSalvo(); })
@@ -810,7 +872,7 @@
       const gravadas = (r.rascunho && r.rascunho.familias) || {};
       Object.keys(rascunho.familias).forEach(function (g) {
         const f = rascunho.familias[g];
-        if (f && f.confirmada && !(gravadas[g] && gravadas[g].confirmada)) { f.confirmada = false; delete f.confirmacao; }
+        if (f && f.confirmada && !(gravadas[g] && gravadas[g].confirmada)) tirarConfirmacao(f);
       });
       if (vista.familia) atualizarBotaoFamilia();
       atualizarSalvar();
@@ -895,8 +957,7 @@
     const f = rascunho.familias[vista.familia] || { versao: null, confirmada: false, edicoes: [] };
     if (f.versao === vid) return;
     f.versao = vid;
-    f.confirmada = false;
-    delete f.confirmacao;
+    tirarConfirmacao(f);
     rascunho.familias[vista.familia] = f;
     mudouRascunho();
     if (typeof atualizarBotaoFamilia === 'function') atualizarBotaoFamilia();
@@ -2606,7 +2667,7 @@
     document.getElementById('aviso-passo-2').hidden = false;
     Object.keys(rascunho.familias).forEach(function (g) {
       const f = rascunho.familias[g];
-      if (f && f.confirmada) { f.confirmada = false; delete f.confirmacao; }
+      if (f && f.confirmada) tirarConfirmacao(f);
     });
     if (typeof atualizarBotaoFamilia === 'function' && vista.familia) atualizarBotaoFamilia();
   }
@@ -3496,8 +3557,8 @@
     if (velha) velha.remove();
     if (g.aviso) b.appendChild(el('span', MINI_MUDOU, 'mini-mudou'));
   }
-  /* a frase da familia acima do palco: a que mudou de formatos e, desde a 0.10.0 (decisao 199, 5), a confirmada antes
-     dela, que pede a confirmacao de novo uma vez (reconfirmar, do servidor) */
+  /* a frase da familia acima do palco: a que mudou de formatos, a do arquivo de edicao que saiu dela (reconfirmar, do
+     servidor) e a do layout mudado */
   function mostrarAvisoDaFamilia(g) {
     const aviso = document.getElementById('aviso-familia');
     const texto = [g.aviso || '', g.reconfirmar || '', avisoDoLayoutMudado(g.id)].filter(Boolean).join(' ');
@@ -3828,8 +3889,7 @@
       contarNoCronometro('edicoes');
     });
     if (temGaleria()) f.versao = versaoDaFamilia() || v.id;
-    f.confirmada = false;
-    delete f.confirmacao;
+    tirarConfirmacao(f);
     marcarBordaNoPalco();
     mostrarBorda();
     mensagem(fraseDoAceite(oferta));
@@ -5181,8 +5241,7 @@
       contarNoCronometro('edicoes'); // a seta que junta com a anterior e a mesma edicao
     }
     if (temGaleria()) f.versao = versaoDaFamilia();
-    f.confirmada = false;
-    delete f.confirmacao;
+    tirarConfirmacao(f);
     ed.ultimaEdicao = e.elemento;
     mudouRascunho();
     atualizarBotaoFamilia();
@@ -5657,8 +5716,7 @@
     const desfeita = f.edicoes.pop();
     // o texto volta ao de antes: a quebra que contava no texto desfeito sai com ele
     if (desfeita.acao === 'texto') tirarQuebra(desfeita.elemento);
-    f.confirmada = false;
-    delete f.confirmacao;
+    tirarConfirmacao(f);
     mensagem('A última edição foi desfeita.');
     mudouRascunho();
     atualizarBotaoFamilia();
@@ -5667,7 +5725,9 @@
   /* decisao 215 (resposta 2 do Duda): o Desfazer da copia devolve a familia como estava antes dela: a versao, as
      edicoes e as quebras que o servidor guardou em copiado_de.antes, com a copia de antes quando havia (copia de
      copia). A pagina manda copia_desfeita com a hora da copia: so assim o servidor aceita tirar as caixas. O palco, a
-     galeria e o cabecalho sao refeitos */
+     galeria e o cabecalho sao refeitos. A copia de antes e os avisos de antes dela (layout mudado e arquivo trocado)
+     sao do servidor (vapt.tela.rascunho): eles voltam na resposta da gravacao (aplicarCamposDoServidor), e a frase do
+     arquivo trocado vem no estado seguinte (avisosDoServidor) */
   function desfazerCopia(f) {
     const c = f.copiado_de;
     const antes = JSON.parse(JSON.stringify(c.antes || {}));
@@ -5675,13 +5735,7 @@
     f.edicoes = antes.edicoes || [];
     f.quebras = antes.quebras || [];
     f.copia_desfeita = c.em;
-    if (antes.copiado_de) f.copiado_de = antes.copiado_de; else delete f.copiado_de;
-    // revisao 2 da 215: os avisos de antes da copia voltam com ela. O de layout mudado a pagina mostra pelo rascunho
-    // (avisoDoLayoutMudado); o de arquivo trocado o servidor monta de novo depois da gravacao (avisosDoServidor)
-    if (antes.layout_mudou) f.layout_mudou = antes.layout_mudou; else delete f.layout_mudou;
-    if (antes.arquivo_trocado) f.arquivo_trocado = antes.arquivo_trocado; else delete f.arquivo_trocado;
-    f.confirmada = false;
-    delete f.confirmacao;
+    tirarConfirmacao(f);
     vista.variante = f.versao;
     ed.previa = null;
     ed.selecionado = null;
@@ -6595,8 +6649,7 @@
     tirarQuebra(id);
     if (q) f.quebras = (f.quebras || []).concat([q]);
     if (temGaleria()) f.versao = versaoDaFamilia();
-    f.confirmada = false;
-    delete f.confirmacao;
+    tirarConfirmacao(f);
     mudouRascunho();
     atualizarBotaoFamilia();
     atualizarFaltam();
@@ -6937,12 +6990,14 @@
         if (alvo) irParaFamilia(alvo);
       });
     }
-    /* revisao 2 da 215: devolve ao rascunho da pagina as escolhas do DA (a versao, as edicoes, as quebras e a
-       confirmacao) das familias que mudaram enquanto a janela do ato estava aberta, menos a do ato. So volta a familia
-       que ainda existe depois do ato (o separar e o juntar trocam as familias); os campos que so o servidor grava
-       ficam como ele os leu agora (o ato pode ter mudado os de outra familia, como os cedidos da copia). A familia
-       nunca gravada (sem entrada no rascunho do servidor) volta inteira. Devolve true quando alguma voltou */
-    const ESCOLHAS_DA_PAGINA = ['versao', 'confirmada', 'confirmacao', 'edicoes', 'quebras', 'copia_desfeita'];
+    /* revisao 2 da 215: devolve ao rascunho da pagina as escolhas do DA (a versao, as edicoes, as quebras e o
+       Desfazer da copia) das familias que mudaram enquanto a janela do ato estava aberta, menos a do ato. A
+       confirmacao so volta quando a pagina a tinha tirado, e a familia que volta fica sem ela; a confirmacao que a
+       leitura do rascunho tirou depois do ato fica tirada. So volta a familia que ainda existe depois do ato (o
+       separar e o juntar trocam as familias); os campos que so o servidor grava ficam como ele os leu agora, e a
+       gravacao seguinte traz os que o Desfazer da copia muda (aplicarCamposDoServidor). A familia nunca gravada (sem
+       entrada no rascunho do servidor) volta inteira. Devolve true quando alguma voltou */
+    const ESCOLHAS_DA_PAGINA = ['versao', 'edicoes', 'quebras', 'copia_desfeita'];
     function devolverPendentes(guardadas, alvo) {
       const escolhas = function (f) {
         return JSON.stringify(ESCOLHAS_DA_PAGINA.map(function (k) { return f && f[k] !== undefined ? f[k] : null; }));
@@ -6952,19 +7007,15 @@
       let voltou = false;
       Object.keys(guardadas).forEach(function (gid) {
         const agora = rascunho.familias[gid];
-        if (gid === alvo || !existem[gid] || escolhas(guardadas[gid]) === escolhas(agora)) return;
+        const tirada = guardadas[gid].confirmada === false && !(agora && agora.confirmada === false);
+        if (gid === alvo || !existem[gid] || (!tirada && escolhas(guardadas[gid]) === escolhas(agora))) return;
         const f = Object.assign({}, agora || {});
         ESCOLHAS_DA_PAGINA.forEach(function (k) {
           if (guardadas[gid][k] === undefined) delete f[k]; else f[k] = guardadas[gid][k];
         });
-        // revisao 3 da 215: o Desfazer da copia feito enquanto a janela estava aberta tambem mexeu na copia e nos
-        // avisos da familia (desfazerCopia). Eles voltam com ele: o servidor ainda os tinha de antes do Desfazer
-        if (guardadas[gid].copia_desfeita !== undefined &&
-            guardadas[gid].copia_desfeita !== (agora || {}).copia_desfeita) {
-          ['copiado_de', 'layout_mudou', 'arquivo_trocado'].forEach(function (k) {
-            if (guardadas[gid][k] === undefined) delete f[k]; else f[k] = guardadas[gid][k];
-          });
-        }
+        // a familia que volta leva as escolhas da pagina. A confirmacao gravada no servidor nao vale para elas: a
+        // familia volta sem confirmacao
+        tirarConfirmacao(f);
         rascunho.familias[gid] = f;
         voltou = true;
       });
