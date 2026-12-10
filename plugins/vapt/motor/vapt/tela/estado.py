@@ -754,7 +754,7 @@ def _montar_palco(formato, W, H, itens, base, selo, caminho, situacao, devolucao
 
 
 def _nomes(laudo):
-    return {c['identidade']['layer_id']: c.get('nome') or '' for c in laudo['camadas']}
+    return {c['identidade']['layer_id']: c.get('nome') or '' for c in laudo.get('camadas') or []}
 
 
 def palco(d, kv, laudo, base):
@@ -1818,8 +1818,8 @@ AGUARDA_CONFERENCIA_COM_MOTIVO = ('As funções e o Design system estão preench
 MOTIVOS_DA_CONFERENCIA = {
     'pendente_obrigatorio': ('Uma escolha obrigatória do briefing ainda está sem valor. Abra a lista Faltam, no alto da '
                              'tela, e resolva o primeiro item.'),
-    'indeterminado_sem_observacao': ('A camada {camadas} está com a função indeterminado e ainda não tem a sua '
-                                     'observação. Em Funções, escreva a observação ou escolha outra função.'),
+    'indeterminado_sem_observacao': ('Falta a observação de {camadas}, com a função indeterminado. Em Funções, '
+                                     'escreva a observação ou escolha outra função.'),
     'camada_inexistente': ('As escolhas citam uma camada que o PSD lido agora não tem. Em Funções, confira as camadas e '
                            'escolha a função delas de novo.'),
     'quadro_invalido': ('A prancheta escolhida não existe no PSD lido agora. Escolha de novo a prancheta da peça no '
@@ -1893,7 +1893,7 @@ DESTINO_DO_MOTIVO = {
 # revisao 0.9.3 (UX 6): o curto aparece ao lado de "Salvar e seguir" e diz o que fazer, em ate 60 letras
 CURTO_DO_MOTIVO = {
     'pendente_obrigatorio': 'Resolva o primeiro item da lista Faltam',
-    'indeterminado_sem_observacao': 'Escreva a observação da camada indeterminada',
+    'indeterminado_sem_observacao': 'Escreva a observação do indeterminado',
     'camada_inexistente': 'Confira as camadas em Funções',
     'quadro_invalido': 'Escolha de novo a prancheta no passo 1',
     vmot.QUADRO_SEM_ESCOLHA: 'Escolha a prancheta no passo 1',
@@ -2046,11 +2046,14 @@ def espera_do_passo_3(pasta, ctx):
     return espera_e_motivo(pasta, ctx)[0]
 
 
-def espera_e_motivo(pasta, ctx, rascunho=None):
+def espera_e_motivo(pasta, ctx, rascunho=None, pendencias=None):
     """(aviso do passo 3 que espera ou None, motivo ou None). O motivo (revisao 0.9.3) e o que a pagina usa para nunca
     contradizer o servidor: {'codigo', 'texto', 'curto', 'passo', 'camadas', 'funcoes'}, com o passo onde a espera se
     resolve ('lido', 'funcoes', 'design', 'pecas' ou None), o nome das camadas e as funcoes envolvidas (a pagina marca os
-    cartoes do Design system delas). rascunho: o par ja lido nesta conta (vapt.tela.rascunho.par_lido)."""
+    cartoes do Design system delas). O motivo de uma camada so ou de um cartao do Design system leva tambem 'ir', o
+    lugar exato do "Ir" ({'passo', 'camada'} ou {'passo', 'chave'}). rascunho: o par ja lido nesta conta
+    (vapt.tela.rascunho.par_lido). pendencias: a lista do passo 2 ja feita sobre esse rascunho e o quadro do ctx
+    (vapt.tela.funcoes.pendencias_na_tela); None a faz aqui."""
     from vapt.briefing import modelo as mb
     from vapt.tela import funcoes
     from vapt.tela import rascunho as mod_rascunho
@@ -2063,14 +2066,16 @@ def espera_e_motivo(pasta, ctx, rascunho=None):
     if quadro is not None:
         return AGUARDA_QUADRO, motivo_da_conferencia([quadro], ctx['laudo'])
     rascunho = mod_rascunho.par_lido(pasta, rascunho)
-    dados, _de_outro = rascunho
-    pend = funcoes.pendencias(ctx['laudo'], dados or {}, ctx['info'].get('quadro'))
-    if pend:
-        primeira = pend[0]
-        passo = 'funcoes' if primeira['tipo'] in ('funcao', 'coberta') else 'design'
-        f = primeira.get('funcao')
-        return AGUARDA_PASSO_2, _motivo(MOTIVO_PASSO_2_INCOMPLETO, AGUARDA_PASSO_2, CURTO_PASSO_2, passo,
-                                        funcoes=[f] if f else [])
+    if pendencias is None:
+        pendencias = funcoes.pendencias_na_tela(ctx['laudo'], rascunho[0] or {}, ctx['info'].get('quadro'))
+    if pendencias:
+        # o motivo leva a camada (o nome e o alvo do "Ir") ou a funcao do primeiro item, o mesmo que a lista do passo 2
+        # mostra (passo_2_na_tela). O cartao de uma funcao no Design system tem a chave 'f' e o nome dela
+        ir = pendencias[0]['ir']
+        camadas = [pendencias[0]['detalhe'] or SEM_NOME] if ir['passo'] == 'funcoes' else []
+        chave = ir.get('chave') or ''
+        return AGUARDA_PASSO_2, _motivo(MOTIVO_PASSO_2_INCOMPLETO, AGUARDA_PASSO_2, CURTO_PASSO_2, ir['passo'],
+                                        camadas=camadas, funcoes=[chave[1:]] if chave.startswith('f') else [], ir=ir)
     # o motivo vem da conferencia do briefing com o passo 2 do rascunho por cima (o ctx pode ser o de antes dele)
     conferido = conferencia_do_passo_2(pasta, ctx, rascunho)
     briefing = conferido[0] if conferido else ctx['briefing']
@@ -2084,9 +2089,14 @@ def espera_e_motivo(pasta, ctx, rascunho=None):
     return AGUARDA_CONFERENCIA_COM_MOTIVO % motivo['texto'], motivo
 
 
-def _motivo(codigo, texto, curto, passo, camadas=(), funcoes=()):
-    return {'codigo': codigo, 'texto': texto, 'curto': curto, 'passo': passo, 'camadas': list(camadas),
-            'funcoes': list(funcoes)}
+def _motivo(codigo, texto, curto, passo, camadas=(), funcoes=(), ir=None):
+    """O motivo da espera. ir: o lugar exato do "Ir" ({'passo', 'camada'} ou {'passo', 'chave'}), quando o motivo e
+    de uma camada so ou de um cartao do Design system."""
+    m = {'codigo': codigo, 'texto': texto, 'curto': curto, 'passo': passo, 'camadas': list(camadas),
+         'funcoes': list(funcoes)}
+    if ir is not None:
+        m['ir'] = ir
+    return m
 
 
 SEM_NOME = 'sem nome'
@@ -2107,7 +2117,7 @@ def motivo_da_conferencia(erros, laudo, resolvidas=None):
     tela onde o DA resolve ('lido', 'funcoes', 'design' ou 'pecas'), para onde o botao da espera leva, ou None (o
     Claude resolve; a espera fica sem botao). resolvidas:
     {layer_id: {'funcao', ...}} do briefing conferido, para dizer as funcoes das camadas (revisao 0.9.3)."""
-    nomes = {c['identidade']['layer_id']: c.get('nome') or '' for c in laudo.get('camadas') or []}
+    nomes = _nomes(laudo)
     resolvidas = resolvidas or {}
     for e in erros:
         codigo = e.get('codigo')
@@ -2123,7 +2133,11 @@ def motivo_da_conferencia(erros, laudo, resolvidas=None):
                 funcoes.append(f)
         texto = MOTIVOS_DA_CONFERENCIA[codigo].replace('{camadas}', lista_pt(camadas) or 'citada') \
             .replace('{funcoes}', lista_pt([NOMES_DAS_FUNCOES.get(f, f.replace('_', ' ')) for f in funcoes]) or 'citada')
-        return _motivo(codigo, texto, CURTO_DO_MOTIVO[codigo], DESTINO_DO_MOTIVO[codigo], camadas, funcoes)
+        # o motivo de uma camada so, resolvido em Funcoes (o indeterminado sem observacao, por exemplo): o "Ir" abre
+        # o cartao dela
+        passo = DESTINO_DO_MOTIVO[codigo]
+        ir = {'passo': passo, 'camada': ids[0]} if passo == 'funcoes' and len(ids) == 1 else None
+        return _motivo(codigo, texto, CURTO_DO_MOTIVO[codigo], passo, camadas, funcoes, ir)
     return None
 
 
@@ -2892,10 +2906,12 @@ def _estado(base, rascunho, estado_job=None):
                                               for o in base.fixo['orientacoes']], rascunho)
     # o passo 3 mostra o passo 2 do rascunho (ou o rascunho nao tem passo 2): a pagina tira o aviso de que as
     # familias ainda sao as de antes. A espera e o motivo saem do contexto da base com o rascunho de agora
-    espera, motivo = espera_e_motivo(pasta, base.ctx, rascunho)
+    # a lista do passo 2 e feita uma vez: o estado a leva, e o motivo da espera sai do primeiro item dela
+    passo_2 = passo_2_na_tela(base, rascunho)
+    espera, motivo = espera_e_motivo(pasta, base.ctx, rascunho, passo_2['pendencias'])
     aplicado = base.passo_2_entrou or _sem_passo_2(pasta, rascunho)
     passo_3 = passo_3_na_tela(espera, motivo, aplicado, lido_['specs'])
-    return dict(base.fixo, orientacoes=orientacoes, lido=lido_, passo_3=passo_3,
+    return dict(base.fixo, orientacoes=orientacoes, lido=lido_, passo_2=passo_2, passo_3=passo_3,
                 faltam=faltam(lido_, base.formatos, base.n_variantes, base.familias, confirmadas, base.arquivos),
                 briefing=dict(salvar.situacao_na_tela(pasta, base.familias, sugestoes=base.ler_sugestoes,
                                                       separado_de=base.separado_de, rascunho=rascunho),
@@ -2903,6 +2919,20 @@ def _estado(base, rascunho, estado_job=None):
                 painel=painel, aprovacoes=aprovacoes,
                 # decisao 219: as familias que o servidor conta como confirmadas; so delas a pagina oferece os apagados
                 confirmadas=sorted(confirmadas))
+
+
+def passo_2_na_tela(base, rascunho):
+    """O passo 2 do estado: o que falta nele e no Design system (vapt.tela.funcoes.pendencias_na_tela, com o texto e
+    o alvo de cada item) e tudo de que a lista depende: as escolhas do rascunho e a prancheta da peca (quadro, o id ou
+    None). A pagina usa esta lista quando esta parada e mostra as mesmas escolhas na mesma prancheta; com uma escolha
+    ainda nao gravada, ela usa a previa dela. rascunho: o par ja lido."""
+    from vapt.tela import funcoes
+    from vapt.tela import rascunho as mod_rascunho
+    dados = rascunho[0] or {}
+    escolhas = {k: dados.get(k) or {} for k in mod_rascunho.CAMPOS_DO_PASSO_2}
+    quadro = base.ctx['info'].get('quadro')
+    return {'pendencias': funcoes.pendencias_na_tela(base.laudo, escolhas, quadro),
+            'escolhas': dict(escolhas, quadro=quadro)}
 
 
 def _com_previas_dos_quadros(base, lido_):

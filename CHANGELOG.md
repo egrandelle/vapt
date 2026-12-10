@@ -2,6 +2,16 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.27.0 (10/12/2026): o servidor manda o que falta no passo 2
+
+Passo 5 do C3, com a escolha (a) do Duda para o Indeterminado sem observação.
+
+- O estado leva a lista do que falta no passo 2. Com a página parada, as Famílias, o Faltam e a árvore leem essa lista. Com uma escolha ainda não gravada, leem a prévia, que dá a mesma lista.
+- Some o beco sem saída: as Famílias não dizem mais "Função de cada camada: Falta" com a árvore sem nenhuma camada em falta.
+- Indeterminado sem observação: a escolha fica gravada, e a observação que falta vira item do passo 2. O "Salvar e seguir" espera o DA escrever. O "Ir" abre o cartão da camada.
+- A observação só é cobrada na camada ou pasta da peça escolhida. Trocar a prancheta não trava mais o passo 2.
+- Com o job ocupado, as Famílias dizem que as escolhas estão salvas, o Vapt tenta montá-las de novo sozinho e o botão "Atualizar as famílias" fica à mão.
+
 ## 0.26.4 (09/12/2026): cada campo do rascunho e a confirmação com um dono
 
 Passo 4 do C3. A página para de gravar os campos que são do servidor, e a confirmação segue uma regra só.

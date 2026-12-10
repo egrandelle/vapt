@@ -69,7 +69,7 @@
         "properties": {
           "layer_id": {"type": "integer"},
           "funcao": {"allOf": [{"$ref": "#/$defs/decisao"}, {"properties": {"valor": {"anyOf": [{"$ref": "#/$defs/funcao"}, {"type": "null"}]}}}]},
-          "observacao": {"type": ["string", "null"], "description": "Obrigatoria para indeterminado"}
+          "observacao": {"type": ["string", "null"], "description": "Obrigatoria para indeterminado so na camada ou pasta da peca (a da prancheta escolhida). Fora da peca, a escolha fica guardada sem ela."}
         }
       }
     },

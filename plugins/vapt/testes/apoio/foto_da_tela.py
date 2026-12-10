@@ -115,14 +115,16 @@ def _maiuscula(t):
 
 
 def pendencias_na_tela(laudo, dados):
-    """tf.pendencias do rascunho, com o texto e o detalhe que a pagina escreve para cada item (tela.js,
-    pendenciasP2): a camada pelo nome do laudo, a funcao pelo rotulo, e o indeterminado como "Outra funcao"."""
+    """tf.pendencias do rascunho, com o texto e o detalhe que a pagina escreve para cada item: [(texto, detalhe)]. Os
+    textos ficam fixos aqui, fora do codigo servido (tf.pendencias_na_tela): a camada ou a pasta pelo nome do laudo, a
+    funcao pelo rotulo, e o indeterminado como "Outra funcao"."""
     nomes = {c['identidade']['layer_id']: c.get('nome') or '' for c in laudo['camadas']}
     textos = {'funcao': 'Escolha a função da camada.', 'coberta': 'Decida a camada que fica coberta no KV.',
-              'regra': 'Escolha a regra de escala.', 'ancora': 'Escolha a âncora.'}
+              'observacao': 'Escreva a observação.', 'regra': 'Escolha a regra de escala.',
+              'ancora': 'Escolha a âncora.'}
     saida = []
     for x in tf.pendencias(laudo, dados, (dados or {}).get('quadro')):
-        if x['tipo'] in ('funcao', 'coberta'):
+        if x['tipo'] in ('funcao', 'coberta', 'observacao'):
             detalhe = nomes[x['camada']]
         elif 'funcao' in x:
             detalhe = _maiuscula(vf.ROTULO[x['funcao']])

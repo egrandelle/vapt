@@ -172,13 +172,25 @@ def desenhavel(camada):
     return camada.get('tipo') not in TIPOS_SEM_DESENHO and bool((camada.get('aparencia') or {}).get('visivel_efetiva'))
 
 
+def camadas_da_peca(camadas, quadro):
+    """As camadas desenhaveis da peca e as pastas acima delas: os nos da arvore do passo 2 (vapt.tela.funcoes.nos).
+    camadas: {layer_id: camada}."""
+    usados = set()
+    for lid, c in camadas.items():
+        if desenhavel(c) and no_escopo(c, quadro):
+            usados.add(lid)
+            usados.update(x for x in c.get('caminho_ids') or [] if x in camadas)
+    return usados
+
+
 def resolver(laudo, briefing):
     """Funcao resolvida de cada camada desenhavel do quadro escolhido.
 
     Devolve (resolvidas, erros, info): resolvidas = {layer_id: {'funcao', 'raiz', 'por', 'observacao'}}, em que raiz
     e o layer_id onde a funcao foi dada (o grupo ou a propria camada; o elemento da derivacao) e por diz de onde a
     funcao veio ('camada', 'grupo', 'decisao_10'); erros = lista de erros (camada sem funcao, coberta sem decisao,
-    pendente, indeterminado sem observacao); info = contagens (fora do quadro, invisiveis)."""
+    pendente, indeterminado sem observacao, este so na camada ou pasta da peca); info = contagens (fora do quadro,
+    invisiveis)."""
     camadas = camadas_do_laudo(laudo)
     erros = []
     quadros = {q['id'] for q in (laudo['documento'].get('quadros') or [])}
@@ -191,6 +203,7 @@ def resolver(laudo, briefing):
             erros.append(_erro('quadro_invalido', '/quadro'))
         else:
             quadro = d['valor']
+    da_peca = camadas_da_peca(camadas, quadro)
     dadas = {}
     for k, item in enumerate(briefing['funcoes']):
         onde = '/funcoes/%d' % k
@@ -201,9 +214,11 @@ def resolver(laudo, briefing):
         if not _decisao_valida(item['funcao']):
             # excecao pendente nao vale: a camada fica com a funcao do grupo (e sem ela, camada_sem_funcao)
             continue
-        if item['funcao']['valor'] == FUNCAO_INDETERMINADO and not (item.get('observacao') or '').strip():
+        if item['funcao']['valor'] == FUNCAO_INDETERMINADO and not (item.get('observacao') or '').strip() \
+                and lid in da_peca:
+            # a escolha do DA vale, e a camada nao volta a herdar da pasta: a falta da observacao e so o erro. Fora da
+            # peca (a camada de outra prancheta) a escolha fica guardada e nao pede nada
             erros.append(_erro('indeterminado_sem_observacao', onde, layer_id=lid))
-            continue
         dadas[lid] = item
     cobertas = {}
     for k, item in enumerate(briefing['cobertas']):
@@ -335,7 +350,8 @@ def _conferir_quebra_da_familia(item, onde, comps, camadas, elemento_da_camada):
 
 def conferir(laudo, briefing, job_id=None):
     """Erros de conteudo do briefing (lista vazia quando vale). O motor recusa o briefing com pendente obrigatorio e
-    a funcao indeterminado sem observacao (arquitetura-v1.md, 5.3)."""
+    a funcao indeterminado sem observacao (arquitetura-v1.md, 5.3). A observacao so e cobrada na camada ou pasta da
+    peca (camadas_da_peca); fora dela, a escolha fica guardada sem ela."""
     erros = []
     if job_id is not None and briefing['job_id'] != job_id:
         erros.append(_erro('job_diferente', '/job_id'))

@@ -6,8 +6,8 @@
   "type": "object",
   "additionalProperties": false,
   "required": ["esquema", "job_id", "somente_leitura", "briefing_origem", "mestre", "orientacoes", "fontes", "assets",
-               "devolucoes", "funcoes", "edicao", "lido", "passo_3", "faltam", "briefing", "painel", "aprovacoes",
-               "confirmadas"],
+               "devolucoes", "funcoes", "edicao", "lido", "passo_2", "passo_3", "faltam", "briefing", "painel",
+               "aprovacoes", "confirmadas"],
   "properties": {
     "esquema": {"const": "tela-estado/1"},
     "job_id": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
@@ -64,6 +64,27 @@
       }
     },
     "lido": {"description": "O passo 1: o que o motor leu do job.", "type": "object"},
+    "passo_2": {
+      "description": "O que falta no passo 2 e no Design system, na ordem do painel, e tudo de que a lista depende: as escolhas do rascunho e a prancheta da peca. A pagina parada, com as mesmas escolhas na mesma prancheta, mostra esta lista.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pendencias", "escolhas"],
+      "properties": {
+        "pendencias": {"type": "array", "items": {"$ref": "#/$defs/pendencia"}},
+        "escolhas": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["funcoes", "cobertas", "design", "design_camadas", "quadro"],
+          "properties": {
+            "funcoes": {"type": "object"},
+            "cobertas": {"type": "object"},
+            "design": {"type": "object"},
+            "design_camadas": {"type": "object"},
+            "quadro": {"description": "A prancheta de onde a lista saiu: o id do quadro, ou null no PSD sem prancheta escolhida.", "type": ["string", "null"]}
+          }
+        }
+      }
+    },
     "passo_3": {
       "description": "Se o passo 3 espera o passo 2, com o texto e o motivo, e se a pagina ja mostra o passo 2 do rascunho.",
       "type": "object",
@@ -244,8 +265,38 @@
         "camadas": {"type": "array"},
         "funcoes": {"type": "array"},
         "alvo": {"description": "O bloco do passo 1 onde o motivo se resolve, quando o passo e o 1.", "type": "string"},
+        "ir": {"$ref": "#/$defs/ir_do_passo_2"},
         "foco": {"description": "O campo do bloco que recebe o foco.", "type": "string"}
       }
+    },
+    "pendencia": {
+      "description": "Um item do que falta no passo 2 ou no Design system, com o texto, o detalhe e o lugar do Ir.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tipo", "texto", "detalhe", "ir"],
+      "properties": {
+        "tipo": {"enum": ["funcao", "coberta", "observacao", "regra", "ancora"]},
+        "texto": {"type": "string"},
+        "detalhe": {"type": "string"},
+        "ir": {"$ref": "#/$defs/ir_do_passo_2"}
+      }
+    },
+    "ir_do_passo_2": {
+      "description": "O cartao da camada em Funcoes ou o cartao do Design system (a chave: f e a funcao, ou c e a camada no indeterminado).",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["passo", "camada"],
+          "properties": {"passo": {"const": "funcoes"}, "camada": {"type": "integer"}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["passo", "chave"],
+          "properties": {"passo": {"const": "design"}, "chave": {"type": "string", "pattern": "^(f.+|c[0-9]+)$"}}
+        }
+      ]
     },
     "falta": {
       "type": "object",

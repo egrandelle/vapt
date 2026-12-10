@@ -676,7 +676,7 @@ Nota da 0.19.0 (nº213): a origem `padrao_marca` é legado da 0.9 a 0.18. Na 0.1
 
 **Herança** (`modelo.resolver`): a função dada a uma camada vale sobre a do grupo mais próximo; a camada coberta no KV sem função própria pede a decisão do DA sobre a sugestão da decisão 10; camada desenhável sem função é erro. Só a função resolvida chega ao layout, à validação e aos testes. A camada fora do quadro escolhido e a invisível ficam de fora (contagem).
 
-**Conferência** (`modelo.conferir`): recusa pendente obrigatório (quadro e famílias; o modo de dados saiu na 0.23.0, nº229), indeterminado sem observação, camada sem função, coberta sem decisão, função sem regra de escala, elemento (com tinta no canvas da mestre) sem âncora, formato repetido e mestre própria de formato que não existe. Exceção, regra e âncora pendentes não valem (a falta é conferida pelo que elas resolvem).
+**Conferência** (`modelo.conferir`): recusa pendente obrigatório (quadro e famílias; o modo de dados saiu na 0.23.0, nº229), indeterminado sem observação na camada ou pasta da peça (0.27.0, nº241), camada sem função, coberta sem decisão, função sem regra de escala, elemento (com tinta no canvas da mestre) sem âncora, formato repetido e mestre própria de formato que não existe. Exceção, regra e âncora pendentes não valem (a falta é conferida pelo que elas resolvem).
 
 ### Comandos do briefing
 
@@ -3471,3 +3471,15 @@ Caso: o passo 4 do plano `plano-c3-2026-12-09.md`, com a regra única de spec po
 - `tela/tela.js`: `corpoDoRascunho` não manda os campos do servidor. `aplicarCamposDoServidor` aplica a resposta do autosave; nunca põe confirmação, só tira a que o servidor não conta. A resposta vale quando o número do pedido é maior que o da última resposta aplicada (`rascunho.pedido` e `rascunho.aplicado`). `desfazerCopia` e `devolverPendentes` não calculam mais `copiado_de`, `layout_mudou` nem `arquivo_trocado`. `tirarConfirmacao(f)` é o único lugar que tira a confirmação. `confirmacao` e `confirmada` saem de `ESCOLHAS_DA_PAGINA`.
 
 Testes: varredura em `test_fonte_da_tela.py` (`confirmada = false` só em `tirarConfirmacao`); `test_derivacao_mestre_por_confirmar.py` (estado e rascunho concordam); `test_tela_escrita.py` (a resposta do autosave igual ao GET); `test_tela_foto_da_copia.py` (o caso entre as duas leituras consertado em `SEIS_B_ENTRE_AS_LEITURAS`, a resposta que tira a confirmação, a resposta velha fora de ordem e a resposta velha que vale quando a mais nova falha). A guarda do estado servido não muda.
+
+## 0.27.0: o servidor manda o que falta no passo 2 (nº241)
+
+Caso: o passo 5 do plano `plano-c3-2026-12-09.md`, com a escolha (a) do Duda para o Indeterminado sem observação ("Gravar e cobrar", 10/12).
+
+- `briefing/modelo.py`: `camadas_da_peca(camadas, quadro)` dá as camadas desenháveis da peça e as pastas acima delas. `resolver` só dá `indeterminado_sem_observacao` para camada ou pasta desse conjunto. O indeterminado fica em `dadas`, sem voltar a herdar da pasta.
+- `tela/funcoes.py`: `nos()` usa a mesma `camadas_da_peca`. `pendencias` ganha o tipo `observacao`; `pendencias_na_tela` e `TEXTOS_DAS_PENDENCIAS` dão a lista como a página a mostra. `conferir` do rascunho não recusa mais o indeterminado sem observação; o esquema `rascunho-tela-1.json` perde o `if/then` da observação.
+- `tela/estado.py` e `tela/forma.py`: o estado ganha `passo_2` obrigatório, com `pendencias` (cada item com tipo, texto, detalhe e `ir`) e `escolhas` (os campos do passo 2 e o `quadro` com que a lista foi feita). O motivo da espera ganha `camadas` e `ir`. A lista é calculada uma vez por GET.
+- `tela/vocabulario_da_pagina.py`: a meta ganha `pendencias_do_passo_2`.
+- `tela/tela.js`: `paginaParada` (nada a gravar, nenhuma gravação em voo nem falha, escolhas e prancheta iguais às do estado) decide se a lista vem do estado ou da prévia `pendenciasP2`. Sai `esperaReconferida`. O ESPELHO ganha `observacaoLimpa`, com os brancos do `strip` do Python. Com o estado velho e as escolhas já salvas, a página pede o estado de novo sozinha (2, 4, 8, 16 e 30 s) e mostra "Atualizar as famílias".
+
+Testes: `test_tela_passo_2_do_servidor.py` (lista do servidor, o beco que some, o Indeterminado que grava, cobra, trava e destrava, a troca de prancheta, o estado de outra prancheta e as tentativas sozinhas); `test_tela_funcoes.py` (o indeterminado de outra prancheta e 300 laudos gerados em que todo erro de camada da conferência está na lista do passo 2); `test_tela_espelho.py` (paridade da observação). A guarda do estado servido muda nos dez casos: entra `passo_2`, e o motivo das esperas leva `camadas` e `ir`. A prova estrutural dos esquemas (`test_esquemas_ref.py`) desfaz a regra que saiu do `rascunho-tela/1` (`MUDANCAS_DEPOIS_DA_0240`) e cai no sha da 0.24.0.

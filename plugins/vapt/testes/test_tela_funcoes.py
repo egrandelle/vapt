@@ -8,14 +8,14 @@ secao 4, fatia a6a; secao 5, criterio 9):
   - heranca do motor: a funcao do grupo passa para as camadas de dentro, a da camada vale sobre a do grupo, a camada
     coberta no KV nao herda e pede a decisao do DA (aceitar ou inverter a sugestao da regra da decisao 10);
   - o Design system pede regra e ancora por funcao usada com geometria, e por elemento no indeterminado;
-  - indeterminado sem observacao: recusado pelo motor (o rascunho nao grava, a conferencia do briefing recusa) e pela
-    tela (a escolha nao vai ao rascunho ate a observacao);
+  - indeterminado sem observacao: o rascunho grava, a camada fica indeterminada, a falta da observacao e um item do
+    passo 2 e a conferencia do briefing recusa ate o DA escrever;
   - o rascunho grava e devolve as escolhas do passo 2; camada que o laudo nao tem e recusada;
   - a reducao da rotulagem por grupo (112 para 82 decisoes no gabarito; taxonomia-funcoes.md) refeita em dados
     sinteticos com a mesma forma dos tres KVs (plano, agrupado por elemento, grupos misturados): 8, 16 e 58 decisoes
     para 8, 43 e 61 camadas, e as funcoes resolvidas pela heranca do motor iguais as do rotulo camada a camada;
-  - no Chromium sem janela: nada marcado no comeco, o grupo passa a funcao e a camada troca, o indeterminado pede a
-    observacao, o Design system grava regra e ancora e marca os elementos no KV, o "Faltam N" acompanha e leva ao item,
+  - no Chromium sem janela: nada marcado no comeco, o grupo passa a funcao e a camada troca, o indeterminado grava e
+    pede a observacao, o Design system grava regra e ancora e marca os elementos no KV, o "Faltam N" acompanha e leva ao item,
     a escolha volta ao recarregar, e a rotulagem minima refeita por cliques bate com a do motor.
 Tudo sintetico.
 """
@@ -171,15 +171,99 @@ def test_design_pede_regra_e_ancora_por_funcao_e_por_elemento_indeterminado():
 
 
 # ------------------------------------------------------------------ indeterminado pede observacao
-@pytest.mark.parametrize('obs', [None, '', '   '])
-def test_indeterminado_sem_observacao_e_recusado_pelo_motor(obs):
+@pytest.mark.parametrize('obs', [None, '', '   ', '\x85'])
+def test_indeterminado_sem_observacao_grava_e_vira_pendencia(obs):
     laudo = laudo_pequeno()
     dados = {'funcoes': {'20': _f('indeterminado', obs)}}
-    assert tf.conferir(dados, laudo) == ['indeterminado_sem_observacao']
-    # e a conferencia do briefing tambem recusa
+    assert tf.conferir(dados, laudo) == []
+    # a camada fica indeterminada, e a falta da observacao e um item do passo 2, antes do Design system dela
+    assert tf.resolver(laudo, dados)[0][20]['funcao'] == 'indeterminado'
+    pend = tf.pendencias(laudo, dados)
+    assert {'tipo': 'observacao', 'camada': 20} in pend
+    assert [x['tipo'] for x in pend if x.get('camada') == 20] == ['observacao', 'regra', 'ancora']
+    item = [x for x in tf.pendencias_na_tela(laudo, dados) if x['tipo'] == 'observacao']
+    assert item == [{'tipo': 'observacao', 'texto': 'Escreva a observação.', 'detalhe': 'logo',
+                     'ir': {'passo': 'funcoes', 'camada': 20}}]
+    # a conferencia do briefing recusa ate o DA escrever
     b = tf.briefing_parcial(dados)
     _r, erros, _i = mb.resolver(laudo, b)
     assert 'indeterminado_sem_observacao' in [e['codigo'] for e in erros]
+    com = {'funcoes': {'20': _f('indeterminado', 'selo')}}
+    assert 'observacao' not in [x['tipo'] for x in tf.pendencias(laudo, com)]
+    assert 'indeterminado_sem_observacao' not in [e['codigo'] for e in mb.resolver(laudo, tf.briefing_parcial(com))[1]]
+
+
+def _laudo_com_pranchetas():
+    """Duas pranchetas: o fundo um na q1; o fundo dois e a pasta com o selo na q2; o texto comum fora das duas."""
+    camadas = [dict(_camada(1, 'fundo um'), quadro='q1'), dict(_camada(2, 'fundo dois'), quadro='q2'),
+               dict(_camada(30, 'pasta dois', 'grupo'), quadro='q2'),
+               dict(_camada(31, 'selo', 'pixel', 30, [30]), quadro='q2'), _camada(40, 'apoio', 'texto')]
+    laudo = _laudo(camadas)
+    laudo['documento']['quadros'] = [{'id': 'q1'}, {'id': 'q2'}]
+    return laudo
+
+
+def _por_camada(laudo, dados, quadro):
+    """(itens por camada da lista do passo 2, erros por camada da heranca do motor), como pares (tipo, camada)."""
+    _r, erros = tf.resolver(laudo, dados, quadro)
+    dos_erros = {(tf.TIPO_DO_ERRO[e['codigo']], e['medidas']['layer_id']) for e in erros if e['codigo'] in tf.TIPO_DO_ERRO}
+    da_lista = {(x['tipo'], x['camada']) for x in tf.pendencias(laudo, dados, quadro) if 'camada' in x
+                and x['tipo'] in tf.TIPO_DO_ERRO.values()}
+    return da_lista, dos_erros
+
+
+def test_indeterminado_de_outra_prancheta_nao_cobra_nem_trava():
+    """O DA marca indeterminado sem observacao numa camada e numa pasta da q2 e depois troca para a q1. A escolha fica
+    guardada e nao pede nada: a conferencia do briefing nao recusa o que a lista do passo 2 nao mostra. Na q2, as
+    duas cobram, na lista e na conferencia."""
+    laudo = _laudo_com_pranchetas()
+    dados = {'funcoes': {'1': _f('fundo'), '2': _f('indeterminado'), '30': _f('indeterminado', '  '),
+                         '40': _f('texto_de_apoio')}}
+    assert tf.conferir(dados, laudo) == []
+    da_lista, dos_erros = _por_camada(laudo, dados, 'q1')
+    assert da_lista == dos_erros == set()
+    b = tf.briefing_parcial(dados, 'q1')
+    assert 'indeterminado_sem_observacao' not in [e['codigo'] for e in mb.resolver(laudo, b)[1]]
+    da_lista, dos_erros = _por_camada(laudo, dados, 'q2')
+    assert da_lista == dos_erros == {('observacao', 2), ('observacao', 30)}
+
+
+def _laudo_com_pranchetas_gerado(rnd):
+    """Pastas e camadas soltas em duas pranchetas, algumas comuns e algumas invisiveis."""
+    camadas, grupos = [], []
+    for k, lid in enumerate(rnd.sample(range(1, 500), rnd.randint(1, 16))):  # numero-neutro: ids e tamanho sinteticos
+        pai = rnd.choice(grupos) if grupos and rnd.random() < 0.5 else None  # numero-neutro: chance sintetica
+        caminho = (pai['caminho_ids'] + [pai['identidade']['layer_id']]) if pai else []
+        quadro = pai.get('quadro') if pai else rnd.choice(['q1', 'q2', None])
+        grupo = rnd.random() < 0.3  # numero-neutro: chance sintetica
+        c = dict(_camada(lid, 'c%d' % k, 'grupo' if grupo else 'pixel', pai and pai['identidade']['layer_id'], caminho,
+                         coberta=rnd.choice([None, None, None, 'fora_da_peca'])), quadro=quadro)
+        c['aparencia']['visivel_efetiva'] = rnd.random() < 0.85  # numero-neutro: chance sintetica
+        (grupos if grupo else []).append(c)
+        camadas.append(c)
+    laudo = _laudo(camadas)
+    laudo['documento']['quadros'] = [{'id': 'q1'}, {'id': 'q2'}]
+    dados = {'funcoes': {}, 'cobertas': {}}
+    for c in camadas:
+        if rnd.random() < 0.5:  # numero-neutro: chance sintetica
+            f = rnd.choice(['indeterminado', 'indeterminado', 'fundo', 'titulo'])
+            dados['funcoes'][str(c['identidade']['layer_id'])] = _f(f, rnd.choice([None, ' ', 'selo']))
+    return laudo, dados
+
+
+def test_todo_erro_de_camada_da_heranca_esta_na_lista_do_passo_2():
+    """A conferencia do briefing so recusa por camada o que a lista do passo 2 mostra, em qualquer prancheta: nenhum
+    erro de camada fica fora da arvore, onde o DA nao o acharia."""
+    import random
+    rnd = random.Random(20261210)  # numero-neutro: semente sintetica
+    vistos = set()
+    for _ in range(300):  # numero-neutro: quantos casos gerados
+        laudo, dados = _laudo_com_pranchetas_gerado(rnd)
+        for quadro in ('q1', 'q2'):
+            da_lista, dos_erros = _por_camada(laudo, dados, quadro)
+            assert da_lista == dos_erros, (quadro, dados)
+            vistos |= {t for t, _c in dos_erros}
+    assert vistos == {'funcao', 'coberta', 'observacao'}
 
 
 def test_conferir_recusa_camada_que_o_laudo_nao_tem_e_coberta_sem_cobertura():
@@ -227,9 +311,15 @@ def test_rascunho_grava_e_devolve_as_escolhas_do_passo_2(srv_funcoes, job_funcoe
     assert asrv.escrever(srv_funcoes, '/api/rascunho', asrv.rascunho(srv_funcoes), cookie=biscoito)[0] == 200
 
 
+@pytest.mark.parametrize('obs', [None, '  '])
+def test_rascunho_grava_o_indeterminado_sem_observacao(srv_funcoes, job_funcoes, obs):
+    biscoito = asrv.entrar(srv_funcoes)
+    d = _passo2(srv_funcoes, funcoes={'20': _f('indeterminado', obs)})
+    assert asrv.escrever(srv_funcoes, '/api/rascunho', d, cookie=biscoito)[0] == 200
+    assert contratos.ler(job_funcoes / tr.ARQUIVO, tr.ESQUEMA)['funcoes'] == d['funcoes']
+
+
 @pytest.mark.parametrize('campos', [
-    {'funcoes': {'20': _f('indeterminado')}},
-    {'funcoes': {'20': _f('indeterminado', '  ')}},
     {'funcoes': {'999': _f('fundo')}},
     {'funcoes': {'20': _f('logotipo')}},
     {'funcoes': {'vinte': _f('fundo')}},
@@ -439,12 +529,12 @@ def test_passo_2_e_design_system_no_chromium(job_palco):  # noqa: F811
                 _clicar(pg, '#detalhe button.tirar')
                 r = _salvo(pg, job_palco)
                 assert str(ids[amat.NOME_IMG]) not in r['funcoes']
-                # indeterminado sem observacao nao vai ao rascunho
+                # indeterminado sem observacao grava e pede a observacao
                 q = ids['quadrado-sintetico']
                 _clicar(pg, '#arvore button[data-camada="%d"]' % q)
                 _clicar(pg, '#detalhe button[data-funcao="indeterminado"]')
                 r = _salvo(pg, job_palco)
-                assert str(q) not in r['funcoes']
+                assert r['funcoes'][str(q)] == {'funcao': 'indeterminado', 'observacao': None}
                 assert not pg.evaluate('() => document.getElementById("observacao-erro").hidden')
                 assert pg.evaluate('() => document.activeElement.id') == 'observacao'
                 pg.keyboard.type('selo da campanha')

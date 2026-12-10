@@ -11,9 +11,11 @@ Regras:
   - nenhum campo tem valor inicial: as opcoes saem do esquema briefing/1 (opcoes), e a tela abre sem nada marcado;
   - a heranca e a do motor: o rascunho vira um briefing parcial (briefing_parcial) e a funcao de cada camada sai de
     vapt.briefing.modelo.resolver, a mesma que layout, validacao e teste leem;
-  - indeterminado pede a observacao do DA: o rascunho sem ela e recusado (conferir), e a tela nao o manda;
+  - indeterminado pede a observacao do DA: o rascunho grava a escolha mesmo sem ela, e a falta dela e uma pendencia
+    do passo 2, que trava seguir ate o DA escrever;
   - pendencias: o que ainda falta no passo 2 e no Design system, a lista que o "Faltam N" da tela mostra, uma por
-    camada sem funcao, por coberta sem decisao e por funcao sem regra ou sem ancora;
+    camada sem funcao, por coberta sem decisao, por indeterminado sem observacao e por funcao sem regra ou sem ancora;
+    pendencias_na_tela da a mesma lista com o texto e o alvo de cada item, como a pagina mostra;
   - decisoes_minimas: o menor conjunto de escolhas por grupo e por camada que reproduz uma rotulagem camada a camada
     (a conta da rotulagem por grupo, taxonomia-funcoes.md: de 112 para 82 decisoes no gabarito).
 
@@ -62,11 +64,8 @@ def nos(laudo, quadro=None):
     funcao. coberta: a sugestao da regra da decisao 10 ({'sugestao': funcao ou None}) na camada coberta no KV, que
     nunca herda a funcao do grupo."""
     camadas = mb.camadas_do_laudo(laudo)
-    usados = set()
-    for lid, c in camadas.items():
-        if mb.desenhavel(c) and mb.no_escopo(c, quadro):
-            usados.add(lid)
-            usados.update(x for x in c.get('caminho_ids') or [] if x in camadas)
+    # os mesmos nos em que a heranca cobra a observacao do indeterminado (vapt.briefing.modelo.resolver)
+    usados = mb.camadas_da_peca(camadas, quadro)
     por_pai = {}
     for c in reversed(laudo['camadas']):  # o painel: de cima para baixo, o grupo antes das camadas de dentro
         lid = c['identidade']['layer_id']
@@ -125,21 +124,26 @@ def resolver(laudo, dados, quadro=None):
     return resolvidas, erros
 
 
+# o codigo do erro da heranca (vapt.briefing.modelo.resolver) de cada tipo de pendencia por camada
+TIPO_DO_ERRO = {'camada_sem_funcao': 'funcao', 'coberta_sem_decisao': 'coberta',
+                'indeterminado_sem_observacao': 'observacao'}
+# o texto de cada item na lista do que falta, o mesmo na pagina (vapt.tela.vocabulario_da_pagina) e no estado
+TEXTOS_DAS_PENDENCIAS = {'funcao': 'Escolha a função da camada.', 'coberta': 'Decida a camada que fica coberta no KV.',
+                         'observacao': 'Escreva a observação.', 'regra': 'Escolha a regra de escala.',
+                         'ancora': 'Escolha a âncora.'}
+# o nome do elemento indeterminado no detalhe do item do Design system
+OUTRA_FUNCAO = 'Outra função: '
+
+
 def pendencias(laudo, dados, quadro=None):
     """O que falta no passo 2 e no Design system, na ordem do painel: [{'tipo', 'camada' ou 'funcao'}], tipo
-    'funcao' (camada sem funcao, nem propria nem do grupo), 'coberta' (camada coberta sem a decisao do DA), 'regra'
-    e 'ancora' (por funcao usada com geometria; por camada, a raiz do elemento, no indeterminado)."""
+    'funcao' (camada sem funcao, nem propria nem do grupo), 'coberta' (camada coberta sem a decisao do DA),
+    'observacao' (camada ou pasta com indeterminado e sem a observacao), 'regra' e 'ancora' (por funcao usada com
+    geometria; por camada, a raiz do elemento, no indeterminado)."""
     dados = dados or {}
     resolvidas, erros = resolver(laudo, dados, quadro)
-    sem = {e['medidas']['layer_id']: e['codigo'] for e in erros
-           if e['codigo'] in ('camada_sem_funcao', 'coberta_sem_decisao')}
-    saida = []
-    for n in nos(laudo, quadro):
-        cod = sem.get(n['camada'])
-        if cod == 'camada_sem_funcao':
-            saida.append({'tipo': 'funcao', 'camada': n['camada']})
-        elif cod == 'coberta_sem_decisao':
-            saida.append({'tipo': 'coberta', 'camada': n['camada']})
+    sem = {e['medidas']['layer_id']: TIPO_DO_ERRO[e['codigo']] for e in erros if e['codigo'] in TIPO_DO_ERRO}
+    saida = [{'tipo': sem[n['camada']], 'camada': n['camada']} for n in nos(laudo, quadro) if n['camada'] in sem]
     design = dados.get('design') or {}
     design_camadas = dados.get('design_camadas') or {}
     vistas = []
@@ -159,15 +163,38 @@ def pendencias(laudo, dados, quadro=None):
     return saida
 
 
+def _maiuscula(t):
+    return t[:1].upper() + t[1:]
+
+
+def pendencias_na_tela(laudo, dados, quadro=None):
+    """As pendencias como a pagina as mostra, na mesma ordem: [{'tipo', 'texto', 'detalhe', 'ir'}]. detalhe: o nome
+    da camada ou da pasta, ou o nome da funcao no Design system ("Outra funcao" e o nome da camada no indeterminado).
+    ir: o lugar do "Ir", {'passo': 'funcoes', 'camada'} ou {'passo': 'design', 'chave'}, com a chave do cartao do
+    Design system ('f' e a funcao, ou 'c' e a camada no indeterminado)."""
+    nomes = {n['camada']: n['nome'] for n in nos(laudo, quadro)}
+    saida = []
+    for x in pendencias(laudo, dados, quadro):
+        if x['tipo'] in ('funcao', 'coberta', 'observacao'):
+            detalhe, ir = nomes[x['camada']], {'passo': 'funcoes', 'camada': x['camada']}
+        elif 'funcao' in x:
+            f = x['funcao']
+            detalhe = _maiuscula(vf.ROTULO.get(f) or f.replace('_', ' '))
+            ir = {'passo': 'design', 'chave': 'f' + f}
+        else:
+            detalhe = OUTRA_FUNCAO + nomes[x['camada']]
+            ir = {'passo': 'design', 'chave': 'c%d' % x['camada']}
+        saida.append({'tipo': x['tipo'], 'texto': TEXTOS_DAS_PENDENCIAS[x['tipo']], 'detalhe': detalhe, 'ir': ir})
+    return saida
+
+
 def conferir(dados, laudo=None):
-    """Codigos de recusa do rascunho do passo 2 (lista vazia quando vale): indeterminado sem observacao, camada que o
-    laudo nao tem e decisao de coberta numa camada que nao e coberta. laudo None: so o que nao depende dele."""
+    """Codigos de recusa do rascunho do passo 2 (lista vazia quando vale): camada que o laudo nao tem e decisao de
+    coberta numa camada que nao e coberta. O indeterminado sem observacao grava: a falta dela e uma pendencia
+    (pendencias). laudo None: nada a conferir."""
     erros = []
-    for k, v in (dados.get('funcoes') or {}).items():
-        if v.get('funcao') == mb.FUNCAO_INDETERMINADO and not (v.get('observacao') or '').strip():
-            erros.append('indeterminado_sem_observacao')
     if laudo is None:
-        return sorted(set(erros))
+        return erros
     camadas = mb.camadas_do_laudo(laudo)
     for chave in ('funcoes', 'cobertas', 'design_camadas'):
         for k in dados.get(chave) or {}:

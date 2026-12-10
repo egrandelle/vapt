@@ -11,8 +11,9 @@ fica salvo sozinho, a cada mudanca, neste arquivo. Regras:
     briefing/briefing-confirmado.json (vapt.briefing.modelo.ARQUIVO). "Salvar e seguir" grava o confirmado;
   - a chave e o hash do laudo: o rascunho gravado com outro laudo (o PSD relido muda os ids das camadas) nunca volta
     calado; ler devolve (None, True) e a tela avisa o DA;
-  - o passo 2 e conferido contra o laudo antes da gravacao: indeterminado sem observacao, camada que o laudo nao tem e
-    decisao de coberta numa camada que nao e coberta sao recusados (vapt.tela.funcoes.conferir);
+  - o passo 2 e conferido contra o laudo antes da gravacao: camada que o laudo nao tem e decisao de coberta numa
+    camada que nao e coberta sao recusadas (vapt.tela.funcoes.conferir). O indeterminado sem observacao grava, e a
+    falta dela e uma pendencia do passo 2;
   - a familia confirmada (decisoes-v1.md, 167) so nasce do ato "Confirmar familia" da janela (confirmar_familia, com
     o Disparo da tela); a pagina nunca manda a confirmacao, e a familia que muda depois dela volta a confirmada falsa;
   - a quebra de linha que o DA poe ou tira na familia (M7b, C1; decisoes-v1.md, 167 e 171) e edicao da familia: muda a
@@ -191,7 +192,7 @@ def gravar(pasta, recebido, *, job_id, laudo_atual, origem, familias_da_tela=Non
             raise ErroRascunho('laudo')
         _conferir_quebras(familias, laudo, elementos_da_tela)
     if any(k in dados for k in CAMPOS_DO_PASSO_2):
-        # o passo 2 cita camadas: confere contra o laudo (indeterminado sem observacao, camada que nao existe)
+        # o passo 2 cita camadas: confere contra o laudo (camada que nao existe, coberta sem cobertura)
         laudo = _laudo(pasta)
         if laudo is None:
             raise ErroRascunho('laudo')

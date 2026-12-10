@@ -56,6 +56,25 @@ IMPRESSOES_0240 = {
     'texto-como-imagem/1': '107613615246595022ba370c3e323a8b4d9152286d9dff0b59deb693b350a6ad',
 }
 
+# mudancas de regra que vieram depois, cada uma com a sua decisao: a prova desfaz a mudanca e cai no sha da 0.24.0.
+# A escolha de funcao do rascunho deixou de exigir a observacao do indeterminado (decisao 241): a falta dela virou
+# pendencia do passo 2, e o rascunho grava o indeterminado mesmo sem ela.
+_OBSERVACAO_DO_INDETERMINADO = {
+    'if': {'properties': {'funcao': {'const': 'indeterminado'}}},
+    'then': {'properties': {'observacao': {'type': 'string', 'pattern': '\\S'}}},
+}
+
+
+def _com_a_observacao_obrigatoria(esquema):
+    no = esquema['$defs']['escolha_funcao']
+    assert 'if' not in no and 'then' not in no
+    no.update(_OBSERVACAO_DO_INDETERMINADO)
+    return esquema
+
+
+MUDANCAS_DEPOIS_DA_0240 = {'rascunho-tela/1': _com_a_observacao_obrigatoria}
+
+
 # onde cada esquema cita o vocabulario-1: (contrato, ponteiro do no com o $ref) -> nome do $defs citado
 ALVOS = {
     ('aprovacao/1',
@@ -258,7 +277,8 @@ def test_esquema_com_ref_e_o_da_0240(nome):
     agora = contratos.carregar_esquema(nome)
     assert list(_refs_urn(agora)), nome
     assert not list(_refs_urn(inline(agora)))
-    assert impressao(inline(agora)) == IMPRESSOES_0240[nome]
+    desfeito = MUDANCAS_DEPOIS_DA_0240.get(nome, lambda e: e)(inline(agora))
+    assert impressao(desfeito) == IMPRESSOES_0240[nome]
 
 
 # ------------------------------------------------------------------ onde ficam os $ref

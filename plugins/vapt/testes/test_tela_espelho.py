@@ -6,7 +6,8 @@ vistasDoDesign e pendenciasP2), a geometria ao vivo do arraste e das setas (tama
 faixaDoFator e naFaixa) e o leitor dos formatos digitados (interpretarFormatos). Elas moram no bloco ESPELHO do
 tela.js, entre duas marcas, e recebem tudo por parametro. Aqui o bloco e recortado do tela.js e roda num Chromium com
 a pagina em branco, sem servidor, contra o Python:
-  - heranca e pendencias: vapt.tela.funcoes.resolver e pendencias;
+  - heranca e pendencias: vapt.tela.funcoes.resolver, pendencias e pendencias_na_tela (a lista que o estado leva em
+    passo_2.pendencias), com o indeterminado sem observacao, que fica indeterminado e pede a observacao;
   - geometria: vapt.tela.edicao.escalas, escalas_xy e escala_fora (o que a pagina grava pelas setas, pelos botoes e
     pelo arraste o motor aceita, e a borda da faixa e a borda do motor);
   - leitor: vapt.specs.digitados.interpretar, com o limite do texto contado em caracteres, como o motor.
@@ -39,7 +40,7 @@ SEMENTE = 20261209  # numero-neutro: semente fixa dos casos gerados
 ATALHOS = {'resolver': 'resolver', 'designDe': 'designDe', 'vistasDoDesign': 'vistasDoDesign',
            'pendenciasP2': 'pendenciasP2', 'geometria': 'geometria', 'membrosDa': 'membros', 'tamanhoDe': 'tamanhoDe',
            'tamanhoXY': 'tamanhoXY', 'faixaDoEixo': 'faixaDoEixo', 'faixaDoFator': 'faixaDoFator',
-           'fracao': 'fracao', 'interpretarFormatos': 'interpretarFormatos'}
+           'fracao': 'fracao', 'interpretarFormatos': 'interpretarFormatos', 'observacaoLimpa': 'observacaoLimpa'}
 
 
 def _js():
@@ -194,7 +195,9 @@ def _dados_gerados(rnd, laudo):
         lid = str(c['identidade']['layer_id'])
         if rnd.random() < 0.35:  # numero-neutro: chance sintetica
             f = rnd.choice(vf.IDS)
-            p['funcoes'][lid] = _f(f, 'observacao %s' % lid if f == IND else None)
+            # o indeterminado com observacao, sem ela, vazio ou so com branco (o do Python e o do JS)
+            obs = rnd.choice(['observacao %s' % lid, None, '', ' ', '\x1c', '\ufeff', 'ok\x85']) if f == IND else None
+            p['funcoes'][lid] = _f(f, obs)
         if (c['geometria'].get('coberta_no_kv') or {}).get('coberta') and rnd.random() < 0.6:  # numero-neutro
             p['cobertas'][lid] = rnd.choice(o['cobertas'])
         if rnd.random() < 0.2:  # numero-neutro: chance sintetica
@@ -223,7 +226,7 @@ def _casos_de_heranca():
     return casos
 
 
-JS_HERANCA = '''([texto, opcoes, inversa, rotulos, indet]) => JSON.parse(texto).map(c => {
+JS_HERANCA = '''([texto, opcoes, inversa, rotulos, indet, textos, outra]) => JSON.parse(texto).map(c => {
   const E = window.ESPELHO;
   const arvore = {nos: c.nos, por: new Map(c.nos.map(n => [n.camada, n])), opcoes: opcoes};
   const mai = t => t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
@@ -231,11 +234,11 @@ JS_HERANCA = '''([texto, opcoes, inversa, rotulos, indet]) => JSON.parse(texto).
   const rot = new Map(Object.entries(rotulos));
   // o nome do detalhe como a pagina escreve (tela.js nomeDaVista)
   const nomeDaVista = v => v.funcao !== indet ? mai(rot.get(v.funcao)) :
-    'Outra função: ' + (arvore.por.get(v.raiz) || {nome: ''}).nome;
+    outra + (arvore.por.get(v.raiz) || {nome: ''}).nome;
   return {
     resolvidas: c.nos.filter(n => n.folha).map(n => [n.camada, E.resolver(n, c.p2, arvore, inversa)]),
     vistas: E.vistasDoDesign(c.p2, arvore, inversa).map(v => [v.chave, v.funcao, v.raiz, v.camadas]),
-    pendencias: E.pendenciasP2(c.p2, arvore, inversa, nomeDaVista).map(x => [x.tipo, x.ir, x.texto, x.detalhe])};
+    pendencias: E.pendenciasP2(c.p2, arvore, inversa, nomeDaVista, textos).map(x => [x.tipo, x.ir, x.texto, x.detalhe])};
 })'''
 
 
@@ -243,7 +246,8 @@ def _heranca_no_js(pg, casos):
     entrada = [{'nos': tf.nos(laudo), 'p2': dados} for _n, laudo, dados in casos]
     # o rascunho vai como texto JSON, como a pagina o recebe do Vapt. O JSON.parse guarda a chave __proto__, que o
     # argumento do Playwright perde
-    return pg.evaluate(JS_HERANCA, [json.dumps(entrada), tf.opcoes(), dict(vf.INVERSA_DECISAO_10), dict(vf.ROTULO), IND])
+    return pg.evaluate(JS_HERANCA, [json.dumps(entrada), tf.opcoes(), dict(vf.INVERSA_DECISAO_10), dict(vf.ROTULO), IND,
+                                    tf.TEXTOS_DAS_PENDENCIAS, tf.OUTRA_FUNCAO])
 
 
 def _chave(x):
@@ -271,12 +275,9 @@ def _heranca_no_python(laudo, dados):
                         else 'f' + res[n['camada']]['funcao']) == k]
         r = res[camadas[0]]
         vistas.append([k, r['funcao'], r['raiz'], camadas])
-    pendencias = []
-    textos = afot.pendencias_na_tela(laudo, dados)
-    for x, (texto, detalhe) in zip(tf.pendencias(laudo, dados), textos):
-        ir = {'passo': 'funcoes', 'camada': x['camada']} if x['tipo'] in ('funcao', 'coberta') else \
-            {'passo': 'design', 'chave': _chave(x)}
-        pendencias.append([x['tipo'], ir, texto, detalhe])
+    # a lista como o estado a leva (passo_2.pendencias), com o tipo, o alvo, o texto e o detalhe
+    pendencias = [[x['tipo'], x['ir'], x['texto'], x['detalhe']] for x in tf.pendencias_na_tela(laudo, dados)]
+    assert [[x['tipo'], _ir_no_python(x)] for x in tf.pendencias(laudo, dados)] == [x[:2] for x in pendencias]
     return {'resolvidas': resolvidas, 'vistas': vistas, 'pendencias': pendencias}
 
 
@@ -287,7 +288,7 @@ def test_heranca_e_pendencias_iguais_ao_motor(espelho):
     assert not diferentes, diferentes[:5]
     # os casos gerados passam pelos ramos de verdade: coberta decidida e pendente, pasta, indeterminado e Design system
     tudo = [x for js in no_js for x in js['pendencias']]
-    assert {x[0] for x in tudo} == {'funcao', 'coberta', 'regra', 'ancora'}
+    assert {x[0] for x in tudo} == {'funcao', 'coberta', 'observacao', 'regra', 'ancora'}
     resolvidas = [r for js in no_js for _c, r in js['resolvidas'] if r]
     assert {r['por'] for r in resolvidas} == {'camada', 'grupo', 'decisao_10'}
     assert any(r['funcao'] == IND for r in resolvidas)
@@ -314,7 +315,7 @@ FORA_DA_LISTA = ['inventada', 'Titulo', 'FUNDO', '', ' titulo', 'fora_da_peca ',
 
 
 def _ir_no_python(x):
-    if x['tipo'] in ('funcao', 'coberta'):
+    if x['tipo'] in ('funcao', 'coberta', 'observacao'):
         return {'passo': 'funcoes', 'camada': x['camada']}
     return {'passo': 'design', 'chave': _chave(x)}
 
@@ -341,15 +342,46 @@ def test_geometria_de_funcao_fora_da_lista_igual_ao_motor(espelho):
         assert ['regra', {'passo': 'design', 'chave': 'f' + f}] in py_sem, f
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    'Diferenca conhecida, a decidir: o motor so conta o indeterminado com observacao (strip do Python), e o bloco conta '
-    'toda escolha que a pagina guardou. A pagina guarda a observacao pelo trim do JS, que deixa \\x85 e \\x1c a \\x1f; '
-    'o strip do Python os tira. A camada fica com a funcao da pasta no motor e indeterminada na pagina. E o D5 do '
-    'plano (indeterminado sem observacao), que pede decisao do Duda.'))
-def test_indeterminado_com_observacao_so_de_branco_do_python(espelho):
+# a observacao que o motor ve vazia (o strip do Python) e a que ele ve escrita: o trim do JS tira o U+FEFF e deixa o
+# U+0085 e o U+001C a U+001F, ao contrario do Python
+SO_BRANCO = [None, '', '  ', '\t\n', '\x85', '\x1c', '\x1f', '\u2028', '\u3000', '\xa0']
+ESCRITA = ['selo', '\ufeff', ' x ', '\x85x']
+
+
+def test_indeterminado_sem_observacao_fica_e_pede_a_observacao(espelho):
+    """A camada ou a pasta com indeterminado sem observacao fica indeterminada (nao volta a herdar da pasta) e a falta
+    da observacao e um item do passo 2, no motor e no bloco, com o mesmo texto e o mesmo alvo. Com a observacao
+    escrita, o item sai."""
     laudo = _laudo_da_rede()
-    dados = _p2(funcoes={'2': _f('titulo'), '3': _f(IND, '\x85')})
-    assert _heranca_no_js(espelho, [('obs', laudo, dados)])[0] == _heranca_no_python(laudo, dados)
+    casos = []
+    for obs in SO_BRANCO + ESCRITA:
+        # a camada de dentro da pasta com titulo, e a propria pasta
+        casos.append(('camada %r' % obs, laudo, _p2(funcoes={'2': _f('titulo'), '3': _f(IND, obs)})))
+        casos.append(('pasta %r' % obs, laudo, _p2(funcoes={'2': _f(IND, obs)})))
+    no_js = _heranca_no_js(espelho, casos)
+    for (nome, laudo_, dados), js in zip(casos, no_js):
+        assert js == _heranca_no_python(laudo_, dados), nome
+    for k, obs in enumerate(SO_BRANCO + ESCRITA):
+        camada, pasta = no_js[2 * k], no_js[2 * k + 1]
+        # a camada 3 fica indeterminada, e as de dentro da pasta herdam o indeterminado dela
+        assert {c: r['funcao'] for c, r in camada['resolvidas'] if r}[3] == IND
+        assert {c: r['funcao'] for c, r in pasta['resolvidas'] if r}[4] == IND
+        pede = [x for x in camada['pendencias'] + pasta['pendencias'] if x[0] == 'observacao']
+        if obs in SO_BRANCO:
+            assert pede == [['observacao', {'passo': 'funcoes', 'camada': 3}, 'Escreva a observação.',
+                             amat.NOME_IMG],
+                            ['observacao', {'passo': 'funcoes', 'camada': 2}, 'Escreva a observação.',
+                             amat.NOME_FORM]], obs
+        else:
+            assert pede == [], obs
+
+
+def test_observacao_limpa_igual_ao_strip_do_python(espelho):
+    """O campo da observacao grava e avisa pela regra de brancos do motor (observacaoLimpa): o que o bloco tira das
+    pontas e o que o strip do Python tira. Assim o aviso do campo e o item do passo 2 dizem o mesmo."""
+    textos = SO_BRANCO + ESCRITA + ['\x85selo\x1c', '\ufeffselo\ufeff', ' \u2028 a b \u3000', 'x\x85\xa0']
+    no_js = espelho.evaluate('ts => ts.map(t => window.ESPELHO.observacaoLimpa(t))', textos)
+    assert no_js == [(t or '').strip() for t in textos]
 
 
 # ------------------------------------------------------------------ geometria ao vivo

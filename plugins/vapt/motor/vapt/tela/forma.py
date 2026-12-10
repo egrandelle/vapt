@@ -67,6 +67,8 @@ class Estado(TypedDict):
     funcoes: dict
     edicao: dict
     lido: dict
+    # o que falta no passo 2 e no Design system, item a item, e as escolhas do rascunho de onde a lista saiu
+    passo_2: dict
     passo_3: dict
     faltam: list[dict]
     briefing: dict

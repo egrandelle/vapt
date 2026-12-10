@@ -102,6 +102,14 @@ FOTO_0240 = {
         'familia_sem_spec': TEXTO_FAMILIA_SEM_SPEC,
         'familia_sem_spec_da_mestre': TEXTO_FAMILIA_SEM_SPEC_DA_MESTRE,
     },
+    # o texto de cada item da lista do passo 2 (vapt.tela.funcoes.TEXTOS_DAS_PENDENCIAS), com o da observacao do
+    # indeterminado, e o nome do elemento indeterminado no Design system
+    'pendencias_do_passo_2': {
+        'textos': {'funcao': 'Escolha a função da camada.', 'coberta': 'Decida a camada que fica coberta no KV.',
+                   'observacao': 'Escreva a observação.', 'regra': 'Escolha a regra de escala.',
+                   'ancora': 'Escolha a âncora.'},
+        'outra_funcao': 'Outra função: ',
+    },
     'marcas_da_galeria': {
         'texto_abaixo_de_8px': 'Texto pequeno', 'fundo_pouco_visivel': 'Fundo cortado',
         'grafismo_acima_da_regra': 'Grafismo grande', 'sangria_da_arte_mudou': 'Sangria muda',

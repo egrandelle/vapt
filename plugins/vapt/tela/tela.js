@@ -19,7 +19,8 @@
    a funcao por pasta ou por camada (a da pasta passa para dentro; a da camada vale sobre ela), a decisao das camadas
    cobertas no KV e a regra de escala e a ancora de cada funcao. Nada vem marcado: as opcoes sao as do esquema do
    briefing, mandadas pelo motor, e a funcao do briefing de teste nunca aparece como escolha. A heranca e a lista do que
-   falta seguem a do motor (resolver e pendencias). Indeterminado so vai ao rascunho com a observacao escrita.
+   falta seguem a do motor (resolver e pendencias). Indeterminado vai ao rascunho mesmo sem a observacao, e a falta
+   dela entra na lista do passo 2. Com a pagina parada, essa lista vem do servidor (estado.passo_2).
    M7a, fatia 4: a composicao e editada por familia, nunca peca a peca (decisoes 167 a 171). No palco, cada elemento
    e um botao: arrastar move, os cantos escalam por igual, a barrinha do meio de cada borda achata ou estica um lado
    so (0.20.0, decisao 222: so imagem, grafismo, fundo e foto, um elemento por vez), as setas movem 1 px (Shift,
@@ -100,21 +101,32 @@
       });
       return vistas;
     }
-    /* o que falta no passo 2 e no Design system, na ordem do painel (vapt/tela/funcoes.py pendencias). nomeDaVista:
-       o nome da funcao ou do elemento no detalhe do item */
-    function pendenciasP2(p2, arvore, inversa, nomeDaVista) {
+    /* a observacao como o motor a le (o strip do Python): sem os brancos que o Python tira das pontas. O trim do JS
+       e outro (ele tira o U+FEFF e deixa o U+0085 e o U+001C). O campo da observacao grava e avisa por esta regra */
+    const BRANCO_DO_PYTHON = '[\\t\\n\\v\\f\\r\\x1c-\\x1f \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]';
+    const PONTAS_DO_PYTHON = new RegExp('^' + BRANCO_DO_PYTHON + '+|' + BRANCO_DO_PYTHON + '+$', 'g');
+    function observacaoLimpa(t) { return String(t || '').replace(PONTAS_DO_PYTHON, ''); }
+    function semObservacao(e) {
+      return !!e && e.funcao === 'indeterminado' && !observacaoLimpa(e.observacao);
+    }
+    /* o que falta no passo 2 e no Design system, na ordem do painel (vapt/tela/funcoes.py pendencias e
+       pendencias_na_tela). A camada ou a pasta com indeterminado sem observacao fica com ele (nao herda da pasta) e
+       pede a observacao. nomeDaVista: o nome da funcao ou do elemento no detalhe do item. textos: o texto de cada
+       tipo de item (funcoes.TEXTOS_DAS_PENDENCIAS) */
+    function pendenciasP2(p2, arvore, inversa, nomeDaVista, textos) {
       const out = [];
+      const item = function (tipo, detalhe, ir) { out.push({ texto: textos[tipo], detalhe: detalhe, ir: ir, tipo: tipo }); };
       arvore.nos.forEach(function (n) {
+        const ir = { passo: 'funcoes', camada: n.camada };
+        if (semObservacao(p2.funcoes[String(n.camada)])) { item('observacao', n.nome, ir); return; }
         if (!n.folha || resolver(n, p2, arvore, inversa)) return;
-        const coberta = !!n.coberta && !p2.funcoes[String(n.camada)];
-        out.push({ texto: coberta ? 'Decida a camada que fica coberta no KV.' : 'Escolha a função da camada.',
-          detalhe: n.nome, ir: { passo: 'funcoes', camada: n.camada }, tipo: coberta ? 'coberta' : 'funcao' });
+        item(n.coberta && !p2.funcoes[String(n.camada)] ? 'coberta' : 'funcao', n.nome, ir);
       });
       vistasDoDesign(p2, arvore, inversa).forEach(function (v) {
         const d = designDe(v.chave, p2) || {};
         const nome = nomeDaVista(v);
-        if (!d.regra) out.push({ texto: 'Escolha a regra de escala.', detalhe: nome, ir: { passo: 'design', chave: v.chave }, tipo: 'regra' });
-        if (!d.x || !d.y) out.push({ texto: 'Escolha a âncora.', detalhe: nome, ir: { passo: 'design', chave: v.chave }, tipo: 'ancora' });
+        if (!d.regra) item('regra', nome, { passo: 'design', chave: v.chave });
+        if (!d.x || !d.y) item('ancora', nome, { passo: 'design', chave: v.chave });
       });
       return out;
     }
@@ -212,7 +224,7 @@
     return { resolver: resolver, geometria: geometria, designDe: designDe, vistasDoDesign: vistasDoDesign,
       pendenciasP2: pendenciasP2, membros: membros, tamanhoDe: tamanhoDe, tamanhoXY: tamanhoXY,
       faixaDoEixo: faixaDoEixo, faixaDoFator: faixaDoFator, naFaixa: naFaixa, fracao: fracao,
-      DIGITADOS_APARAR: DIGITADOS_APARAR, interpretarFormatos: interpretarFormatos };
+      DIGITADOS_APARAR: DIGITADOS_APARAR, interpretarFormatos: interpretarFormatos, observacaoLimpa: observacaoLimpa };
   })();
   // ESPELHO, fim
   const SELOS = {
@@ -306,10 +318,14 @@
     tentativas: 0, pedido: 0, aplicado: 0 };
   /* revisao 1 da fase D: as esperas antes de cada nova tentativa do rascunho que nao gravou */
   const REPETIR_RASCUNHO_MS = [1000, 2000, 4000, 8000, 8000];
+  // o estado pedido de novo quando as escolhas estao salvas e o servidor ainda mostra outras (mostrarEspera)
+  const REPETIR_ESTADO_MS = [2000, 4000, 8000, 16000, 30000];
+  const estadoDeNovo = { espera_id: null, vezes: 0 };
   /* as escolhas do passo 2 e do Design system, na forma do rascunho (vapt/tela/funcoes.py) */
   const CAMPOS_P2 = ['funcoes', 'cobertas', 'design', 'design_camadas'];
   const p2 = { funcoes: {}, cobertas: {}, design: {}, design_camadas: {} };
-  const p2obs = {}; // indeterminado sem observacao: fica so na tela ate o DA escrever
+  /* o texto de cada item da lista do passo 2 e o nome do elemento indeterminado, os mesmos do estado */
+  const PENDENCIAS_P2 = V.pendencias_do_passo_2;
   /* M7c, S4: a sugestao do Claude que o Vapt conferiu (GET /api/sugestoes), por camada ou pasta. Ela so aparece:
      nunca entra em p2 sem o clique do DA em "Usar". chegou: a leitura nova que espera o "Mostrar" */
   const sug = { sha: null, por: new Map(), chegou: null, lida: false, consultando: false };
@@ -479,7 +495,6 @@
       ' sem layout. O motivo de cada um está no passo 5.';
   }
   let p2Mudou = false;
-  let esperaReconferida = false; // revisao 0.9.3: o estado pedido de novo uma vez quando a pagina e o servidor discordam
   const ajustes = new WeakMap();
   const mundos = new WeakMap(); // o mundo de cada palco desenhado, para marcar camadas por cima
   const regua = document.createElement('canvas').getContext('2d');
@@ -653,6 +668,7 @@
   }
   function gravarRascunho() {
     rascunho.espera_id = null;
+    estadoDeNovo.vezes = 0;
     marcarRascunho('salvando');
     // o passo 2 ou o Design system mudou: depois de gravado, o servidor monta o passo 3 de novo (o GET do estado)
     const refazer = p2Mudou;
@@ -832,6 +848,7 @@
   function aplicarEstado(e) {
     const quadroAntes = estado.funcoes && estado.funcoes.decisoes ? estado.funcoes.decisoes.quadro : null;
     estado.orientacoes = e.orientacoes;
+    estado.passo_2 = e.passo_2;
     estado.passo_3 = e.passo_3;
     estado.devolucoes = e.devolucoes;
     estado.funcoes.palco_kv = e.funcoes.palco_kv;
@@ -857,6 +874,7 @@
     limpar(document.getElementById('composicoes'));
     if (!document.getElementById('passo-pecas').hidden) iniciarPecas(null);
     mostrarAvisos(e);
+    atualizarArvore();
     atualizarFaltam();
     if (!document.getElementById('passo-design').hidden) montarDesign();
     // M7c, S4: o ato pode ter mudado o que a tela mostra como sugestao
@@ -2514,16 +2532,51 @@
   function maiuscula(t) { return t ? t.charAt(0).toUpperCase() + t.slice(1) : t; }
   // a heranca do motor e o que o Design system pede, no ESPELHO
   function resolver(n) { return ESPELHO.resolver(n, p2, p2idx, INVERSA); }
+  // a observacao do indeterminado com a regra de brancos do motor, no ESPELHO
+  function observacaoLimpa(t) { return ESPELHO.observacaoLimpa(t); }
   function designDe(chave) { return ESPELHO.designDe(chave, p2); }
   function vistasDoDesign() { return ESPELHO.vistasDoDesign(p2, p2idx, INVERSA); }
   function nomeDaVista(v) {
     if (v.funcao !== 'indeterminado') return maiuscula(nomeFuncao(v.funcao));
     const n = p2idx.por.get(v.raiz);
-    return 'Outra função: ' + (n ? n.nome : '');
+    return PENDENCIAS_P2.outra_funcao + (n ? n.nome : '');
   }
-  function pendenciasP2() { return ESPELHO.pendenciasP2(p2, p2idx, INVERSA, nomeDaVista); }
+  function pendenciasP2() { return ESPELHO.pendenciasP2(p2, p2idx, INVERSA, nomeDaVista, PENDENCIAS_P2.textos); }
+  /* a lista do passo 2 que a pagina mostra no "Faltam", na arvore, no Design system e nas Familias. Com a pagina
+     parada, e a do servidor (estado.passo_2); com uma escolha ainda nao gravada, e a previa do ESPELHO. As duas sao a
+     mesma conta sobre as mesmas escolhas (test_tela_espelho.py), e a troca nao muda o que o DA ve */
+  function pendenciasDoPasso2() {
+    if (!p2idx.opcoes) return [];
+    return paginaParada() ? estado.passo_2.pendencias : pendenciasP2();
+  }
+  /* a pagina parada: nada a gravar (nenhuma mudanca esperando a gravacao, nenhuma que falhou), nenhuma gravacao em
+     voo (nem o estado que a pagina pede depois dela) e o estado do servidor saido das mesmas escolhas do passo 2 que
+     a pagina mostra. Fora disso, o estado do servidor e de outras escolhas: a lista e a espera das Familias ficam
+     com a previa da pagina */
+  function paginaParada() {
+    if (escrita && (escolhasEmVoo() || rascunhoNaoSalvo() || rascunho.espera_id !== null)) return false;
+    const p = estado && estado.passo_2;
+    // a lista depende tambem da prancheta: o estado feito com outra prancheta fala de outras camadas
+    return !!p && (p.escolhas.quadro || null) === quadroDaPagina() &&
+      CAMPOS_P2.every(function (k) { return canonico(p.escolhas[k] || {}) === canonico(p2[k]); });
+  }
+  // a prancheta que a pagina mostra: a escolhida nela, ou a que o passo 1 marca como escolhida (null sem nenhuma)
+  function quadroDaPagina() {
+    const qs = (estado && estado.lido && estado.lido.quadros) || [];
+    return p1.quadro || (qs.find(function (q) { return q.escolhido; }) || {}).id || null;
+  }
+  // o JSON com as chaves em ordem: a comparacao das escolhas nao depende da ordem em que as chaves chegaram
+  function canonico(v) {
+    if (Array.isArray(v)) return '[' + v.map(canonico).join(',') + ']';
+    if (v && typeof v === 'object') {
+      return '{' + Object.keys(v).filter(function (k) { return v[k] !== undefined; }).sort().map(function (k) {
+        return JSON.stringify(k) + ':' + canonico(v[k]);
+      }).join(',') + '}';
+    }
+    return JSON.stringify(v === undefined ? null : v);
+  }
   function atualizarFaltam() {
-    const doP2 = p2idx.opcoes ? pendenciasP2() : [];
+    const doP2 = pendenciasDoPasso2();
     montarFaltam((estado.faltam || []).concat(doP2, doP2.length ? [] : pendenciaDaEspera()));
     atualizarSalvar();
   }
@@ -2557,19 +2610,21 @@
     if (rascunhoNaoSalvo()) return false;
     return !!(escrita && (p2Mudou || rascunho.refazendo > 0 || s === 'pendente' || s === 'salvando'));
   }
-  /* revisao 0.9.3: a espera das Familias que vem do servidor, quando nada da pagina esta em voo: {texto, curto, passo,
-     funcoes} do motivo (vapt.tela.estado.espera_e_motivo), ou null */
+  /* revisao 0.9.3: a espera das Familias que vem do servidor, so com a pagina parada (paginaParada): {texto, curto,
+     passo, funcoes, ir} do motivo (vapt.tela.estado.espera_e_motivo), ou null. Fora disso o estado do servidor e de
+     outras escolhas, e a pagina nao o mistura com a previa dela */
   function esperaDoServidor() {
     const p3 = estado && estado.passo_3;
-    // com a ultima escolha sem gravar, o estado do servidor e de antes dela: a pagina mostra a falha (rascunhoNaoSalvo)
-    if (!p3 || !p3.aguarda_passo_2 || escolhasEmVoo() || rascunhoNaoSalvo()) return null;
+    if (!p3 || !p3.aguarda_passo_2 || !paginaParada()) return null;
     const m = p3.motivo || {};
     return { texto: m.texto || p3.texto, curto: m.curto || '', passo: m.passo || p3.ir || null,
       funcoes: m.funcoes || [], codigo: m.codigo || null, inteiro: p3.texto, alvo: m.alvo || null,
-      foco: m.foco || null };
+      foco: m.foco || null, ir: m.ir || null };
   }
   function irDoMotivo(m) {
     if (!m || !m.passo) return null;
+    // o motivo de uma camada so ou de um cartao do Design system leva o lugar exato
+    if (m.ir) return m.ir;
     if (m.passo === 'design') {
       const v = vistasDoDesign().find(function (x) { return m.funcoes.indexOf(x.funcao) >= 0; });
       return v ? { passo: 'design', chave: v.chave } : { passo: 'design' };
@@ -2610,7 +2665,8 @@
       const f = rascunho.familias[id];
       return !(f && f.confirmada);
     }).length;
-    const p2falta = p2idx.opcoes ? pendenciasP2().length : 0;
+    const pendP2 = pendenciasDoPasso2();
+    const p2falta = pendP2.length;
     const lido = estado.lido || { specs: { formatos: [] }, quadros: [] };
     const semFormatos = !lido.specs.formatos.length;
     const semQuadro = (lido.quadros || []).length > 0 && !p1.quadro && !lido.quadros.some(function (q) { return q.escolhido; });
@@ -2627,14 +2683,14 @@
     } else if (semMedida) { dica.textContent = DICA_MEDIDA; destino = { passo: 'lido', alvo: 'bloco-specs' }; }
     else if (semQuadro) { dica.textContent = DICA_QUADRO; destino = { passo: 'lido', alvo: 'bloco-quadros' }; }
     else if (semGiro) { dica.textContent = DICA_GIRO; destino = { passo: 'lido', alvo: 'lido-formatos' }; }
-    else if (p2falta) { dica.textContent = DICA_P2; destino = pendenciasP2()[0].ir; }
+    else if (p2falta) { dica.textContent = DICA_P2; destino = pendP2[0].ir; }
     else if (semFamilias) {
       // revisao 0.9.3: sem familia nenhuma, nunca "Tudo confirmado"; o motivo e o do servidor, e o "Ir até lá" leva ao
       // passo dele
       const m = esperaDoServidor();
       // revisao adversarial 0.9.3 (D1): a escolha que nao gravou; o motivo inteiro fica no aviso acima do rodape
       if (rascunhoNaoSalvo()) { dica.textContent = RASCUNHO_NAO_SALVO; dica.title = RASCUNHO_NAO_SALVO + ' ' + (rascunho.falha || ''); }
-      else if (escolhasEmVoo()) dica.textContent = DICA_GRAVANDO;
+      else if (!paginaParada()) dica.textContent = DICA_GRAVANDO;
       else if (m) {
         // curto no rodape (cabe em duas linhas a 1024 px); a frase inteira no title, na espera e no Design system
         dica.textContent = DICA_SEM_FAMILIAS + (m.curto ? m.curto + '.' : m.texto);
@@ -2675,7 +2731,6 @@
      so a escolha de funcao ligava p2Mudou, e quem fazia o Design system por ultimo via nas Familias a espera velha */
   function mudouDesign() {
     p2Mudou = true;
-    esperaReconferida = false;
     tirarConfirmacoes();
     mudouRascunho();
   }
@@ -2686,7 +2741,18 @@
     if (p2idx.atual !== null) detalhar(p2idx.por.get(p2idx.atual));
     montarDesign();
   }
-  function descricaoDoNo(n) {
+  /* camada (ou pasta) da lista do passo 2: {layer_id: tipo} dos itens de Funcoes (sem funcao, coberta sem decisao,
+     indeterminado sem observacao) */
+  function faltasDaArvore() {
+    const m = new Map();
+    pendenciasDoPasso2().forEach(function (x) { if (x.ir && x.ir.passo === 'funcoes') m.set(x.ir.camada, x.tipo); });
+    return m;
+  }
+  function descricaoDoNo(n, faltas) {
+    const tipo = faltas.get(n.camada);
+    if (tipo === 'observacao') return maiuscula(nomeFuncao('indeterminado')) + ', falta a observação';
+    if (tipo === 'coberta') return 'Coberta no KV, espera a sua decisão';
+    if (tipo === 'funcao') return 'Sem função';
     if (!n.folha) {
       const own = p2.funcoes[String(n.camada)];
       if (own) return maiuscula(nomeFuncao(own.funcao)) + ', passa para dentro';
@@ -2702,7 +2768,6 @@
     }
     return n.coberta && !p2.funcoes[String(n.camada)] ? 'Coberta no KV, espera a sua decisão' : 'Sem função';
   }
-  function falta(n) { return n.folha && !resolver(n); }
   function montarArvore() {
     const nav = document.getElementById('arvore');
     limpar(nav);
@@ -2740,10 +2805,11 @@
     atualizarArvore();
   }
   function atualizarArvore() {
+    const faltas = faltasDaArvore();
     document.querySelectorAll('#arvore button[data-camada]').forEach(function (b) {
       const n = p2idx.por.get(Number(b.dataset.camada));
-      b.querySelector('.funcao').textContent = descricaoDoNo(n);
-      b.classList.toggle('falta', falta(n));
+      b.querySelector('.funcao').textContent = descricaoDoNo(n, faltas);
+      b.classList.toggle('falta', faltas.has(n.camada));
       b.classList.toggle('propria', !!p2.funcoes[b.dataset.camada]);
       const resolvida = resolver(n);
       const classe = resolvida ? classeDe(resolvida.funcao) : '';
@@ -2755,13 +2821,14 @@
       marca.hidden = !mostrar;
       marca.textContent = mostrar ? 'Sugestão: ' + nomeFuncao(s.funcao) : '';
     });
-    filtrarArvore();
+    filtrarArvore(faltas);
   }
   /* 0.9.2 (M5): a busca pelo nome e o filtro das camadas sem funcao so escondem linhas; a pasta fica a vista enquanto
      alguma camada dentro dela passa. A contagem diz quantas faltam no PSD inteiro */
   const filtroArvore = { texto: '', soFalta: false };
   function semAcento(t) { return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
-  function filtrarArvore() {
+  function filtrarArvore(faltas) {
+    faltas = faltas || faltasDaArvore();
     const nav = document.getElementById('arvore');
     const busca = semAcento(filtroArvore.texto.trim());
     const ativo = !!busca || filtroArvore.soFalta;
@@ -2771,18 +2838,25 @@
       const n = b ? p2idx.por.get(Number(b.dataset.camada)) : null;
       let algum = false;
       li.querySelectorAll(':scope > ul > li').forEach(function (f) { if (passa(f)) algum = true; });
-      const proprio = !!n && n.folha && (!busca || semAcento(n.nome).indexOf(busca) >= 0) && (!filtroArvore.soFalta || falta(n));
+      // a pasta com indeterminado sem observacao conta como camada que falta
+      const proprio = !!n && (n.folha || faltas.get(n.camada) === 'observacao') &&
+        (!busca || semAcento(n.nome).indexOf(busca) >= 0) && (!filtroArvore.soFalta || faltas.has(n.camada));
       const pastaPassa = !!n && !n.folha && !!busca && semAcento(n.nome).indexOf(busca) >= 0 && !filtroArvore.soFalta;
       const sim = !ativo || proprio || algum || pastaPassa;
       li.hidden = !sim;
-      if (sim && n && n.folha) visiveis += 1;
+      if (sim && n && (n.folha || proprio)) visiveis += 1;
       return sim;
     }
     nav.querySelectorAll(':scope > ul > li').forEach(passa);
     const total = p2idx.nos.filter(function (n) { return n.folha; }).length;
-    const faltam = p2idx.nos.filter(function (n) { return falta(n); }).length;
+    const faltam = p2idx.nos.filter(function (n) {
+      const t = faltas.get(n.camada);
+      return n.folha && (t === 'funcao' || t === 'coberta');
+    }).length;
+    const semObs = p2idx.nos.filter(function (n) { return faltas.get(n.camada) === 'observacao'; }).length;
     const conta = document.getElementById('arvore-conta');
-    if (conta) conta.textContent = faltam ? faltam + ' de ' + total + ' sem função' : 'Todas com função';
+    if (conta) conta.textContent = (faltam ? faltam + ' de ' + total + ' sem função' : 'Todas com função') +
+      (semObs ? ', ' + semObs + ' sem observação' : '');
     let vazio = nav.querySelector('.arvore-vazia');
     if (ativo && !visiveis) {
       if (!vazio) { vazio = el('p', '', 'arvore-vazia'); nav.appendChild(vazio); }
@@ -2835,22 +2909,14 @@
   }
   function escolherFuncao(n, f) {
     const lid = String(n.camada);
-    if (f === 'indeterminado') {
-      const obs = (p2obs[lid] !== undefined ? p2obs[lid] : ((p2.funcoes[lid] || {}).observacao || '')).trim();
-      if (!obs) { // sem observacao, a escolha fica so na tela (o motor recusa o rascunho sem ela)
-        p2obs[lid] = '';
-        delete p2.funcoes[lid];
-        mudouP2();
-        const t = document.getElementById('observacao');
-        if (t) t.focus();
-        return;
-      }
-      p2.funcoes[lid] = { funcao: f, observacao: obs };
-    } else {
-      delete p2obs[lid];
-      p2.funcoes[lid] = { funcao: f, observacao: null };
-    }
+    // o indeterminado grava mesmo sem a observacao, e a falta dela entra na lista do passo 2 e trava seguir
+    const obs = f === 'indeterminado' ? observacaoLimpa((p2.funcoes[lid] || {}).observacao) : '';
+    p2.funcoes[lid] = { funcao: f, observacao: obs || null };
     mudouP2();
+    if (f === 'indeterminado' && !obs) {
+      const t = document.getElementById('observacao');
+      if (t) t.focus();
+    }
   }
   function botaoOpcao(texto, pressionado, acao, classe) {
     const b = botao(texto, classe || 'opcao');
@@ -2925,7 +2991,7 @@
     d.appendChild(el('p', estadoTxt, 'estado-funcao'));
     const quadroSug = quadroDaSugestao(n);
     if (quadroSug) d.appendChild(quadroSug);
-    const escolhida = p2obs[lid] !== undefined ? 'indeterminado' : (own ? own.funcao : null);
+    const escolhida = own ? own.funcao : null;
     CLASSES_FUNCAO.forEach(function (c) {
       const fs = (p2idx.opcoes.funcoes || []).filter(function (f) { return f.classe === c[0]; });
       if (!fs.length) return;
@@ -2951,18 +3017,18 @@
       t.id = 'observacao';
       t.rows = 3;
       t.maxLength = 2000;
-      t.value = p2obs[lid] !== undefined ? p2obs[lid] : ((own && own.observacao) || '');
+      t.value = (own && own.observacao) || '';
       if (!escrita) t.disabled = true;
       const ajuda = el('p', 'Nenhuma das funções serve? Explique com suas palavras.', 'nota ajuda');
-      const erro = el('p', 'Escreva a observação. Sem ela a escolha não fica salva.', 'erro-campo');
+      const erro = el('p', 'Escreva a observação. Sem ela não dá para salvar e seguir.', 'erro-campo');
       erro.id = 'observacao-erro';
-      erro.hidden = !!t.value.trim();
+      // os brancos da observacao sao os do motor: o aviso e a lista do passo 2 dizem o mesmo
+      erro.hidden = !!observacaoLimpa(t.value);
       t.setAttribute('aria-describedby', 'observacao-erro');
       t.addEventListener('input', function () {
-        const v = t.value.trim();
+        const v = observacaoLimpa(t.value);
         erro.hidden = !!v;
-        if (v) { delete p2obs[lid]; p2.funcoes[lid] = { funcao: 'indeterminado', observacao: v }; }
-        else { p2obs[lid] = t.value; delete p2.funcoes[lid]; }
+        p2.funcoes[lid] = { funcao: 'indeterminado', observacao: v || null };
         mudouDesign();
         atualizarArvore();
         atualizarFaltam();
@@ -2974,10 +3040,10 @@
       campo.appendChild(erro);
       d.appendChild(campo);
     }
-    if (own || p2obs[lid] !== undefined) {
+    if (own) {
       const tirar = botao(herda ? 'Voltar a herdar da pasta' : 'Tirar a escolha', 'botao tirar');
       if (!escrita) tirar.disabled = true;
-      tirar.addEventListener('click', function () { delete p2.funcoes[lid]; delete p2obs[lid]; mudouP2(); });
+      tirar.addEventListener('click', function () { delete p2.funcoes[lid]; mudouP2(); });
       d.appendChild(tirar);
     }
     /* o painel foi redesenhado: o foco volta ao mesmo controle, para o teclado seguir dali */
@@ -3267,16 +3333,17 @@
     });
     // 0.9.2 (A2): com tudo escolhido aqui e no passo 2, o proximo passo e o das familias
     const prontas = vistas.every(function (v) { const d = designDe(v.chave) || {}; return d.regra && d.x && d.y; });
-    const semFuncao = pendenciasP2().some(function (x) { return x.tipo === 'funcao' || x.tipo === 'coberta'; });
+    const naoFeita = pendenciasDoPasso2().find(function (x) { return x.ir.passo === 'funcoes'; });
+    const semFuncao = !!naoFeita;
     if (prontas) {
       const fim = el('div', null, 'design-fim');
       fim.id = 'design-fim';
-      fim.appendChild(el('p', semFuncao ? 'Tudo escolhido aqui. Ainda falta função em alguma camada, no passo 2.' :
-        'Tudo escolhido. As famílias usam estas regras no próximo passo.', 'nota'));
+      fim.appendChild(el('p', !semFuncao ? 'Tudo escolhido. As famílias usam estas regras no próximo passo.' :
+        naoFeita.tipo === 'observacao' ? 'Tudo escolhido aqui. Ainda falta escrever uma observação, no passo 2.' :
+          'Tudo escolhido aqui. Ainda falta função em alguma camada, no passo 2.', 'nota'));
       const ir = botao(semFuncao ? 'Ir para Funções' : 'Ir para Famílias', 'botao botao-primario');
       ir.addEventListener('click', function () {
-        const p = semFuncao ? pendenciasP2().find(function (x) { return x.tipo === 'funcao' || x.tipo === 'coberta'; }) : null;
-        if (p) irPara(p.ir); else mostrarPasso('pecas');
+        if (naoFeita) irPara(naoFeita.ir); else mostrarPasso('pecas');
       });
       fim.appendChild(ir);
       s.appendChild(fim);
@@ -3309,6 +3376,7 @@
      "Faltam" seguem o servidor */
   function redesenharEspera() {
     if (!estado) return;
+    atualizarArvore();
     atualizarFaltam();
     avisoDoDesign();
     if (!document.getElementById('passo-pecas').hidden && !(estado.orientacoes || []).length) iniciarPecas(null);
@@ -3409,9 +3477,12 @@
      Design system como estao na tela); o botao leva a primeira que falta. Trilho, controles e palco saem */
   function condicoesDasFamilias() {
     const l = estado.lido || { specs: { formatos: [] }, quadros: [] };
-    const pend = p2idx.opcoes ? pendenciasP2() : [];
-    const funcoes = pend.filter(function (x) { return x.tipo === 'funcao' || x.tipo === 'coberta'; });
-    const design = pend.filter(function (x) { return x.tipo === 'regra' || x.tipo === 'ancora'; });
+    const pend = pendenciasDoPasso2();
+    const funcoes = pend.filter(function (x) { return x.ir.passo === 'funcoes'; });
+    const design = pend.filter(function (x) { return x.ir.passo === 'design'; });
+    // o indeterminado sem observacao tem funcao: o Design system dele ja aparece
+    const nObs = funcoes.filter(function (x) { return x.tipo === 'observacao'; }).length;
+    const nSem = funcoes.length - nObs;
     const nFormatos = l.specs.formatos.length;
     const lista = [{ nome: 'Formatos com medida em pixels', feito: nFormatos > 0,
       estado: nFormatos ? plural(nFormatos, 'formato no job', 'formatos no job') :
@@ -3424,13 +3495,16 @@
       lista.push({ nome: 'Prancheta da peça', feito: temQuadro, estado: temQuadro ? 'Escolhida' : 'Escolha no passo 1 de qual prancheta a peça sai.',
         botao: 'Escolher a prancheta', ir: { passo: 'lido', alvo: 'bloco-quadros' } });
     }
+    const partes = [];
+    if (nSem) partes.push(nSem === 1 ? '1 camada sem função' : nSem + ' camadas sem função');
+    if (nObs) partes.push(nObs === 1 ? '1 observação a escrever' : nObs + ' observações a escrever');
     lista.push({ nome: 'Função de cada camada', feito: !funcoes.length,
-      estado: funcoes.length ? (funcoes.length === 1 ? '1 camada sem função, no passo 2' : funcoes.length + ' camadas sem função, no passo 2') : 'Todas as camadas têm função',
+      estado: funcoes.length ? partes.join(' e ') + ', no passo 2' : 'Todas as camadas têm função',
       botao: 'Ir para Funções', ir: funcoes.length ? funcoes[0].ir : { passo: 'funcoes' } });
     const nDesign = vistasDoDesign().filter(function (v) { return design.some(function (x) { return x.ir.chave === v.chave; }); }).length;
-    lista.push({ nome: 'Tamanho e âncora de cada função', feito: !design.length && !funcoes.length,
+    lista.push({ nome: 'Tamanho e âncora de cada função', feito: !design.length && !nSem,
       estado: design.length ? (nDesign === 1 ? '1 função sem tamanho ou âncora, no passo 3' : nDesign + ' funções sem tamanho ou âncora, no passo 3') :
-        (funcoes.length ? 'Depois das funções, no passo 3' : 'Todas as funções têm tamanho e âncora'),
+        (nSem ? 'Depois das funções, no passo 3' : 'Todas as funções têm tamanho e âncora'),
       botao: 'Ir para o Design system', ir: design.length ? design[0].ir : { passo: 'design' } });
     /* revisao 0.9.3 (paridade com o servidor): a lista toda feita na pagina e o servidor ainda esperando. O item do
        passo do motivo vira "Falta", com o nome curto do motivo; o motivo de outro lugar entra como item proprio. A
@@ -3450,14 +3524,34 @@
     }
     return lista;
   }
+  /* as escolhas salvas e o estado do servidor ainda de outras: o job estava ocupado quando a pagina pediu o estado
+     depois da gravacao, e o servidor ficou com o de antes. A pagina pede de novo sozinha, com esperas maiores a cada
+     vez, e o botao das Familias pede na hora */
+  const ESPERA_SEM_ESTADO_NOVO = 'As suas escolhas estão salvas, e o Vapt ainda não montou as famílias com elas.';
+  const ESPERA_TENTA_SOZINHO = 'Ele tenta de novo sozinho em alguns segundos.';
+  const ATUALIZAR_AS_FAMILIAS = 'Atualizar as famílias';
+  const ESPERA_CLIQUE = 'Clique em ' + ATUALIZAR_AS_FAMILIAS + ' para tentar de novo.';
+  function repetirEstado() {
+    if (estadoDeNovo.espera_id !== null || estadoDeNovo.vezes >= REPETIR_ESTADO_MS.length) return;
+    estadoDeNovo.espera_id = setTimeout(function () {
+      estadoDeNovo.espera_id = null;
+      estadoDeNovo.vezes += 1;
+      // uma escolha nova chegou no meio: a gravacao dela pede o estado, e a espera sai sem a frase de que ele tenta
+      // sozinho
+      if (paginaParada() || escolhasEmVoo() || rascunhoNaoSalvo() || rascunho.espera_id !== null) {
+        redesenharEspera();
+        return;
+      }
+      pedirEstadoDeNovo();
+    }, REPETIR_ESTADO_MS[estadoDeNovo.vezes]);
+  }
+  function pedirEstadoDeNovo() {
+    const ir = document.getElementById('espera-ir');
+    ir.disabled = true;
+    const fim = function () { ir.disabled = false; atualizarSalvar(); redesenharEspera(); };
+    return refazerPasso3().then(fim, fim);
+  }
   function mostrarEspera(texto) {
-    // revisao 0.9.3: a pagina com o passo 2 completo e o servidor dizendo que falta escolha: o estado e pedido de novo
-    // uma vez (o estado que a pagina tem pode ser de antes da ultima gravacao); a lista ja mostra o que o servidor diz
-    const m = esperaDoServidor();
-    if (m && m.codigo === V.codigos.PASSO_2_INCOMPLETO && escrita && !(p2idx.opcoes && pendenciasP2().length) && !esperaReconferida) {
-      esperaReconferida = true;
-      refazerPasso3().catch(function () { return null; });
-    }
     document.getElementById('passo-pecas').classList.add('esperando');
     const caixa = document.getElementById('espera-familias');
     caixa.hidden = false;
@@ -3490,10 +3584,19 @@
         ir.textContent = primeira.botao;
         ir.onclick = function () { irPara(primeira.ir); };
       }
-    } else if (escolhasEmVoo()) {
+    } else if (!paginaParada() && !rascunhoNaoSalvo() && (escolhasEmVoo() || rascunho.espera_id !== null)) {
       // tudo feito na tela e o rascunho ainda gravando: as familias chegam sozinhas quando ele grava
       ir.hidden = true;
       document.getElementById('espera-texto').textContent = 'Tudo pronto. As famílias aparecem aqui assim que as suas escolhas forem salvas.';
+    } else if (!paginaParada() && !rascunhoNaoSalvo()) {
+      // as escolhas estao salvas, e o estado do servidor ainda e de outras (o job ocupado o deixou como estava): a
+      // pagina pede o estado de novo sozinha, e o botao pede na hora
+      repetirEstado();
+      document.getElementById('espera-texto').textContent = ESPERA_SEM_ESTADO_NOVO + ' ' +
+        (estadoDeNovo.espera_id !== null ? ESPERA_TENTA_SOZINHO : ESPERA_CLIQUE);
+      ir.hidden = false;
+      ir.textContent = ATUALIZAR_AS_FAMILIAS;
+      ir.onclick = function () { pedirEstadoDeNovo(); };
     } else if (!rascunhoNaoSalvo()) {
       // tudo feito e o Vapt ainda recusa: o texto do servidor diz o motivo concreto, e o botao leva ao passo dele
       // (revisao do 0.9.2: o botao ficava escondido, e o DA sem saida); sem passo na tela, sem botao

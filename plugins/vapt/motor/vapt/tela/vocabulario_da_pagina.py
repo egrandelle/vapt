@@ -17,7 +17,7 @@ from vapt.vocabulario import tipos_de_arquivo as vtip
 def da_pagina():
     # os módulos da tela entram só aqui, e importar este módulo continua leve
     from vapt.derivacao import diferenca
-    from vapt.tela import atos, edicao, estado, rascunho, servidor, tarefas
+    from vapt.tela import atos, edicao, estado, funcoes, rascunho, servidor, tarefas
     return {
         'funcoes': [{'id': f.id, 'classe': f.classe, 'rotulo': f.rotulo} for f in vf.FUNCOES],
         'classes': [list(c) for c in vf.ROTULOS_DAS_CLASSES],
@@ -64,6 +64,9 @@ def da_pagina():
             'familia_sem_spec': atos.DICAS_DA_PAGINA['familia_sem_spec'],
             'familia_sem_spec_da_mestre': atos.DICAS_DA_PAGINA['familia_sem_spec_da_mestre'],
         },
+        # o texto de cada item da lista do passo 2 e o nome do elemento indeterminado, os mesmos do estado
+        # (vapt.tela.funcoes.pendencias_na_tela): a previa da pagina os recebe por parametro
+        'pendencias_do_passo_2': {'textos': dict(funcoes.TEXTOS_DAS_PENDENCIAS), 'outra_funcao': funcoes.OUTRA_FUNCAO},
         'marcas_da_galeria': dict(vmot.MARCAS_DA_GALERIA),
         'marca_geral': vmot.MARCA_GERAL,
         'alinhamentos_do_texto': dict(diferenca.ALINHAMENTOS_DO_TEXTO),

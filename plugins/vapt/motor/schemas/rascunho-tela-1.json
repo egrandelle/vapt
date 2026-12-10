@@ -69,7 +69,7 @@
       }
     },
     "funcoes": {
-      "description": "Funcao dada pelo DA a um grupo (passa para as camadas de dentro) ou a uma camada (vale sobre a do grupo), por layer_id. Indeterminado pede a observacao.",
+      "description": "Funcao dada pelo DA a um grupo (passa para as camadas de dentro) ou a uma camada (vale sobre a do grupo), por layer_id. Indeterminado grava mesmo sem a observacao, e a falta dela e uma pendencia do passo 2.",
       "type": "object",
       "propertyNames": {
         "pattern": "^[0-9]{1,9}$"
@@ -737,21 +737,6 @@
             "null"
           ],
           "maxLength": 2000
-        }
-      },
-      "if": {
-        "properties": {
-          "funcao": {
-            "const": "indeterminado"
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "observacao": {
-            "type": "string",
-            "pattern": "\\S"
-          }
         }
       }
     },
