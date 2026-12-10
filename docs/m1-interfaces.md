@@ -3512,3 +3512,16 @@ Testes:
 
 A guarda do estado servido não muda: as frases da janela não passam pelo estado.
 
+## 0.28.1: a cópia entre famílias sem tamanho mínimo (nº243)
+
+Caso: a decisão nº243 (10/12), com as respostas do Duda "Só a cópia", "Copia e pede ajuste" e "Liberar também". Revisa a nº215 só na recusa pela escala; a nº208 (a separação por tamanho) não muda.
+
+- `tela/edicao.py`: `Editor.origens_da_copia` deixa de tirar a família com `escala_da_copia` abaixo de `derivacao.grupo_escala_min`. `Editor._copiar` deixa de devolver `{'motivo': 'ESCALA_PEQUENA'}`. O aviso `texto_abaixo_de_8px` do destino derivado entra em `falhas_d`, e por isso a situação vira `pede_ajuste`, com a frase do aviso.
+- `tela/atos.py`: sai a frase da recusa `ESCALA_PEQUENA`.
+- O limite `derivacao.grupo_escala_min` continua, só para a separação por tamanho da nº208.
+
+Testes:
+- `test_copia_escala.py`: o par do teste do Duda (720x1280 e 300x600) e o 1080x1920 para o 300x600, com o KV que tem o legal: a origem aparece, a cópia acontece pela razão das margens e pede ajuste pelo texto miúdo.
+- `test_copia_entre_familias_editor.py`: a origem abaixo do mínimo entra na lista, e a cópia antes recusada acontece.
+- `test_copia_entre_familias_tela.py`: sai o caso da frase da recusa.
+

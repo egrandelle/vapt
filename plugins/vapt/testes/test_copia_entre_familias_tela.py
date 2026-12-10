@@ -352,8 +352,6 @@ def test_copiar_valido_recusa_o_pedido_torto(srv, job, monkeypatch):
 @pytest.mark.parametrize('r, frase', [
     ({'motivo': 'SEM_LAYOUT'}, 'O arquivo de edição da família do 1080x1920 está sem layout agora, e a tela mostra o '
                                'motivo nele. Resolva lá ou copie de outra família.'),
-    ({'motivo': 'ESCALA_PEQUENA', 's': 0.3}, 'No 1080x1350, o conteúdo do 1080x1920 ficaria com 30% do tamanho, '
-                                             'pequeno demais. Escolha outra família.'),
     ({'motivo': 'FONTE', 'elemento': 'el1', 'nome': 'Chamada', 'texto': 'A fonte não tem o caractere ✓.'},
      'No 1080x1350, Chamada: A fonte não tem o caractere ✓. Nada foi gravado.'),
     ({'motivo': 'ERRO_NA_COPIA', 'detalhe': ['x']}, 'O Vapt não conseguiu montar a cópia no 1080x1350. Nada foi '

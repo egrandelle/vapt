@@ -2,6 +2,15 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.28.1 (10/12/2026): a cópia entre famílias sem tamanho mínimo
+
+Decisão 243 do Duda: copiar do maior para o menor é o caso mais lógico, porque não há perda de qualidade.
+
+- "Copiar layout de outra família" passa a oferecer toda família da mesma orientação, em qualquer escala. Antes, a família que encolheria o conteúdo para menos da metade (por exemplo, do 720x1280 para o 300x600) não aparecia, e a cópia era recusada.
+- Sai a frase de recusa "No X, o conteúdo do Y ficaria com N% do tamanho, pequeno demais. Escolha outra família.".
+- Quando a cópia deixa um texto abaixo do tamanho mínimo de leitura, o formato sai como "Pede ajuste", e a janela mostra o aviso do tamanho.
+- A separação por tamanho continua: a tela segue pondo em famílias diferentes os formatos de tamanho muito diferente.
+
 ## 0.28.0 (10/12/2026): a cópia entre famílias acompanha a escala
 
 Passo 2 da F10, com a decisão 242 do Duda ("Sim, só na cópia").

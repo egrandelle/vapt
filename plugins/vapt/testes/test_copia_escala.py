@@ -7,7 +7,9 @@ proporcao igual ou parecida e tamanho muito diferente.
     razao entre os dois arquivos no eixo que aperta mais. O teste do Duda (10/12) viu essa copia fora de escala na
     tela; a conta do motor nao reproduz, e esta rede trava a conta;
   - do menor para o maior: a decisao 242 (0.28.0) tira o teto de 1 da nº199 so na copia, e cada conteudo cresce
-    pela razao das margens. Ate a 0.27.1 ele ficava do tamanho que tinha na origem.
+    pela razao das margens. Ate a 0.27.1 ele ficava do tamanho que tinha na origem;
+  - abaixo do minimo da 208: a decisao 243 (0.28.1) tira a recusa da copia pela escala. A copia acontece, e o texto
+    que fica abaixo do corpo minimo pede ajuste.
 A figura que cresce para continuar sangrando (a base com crescimento, nº199, 2) fica de fora da medida.
 Tudo sintetico: os KVs de apoio.galeria, montados a mao."""
 import pytest
@@ -138,3 +140,31 @@ def test_ida_e_volta_entre_tamanhos_volta_ao_tamanho_de_partida(em_pe):
     assert medidos
     for k in medidos:
         assert lay_bt['caixas'][k] == pytest.approx(lay_a['caixas'][k], abs=1e-6), k
+
+
+@pytest.fixture(scope='module')
+def com_legal():
+    # o KV em pe com o texto legal (agal.kv_b): o par do teste do Duda (10/12), 720x1280 e 300x600
+    return acop.kv(agal.kv_b(), [('v720x1280', 720, 1280), ('v300x600', 300, 600), ('v1080x1920', 1080, 1920)])
+
+
+def _editor(j):
+    from vapt.tela import edicao
+    familias = {'g' + f: [f] for f in j['formatos']}
+    return edicao.Editor(j['ctx'], j['kv'], j['laudo'], None, j['derivados'], {}, familias, [], **acop.KW)
+
+
+@pytest.mark.parametrize('de', ['v720x1280', 'v1080x1920'])
+def test_copia_abaixo_do_minimo_da_208_acontece_e_o_texto_miudo_pede_ajuste(com_legal, de):
+    # decisao 243: a escala da copia nao tem minimo. Do 720x1280 (0,42) e do 1080x1920 (0,28) para o 300x600 a copia
+    # entra na lista e acontece; o legal fica abaixo do corpo minimo e o formato pede ajuste, com a frase do aviso
+    from vapt import limites
+    ed = _editor(com_legal)
+    assert 'g' + de in [o['familia'] for o in ed.origens_da_copia('gv300x600', ['g' + f for f in com_legal['formatos']])]
+    r = ed._copiar('gv300x600', 'g' + de, {'edicoes': []}, {})
+    assert 'motivo' not in r, r
+    assert r['s'] < float(limites.valor('derivacao.grupo_escala_min'))
+    assert r['s'] == pytest.approx(_razao_das_margens(com_legal, de, 'v300x600'), abs=CASAS_S)
+    assert r['situacao'] == 'pede_ajuste'
+    assert [f for f in r['falhas_d'] if 'abaixo de 8 px' in f], r['falhas_d']
+

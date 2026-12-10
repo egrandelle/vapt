@@ -1574,9 +1574,9 @@ class Editor:
     def origens_da_copia(self, gid, irmas):
         """As familias de onde a familia gid pode copiar o layout (decisao 215): [{'familia', 'arquivo' (o arquivo de
         edicao dela)}], em ordem pelo arquivo. irmas: os ids das familias da mesma orientacao. Ficam de fora a propria
-        familia, as que nao entram na copia (_fora_da_copia) e as com a escala da copia abaixo de
-        derivacao.grupo_escala_min (a regra do tamanho da 208), e a de outra orientacao (a do arquivo de edicao, em pe
-        como o publico ve). Vazio quando a familia gid nao entra na copia."""
+        familia, as que nao entram na copia (_fora_da_copia) e a de outra orientacao (a do arquivo de edicao, em pe
+        como o publico ve). Vazio quando a familia gid nao entra na copia. A escala da copia nao tira ninguem da lista
+        (decisao 243): a copia acontece em qualquer escala, e o que fica pequeno demais pede ajuste."""
         from vapt.derivacao import escala as mod_escala
         from vapt.derivacao import proposta
         with self._trava:
@@ -1586,12 +1586,9 @@ class Editor:
             def orientacao(g):
                 m = proposta.membros_na_composicao([self.por_formato[self.arquivo_de_edicao(g)]])[0]
                 return mod_escala.orientacao(m['W'], m['H'])
-            minimo = float(limites.valor('derivacao.grupo_escala_min'))
             saida = []
             for o in irmas:
                 if o == gid or o not in self.familias or self._fora_da_copia(o) or orientacao(o) != orientacao(gid):
-                    continue
-                if self.escala_da_copia(o, gid) < minimo:
                     continue
                 saida.append({'familia': o, 'arquivo': self.arquivo_de_edicao(o)})
             return sorted(saida, key=lambda x: (x['arquivo'], x['familia']))
@@ -1605,9 +1602,8 @@ class Editor:
         situacao, as frases da escada (os ajustes para caber e os avisos do encaixe, tambem em separado), quantos
         elementos ficam abaixo do piso da 133 e os textos das outras falhas do destino. Do arquivo menor para o maior,
         o conteudo cresce (decisao 242, que tira o pede ajuste da resposta 1 do Duda). Ou {'motivo': codigo, ...}:
-        SEM_LAYOUT
-        (o arquivo de edicao da origem sem layout), ESCALA_PEQUENA (com 's'), FONTE (com 'elemento' e 'texto') e
-        ERRO_NA_COPIA (com 'detalhe'). Antes de devolver, o destino e derivado com as edicoes e as quebras novas e
+        SEM_LAYOUT (o arquivo de edicao da origem
+        sem layout), FONTE (com 'elemento' e 'texto') e ERRO_NA_COPIA (com 'detalhe'). Antes de devolver, o destino e derivado com as edicoes e as quebras novas e
         conferido contra a copia (a conferencia M4): o que nao bate e ERRO_NA_COPIA. Guardada pela chave dos dados."""
         import json
         with self._trava:
@@ -1641,8 +1637,6 @@ class Editor:
         except Exception as e:  # noqa: BLE001 - a copia que quebra nao grava nada
             return {'motivo': 'ERRO_NA_COPIA', 'detalhe': ['copia: %s' % type(e).__name__]}
         s = float(lay_t['transferencia']['s'])
-        if s < float(limites.valor('derivacao.grupo_escala_min')):
-            return {'motivo': 'ESCALA_PEQUENA', 's': s}
         # iii) e vi) as edicoes: o texto, o alinhamento, os apagados e as caixas
         eds = proposta.edicoes_da_copia(lay_t, lay_o, self.kv)
         eds_t = [e for e in eds if e['acao'] != 'caixa']
@@ -1687,6 +1681,9 @@ class Editor:
         # x) a situacao e as frases
         n_piso = sum(1 for f in lay_d['falhas'] if f['codigo'] == 'abaixo_do_piso_da_regra')
         falhas_d = [f['texto'] for f in lay_d['falhas'] if f['codigo'] != 'abaixo_do_piso_da_regra']
+        # decisao 243: a copia acontece em qualquer escala; o texto que ela deixa abaixo do corpo minimo entra no que
+        # pede ajuste, com a frase do aviso do destino
+        falhas_d += [a['texto'] for a in lay_d['avisos'] if a['codigo'] == vmot.TEXTO_ABAIXO_DE_8PX]
         textos_t = {f['texto'] for f in lay_t['falhas']}
         escada = [f for f in lay_t.get('frases') or [] if f not in textos_t]
         # os ajustes para caber (transferencia.ajustes) e os avisos do encaixe neste arquivo (as outras frases)

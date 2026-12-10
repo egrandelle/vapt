@@ -633,9 +633,6 @@ def _atos_da_estrutura(pasta, conteudo):
         if r['motivo'] == 'SEM_LAYOUT':
             return ('O arquivo de edição da família do %s está sem layout agora, e a tela mostra o motivo nele. '
                     'Resolva lá ou copie de outra família.' % orig)
-        if r['motivo'] == 'ESCALA_PEQUENA':
-            return ('No %s, o conteúdo do %s ficaria com %d%% do tamanho, pequeno demais. Escolha outra família.'
-                    % (dest, orig, int(round(float(r['s']) * 100))))
         if r['motivo'] == 'FONTE':
             return 'No %s, %s: %s Nada foi gravado.' % (dest, r.get('nome') or 'um texto copiado', r['texto'])
         return 'O Vapt não conseguiu montar a cópia no %s. Nada foi gravado. Fale com a Trezion.' % dest

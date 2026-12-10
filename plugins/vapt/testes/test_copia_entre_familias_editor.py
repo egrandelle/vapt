@@ -2,11 +2,11 @@
 """Decisao 215, etapa E6: o Editor da tela copia o layout de outra familia (vapt.tela.edicao.Editor).
 
   - origens_da_copia: as familias da mesma orientacao de onde a familia pode copiar, sem a propria, sem a de mestre
-    propria (origem e destino), sem o arquivo devolvido por guarda, sem o formato com spec a confirmar e sem a escala
-    abaixo de derivacao.grupo_escala_min; a ordem e estavel;
+    propria (origem e destino), sem o arquivo devolvido por guarda, e sem o formato com spec a confirmar; a escala da
+    copia nao tira ninguem (decisao 243); a ordem e estavel;
   - copia_entre_familias: a copia do layout de agora do arquivo de edicao da origem (com mover, escalar, texto,
     alinhamento das linhas, apagar e quebra de linha), conferida contra a derivacao do destino antes de devolver
-    (M4); as recusas SEM_LAYOUT, ESCALA_PEQUENA, FONTE e ERRO_NA_COPIA; o copiado_de com a familia de antes (resposta 2
+    (M4); as recusas SEM_LAYOUT, FONTE e ERRO_NA_COPIA; o copiado_de com a familia de antes (resposta 2
     do Duda: o Desfazer tira a copia inteira);
   - conferir: a previa com caixa diferente das gravadas e recusada; previa_gravada passa;
   - dois fios na previa e na copia ao mesmo tempo;
@@ -58,9 +58,9 @@ def test_origens_da_copia_na_mesma_orientacao_com_a_escala_que_passa(job):
                                                    key=lambda x: ed.arquivo_de_edicao(x))
     assert {x['arquivo'] for x in o1350} == {'f1080x1920', 'f300x600'}
     assert ed.escala_da_copia(g['f300x600'], g['f1080x1350']) > 1.0
-    # do 1080x1920 para o 300x600 a escala fica abaixo do minimo: fora
+    # do 1080x1920 para o 300x600 a escala fica abaixo do minimo da 208, e a copia entra (decisao 243)
     assert ed.escala_da_copia(g['f1080x1920'], g['f300x600']) < minimo
-    assert ed.origens_da_copia(g['f300x600'], todas) == []
+    assert {x['arquivo'] for x in ed.origens_da_copia(g['f300x600'], todas)} == {'f1080x1920', 'f1080x1350'}
     assert ed.origens_da_copia(g['f1920x1080'], todas) == []
     # a ordem e estavel
     assert ed.origens_da_copia(g['f1080x1350'], list(reversed(todas))) == o1350
@@ -175,10 +175,14 @@ def test_copia_guarda_na_familia_de_antes_os_avisos_que_tira(job):
     assert 'arquivo_trocado' not in r['copiado_de']['antes'] and 'layout_mudou' not in r['copiado_de']['antes']
 
 
-def test_copia_com_escala_pequena_e_recusada(job):
+def test_copia_com_escala_pequena_acontece(job):
+    # decisao 243: a copia abaixo do minimo da 208 deixa de ser recusada; ela encolhe pela escala da copia
     ed, g = job['editor'], job['gid']
     r = ed.copia_entre_familias(g['f300x600'], g['f1080x1920'], acop.familia_dada(), acop.familia_dada())
-    assert r['motivo'] == 'ESCALA_PEQUENA' and r['s'] < float(limites.valor('derivacao.grupo_escala_min'))
+    assert 'motivo' not in r, r
+    assert r['s'] < float(limites.valor('derivacao.grupo_escala_min'))
+    assert r['s'] == pytest.approx(ed.escala_da_copia(g['f1080x1920'], g['f300x600']), abs=1e-6)
+    assert r['copiado_de']['s'] == r['s'] and r['copiado_de']['situacao'] == r['situacao']
 
 
 def test_copia_guardada_por_editor_e_refeita_com_outra_origem(job):
