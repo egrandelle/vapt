@@ -3483,3 +3483,14 @@ Caso: o passo 5 do plano `plano-c3-2026-12-09.md`, com a escolha (a) do Duda par
 - `tela/tela.js`: `paginaParada` (nada a gravar, nenhuma gravação em voo nem falha, escolhas e prancheta iguais às do estado) decide se a lista vem do estado ou da prévia `pendenciasP2`. Sai `esperaReconferida`. O ESPELHO ganha `observacaoLimpa`, com os brancos do `strip` do Python. Com o estado velho e as escolhas já salvas, a página pede o estado de novo sozinha (2, 4, 8, 16 e 30 s) e mostra "Atualizar as famílias".
 
 Testes: `test_tela_passo_2_do_servidor.py` (lista do servidor, o beco que some, o Indeterminado que grava, cobra, trava e destrava, a troca de prancheta, o estado de outra prancheta e as tentativas sozinhas); `test_tela_funcoes.py` (o indeterminado de outra prancheta e 300 laudos gerados em que todo erro de camada da conferência está na lista do passo 2); `test_tela_espelho.py` (paridade da observação). A guarda do estado servido muda nos dez casos: entra `passo_2`, e o motivo das esperas leva `camadas` e `ir`. A prova estrutural dos esquemas (`test_esquemas_ref.py`) desfaz a regra que saiu do `rascunho-tela/1` (`MUDANCAS_DEPOIS_DA_0240`) e cai no sha da 0.24.0.
+
+## 0.27.1: a rede de testes da escala da cópia (passo 1 da F10, nº242)
+
+Caso: o teste do Duda em 10/12. A cópia do layout de outra família saía fora de escala entre peças de proporção parecida e tamanho muito diferente, nos dois sentidos. O plano é `plano-f10-2026-12-10.md`. Só testes; o código do motor não muda.
+
+- Do maior para o menor: em 8 pares (em pé e deitados, proporção igual e parecida, com e sem as edições de `copia_familias.EDICOES_O`), cada conteúdo diminui exatamente por `escala_da_copia`, a razão das margens no eixo que aperta mais. A conta do motor não reproduz o problema visto na tela. A causa fica para o passo 3, com as medidas do caso do Duda.
+- Do menor para o maior: hoje `s = 1` e o conteúdo fica do tamanho da origem (nº199, 1, e nº215, 3). Os testes da nº242 (a escala sem teto, pela razão das margens) ficam como xfail estrito até o passo 2 (0.28.0).
+- A ida e volta (1080x1920, 540x960 e de volta) hoje volta com metade do tamanho de partida; o teste muda no passo 2.
+
+Testes: `test_copia_escala.py` (21 passam, 4 xfail estritos). A guarda do estado servido não muda.
+

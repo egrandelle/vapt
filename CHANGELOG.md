@@ -2,6 +2,14 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.27.1 (10/12/2026): a rede de testes da escala da cópia
+
+Passo 1 da F10, só testes. Nada muda para o DA.
+
+- Um teste novo mede o tamanho de cada elemento na cópia do layout de outra família, nos dois sentidos, em peças de proporção igual ou parecida e tamanho bem diferente.
+- Da peça maior para a menor, cada elemento diminui exatamente pela escala da cópia. A conta do motor não reproduz o problema que o Duda viu na tela nesse sentido.
+- Da peça menor para a maior, hoje o conteúdo fica do tamanho que tinha. A decisão 242 muda isso no próximo passo, e os testes dela já esperam por ele.
+
 ## 0.27.0 (10/12/2026): o servidor manda o que falta no passo 2
 
 Passo 5 do C3, com a escolha (a) do Duda para o Indeterminado sem observação.
