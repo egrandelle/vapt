@@ -27,7 +27,18 @@ def test_as_chaves_sao_as_da_0_19_7(medido):
     assert sorted(medido) == sorted(GRAVADO), (sorted(set(GRAVADO) - set(medido)), sorted(set(medido) - set(GRAVADO)))
 
 
-@pytest.mark.parametrize('chave', sorted(GRAVADO))
+# Casos que mudaram de proposito depois da 0.19.7, com a decisao que os mudou. O JSON segue intacto: o caso fica
+# marcado como falha esperada e estrita (xfail strict). Se voltar a dar igual a 0.19.7, o teste quebra.
+MUDADOS_DE_PROPOSITO = {
+    # Decisao 242 (0.28.0): a copia entre familias nao para mais na escala 1. Do 1080x1350 para o 2160x3840 a copia
+    # dobra, e a caixa do elemento sai com o dobro da largura. Com o motor de antes da 0.28.0, o caso da igual.
+    'copia/em_pe/v1080x1350/v2160x3840/edicoes': 'decisao 242: a copia para o formato maior passa da escala 1',
+}
+
+
+@pytest.mark.parametrize('chave', [
+    pytest.param(c, marks=pytest.mark.xfail(strict=True, reason=MUDADOS_DE_PROPOSITO[c]))
+    if c in MUDADOS_DE_PROPOSITO else c for c in sorted(GRAVADO)])
 def test_igual_a_0_19_7(medido, chave):
     assert chave in medido, chave
     assert medido[chave] == GRAVADO[chave], chave

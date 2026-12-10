@@ -3525,3 +3525,25 @@ Testes:
 - `test_copia_entre_familias_editor.py`: a origem abaixo do mínimo entra na lista, e a cópia antes recusada acontece.
 - `test_copia_entre_familias_tela.py`: sai o caso da frase da recusa.
 
+
+
+## 0.28.2: a prévia do passo 5 com o texto editado (F9)
+
+Caso: relato do Duda (10/12). No job de teste de 05/12, o título de duas cores editado com Enter aparecia no passo 5 com as linhas do PSD. A derivação gravada estava certa.
+
+- `tela/estado.py`: novo `_com_o_texto_do_da(palco_, d, base, faces=None)`. Sobre o palco do layout gravado, ele aplica, em cada elemento da derivação:
+  - o `texto_editado`, por `edicao.trocar_texto`, com a quebra da família da camada do elemento (`aprovadas` vira `manter`);
+  - o `alinhamento_do_da`, por `edicao.alinhar_texto`, com `justificacoes_no_formato`.
+- `palcos_salvos(..., faces=None)` chama `_com_o_texto_do_da`. `_com_os_layouts_salvos` passa as faces do editor.
+- `palco` não muda: a prévia da abertura (passo 3) e a guarda do estado servido ficam iguais.
+
+Testes: `test_tela_previa_salva_texto_editado.py`, com o título do relato:
+- sem edição, as linhas do PSD;
+- com Enter, as quatro linhas com as cores;
+- com a quebra da família por cima;
+- com o alinhamento do DA, com e sem texto editado;
+- os outros elementos iguais.
+
+A guarda do estado servido (`test_tela_estado_servido.py`) estava quebrada desde a 0.28.1, que não a rodou. Com o editor da 0.28.0 e a F9, a guarda antiga passa inteira. A diferença é só `copiar_de` da família separada pelo tamanho, que agora lista o 1080x1920 (decisão 243). Trocados os shas de `derivado_montar`, `derivado_recarregar`, `salvo_montar`, `salvo_atalho_do_passo_3` e `salvo_recarregar_do_atalho`.
+
+Na suíte inteira da 0.28.2, `test_item7_compat.py` falhou no caso `copia/em_pe/v1080x1350/v2160x3840/edicoes`. Com o motor de antes da 0.28.0, o caso passa: a diferença é a decisão 242 (a cópia dobra a escala do 1080x1350 para o 2160x3840). O oráculo não foi regravado. O caso entrou em `MUDADOS_DE_PROPOSITO`, como falha esperada estrita, por decisão do Duda em 10/12.

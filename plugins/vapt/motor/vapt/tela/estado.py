@@ -2557,14 +2557,44 @@ def _marca_do_layout(d):
     return hashlib.sha256(texto.encode('utf-8')).hexdigest()[:TAMANHO_DA_MARCA]
 
 
-def palcos_salvos(derivacoes, kv, laudo, base, pasta=None):
+def _com_o_texto_do_da(palco_, d, base, faces=None):
+    """O palco do layout gravado com o texto editado e o alinhamento das linhas do DA (F9, relato do Duda em 10/12):
+    a derivacao gravada leva texto_editado e alinhamento_do_da no elemento, e o palco montado so das pecas base
+    mostrava as linhas do PSD. Os dois saem pelas mesmas funcoes do palco do passo 4 (edicao.trocar_texto e
+    edicao.alinhar_texto), com a quebra da familia do elemento sobre o texto editado, como o render
+    (render.derivado.texto_editado_na_entrada). O elemento sem edicao fica como antes."""
+    from vapt.derivacao import quebras as mq
+    from vapt.tela import edicao
+    for el in d.get('elementos') or []:
+        tr = el.get('transformacao') or {}
+        if el.get('texto_editado') is not None:
+            q = el.get('quebras')
+            # a quebra da familia da camada de texto do elemento (uma por elemento, como o palco do passo 4)
+            item = next((x for x in q.get('familia') or [] if x.get('layer_id') in (el.get('layer_ids') or [])),
+                        None) if isinstance(q, dict) else None
+            quebra = None if item is None else {'manter': item.get('aprovadas') or [],
+                                                'inseridas': item.get('inseridas') or []}
+            edicao.trocar_texto(palco_, el['id'], el['texto_editado'], quebra, base=base, escala=tr.get('s'),
+                                faces=faces)
+        camadas = (el.get('alinhamento_do_da') or {}).get('camadas') or []
+        if camadas:
+            valor = mq.alinhamento_da_justificacao(camadas[0].get('justificacao'))
+            edicao.alinhar_texto(palco_, el['id'], valor, {
+                lid: justificacoes_no_formato(base[lid], el)
+                for lid in el.get('layer_ids') or [] if (base.get(lid) or {}).get('linhas')})
+    return palco_
+
+
+def palcos_salvos(derivacoes, kv, laudo, base, pasta=None, faces=None):
     """{formato: palco do layout gravado em derivacao/<formato>.json, ou None}: a previa do passo 5 para o formato sem
     render em dia (revisao do M7b, fase B). A previa da abertura (palco) parte da proposta do motor com o rascunho por
-    cima e serve ao passo 3; depois de salvar, o layout do formato e o gravado."""
+    cima e serve ao passo 3; depois de salvar, o layout do formato e o gravado, com o texto editado e o alinhamento do
+    DA (_com_o_texto_do_da). faces: {id: face servida}, para a ancora do texto editado na caixa de paragrafo."""
     saida = {}
     for fid, d in derivacoes.items():
         try:
-            saida[fid] = palco(d, kv, laudo, base) if d is not None and d.get('situacao') == 'derivado' else None
+            saida[fid] = _com_o_texto_do_da(palco(d, kv, laudo, base), d, base, faces) \
+                if d is not None and d.get('situacao') == 'derivado' else None
         except (KeyError, TypeError, ValueError) as e:
             rastro.registrar('palco_salvo_quebrou', e, pasta)
             saida[fid] = None  # a derivacao que nao serve ao palco: a pagina fica com a previa da abertura
@@ -2947,7 +2977,7 @@ def _com_os_layouts_salvos(base, lidas):
     # serve em /api/previa/<id>, na chave 'salvo'. A chave existe desde a montagem e so o valor troca depois de cada
     # ato: a leitura da rota nunca ve o dict mudar de tamanho
     salvos = palcos_salvos({fid: lidas.get(fid) for fid in base.previas}, base.kv, base.laudo, base.pecas_do_kv,
-                           pasta=base.pasta) if base.kv is not None else {}
+                           pasta=base.pasta, faces=getattr(base.editor, 'faces', None)) if base.kv is not None else {}
     for fid, p in base.previas.items():
         p['salvo'] = salvos.get(fid)
 

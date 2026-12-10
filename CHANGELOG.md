@@ -2,6 +2,17 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.28.2 (10/12/2026): a prévia do passo 5 mostra o texto editado
+
+Relato do Duda (F9): o texto quebrado com Enter no editor aparecia sem a quebra no passo 5, "Render e aprovação".
+
+- A prévia do passo 5, de cada formato salvo ainda sem render, passa a mostrar o texto editado pelo DA, com a cor de cada trecho do KV. Antes, ela mostrava as linhas do PSD original. O texto editado já estava gravado certo: só a prévia errava.
+- A quebra de linha da família sobre o texto editado também aparece nessa prévia.
+- O alinhamento das linhas escolhido pelo DA (esquerda, centro ou direita) também passa a aparecer nessa prévia.
+- O texto sem edição fica como antes. Nenhuma frase da tela muda.
+- Correção de teste: a guarda do estado servido (`test_tela_estado_servido.py`) ficou quebrada na 0.28.1, que não a rodou. A família separada pelo tamanho passou a listar a maior como origem da cópia (decisão 243). Cinco shas foram trocados, e só essa lista mudou.
+- Correção de teste: em `test_item7_compat.py`, o caso `copia/em_pe/v1080x1350/v2160x3840/edicoes` passa a ser falha esperada (decisão 242, 0.28.0). A cópia para o formato maior agora dobra a escala. A gravação da 0.19.7 fica intacta.
+
 ## 0.28.1 (10/12/2026): a cópia entre famílias sem tamanho mínimo
 
 Decisão 243 do Duda: copiar do maior para o menor é o caso mais lógico, porque não há perda de qualidade.

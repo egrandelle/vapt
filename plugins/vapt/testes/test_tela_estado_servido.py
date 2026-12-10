@@ -33,6 +33,9 @@ from vapt.tela import rascunho as tr
 
 # o sha256 do conteudo servido em cada caso
 SHAS = {
+    # Decisao 243 (0.28.1): a copia entre familias nao tem tamanho minimo. Nos jobs derivado e salvo, a familia que a
+    # regra do tamanho separou passa a listar o 1080x1920 em copiar_de (era vazio); so isso muda nos cinco shas
+    # abaixo (derivado_montar, derivado_recarregar e os tres do job salvo).
     # Todos os casos levam as frases dos formatos digitados (vapt.specs.digitados.MENSAGENS, em specs.digitados):
     # mudar uma frase muda todos os shas. Todos levam tambem o passo_2 do estado: a lista do que falta no passo 2 e
     # no Design system (vapt.tela.funcoes.pendencias_na_tela, com os textos dela) e tudo de que ela depende: as escolhas
@@ -48,17 +51,17 @@ SHAS = {
     'espera_recarregar_do_atalho': '7f414084b62b94687ae786841c36afbe7d04bd4c6716d12f211f04f126eb6f01',
     # a montagem com tres familias derivadas, uma separada pela regra do tamanho, e a horizontal confirmada; o
     # registro de cada familia (vapt.tela.forma.Familia) sem o aviso, que fica so no grupo do estado
-    'derivado_montar': '81b400d887d96c8b666787ed12986f1c9da0303748656eb84ada27ada5960894',
+    'derivado_montar': '2f6873c513a91247cec3aa164cfe378615ad63fbfc777f290b06912ab604bfbc',
     # o estado depois de confirmar a vertical: as duas confirmadas, o que falta, o painel e a frase de cada familia
-    'derivado_recarregar': 'cef8a34ab1a8fdb5d3e9e9c78fbe00cadc25b603e0c79da4d3ed0c347bc8634e',
+    'derivado_recarregar': '040f372175ab833bc97019445c2ff228d56afd630bc69a3c460fed322b2e45ae',
     # a montagem nova depois de "Juntar de volta" na familia que a regra do tamanho separou
     'derivado_estrutura': '5efe6c31d35d9b58b621a1667a640dce0d15a74cf1cd353cc63d786ae50ee74e',
     # a montagem com o briefing salvo e o passo 2 mudado sem fechar; o atalho do passo 3 e o recarregar dele, com o
     # passo 2 mudado de novo e ainda sem fechar, dao o mesmo conteudo entre si. Da montagem so muda o passo_2 do
     # estado, com as escolhas de agora
-    'salvo_montar': '86c252a4ddb44072c35b1ab431b342344d40ff2e46260628a9eadc0c27120a6c',
-    'salvo_atalho_do_passo_3': '939388e5ab875c2e2d4efaf7705919f5840e1b3d8f21c9abec683bd2542fe337',
-    'salvo_recarregar_do_atalho': '939388e5ab875c2e2d4efaf7705919f5840e1b3d8f21c9abec683bd2542fe337',
+    'salvo_montar': 'cab8877775e063e8d65f1f3a74939d2f0964c7ba9591d5841159a7a02b2a09b3',
+    'salvo_atalho_do_passo_3': '1818c7a50b0704c4b6e0f80cb4eed8b447b4d6b4199e99fdf42f5af99bec5516',
+    'salvo_recarregar_do_atalho': '1818c7a50b0704c4b6e0f80cb4eed8b447b4d6b4199e99fdf42f5af99bec5516',
 }
 
 
