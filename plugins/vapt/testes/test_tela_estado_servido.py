@@ -33,6 +33,12 @@ from vapt.tela import rascunho as tr
 
 # o sha256 do conteudo servido em cada caso
 SHAS = {
+    # F3 da critica de 10/12 (0.31.0, S4): no passo 5, o formato sem layout cuja familia esta confirmada no rascunho,
+    # e nao no briefing gravado, diz o rotulo 'Família confirmada' e o motivo 'Família confirmada. O layout sai quando
+    # você salvar o briefing.' (antes 'Sem layout' e 'Este formato ainda não tem layout. Ele espera uma decisão sua em
+    # Famílias.'). So os tres casos do job derivado mudam: derivado_montar e derivado_estrutura num formato (o
+    # 1920x1080, da horizontal), derivado_recarregar em dois (o 1920x1080 e o 1080x1920, da vertical confirmada).
+    # Trocar as duas frases de volta no conteudo de agora da os shas de antes (conferido caso a caso).
     # F2 da critica de 10/12 (0.30.0): o detalhe dos itens do "Faltam" diz a medida no lugar do id do Vapt, e o numero
     # solto diz o que conta. Nos dez casos so o detalhe muda; o texto, o "ir" de cada item e o resto do estado ficam
     # iguais (conferido contra o HEAD, item a item):
@@ -61,11 +67,11 @@ SHAS = {
     'espera_recarregar_do_atalho': 'efd499d7c41450d50e4b9c86b79b1efef1ab41baa7902921444494bacb6f8346',
     # a montagem com tres familias derivadas, uma separada pela regra do tamanho, e a horizontal confirmada; o
     # registro de cada familia (vapt.tela.forma.Familia) sem o aviso, que fica so no grupo do estado
-    'derivado_montar': '9c989d0922caf245c9b4b4a983bd6ea19c8991c5909104626bfa21a071add53b',
+    'derivado_montar': '2304c02caaf27a6cbbf41fcd6d92561868e16eaf0ff16d84fc67e08f63d75d4d',
     # o estado depois de confirmar a vertical: as duas confirmadas, o que falta, o painel e a frase de cada familia
-    'derivado_recarregar': 'e88b4eec76593453d3a7a27e57cf9dde13360df4220e826554d93c785abea740',
+    'derivado_recarregar': '98520c6b90e5720f5250147e7d588f35eea3bdd458d939805e25cd124e77e6d6',
     # a montagem nova depois de "Juntar de volta" na familia que a regra do tamanho separou
-    'derivado_estrutura': '5d2844ec9cb52235836908cbd5274cfd5a67773730e101da46943658954e6a99',
+    'derivado_estrutura': '10597d33e8c8d5f4682f18f1382e690357718afb23c49e5c410ef9fcf2259281',
     # a montagem com o briefing salvo e o passo 2 mudado sem fechar; o atalho do passo 3 e o recarregar dele, com o
     # passo 2 mudado de novo e ainda sem fechar, dao o mesmo conteudo entre si. Da montagem so muda o passo_2 do
     # estado, com as escolhas de agora

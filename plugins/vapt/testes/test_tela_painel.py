@@ -442,7 +442,8 @@ def test_textos_do_painel_para_o_da():
     textos = list(te.ROTULOS_DA_SITUACAO.values()) + list(te.MOTIVOS_DO_PAINEL.values()) + \
         list(te.ORIGENS_DA_VERSAO.values()) + [te.PEDE_RENDER_DEPOIS_DA_QUEDA, te.APROVE_DE_NOVO,
                                                te.RENDER_PAROU_POR_PROBLEMA, te.SEM_AFETADOS_REGISTRADOS,
-                                               te.NENHUM_AFETADO]
+                                               te.NENHUM_AFETADO, te.ROTULO_CONFIRMADA_SEM_SALVAR,
+                                               te.CONFIRMADA_SEM_SALVAR]
     assert set(te.ROTULOS_DA_SITUACAO) == set(SITUACOES) and set(te.MOTIVOS_DO_PAINEL) == set(SITUACOES)
     for t in textos:
         assert not TRACO.search(t), t

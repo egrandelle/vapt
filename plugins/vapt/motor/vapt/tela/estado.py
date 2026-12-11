@@ -2247,6 +2247,11 @@ SEM_LAYOUT_QUEBRA = ('A família deste formato está confirmada, mas a quebra de
                      'quebra em Famílias ou fale com a Trezion.')
 SEM_LAYOUT_MOTIVO_DO_MOTOR = ('A família deste formato está confirmada, mas o Vapt não monta o layout dele. Fale '
                               'com a Trezion.')
+# F3 da critica de 10/12 (S4, sim do Duda em 11/12): o formato sem layout cuja familia o DA confirmou no rascunho
+# depois do ultimo "Salvar e seguir". A situacao continua sem_derivacao (o layout so sai ao salvar); mudam so a
+# etiqueta e a frase, que antes mandavam o DA a Familias
+ROTULO_CONFIRMADA_SEM_SALVAR = 'Família confirmada'
+CONFIRMADA_SEM_SALVAR = 'Família confirmada. O layout sai quando você salvar o briefing.'
 # 0.9.6: o aviso que o DA aceitou ao confirmar a familia (aprovacao soberana)
 AVISO_ACEITO = 'Aviso aceito por você'
 AVISO_VALIDACAO_ACEITA = 'A conferência do motor pediu ajuste nesta versão.'
@@ -2469,16 +2474,17 @@ def _render_do_formato(pasta, fid, job_id, impressao, atual):
     return em_dia, rel is not None, parada
 
 
-def motivo_sem_layout(d, confirmada):
+def motivo_sem_layout(d, confirmada, no_rascunho=False):
     """0.9.6: a frase do formato sem layout no passo 5, com o motivo real. d: a derivacao gravada (None sem arquivo);
-    confirmada: a familia do formato esta confirmada no briefing. Nunca diz "espera uma decisao sua em Familias" do
-    formato cuja familia o DA ja confirmou."""
+    confirmada: a familia do formato esta confirmada no briefing; no_rascunho (F3, S4): ela esta confirmada no
+    rascunho da tela, ainda sem "Salvar e seguir". Nunca diz "espera uma decisao sua em Familias" do formato cuja
+    familia o DA ja confirmou."""
     from vapt.derivacao import nucleo as nd
     motivo = ((d or {}).get('devolucao') or {}).get('motivo')
     if motivo in (nd.MOTIVO_SPEC_POR_CONFIRMAR, nd.MOTIVO_MESTRE_POR_CONFIRMAR):
         return texto_da_devolucao(motivo)
     if not confirmada:
-        return MOTIVOS_DO_PAINEL[SITUACAO_SEM_DERIVACAO]
+        return CONFIRMADA_SEM_SALVAR if no_rascunho else MOTIVOS_DO_PAINEL[SITUACAO_SEM_DERIVACAO]
     if d is None:
         return SEM_LAYOUT_GRAVADO
     from vapt import __version__
@@ -2632,11 +2638,13 @@ def palcos_salvos(derivacoes, kv, laudo, base, pasta=None, faces=None):
     return saida
 
 
-def _painel_e_aprovacoes(pasta, lidas=None):
+def _painel_e_aprovacoes(pasta, lidas=None, no_rascunho=frozenset()):
     """(painel, aprovacoes): o painel de painel_dos_formatos e a situacao da aprovacao de cada formato
     (entrega.nucleo_aprovar.situacao), medidos com os mesmos hashes (o master e lido uma vez). No job com decisao do DA
     (o que o modo de teste da tela recusa), a aprovacao do modo de teste conta como caida (revisao do M7b, fase B).
-    lidas: um dict que recebe {formato: derivacao gravada ou None}, para a previa do layout salvo (montar)."""
+    lidas: um dict que recebe {formato: derivacao gravada ou None}, para a previa do layout salvo (montar).
+    no_rascunho (F3, S4): os formatos das familias confirmadas no rascunho da tela agora; o sem layout delas diz que
+    falta salvar. A situacao, o render e a aprovacao seguem so o briefing salvo."""
     from vapt import arquivos_do_job, contratos
     from vapt.briefing import modelo as mb
     from vapt.derivacao import galeria as mg
@@ -2692,7 +2700,8 @@ def _painel_e_aprovacoes(pasta, lidas=None):
         # 03/12: a regra do render, com o briefing e a derivacao ja lidos nesta montagem (nada e lido de novo)
         sem_familia = derivado and execucao.sem_familia_confirmada(pasta, fid, briefing=b, derivacao=d)
         situacao, pede, motivo = _situacao_do_formato(derivado, aprov, em_dia, tem_render, parada,
-                                                      sem_layout=motivo_sem_layout(d, fid in confirmados),
+                                                      sem_layout=motivo_sem_layout(d, fid in confirmados,
+                                                                                   fid in no_rascunho),
                                                       sem_familia=sem_familia)
         comp = ((d or {}).get('formato') or {}).get('composicao')
         if not (isinstance(comp, list) and len(comp) == 2):  # numero-neutro: [largura, altura]
@@ -2715,7 +2724,8 @@ def _painel_e_aprovacoes(pasta, lidas=None):
             motivo = FALTA_TIPO_DE_ARQUIVO
         linhas.append({'id': fid, 'nome': nomes[fid], 'largura': f.get('largura'), 'altura': f.get('altura'),
                        'composicao': comp, 'giro': giro, 'sentido': sentido, 'situacao': situacao,
-                       'rotulo': ROTULOS_DA_SITUACAO[situacao], 'motivo': motivo, 'pede_render': pede,
+                       'rotulo': ROTULO_CONFIRMADA_SEM_SALVAR if motivo == CONFIRMADA_SEM_SALVAR else
+                       ROTULOS_DA_SITUACAO[situacao], 'motivo': motivo, 'pede_render': pede,
                        'pode_aprovar': pode and not falta_tipo, 'falta_tipo': falta_tipo,
                        'render_em_dia': em_dia, 'mudou': mudou, 'layout': _marca_do_layout(d),
                        # 0.9.6: os avisos que o DA aceitou ao confirmar a familia (aviso discreto no passo 5)
@@ -2957,9 +2967,10 @@ def _estado(base, rascunho, estado_job=None):
     # a aprovacao de cada formato do briefing (M7b, B4): aprovado, caiu (com o campo e o motivo para o DA) ou sem
     # aprovacao, e o painel de situacao por formato (M7b, B5), medidos a cada montagem e depois de cada ato
     lidas = {}
-    painel, aprovacoes = _painel_e_aprovacoes(pasta, lidas)
-    _com_os_layouts_salvos(base, lidas)
     confirmadas = familias_confirmadas(pasta, base.familias, base.pendentes, base.impressoes, rascunho)
+    # F3 (S4): o passo 5 diz que a familia confirmada no rascunho espera o "Salvar e seguir"
+    painel, aprovacoes = _painel_e_aprovacoes(pasta, lidas, {x for g in confirmadas for x in base.familias.get(g, ())})
+    _com_os_layouts_salvos(base, lidas)
     # a frase de cada familia segue o rascunho de agora (a familia confirmada deixa de dizer que mudou); os ids e os
     # formatos ficam os da base
     avisos = avisos_das_familias(pasta, base.familias, base.nomes, rascunho)

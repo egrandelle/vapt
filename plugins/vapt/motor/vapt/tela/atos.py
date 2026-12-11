@@ -418,18 +418,19 @@ def _ato_da_familia(pasta, conteudo):
         if copiado is not None:
             # decisao 215: o layout copiado nao e uma versao do Vapt (a versao gravada so e a partida da copia)
             na = ' com o layout copiado do %s' % copiado
+        # F3 da critica de 10/12 (S6, sim do Duda em 11/12): "o layout", e "com as suas edicoes" so com edicao ou
+        # quebra; a confirmacao cai tambem sem o DA mexer nesta familia (o passo 1, o 2 ou o Design system mudam)
+        tem_edicao = bool(d['edicoes'] or d.get('quebras')) and copiado is None
         if n == 1:
-            return ('O arquivo desta família fica confirmado%s, como a tela mostra agora%s. Se você mexer de novo '
-                    'nesta família, ela volta a pedir a sua confirmação.'
-                    % (na, '' if copiado is not None else ', com as suas edições'))
+            return ('O layout desta família fica confirmado%s, como a tela mostra agora%s. %s'
+                    % (na, ', com as suas edições' if tem_edicao else '', CAI_A_CONFIRMACAO))
         # decisao 199 (5): a janela "Conferir os N arquivos" lista os arquivos, os que pedem ajuste primeiro. O
         # arquivo vai pelo nome para o DA, a medida e o giro (revisao da 0.10.0)
         ref = fam.get('arquivo_de_edicao')
         ref = _nomes(conteudo).get(ref, ref)
-        com = ' com as suas edições' if (d['edicoes'] or d.get('quebras')) and copiado is None else ''
+        com = ' com as suas edições' if tem_edicao else ''
         return ('Os %d arquivos desta família ficam confirmados%s: o %s%s e os outros seguindo o layout dele, como a '
-                'lista mostra. Se você mexer de novo nesta família, ela volta a pedir a sua confirmação.'
-                % (n, na, ref, com))
+                'lista mostra. %s' % (n, na, ref, com, CAI_A_CONFIRMACAO))
 
     def executar(disparo, d):
         from vapt.tela import edicao
@@ -452,6 +453,10 @@ def _ato_da_familia(pasta, conteudo):
         return 'Confirmar a família' if n == 1 else 'Conferir os %d arquivos' % n
     return Ato(comando=rascunho.COMANDO_FAMILIA, titulo=titulo, texto=texto, sim=SIM, nao=NAO,
                executar=executar, validar=valido)
+
+
+# o fim da frase do ato "Confirmar a familia" (F3, S6): a confirmacao cai quando a familia muda, pelo DA ou nao
+CAI_A_CONFIRMACAO = 'Se ela mudar de novo, volta a pedir a sua confirmação.'
 
 
 def _nomes(conteudo):

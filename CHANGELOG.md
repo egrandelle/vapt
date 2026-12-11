@@ -2,6 +2,22 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.31.0 (11/12/2026): confirmar e salvar com segurança
+
+Fatia F3 da crítica da tela, aprovada pelo Duda em 11/12. Duas frases do servidor mudam, cada uma com o sim dele. Nenhuma regra muda: o render e a aprovação seguem só o briefing salvo.
+
+- A janela de confirmar a família diz "O layout desta família fica confirmado". Ela só cita "com as suas edições" quando há edição. No fim, avisa: "Se ela mudar de novo, volta a pedir a sua confirmação.".
+- A família de 1 arquivo mostra o arquivo como ele vai sair, grande, na janela. O botão diz o que confirma, por exemplo "Confirmar a família 1080x1920" ou "Confirmar os 5 arquivos".
+- No passo 5, o formato sem layout cuja família está confirmada, mas ainda não salva, diz "Família confirmada. O layout sai quando você salvar o briefing.". Se uma edição desfaz a confirmação, a linha volta a pedir a família na hora.
+- Quando o DA muda escolhas depois de salvar, o passo 5 mostra uma faixa: o render ainda usa o briefing salvo. Ela tem o botão "Ir até Salvar" ou, se falta algo antes, "Ir até lá".
+- Com os botões do passo 5 desligados, uma nota à vista diz por quê. O botão desligado ficou com cara de desligado.
+- Uma revisão independente achou defeitos antes do commit, já corrigidos:
+  - a linha do passo 5 seguia dizendo "Família confirmada" depois de uma edição desfazer a confirmação;
+  - a nota mandava salvar quando o "Salvar e seguir" estava desligado, e o title de Aprovar mandava renderizar com o render desligado;
+  - depois de uma prévia que falhou, a janela de 1 arquivo mostrava o layout de antes;
+  - a nota apertava o título do passo 5 em duas linhas a 1280 e a 1440.
+- O guarda que impede a página de copiar frases da tabela ignora agora os dois selos antigos da página, "Sem layout ainda" e "Família confirmada", e os comentários. Os rótulos novos do painel coincidem com eles. O guarda segue pegando qualquer cópia de frase da tabela.
+
 ## 0.30.0 (11/12/2026): o "Faltam" fala a língua do DA
 
 Fatia F2 da crítica da tela, aprovada pelo Duda em 11/12. Três frases do servidor mudam, cada uma com o sim dele. Nenhuma regra muda: o que falta, o que trava e para onde cada "Ir até aqui" leva ficam iguais.

@@ -260,7 +260,7 @@ JS_FALTAM = '() => Array.from(document.querySelectorAll("#itens-faltam .texto-it
 def _confirmar_janela(pg):
     apag.esperar(pg, '() => document.getElementById("confirmacao").open ? "1" : ""')
     pg.evaluate('''() => Array.from(document.querySelectorAll("#confirmacao button"))
-        .find(b => b.textContent === "Confirmar").click()''')
+        .find(b => b.dataset.resposta === "sim").click()''')
     apag.esperar(pg, '() => document.documentElement.dataset.estadoAto === "feito" ? "1" : ""')
     pg.evaluate('() => { document.documentElement.dataset.estadoAto = ""; }')
 

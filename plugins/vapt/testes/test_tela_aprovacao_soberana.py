@@ -61,7 +61,7 @@ def test_pagina_deixa_confirmar_com_o_texto_na_borda_e_a_marca_vira_aprovado_por
         pg.evaluate('() => document.getElementById("confirmar-familia").click()')
         apag.esperar(pg, '() => document.getElementById("confirmacao").open ? "1" : ""')
         pg.evaluate('''() => Array.from(document.querySelectorAll("#confirmacao button"))
-            .find(b => b.textContent === "Confirmar").click()''')
+            .find(b => b.dataset.resposta === "sim").click()''')
         apag.esperar(pg, '() => document.documentElement.dataset.estadoAto === "feito" ? "1" : ""')
         apag.esperar(pg,
                      '''() => document.querySelector('#membros-lista .membro[data-formato="f970x250"] .marca-aviso.aceito')
@@ -143,7 +143,7 @@ def test_pagina_mantem_pede_ajuste_no_membro_sem_layout_da_familia(tmp_path, mon
                 pg.evaluate('() => document.getElementById("confirmar-familia").click()')
                 apag.esperar(pg, '() => document.getElementById("confirmacao").open ? "1" : ""')
                 pg.evaluate('''() => Array.from(document.querySelectorAll("#confirmacao button"))
-                    .find(b => b.textContent === "Confirmar").click()''')
+                    .find(b => b.dataset.resposta === "sim").click()''')
                 apag.esperar(pg, '() => document.documentElement.dataset.estadoAto === "feito" ? "1" : ""')
                 apag.esperar(pg, '''() => document.getElementById("confirmar-familia").textContent !==
                     "Confirmar família" ? "1" : ""''')

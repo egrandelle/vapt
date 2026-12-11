@@ -2260,6 +2260,9 @@ button.membro:active { transform: scale(0.98); }
 .conferir-quadro { display: grid; place-items: center; width: 80px; height: 80px; border-radius: var(--raio-p); background: var(--stage); overflow: hidden; }
 .conferir-textos { display: grid; gap: 4px; min-width: 0; }
 .conferir-textos .selo-copia { -webkit-line-clamp: 4; }
+/* F3 (4.5): a familia de 1 arquivo, com o arquivo maior */
+.conferir-um .conferir-item { grid-template-columns: 216px minmax(0, 1fr); }
+.conferir-um .conferir-quadro { width: 216px; height: 216px; }
 .conferir-iguais > summary { cursor: pointer; color: var(--text2); font-weight: 600; padding: 6px 0; }
 .conferir-iguais[open] > summary { margin-bottom: 4px; }
 
@@ -2274,6 +2277,14 @@ button.membro:active { transform: scale(0.98); }
 /* 0.17.3: com o "Marcar todos", tres botoes. Eles quebram a linha quando a coluna aperta (a 1024 px), em vez de
    espremer o titulo; o "Marcar todos" tem a largura do "Desmarcar todos", para os vizinhos nao andarem no clique */
 .painel-acoes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; flex: 0 1 auto; min-width: 0; }
+/* F3 (5.3): o botao desligado do passo 5 com cara de desligado, e o motivo a vista embaixo */
+.painel-acoes .botao:disabled { background: transparent; border: 1px dashed var(--stroke-forte); color: var(--text2); }
+.painel-motivo { flex-basis: 100%; contain: inline-size; margin: 0; text-align: right; color: var(--text2); font-size: var(--t-12); }
+/* F3 (5.2): a mudanca feita depois do briefing salvo */
+.faixa-salvo { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 10px 14px; border-radius: var(--raio); background: var(--warn-bg); color: var(--text); }
+.faixa-salvo::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
+.faixa-salvo p { margin: 0; flex: 1 1 auto; min-width: 0; }
+.faixa-salvo[hidden] { display: none; }
 .painel-titulo { flex: 1 0 240px; }
 #aprovar-todos { min-width: 8.6em; justify-content: center; }
 .contagem-botao {

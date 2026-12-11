@@ -535,7 +535,7 @@ def test_rascunho_espera_e_confirmacao_no_chromium(job_galeria):  # noqa: F811
             pg.evaluate('() => document.getElementById("ato-teste").click()')
             apag.esperar(pg, '() => document.getElementById("confirmacao").open ? "1" : ""')
             pg.evaluate('''() => Array.from(document.querySelectorAll("#confirmacao button"))
-                .find(b => b.textContent === "Confirmar").click()''')
+                .find(b => b.dataset.resposta === "sim").click()''')
             apag.esperar(pg, '() => document.getElementById("confirmacao").open ? "" : "1"')
             apag.esperar(pg, '() => document.documentElement.dataset.estadoAto === "feito" ? "1" : ""')
             assert len(chamadas) == 1 and chamadas[0][0].meio == humano.MEIO_MEDICAO

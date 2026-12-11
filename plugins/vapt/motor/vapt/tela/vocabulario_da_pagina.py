@@ -56,6 +56,12 @@ def da_pagina():
         'textos': {
             'copia_mudou': servidor.MOTIVO_COPIA_MUDOU,
             'painel_falta_familia': estado.FALTA_CONFIRMAR_A_FAMILIA,
+            # F3 da critica de 10/12 (S4): as duas frases do formato sem layout de familia sem confirmacao no
+            # briefing; a pagina mostra a que vale para o rascunho de agora
+            'painel_sem_layout': estado.MOTIVOS_DO_PAINEL[estado.SITUACAO_SEM_DERIVACAO],
+            'painel_rotulo_sem_layout': estado.ROTULOS_DA_SITUACAO[estado.SITUACAO_SEM_DERIVACAO],
+            'painel_confirmada_sem_salvar': estado.CONFIRMADA_SEM_SALVAR,
+            'painel_rotulo_confirmada': estado.ROTULO_CONFIRMADA_SEM_SALVAR,
             'dica_giro': atos.MOTIVOS_DO_SALVAR['rotacao_sem_escolha'],
             'dica_sem_familias': atos.SEM_FAMILIAS,
             'dica_sem_formatos': atos.DICAS_DA_PAGINA['dica_sem_formatos'],

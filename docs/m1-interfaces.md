@@ -3590,6 +3590,31 @@ Testes da revisão, em `test_tela_familias_confiaveis.py` (cada um falha com a c
 - no teste dos nomes, a etiqueta do mouse com `pointer-events: none`.
 `test_tela_palco.py`: o teste do palco só para ver abre com "Nomes" ligado, e a etiqueta escondida é conferida pela visibilidade.
 
+## 0.31.0: Confirmar e salvar com segurança (F3 da crítica da tela)
+
+Itens S4, S6, 4.5, 5.2 e 5.3 da crítica de 10/12. O bloco ESPELHO não muda, e as regras do servidor também não: a situação, o `pede_render` e o `pode_aprovar` seguem o briefing salvo.
+
+- Servidor, `vapt.tela.atos`, ato `familia` (S6): `texto(d)` diz "O layout desta família fica confirmado" (1 arquivo) e termina com `CAI_A_CONFIRMACAO`. ", com as suas edições" só sai com edição ou quebra e sem cópia (`tem_edicao`). O `sim` do servidor continua "Confirmar".
+- Servidor, `vapt.tela.estado` (S4): `ROTULO_CONFIRMADA_SEM_SALVAR` e `CONFIRMADA_SEM_SALVAR`. `motivo_sem_layout(d, confirmada, no_rascunho=False)` devolve a frase nova quando a família não está confirmada no briefing e está no rascunho. `_painel_e_aprovacoes(pasta, lidas, no_rascunho)` recebe os formatos das famílias de `familias_confirmadas`, que `_estado` agora calcula antes do painel. `painel_dos_formatos` não muda.
+- Vocabulário da página: `textos.painel_sem_layout`, `painel_rotulo_sem_layout`, `painel_confirmada_sem_salvar` e `painel_rotulo_confirmada`.
+- Página, `tela.js` (fora do ESPELHO):
+  - `formatosDoPainel()` passa cada linha por `doRascunho(f)`. A linha sem layout com uma das duas frases da família sem confirmação no briefing recebe a frase e o rótulo de `familiaConfirmadaDoFormato(fid)`, lida do rascunho da página. Assim a edição que desfaz a confirmação aparece sem estado novo;
+  - janela da família: `previaDaJanela()` só usa `ed.previa` com `raiz.dataset.previa === 'pronta'`. `extraDaFamilia()` mostra o membro único com `linhaDaConferencia(m, 200)` em `.conferir-um`. `simDaFamilia(padrao)` troca o rótulo do botão sim (`pedirAto` com `{sim}` no ato `familia`);
+  - `atualizarSalvarAgora()` chama `atualizarSalvarAgoraSemFaixa()` (o corpo de antes, que guarda `destinoDoSalvar`), `atualizarFaixaDoSalvo()` e, com o passo 5 aberto, `atualizarBotoesDoPainel()`. A faixa `#faixa-salvo` aparece com painel, sem `salvoNaTela`, sem layout a refazer e sem aviso do briefing;
+  - `motivoDoPainelParado(fs, afetados)` dá a nota `#painel-motivo` e o title dos botões desligados: falta família, salve (ou "Termine o que falta e salve o briefing para montar o layout." com o "Salvar e seguir" desligado) ou nada a fazer.
+- HTML e CSS: `#painel-motivo` em `.painel-acoes` (`contain: inline-size`, para não alargar o bloco), `#faixa-salvo` depois do cabeçalho do passo 5, `.conferir-um` e `.painel-acoes .botao:disabled` (tracejado, sem fundo).
+
+Testes:
+- novo `test_tela_confirmar_e_salvar.py`, com 4 casos (cada um falha com o código da 0.30.0): a frase S6; o painel do servidor com a família confirmada no rascunho; no Chromium, a janela de 1 arquivo, a nota, a faixa, a edição que desfaz a confirmação e a faixa escondida depois de salvar; a faixa do job salvo com o passo 2 por fechar;
+- o rótulo do botão sim da janela da família mudou. Os cliques que achavam o botão pelo texto "Confirmar" passam a usar `[data-resposta=sim]`: `apoio/pagina.py`, `e2e/test_laco_correcao.py`, `e2e/test_seis_formatos.py`, `test_tela_aprovacao_soberana.py`, `test_tela_edicao.py`, `test_tela_escrita.py`, `test_tela_formatos_job.py`, `test_tela_salvar.py`, `test_tela_specs_em_lote.py` e `test_texto_como_imagem.py`;
+- `test_tela_edicao.py` confere o fim novo da frase e, com a edição do texto, "com as suas edições" e "Confirmar os 5 arquivos". `test_tela_painel.py` põe as duas frases novas na lista de textos conferidos. `apoio/vocabulario.py` leva os quatro textos novos;
+- `test_tela_estado_servido.py` troca os três shas do job derivado. Uma sonda trocou as duas frases de volta no conteúdo de agora e chegou aos shas de antes, caso a caso.
+- `test_fonte_da_tela.py` (`test_tela_js_le_a_meta_e_sai_sem_ela`) tira da conta `SELO_SEM_LAYOUT` e `SELO_CONFIRMADA`, selos antigos da página, e os comentários de bloco. Os rótulos novos `painel_rotulo_sem_layout` e `painel_rotulo_confirmada` coincidem com eles. Um mutante com a frase `painel_confirmada_sem_salvar` copiada no tela.js ainda faz o guarda falhar.
+
+Suíte inteira: 4652 passed, 9 skipped, 3 xfailed e 2 falhas. Uma era esse guarda. A outra, `test_tela_janela.py::test_janela_de_verdade_fecha_pelo_usuario_e_o_perfil_some`, abre uma janela de verdade e passou sozinha (19 passed): falha de carga da máquina.
+
+Revisão independente antes da suíte: 6 revisores e um verificador por achado, com 17 achados confirmados. Os de código estão corrigidos e têm teste. A faixa ainda diz "Você mudou escolhas" quando o salvo cai sem mudança do DA (galeria nova, versão nova do Vapt). Isso ficou para decisão do Duda.
+
 ## 0.30.0: Fala do DA, sem códigos (F2 da crítica da tela)
 
 Itens T1, T2, T3, S1, S2 e S3 da crítica de 10/12 (o S3 inclui o número dos recortes). S5 fica de fora. O S14 estava na página (`DICA_P2`), e não em `atos.py`. O bloco ESPELHO não muda, e as regras do servidor também não.

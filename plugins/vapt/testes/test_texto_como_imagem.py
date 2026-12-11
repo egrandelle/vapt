@@ -466,7 +466,7 @@ def test_passo_1_no_chromium_botao_janela_e_desfazer(job, tmp_path):
             assert 'pixels do PSD' in texto and not any(x in texto for x in PROIBIDOS)
             pg.screenshot(path=str(destino / 'passo-1-janela.png'))
             pg.evaluate('''() => Array.from(document.querySelectorAll("#confirmacao button"))
-                .find(b => b.textContent === "Confirmar").click()''')
+                .find(b => b.dataset.resposta === "sim").click()''')
             apag.esperar(pg, '() => document.documentElement.dataset.estadoAto === "feito" ? "1" : ""')
             apag.esperar(pg, '() => document.querySelector("#fontes .fonte-como-imagem") ? "1" : ""')
             assert ci.ler(job)['faces'][0]['nome_ps'] == PS

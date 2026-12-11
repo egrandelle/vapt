@@ -94,6 +94,10 @@ FOTO_0240 = {
         'copia_mudou': ('O layout copiado desta família mudou no Vapt enquanto você editava. A tela mostra agora o '
                         'que está gravado.'),
         'painel_falta_familia': 'Falta confirmar a família. Depois, clique em Salvar e seguir.',
+        'painel_sem_layout': 'Este formato ainda não tem layout. Ele espera uma decisão sua em Famílias.',
+        'painel_rotulo_sem_layout': 'Sem layout',
+        'painel_confirmada_sem_salvar': 'Família confirmada. O layout sai quando você salvar o briefing.',
+        'painel_rotulo_confirmada': 'Família confirmada',
         'dica_giro': 'Escolha o giro de cada formato no passo 1.',
         'dica_sem_familias': 'As famílias ainda não foram montadas. ',
         'dica_sem_formatos': TEXTO_DICA_SEM_FORMATOS,

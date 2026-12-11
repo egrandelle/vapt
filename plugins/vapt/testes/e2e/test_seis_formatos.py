@@ -39,7 +39,6 @@ import contextlib
 import math
 import os
 import platform
-import re
 import sys
 import time
 from datetime import datetime
@@ -227,7 +226,8 @@ def _confirmar(da, seletor):
     apag.esperar(da.pg, '() => document.querySelector(%s).disabled ? "" : "1"' % json.dumps(seletor))
     da.clicar(seletor)
     apag.esperar(da.pg, '() => document.getElementById("confirmacao").open ? "1" : ""')
-    da.pg.locator('#confirmacao button').filter(has_text=re.compile(r'^Confirmar$')).click()
+    # F3 (0.31.0): o botao sim da janela da familia diz o que confirma; o seletor e o do papel, nao o do texto
+    da.pg.locator('#confirmacao [data-resposta=sim]').click()
     da.conta['cliques'] += 1
     apag.esperar(da.pg, '() => document.documentElement.dataset.estadoAto === "feito" ? "1" : ""')
 

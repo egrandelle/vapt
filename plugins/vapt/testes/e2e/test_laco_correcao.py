@@ -250,7 +250,7 @@ def _confirmar_na_janela(pg, seletor):
     _clicar(pg, seletor)
     apag.esperar(pg, '() => document.getElementById("confirmacao").open ? "1" : ""')
     pg.evaluate('''() => Array.from(document.querySelectorAll("#confirmacao button"))
-        .find(b => b.textContent === "Confirmar").click()''')
+        .find(b => b.dataset.resposta === "sim").click()''')
     apag.esperar(pg, '() => document.documentElement.dataset.estadoAto === "feito" ? "1" : ""')
 
 

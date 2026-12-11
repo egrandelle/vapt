@@ -991,7 +991,7 @@ def test_salvar_e_seguir_no_chromium(job, modelo):
             pg.evaluate('() => document.getElementById("confirmar-familia").click()')
             apag.esperar(pg, '() => document.getElementById("confirmacao").open ? "1" : ""')
             pg.evaluate('''() => Array.from(document.querySelectorAll("#confirmacao button"))
-                .find(b => b.textContent === "Confirmar").click()''')
+                .find(b => b.dataset.resposta === "sim").click()''')
             apag.esperar(pg, '() => document.documentElement.dataset.estadoAto === "feito" ? "1" : ""')
             apag.esperar(pg, salvar + '.disabled ? "" : "1"')
             pg.evaluate(salvar + '.click()')
@@ -1000,7 +1000,7 @@ def test_salvar_e_seguir_no_chromium(job, modelo):
             assert pg.evaluate('() => document.activeElement.tagName') != 'BUTTON'
             assert 'famílias' in pg.evaluate('() => document.getElementById("confirmacao-texto").textContent')
             pg.evaluate('''() => Array.from(document.querySelectorAll("#confirmacao button"))
-                .find(b => b.textContent === "Confirmar").click()''')
+                .find(b => b.dataset.resposta === "sim").click()''')
             apag.esperar(pg, '() => document.documentElement.dataset.estadoAto === "feito" ? "1" : ""')
             apag.esperar(pg, '() => document.getElementById("salvo").hidden ? "" : "1"')
             aviso = pg.evaluate('() => document.getElementById("salvo").textContent')

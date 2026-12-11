@@ -153,7 +153,7 @@ def test_passo_1_confirma_os_valores_marcados_em_lote_no_chromium(job_email):
                 .map(n => n.textContent)''')
             assert contas and all(c.endswith('valor') or c.endswith('valores') for c in contas), contas
             pg.evaluate('''() => Array.from(document.querySelectorAll("#confirmacao button"))
-                .find(b => b.textContent === "Confirmar").click()''')
+                .find(b => b.dataset.resposta === "sim").click()''')
             apag.esperar(pg, '() => document.documentElement.dataset.estadoAto === "feito" ? "1" : ""')
             apag.esperar(pg, '() => document.getElementById("spec-lote") ? "" : "1"')
             # revisao adversarial (pedido 3): o giro em lote. Nada vem marcado; um clique do DA deixa sem giro os

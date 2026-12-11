@@ -187,8 +187,16 @@ def test_tela_js_le_a_meta_e_sai_sem_ela():
                     "'na_fila'", "'rodando'"):
         assert literal not in js, literal
     # os textos que vem da tabela nao estao mais escritos no tela.js
+    # (0.31.0: o painel ganhou os rotulos 'Sem layout' e 'Família confirmada'.
+    # Os dois ja existiam como selos da propria pagina: SELO_SEM_LAYOUT
+    # ('Sem layout ainda') e SELO_CONFIRMADA, na lista das familias. Um
+    # comentario antigo tambem cita "Sem layout". Os dois selos e os
+    # comentarios de bloco saem da conta.)
+    js_sem_selo = js.replace("const SELO_SEM_LAYOUT = 'Sem layout ainda';", '')
+    js_sem_selo = js_sem_selo.replace("const SELO_CONFIRMADA = 'Família confirmada';", '')
+    js_sem_selo = re.sub(r'/\*.*?\*/', '', js_sem_selo, flags=re.S)
     for texto in FOTO_0240['textos'].values():
-        assert texto.strip() not in js, texto
+        assert texto.strip() not in js_sem_selo, texto
     # o 'parou' fica: e o valor da pagina, nunca a situacao da tarefa comparada
     assert "'parou'" in js
 

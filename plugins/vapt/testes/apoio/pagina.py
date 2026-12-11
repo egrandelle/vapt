@@ -535,7 +535,7 @@ def confirmar_na_pagina(pg, seletor):
     pg.evaluate('s => document.querySelector(s).click()', seletor)
     esperar(pg, '() => document.getElementById("confirmacao").open ? "1" : ""')
     pg.evaluate('''() => Array.from(document.querySelectorAll("#confirmacao button"))
-        .find(b => b.textContent === "Confirmar").click()''')
+        .find(b => b.dataset.resposta === "sim").click()''')
     esperar(pg, '() => document.documentElement.dataset.estadoAto === "feito" ? "1" : ""')
 
 

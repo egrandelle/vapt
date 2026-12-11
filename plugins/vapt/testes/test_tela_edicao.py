@@ -387,6 +387,8 @@ def test_confirmar_familia_grava_no_rascunho_com_a_origem_do_disparo(job_edicao,
         codigo, c2, p = _confirmar(s, biscoito, {'familia': gid, 'versao': vid})
         assert codigo == 200 and c2 == 200
         assert 'arquivos desta família ficam confirmados' in p['texto'] and '—' not in p['texto'] and p['sim'] == 'Confirmar'
+        # F3 (S6): a frase avisa que a confirmacao cai quando a familia muda
+        assert p['texto'].endswith(ta.CAI_A_CONFIRMACAO), p['texto']
         # revisao do M7a: o dialogo diz qual versao da galeria fica confirmada
         gal = next(conteudo['previas'][x]['galeria'] for x in conteudo['familias'][gid]['formatos']
                    if conteudo['previas'][x].get('galeria'))
@@ -615,9 +617,13 @@ def test_edicao_da_familia_no_chromium(job_edicao, conteudo):
             pg.evaluate('() => document.getElementById("confirmar-familia").click()')
             apag.esperar(pg, '() => document.getElementById("confirmacao").open ? "1" : ""')
             assert pg.evaluate('() => document.activeElement.tagName') != 'BUTTON'
-            assert '5 arquivos' in pg.evaluate('() => document.getElementById("confirmacao-texto").textContent')
+            texto = pg.evaluate('() => document.getElementById("confirmacao-texto").textContent')
+            # F3 (S6): com a edicao do texto, a frase de varios arquivos cita as edicoes e avisa que a confirmacao cai
+            assert '5 arquivos' in texto and ' com as suas edições' in texto and texto.endswith(ta.CAI_A_CONFIRMACAO), texto
+            assert pg.evaluate('() => document.querySelector("#confirmacao [data-resposta=sim]").textContent') == \
+                'Confirmar os 5 arquivos'
             pg.evaluate('''() => Array.from(document.querySelectorAll("#confirmacao button"))
-                .find(b => b.textContent === "Confirmar").click()''')
+                .find(b => b.dataset.resposta === "sim").click()''')
             apag.esperar(pg, '() => document.documentElement.dataset.estadoAto === "feito" ? "1" : ""')
             f = alei.rascunho_gravado(job_edicao)['familias'][gid]
             assert f['confirmada'] is True and f['confirmacao']['origem'] == mb.ORIGEM_FIXTURE

@@ -1243,6 +1243,7 @@
       const perigo = !!(dados && dados.acao === 'remover');
       return confirmarNaJanela(Object.assign({}, p, extra ? { extra: extra,
         larga: nome === 'familia' } : {},
+        nome === 'familia' ? { sim: simDaFamilia(p.sim) } : {},
         { perigo: perigo })).then(function (sim) {
         if (!sim) {
           if (estrutura) soltarAtoDaEstrutura(estrutura.emVoo);
@@ -2741,7 +2742,38 @@
     const b = document.getElementById('salvar-seguir');
     if (b.getAttribute('aria-busy') === 'true') { b.disabled = true; b.textContent = TRABALHANDO; }
   }
+  /* F3 da critica de 10/12 (5.2): o passo 5 diz quando o DA mudou escolhas depois do briefing salvo. O render e a
+     aprovacao seguem o briefing salvo (regra); a faixa so diz isso e leva ao Salvar ou ao que falta antes dele */
+  const FAIXA_SALVO = 'Você mudou escolhas depois de salvar. O render ainda usa o briefing salvo. ';
+  const FAIXA_SALVE = 'Salve de novo para ele usar a mudança.';
+  const FAIXA_TERMINE = 'Termine o que falta e salve de novo.';
+  let destinoDoSalvar = null;
   function atualizarSalvarAgora() {
+    destinoDoSalvar = null;
+    atualizarSalvarAgoraSemFaixa();
+    atualizarFaixaDoSalvo();
+    // a nota do passo 5 depende do "Salvar e seguir" ligado ou nao
+    if (estado && estado.painel && !document.getElementById('passo-formatos').hidden) atualizarBotoesDoPainel();
+  }
+  function atualizarFaixaDoSalvo() {
+    const f = document.getElementById('faixa-salvo');
+    const b = document.getElementById('salvar-seguir');
+    const avisos = (estado && estado.briefing && estado.briefing.avisos) || [];
+    // so com briefing salvo (o painel tem formatos); o briefing desatualizado e o layout a refazer tem aviso proprio
+    f.hidden = !(escrita && estado && formatosDoPainel().length && !salvoNaTela && !layoutsARefazer().length &&
+      !avisos.length);
+    if (f.hidden) return;
+    const pronto = !b.disabled;
+    document.getElementById('faixa-salvo-texto').textContent = FAIXA_SALVO + (pronto ? FAIXA_SALVE : FAIXA_TERMINE);
+    const ir = document.getElementById('faixa-salvo-ir');
+    const destino = destinoDoSalvar;
+    ir.hidden = !pronto && !destino;
+    ir.textContent = pronto ? 'Ir até Salvar' : 'Ir até lá';
+    ir.onclick = function () {
+      if (pronto) { b.scrollIntoView({ block: 'nearest' }); b.focus(); } else if (destino) irPara(destino);
+    };
+  }
+  function atualizarSalvarAgoraSemFaixa() {
     const b = document.getElementById('salvar-seguir');
     const dica = document.getElementById('dica-acoes');
     const aviso = document.getElementById('salvo');
@@ -2826,6 +2858,7 @@
       irDica.hidden = false;
       irDica.onclick = function () { irPara(destino); };
     }
+    destinoDoSalvar = destino;
   }
   /* o passo 2 ou o Design system mudou: as familias confirmadas voltam a pedir confirmacao (o servidor faz o mesmo,
      vapt.tela.rascunho.gravar), e o passo 3, montado com o passo 2 de quando a tela abriu (vapt.tela.estado),
@@ -3872,6 +3905,13 @@
      (o servidor manda em x.nome, com o id so quando duas medidas sao iguais) e o giro. O id interno fica so nos
      data-atributos */
   function medidaDoArquivo(x, fid) { return x ? (x.nome || dimensao(x.largura, x.altura)) : fid; }
+  /* F3 da critica de 10/12 (4.5): o botao da janela de confirmar diz o que confirma; sem a previa, o do servidor */
+  function simDaFamilia(padrao) {
+    const r = previaDaJanela();
+    if (!r) return padrao;
+    return r.membros.length === 1 ? 'Confirmar a família ' + nomeDoArquivo(r.membros[0].formato) :
+      'Confirmar os ' + r.membros.length + ' arquivos';
+  }
   function nomeDoArquivo(fid) {
     const x = formatoDaFamilia(fid) || formatoDoJob(fid);
     // x.nome (estado.nomes_dos_arquivos) ja traz o giro; so a medida montada aqui ganha o giro
@@ -5410,14 +5450,14 @@
     if (n.igual) partes.push(n.igual === 1 ? '1 igual ao seu' : n.igual + ' iguais ao seu');
     return { n: n, texto: partes.length ? listaDeNomes(partes) + '.' : '' };
   }
-  function linhaDaConferencia(m) {
+  function linhaDaConferencia(m, lado) {
     const s = seloDaCopia(m);
     const li = el('li', null, 'conferir-item');
     li.dataset.situacao = s.tipo;
     li.dataset.formato = m.formato;
     const q = el('div', null, 'conferir-quadro');
     const mini = el('div', null, 'mini-palco');
-    caixaMini(mini, m.palco.largura, m.palco.altura, 72, 72);
+    caixaMini(mini, m.palco.largura, m.palco.altura, lado || 72, lado || 72);
     q.appendChild(mini);
     li.appendChild(q);
     const t = el('div', null, 'conferir-textos');
@@ -5429,9 +5469,25 @@
     desenharPalco(mini, m.palco, { miniatura: true });
     return li;
   }
-  function extraDaFamilia() {
+  /* F3 da critica de 10/12 (4.5): a familia de 1 arquivo tambem mostra o arquivo como vai sair, maior, com as
+     edicoes (a mesma previa do "Salvar e seguir") */
+  const LADO_DA_CONFERENCIA_UNICA = 200;
+  /* a previa da janela so quando ela esta pronta: depois de uma previa que falhou, a de antes nao tem a ultima edicao,
+     e a janela fica so com o texto do servidor */
+  function previaDaJanela() {
     const r = ed.previa;
-    if (!r || r.membros.length < 2) return null;
+    return r && r.membros.length && raiz.dataset.previa === 'pronta' ? r : null;
+  }
+  function extraDaFamilia() {
+    const r = previaDaJanela();
+    if (!r) return null;
+    if (r.membros.length === 1) {
+      const um = el('div', null, 'conferir conferir-um');
+      const lista = el('ol', null, 'conferir-lista');
+      lista.appendChild(linhaDaConferencia(r.membros[0], LADO_DA_CONFERENCIA_UNICA));
+      um.appendChild(lista);
+      return um;
+    }
     const caixa = el('div', null, 'conferir');
     const c = contagemDaFamilia(r.membros);
     const topo = el('div', null, 'conferir-topo');
@@ -7452,7 +7508,21 @@
     Object.keys(attrs).forEach(function (k) { n.setAttribute(k, attrs[k]); });
     return n;
   }
-  function formatosDoPainel() { return (estado && estado.painel && estado.painel.formatos) || []; }
+  /* F3 da critica de 10/12 (S4): o formato sem layout de familia sem confirmacao no briefing segue a confirmacao do
+     rascunho da pagina. Confirmada, espera o "Salvar e seguir"; desfeita por uma edicao, espera a confirmacao. O
+     servidor manda uma das duas frases, e a pagina mostra a de agora, sem esperar um estado novo (a edicao grava o
+     rascunho sem montar o estado de novo) */
+  function doRascunho(f) {
+    if (f.situacao !== V.codigos.SITUACAO_SEM_DERIVACAO ||
+        (f.motivo !== V.textos.painel_sem_layout && f.motivo !== V.textos.painel_confirmada_sem_salvar)) return f;
+    const conf = familiaConfirmadaDoFormato(f.id);
+    return Object.assign({}, f, {
+      rotulo: conf ? V.textos.painel_rotulo_confirmada : V.textos.painel_rotulo_sem_layout,
+      motivo: conf ? V.textos.painel_confirmada_sem_salvar : V.textos.painel_sem_layout });
+  }
+  function formatosDoPainel() {
+    return ((estado && estado.painel && estado.painel.formatos) || []).map(doRascunho);
+  }
   function formatoDoPainel(fid) { return formatosDoPainel().find(function (f) { return f.id === fid; }) || null; }
   function nomeDoFormato(fid) { const f = formatoDoPainel(fid); return f ? f.nome : fid; }
   function listaDeNomes(ns) { return ns.length <= 1 ? ns.join('') : ns.slice(0, -1).join(', ') + ' e ' + ns[ns.length - 1]; }
@@ -7577,6 +7647,34 @@
   // (vapt.tela.estado.FALTA_CONFIRMAR_A_FAMILIA). Com o render desligado, "Renderize os formatos primeiro" mandaria o
   // DA a um botao travado
   const PAINEL_FALTA_FAMILIA = V.textos.painel_falta_familia;
+  /* F3 da critica de 10/12 (5.3): com os botoes desligados, uma nota a vista diz por que (o title continua) */
+  const PAINEL_SALVE_PARA_O_LAYOUT = 'Salve o briefing para montar o layout.';
+  const PAINEL_NADA_A_FAZER = 'Nada a renderizar nem a aprovar agora.';
+  const PAINEL_TERMINE_E_SALVE = 'Termine o que falta e salve o briefing para montar o layout.';
+  function familiaConfirmadaDoFormato(fid) {
+    for (const o of ((estado && estado.orientacoes) || [])) {
+      for (const g of o.grupos) {
+        if (g.composicoes.some(function (c) { return c.formatos.some(function (x) { return x.id === fid; }); })) {
+          const f = rascunho.familias[g.id];
+          return !!(f && f.confirmada);
+        }
+      }
+    }
+    return false;
+  }
+  function motivoDoPainelParado(fs, afetados) {
+    if (afetados.length || fs.some(function (f) { return f.pode_aprovar; })) return '';
+    const semConfirmar = function (f) { return f.situacao === V.codigos.FAMILIA_SEM_CONFIRMACAO; };
+    // a familia sem confirmacao no briefing e no rascunho: confirmar primeiro
+    if (fs.some(function (f) {
+      return f.motivo === V.textos.painel_sem_layout || (semConfirmar(f) && !familiaConfirmadaDoFormato(f.id));
+    })) return PAINEL_FALTA_FAMILIA;
+    // confirmada so no rascunho: o layout sai ao salvar. Com o "Salvar e seguir" desligado, falta outra coisa antes
+    if (fs.some(function (f) { return f.motivo === V.textos.painel_confirmada_sem_salvar || semConfirmar(f); })) {
+      return document.getElementById('salvar-seguir').disabled ? PAINEL_TERMINE_E_SALVE : PAINEL_SALVE_PARA_O_LAYOUT;
+    }
+    return PAINEL_NADA_A_FAZER;
+  }
   function atualizarBotoesDoPainel() {
     const fs = formatosDoPainel();
     const ocupado = pn.ocupado || tarefaViva(estado && estado.tarefa);
@@ -7608,13 +7706,18 @@
     t.disabled = !escrita || ocupado || !podem.length;
     // revisao do 0.9.2: o botao desligado diz por que, no title (o mesmo texto vale para o leitor de tela)
     const algumAprova = podem.length > 0;
-    // nada pede render e algum formato espera a confirmacao da familia: o title manda confirmar, nao renderizar
-    const nadaAprova = !afetados.length && fs.some(function (f) { return f.situacao === V.codigos.FAMILIA_SEM_CONFIRMACAO; }) ?
-      PAINEL_FALTA_FAMILIA : PAINEL_NADA_A_APROVAR;
+    // nada pede render e algum formato espera a confirmacao da familia: o title manda confirmar, nao renderizar;
+    // F3 (5.3): todos sem layout com a familia confirmada mandam salvar, e a mesma frase fica a vista
+    const parado = motivoDoPainelParado(fs, afetados);
+    const nadaAprova = parado || PAINEL_NADA_A_APROVAR;
+    const nota = document.getElementById('painel-motivo');
+    nota.textContent = escrita && !ocupado ? parado : '';
+    nota.hidden = !nota.textContent;
     // ligado, o title diz o que "todos" quer dizer: os que pedem render; o renderizado e o aprovado ficam como estao
     r.title = !r.disabled ? 'Renderiza ' + (afetados.length === 1 ? 'o formato que pede' : 'os ' + afetados.length +
       ' formatos que pedem') + ' render. Os já renderizados e os aprovados ficam como estão.' :
-      (!escrita ? PAINEL_SO_VER : (ocupado ? PAINEL_OCUPADO : PAINEL_SEM_AFETADOS));
+      (!escrita ? PAINEL_SO_VER : (ocupado ? PAINEL_OCUPADO :
+        (parado || PAINEL_SEM_AFETADOS)));
     a.title = !a.disabled ? '' : (!escrita ? PAINEL_SO_VER : (ocupado ? PAINEL_OCUPADO :
       (algumAprova ? PAINEL_MARQUE : nadaAprova)));
     t.title = !t.disabled ? '' : (!escrita ? PAINEL_SO_VER : (ocupado ? PAINEL_OCUPADO : nadaAprova));
