@@ -30,7 +30,10 @@ JS_CAMPO = '''i => {
 }'''
 
 
-def _centro(pg, eid):
+def _centro(pg, eid, rolar=False):
+    if rolar:
+        pg.evaluate('i => document.querySelector(\'#palco .rotulo[data-elemento="\' + i + \'"]\')'
+                    '.scrollIntoView({block: "center", inline: "center"})', eid)
     return pg.evaluate('i => { const r = document.querySelector(\'#palco .rotulo[data-elemento="\' + i + \'"]\')'
                        '.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }', eid)
 
@@ -201,11 +204,12 @@ def test_texto_no_palco_pelo_teclado_recusa_e_clique_fora(relato, tmp_path):
         pg.evaluate('() => document.getElementById("aproximar").click()')  # sincrono: zoom chama reajustar
         v = pg.evaluate(JS_CAMPO, titulo)
         assert abs(v['esq'] - v['esqTexto']) <= 2 and v['topo'] < v['base'] < v['topo'] + v['linha'], v
-        # o clique fora (no logo) aplica: o titulo continua escolhido e o logo nao anda
+        # o clique fora (no logo) aplica: o titulo continua escolhido e o logo nao anda. F1 (4.1, 10/12): o Ajustar
+        # enquadra a peca, e o Aproximar a partir dele leva o logo para fora da vista; o palco rola ate ele
         pg.evaluate('() => document.querySelector("%s").focus()' % CAMPO)
         pg.keyboard.press('Control+a')
         pg.keyboard.type('HOX')
-        x, y = _centro(pg, logo)
+        x, y = _centro(pg, logo, rolar=True)
         pg.mouse.click(x, y)
         apag.esperar(pg, '() => document.querySelector("%s") ? "" : "1"' % CAMPO)
         apag.esperar_salvo(pg)
@@ -213,7 +217,7 @@ def test_texto_no_palco_pelo_teclado_recusa_e_clique_fora(relato, tmp_path):
         assert [(e['acao'], e.get('texto')) for e in edicoes] == [('texto', 'HOX')], edicoes
         assert pg.evaluate('() => document.querySelector("#palco .rotulo.selecionado").dataset.elemento') == titulo
         # o duplo clique no logo nao abre nada
-        x, y = _centro(pg, logo)
+        x, y = _centro(pg, logo, rolar=True)
         pg.mouse.dblclick(x, y)
         apag.quadros(pg)  # o tratador do gesto e o que ele agenda ja rodaram
         assert not aberto(pg)
@@ -231,7 +235,7 @@ def test_texto_no_palco_pelo_teclado_recusa_e_clique_fora(relato, tmp_path):
         apag.esperar_salvo(pg)
         assert [e['acao'] for e in _edicoes(ted, job, gid)] == ['texto', 'mover']
         # o duplo clique tremido no titulo abre o campo e nao grava mover
-        x, y = _centro(pg, titulo)
+        x, y = _centro(pg, titulo, rolar=True)
         pg.mouse.move(x, y)
         pg.mouse.down()
         pg.mouse.move(x + 2, y)  # numero-neutro: 2 px de tela
@@ -291,6 +295,11 @@ def test_rotulo_cobre_o_texto_que_cresceu_e_o_duplo_clique_ali_abre_o_campo(rela
 @pytest.mark.skipif(sys.platform != 'win32', reason='o isolador dos filhos roda no Windows')
 def test_no_970_o_campo_fica_legivel_e_a_etiqueta_do_logo_nao_tapa_o_titulo(relato, tmp_path):
     def corpo(pg, job, gid, titulo, logo):
+        # F1 (4.7, 10/12): os nomes abrem desligados; aqui o "Nomes" fica ligado, para a etiqueta do logo aparecer.
+        # F1 (4.1): o Ajustar enquadra a peca; o "Ver o que passa da borda" volta a exibicao do relato, com o mundo inteiro
+        assert pg.evaluate('() => document.getElementById("ver-sangria").hidden') is False
+        pg.evaluate('() => { document.getElementById("ver-nomes").click(); document.getElementById("ver-sangria").click(); }')
+        apag.quadros(pg)
         x, y = _centro(pg, titulo)
         # no 970x250 ajustado, a etiqueta do logo cobre o meio do titulo; o duplo clique passa por ela
         em_cima = pg.evaluate('''([x, y]) => { const n = document.elementFromPoint(x, y);

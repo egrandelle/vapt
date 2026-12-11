@@ -1536,6 +1536,21 @@ img.peca { user-select: none; pointer-events: none; }
 .escala[data-sangria~="esquerda"]::before { border-left-width: 1.5px; }
 .escala[data-sangria~="direita"]::before { border-right-width: 1.5px; }
 .limpo .escala.com-sangria::before { display: none; }
+/* F1 (4.1): enquadrada a peca, o tracejado da sangria sai (a caixa tem a medida da peca), e o que passa da borda fica
+   cortado pela beira do palco, sem rolagem */
+.escala.na-peca::before { display: none; }
+.area-palco.enquadra-peca { overflow: clip; }
+/* F1 (4.4): a faixa no meio do palco enquanto a previa nao chega */
+.espera-palco {
+  position: absolute; inset: 0; margin: auto; width: fit-content; height: fit-content; max-width: 80%;
+  display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 18px;
+  background: var(--seg); color: var(--text); border-radius: 10px; box-shadow: var(--seg-sh); text-align: center;
+}
+.espera-palco[hidden] { display: none; }
+/* revisao da F1: enquanto a previa nova monta, o desenho de antes fica apagado, para nao passar pelo arquivo novo */
+.area-palco.montando > .escala, .area-palco.montando > .aviso-apoio { opacity: 0.25; }
+.espera-palco p { margin: 0; font-size: var(--t-13); }
+.espera-palco[data-tipo="erro"] p { color: var(--bad); font-weight: 600; }
 .moldura { position: absolute; outline: 1px solid color-mix(in srgb, var(--text) 35%, transparent); pointer-events: none; }
 /* nas Funcoes e no Design system a peca e o KV inteiro: a borda dela e a do papel (--paper), sem o fio forte. Nas
    Familias o fio fica, porque marca o formato sobre a sangria */
@@ -1580,7 +1595,12 @@ img.peca { user-select: none; pointer-events: none; }
 .rotulo.destaque .etiqueta { background: var(--acao); color: var(--on-acao); box-shadow: none; }
 .limpo .rotulo, .limpo .fora, .limpo .fantasma { display: none; }
 /* Nomes desligado: so as etiquetas saem; a caixa de cada elemento continua para o clique, e o escolhido mantem o nome */
-.sem-nomes .rotulo:not(.selecionado):not(.no-grupo):not(.destaque) .etiqueta { display: none; }
+/* F1 (4.7): sem os nomes, a etiqueta aparece no elemento sob o mouse, no que tem o foco e no escolhido. Escondida pela
+   visibilidade, ela guarda a medida e o lugar (separarEtiquetas); a que so aparece no mouse nao pega o clique nem o
+   arraste, que ficam com o elemento */
+.sem-nomes .rotulo:not(.selecionado):not(.no-grupo):not(.destaque) .etiqueta { pointer-events: none; }
+.sem-nomes .rotulo:not(.selecionado):not(.no-grupo):not(.destaque):not(:hover):not(:focus) .etiqueta { visibility: hidden; }
+.sem-nomes .rotulo:hover .etiqueta.etiqueta-encoberta, .sem-nomes .rotulo:focus .etiqueta.etiqueta-encoberta { visibility: visible; }
 .limpo .mundo { clip-path: var(--recorte-limpo); }
 
 /* ---------------------------------------------------------------- movimento: so transform e opacidade */

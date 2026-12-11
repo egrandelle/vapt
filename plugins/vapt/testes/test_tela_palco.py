@@ -337,19 +337,21 @@ def test_palco_no_chromium_sem_janela(job_palco):
             assert pg.evaluate('() => document.querySelectorAll("#palco .fantasma").length') == 0
             assert SELO_PROPOSTA in pg.evaluate('() => document.getElementById("selo-palco").textContent')
             assert SELO_APOIO not in pg.evaluate('() => document.getElementById("palco").textContent')
-            # Nomes esconde as etiquetas e deixa as caixas para o clique; a do escolhido continua (pedido de 11/11)
-            etq = '() => getComputedStyle(document.querySelector("#palco .rotulo .etiqueta")).display'
+            # Nomes esconde as etiquetas e deixa as caixas para o clique; a do escolhido continua (pedido de 11/11). F1
+            # (4.7, 10/12): na tela que edita o palco abre com os nomes desligados; nesta, so para ver, o palco nao
+            # responde ao mouse e os nomes abrem ligados. Escondida, a etiqueta guarda a medida (visibility)
+            etq = '() => getComputedStyle(document.querySelector("#palco .rotulo .etiqueta")).visibility'
             assert pg.evaluate('() => document.getElementById("ver-nomes").getAttribute("aria-pressed")') == 'true'
-            assert pg.evaluate(etq) != 'none'
+            assert pg.evaluate(etq) != 'hidden'
             pg.evaluate('() => document.getElementById("ver-nomes").click()')
             assert pg.evaluate('() => document.getElementById("ver-nomes").getAttribute("aria-pressed")') == 'false'
-            assert pg.evaluate(etq) == 'none'
+            assert pg.evaluate(etq) == 'hidden'
             assert pg.evaluate('() => getComputedStyle(document.querySelector("#palco .rotulo")).display') != 'none'
             pg.evaluate('() => document.querySelector("#palco .rotulo").classList.add("selecionado")')
-            assert pg.evaluate(etq) != 'none'
+            assert pg.evaluate(etq) != 'hidden'
             pg.evaluate('() => document.querySelector("#palco .rotulo").classList.remove("selecionado")')
             pg.evaluate('() => document.getElementById("ver-nomes").click()')
-            assert pg.evaluate(etq) != 'none'
+            assert pg.evaluate(etq) != 'hidden'
             # ver limpo esconde rotulos e fantasmas
             pg.evaluate('() => document.getElementById("ver-limpo").click()')
             assert pg.evaluate('() => getComputedStyle(document.querySelector("#palco .rotulo")).display') == 'none'
@@ -460,10 +462,15 @@ def test_tinta_do_texto_no_palco_e_a_do_render_sem_corte(job_duas_linhas):
 
 
 def _escala_de_ajustar(pg):
+    # F1 (4.1, 10/12): o Ajustar enquadra a peca (a medida do formato, na frase da medida), e nao o mundo com o que
+    # passa da borda; o "Ver o que passa da borda" volta ao mundo inteiro
     return pg.evaluate('() => { const a = document.getElementById("palco");'
                        ' const m = a.querySelector(".mundo");'
-                       ' return Math.min((a.clientWidth - 40) / parseFloat(m.style.width),'
-                       ' (a.clientHeight - 40) / parseFloat(m.style.height)); }')
+                       ' const n = document.getElementById("medida-palco").textContent.match(/\\d[\\d.]*/g)'
+                       '   .slice(0, 2).map(x => parseFloat(x.replace(/\\./g, "")));'
+                       ' const sangria = document.getElementById("ver-sangria").getAttribute("aria-pressed") === "true";'
+                       ' const W = sangria ? parseFloat(m.style.width) : n[0], H = sangria ? parseFloat(m.style.height) : n[1];'
+                       ' return Math.min((a.clientWidth - 40) / W, (a.clientHeight - 40) / H); }')
 
 
 def test_cada_palco_abre_em_ajustar(job_duas_linhas):
@@ -581,6 +588,13 @@ def base(base_da_tela):
     return base_da_tela
 
 
+def _ligar_nomes(pg):
+    """F1 (4.7, 10/12): os nomes do palco abrem desligados; os testes que medem as etiquetas ligam o "Nomes"."""
+    if pg.evaluate('() => document.getElementById("ver-nomes").getAttribute("aria-pressed")') != 'true':
+        pg.evaluate('() => document.getElementById("ver-nomes").click()')
+    apag.quadros(pg)
+
+
 JS_CURSOR_DA_ETIQUETA = """i => { const e = document.querySelector('#palco .rotulo[data-elemento="' + i + '"] .etiqueta');
   return getComputedStyle(e).cursor; }"""
 
@@ -607,6 +621,7 @@ JS_PALCO_ETIQUETAS = '''() => { const a = document.getElementById("palco"), r = 
     if (w > 2 && h > 2) sobre.push([vis[i].textContent, vis[j].textContent]);
   }
   return {n: vis.length, vista: a.dataset.vista, rola: [a.scrollWidth, a.clientWidth, a.scrollHeight, a.clientHeight],
+    corta: getComputedStyle(a).overflowX === "clip" && getComputedStyle(a).overflowY === "clip",
     fora: vis.filter((n, k) => cx[k][0] < l - 1 || cx[k][2] > l + a.clientWidth + 1 || cx[k][1] < t - 1 ||
       cx[k][3] > t + a.clientHeight + 1).map(n => n.textContent), sobre: sobre}; }'''
 
@@ -619,6 +634,7 @@ def test_etiquetas_do_palco_nao_se_encavalam(base, pw, tmp_path):
         apag.esperar(pg, '() => document.getElementById("palco").dataset.pronto || ""', teto_s=20)
         # com o movimento reduzido nada anima; os quadros deixam passar o reajuste do ResizeObserver
         apag.quadros(pg)
+        _ligar_nomes(pg)
         pares = pg.evaluate('''() => { const e = Array.from(document.querySelectorAll("#palco .etiqueta"))
             .filter(n => n.getClientRects().length && getComputedStyle(n).visibility !== "hidden");
           const out = [];
@@ -684,6 +700,7 @@ def test_lupa_ponto_nas_etiquetas_e_quadro_do_palco(base, pw, tmp_path):
         apag.passo(pg, 'pecas')
         apag.esperar(pg, '() => document.getElementById("palco").dataset.pronto || ""', teto_s=20)
         apag.quadros(pg)
+        _ligar_nomes(pg)
         etiquetas = pg.evaluate(JS_ETIQUETAS)
         assert etiquetas, etiquetas
         branco = pg.evaluate(amol.JS_COR, '--on-acao')
@@ -718,6 +735,8 @@ def test_etiqueta_com_ponto_nunca_sai_do_palco_na_faixa_estreita(job_galeria, pw
     for largura, altura in ((1024, 768), (1280, 800)):  # numero-neutro: as janelas do Duda
         with apag.Tela(pw, job, largura, altura) as pg:
             apag.passo(pg, 'pecas')
+            apag.esperar(pg, '() => document.getElementById("palco").dataset.pronto || ""', teto_s=20)
+            _ligar_nomes(pg)
             for fid in ('faixa', 'quadrado'):
                 apag.abrir(pg, estado, fid)
                 apag.esperar(pg, '() => document.documentElement.dataset.previa === "pronta" ? "1" : ""')
@@ -725,7 +744,13 @@ def test_etiqueta_com_ponto_nunca_sai_do_palco_na_faixa_estreita(job_galeria, pw
                 r = pg.evaluate(JS_PALCO_ETIQUETAS)
                 assert r['n'] > 0 and r['vista'] == 'ajustar', (largura, fid, r)
                 assert r['fora'] == [] and r['sobre'] == [], (largura, fid, r)
-                assert r['rola'][0] <= r['rola'][1] and r['rola'][2] <= r['rola'][3], (largura, fid, r)
-                s = pg.evaluate(amol.JS_SANGRIA)
-                if s['n']:
+                # F1 (4.1, 10/12): enquadrada a peca, o palco corta o que passa da borda (overflow: clip), sem rolagem
+                assert r['corta'] or (r['rola'][0] <= r['rola'][1] and r['rola'][2] <= r['rola'][3]), (largura, fid, r)
+                # F1 (4.1, 10/12): o Ajustar enquadra a peca, e o tracejado volta com o "Ver o que passa da borda"
+                if pg.evaluate(amol.JS_SANGRIA)['n']:
+                    pg.evaluate('() => document.getElementById("ver-sangria").click()')
+                    apag.quadros(pg)
+                    s = pg.evaluate(amol.JS_SANGRIA)
                     amol.conferir_traco(s, pg.evaluate(amol.JS_COR, '--bleed-stroke'))
+                    pg.evaluate('() => document.getElementById("ver-sangria").click()')
+                    apag.quadros(pg)

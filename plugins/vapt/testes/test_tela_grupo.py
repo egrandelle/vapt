@@ -405,6 +405,9 @@ def test_escolher_varios_ligado_deixa_arrastar_o_grupo(job_escala, conteudo_esca
 def test_retangulo_comeca_na_etiqueta_do_elemento_nao_escolhido(job_escala, conteudo_escala):  # noqa: F811
     job, grupo = job_escala['job'], job_escala['grupo']
     with apag.tela(conteudo_escala, job, 2048, 720) as (_srv, pg, gid):  # numero-neutro: a tela do Duda (decisao 157)
+        # F1 (4.7, 10/12): os nomes abrem desligados; o arraste pela etiqueta vale com o "Nomes" ligado
+        pg.evaluate('() => document.getElementById("ver-nomes").click()')
+        apag.quadros(pg)
         p = pg.evaluate(JS_NA_ETIQUETA, grupo[0])
         assert p, 'a etiqueta da garrafa fica coberta'
         fim = pg.evaluate('() => { const r = document.getElementById("palco").getBoundingClientRect();'

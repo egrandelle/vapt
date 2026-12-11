@@ -2,6 +2,27 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.29.0 (10/12/2026): Famílias confiáveis
+
+Fatia F1 da crítica da tela, aprovada pelo Duda em 10/12. Só a página muda. Nenhuma frase do servidor muda.
+
+- O cartão de cada família mostra a versão escolhida. Sem escolha, ele mostra a mesma versão que o palco abre.
+- A família confirmada ganha o selo "Confirmada" no cartão. A galeria diz "Versão N confirmada. Trocar de versão pede nova confirmação.". Trocar de versão tira a confirmação, e o cartão e a galeria voltam ao que eram.
+- A aba Famílias diz quantas estão confirmadas, por exemplo "Famílias 1 de 4".
+- O palco abre com os nomes desligados. O nome aparece no elemento sob o mouse e no elemento escolhido. O botão "Nomes" liga todos, como antes.
+- Enquanto a prévia não chega, o palco diz "Montando a prévia do X.". Depois de 5 segundos, ele avisa que ainda está montando e que o DA pode abrir outra família. Se a prévia falha, ele diz "A prévia não veio." e oferece "Tentar de novo".
+- O "Ajustar" enquadra a peça, e não o que passa da borda. A peça fica maior no palco. O que passa da borda fica cortado na beira do palco. O botão novo "Ver o que passa da borda" mostra tudo de novo. Ele só aparece quando a peça passa da borda.
+- Em 1280x800, a barra do palco corta o fim das frases do selo e da medida, com reticências. O Duda decidiu deixar assim.
+- Uma revisão independente achou defeitos nesta versão antes do commit, já corrigidos:
+  - "Tentar de novo" abria o arquivo da primeira espera, e não o de agora;
+  - o aviso "Ainda montando" de uma espera antiga aparecia cedo numa espera nova;
+  - enquanto a prévia nova monta, o desenho de antes fica apagado, e o palco volta ao topo, com a faixa à vista;
+  - um clique na galeria da família de antes, enquanto a nova monta, gravava a versão na família nova;
+  - o cartão cuja prévia falhou pedia a prévia de novo a cada edição;
+  - o primeiro "Aproximar" a partir do "Ajustar" levava a vista ao canto do que passa da borda; agora ele fica no meio da peça;
+  - com os nomes desligados, a etiqueta que aparece no mouse ficava do lado errado e pegava o clique e o arraste do elemento de cima. Agora ela guarda o lugar e deixa o clique com o elemento. Ela também aparece no elemento com o foco do teclado;
+  - na janela só para ver, o palco não responde ao mouse: ali os nomes abrem ligados.
+
 ## 0.28.2 (10/12/2026): a prévia do passo 5 mostra o texto editado
 
 Relato do Duda (F9): o texto quebrado com Enter no editor aparecia sem a quebra no passo 5, "Render e aprovação".

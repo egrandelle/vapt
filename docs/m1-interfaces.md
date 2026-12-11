@@ -3547,3 +3547,45 @@ Testes: `test_tela_previa_salva_texto_editado.py`, com o título do relato:
 A guarda do estado servido (`test_tela_estado_servido.py`) estava quebrada desde a 0.28.1, que não a rodou. Com o editor da 0.28.0 e a F9, a guarda antiga passa inteira. A diferença é só `copiar_de` da família separada pelo tamanho, que agora lista o 1080x1920 (decisão 243). Trocados os shas de `derivado_montar`, `derivado_recarregar`, `salvo_montar`, `salvo_atalho_do_passo_3` e `salvo_recarregar_do_atalho`.
 
 Na suíte inteira da 0.28.2, `test_item7_compat.py` falhou no caso `copia/em_pe/v1080x1350/v2160x3840/edicoes`. Com o motor de antes da 0.28.0, o caso passa: a diferença é a decisão 242 (a cópia dobra a escala do 1080x1350 para o 2160x3840). O oráculo não foi regravado. O caso entrou em `MUDADOS_DE_PROPOSITO`, como falha esperada estrita, por decisão do Duda em 10/12.
+
+
+
+## 0.29.0: Famílias confiáveis (F1 da crítica da tela)
+
+Itens 4.1, 4.2, 4.3, 4.4, 4.7 e T5 da crítica de 10/12. Só `tela/tela.js`, `tela.html` e `tela.css` mudam, fora do bloco ESPELHO. O estado servido e a guarda `test_tela_estado_servido.py` ficam iguais.
+
+- 4.2 e 4.3, o cartão da família (`tela.js`):
+  - `versaoDoCartao(g, m)`: a versão do rascunho; sem ela, a primeira sem `falhas`, e só então a primeira, como o palco;
+  - `tipoDoCartao(g)`: `confirmada` quando o rascunho tem a família confirmada; senão, `seloDoGrupo`. Novo `SELOS_CURTOS.confirmada`;
+  - `pintarCartao` e `atualizarCartoes`: o selo e a miniatura são repintados, e a miniatura só é redesenhada quando a variante muda. Chamados por `escolherNoRascunho` e `atualizarBotaoFamilia`;
+  - `travarGaleria`: com a família confirmada, a nota da galeria é `notaGaleriaConfirmada(ordem)`.
+- T5: `marcarAbas` põe `span.aba-progresso` na aba das Famílias, com as confirmadas sobre o total, só na tela que escreve.
+- 4.7: `vista.nomes` começa `false`, e `#ver-nomes` começa com `aria-pressed="false"`. O CSS mostra a etiqueta no `:hover`. Ligar "Nomes" chama `reajustar(palco)`, para `separarEtiquetas` medir as etiquetas que estavam escondidas.
+- 4.4: `faixaDeEspera(area, fid, tipo)`, com `#espera-palco` (role status) e o botão `#espera-palco-tentar`. Os tipos são `montando`, `longa` (depois de `ESPERA_LONGA_MS = 5000`) e `erro`. A frase de erro antiga no `nome-palco` sai.
+- 4.1: em `ajustar`, fora do zoom, o palco escala pela medida da peça (`naPeca`), com a caixa `.escala.na-peca` e o mundo deslocado por `x0`, `y0`. A área `.area-palco.enquadra-peca` corta com `overflow: clip`, sem rolagem. `vista.sangria`, ligado por `#ver-sangria`, volta ao mundo inteiro. O botão fica escondido sem lados de sangria.
+
+Testes:
+- novo `test_tela_familias_confiaveis.py`, com 5 casos, no job da galeria;
+- `test_tela_palco.py`: "Nomes" começa desligado; `_escala_de_ajustar` usa a medida da peça; os testes que medem etiquetas ligam "Nomes"; o da faixa estreita confere o tracejado com "Ver o que passa da borda" ligado e aceita o corte sem rolagem;
+- `test_tela_tema.py`: a sangria do mockup é conferida com "Ver o que passa da borda" ligado;
+- `test_tela_grupo.py`: o arraste pela etiqueta liga "Nomes";
+- `test_tela_texto_no_palco.py`: o palco rola até o logo e o título depois de "Aproximar"; o caso do 970x250 liga "Nomes" e "Ver o que passa da borda", para ter a exibição do relato.
+
+Revisão independente, antes do commit (4 revisores e um verificador por achado; 21 achados confirmados, alguns repetidos). Corrigidos:
+- `faixaDeEspera`: o botão lê `f.dataset.formato`, o arquivo da faixa de agora; depois de tentar de novo, o foco vai ao primeiro `.rotulo[tabindex]`;
+- `mostrarFormato`: um só `esperaLonga` (`clearTimeout` a cada chamada, no pronto e no erro); a classe `montando` apaga o desenho de antes, e a área volta a `scrollTop = scrollLeft = 0`;
+- `montarGaleria`: o clique numa versão sai sem gravar quando `vista.formato` já é outro arquivo;
+- `pintarCartao`: o cartão fora do DOM sai de `cartoes`; o cartão cuja prévia falhou (`c.falhou`) não pede de novo até a orientação ser montada outra vez;
+- `ajustar`: saindo de `na-peca` para o zoom, a área rola até o meio da `.moldura`;
+- CSS dos nomes: escondida, a etiqueta usa `visibility: hidden`, e não `display: none`, e guarda a medida para `separarEtiquetas` e `pela-direita`. Sem os nomes, a etiqueta que não é do escolhido tem `pointer-events: none` e aparece também no `:focus`;
+- `vista.nomes = !escrita`: na janela só para ver, os nomes abrem ligados, e `#ver-nomes` segue `vista.nomes`.
+
+Ficaram de fora, de gravidade baixa: o selo "Confirmada" e o progresso da aba não são anunciados ao leitor de tela; com "Ver limpo" ligado, "Ver o que passa da borda" só muda a escala; o teclado pode levar o foco a um elemento cortado pelo `overflow: clip`.
+
+Testes da revisão, em `test_tela_familias_confiaveis.py` (cada um falha com a correção tirada):
+- `test_tentar_de_novo_e_a_espera_seguem_o_arquivo_aberto_agora`;
+- `test_galeria_de_antes_nao_grava_na_familia_que_esta_abrindo`;
+- `test_cartao_com_previa_que_falhou_nao_pede_de_novo_a_cada_escolha`;
+- `test_aproximar_a_partir_do_ajustar_fica_no_meio_da_peca`;
+- no teste dos nomes, a etiqueta do mouse com `pointer-events: none`.
+`test_tela_palco.py`: o teste do palco só para ver abre com "Nomes" ligado, e a etiqueta escondida é conferida pela visibilidade.

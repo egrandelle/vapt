@@ -125,6 +125,9 @@ def test_sangria_do_mockup_nos_dois_temas_e_a_peca_nao_muda(job_palco, pw):
             assert r['texto'] == 'Só para ver, nada é gravado' and r['estado'] == '', r
             amol.conferir_rodape(r, 1440, 1000)  # numero-neutro: a janela do mockup
             apag.abrir_formato(pg, conteudo['estado'], 'perto')
+            # F1 (4.1, 10/12): o Ajustar enquadra a peca; a sangria aparece com o "Ver o que passa da borda"
+            pg.evaluate('() => document.getElementById("ver-sangria").click()')
+            apag.quadros(pg)
             for tema in ('light', 'dark'):
                 # o estilo calculado muda na hora; a pagina abre com o movimento reduzido, sem transicao
                 pg.emulate_media(color_scheme=tema)

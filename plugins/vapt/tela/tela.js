@@ -236,7 +236,7 @@
   /* decisao 164: nenhum formato e devolvido ao designer sem sugestao; o formato que a derivacao devolve chega com as
      versoes da galeria do motor, e so cai nos fantasmas quando a galeria nao montou nenhuma */
   const SELOS_CURTOS = { proposta: 'Proposta', escala_pura: 'Escala pura', devolvido: 'Sem proposta ainda',
-    galeria: 'Versões para escolher' };
+    galeria: 'Versões para escolher', confirmada: 'Confirmada' };
   const SELO_VARIANTE = 'proposta, não aprovada';
   /* as marcas discretas da variante: o codigo do aviso do motor vira um nome curto; o texto inteiro vai no title. Os
      codigos e os nomes vem da tabela (vapt/vocabulario/motivos.py MARCAS_DA_GALERIA e MARCA_GERAL) */
@@ -307,11 +307,13 @@
   const familiaCss = new Map();
   const previas = new Map();
   const previasSalvas = new Map();
-  const vista = { k: null, limpo: false, nomes: true, formato: null, modelo: null, modeloDe: null, variante: null,
+  const vista = { k: null, limpo: false, nomes: false, sangria: false, formato: null, modelo: null, modeloDe: null, variante: null,
     familia: null, grupo: null };
   const metaCsrf = document.querySelector('meta[name="dsd-csrf"]');
   const csrf = metaCsrf ? metaCsrf.content : '';
   const escrita = csrf !== '';
+  // revisao da F1 (4.7): na janela so para ver o palco nao responde ao mouse; ali os nomes abrem ligados
+  vista.nomes = !escrita;
   /* pedido: o numero do autosave mais novo mandado. aplicado: o numero do autosave cuja resposta a pagina aplicou
      por ultimo (gravarRascunho) */
   const rascunho = { job: null, laudo: null, espera: null, espera_id: null, gravando: null, recusada: false, familias: {},
@@ -346,6 +348,11 @@
     outro_laudo: 'O PSD foi lido de novo, e as escolhas antigas ficaram de fora. Comece pelas versões desta leitura.'
   };
   const NOTA_GALERIA_RASCUNHO = 'Escolha uma versão para começar. A escolha fica salva no rascunho.';
+  // F1 (4.3, 10/12): a galeria da familia confirmada diz a versao confirmada; trocar de versao tira a confirmacao
+  // (escolherNoRascunho)
+  function notaGaleriaConfirmada(ordem) {
+    return 'Versão ' + ordem + ' confirmada. Trocar de versão pede nova confirmação.';
+  }
   /* decisao 215: "Copiar o layout de outra familia". A copia vem do servidor (o ato da janela) e vira edicoes desta
      familia; as frases da tela que falam dela. O Desfazer tira a copia inteira num clique (resposta 2 do Duda) */
   const COPIAR_NOTA = 'Escolha o arquivo de onde vem o layout. Ele vira o ponto de partida deste arquivo, e depois ' +
@@ -979,6 +986,7 @@
     rascunho.familias[vista.familia] = f;
     mudouRascunho();
     if (typeof atualizarBotaoFamilia === 'function') atualizarBotaoFamilia();
+    atualizarCartoes();
   }
 
   /* ---------------------------------------------------------------- cronometro da mestre (M7b, C5)
@@ -1466,7 +1474,13 @@
       if (n) situacao = 'falta';
       else if (escrita && estado && pronto) situacao = 'feito';
       if (situacao) b.dataset.estado = situacao; else delete b.dataset.estado;
-      const nome = NOMES_PASSOS[p] || b.textContent;
+      // F1 (T5, 10/12): a aba das Familias diz as confirmadas sobre o total
+      if (p === 'pecas') {
+        let prog = b.querySelector('.aba-progresso');
+        if (!prog) { prog = el('span', null, 'aba-progresso'); b.appendChild(prog); }
+        prog.textContent = escrita && ids.length ? ' ' + (ids.length - semConfirmar) + ' de ' + ids.length : '';
+      }
+      const nome = NOMES_PASSOS[p] || b.firstChild.textContent;
       if (situacao === 'falta') b.setAttribute('aria-label', nome + ', ' + (n === 1 ? 'falta 1' : 'faltam ' + n));
       else if (situacao === 'feito') b.setAttribute('aria-label', nome + ', feito');
       else b.removeAttribute('aria-label');
@@ -3406,6 +3420,48 @@
   function variantesDe(m) { return (m && m.galeria && m.galeria.variantes) || []; }
   /* o que o formato mostra primeiro: a primeira versao da galeria, quando ha, ou o modelo do palco */
   function vistaInicial(m) { const vs = variantesDe(m); return vs.length ? vs[0].palco : m; }
+  /* F1 (4.2, 10/12): a versao que o cartao da familia mostra, pela regra do palco (mostrarFormato): a escolhida no
+     rascunho; sem ela, a primeira que nao pede ajuste, e so entao a primeira. null sem galeria */
+  function versaoDoCartao(g, m) {
+    const vs = variantesDe(m);
+    if (!vs.length) return null;
+    const escolhida = (rascunho.familias[g.id] || {}).versao;
+    return vs.find(function (x) { return x.id === escolhida; }) ||
+      vs.find(function (x) { return !(x.falhas && x.falhas.length); }) || vs[0];
+  }
+  /* F1 (4.3): o selo do cartao; a familia confirmada no rascunho leva "Confirmada" */
+  function tipoDoCartao(g) {
+    const f = rascunho.familias[g.id];
+    return f && f.confirmada ? 'confirmada' : seloDoGrupo(g);
+  }
+  /* os cartoes da orientacao aberta: {gid: {g, mini, selo}} (orientacao) */
+  const cartoes = {};
+  /* F1 (4.2 e 4.3): o selo e a miniatura de cada cartao seguem o rascunho (a versao escolhida e a confirmacao). A
+     miniatura so e desenhada de novo quando a versao muda */
+  function pintarCartao(c) {
+    // revisao da F1: o cartao que saiu da tela (o passo 3 refeito, a orientacao trocada) sai da lista e nao pede previa
+    if (!c.mini.isConnected) { delete cartoes[c.g.id]; return Promise.resolve(null); }
+    const tipo = tipoDoCartao(c.g);
+    c.selo.textContent = SELOS_CURTOS[tipo];
+    c.selo.className = 'selo mini-selo selo-' + tipo;
+    // a previa que falhou nao e pedida de novo a cada edicao; ela volta quando a orientacao e montada de novo
+    if (c.falhou) return Promise.resolve(null);
+    const fs = formatosDoGrupo(c.g);
+    return previa(c.g.arquivo_de_edicao || fs[0].id).then(function (m) {
+      const v = versaoDoCartao(c.g, m);
+      const vid = v ? v.id : '';
+      c.mini.classList.remove('carregando');
+      if (c.mini.dataset.desenhado === '1' && c.mini.dataset.variante === vid) return null;
+      c.mini.dataset.desenhado = '1';
+      c.mini.dataset.variante = vid;
+      return desenharPalco(c.mini, v ? v.palco : m, { miniatura: true });
+    }).catch(function () { c.falhou = true; c.mini.classList.remove('carregando'); });
+  }
+  function atualizarCartoes() {
+    Object.keys(cartoes).forEach(function (gid) { pintarCartao(cartoes[gid]); });
+    if (vista.familia && document.querySelector('#variantes [role=tab]')) travarGaleria();
+    if (estado) marcarAbas(ultimaFaltam); // T5: a aba conta a confirmacao que a troca de versao tirou
+  }
   /* uma caixa com a proporcao do quadro, dentro de largura x altura */
   function caixaMini(no, l, a, largura, altura) {
     const k = Math.min(largura / l, altura / a);
@@ -3610,6 +3666,7 @@
   function orientacao(o, alvo) {
     const no = document.getElementById('composicoes');
     limpar(no);
+    Object.keys(cartoes).forEach(function (k) { delete cartoes[k]; });
     const baixa = window.innerHeight <= 800;
     let inicial = null;
     o.grupos.forEach(function (g, i) {
@@ -3631,17 +3688,14 @@
       linha.appendChild(el('span', medidas.join(', '), 'mini-medidas'));
       linha.appendChild(el('span', plural(fs.length, 'arquivo', 'arquivos'), 'mini-arquivos'));
       b.appendChild(linha);
-      const tipo = seloDoGrupo(g);
-      const selo = el('span', SELOS_CURTOS[tipo], 'selo mini-selo selo-' + tipo);
+      const selo = el('span', null, 'selo mini-selo');
       b.appendChild(selo);
       b.dataset.rotulo = b.getAttribute('aria-label');
       marcarMudou(b, g);
       b.addEventListener('click', function () { selecionar(no, b); grupo(g, null); });
       no.appendChild(b);
-      previa(g.arquivo_de_edicao || fs[0].id).then(function (m) {
-        mini.classList.remove('carregando');
-        return desenharPalco(mini, vistaInicial(m), { miniatura: true });
-      }).catch(function () { mini.classList.remove('carregando'); });
+      cartoes[g.id] = { g: g, mini: mini, selo: selo };
+      pintarCartao(cartoes[g.id]);
       if ((alvo && alvo.grupo === g.id) || (!alvo && i === 0)) inicial = [b, g];
     });
     if (!inicial && o.grupos.length) inicial = [no.firstChild, o.grupos[0]];
@@ -4083,11 +4137,61 @@
     selo.textContent = texto;
     selo.className = 'selo selo-' + tipo;
   }
+  /* F1 (4.4, 10/12): a faixa no meio do palco enquanto a previa nao chega: diz o que esta montando, avisa quando demora e,
+     se a previa nao vem, oferece tentar de novo. O desenho do palco (desenharPalco, limpar) a tira */
+  const ESPERA_LONGA_MS = 5000;
+  let esperaLonga = null;
+  function faixaDeEspera(area, fid, tipo) {
+    let f = document.getElementById('espera-palco');
+    if (!f || f.parentNode !== area) {
+      if (f) f.remove();
+      f = el('div', null, 'espera-palco');
+      f.id = 'espera-palco';
+      f.setAttribute('role', 'status');
+      f.appendChild(el('p', null, 'espera-palco-texto'));
+      const b = botao('Tentar de novo', 'botao');
+      b.id = 'espera-palco-tentar';
+      // revisao da F1: o botao tenta o arquivo da faixa de agora (f.dataset.formato), e nao o de quando ela nasceu
+      b.addEventListener('click', function () {
+        mostrarFormato(f.dataset.formato).then(function () {
+          // o botao saiu com a faixa: o foco vai ao primeiro elemento do palco
+          const palco = document.getElementById('palco');
+          const alvo = palco.dataset.pronto === '1' ? palco.querySelector('.rotulo[tabindex]') : null;
+          if (alvo) alvo.focus({ preventScroll: true });
+        });
+      });
+      f.appendChild(b);
+      area.appendChild(f);
+    }
+    f.hidden = false;
+    f.dataset.tipo = tipo;
+    f.dataset.formato = fid;
+    const nome = nomeDoArquivo(fid);
+    f.querySelector('.espera-palco-texto').textContent = tipo === 'erro' ? 'A prévia não veio.' :
+      (tipo === 'longa' ? 'Ainda montando. Você pode abrir outra família enquanto isso.' : 'Montando a prévia do ' + nome + '.');
+    f.querySelector('#espera-palco-tentar').hidden = tipo !== 'erro';
+  }
   function mostrarFormato(fid) {
     const area = document.getElementById('palco');
     area.dataset.pronto = '';
     area.dataset.formato = fid;
     vista.formato = fid;
+    // F1 (4.4): o nome da peca no topo desde o clique, e a faixa ate a previa chegar
+    const nomeAntes = document.getElementById('nome-palco');
+    nomeAntes.textContent = nomeDoArquivo(fid);
+    nomeAntes.dataset.formato = fid;
+    // revisao da F1: o desenho de antes fica apagado, o palco volta ao topo (a faixa fica na vista) e o tempo da
+    // espera longa e so o desta chamada
+    area.classList.add('montando');
+    area.scrollTop = 0;
+    area.scrollLeft = 0;
+    faixaDeEspera(area, fid, 'montando');
+    clearTimeout(esperaLonga);
+    esperaLonga = setTimeout(function () {
+      if (vista.formato === fid && area.dataset.pronto === '' && document.getElementById('espera-palco')) {
+        faixaDeEspera(area, fid, 'longa');
+      }
+    }, ESPERA_LONGA_MS);
     // decisao 219: ate a previa de fid chegar, vista.modelo ainda e o do arquivo de antes; o bloco das ofertas some
     vista.modeloDe = null;
     montarOfertas();
@@ -4120,10 +4224,12 @@
       descreverVariante(null);
       return desenharPalco(area, m, { usarVista: true }).then(function () { return depoisDoDesenho(fid); });
     }).then(function () {
-      if (vista.formato === fid) area.dataset.pronto = '1';
+      if (vista.formato === fid) { area.dataset.pronto = '1'; area.classList.remove('montando'); clearTimeout(esperaLonga); }
     }).catch(function () {
+      if (vista.formato !== fid) return;
       area.dataset.pronto = 'erro';
-      document.getElementById('nome-palco').textContent = 'A tela não conseguiu ler a prévia deste formato.';
+      clearTimeout(esperaLonga);
+      faixaDeEspera(area, fid, 'erro');
     });
   }
 
@@ -4183,6 +4289,9 @@
         // decisao 215: com a copia valendo, escolher outra versao nao muda nada que se veja; a galeria fica travada (o
         // clique e as setas, que clicam a aba) ate o Desfazer tirar a copia
         if (copiaValendo()) { mensagem(notaGaleriaCopiada(nomeDoArquivo(copiaValendo().arquivo))); return; }
+        // revisao da F1: enquanto a previa da familia nova monta, a galeria ainda e a do arquivo de antes; o clique nela
+        // nao grava nada na familia nova
+        if (vista.formato !== fid) return;
         escolherNoRascunho(v.id); // so o clique do DA vai ao rascunho; a primeira versao do motor, nao
         ed.previa = null;
         escolherVariante(fid, v);
@@ -4203,7 +4312,11 @@
     });
     const nota = document.getElementById('nota-galeria');
     if (c) nota.textContent = notaGaleriaCopiada(nomeDoArquivo(c.arquivo));
-    else if (escrita) nota.textContent = NOTA_GALERIA_RASCUNHO;
+    else if (escrita) {
+      const f = vista.familia ? rascunho.familias[vista.familia] : null;
+      const v = f && f.confirmada && f.versao ? variantesDe(vista.modelo).find(function (x) { return x.id === f.versao; }) : null;
+      nota.textContent = v ? notaGaleriaConfirmada(v.ordem) : NOTA_GALERIA_RASCUNHO;
+    }
   }
   function descreverVariante(v) {
     const no = document.getElementById('variante-palco');
@@ -4307,6 +4420,8 @@
       // a peca passa (data-sangria), nunca colado ao fio do formato
       caixa.classList.toggle('com-sangria', lados.length > 0);
       if (lados.length) caixa.dataset.sangria = lados.join(' '); else delete caixa.dataset.sangria;
+      // F1 (4.1): o botao so aparece quando a peca passa da borda
+      if (area.id === 'palco') document.getElementById('ver-sangria').hidden = !lados.length;
       const moldura = el('div', null, 'moldura');
       pos(moldura, quadro);
       mundo.appendChild(moldura);
@@ -4376,12 +4491,30 @@
       // O editor de texto ou o controle da quebra que abre ou fecha muda o espaco de verdade e refaz a exibicao
       if (area.id === 'palco' && ed.kDaEdicao && ed.kDaEdicao.paineis !== paineisDoPalco()) ed.kDaEdicao = null;
       const kEd = opcoes.editavel && ed.kDaEdicao && ed.kDaEdicao.formato === vista.formato ? ed.kDaEdicao.k : null;
+      // F1 (4.1, 10/12): fora do zoom, o palco enquadra a peca, e nao o que passa da borda dela; o que passa fica
+      // apagado (.fora) e cortado pela beira do palco. "Ver o que passa da borda" (vista.sangria) volta ao mundo inteiro
+      const naPeca = area.id === 'palco' && !vista.sangria && !(opcoes.usarVista && vista.k);
+      const Wa = naPeca ? m.largura : Wm, Ha = naPeca ? m.altura : Hm;
       let k = opcoes.usarVista && vista.k ? vista.k : (kEd ||
-        Math.min((area.clientWidth - MARGEM) / Wm, (area.clientHeight - MARGEM) / Hm));
+        Math.min((area.clientWidth - MARGEM) / Wa, (area.clientHeight - MARGEM) / Ha));
       if (!(k > 0)) k = 1;
-      caixa.style.width = (Wm * k) + 'px';
-      caixa.style.height = (Hm * k) + 'px';
+      caixa.style.width = (Wa * k) + 'px';
+      caixa.style.height = (Ha * k) + 'px';
+      const eraNaPeca = caixa.classList.contains('na-peca');
+      caixa.classList.toggle('na-peca', naPeca);
+      area.classList.toggle('enquadra-peca', naPeca);
+      mundo.style.left = naPeca ? (x0 * k) + 'px' : '';
+      mundo.style.top = naPeca ? (y0 * k) + 'px' : '';
       mundo.style.transform = 'scale(' + k + ')';
+      // revisao da F1: saindo do Ajustar na peca para o zoom, a vista fica no meio da peca, e nao no canto da sangria
+      if (eraNaPeca && !naPeca && opcoes.usarVista && vista.k) {
+        const q = mundo.querySelector('.moldura');
+        if (q) {
+          const rq = q.getBoundingClientRect(), ra = area.getBoundingClientRect();
+          area.scrollLeft += (rq.left + rq.width / 2) - (ra.left + area.clientLeft + area.clientWidth / 2);
+          area.scrollTop += (rq.top + rq.height / 2) - (ra.top + area.clientTop + area.clientHeight / 2);
+        }
+      }
       // a etiqueta fica no tamanho da tela; perto da borda direita ela se alinha pela direita, sem passar do palco
       etiquetas.forEach(function (par) {
         const et = par[0];
@@ -5295,6 +5428,7 @@
   function atualizarBotaoFamilia() {
     // decisao 219: o bloco das ofertas segue a familia (edicao, Desfazer, confirmacao, cartao do palco)
     montarOfertas();
+    atualizarCartoes(); // F1: o cartao e a nota da galeria seguem a confirmacao
     const b = document.getElementById('confirmar-familia');
     if (!editavel()) { b.disabled = true; return; }
     const conf = familiaConfirmada();
@@ -7789,10 +7923,22 @@
     document.getElementById('afastar').addEventListener('click', function () { zoom(atual() / PASSO_ZOOM); });
     // Nomes (pedido de 11/11): sem as etiquetas o DA clica no elemento quando o palco esta cheio; as caixas ficam
     const nomes = document.getElementById('ver-nomes');
+    nomes.setAttribute('aria-pressed', vista.nomes ? 'true' : 'false');
     nomes.addEventListener('click', function () {
       vista.nomes = !vista.nomes;
       nomes.setAttribute('aria-pressed', vista.nomes ? 'true' : 'false');
       document.getElementById('palco').classList.toggle('sem-nomes', !vista.nomes);
+      // F1 (4.7, 10/12): os nomes abrem desligados; escondidos, eles nao tem medida. Ao ligar, o palco refaz a
+      // exibicao, para cada etiqueta achar o lado e o lugar dela sem cobrir outra nem sair do palco
+      reajustar(document.getElementById('palco'));
+    });
+    // F1 (4.1): "Ver o que passa da borda" enquadra o mundo inteiro; desligado, o Ajustar volta a enquadrar a peca
+    const sangria = document.getElementById('ver-sangria');
+    sangria.addEventListener('click', function () {
+      vista.sangria = !vista.sangria;
+      sangria.setAttribute('aria-pressed', vista.sangria ? 'true' : 'false');
+      ed.kDaEdicao = null;
+      reajustar(document.getElementById('palco'));
     });
     const limpo = document.getElementById('ver-limpo');
     limpo.addEventListener('click', function () {
