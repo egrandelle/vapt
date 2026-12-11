@@ -2,6 +2,20 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.30.0 (11/12/2026): o "Faltam" fala a língua do DA
+
+Fatia F2 da crítica da tela, aprovada pelo Duda em 11/12. Três frases do servidor mudam, cada uma com o sim dele. Nenhuma regra muda: o que falta, o que trava e para onde cada "Ir até aqui" leva ficam iguais.
+
+- O detalhe de cada item do "Faltam" mostra a medida do formato, e não o código do Vapt. No passo 1 sai como na tabela "Formatos do job", por exemplo "300 x 600 (meia)". No passo 4 sai como na aba da família, por exemplo "640x320".
+- O número solto ganha o nome: "6" vira "6 valores", e "2" vira "2 páginas".
+- Quando várias camadas pedem a mesma coisa, o "Faltam" mostra uma linha só, por exemplo "6 camadas sem função". A linha tem "Ir até a primeira" e "Ver as 6", que abre o nome de cada camada. Cada nome leva até ela. O botão "Faltam" e as abas seguem contando cada pendência.
+- A dica do rodapé diz quanto falta e onde, por exemplo "Faltam funções em 8 camadas, no passo 2.". Com o passo 2 ou o Design system aberto e algo faltando ali, a dica fala dele primeiro, sem repetir o passo. O botão "Salvar e seguir" trava pelas mesmas razões de antes.
+- A frase do giro, "Escolha o giro de cada formato no passo 1.", fica como está.
+- Uma revisão independente achou defeitos antes do commit, já corrigidos:
+  - o formato de teste aparecia com o circuito da folha no detalhe do passo 1;
+  - o grupo aberto se fechava sozinho quando o rascunho gravava;
+  - o nome longo de camada ficava cortado com reticências; agora ele quebra a linha.
+
 ## 0.29.0 (10/12/2026): Famílias confiáveis
 
 Fatia F1 da crítica da tela, aprovada pelo Duda em 10/12. Só a página muda. Nenhuma frase do servidor muda.

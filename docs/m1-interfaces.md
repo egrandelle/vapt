@@ -3589,3 +3589,29 @@ Testes da revisão, em `test_tela_familias_confiaveis.py` (cada um falha com a c
 - `test_aproximar_a_partir_do_ajustar_fica_no_meio_da_peca`;
 - no teste dos nomes, a etiqueta do mouse com `pointer-events: none`.
 `test_tela_palco.py`: o teste do palco só para ver abre com "Nomes" ligado, e a etiqueta escondida é conferida pela visibilidade.
+
+## 0.30.0: Fala do DA, sem códigos (F2 da crítica da tela)
+
+Itens T1, T2, T3, S1, S2 e S3 da crítica de 10/12 (o S3 inclui o número dos recortes). S5 fica de fora. O S14 estava na página (`DICA_P2`), e não em `atos.py`. O bloco ESPELHO não muda, e as regras do servidor também não.
+
+- Servidor, `vapt.tela.estado.faltam` (só o campo `detalhe`):
+  - `_contado(n, um, varios)`: `recortes` e `pendentes` saem como "2 páginas" e "6 valores";
+  - `formato_no_lido(f)`: o formato no passo 1. O digitado, o de teste sem folha e o formato sem chave saem como "L x A". Os outros usam `medida_da_chave`. Ele serve ao giro sem escolha e aos devolvidos `mestre_por_confirmar` e `spec_por_confirmar`. O devolvido usa `_no_lido`, que põe as marcas do formato do briefing (`sem_folha`, `digitado`) sobre o formato da derivação, porque a derivação não as traz;
+  - passo 4: a família sem confirmação e o formato devolvido usam `_nomes_dos_formatos` ("LxA"). Duas medidas iguais levam o id entre parênteses, como no passo 5.
+  - `ir_no_lido` e as condições de entrada não mudam. A guarda `test_tela_estado_servido.py` troca os dez shas, e o comentário dela diz cada troca. Uma sonda conferiu contra o HEAD que só o detalhe muda, com o `ir` igual.
+- Página, `tela.js` (fora do ESPELHO):
+  - `linhasDoFaltam(itens)` junta os itens com `tipo` em `TITULOS_DO_GRUPO` (`funcao`, `coberta`, `observacao`, `regra`, `ancora`) pela chave `passo|tipo`, na posição do primeiro. `montarFaltam` desenha `li.varios` com o título, `.ir` ("Ir até a primeira"), `.ver-grupo` ("Ver as N" / "Esconder as N", com `aria-expanded` e `aria-controls`) e `.sub-faltam` com um `.ir-um` por item;
+  - a lista refeita guarda os grupos abertos (`data-grupo`, com o id `sub-faltam-<passo>-<tipo>`) e devolve o foco ao controle equivalente;
+  - `marcarAbas` e `ultimaFaltam` recebem a lista inteira. O botão "Faltam N" conta cada pendência;
+  - `dicaDoPasso2(pend, aberto)` troca `DICA_P2`: as camadas (`funcao` mais `coberta`), as observações e, no Design system, as vistas distintas por `ir.chave`. O fim é ", no passo N." ou ".", no passo aberto. Em `atualizarSalvarAgora`, com `passoAberto()` igual a `funcoes` ou `design` e pendência ali, a dica dele vem antes da cadeia. `b.disabled` não muda.
+- CSS: `.ver-grupo`, `.sub-faltam` e `.ir-um`. O nome longo quebra a linha (`overflow-wrap: anywhere`).
+
+Testes:
+- novo `test_tela_fala_do_da.py`, com 4 casos (cada um falha com o código da 0.29.0): o detalhe sem código no job novo e no do palco; a linha junta abre, fecha, segue aberta depois da gravação e leva a cada camada; a dica do rodapé muda com o passo aberto;
+- `apoio/foto_da_tela.py`: `ler_faltam` lê a linha junta item a item (`PEDIDO_DO_TITULO`), e `na_ordem_da_pagina` põe a paridade com o servidor na ordem da lista. `test_tela_foto_do_passo_2.py`: os detalhes e a ordem mudam. A foto nova foi conferida contra a antiga transformada pelas regras da F2;
+- detalhes com medida: `test_tela_partida.py` (`_no_passo_4`; três asserts que passavam sem conferir nada foram reescritos), `test_derivacao_mestre_por_confirmar.py` e `test_tela_familia_estavel.py`;
+- `test_tela_funcoes.py`: `_faltam` conta cada nome da linha junta. `test_tela_passo_2_do_servidor.py`: a dica é "Falta escrever 1 observação.".
+- `test_tela_acessibilidade.py` (D10): com o passo 2 aberto, o "Ir até lá" agora escolhe a camada sem função, e não o bloco do passo 1. O teste abre o passo 4, onde a dica ainda leva ao bloco marcado com `.chegou-aqui`.
+
+Revisão independente antes da suíte: 6 revisores e um verificador por achado, com 6 achados confirmados, todos corrigidos. Três estão acima. Os outros três apertaram testes: fechar o grupo, o destino exato do "Ir até lá" e a contagem do Design system com um cartão feito. O comentário dos shas também ficou exato.
+

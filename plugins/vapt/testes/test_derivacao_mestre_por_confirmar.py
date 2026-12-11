@@ -96,8 +96,11 @@ def test_tela_trata_a_familia_da_mestre_por_confirmar_como_a_spec_por_confirmar(
     assert not [x for x in itens if x['texto'] == te.FAMILIA_SEM_CONFIRMACAO]
     mestre = [x for x in itens if x['texto'] == te.MESTRE_POR_CONFIRMAR_FALTA]
     # C3 (0.26.2): o item do passo 1 leva o bloco onde se resolve (estado.ir_no_lido)
-    assert [x['detalhe'] for x in mestre] == ['v320'] and mestre[0]['ir'] == {'passo': 'lido', 'alvo': 'bloco-specs'}
-    assert [x['detalhe'] for x in itens if x['texto'] == te.SPEC_POR_CONFIRMAR_FALTA] == [CHAVE]
+    # F2 (11/12): o detalhe diz a medida, sem o id do Vapt nem a chave da folha
+    assert [x['detalhe'] for x in mestre] == [te.formato_no_lido(r['formatos']['v320']['formato'])]
+    assert mestre[0]['detalhe'].startswith('320 x 560') and mestre[0]['ir'] == {'passo': 'lido', 'alvo': 'bloco-specs'}
+    assert [x['detalhe'] for x in itens if x['texto'] == te.SPEC_POR_CONFIRMAR_FALTA] == [te.medida_da_chave(CHAVE)] \
+        == ['300 x 600 (circuito)']
     assert not [x for x in itens if x['texto'].startswith('Sem proposta')]
 
 

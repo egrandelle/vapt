@@ -46,19 +46,28 @@ def psd_com_cobertas(destino, ps):
 
 # o que o DA le no "Faltam" e na arvore. O passo de cada item e o do titulo do grupo de cima (a pagina so poe o
 # titulo no primeiro item de cada passo). A observacao e o texto do campo do indeterminado no painel, ou null sem ele
-# na tela
+# na tela. F2 (11/12): a linha que junta o mesmo pedido de varias camadas ("6 camadas sem função") entra item a item,
+# um por nome da lista dela, com o texto do pedido (PEDIDO_DO_TITULO); o titulo da linha fica em 'linhas'
 JS_FALTAM_E_ARVORE = '''() => {
   const t = n => n ? n.textContent : '';
   let grupo = '';
-  const itens = Array.from(document.querySelectorAll('#itens-faltam li')).map(li => {
-    if (li.classList.contains('vazio')) return ['', li.textContent, ''];
+  const itens = [], linhas = [];
+  document.querySelectorAll('#itens-faltam > li').forEach(li => {
+    if (li.classList.contains('vazio')) { itens.push(['', li.textContent, '']); return; }
     if (li.querySelector('.grupo-item')) grupo = t(li.querySelector('.grupo-item'));
-    return [grupo, t(li.querySelector('.texto-item')), t(li.querySelector('.detalhe-item'))];
+    if (li.classList.contains('varios')) {
+      const titulo = t(li.querySelector('.texto-item'));
+      const nomes = Array.from(li.querySelectorAll('.sub-faltam .ir-um')).map(b => b.textContent);
+      linhas.push([grupo, titulo, nomes]);
+      nomes.forEach(n => itens.push([grupo, '@' + titulo, n]));
+      return;
+    }
+    itens.push([grupo, t(li.querySelector('.texto-item')), t(li.querySelector('.detalhe-item'))]);
   });
   const arvore = Array.from(document.querySelectorAll('#arvore button[data-camada]')).map(b =>
     [t(b.querySelector('.nome')), t(b.querySelector('.funcao')), b.classList.contains('falta')]);
   const obs = document.getElementById('observacao');
-  return {faltam: t(document.getElementById('faltam')), itens: itens, arvore: arvore,
+  return {faltam: t(document.getElementById('faltam')), itens: itens, linhas: linhas, arvore: arvore,
           conta: t(document.getElementById('arvore-conta')),
           observacao: obs && obs.getClientRects().length ? obs.value : null};
 }'''
@@ -88,11 +97,33 @@ def assentar(pg):
     apag.rede_ociosa(pg)
 
 
-def foto(pg, passo_de_volta='funcoes'):
-    """{'faltam', 'itens', 'arvore', 'conta', 'observacao', 'familias'}: o que o DA ve agora. Abre as Familias para
-    ler a lista delas e volta ao passo_de_volta."""
-    assentar(pg)
+# F2 (11/12): o fim do titulo da linha que junta o mesmo pedido (tela.js, TITULOS_DO_GRUPO) e o texto do pedido de
+# cada item dela (vapt.tela.funcoes.TEXTOS_DAS_PENDENCIAS), fixos aqui, fora do codigo servido
+PEDIDO_DO_TITULO = (
+    ('sem função', 'Escolha a função da camada.'),
+    ('no KV sem decisão', 'Decida a camada que fica coberta no KV.'),
+    ('a escrever', 'Escreva a observação.'),
+    ('sem regra de escala', 'Escolha a regra de escala.'),
+    ('sem âncora', 'Escolha a âncora.'))
+
+
+def pedido_do_titulo(titulo):
+    """O texto do pedido de cada item da linha que junta varias camadas, pelo fim do titulo dela."""
+    return next(p for fim, p in PEDIDO_DO_TITULO if titulo.endswith(fim))
+
+
+def ler_faltam(pg):
+    """JS_FALTAM_E_ARVORE com os itens das linhas juntas pelo texto do pedido, como os itens soltos."""
     saida = pg.evaluate(JS_FALTAM_E_ARVORE)
+    saida['itens'] = [[g, pedido_do_titulo(t[1:]) if t.startswith('@') else t, d] for g, t, d in saida['itens']]
+    return saida
+
+
+def foto(pg, passo_de_volta='funcoes'):
+    """{'faltam', 'itens', 'linhas', 'arvore', 'conta', 'observacao', 'familias'}: o que o DA ve agora. Abre as
+    Familias para ler a lista delas e volta ao passo_de_volta."""
+    assentar(pg)
+    saida = ler_faltam(pg)
     apag.passo(pg, 'pecas')
     apag.rede_ociosa(pg)
     saida['familias'] = pg.evaluate(JS_FAMILIAS)
@@ -108,6 +139,16 @@ GRUPOS_DO_PASSO_2 = ('Passo 2, Funções', 'Passo 3, Design system')
 def itens_do_passo_2(f):
     """Os itens do "Faltam" do passo 2 e do Design system, na ordem da pagina: [(texto, detalhe)]."""
     return [(texto, detalhe) for grupo, texto, detalhe in f['itens'] if grupo in GRUPOS_DO_PASSO_2]
+
+
+def na_ordem_da_pagina(itens):
+    """[(texto, detalhe)] na ordem em que o "Faltam" os mostra (F2, 11/12): os itens do mesmo pedido juntos, na
+    posicao do primeiro deles, e cada pedido na ordem de dentro."""
+    ordem = []
+    for texto, _d in itens:
+        if texto not in ordem:
+            ordem.append(texto)
+    return [x for t in ordem for x in itens if x[0] == t]
 
 
 def _maiuscula(t):

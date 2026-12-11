@@ -458,7 +458,9 @@ def _clicar(pg, seletor):
 
 
 def _faltam(pg):
-    return pg.evaluate('() => document.querySelectorAll("#itens-faltam li:not(.vazio)").length')
+    """Quantas pendencias a lista aberta mostra: a linha que junta varias camadas (F2, 11/12) conta cada nome dela."""
+    return pg.evaluate('() => Array.from(document.querySelectorAll("#itens-faltam > li:not(.vazio)")).reduce((n, li) =>'
+                       ' n + (li.classList.contains("varios") ? li.querySelectorAll(".ir-um").length : 1), 0)')
 
 
 def _pressionados(pg, seletor):

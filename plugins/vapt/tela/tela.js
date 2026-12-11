@@ -472,7 +472,28 @@
   const SALVO = 'Briefing salvo';
   const DICA_SO_VER = 'Nesta janela nada é gravado.';
   const DICA_PRONTA = 'Tudo confirmado. Pode salvar.';
-  const DICA_P2 = 'Faltam escolhas nas funções ou no design system.';
+  /* F2 (T3, 11/12): a dica do passo 2 ou do Design system diz quanto falta e onde; no passo aberto, sem o "no passo".
+     Devolve a frase e o lugar do primeiro item */
+  function dicaDoPasso2(pend, aberto) {
+    const de = function (p) { return pend.filter(function (f) { return (f.ir && f.ir.passo) === p; }); };
+    const f2 = de('funcoes'), f3 = de('design');
+    const lugar = f2.length && !(aberto === 'design' && f3.length) ? 'funcoes' : 'design';
+    const onde = aberto === lugar ? '.' : ', no passo ' + PASSOS[lugar] + '.';
+    if (lugar === 'design') {
+      const n = new Set(f3.map(function (f) { return f.ir.chave; })).size;
+      return { texto: 'Falta regra de escala ou âncora em ' + plural(n, 'função', 'funções') + onde, ir: f3[0].ir };
+    }
+    const camadas = f2.filter(function (f) { return f.tipo === 'funcao' || f.tipo === 'coberta'; }).length;
+    const obs = f2.filter(function (f) { return f.tipo === 'observacao'; }).length;
+    const partes = [];
+    if (camadas) partes.push(camadas === 1 ? 'Falta a função de 1 camada' : 'Faltam funções em ' + camadas + ' camadas');
+    if (obs) partes.push((partes.length ? '' : 'Falta escrever ') + plural(obs, 'observação', 'observações') +
+      (partes.length ? ' a escrever' : ''));
+    return { texto: (partes.join(' e ') || 'Falta uma escolha em Funções') + onde, ir: f2[0].ir };
+  }
+  function passoAberto() {
+    return Object.keys(PASSOS).find(function (p) { return !document.getElementById('passo-' + p).hidden; }) || 'lido';
+  }
   // as dicas que o servidor tambem diz vem da tabela (vapt.tela.atos DICAS_DA_PAGINA e MOTIVOS_DO_SALVAR)
   const DICA_SEM_FORMATOS = V.textos.dica_sem_formatos;
   // 0.25.1 (decisao 232): a frase do que fazer no job sem formato, a mesma do aviso curto e da recusa do servidor
@@ -1418,11 +1439,49 @@
       if (ir.alvo) chegarEm(ir.alvo, ir.foco);
     }
   }
+  /* F2 (T2, 11/12): os pedidos do passo 2 e do Design system que se repetem por camada ou por funcao viram uma linha
+     so no Faltam. So a lista aberta muda: o numero do botao e das abas conta cada pendencia, e a lista do espelho
+     (pendenciasP2) fica igual */
+  function titulo(um, varios) { return function (n) { return plural(n, um, varios); }; }
+  const TITULOS_DO_GRUPO = {
+    funcao: titulo('camada sem função', 'camadas sem função'),
+    coberta: titulo('camada escondida no KV sem decisão', 'camadas escondidas no KV sem decisão'),
+    observacao: titulo('observação a escrever', 'observações a escrever'),
+    regra: titulo('função sem regra de escala', 'funções sem regra de escala'),
+    ancora: titulo('função sem âncora', 'funções sem âncora')
+  };
+  /* a lista em linhas: cada linha e um item, ou os itens do mesmo pedido do mesmo passo, na posicao do primeiro */
+  function linhasDoFaltam(itens) {
+    const linhas = [], doPedido = {};
+    itens.forEach(function (f) {
+      const chave = f.tipo && TITULOS_DO_GRUPO[f.tipo] ? ((f.ir && f.ir.passo) || '') + '|' + f.tipo : null;
+      if (chave && doPedido[chave]) { doPedido[chave].push(f); return; }
+      const linha = [f];
+      if (chave) doPedido[chave] = linha;
+      linhas.push(linha);
+    });
+    return linhas;
+  }
+  function botaoDoFaltam(texto, classe, ir) {
+    const b = botao(texto, classe);
+    b.addEventListener('click', function () {
+      fecharFaltam();
+      irPara(ir);
+    });
+    return b;
+  }
   function montarFaltam(lista) {
     const botaoFaltam = document.getElementById('faltam');
     const ol = document.getElementById('itens-faltam');
     botaoFaltam.textContent = lista.length === 1 ? 'Falta 1' : 'Faltam ' + lista.length;
     botaoFaltam.classList.toggle('zero', !lista.length);
+    /* revisao da F2: a lista e refeita a cada gravacao do rascunho; o grupo aberto continua aberto e o foco volta ao
+       mesmo controle (o grupo, o papel do botao e o nome), quando ele ainda existe */
+    const abertos = new Set(Array.from(ol.querySelectorAll('.ver-grupo[aria-expanded="true"]')).map(function (b) {
+      return b.dataset.grupo;
+    }));
+    const ativo = ol.contains(document.activeElement) ? document.activeElement : null;
+    const focoAntes = ativo ? { grupo: ativo.dataset.grupo || '', papel: ativo.className, texto: ativo.textContent } : null;
     limpar(ol);
     if (!lista.length) item(ol, 'Nada falta no que a tela mostra.', 'vazio');
     /* 0.9.2 (M6): a lista na ordem dos passos, com o nome do passo em cima do primeiro item de cada um */
@@ -1431,8 +1490,8 @@
       return pa - pb || a[1] - b[1];
     });
     let passoAntes = null;
-    ordem.forEach(function (par) {
-      const f = par[0];
+    linhasDoFaltam(ordem.map(function (par) { return par[0]; })).forEach(function (grupo) {
+      const f = grupo[0];
       const passo = (f.ir && f.ir.passo) || 'lido';
       const li = el('li');
       if (passo !== passoAntes) {
@@ -1440,16 +1499,46 @@
         li.appendChild(el('span', 'Passo ' + PASSOS[passo] + ', ' + NOMES_PASSOS[passo], 'grupo-item'));
         passoAntes = passo;
       }
-      li.appendChild(el('span', f.texto, 'texto-item'));
-      if (f.detalhe) li.appendChild(el('span', f.detalhe, 'detalhe-item'));
-      const ir = botao('Ir até aqui', 'ir');
-      ir.addEventListener('click', function () {
-        fecharFaltam();
-        irPara(f.ir);
-      });
-      li.appendChild(ir);
+      if (grupo.length === 1) {
+        li.appendChild(el('span', f.texto, 'texto-item'));
+        if (f.detalhe) li.appendChild(el('span', f.detalhe, 'detalhe-item'));
+        li.appendChild(botaoDoFaltam('Ir até aqui', 'ir', f.ir));
+      } else {
+        // F2 (T2, 11/12): o mesmo pedido em varias camadas numa linha so, com a lista dos nomes embaixo
+        const chave = passo + '-' + f.tipo;
+        li.classList.add('varios');
+        li.appendChild(el('span', TITULOS_DO_GRUPO[f.tipo](grupo.length), 'texto-item'));
+        const primeira = botaoDoFaltam('Ir até a primeira', 'ir', f.ir);
+        const ver = botao(null, 'ver-grupo');
+        const sub = el('div', null, 'sub-faltam');
+        sub.id = 'sub-faltam-' + chave;
+        primeira.dataset.grupo = ver.dataset.grupo = chave;
+        ver.setAttribute('aria-controls', sub.id);
+        const mostrar = function (aberta) {
+          sub.hidden = !aberta;
+          ver.setAttribute('aria-expanded', aberta ? 'true' : 'false');
+          ver.textContent = (aberta ? 'Esconder as ' : 'Ver as ') + grupo.length;
+        };
+        ver.addEventListener('click', function () { mostrar(sub.hidden); });
+        mostrar(abertos.has(chave));
+        grupo.forEach(function (x) {
+          const b = botaoDoFaltam(x.detalhe || 'Camada sem nome', 'ir-um', x.ir);
+          b.dataset.grupo = chave;
+          sub.appendChild(b);
+        });
+        li.appendChild(primeira);
+        li.appendChild(ver);
+        li.appendChild(sub);
+      }
       ol.appendChild(li);
     });
+    if (focoAntes) {
+      const igual = Array.from(ol.querySelectorAll('button')).find(function (b) {
+        return (b.dataset.grupo || '') === focoAntes.grupo && b.className === focoAntes.papel &&
+          (b.classList.contains('ir-um') ? b.textContent === focoAntes.texto : true);
+      }) || ol.querySelector('button');
+      if (igual) igual.focus({ preventScroll: true });
+    }
     ultimaFaltam = lista;
     marcarAbas(lista);
   }
@@ -2691,13 +2780,21 @@
     const semFamilias = !idsDasFamilias().length;
     /* 0.9.2 (A6): o motivo em tinta, junto do botao, e o "Ir até lá" leva ao lugar onde ele se resolve */
     let destino = null;
-    if (semFormatos) {
+    /* F2 (T3, 11/12): no passo 2 ou no Design system com pendencia ali, a dica fala dele primeiro. So a frase muda de
+       ordem: o botao trava pelas mesmas razoes */
+    const aberto = passoAberto();
+    const p2aqui = pendP2.some(function (f) { return f.ir && f.ir.passo === aberto; });
+    if (p2aqui && (aberto === 'funcoes' || aberto === 'design')) {
+      const d = dicaDoPasso2(pendP2, aberto);
+      dica.textContent = d.texto;
+      destino = d.ir;
+    } else if (semFormatos) {
       dica.textContent = DICA_SEM_FORMATOS;
       destino = lido.specs.folhas ? { passo: 'lido', alvo: 'bloco-specs' } : { passo: 'lido', alvo: 'digitados', foco: 'digitados-campo' };
     } else if (semMedida) { dica.textContent = DICA_MEDIDA; destino = { passo: 'lido', alvo: 'bloco-specs' }; }
     else if (semQuadro) { dica.textContent = DICA_QUADRO; destino = { passo: 'lido', alvo: 'bloco-quadros' }; }
     else if (semGiro) { dica.textContent = DICA_GIRO; destino = { passo: 'lido', alvo: 'lido-formatos' }; }
-    else if (p2falta) { dica.textContent = DICA_P2; destino = pendP2[0].ir; }
+    else if (p2falta) { const d = dicaDoPasso2(pendP2, aberto); dica.textContent = d.texto; destino = d.ir; }
     else if (semFamilias) {
       // revisao 0.9.3: sem familia nenhuma, nunca "Tudo confirmado"; o motivo e o do servidor, e o "Ir até lá" leva ao
       // passo dele

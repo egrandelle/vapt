@@ -1543,6 +1543,31 @@ def ir_no_lido(texto, detalhe, specs):
     return {'passo': 'lido'}
 
 
+def _contado(n, um, varios):
+    """O numero do detalhe do Faltam com o que ele conta ('6 valores'), nunca solto (F2 da critica de 10/12)."""
+    return '%d %s' % (n, um if n == 1 else varios)
+
+
+def formato_no_lido(f):
+    """O formato no detalhe do Faltam do passo 1 (F2 da critica de 10/12): a medida e a origem, como a tabela
+    "Formatos do job" mostra (linhas_de_specs), nunca o id do Vapt. f: um item de specs['formatos'] ou o formato de
+    um devolvido; o escrito na tela e o de teste sem folha ficam so com a medida."""
+    from vapt.specs import digitados as mod_digitados
+    chave = f.get('chave') or ''
+    sem_chave = not chave or chave.startswith(mod_digitados.VEICULADOR + '|')
+    if (f.get('digitado') or f.get('sem_folha') or sem_chave) and f.get('largura') and f.get('altura'):
+        return '%s x %s' % (f['largura'], f['altura'])
+    return medida_da_chave(chave) if chave else str(f.get('id') or '')
+
+
+def _no_lido(fid, d, do_briefing):
+    """O formato devolvido no detalhe do passo 1: o da derivacao com as marcas do briefing por cima (o de teste sem
+    folha e o escrito na tela, que a derivacao nao traz)."""
+    f = dict(d.get('formato') or {'id': fid})
+    f.update({k: v for k, v in (do_briefing.get(fid) or {}).items() if v})
+    return formato_no_lido(f)
+
+
 def faltam(lido_, formatos, variantes=None, familias=None, confirmadas=(), arquivos=None):
     """A lista unica do que falta, cada item com o lugar da tela que leva a ele. variantes: {id do formato: quantas
     variantes a galeria montou}; o formato devolvido com versoes pede a escolha de uma. familias: {id: [formatos]}; a
@@ -1569,10 +1594,10 @@ def faltam(lido_, formatos, variantes=None, familias=None, confirmadas=(), arqui
                           'ir': {'passo': 'lido'}})
     if lido_['specs'].get('recortes'):
         itens.append({'texto': 'Uma folha de spec tem página sem texto, e os valores dela ainda não têm botão na tela.',
-                      'detalhe': str(lido_['specs']['recortes']), 'ir': {'passo': 'lido'}})
+                      'detalhe': _contado(lido_['specs']['recortes'], 'página', 'páginas'), 'ir': {'passo': 'lido'}})
     if lido_['specs']['pendentes']:
         itens.append({'texto': 'Há valores de spec que esperam a sua confirmação.',
-                      'detalhe': str(lido_['specs']['pendentes']), 'ir': {'passo': 'lido'}})
+                      'detalhe': _contado(lido_['specs']['pendentes'], 'valor', 'valores'), 'ir': {'passo': 'lido'}})
     # o formato da folha com duas medidas espera a escolha do DA, e nunca some do job em silencio (revisao dos becos, D2)
     for x in lido_['specs'].get('sem_medida') or []:
         itens.append({'texto': MEDIDA_A_ESCOLHER_FALTA, 'detalhe': x['texto'], 'ir': {'passo': 'lido'}})
@@ -1582,9 +1607,8 @@ def faltam(lido_, formatos, variantes=None, familias=None, confirmadas=(), arqui
                       'detalhe': SEM_MEDIDA_EM_PIXELS if lido_['specs'].get('folhas') else SEM_FOLHA_DE_SPEC})
     if lido_.get('quadros') and not any(q['escolhido'] for q in lido_['quadros']):
         itens.append({'texto': QUADRO_SEM_ESCOLHA, 'detalhe': '', 'ir': {'passo': 'lido'}})
-    # o formato escrito na tela aparece pela medida, sem o id do motor (revisao do 0.9.2)
-    sem_giro = [('%d x %d' % (f['largura'], f['altura']) if f.get('digitado') else f['id'])
-                for f in lido_['specs']['formatos'] if f.get('rotacao') is None]
+    # o formato aparece pela medida, sem o id do motor (revisao do 0.9.2; F2 da critica de 10/12: tambem o da folha)
+    sem_giro = [formato_no_lido(f) for f in lido_['specs']['formatos'] if f.get('rotacao') is None]
     if sem_giro:
         itens.append({'texto': GIRO_SEM_ESCOLHA, 'detalhe': ', '.join(sem_giro), 'ir': {'passo': 'lido'}})
     # decisao 205 (revisao 209): o formato cuja folha nao diz o tipo de arquivo, sem a escolha do DA, nao sai como
@@ -1596,6 +1620,12 @@ def faltam(lido_, formatos, variantes=None, familias=None, confirmadas=(), arqui
         itens.append({'texto': 'Uma fonte do PSD falta ou não confere com o arquivo enviado.', 'detalhe': f['fonte_ps'],
                       'ir': {'passo': 'lido'}})
     pendentes = por_confirmar(formatos)
+    # revisao da F2: o formato do passo 1 sai do briefing (lido), que sabe se e de teste ou escrito na tela; o da
+    # derivacao nao traz essas marcas
+    do_briefing = {x['id']: x for x in lido_['specs']['formatos']}
+    # F2 da critica de 10/12: o detalhe do passo 4 diz a medida, como a aba da familia e o passo 5; o id do Vapt so
+    # volta entre parenteses quando duas medidas sao iguais (_nomes_dos_formatos)
+    nomes = _nomes_dos_formatos([dict(d['formato'], id=f) for f, d in formatos.items() if d.get('formato')])
     # decisao 199: o arquivo devolvido que copia o layout do arquivo de edicao da familia (o de edicao com proposta ou
     # com versoes) nao pede escolha propria: segue o arquivo de edicao, e a confirmacao da familia o cobre
     from vapt.derivacao import proposta
@@ -1610,7 +1640,7 @@ def faltam(lido_, formatos, variantes=None, familias=None, confirmadas=(), arqui
     for gid, fids in familias.items():
         # a familia com formato por confirmar espera o passo 1: o item do formato, logo abaixo, leva a ele
         if gid not in confirmadas and fids and not set(fids) & pendentes:
-            itens.append({'texto': FAMILIA_SEM_CONFIRMACAO, 'detalhe': ', '.join(fids),
+            itens.append({'texto': FAMILIA_SEM_CONFIRMACAO, 'detalhe': ', '.join(nomes.get(f, f) for f in fids),
                           'ir': {'passo': 'pecas', 'formato': fids[0]}})
     for fid, d in formatos.items():
         if fid in copiam:
@@ -1619,16 +1649,17 @@ def faltam(lido_, formatos, variantes=None, familias=None, confirmadas=(), arqui
             motivo = (d.get('devolucao') or {}).get('motivo')
             if fid in pendentes and motivo == vmot.MESTRE_POR_CONFIRMAR:
                 # o formato espera a spec do formato da mestre, que tem o item dele com a chave da folha
-                itens.append({'texto': MESTRE_POR_CONFIRMAR_FALTA, 'detalhe': fid, 'ir': {'passo': 'lido'}})
+                itens.append({'texto': MESTRE_POR_CONFIRMAR_FALTA, 'detalhe': _no_lido(fid, d, do_briefing),
+                              'ir': {'passo': 'lido'}})
                 continue
             if fid in pendentes:
-                # a chave da folha, como a lista de Valores de spec mostra o formato
-                itens.append({'texto': SPEC_POR_CONFIRMAR_FALTA, 'detalhe': d['formato'].get('chave') or fid,
+                # a medida da chave da folha, como o cartao de Valores de spec mostra o formato (F2 de 10/12)
+                itens.append({'texto': SPEC_POR_CONFIRMAR_FALTA, 'detalhe': _no_lido(fid, d, do_briefing),
                               'ir': {'passo': 'lido'}})
                 continue
             inicio = 'Escolha uma das versões do Vapt. ' if variantes.get(fid) else 'Sem proposta do Vapt. '
             itens.append({'texto': inicio + MOTIVOS_TELA.get(motivo, MOTIVO_GERAL),
-                          'detalhe': fid, 'ir': {'passo': 'pecas', 'formato': fid}})
+                          'detalhe': nomes.get(fid, fid), 'ir': {'passo': 'pecas', 'formato': fid}})
     for item in itens:
         if item['ir'] == {'passo': 'lido'}:
             item['ir'] = ir_no_lido(item['texto'], item.get('detalhe'), lido_.get('specs'))

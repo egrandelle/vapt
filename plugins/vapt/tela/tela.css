@@ -323,6 +323,21 @@ h1, h2 { font-family: var(--fonte-titulo); font-optical-sizing: auto; }
 .lista-faltam .texto-item { grid-column: 2; }
 .lista-faltam .detalhe-item { grid-column: 2; color: var(--text2); font-size: 12px; overflow-wrap: anywhere; }
 .lista-faltam .ir { grid-column: 3; grid-row: 1 / span 2; }
+/* F2 (T2, 11/12): o mesmo pedido em varias camadas numa linha; "Ver as N" abre os nomes embaixo, cada um leva a ela */
+.lista-faltam .ver-grupo {
+  grid-column: 2; justify-self: start; padding: 2px 0; border: 0; background: none; color: var(--link);
+  font: inherit; font-size: var(--t-12); cursor: pointer;
+}
+.lista-faltam .ver-grupo:hover { text-decoration: underline; }
+.lista-faltam .sub-faltam { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 6px; padding-top: 6px; }
+.lista-faltam .sub-faltam[hidden] { display: none; }
+/* o nome inteiro sempre: o nome longo quebra a linha, como o detalhe de um item solto (revisao da F2) */
+.lista-faltam .ir-um {
+  padding: 3px 10px; border: 1px solid var(--sep); border-radius: var(--raio-p); background: var(--card);
+  color: var(--text); font: inherit; font-size: var(--t-12); cursor: pointer; max-width: 100%;
+  text-align: left; overflow-wrap: anywhere;
+}
+.lista-faltam .ir-um:hover { border-color: var(--link); }
 .lista-faltam li.vazio { grid-template-columns: 1fr; color: var(--text2); }
 .lista-faltam li.vazio::before { content: none; }
 

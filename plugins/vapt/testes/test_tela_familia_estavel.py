@@ -318,7 +318,9 @@ def test_formato_que_entra_na_familia_tira_a_confirmacao_e_a_tela_avisa(job, mod
     assert not any(t in aviso for t in afes.TRAVESSOES)
     assert 'aviso' not in novo['familias'][gv]
     assert {g['aviso'] for o in novo['estado']['orientacoes'] for g in o['grupos'] if g['id'] != gv} == {''}
-    assert any(x['texto'] == te.FAMILIA_SEM_CONFIRMACAO and 'v4' in x['detalhe'] for x in novo['estado']['faltam'])
+    # F2 (11/12): o detalhe da familia diz a medida do formato novo, como a aba, e nunca o id do Vapt
+    assert any(x['texto'] == te.FAMILIA_SEM_CONFIRMACAO and '182x320' in x['detalhe'] and 'v4' not in x['detalhe']
+               for x in novo['estado']['faltam'])
 
 
 def test_edicao_da_familia_nao_passa_para_o_formato_que_tomou_o_lugar(job, modelo):

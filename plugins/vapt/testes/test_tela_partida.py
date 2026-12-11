@@ -191,7 +191,8 @@ def test_giro_de_cada_formato_e_escolha_do_da_no_rascunho(novo):
                  if x['id'] == largo['id'])
         assert x['rotacao_graus'] == 90
         giro = next(i for i in e['faltam'] if i['texto'] == te.GIRO_SEM_ESCOLHA)
-        assert giro['detalhe'] == meia['id']
+        # F2 (11/12): o detalhe diz a medida e a origem, como a tabela do passo 1, e nunca o id do Vapt
+        assert giro['detalhe'] == te.formato_no_lido(meia) == '300 x 600 (meia)' and meia['id'] not in giro['detalhe']
         assert {'codigo': 'rotacao_sem_escolha', 'formato': meia['id']} in salvar.pendencias(job, conteudo)
         dados = tr.ler(job, tr.laudo_sha256(job))[0]
         b = salvar.montar(job, conteudo, dados, origem='da', meio='tela', por={'usuario': None, 'maquina': None},
@@ -581,11 +582,11 @@ def test_formato_com_medida_por_confirmar_tem_estado_proprio_e_item_no_que_falta
     # o que falta: um item do formato, com a chave dele, que leva ao passo 1
     itens = _itens_da_medida(e)
     # C3 (0.26.2): o item do passo 1 leva o bloco onde se resolve (estado.ir_no_lido)
-    assert [x['detalhe'] for x in itens] == [outro['chave']]
+    assert [x['detalhe'] for x in itens] == [te.medida_da_chave(outro['chave'])]  # F2: a medida, sem a chave
     assert itens[0]['ir'] == {'passo': 'lido', 'alvo': 'bloco-specs'}
     assert avoc.sem_travessao(te.SPEC_POR_CONFIRMAR_FALTA) and avoc.sem_travessao(te.texto_da_devolucao('spec_por_confirmar'))
     assert avoc.sem_travessao(nd.O_QUE_FAZER['spec_por_confirmar'])
-    assert not any(x['detalhe'] == outro['id'] and x['texto'].startswith('Sem proposta') for x in e['faltam'])
+    assert not any(x['ir'].get('formato') == outro['id'] and x['texto'].startswith('Sem proposta') for x in e['faltam'])
 
 
 def test_sem_medida_confirmada_nenhum_formato_deriva_do_rascunho(novo):
@@ -609,7 +610,7 @@ def test_sem_medida_confirmada_nenhum_formato_deriva_do_rascunho(novo):
     assert len(sit0) == 2 and set(sit0.values()) == {('devolvido', 'spec_por_confirmar', 0)}, sit0
     assert not any(f['tem_spec'] for f in e0['lido']['specs']['formatos'])
     assert sorted(x['detalhe'] for x in _itens_da_medida(e0)) == \
-        sorted(f['chave'] for f in e0['lido']['specs']['formatos'])
+        sorted(te.medida_da_chave(f['chave']) for f in e0['lido']['specs']['formatos'])
     # o formato que ganhou a medida deriva; o outro segue como estava, sem sumir de repente
     h = next(f['id'] for f in e1['lido']['specs']['formatos'] if f['chave'].endswith('640x320'))
     v = next(f['id'] for f in e1['lido']['specs']['formatos'] if f['chave'].endswith('300x600'))
@@ -644,18 +645,26 @@ def test_familia_com_medida_por_confirmar_nao_e_confirmada_as_cegas(novo):
         fam = tr.ler(job, tr.laudo_sha256(job))[0]['familias'][gv]
     finally:
         s.parar()
-    assert v not in ', '.join(pede_familia), pede_familia
+    assert pede_familia and _no_passo_4(e, v) not in ', '.join(pede_familia), pede_familia
     assert recusa[0] != 200 and salvar[0] != 200 and not (job / mb.ARQUIVO).exists()
     assert not fam.get('confirmada')
     assert pv['situacao'] == 'devolvido' and ((pv.get('galeria') or {}).get('variantes'))
     assert not _itens_da_medida(e2)
-    assert [x for x in e2['faltam'] if v in (x.get('detalhe') or '') and x['ir'].get('passo') == 'pecas']
+    nome = _no_passo_4(e2, v)
+    assert [x for x in e2['faltam'] if nome in (x.get('detalhe') or '') and x['ir'].get('passo') == 'pecas']
+
+
+def _no_passo_4(e, fid):
+    """O formato como o detalhe do passo 4 o mostra (F2 da critica de 10/12): a medida, como a aba da familia."""
+    f = next(f for f in e['lido']['specs']['formatos'] if f['id'] == fid)
+    return '%sx%s' % (f['largura'], f['altura'])
 
 
 def _pede_familia(e, gid):
     fids = next([x['id'] for c in g['composicoes'] for x in c['formatos']]
                 for o in e['orientacoes'] for g in o['grupos'] if g['id'] == gid)
-    return [x for x in e['faltam'] if x['texto'] == te.FAMILIA_SEM_CONFIRMACAO and x['detalhe'] == ', '.join(fids)]
+    nomes = ', '.join(_no_passo_4(e, f) for f in fids)
+    return [x for x in e['faltam'] if x['texto'] == te.FAMILIA_SEM_CONFIRMACAO and x['detalhe'] == nomes]
 
 
 def test_folha_trocada_depois_de_salvar_pede_a_familia_de_novo(tmp_path):
@@ -731,7 +740,8 @@ def test_confirmacao_sem_galeria_nao_vale_quando_a_galeria_aparece(tmp_path):
     finally:
         s.parar()
     assert ((pv.get('galeria') or {}).get('variantes'))
-    assert [x for x in e2['faltam'] if v in (x.get('detalhe') or '')], [x['texto'] for x in e2['faltam']]
+    nome = _no_passo_4(e2, v)
+    assert [x for x in e2['faltam'] if nome in (x.get('detalhe') or '')], [x['texto'] for x in e2['faltam']]
     assert salvar[0] != 200 and not (job / mb.ARQUIVO).exists()
 
 

@@ -158,7 +158,7 @@ JS_DO_QUADRADO = '''(lid) => {
 
 
 def _itens_do_passo_2(pg):
-    return [tuple(x) for x in afot.itens_do_passo_2(pg.evaluate(afot.JS_FALTAM_E_ARVORE))]
+    return [tuple(x) for x in afot.itens_do_passo_2(afot.ler_faltam(pg))]
 
 
 def test_indeterminado_sem_observacao_grava_cobra_trava_e_destrava(pw, tmp_path):
@@ -304,9 +304,9 @@ def test_estado_de_outra_prancheta_nao_deixa_a_pagina_parada(pw, tmp_path):
         assert nomes == [kr.NOMES['background']], nomes
 
 
-# o rodape do Salvar e seguir com o passo 2 por fazer, e com so as familias por confirmar (tela.js, DICA_P2 e
-# faltaConfirmar)
-DICA_DO_PASSO_2 = 'Faltam escolhas nas funções ou no design system.'
+# o rodape do Salvar e seguir com o passo 2 por fazer, e com so as familias por confirmar (tela.js, dicaDoPasso2 e
+# faltaConfirmar). F2 (11/12): a dica diz quanto falta; no passo 2 aberto, sem o "no passo 2"
+DICA_DO_PASSO_2 = 'Falta escrever 1 observação.'
 FALTA_CONFIRMAR = 'Falta confirmar '
 
 

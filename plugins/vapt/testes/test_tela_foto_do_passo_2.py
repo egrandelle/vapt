@@ -37,16 +37,16 @@ FOTOS_DO_JOB_NOVO = [
     ('aberta', {
         'faltam': 'Faltam 10', 'conta': '8 de 8 sem função',
         'itens': [
-            ('Passo 1, O que eu li', 'Há valores de spec que esperam a sua confirmação.', '6'),
-            ('Passo 1, O que eu li', 'Escolha o giro de cada formato.', 'globo-meia-300x600, globo-mesma-640x320'),
+            ('Passo 1, O que eu li', 'Há valores de spec que esperam a sua confirmação.', '6 valores'),
+            ('Passo 1, O que eu li', 'Escolha o giro de cada formato.', '300 x 600 (meia), 640 x 320 (mesma)'),
             ('Passo 2, Funções', 'Escolha a função da camada.', 'solto-sintetico'),
             ('Passo 2, Funções', 'Escolha a função da camada.', '{APOIO}'),
             ('Passo 2, Funções', 'Escolha a função da camada.', 'quadrado-sintetico'),
-            ('Passo 2, Funções', 'Decida a camada que fica coberta no KV.', 'coberta-invertida'),
-            ('Passo 2, Funções', 'Decida a camada que fica coberta no KV.', 'coberta-aceita'),
             ('Passo 2, Funções', 'Escolha a função da camada.', 'linha-sintetica'),
             ('Passo 2, Funções', 'Escolha a função da camada.', '{IMG}'),
-            ('Passo 2, Funções', 'Escolha a função da camada.', 'fundo-sintetico')],
+            ('Passo 2, Funções', 'Escolha a função da camada.', 'fundo-sintetico'),
+            ('Passo 2, Funções', 'Decida a camada que fica coberta no KV.', 'coberta-invertida'),
+            ('Passo 2, Funções', 'Decida a camada que fica coberta no KV.', 'coberta-aceita')],
         'arvore': [
             ('solto-sintetico', 'Sem função', True),
             ('{APOIO}', 'Sem função', True),
@@ -68,14 +68,14 @@ FOTOS_DO_JOB_NOVO = [
     ('pasta com titulo', {
         'faltam': 'Faltam 10', 'conta': '6 de 8 sem função',
         'itens': [
-            ('Passo 1, O que eu li', 'Há valores de spec que esperam a sua confirmação.', '6'),
-            ('Passo 1, O que eu li', 'Escolha o giro de cada formato.', 'globo-meia-300x600, globo-mesma-640x320'),
+            ('Passo 1, O que eu li', 'Há valores de spec que esperam a sua confirmação.', '6 valores'),
+            ('Passo 1, O que eu li', 'Escolha o giro de cada formato.', '300 x 600 (meia), 640 x 320 (mesma)'),
             ('Passo 2, Funções', 'Escolha a função da camada.', 'solto-sintetico'),
             ('Passo 2, Funções', 'Escolha a função da camada.', '{APOIO}'),
             ('Passo 2, Funções', 'Escolha a função da camada.', 'quadrado-sintetico'),
+            ('Passo 2, Funções', 'Escolha a função da camada.', 'fundo-sintetico'),
             ('Passo 2, Funções', 'Decida a camada que fica coberta no KV.', 'coberta-invertida'),
             ('Passo 2, Funções', 'Decida a camada que fica coberta no KV.', 'coberta-aceita'),
-            ('Passo 2, Funções', 'Escolha a função da camada.', 'fundo-sintetico'),
             ('Passo 3, Design system', 'Escolha a regra de escala.', 'Título'),
             ('Passo 3, Design system', 'Escolha a âncora.', 'Título')],
         'arvore': [
@@ -99,8 +99,8 @@ FOTOS_DO_JOB_NOVO = [
     ('cobertas decididas', {
         'faltam': 'Faltam 8', 'conta': '4 de 8 sem função',
         'itens': [
-            ('Passo 1, O que eu li', 'Há valores de spec que esperam a sua confirmação.', '6'),
-            ('Passo 1, O que eu li', 'Escolha o giro de cada formato.', 'globo-meia-300x600, globo-mesma-640x320'),
+            ('Passo 1, O que eu li', 'Há valores de spec que esperam a sua confirmação.', '6 valores'),
+            ('Passo 1, O que eu li', 'Escolha o giro de cada formato.', '300 x 600 (meia), 640 x 320 (mesma)'),
             ('Passo 2, Funções', 'Escolha a função da camada.', 'solto-sintetico'),
             ('Passo 2, Funções', 'Escolha a função da camada.', '{APOIO}'),
             ('Passo 2, Funções', 'Escolha a função da camada.', 'quadrado-sintetico'),
@@ -128,14 +128,14 @@ FOTOS_DO_JOB_NOVO = [
     ('indeterminado com observacao', {
         'faltam': 'Faltam 9', 'conta': '3 de 8 sem função',
         'itens': [
-            ('Passo 1, O que eu li', 'Há valores de spec que esperam a sua confirmação.', '6'),
-            ('Passo 1, O que eu li', 'Escolha o giro de cada formato.', 'globo-meia-300x600, globo-mesma-640x320'),
+            ('Passo 1, O que eu li', 'Há valores de spec que esperam a sua confirmação.', '6 valores'),
+            ('Passo 1, O que eu li', 'Escolha o giro de cada formato.', '300 x 600 (meia), 640 x 320 (mesma)'),
             ('Passo 2, Funções', 'Escolha a função da camada.', 'solto-sintetico'),
             ('Passo 2, Funções', 'Escolha a função da camada.', '{APOIO}'),
             ('Passo 2, Funções', 'Escolha a função da camada.', 'fundo-sintetico'),
             ('Passo 3, Design system', 'Escolha a regra de escala.', 'Outra função: quadrado-sintetico'),
-            ('Passo 3, Design system', 'Escolha a âncora.', 'Outra função: quadrado-sintetico'),
             ('Passo 3, Design system', 'Escolha a regra de escala.', 'Título'),
+            ('Passo 3, Design system', 'Escolha a âncora.', 'Outra função: quadrado-sintetico'),
             ('Passo 3, Design system', 'Escolha a âncora.', 'Título')],
         'arvore': [
             ('solto-sintetico', 'Sem função', True),
@@ -159,15 +159,15 @@ FOTOS_DO_JOB_NOVO = [
     ('funcoes completas', {
         'faltam': 'Faltam 10', 'conta': 'Todas com função',
         'itens': [
-            ('Passo 1, O que eu li', 'Há valores de spec que esperam a sua confirmação.', '6'),
-            ('Passo 1, O que eu li', 'Escolha o giro de cada formato.', 'globo-meia-300x600, globo-mesma-640x320'),
+            ('Passo 1, O que eu li', 'Há valores de spec que esperam a sua confirmação.', '6 valores'),
+            ('Passo 1, O que eu li', 'Escolha o giro de cada formato.', '300 x 600 (meia), 640 x 320 (mesma)'),
             ('Passo 3, Design system', 'Escolha a regra de escala.', 'Texto de apoio'),
-            ('Passo 3, Design system', 'Escolha a âncora.', 'Texto de apoio'),
             ('Passo 3, Design system', 'Escolha a regra de escala.', 'Outra função: quadrado-sintetico'),
-            ('Passo 3, Design system', 'Escolha a âncora.', 'Outra função: quadrado-sintetico'),
             ('Passo 3, Design system', 'Escolha a regra de escala.', 'Título'),
-            ('Passo 3, Design system', 'Escolha a âncora.', 'Título'),
             ('Passo 3, Design system', 'Escolha a regra de escala.', 'Fundo'),
+            ('Passo 3, Design system', 'Escolha a âncora.', 'Texto de apoio'),
+            ('Passo 3, Design system', 'Escolha a âncora.', 'Outra função: quadrado-sintetico'),
+            ('Passo 3, Design system', 'Escolha a âncora.', 'Título'),
             ('Passo 3, Design system', 'Escolha a âncora.', 'Fundo')],
         'arvore': [
             ('solto-sintetico', 'Fora da peça', False),
@@ -190,13 +190,13 @@ FOTOS_DO_JOB_NOVO = [
     ('design pela metade', {
         'faltam': 'Faltam 8', 'conta': 'Todas com função',
         'itens': [
-            ('Passo 1, O que eu li', 'Há valores de spec que esperam a sua confirmação.', '6'),
-            ('Passo 1, O que eu li', 'Escolha o giro de cada formato.', 'globo-meia-300x600, globo-mesma-640x320'),
+            ('Passo 1, O que eu li', 'Há valores de spec que esperam a sua confirmação.', '6 valores'),
+            ('Passo 1, O que eu li', 'Escolha o giro de cada formato.', '300 x 600 (meia), 640 x 320 (mesma)'),
             ('Passo 3, Design system', 'Escolha a regra de escala.', 'Texto de apoio'),
-            ('Passo 3, Design system', 'Escolha a âncora.', 'Texto de apoio'),
             ('Passo 3, Design system', 'Escolha a regra de escala.', 'Outra função: quadrado-sintetico'),
-            ('Passo 3, Design system', 'Escolha a âncora.', 'Outra função: quadrado-sintetico'),
             ('Passo 3, Design system', 'Escolha a regra de escala.', 'Fundo'),
+            ('Passo 3, Design system', 'Escolha a âncora.', 'Texto de apoio'),
+            ('Passo 3, Design system', 'Escolha a âncora.', 'Outra função: quadrado-sintetico'),
             ('Passo 3, Design system', 'Escolha a âncora.', 'Fundo')],
         'arvore': [
             ('solto-sintetico', 'Fora da peça', False),
@@ -219,10 +219,10 @@ FOTOS_DO_JOB_NOVO = [
     ('design completo', {
         'faltam': 'Faltam 4', 'conta': 'Todas com função',
         'itens': [
-            ('Passo 1, O que eu li', 'Há valores de spec que esperam a sua confirmação.', '6'),
-            ('Passo 1, O que eu li', 'Escolha o giro de cada formato.', 'globo-meia-300x600, globo-mesma-640x320'),
-            ('Passo 1, O que eu li', CONFIRME_OS_VALORES, 'globo|meia|300x600'),
-            ('Passo 1, O que eu li', CONFIRME_OS_VALORES, 'globo|mesma|640x320')],
+            ('Passo 1, O que eu li', 'Há valores de spec que esperam a sua confirmação.', '6 valores'),
+            ('Passo 1, O que eu li', 'Escolha o giro de cada formato.', '300 x 600 (meia), 640 x 320 (mesma)'),
+            ('Passo 1, O que eu li', CONFIRME_OS_VALORES, '300 x 600 (meia)'),
+            ('Passo 1, O que eu li', CONFIRME_OS_VALORES, '640 x 320 (mesma)')],
         'arvore': [
             ('solto-sintetico', 'Fora da peça', False),
             ('{APOIO}', 'Texto de apoio', False),
@@ -242,18 +242,18 @@ FOTOS_DO_JOB_COM_BRIEFING = [
     ('aberta', {
         'faltam': 'Faltam 12', 'conta': '6 de 6 sem função',
         'itens': [
-            ('Passo 1, O que eu li', 'Escolha o giro de cada formato.', 'mesma, perto, vertical, largo'),
+            ('Passo 1, O que eu li', 'Escolha o giro de cada formato.', '640 x 320, 400 x 240, 160 x 320, 2048 x 720'),
             ('Passo 2, Funções', 'Escolha a função da camada.', 'solto-sintetico'),
             ('Passo 2, Funções', 'Escolha a função da camada.', '{APOIO}'),
             ('Passo 2, Funções', 'Escolha a função da camada.', 'quadrado-sintetico'),
             ('Passo 2, Funções', 'Escolha a função da camada.', 'linha-sintetica'),
             ('Passo 2, Funções', 'Escolha a função da camada.', '{IMG}'),
             ('Passo 2, Funções', 'Escolha a função da camada.', 'fundo-sintetico'),
-            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', 'largo'),
-            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', 'mesma'),
-            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', 'perto'),
-            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', 'vertical'),
-            ('Passo 4, Famílias', ESCOLHA_A_VERSAO, 'vertical')],
+            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', '2048x720'),
+            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', '640x320'),
+            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', '400x240'),
+            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', '160x320'),
+            ('Passo 4, Famílias', ESCOLHA_A_VERSAO, '160x320')],
         'arvore': [
             ('solto-sintetico', 'Sem função', True),
             ('{APOIO}', 'Sem função', True),
@@ -267,18 +267,18 @@ FOTOS_DO_JOB_COM_BRIEFING = [
     ('pasta com titulo', {
         'faltam': 'Faltam 12', 'conta': '4 de 6 sem função',
         'itens': [
-            ('Passo 1, O que eu li', 'Escolha o giro de cada formato.', 'mesma, perto, vertical, largo'),
+            ('Passo 1, O que eu li', 'Escolha o giro de cada formato.', '640 x 320, 400 x 240, 160 x 320, 2048 x 720'),
             ('Passo 2, Funções', 'Escolha a função da camada.', 'solto-sintetico'),
             ('Passo 2, Funções', 'Escolha a função da camada.', '{APOIO}'),
             ('Passo 2, Funções', 'Escolha a função da camada.', 'quadrado-sintetico'),
             ('Passo 2, Funções', 'Escolha a função da camada.', 'fundo-sintetico'),
             ('Passo 3, Design system', 'Escolha a regra de escala.', 'Título'),
             ('Passo 3, Design system', 'Escolha a âncora.', 'Título'),
-            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', 'largo'),
-            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', 'mesma'),
-            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', 'perto'),
-            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', 'vertical'),
-            ('Passo 4, Famílias', ESCOLHA_A_VERSAO, 'vertical')],
+            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', '2048x720'),
+            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', '640x320'),
+            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', '400x240'),
+            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', '160x320'),
+            ('Passo 4, Famílias', ESCOLHA_A_VERSAO, '160x320')],
         'arvore': [
             ('solto-sintetico', 'Sem função', True),
             ('{APOIO}', 'Sem função', True),
@@ -292,20 +292,20 @@ FOTOS_DO_JOB_COM_BRIEFING = [
     ('camada da pasta trocada', {
         'faltam': 'Faltam 14', 'conta': '4 de 6 sem função',
         'itens': [
-            ('Passo 1, O que eu li', 'Escolha o giro de cada formato.', 'mesma, perto, vertical, largo'),
+            ('Passo 1, O que eu li', 'Escolha o giro de cada formato.', '640 x 320, 400 x 240, 160 x 320, 2048 x 720'),
             ('Passo 2, Funções', 'Escolha a função da camada.', 'solto-sintetico'),
             ('Passo 2, Funções', 'Escolha a função da camada.', '{APOIO}'),
             ('Passo 2, Funções', 'Escolha a função da camada.', 'quadrado-sintetico'),
             ('Passo 2, Funções', 'Escolha a função da camada.', 'fundo-sintetico'),
             ('Passo 3, Design system', 'Escolha a regra de escala.', 'Título'),
-            ('Passo 3, Design system', 'Escolha a âncora.', 'Título'),
             ('Passo 3, Design system', 'Escolha a regra de escala.', 'CTA'),
+            ('Passo 3, Design system', 'Escolha a âncora.', 'Título'),
             ('Passo 3, Design system', 'Escolha a âncora.', 'CTA'),
-            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', 'largo'),
-            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', 'mesma'),
-            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', 'perto'),
-            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', 'vertical'),
-            ('Passo 4, Famílias', ESCOLHA_A_VERSAO, 'vertical')],
+            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', '2048x720'),
+            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', '640x320'),
+            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', '400x240'),
+            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', '160x320'),
+            ('Passo 4, Famílias', ESCOLHA_A_VERSAO, '160x320')],
         'arvore': [
             ('solto-sintetico', 'Sem função', True),
             ('{APOIO}', 'Sem função', True),
@@ -319,22 +319,22 @@ FOTOS_DO_JOB_COM_BRIEFING = [
     ('funcoes completas', {
         'faltam': 'Faltam 16', 'conta': 'Todas com função',
         'itens': [
-            ('Passo 1, O que eu li', 'Escolha o giro de cada formato.', 'mesma, perto, vertical, largo'),
+            ('Passo 1, O que eu li', 'Escolha o giro de cada formato.', '640 x 320, 400 x 240, 160 x 320, 2048 x 720'),
             ('Passo 3, Design system', 'Escolha a regra de escala.', 'Texto de apoio'),
-            ('Passo 3, Design system', 'Escolha a âncora.', 'Texto de apoio'),
             ('Passo 3, Design system', 'Escolha a regra de escala.', 'Outra função: quadrado-sintetico'),
-            ('Passo 3, Design system', 'Escolha a âncora.', 'Outra função: quadrado-sintetico'),
             ('Passo 3, Design system', 'Escolha a regra de escala.', 'Título'),
-            ('Passo 3, Design system', 'Escolha a âncora.', 'Título'),
             ('Passo 3, Design system', 'Escolha a regra de escala.', 'CTA'),
-            ('Passo 3, Design system', 'Escolha a âncora.', 'CTA'),
             ('Passo 3, Design system', 'Escolha a regra de escala.', 'Fundo'),
+            ('Passo 3, Design system', 'Escolha a âncora.', 'Texto de apoio'),
+            ('Passo 3, Design system', 'Escolha a âncora.', 'Outra função: quadrado-sintetico'),
+            ('Passo 3, Design system', 'Escolha a âncora.', 'Título'),
+            ('Passo 3, Design system', 'Escolha a âncora.', 'CTA'),
             ('Passo 3, Design system', 'Escolha a âncora.', 'Fundo'),
-            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', 'largo'),
-            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', 'mesma'),
-            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', 'perto'),
-            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', 'vertical'),
-            ('Passo 4, Famílias', ESCOLHA_A_VERSAO, 'vertical')],
+            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', '2048x720'),
+            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', '640x320'),
+            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', '400x240'),
+            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', '160x320'),
+            ('Passo 4, Famílias', ESCOLHA_A_VERSAO, '160x320')],
         'arvore': [
             ('solto-sintetico', 'Fora da peça', False),
             ('{APOIO}', 'Texto de apoio', False),
@@ -348,12 +348,12 @@ FOTOS_DO_JOB_COM_BRIEFING = [
     ('design completo', {
         'faltam': 'Faltam 6', 'conta': 'Todas com função',
         'itens': [
-            ('Passo 1, O que eu li', 'Escolha o giro de cada formato.', 'mesma, perto, vertical, largo'),
-            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', 'largo'),
-            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', 'mesma'),
-            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', 'perto'),
-            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', 'vertical'),
-            ('Passo 4, Famílias', ESCOLHA_A_VERSAO, 'vertical')],
+            ('Passo 1, O que eu li', 'Escolha o giro de cada formato.', '640 x 320, 400 x 240, 160 x 320, 2048 x 720'),
+            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', '2048x720'),
+            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', '640x320'),
+            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', '400x240'),
+            ('Passo 4, Famílias', 'Confirme a família quando ela estiver como você quer.', '160x320'),
+            ('Passo 4, Famílias', ESCOLHA_A_VERSAO, '160x320')],
         'arvore': [
             ('solto-sintetico', 'Fora da peça', False),
             ('{APOIO}', 'Texto de apoio', False),
@@ -396,7 +396,7 @@ def _conferir(fotos, guardadas, laudo):
         assert _como_na_foto(f) == afot.com_nomes(guardada), etapa
         # a paridade item a item com o motor, sobre o rascunho que estava gravado na hora da foto
         na_pagina = afot.itens_do_passo_2(f)
-        assert na_pagina == afot.pendencias_na_tela(laudo, dados), etapa
+        assert na_pagina == afot.na_ordem_da_pagina(afot.pendencias_na_tela(laudo, dados)), etapa
         com_itens += bool(na_pagina)
     assert com_itens >= 3  # numero-neutro: a paridade confere listas de verdade, e nao so a vazia
 

@@ -33,6 +33,16 @@ from vapt.tela import rascunho as tr
 
 # o sha256 do conteudo servido em cada caso
 SHAS = {
+    # F2 da critica de 10/12 (0.30.0): o detalhe dos itens do "Faltam" diz a medida no lugar do id do Vapt, e o numero
+    # solto diz o que conta. Nos dez casos so o detalhe muda; o texto, o "ir" de cada item e o resto do estado ficam
+    # iguais (conferido contra o HEAD, item a item):
+    #   espera (os quatro): '6' vira '6 valores' e 'globo-meia-300x600, globo-mesma-640x320' vira
+    #     '300 x 600 (meia), 640 x 320 (mesma)';
+    #   derivado_montar: as familias sem confirmacao, 'f1080x1920' e 'f300x600' viram '1080x1920' e '300x600';
+    #   derivado_recarregar: a familia do 'f300x600', a unica sem confirmacao, vira '300x600';
+    #   derivado_estrutura: a familia junta de volta, 'f1080x1920, f300x600' vira '1080x1920, 300x600';
+    #   salvo (os tres): as familias 'f1920x1080', 'f1080x1920' e 'f300x600' e o formato sem layout 'f1920x1080'
+    #     viram '1920x1080', '1080x1920', '300x600' e '1920x1080'.
     # Decisao 243 (0.28.1): a copia entre familias nao tem tamanho minimo. Nos jobs derivado e salvo, a familia que a
     # regra do tamanho separou passa a listar o 1080x1920 em copiar_de (era vazio); so isso muda nos cinco shas
     # abaixo (derivado_montar, derivado_recarregar e os tres do job salvo).
@@ -43,25 +53,25 @@ SHAS = {
     # a montagem do job que espera o passo 2, sem familia nem previa; o atualizar sem mudanca deixa o mesmo conteudo.
     # Os dois itens do passo 1 no "Faltam" (os valores de spec e o giro) levam no ir o bloco aonde o "Ir" leva. O
     # motivo da espera leva o nome da primeira camada sem funcao e, em ir, o cartao dela
-    'espera_montar': '28a516e3ab6181b9700260df8883e3df8a0347342ca98edceb5cec010523b844',
+    'espera_montar': '4daa58095aa8f74296a7adb78e9e7edc918b1253eed5ca47f5ea032868053fa5',
     # o estado refeito com o passo 2 pela metade no rascunho, pelo recarregar, pelo atalho do passo 3 e pelo
     # recarregar do atalho: os tres dao o mesmo, e da montagem mudam o passo 3 (passo_2_aplicado False) e o passo 2
-    'espera_recarregar': '7f414084b62b94687ae786841c36afbe7d04bd4c6716d12f211f04f126eb6f01',
-    'espera_atalho_do_passo_3': '7f414084b62b94687ae786841c36afbe7d04bd4c6716d12f211f04f126eb6f01',
-    'espera_recarregar_do_atalho': '7f414084b62b94687ae786841c36afbe7d04bd4c6716d12f211f04f126eb6f01',
+    'espera_recarregar': 'efd499d7c41450d50e4b9c86b79b1efef1ab41baa7902921444494bacb6f8346',
+    'espera_atalho_do_passo_3': 'efd499d7c41450d50e4b9c86b79b1efef1ab41baa7902921444494bacb6f8346',
+    'espera_recarregar_do_atalho': 'efd499d7c41450d50e4b9c86b79b1efef1ab41baa7902921444494bacb6f8346',
     # a montagem com tres familias derivadas, uma separada pela regra do tamanho, e a horizontal confirmada; o
     # registro de cada familia (vapt.tela.forma.Familia) sem o aviso, que fica so no grupo do estado
-    'derivado_montar': '2f6873c513a91247cec3aa164cfe378615ad63fbfc777f290b06912ab604bfbc',
+    'derivado_montar': '9c989d0922caf245c9b4b4a983bd6ea19c8991c5909104626bfa21a071add53b',
     # o estado depois de confirmar a vertical: as duas confirmadas, o que falta, o painel e a frase de cada familia
-    'derivado_recarregar': '040f372175ab833bc97019445c2ff228d56afd630bc69a3c460fed322b2e45ae',
+    'derivado_recarregar': 'e88b4eec76593453d3a7a27e57cf9dde13360df4220e826554d93c785abea740',
     # a montagem nova depois de "Juntar de volta" na familia que a regra do tamanho separou
-    'derivado_estrutura': '5efe6c31d35d9b58b621a1667a640dce0d15a74cf1cd353cc63d786ae50ee74e',
+    'derivado_estrutura': '5d2844ec9cb52235836908cbd5274cfd5a67773730e101da46943658954e6a99',
     # a montagem com o briefing salvo e o passo 2 mudado sem fechar; o atalho do passo 3 e o recarregar dele, com o
     # passo 2 mudado de novo e ainda sem fechar, dao o mesmo conteudo entre si. Da montagem so muda o passo_2 do
     # estado, com as escolhas de agora
-    'salvo_montar': 'cab8877775e063e8d65f1f3a74939d2f0964c7ba9591d5841159a7a02b2a09b3',
-    'salvo_atalho_do_passo_3': '1818c7a50b0704c4b6e0f80cb4eed8b447b4d6b4199e99fdf42f5af99bec5516',
-    'salvo_recarregar_do_atalho': '1818c7a50b0704c4b6e0f80cb4eed8b447b4d6b4199e99fdf42f5af99bec5516',
+    'salvo_montar': 'd30ce968c63f0d88ce6b71b4fb5dd5208e9b99ff9e2d52d599a79cfc46434fb7',
+    'salvo_atalho_do_passo_3': '39d4f511ca0bd88c63a8768721aaa6bcc951aab86b30c785347c752c551727a4',
+    'salvo_recarregar_do_atalho': '39d4f511ca0bd88c63a8768721aaa6bcc951aab86b30c785347c752c551727a4',
 }
 
 
