@@ -2,6 +2,13 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.31.1 (11/12/2026): a faixa do passo 5 sem culpar o DA
+
+O Duda escolheu em 11/12 a frase neutra para a faixa do passo 5. Só a página muda. Nenhuma frase do servidor nem regra muda.
+
+- A faixa diz "A tela mudou depois do briefing salvo. O render ainda usa o briefing salvo.". Antes ela dizia "Você mudou escolhas depois de salvar.", mesmo quando a mudança vinha de uma galeria nova ou de uma versão nova do Vapt. O fim da faixa e os botões "Ir até Salvar" e "Ir até lá" ficam iguais.
+- A nota "Termine o que falta e salve o briefing para montar o layout." fica como está, com o sim do Duda.
+
 ## 0.31.0 (11/12/2026): confirmar e salvar com segurança
 
 Fatia F3 da crítica da tela, aprovada pelo Duda em 11/12. Duas frases do servidor mudam, cada uma com o sim dele. Nenhuma regra muda: o render e a aprovação seguem só o briefing salvo.

@@ -3590,6 +3590,14 @@ Testes da revisão, em `test_tela_familias_confiaveis.py` (cada um falha com a c
 - no teste dos nomes, a etiqueta do mouse com `pointer-events: none`.
 `test_tela_palco.py`: o teste do palco só para ver abre com "Nomes" ligado, e a etiqueta escondida é conferida pela visibilidade.
 
+## 0.31.1: A faixa do passo 5 sem culpar o DA
+
+Decisão do Duda em 11/12, sobre a pergunta que a 0.31.0 deixou aberta.
+
+- `FAIXA_SALVO` no tela.js passa a ser "A tela mudou depois do briefing salvo. O render ainda usa o briefing salvo. ". `FAIXA_SALVE`, `FAIXA_TERMINE` e os botões não mudam. A condição de `atualizarFaixaDoSalvo()` também não muda;
+- `PAINEL_TERMINE_E_SALVE` fica como está, com o sim do Duda;
+- `test_tela_confirmar_e_salvar.py` confere a frase nova nos dois casos que leem a faixa. Nenhum sha muda, porque a frase é da página.
+
 ## 0.31.0: Confirmar e salvar com segurança (F3 da crítica da tela)
 
 Itens S4, S6, 4.5, 5.2 e 5.3 da crítica de 10/12. O bloco ESPELHO não muda, e as regras do servidor também não: a situação, o `pede_render` e o `pode_aprovar` seguem o briefing salvo.

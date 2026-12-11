@@ -2744,7 +2744,7 @@
   }
   /* F3 da critica de 10/12 (5.2): o passo 5 diz quando o DA mudou escolhas depois do briefing salvo. O render e a
      aprovacao seguem o briefing salvo (regra); a faixa so diz isso e leva ao Salvar ou ao que falta antes dele */
-  const FAIXA_SALVO = 'Você mudou escolhas depois de salvar. O render ainda usa o briefing salvo. ';
+  const FAIXA_SALVO = 'A tela mudou depois do briefing salvo. O render ainda usa o briefing salvo. ';
   const FAIXA_SALVE = 'Salve de novo para ele usar a mudança.';
   const FAIXA_TERMINE = 'Termine o que falta e salve de novo.';
   let destinoDoSalvar = null;

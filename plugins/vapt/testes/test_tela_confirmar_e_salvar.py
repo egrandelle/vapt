@@ -91,7 +91,7 @@ def test_janela_de_um_arquivo_mostra_o_arquivo_e_o_passo_5_acompanha(pw, job_est
         # nada a renderizar nem a aprovar: a nota a vista manda confirmar as familias que faltam (5.3)
         assert p['nota'] == te.FALTA_CONFIRMAR_A_FAMILIA, p
         # ha briefing gravado e o rascunho mudou depois: a faixa, com o caminho ao que falta (5.2)
-        assert p['faixa'] and p['faixa'].startswith('Você mudou escolhas depois de salvar.'), p
+        assert p['faixa'] and p['faixa'].startswith('A tela mudou depois do briefing salvo.'), p
         assert p['faixa'].endswith('Termine o que falta e salve de novo.') and p['ir'] == 'Ir até lá', p
         # a janela da familia de 1 arquivo: o arquivo desenhado, grande, e o botao diz o que confirma (4.5)
         apag.passo(pg, 'pecas')
@@ -158,7 +158,7 @@ def test_faixa_do_salvo_leva_ao_que_falta_no_passo_2(pw, job_estado_salvo):
         apag.esperar(pg, '() => document.querySelector("#lista-formatos .linha-formato") ? "1" : ""')
         p = pg.evaluate(PAINEL)
         # o passo 2 mudou depois do salvar e ficou por fechar: o render ainda usa o briefing salvo
-        assert p['faixa'] == ('Você mudou escolhas depois de salvar. O render ainda usa o briefing salvo. '
+        assert p['faixa'] == ('A tela mudou depois do briefing salvo. O render ainda usa o briefing salvo. '
                               'Termine o que falta e salve de novo.'), p
         assert p['ir'] == 'Ir até lá', p
         # ha o que renderizar: os botoes ligados nao pedem nota
