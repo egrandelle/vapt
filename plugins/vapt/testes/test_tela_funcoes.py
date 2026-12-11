@@ -102,6 +102,9 @@ def test_opcoes_saem_do_esquema_do_briefing():
     # 0.15.0: o empate das margens da ancora sugerida pelo KV e o limite da familia no motor
     from vapt import limites
     assert o['ancora_empate'] == limites.valor('derivacao.alinhamento_intencao_tolerancia')
+    # 0.32.0: a folga da sangria do desenho das regras e a do motor
+    assert o['sangria_tolerancia'] == limites.valor('derivacao.enquadramento_tolerancia_px')
+    assert o['escala_conteudo_forte'] == limites.valor('derivacao.escala_conteudo_forte_da_regra')
     sem = {f['id'] for f in o['funcoes'] if not f['geometria']}
     assert sem == set(mb.SEM_GEOMETRIA)
 
@@ -551,7 +554,11 @@ def test_passo_2_e_design_system_no_chromium(job_palco):  # noqa: F811
                 _clicar(pg, '#passos [data-passo=design]')
                 vistas = [p for p in tf.pendencias(laudo, r) if p['tipo'] == 'regra']
                 assert pg.evaluate('() => document.querySelectorAll("#resumo-design .funcao-ds").length') == len(vistas)
-                assert _pressionados(pg, '#passo-design') == 1  # so a funcao aberta, nenhuma regra nem ancora
+                # F4 (3.3): um cartao aberto por vez (aria-expanded, e nao mais aria-pressed), nenhuma regra nem ancora
+                assert _pressionados(pg, '#passo-design') == 0
+                assert pg.evaluate('() => document.querySelectorAll("#resumo-design [aria-expanded=true]").length') == 1
+                assert pg.evaluate('() => Array.from(document.querySelectorAll("#resumo-design .funcao-ds-corpo"))'
+                                   '.filter((c) => !c.hidden).length') == 1
                 apag.esperar(pg, '() => Number(document.getElementById("palco-ds").dataset.marcadas || 0) > 0'
                                  ' ? "1" : ""')
                 primeira = '#resumo-design .funcao-ds:first-of-type'
@@ -562,12 +569,16 @@ def test_passo_2_e_design_system_no_chromium(job_palco):  # noqa: F811
                 assert r['design'][chave[1:]] == {'regra': 'largura', 'x': 'esquerda', 'y': 'topo'}
                 assert _faltam(pg) == antes - 2
                 assert pg.evaluate('() => document.getElementById("palco-ds").dataset.ancoras') != '0'
-                assert _pressionados(pg, primeira) == 3
+                assert _pressionados(pg, primeira) == 2
                 # 0.15.0: a funcao com ancora escolhida nao tem sugestao; cada outra tem um ponto tracejado, pelo
                 # terco do KV em que fica o meio do elemento, e o Usar grava esse ponto, sem marcar nada antes
                 assert pg.evaluate('(s) => document.querySelectorAll(s + " .ponto.sugerido").length', primeira) == 0
-                assert 'fica preso quando o formato muda' in pg.evaluate(
-                    '(s) => document.querySelector(s).innerText', primeira)
+                # F4 (3.4): a frase da ancora fica uma vez, no alto do passo, e nao em cada cartao
+                # (textContent: conta tambem o corpo escondido dos cartoes fechados)
+                assert 'fica preso quando o formato muda' not in pg.evaluate(
+                    '(s) => document.querySelector(s).textContent', primeira)
+                assert pg.evaluate('() => document.getElementById("resumo-design").textContent'
+                                   '.split("fica preso quando o formato muda").length') == 2
                 outras = pg.evaluate('() => Array.from(document.querySelectorAll("#resumo-design .funcao-ds"))'
                                      '.filter((a) => a.querySelector(".ponto.sugerido")).map((a) => a.dataset.chave)')
                 assert outras and chave not in outras, outras
@@ -580,6 +591,10 @@ def test_passo_2_e_design_system_no_chromium(job_palco):  # noqa: F811
                 sx, sy = pg.evaluate('(s) => { const b = document.querySelector(s + " .ponto.sugerido");'
                                      ' return [b.dataset.x, b.dataset.y]; }', alvo)
                 assert _pressionados(pg, alvo + ' .grade-ancora') == 0
+                # o cartao fechado guarda a sugestao; o DA abre o cartao e clica Usar
+                _clicar(pg, alvo + ' .funcao-ds-topo')
+                assert pg.evaluate('(s) => document.querySelector(s + " .funcao-ds-corpo").hidden', alvo) is False
+                assert pg.evaluate('(s) => document.querySelector(s + " .funcao-ds-corpo").hidden', primeira) is True
                 _clicar(pg, alvo + ' button[data-usar-ancora]')
                 r = _salvo(pg, job_palco)
                 feito = (r['design'] if outras[0][0] == 'f' else r['design_camadas'])[outras[0][1:]]
@@ -592,12 +607,16 @@ def test_passo_2_e_design_system_no_chromium(job_palco):  # noqa: F811
                 pg.evaluate(ACHAR_IR)
                 assert not pg.evaluate('() => document.getElementById("passo-design").hidden')
                 assert pg.evaluate('() => document.activeElement.dataset.topo') == '1'
+                # 0.32.0: o cartao do item abre (um aberto por vez)
+                assert pg.evaluate('() => document.activeElement.getAttribute("aria-expanded")') == 'true'
+                assert not pg.evaluate('() => document.activeElement.closest("article")'
+                                       '.querySelector(".funcao-ds-corpo").hidden')
                 # tudo volta ao recarregar, e o que falta na tela e o que o motor diz
                 pg.reload(wait_until='load')
                 apag.esperar(pg, apag.JS_PRONTO)
                 assert _faltam(pg) == servidor_faltam + len(tf.pendencias(laudo, r))
                 _clicar(pg, '#passos [data-passo=design]')
-                assert _pressionados(pg, '#resumo-design [data-chave="%s"]' % chave) == 3
+                assert _pressionados(pg, '#resumo-design [data-chave="%s"]' % chave) == 2
                 _clicar(pg, '#passos [data-passo=funcoes]')
                 _clicar(pg, '#arvore button[data-camada="%d"]' % ids[amat.NOME_FORM])
                 assert pg.evaluate('() => document.querySelector("#detalhe [aria-pressed=true]").dataset.funcao') \

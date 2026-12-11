@@ -65,14 +65,24 @@ FOTO_0240 = {
     'funcoes_que_viajam': ['titulo', 'texto_de_apoio', 'cta', 'icone_de_cta', 'destaque_numerico',
                            'informacao_de_evento', 'url_ou_contato', 'grafismo'],
     'regras': [
-        {'id': 'largura', 'rotulo': 'pela largura', 'texto': 'Acompanha a largura da peça.'},
-        {'id': 'altura', 'rotulo': 'pela altura', 'texto': 'Acompanha a altura da peça.'},
-        {'id': 'lado_curto', 'rotulo': 'pelo lado menor', 'texto': 'Acompanha o lado menor da peça.'},
-        {'id': 'lado_longo', 'rotulo': 'pelo lado maior', 'texto': 'Acompanha o lado maior da peça.'},
-        {'id': 'raiz_area', 'rotulo': 'pela área', 'texto': 'Acompanha a área da peça.'},
-        {'id': 'constante', 'rotulo': 'tamanho fixo', 'texto': 'Fica sempre do mesmo tamanho.'},
-        {'id': 'contain', 'rotulo': 'cabe inteiro na peça', 'texto': 'Cabe inteiro na peça, sem corte.'},
-        {'id': 'cover', 'rotulo': 'cobre a peça inteira', 'texto': 'Cobre a peça inteira e pode ser cortado.'},
+        {'id': 'largura', 'rotulo': 'pela largura',
+         'texto': 'Acompanha a largura. Fica pequeno nos formatos estreitos e grande nos largos.'},
+        {'id': 'altura', 'rotulo': 'pela altura',
+         'texto': 'Acompanha a altura. Fica pequeno nos formatos baixos e grande nos altos.'},
+        {'id': 'lado_curto', 'rotulo': 'pelo lado menor',
+         'texto': 'Acompanha o lado menor. Nos formatos compridos, deitados ou em pé, não cresce demais.'},
+        {'id': 'lado_longo', 'rotulo': 'pelo lado maior',
+         'texto': 'Acompanha o lado maior. Nos formatos compridos, deitados ou em pé, cresce junto.'},
+        {'id': 'raiz_area', 'rotulo': 'pela área',
+         'texto': 'Acompanha o tamanho geral da peça. Cresce nas peças maiores e diminui nas menores.'},
+        {'id': 'constante', 'rotulo': 'tamanho fixo', 'texto': 'Fica do mesmo tamanho do KV.'},
+        {'id': 'contain', 'rotulo': 'cabe inteiro na peça',
+         'texto': 'Muda de tamanho como se o KV inteiro coubesse na peça. '
+                 'Quanto mais a proporção da peça muda em relação à do KV, menor ele fica.'},
+        {'id': 'cover', 'rotulo': 'cobre a peça inteira',
+         'texto': 'Muda de tamanho como se o KV inteiro cobrisse a peça. '
+                 'Quanto mais a proporção da peça muda em relação à do KV, maior ele fica. '
+                 'Só o que encosta na borda do KV passa da borda.'},
     ],
     'tipos_de_arquivo': {'combinacoes': [['jpg'], ['png'], ['jpg', 'png']], 'na_tela': {'jpg': 'JPEG', 'png': 'PNG'}},
     'codigos': {

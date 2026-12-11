@@ -275,7 +275,13 @@
   const ANCORA_Y = { topo: 'No topo', meio: 'No meio', base: 'Na base' };
   /* 0.15.0: a ancora dita como o ponto do elemento que fica preso, para nao ser lida como o lugar no quadro */
   const PRESO_Y = { topo: 'pelo alto,', meio: 'pelo meio,', base: 'pela base,' };
-  const ANCORA_EXPLICA = 'O ponto do elemento que fica preso quando o formato muda. O lugar dele já vem do KV.';
+  const ANCORA_EXPLICA = 'A âncora é o ponto do elemento que fica preso quando o formato muda. O lugar dele já vem do KV.';
+  /* F4 da critica de 10/12 (3.2): a legenda dos desenhos de Tamanho e a frase da explicacao sem regra escolhida */
+  const DESENHOS_DO_TAMANHO = 'Os desenhos mostram o elemento num formato estreito e menor que o KV, em pé, e num largo ' +
+    'e maior, deitado. Quando o elemento fica menor que a regra, o tracejado mostra que ela pedia mais.';
+  const NOTA_PARTE_SOLTA = 'A parte que não encosta na borda do KV não passa do tamanho de Cabe inteiro na peça.';
+  const ESCOLHA_UMA_REGRA = 'Escolha uma regra. Passe o mouse num desenho para ler o que ela faz.';
+  const SEM_REGRA_AINDA = 'Nenhuma regra escolhida ainda.';
   /* as classes das funcoes como grupos de botoes do passo 2, e a inversa da decisao 10. As duas vem da tabela
      (vapt/vocabulario/funcoes_de_camada.py ROTULOS_DAS_CLASSES e INVERSA_DECISAO_10) */
   const CLASSES_FUNCAO = V.classes;
@@ -3273,13 +3279,8 @@
     p2idx.design = v.chave;
     mudouDesign();
     atualizarFaltam();
-    const foco = document.activeElement;
-    const marca = foco ? [foco.dataset.regra, foco.dataset.x, foco.dataset.y].join('|') : null;
+    // o foco volta ao botao de mesma marca no cartao refeito (montarDesign, marcaDoFoco)
     montarDesign();
-    const novo = Array.from(document.querySelectorAll('#resumo-design [data-chave="' + v.chave + '"] button')).find(function (b) {
-      return [b.dataset.regra, b.dataset.x, b.dataset.y].join('|') === marca;
-    });
-    if (novo) novo.focus();
   }
   /* 0.15.0 (decisoes-v1.md, 206): a ancora sugerida pelo lugar do elemento no KV. A ancora e o ponto do elemento que
      fica preso quando o formato muda; o lugar dele ja vem do KV. A sugestao segue a regra da familia no motor
@@ -3362,15 +3363,179 @@
     const b = document.querySelector('#resumo-design .funcao-ds button');
     if (b) b.focus();
   }
+  /* F4 da critica de 10/12 (3.2): a escala de cada regra de Tamanho, a mesma conta de vapt.derivacao.escala.escala
+     (test_tela_design_com_desenho confere as duas). Serve so ao desenho do botao: a derivacao segue no motor */
+  function escalaDaRegra(regra, wm, hm, wf, hf) {
+    if (regra === 'largura') return wf / wm;
+    if (regra === 'altura') return hf / hm;
+    if (regra === 'lado_curto') return Math.min(wf, hf) / Math.min(wm, hm);
+    if (regra === 'lado_longo') return Math.max(wf, hf) / Math.max(wm, hm);
+    if (regra === 'raiz_area') return Math.sqrt((wf * hf) / (wm * hm));
+    if (regra === 'constante') return 1;
+    if (regra === 'contain') return Math.min(wf / wm, hf / hm);
+    if (regra === 'cover') return Math.max(wf / wm, hf / hm);
+    return null;
+  }
+  /* F4, revisao da 0.32.0: os elementos da funcao no KV do passo, como o motor os ve (vapt.derivacao.elementos): as
+     camadas da mesma raiz (a pasta a que o DA deu a funcao) viram um elemento so, com a uniao das caixas que o DA ve
+     (a camada cortada pelo quadro do KV, como em ancoraDoKv). Sangra o lado que encosta na borda do KV ate a folga do
+     motor; texto e marca nunca sangram. conteudo: o que o solver protege (solver.conteudo_da_derivacao: texto, marca,
+     sujeito e indeterminado). Sem palco, null */
+  const CLASSES_SEM_SANGRIA = ['texto', 'marca'];
+  const FUNCOES_DE_CONTEUDO = ['sujeito', 'indeterminado'];
+  function geometriaDaVista(v) {
+    const kv = estado && estado.funcoes ? estado.funcoes.palco_kv : null;
+    if (!kv || !kv.largura || !kv.altura) return null;
+    const W = kv.largura, H = kv.altura;
+    const tol = Number(p2idx.opcoes && p2idx.opcoes.sangria_tolerancia) || 0;
+    const classe = classeDe(v.funcao);
+    const semSangria = CLASSES_SEM_SANGRIA.indexOf(classe) >= 0;
+    const conteudo = semSangria || FUNCOES_DE_CONTEUDO.indexOf(v.funcao) >= 0;
+    const quer = new Set(v.camadas.map(Number));
+    const caixas = new Map();
+    (kv.pecas || []).forEach(function (p) {
+      if (!quer.has(p.camada) || !p.caixa) return;
+      const rc = p.recorte || [0, 0, W, H];
+      const k = [Math.max(p.caixa[0], rc[0], 0), Math.max(p.caixa[1], rc[1], 0), Math.min(p.caixa[2], rc[2], W),
+        Math.min(p.caixa[3], rc[3], H)];
+      if (k[2] <= k[0] || k[3] <= k[1]) return;
+      const r = resolver(p2idx.por.get(p.camada));
+      const raiz = r ? r.raiz : p.camada;
+      const c = caixas.get(raiz);
+      caixas.set(raiz, c ? [Math.min(c[0], k[0]), Math.min(c[1], k[1]), Math.max(c[2], k[2]), Math.max(c[3], k[3])] : k);
+    });
+    const elementos = [];
+    caixas.forEach(function (k) {
+      elementos.push({ caixa: k, sangra: { esq: !semSangria && k[0] <= tol, topo: !semSangria && k[1] <= tol,
+        dir: !semSangria && k[2] >= W - tol, base: !semSangria && k[3] >= H - tol } });
+    });
+    return { w: W, h: H, conteudo: conteudo, elementos: elementos, fracaoForte: Number(p2idx.opcoes &&
+      p2idx.opcoes.escala_conteudo_forte) || 1 };
+  }
+  /* F4 (3.1 e 3.2), revisao da 0.32.0 (decisao do Duda em 11/12: o desenho com as forcas do Vapt): o desenho de cada
+     regra de Tamanho. Cada elemento da funcao num formato estreito, em pe (1:3, com 2/3 da area do KV), e num largo,
+     deitado (3:1, com 3/2 da area): com a area do KV, pela area e tamanho fixo saiam iguais. As forcas sao as do
+     solver (vapt.derivacao.solver), sem margens finas, alinhamentos nem os vizinhos:
+     - obrigatorias: o lado que nao sangra fica dentro da peca, o que sangra continua passando da borda;
+     - forte: o conteudo fica com pelo menos escala_conteudo_forte da regra;
+     - medias: o ponto da ancora no mesmo lugar relativo (a escolhida, senao a sugerida pelo KV, senao o centro) e a
+       margem do KV ate cada borda que nao sangra, proporcional ao formato. Por elas, a imagem e o grafismo soltos nao
+       passam do tamanho de contain;
+     - fraca: a regra.
+     Quando o elemento fica menor que a regra, o tracejado mostra que ela pedia mais (cortado no quadro). E ilustracao
+     da regra, sem formato do job */
+  const QUADROS_DO_DESENHO = [[1 / 3, 2 / 3], [3, 3 / 2]]; // [largura / altura, area / area do KV]
+  const FRACAO_X = { esquerda: 0, centro: 0.5, direita: 1 };
+  const FRACAO_Y = { topo: 0, meio: 0.5, base: 1 };
+  let recortesDoDesenho = 0;
+  /* os limites de um eixo para o tamanho (e = lado do elemento no KV, total = lado do KV, f = lado do quadro, fr =
+     fracao da ancora, a e b = o lado do comeco e do fim sangram): com o ponto da ancora preso, as obrigatorias dao
+     [min, max] e a margem do KV da margem; sem a ancora, o que cabe da cabe */
+  function limitesDoEixo(c0, e, total, f, fr, a, b) {
+    const P = (c0 + fr * e) / total * f;
+    const l = { min: 0, max: Infinity, margem: Infinity, cabe: a || b ? Infinity : f / e, P: P };
+    if (fr > 0) {
+      const t = P / fr / e;
+      if (a) l.min = Math.max(l.min, t); else { l.max = Math.min(l.max, t); l.margem = Math.min(l.margem, f / total); }
+    }
+    if (fr < 1) {
+      const t = (f - P) / (1 - fr) / e;
+      if (b) l.min = Math.max(l.min, t); else { l.max = Math.min(l.max, t); l.margem = Math.min(l.margem, f / total); }
+    }
+    return l;
+  }
+  /* o comeco do elemento num eixo: o ponto da ancora no lugar, ou o mais perto dele que as obrigatorias deixam */
+  function inicioNoEixo(l, tam, f, fr, a, b) {
+    const lo = Math.max(a ? -Infinity : 0, b ? f - tam : -Infinity);
+    const hi = Math.min(a ? 0 : Infinity, b ? Infinity : f - tam);
+    const x = l.P - fr * tam;
+    return lo > hi ? lo : Math.min(hi, Math.max(lo, x));
+  }
+  /* a escala de um elemento no quadro, pelas forcas acima */
+  function escalaNoQuadro(sr, lx, ly, conteudo, forte) {
+    const min = Math.max(lx.min, ly.min), max = Math.min(lx.max, ly.max);
+    const margem = Math.min(lx.margem, ly.margem), cabe = Math.min(lx.cabe, ly.cabe);
+    let s = Math.min(sr, margem);
+    if (conteudo) s = Math.max(s, forte * sr);
+    s = Math.max(s, min);
+    // a ancora (media) so cede a uma forca maior: o conteudo que nao cabe preso nela anda ate caber
+    if (s > max) s = conteudo ? Math.max(min, Math.min(s, cabe)) : Math.max(min, max);
+    return s;
+  }
+  function desenhoDaRegra(geo, regra, a) {
+    const svg = noSvg('svg', { 'class': 'desenho-regra', 'aria-hidden': 'true', focusable: 'false' });
+    const lado = Math.sqrt(geo.w * geo.h);
+    const quadros = QUADROS_DO_DESENHO.map(function (q) {
+      return [lado * Math.sqrt(q[1] * q[0]), lado * Math.sqrt(q[1] / q[0])];
+    });
+    const vao = lado * 0.22;
+    const alto = Math.max(quadros[0][1], quadros[1][1]);
+    svg.setAttribute('viewBox', '0 0 ' + (quadros[0][0] + vao + quadros[1][0]) + ' ' + alto);
+    const fx = a && a.x in FRACAO_X ? FRACAO_X[a.x] : 0.5;
+    const fy = a && a.y in FRACAO_Y ? FRACAO_Y[a.y] : 0.5;
+    let x = 0;
+    quadros.forEach(function (q, i) {
+      const wf = q[0], hf = q[1], y = (alto - hf) / 2, nome = i ? 'largo' : 'estreito';
+      const sr = escalaDaRegra(regra, geo.w, geo.h, wf, hf);
+      const id = 'recorte-regra-' + (++recortesDoDesenho);
+      const cp = noSvg('clipPath', { id: id });
+      cp.appendChild(noSvg('rect', { x: x, y: y, width: wf, height: hf }));
+      svg.appendChild(cp);
+      svg.appendChild(noSvg('rect', { x: x, y: y, width: wf, height: hf, 'class': 'desenho-quadro', 'data-quadro': nome }));
+      const g = noSvg('g', { 'clip-path': 'url(#' + id + ')' });
+      if (sr) geo.elementos.forEach(function (el) {
+        const c = el.caixa, ew = c[2] - c[0], eh = c[3] - c[1], sg = el.sangra;
+        const lx = limitesDoEixo(c[0], ew, geo.w, wf, fx, sg.esq, sg.dir);
+        const ly = limitesDoEixo(c[1], eh, geo.h, hf, fy, sg.topo, sg.base);
+        const s = escalaNoQuadro(sr, lx, ly, geo.conteudo, geo.fracaoForte);
+        g.appendChild(noSvg('rect', { x: x + inicioNoEixo(lx, ew * s, wf, fx, sg.esq, sg.dir),
+          y: y + inicioNoEixo(ly, eh * s, hf, fy, sg.topo, sg.base), width: ew * s, height: eh * s,
+          'class': 'desenho-elemento', 'data-quadro': nome }));
+        // a regra pedia mais: o tamanho dela, tracejado, preso pelo ponto da ancora
+        if (s < sr * (1 - 1e-9)) {
+          g.appendChild(noSvg('rect', { x: x + lx.P - fx * ew * sr, y: y + ly.P - fy * eh * sr, width: ew * sr,
+            height: eh * sr, 'class': 'desenho-pedido', 'data-quadro': nome }));
+        }
+      });
+      svg.appendChild(g);
+      svg.appendChild(noSvg('rect', { x: x, y: y, width: wf, height: hf, 'class': 'desenho-borda' }));
+      x += wf + vao;
+    });
+    return svg;
+  }
+  /* decisao do Duda em 11/12: a nota do limite da imagem e do grafismo soltos, no Tamanho da funcao que tem lado sem
+     sangria e nao e conteudo */
+  function temParteSolta(geo) {
+    return !!geo && !geo.conteudo && geo.elementos.some(function (el) {
+      return !(el.sangra.esq && el.sangra.topo && el.sangra.dir && el.sangra.base);
+    });
+  }
+  /* F4 (3.3): o estado da funcao no cartao fechado, com o que falta dito */
+  function estadoDaVista(v, d) {
+    const falta = [];
+    if (!d.regra) falta.push('o tamanho');
+    if (!(d.x && d.y)) falta.push('a âncora');
+    const n = plural(v.camadas.length, 'camada', 'camadas');
+    if (!falta.length) return n + ', pronta';
+    return n + ', ' + (falta.length > 1 ? 'faltam ' + falta.join(' e ') : 'falta ' + falta[0]);
+  }
   function montarDesign() {
     const s = document.getElementById('resumo-design');
     if (!s || !p2idx.opcoes) return;
     const rolagem = s.scrollTop;
+    // revisao da 0.32.0: a lista e refeita a cada estado (gravacao, resposta do servidor); o foco volta ao botao de
+    // mesma marca no mesmo cartao, para o teclado e o leitor de tela nao perderem o lugar
+    const foco = document.activeElement;
+    const marca = foco && foco !== s && s.contains(foco) && foco.closest('[data-chave]') && !foco.dataset.usarAncoras ?
+      { chave: foco.closest('[data-chave]').dataset.chave, sel: marcaDoFoco(foco), semUsar: marcaDoFoco(foco, true) } :
+      null;
     limpar(s);
     s.appendChild(el('p', 'Passo ' + PASSOS.design, 'sobretitulo'));
     s.appendChild(el('h1', 'Design system'));
-    s.appendChild(el('p', 'Para cada função, escolha como o tamanho muda de uma peça para outra e onde ela se prende. ' +
-      'O elemento escolhido fica marcado no KV ao lado.', 'nota'));
+    s.appendChild(el('p', 'Para cada função, escolha como o tamanho muda de uma peça para outra e o ponto que fica preso.',
+      'nota'));
+    // F4 (3.2 e 3.4): a legenda dos desenhos e a frase da ancora uma vez, no alto, e nao em cada cartao
+    s.appendChild(el('p', DESENHOS_DO_TAMANHO + ' ' + ANCORA_EXPLICA, 'nota legenda-design'));
     // revisao 0.9.3: o motivo do servidor que se resolve aqui (o bloco com regras diferentes, no KV A), no alto
     const avDs = el('p', null, 'aviso-design');
     avDs.id = 'aviso-design';
@@ -3396,7 +3561,7 @@
     if (sugeridas.length > 1) {
       const todas = el('div', null, 'sugestao ancoras-do-kv');
       todas.appendChild(el('p', 'O Vapt sugere a âncora de ' + sugeridas.length + ' funções pelo lugar de cada uma no KV. ' +
-        'Cada sugestão aparece tracejada na grade da função.', 'nota sugestao-nota'));
+        'Abra cada função para ver a sugestão tracejada na grade.', 'nota sugestao-nota'));
       const b = botao('Usar as ' + sugeridas.length + ' âncoras sugeridas', 'botao usar');
       b.dataset.usarAncoras = '1';
       if (!escrita) b.disabled = true;
@@ -3407,35 +3572,84 @@
     vistas.forEach(function (v, i) {
       const d = designDe(v.chave) || {};
       const pronta = !!(d.regra && d.x && d.y);
-      const art = el('article', null, 'funcao-ds' + (v.chave === p2idx.design ? ' atual' : '') + (pronta ? ' feita' : ''));
+      // F4 (3.3): um cartao aberto por vez. Os fechados mostram so o nome e o que falta; o corpo deles fica no DOM,
+      // escondido, com a grade e a sugestao da ancora
+      const aberta = v.chave === p2idx.design;
+      const art = el('article', null, 'funcao-ds' + (aberta ? ' atual' : '') + (pronta ? ' feita' : ''));
       art.dataset.chave = v.chave;
       art.style.setProperty('--i', String(i));
       const topo = botao(null, 'funcao-ds-topo');
-      topo.setAttribute('aria-pressed', v.chave === p2idx.design ? 'true' : 'false');
+      topo.setAttribute('aria-expanded', aberta ? 'true' : 'false');
+      topo.setAttribute('aria-controls', 'corpo-ds-' + v.chave);
+      // revisao da 0.32.0: o cartao aberto so fecha quando outro abre; o topo dele diz isso (aria-disabled), sem sair
+      // do teclado
+      if (aberta) topo.setAttribute('aria-disabled', 'true');
       topo.dataset.topo = '1';
       topo.appendChild(el('span', nomeDaVista(v), 'decisao-nome'));
-      topo.appendChild(el('span', plural(v.camadas.length, 'camada', 'camadas') + (pronta ? ', pronta' : ''), 'decisao-estado'));
-      topo.addEventListener('click', function () { p2idx.design = v.chave; montarDesign(); });
+      const est = el('span', estadoDaVista(v, d), 'decisao-estado');
+      // o estado do cartao em conflito com o motivo do servidor (avisoDoDesign troca um pelo outro)
+      est.dataset.estado = est.textContent;
+      est.dataset.conflito = plural(v.camadas.length, 'camada', 'camadas') + ', confira o aviso';
+      topo.appendChild(est);
+      topo.addEventListener('click', function () {
+        if (aberta) return;
+        p2idx.design = v.chave;
+        montarDesign();
+        const a = document.querySelector('#resumo-design [data-chave="' + v.chave + '"]');
+        if (!a) return;
+        a.scrollIntoView({ block: 'nearest' });
+        const t = a.querySelector('.funcao-ds-topo');
+        if (t) t.focus({ preventScroll: true });
+      });
       art.appendChild(topo);
       const corpo = el('div', null, 'funcao-ds-corpo');
+      corpo.id = 'corpo-ds-' + v.chave;
+      corpo.hidden = !aberta;
       const blocoRegra = el('div', null, 'bloco-ds');
       blocoRegra.appendChild(el('h3', 'Tamanho', 'subtitulo'));
+      // F4 (3.2): a explicacao de qualquer regra ao passar o mouse ou o foco no botao; fora dele, a da regra escolhida.
+      // Revisao da 0.32.0: o leitor de tela le a explicacao uma vez, pelo aria-describedby de cada botao (sem title
+      // nem aria-live); a janela so de ver nao pede escolha
+      const textoDaRegra = function () {
+        return d.regra ? (REGRAS_TEXTO[d.regra] || '') : escrita ? ESCOLHA_UMA_REGRA : SEM_REGRA_AINDA;
+      };
+      const explica = el('p', textoDaRegra(), 'nota explica explica-regra');
+      blocoRegra.appendChild(explica);
       const regras = el('div', null, 'regras');
       regras.setAttribute('role', 'group');
       regras.setAttribute('aria-label', 'Regra de escala: ' + nomeDaVista(v));
+      const mostrar = function (r) { explica.textContent = REGRAS_TEXTO[r] || ''; explica.classList.add('lendo'); };
+      // ao sair do mouse vale o botao com foco; ao sair do foco, o botao sob o mouse; sem nenhum, a regra escolhida
+      const voltar = function (ev) {
+        const outro = ev.type === 'blur' ? regras.querySelector('.regra:hover') :
+          regras.contains(document.activeElement) ? document.activeElement : null;
+        if (outro && outro.dataset.regra) { mostrar(outro.dataset.regra); return; }
+        explica.textContent = textoDaRegra();
+        explica.classList.remove('lendo');
+      };
+      const geo = geometriaDaVista(v);
+      if (temParteSolta(geo)) blocoRegra.insertBefore(el('p', NOTA_PARTE_SOLTA, 'nota nota-parte-solta'), explica);
+      const ancora = d.x && d.y ? { x: d.x, y: d.y } : ancoraDoKv(v);
       (p2idx.opcoes.regras || []).forEach(function (r) {
-        const b = botaoOpcao(maiuscula(nomeRegra(r)), d.regra === r, function () { gravarDesign(v, 'regra', r); }, 'opcao regra');
+        const b = botaoOpcao('', d.regra === r, function () { gravarDesign(v, 'regra', r); }, 'opcao regra');
         b.dataset.regra = r;
-        b.title = REGRAS_TEXTO[r] || '';
+        if (geo) b.appendChild(desenhoDaRegra(geo, r, ancora));
+        b.appendChild(el('span', maiuscula(nomeRegra(r)), 'regra-nome'));
+        const texto = el('span', REGRAS_TEXTO[r] || '');
+        texto.id = 'texto-regra-' + v.chave + '-' + r;
+        texto.hidden = true;
+        b.appendChild(texto);
+        b.setAttribute('aria-describedby', texto.id);
+        b.addEventListener('mouseenter', function () { mostrar(r); });
+        b.addEventListener('focus', function () { mostrar(r); });
+        b.addEventListener('mouseleave', voltar);
+        b.addEventListener('blur', voltar);
         regras.appendChild(b);
       });
       blocoRegra.appendChild(regras);
-      blocoRegra.appendChild(el('p', d.regra ? (REGRAS_TEXTO[d.regra] || '') : 'Escolha uma regra.', 'nota explica'));
       corpo.appendChild(blocoRegra);
       const blocoAncora = el('div', null, 'bloco-ds bloco-ancora');
       blocoAncora.appendChild(el('h3', 'Âncora', 'subtitulo'));
-      // 0.15.0: a ancora e o ponto do elemento que fica preso, nunca o lugar dele no quadro (o lugar vem do KV)
-      blocoAncora.appendChild(el('p', ANCORA_EXPLICA, 'nota explica ancora-explica'));
       const sug = ancoraSugerida(v, d);
       const grade = el('div', null, 'grade-ancora');
       grade.setAttribute('role', 'group');
@@ -3493,8 +3707,20 @@
       s.appendChild(fim);
     }
     s.scrollTop = rolagem;
+    if (marca) {
+      const art = s.querySelector('[data-chave="' + marca.chave + '"]');
+      const botoes = art ? Array.from(art.querySelectorAll('button')) : [];
+      const novo = botoes.find(function (b) { return marcaDoFoco(b) === marca.sel; }) ||
+        botoes.find(function (b) { return marcaDoFoco(b, true) === marca.semUsar; });
+      if (novo) novo.focus({ preventScroll: true });
+    }
     avisoDoDesign();
     marcarDesign();
+  }
+  /* a marca de um botao do cartao: a regra, o ponto da ancora, o Usar da sugestao ou o topo. Sem o Usar (semUsar), o
+     Usar e a celula de mesmo ponto ficam com a mesma marca: o clique no Usar leva o foco a celula escolhida */
+  function marcaDoFoco(b, semUsar) {
+    return [b.dataset.regra, b.dataset.x, b.dataset.y, b.dataset.topo, semUsar ? '' : b.dataset.usarAncora || ''].join('|');
   }
   /* revisao 0.9.3: o aviso do Design system segue a espera do servidor (sem montar a lista de novo): o texto no alto,
      os cartoes das funcoes do motivo marcados e o "Tudo escolhido" fora da vista enquanto o servidor recusa */
@@ -3507,11 +3733,17 @@
     av.hidden = !aqui;
     Array.from(document.querySelectorAll('#resumo-design article.funcao-ds')).forEach(function (a) {
       const v = vistasDoDesign().find(function (x) { return x.chave === a.dataset.chave; });
-      a.classList.toggle('em-conflito', aqui && !!v && m.funcoes.indexOf(v.funcao) >= 0);
+      const conflito = aqui && !!v && m.funcoes.indexOf(v.funcao) >= 0;
+      a.classList.toggle('em-conflito', conflito);
+      // revisao da 0.32.0: o cartao fechado em conflito diz para conferir o aviso, e nao "pronta"
+      const est = a.querySelector('.funcao-ds-topo .decisao-estado');
+      if (est && est.dataset.estado) est.textContent = conflito ? est.dataset.conflito : est.dataset.estado;
     });
-    // revisao adversarial 0.9.3 (UX 4): o aviso fica logo acima do primeiro cartao em conflito, junto do controle que
-    // resolve; a 1024 px, o "Ir para o Design system" mostra os dois juntos (irParaDesign)
-    const primeiro = document.querySelector('#resumo-design article.funcao-ds.em-conflito');
+    // revisao adversarial 0.9.3 (UX 4): o aviso fica logo acima do cartao em conflito, junto do controle que resolve:
+    // o aberto, se estiver em conflito (0.32.0, um cartao aberto por vez), senao o primeiro; a 1024 px, o "Ir para o
+    // Design system" mostra os dois juntos (irParaDesign)
+    const primeiro = document.querySelector('#resumo-design article.funcao-ds.atual.em-conflito') ||
+      document.querySelector('#resumo-design article.funcao-ds.em-conflito');
     if (primeiro && av.nextElementSibling !== primeiro) primeiro.parentNode.insertBefore(av, primeiro);
     const fim = document.getElementById('design-fim');
     if (fim) fim.hidden = aqui;

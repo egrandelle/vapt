@@ -859,8 +859,8 @@ main { flex: 1; min-height: 0; display: flex; }
 .design-lista { overflow: auto; margin: 0; padding: 28px 24px 32px; background: var(--panel); border-right: 1px solid var(--sep); }
 /* cada funcao num cartao; a funcao aberta com o anel azul */
 .funcao-ds {
-  margin-bottom: 10px;
-  padding: 4px 16px 14px;
+  margin-bottom: 8px;
+  padding: 2px 16px;
   background: var(--card);
   border-radius: var(--raio-g);
   box-shadow: 0 0 0 1px var(--stroke);
@@ -883,15 +883,62 @@ main { flex: 1; min-height: 0; display: flex; }
   transition: background-color 0.15s var(--curva);
 }
 .funcao-ds-topo:hover { background: var(--hover); }
-.funcao-ds.atual { box-shadow: 0 0 0 2px var(--accent); }
+/* revisao da 0.32.0: o topo do cartao aberto nao fecha nada (aria-disabled), e o anel de foco dele fica por dentro,
+   sem dobrar com o anel azul do cartao. O estado desce inteiro para a linha de baixo quando o nome e longo */
+.funcao-ds-topo[aria-disabled="true"] { cursor: default; }
+.funcao-ds-topo[aria-disabled="true"]:hover { background: transparent; }
+.funcao-ds.atual > .funcao-ds-topo:focus-visible { outline-offset: -3px; }
+.funcao-ds-topo { flex-wrap: wrap; row-gap: 2px; }
+.funcao-ds-topo .decisao-estado { margin-left: auto; white-space: nowrap; }
+.funcao-ds.atual { box-shadow: 0 0 0 2px var(--accent); padding-bottom: 14px; }
 .funcao-ds.feita .decisao-estado { color: var(--ok); }
-/* 0.17.2: Tamanho em cima, numa grade de duas colunas (as regras vêm em pares: largura e altura, lado menor e maior,
-   área e fixo, cabe e cobre), e Âncora embaixo, com a grade de pontos à esquerda e o texto à direita. Antes as duas
-   iam lado a lado, a coluna do texto da Âncora espremia os botões de Tamanho e o nome deles quebrava por cima */
+.funcao-ds.feita.em-conflito .decisao-estado { color: var(--text2); }
+/* 0.17.2: Tamanho em cima e Âncora embaixo, com a grade de pontos à esquerda e o texto à direita. Antes as duas iam
+   lado a lado, a coluna do texto da Âncora espremia os botões de Tamanho e o nome deles quebrava por cima. Desde a
+   F4 (0.32.0), Tamanho vem em 4 x 2, com a explicação entre o título e a grade */
 .funcao-ds-corpo { display: grid; gap: 14px; padding-top: 8px; }
 .bloco-ds .subtitulo { color: var(--text2); font-size: 12px; font-weight: 600; margin-bottom: 6px; }
-.regras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.regras .opcao { justify-content: center; height: auto; min-height: 30px; padding: 4px 10px; line-height: 1.2; text-align: center; }
+/* F4 da critica de 10/12 (3.2): os 8 tamanhos a vista, em 4 x 2, cada um com o desenho do elemento num formato
+   estreito e num largo. A explicacao fica entre o titulo e a grade: ao passar o mouse ela muda, sem sair da vista */
+.regras { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.regras .opcao.regra {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  height: auto;
+  min-height: 0;
+  padding: 8px 4px 7px;
+  border-radius: var(--raio);
+  font-size: var(--t-12);
+  line-height: 1.15;
+  text-align: center;
+}
+.regra-nome { text-wrap: balance; }
+.desenho-regra { width: 100%; max-width: 100px; height: 50px; }
+.desenho-quadro { fill: var(--stage); }
+/* revisao da 0.32.0: o contorno do formato com o contraste do texto secundário (3:1 ou mais nos dois temas) */
+.desenho-borda { fill: none; stroke: var(--text2); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.desenho-elemento { fill: var(--accent); opacity: 0.85; }
+.desenho-pedido {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1;
+  stroke-dasharray: 3 2;
+  vector-effect: non-scaling-stroke;
+}
+.opcao.regra[aria-pressed="true"] .desenho-quadro { fill: rgba(255, 255, 255, 0.14); }
+.opcao.regra[aria-pressed="true"] .desenho-borda { stroke: var(--on-acao); }
+.opcao.regra[aria-pressed="true"] .desenho-elemento { fill: var(--on-acao); opacity: 0.95; }
+.opcao.regra[aria-pressed="true"] .desenho-pedido { stroke: var(--on-acao); }
+/* revisao da 0.32.0: mais forte que .explica (que vem depois): a explicação usa a largura toda e guarda três linhas,
+   e a grade não pula ao passar o mouse */
+.explica.explica-regra { margin: 0 0 8px; min-height: calc(3 * 1.45em); max-width: none; line-height: 1.45; }
+.explica.lendo { color: var(--text); }
+/* decisao do Duda em 11/12: o limite da imagem e do grafismo soltos, acima da explicacao */
+.bloco-ds .nota-parte-solta { margin: 0 0 6px; max-width: none; font-size: var(--t-12); }
+.resumo > .nota.legenda-design { margin: -12px 0 14px; color: var(--text2); font-size: var(--t-12); }
 .bloco-ancora {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -950,7 +997,6 @@ main { flex: 1; min-height: 0; display: flex; }
 .ponto.sugerido::after { background: var(--accent); opacity: 0.7; }
 /* o anel de foco do teclado vence o tracejado enquanto a celula tem foco */
 .ponto.sugerido:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.ancora-explica { margin: 0 0 6px; }
 .ancora-sugerida { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-top: 6px; }
 .ancora-sugerida .explica { margin: 0; flex: 1 1 18ch; }
 .ancoras-do-kv { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
@@ -2583,7 +2629,8 @@ button.membro:active { transform: scale(0.98); }
 
 /* o alto contraste do Windows tira o fundo e a sombra: o escolhido ganha o contorno do sistema e o cartao a borda */
 @media (forced-colors: active) {
-  [aria-pressed="true"], [aria-selected="true"], [aria-current="true"], .variante[aria-selected="true"] {
+  [aria-pressed="true"], [aria-selected="true"], [aria-current="true"], .variante[aria-selected="true"],
+  .funcao-ds-topo[aria-expanded="true"] {
     outline: 2px solid Highlight; outline-offset: -2px;
   }
   .digitados, .especime, .fonte-como-imagem, .miniatura, .variante, .funcao-ds, .tarefa, .lista-formatos,

@@ -33,6 +33,10 @@ from vapt.tela import rascunho as tr
 
 # o sha256 do conteudo servido em cada caso
 SHAS = {
+    # F4 da critica de 10/12 (0.32.0): as opcoes do passo 2 e do Design system (vapt.tela.funcoes.opcoes) ganham
+    # 'sangria_tolerancia' (1.0, derivacao.enquadramento_tolerancia_px) e 'escala_conteudo_forte' (0.9,
+    # derivacao.escala_conteudo_forte_da_regra), que o desenho de cada regra usa. So isso muda nos dez casos: tirar os
+    # dois campos no conteudo de agora da os shas de antes (conferido).
     # F3 da critica de 10/12 (0.31.0, S4): no passo 5, o formato sem layout cuja familia esta confirmada no rascunho,
     # e nao no briefing gravado, diz o rotulo 'Família confirmada' e o motivo 'Família confirmada. O layout sai quando
     # você salvar o briefing.' (antes 'Sem layout' e 'Este formato ainda não tem layout. Ele espera uma decisão sua em
@@ -59,25 +63,25 @@ SHAS = {
     # a montagem do job que espera o passo 2, sem familia nem previa; o atualizar sem mudanca deixa o mesmo conteudo.
     # Os dois itens do passo 1 no "Faltam" (os valores de spec e o giro) levam no ir o bloco aonde o "Ir" leva. O
     # motivo da espera leva o nome da primeira camada sem funcao e, em ir, o cartao dela
-    'espera_montar': '4daa58095aa8f74296a7adb78e9e7edc918b1253eed5ca47f5ea032868053fa5',
+    'espera_montar': 'f9c8bd0b243e683ee0ee7bd7ee61a4714f0fadc6ef94a19eb66481a6ead3213e',
     # o estado refeito com o passo 2 pela metade no rascunho, pelo recarregar, pelo atalho do passo 3 e pelo
     # recarregar do atalho: os tres dao o mesmo, e da montagem mudam o passo 3 (passo_2_aplicado False) e o passo 2
-    'espera_recarregar': 'efd499d7c41450d50e4b9c86b79b1efef1ab41baa7902921444494bacb6f8346',
-    'espera_atalho_do_passo_3': 'efd499d7c41450d50e4b9c86b79b1efef1ab41baa7902921444494bacb6f8346',
-    'espera_recarregar_do_atalho': 'efd499d7c41450d50e4b9c86b79b1efef1ab41baa7902921444494bacb6f8346',
+    'espera_recarregar': '0e69cd3b5631e85f70e998cf673a598022d62ce71f6878ad776f30d1426d655b',
+    'espera_atalho_do_passo_3': '0e69cd3b5631e85f70e998cf673a598022d62ce71f6878ad776f30d1426d655b',
+    'espera_recarregar_do_atalho': '0e69cd3b5631e85f70e998cf673a598022d62ce71f6878ad776f30d1426d655b',
     # a montagem com tres familias derivadas, uma separada pela regra do tamanho, e a horizontal confirmada; o
     # registro de cada familia (vapt.tela.forma.Familia) sem o aviso, que fica so no grupo do estado
-    'derivado_montar': '2304c02caaf27a6cbbf41fcd6d92561868e16eaf0ff16d84fc67e08f63d75d4d',
+    'derivado_montar': 'e9ff078f28798c4cc7dfed701ecd7a5e719d4c7c034630e0a9ee62e895ebee5a',
     # o estado depois de confirmar a vertical: as duas confirmadas, o que falta, o painel e a frase de cada familia
-    'derivado_recarregar': '98520c6b90e5720f5250147e7d588f35eea3bdd458d939805e25cd124e77e6d6',
+    'derivado_recarregar': 'edc6641ec96fbc4169cf9b4dbebed68f86a45d13807f2547e0ac7086e45c03ea',
     # a montagem nova depois de "Juntar de volta" na familia que a regra do tamanho separou
-    'derivado_estrutura': '10597d33e8c8d5f4682f18f1382e690357718afb23c49e5c410ef9fcf2259281',
+    'derivado_estrutura': '9a2619f46029f08c7800baeb98fdd2a54d6f29d620ba2cd231f9c5e772024376',
     # a montagem com o briefing salvo e o passo 2 mudado sem fechar; o atalho do passo 3 e o recarregar dele, com o
     # passo 2 mudado de novo e ainda sem fechar, dao o mesmo conteudo entre si. Da montagem so muda o passo_2 do
     # estado, com as escolhas de agora
-    'salvo_montar': 'd30ce968c63f0d88ce6b71b4fb5dd5208e9b99ff9e2d52d599a79cfc46434fb7',
-    'salvo_atalho_do_passo_3': '39d4f511ca0bd88c63a8768721aaa6bcc951aab86b30c785347c752c551727a4',
-    'salvo_recarregar_do_atalho': '39d4f511ca0bd88c63a8768721aaa6bcc951aab86b30c785347c752c551727a4',
+    'salvo_montar': 'abf8d672f34b3117bd98c6b1aa3e426eb2cddcdef677317a48ec8aaed654aa30',
+    'salvo_atalho_do_passo_3': '7c29d23fd7f086ed0a87af5d0aad8a927d7c8558fa9850e19e72a19ad0b72dce',
+    'salvo_recarregar_do_atalho': '7c29d23fd7f086ed0a87af5d0aad8a927d7c8558fa9850e19e72a19ad0b72dce',
 }
 
 

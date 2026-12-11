@@ -55,6 +55,12 @@ def opcoes():
             # 0.15.0 (decisoes-v1.md, 206): a ancora sugerida pelo KV segue a regra da familia (vapt.derivacao.familia.
             # _ancora): a borda mais perto, ou o centro quando as duas margens empatam ate esta fracao do lado maior
             'ancora_empate': limites.valor('derivacao.alinhamento_intencao_tolerancia'),
+            # F4 (0.32.0): o desenho de cada regra no Design system acha o elemento que sangra como o motor
+            # (vapt.derivacao.elementos: o lado que encosta na borda do KV, ate esta folga)
+            'sangria_tolerancia': limites.valor('derivacao.enquadramento_tolerancia_px'),
+            # e o conteudo (texto, marca, sujeito, indeterminado) fica com pelo menos esta fracao da regra (forte no
+            # solver), acima da ancora e da margem do KV
+            'escala_conteudo_forte': limites.valor('derivacao.escala_conteudo_forte_da_regra'),
             'cobertas': valores(props['cobertas']['items']['properties']['decisao'])}
 
 

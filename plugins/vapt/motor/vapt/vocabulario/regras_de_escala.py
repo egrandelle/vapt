@@ -12,14 +12,22 @@ class Regra(NamedTuple):
 
 
 REGRAS = (
-    Regra('largura', 'pela largura', 'Acompanha a largura da peça.'),
-    Regra('altura', 'pela altura', 'Acompanha a altura da peça.'),
-    Regra('lado_curto', 'pelo lado menor', 'Acompanha o lado menor da peça.'),
-    Regra('lado_longo', 'pelo lado maior', 'Acompanha o lado maior da peça.'),
-    Regra('raiz_area', 'pela área', 'Acompanha a área da peça.'),
-    Regra('constante', 'tamanho fixo', 'Fica sempre do mesmo tamanho.'),
-    Regra('contain', 'cabe inteiro na peça', 'Cabe inteiro na peça, sem corte.'),
-    Regra('cover', 'cobre a peça inteira', 'Cobre a peça inteira e pode ser cortado.'),
+    Regra('largura', 'pela largura', 'Acompanha a largura. Fica pequeno nos formatos estreitos e grande nos largos.'),
+    Regra('altura', 'pela altura', 'Acompanha a altura. Fica pequeno nos formatos baixos e grande nos altos.'),
+    Regra('lado_curto', 'pelo lado menor',
+          'Acompanha o lado menor. Nos formatos compridos, deitados ou em pé, não cresce demais.'),
+    Regra('lado_longo', 'pelo lado maior',
+          'Acompanha o lado maior. Nos formatos compridos, deitados ou em pé, cresce junto.'),
+    Regra('raiz_area', 'pela área',
+          'Acompanha o tamanho geral da peça. Cresce nas peças maiores e diminui nas menores.'),
+    Regra('constante', 'tamanho fixo', 'Fica do mesmo tamanho do KV.'),
+    Regra('contain', 'cabe inteiro na peça',
+          'Muda de tamanho como se o KV inteiro coubesse na peça. '
+          'Quanto mais a proporção da peça muda em relação à do KV, menor ele fica.'),
+    Regra('cover', 'cobre a peça inteira',
+          'Muda de tamanho como se o KV inteiro cobrisse a peça. '
+          'Quanto mais a proporção da peça muda em relação à do KV, maior ele fica. '
+          'Só o que encosta na borda do KV passa da borda.'),
 )
 
 IDS = tuple(r.id for r in REGRAS)

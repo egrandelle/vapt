@@ -148,11 +148,21 @@ def test_ir_para_o_design_mostra_o_cartao_e_o_aviso(base, pw, tmp_path, largura,
         m = pg.evaluate('''() => { const vis = n => { if (!n || n.hidden) return false; const r = n.getBoundingClientRect();
                 return r.height > 0 && r.top >= 40 && r.bottom <= innerHeight - 40; };
             const conf = Array.from(document.querySelectorAll("#resumo-design article.funcao-ds.em-conflito"));
+            const aberto = document.querySelector('#resumo-design .funcao-ds-topo[aria-expanded="true"]');
+            const art = aberto && aberto.closest("article");
             return {conflitos: conf.map(a => a.dataset.chave),
                     algum_visivel: conf.some(a => vis(a.querySelector(".funcao-ds-topo") || a)),
-                    aviso_visivel: vis(document.getElementById("aviso-design"))}; }''')
+                    aviso_visivel: vis(document.getElementById("aviso-design")),
+                    aberto: art ? art.dataset.chave : null,
+                    corpo_aberto: !!art && !art.querySelector(".funcao-ds-corpo").hidden,
+                    aviso_junto: !!art && document.getElementById("aviso-design").nextElementSibling === art,
+                    estados: conf.filter(a => a !== art).map(a => a.querySelector(".decisao-estado").textContent)}; }''')
     assert m['conflitos'], m
     assert m['algum_visivel'] and m['aviso_visivel'], m
+    # 0.32.0: o cartao do motivo abre, com o aviso logo acima; o outro cartao em conflito, fechado, pede para conferir
+    # o aviso e nao diz "pronta"
+    assert m['aberto'] == m['conflitos'][0] and m['corpo_aberto'] and m['aviso_junto'], m
+    assert all(e.endswith(', confira o aviso') for e in m['estados']), m
 
 
 def test_lista_de_camadas_e_funcoes_do_motivo_usa_e_no_fim():

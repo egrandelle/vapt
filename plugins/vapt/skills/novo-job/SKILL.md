@@ -85,7 +85,7 @@ Leia também as três referências desta skill com a ferramenta Read:
    Se o `codigo` não for `0`, explique ao DA o `o_que_fazer`, sem passar comando a ele (veja `regras-do-modelo.md`, "O `o_que_fazer` do motor"), e pare, com ou sem `pede` no envelope. Se a tela abriu, explique ao DA, em linguagem de direção de arte, o que ele faz nela (a ordem está em `glossario.md`, "A tela, passo a passo"):
    - **Passo 1, O que eu li no arquivo:** ele escolhe a prancheta da peça quando o PSD tem mais de uma, vê os bloqueios, confere os arquivos linkados, confirma os valores de spec ao lado da folha ou, sem folha, escreve a largura e a altura de cada formato em Valores de spec, e escolhe o giro de cada formato;
    - **Passo 2, Funções da peça:** ele diz o papel de cada camada ou pasta (título, logo, produto, fundo e assim por diante). A função dada a uma pasta passa para as camadas de dentro;
-   - **Passo 3, Design system:** para cada função, ele escolhe como o tamanho muda de uma peça para outra e onde o elemento se prende;
+   - **Passo 3, Design system:** para cada função, ele escolhe como o tamanho muda de uma peça para outra e o ponto do elemento que fica preso;
    - **Passo 4, Famílias:** ele vê a prévia de cada família de formatos e confere a composição. As famílias aparecem quando o job tem formato e as funções e o Design system estão completos;
    - **Passo 5, Render e aprovação:** ele manda renderizar e aprova os formatos.
 

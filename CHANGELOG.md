@@ -2,6 +2,41 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.32.0 (11/12/2026): Design system com prévia
+
+Fatia F4 da crítica da tela, aprovada pelo Duda em 11/12 depois da maquete. O passo 3 muda. As oito explicações das regras de tamanho mudam no servidor, com o sim dele (S11). Nenhuma regra muda.
+
+- Cada um dos 8 botões de Tamanho ganhou um desenho. Ele mostra cada elemento da função num formato estreito e menor que o KV, em pé, e num largo e maior, deitado. A escala é a da regra, com a mesma conta que o Vapt usa.
+- O desenho segue as forças do Vapt, como o Duda decidiu em 11/12:
+  - o que não encosta na borda do KV fica dentro da peça, e o que encosta continua encostando. O fundo cobre a peça;
+  - o texto e a marca ficam com pelo menos 90% do tamanho da regra e só diminuem para caber;
+  - a imagem e o grafismo soltos guardam a margem do KV e não passam do tamanho de "Cabe inteiro na peça";
+  - quando o elemento fica menor que a regra, um tracejado mostra que ela pedia mais;
+  - as camadas de uma pasta com função formam um elemento só.
+- Na função de imagem ou grafismo com parte solta, o Tamanho diz: "A parte que não encosta na borda do KV não passa do tamanho de Cabe inteiro na peça.".
+- Os 8 tamanhos ficam à vista, em 4 por 2. A explicação de qualquer regra aparece ao passar o mouse ou o foco, entre o título e os botões. Fora disso, fica a da regra escolhida.
+- Um cartão de função fica aberto por vez. O fechado diz o que falta, por exemplo "falta a âncora".
+- A frase da âncora aparece uma vez, no alto do passo. A legenda dos desenhos fica junto dela.
+- As oito explicações novas:
+  - Pela largura: "Acompanha a largura. Fica pequeno nos formatos estreitos e grande nos largos.";
+  - Pela altura: "Acompanha a altura. Fica pequeno nos formatos baixos e grande nos altos.";
+  - Pelo lado menor: "Acompanha o lado menor. Nos formatos compridos, deitados ou em pé, não cresce demais.";
+  - Pelo lado maior: "Acompanha o lado maior. Nos formatos compridos, deitados ou em pé, cresce junto.";
+  - Pela área: "Acompanha o tamanho geral da peça. Cresce nas peças maiores e diminui nas menores.";
+  - Tamanho fixo: "Fica do mesmo tamanho do KV.";
+  - Cabe inteiro na peça: "Muda de tamanho como se o KV inteiro coubesse na peça. Quanto mais a proporção da peça muda em relação à do KV, menor ele fica.";
+  - Cobre a peça inteira: "Muda de tamanho como se o KV inteiro cobrisse a peça. Quanto mais a proporção da peça muda em relação à do KV, maior ele fica. Só o que encosta na borda do KV passa da borda.".
+- Duas revisões independentes acharam defeitos antes do commit, já corrigidos:
+  - quatro das oito frases aprovadas antes diziam algo que o Vapt não faz. Duas delas ainda ligavam o efeito aos formatos compridos, e ele vem da mudança de proporção. O Duda aprovou as novas em duas rodadas;
+  - o desenho deixava a regra vencer a âncora e a margem do KV, ao contrário do Vapt;
+  - o desenho cortava o elemento que não encosta na borda, ignorava o que encosta, juntava as partes da função num bloco só e usava o centro no lugar da âncora sugerida;
+  - "Pela área" e "Tamanho fixo" tinham desenhos iguais;
+  - o foco do teclado sumia quando a lista era refeita;
+  - o aviso de conflito ficava num cartão fechado que dizia "pronta";
+  - a grade de Tamanho pulava ao passar o mouse;
+  - o foco no "Usar" da âncora sugerida pulava para a grade quando chegava um estado novo.
+- As skills do novo job dizem "o ponto do elemento que fica preso", como a tela.
+
 ## 0.31.1 (11/12/2026): a faixa do passo 5 sem culpar o DA
 
 O Duda escolheu em 11/12 a frase neutra para a faixa do passo 5. Só a página muda. Nenhuma frase do servidor nem regra muda.

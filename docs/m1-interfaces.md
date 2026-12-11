@@ -3590,6 +3590,42 @@ Testes da revisão, em `test_tela_familias_confiaveis.py` (cada um falha com a c
 - no teste dos nomes, a etiqueta do mouse com `pointer-events: none`.
 `test_tela_palco.py`: o teste do palco só para ver abre com "Nomes" ligado, e a etiqueta escondida é conferida pela visibilidade.
 
+## 0.32.0: Design system com prévia (F4 da crítica da tela)
+
+Itens 3.1 a 3.4 e S11 da crítica de 10/12. O bloco ESPELHO não muda. Nenhuma regra do servidor muda.
+
+- Servidor, `vapt.vocabulario.regras_de_escala` (S11): os oito `texto` das regras, com o sim do Duda em 11/12. Pela área, Tamanho fixo, Cabe e Cobre mudaram de novo depois das revisões, também com o sim dele. Os rótulos não mudam.
+- Servidor, `vapt.tela.funcoes.opcoes()`: dois campos novos, que o desenho usa:
+  - `sangria_tolerancia`, igual a `derivacao.enquadramento_tolerancia_px`, a folga com que `vapt.derivacao.elementos` acha o lado que sangra;
+  - `escala_conteudo_forte`, igual a `derivacao.escala_conteudo_forte_da_regra`, a fração da regra que o solver garante ao conteúdo (forte).
+- Página, `tela.js` (fora do ESPELHO):
+  - `escalaDaRegra(regra, wm, hm, wf, hf)` é a conta de `vapt.derivacao.escala.escala`, só para o desenho;
+  - `geometriaDaVista(v)` dá os elementos da função no `palco_kv` como o motor os vê. As camadas da mesma raiz viram um elemento, com a união das caixas vistas (cortadas no quadro do KV, como `ancoraDoKv`). Cada elemento leva os lados que sangram. `CLASSES_SEM_SANGRIA` (texto e marca nunca sangram) e `FUNCOES_DE_CONTEUDO` copiam `elementos.CLASSES_SEM_SANGRIA` e `solver.conteudo_da_derivacao`;
+  - `desenhoDaRegra(geo, regra, ancora)` faz o svg do botão: quadros 1:3 com 2/3 da área do KV e 3:1 com 3/2 da área (`QUADROS_DO_DESENHO`), `rect.desenho-quadro`, um `rect.desenho-elemento` por elemento e quadro, `rect.desenho-pedido` tracejado quando o elemento fica menor que a regra, e `rect.desenho-borda`;
+  - as forças, decididas pelo Duda em 11/12, são as do solver sem margens finas, alinhamentos nem vizinhos. `limitesDoEixo` prende o ponto da âncora (a escolhida, senão a sugerida pelo KV, senão o centro) e dá, em cada eixo, os limites das obrigatórias (dentro da peça e sangria), o da margem do KV (média) e o que cabe sem a âncora. `escalaNoQuadro` parte da regra (fraca), para na margem, sobe ao piso forte do conteúdo, respeita a sangria e, quando a âncora não deixa o conteúdo caber, solta a âncora. `inicioNoEixo` põe o elemento no ponto da âncora, ou no mais perto que as obrigatórias deixam;
+  - `temParteSolta(geo)` e `NOTA_PARTE_SOLTA`: a nota do limite no Tamanho da função que não é conteúdo e tem lado sem sangria;
+  - `montarDesign()`: um cartão aberto por vez (`p2idx.design`). O topo tem `aria-expanded` e `aria-controls`, e o do aberto tem `aria-disabled` e não faz nada no clique. O corpo dos fechados fica no DOM com `hidden`. `estadoDaVista(v, d)` dá o estado do fechado. A explicação `.explica-regra` muda com mouseenter e focus. O mouseleave e o blur voltam ao botão com foco, ao botão sob o mouse ou à regra escolhida. Cada botão de regra tem `aria-describedby` para um span escondido com o texto, sem title nem aria-live. Na janela só de ver, a explicação sem regra diz `SEM_REGRA_AINDA`;
+  - `montarDesign()` guarda a marca do botão com foco (`marcaDoFoco`: regra, ponto da âncora, Usar da sugestão ou topo) e o foca de novo no cartão refeito. Sem a marca exata, vale a célula de mesmo ponto: o clique no Usar leva o foco à célula escolhida. `gravarDesign()` deixou de fazer isso sozinho;
+  - `avisoDoDesign()` põe o aviso acima do cartão aberto em conflito, senão acima do primeiro. O estado do cartão em conflito passa a "N camada(s), confira o aviso" (`data-estado` e `data-conflito`);
+  - constantes novas: `DESENHOS_DO_TAMANHO`, `ESCOLHA_UMA_REGRA`, `SEM_REGRA_AINDA` e `NOTA_PARTE_SOLTA`. `ANCORA_EXPLICA` sai dos cartões e vai ao alto do passo, com a legenda.
+- CSS: `.regras` em 4 colunas, `.desenho-*`, `.explica.explica-regra` (três linhas guardadas, a largura toda), `.legenda-design`, `.nota-parte-solta`, o topo do cartão aberto sem hover e com o anel de foco por dentro, o estado que desce inteiro, `.funcao-ds.feita.em-conflito` sem o verde e o topo aberto no alto contraste do Windows. `.ancora-explica` sai.
+- Skills: `novo-job/SKILL.md` e `references/glossario.md` dizem "o ponto do elemento que fica preso".
+
+Por que o desenho em cada regra, e não a prévia de um formato do job: a página não tem o caminho do motor para um formato real (transform, solver ou galeria), e só no solver a regra e a âncora mudam o resultado. O desenho é uma aproximação do solver. A prévia feita pelo próprio Vapt nos dois formatos de exemplo ficou para outra fatia.
+
+Testes:
+- novo `test_tela_design_com_desenho.py`, com 3 casos:
+  - `escalaDaRegra`, tirada do tela.js, bate com `escala.escala` em 8 regras, 4 mestres e 6 alvos;
+  - `CLASSES_SEM_SANGRIA` e `FUNCOES_DE_CONTEUDO`, tiradas do tela.js, dão o mesmo que o motor em todas as funções;
+  - no Chromium, com o KV da diagonal: o estado dos cartões, um aberto por vez, o foco e a vista ao abrir, a legenda e a frase da âncora uma vez, os 8 desenhos do título, do grafismo e do fundo iguais aos calculados no teste a partir do `palco_kv` (com o tracejado do título em Cobre), o título dentro do quadro e com pelo menos 90% da regra quando cabe, as obrigatórias do grafismo e do fundo conferidas lado a lado, o fundo cobrindo os quadros, "Pela área" diferente de "Tamanho fixo", a nota do limite só no grafismo, o `aria-describedby`, a grade parada ao passar o mouse a 1280 e a 1024, a explicação com mouse e foco juntos, o topo aberto com `aria-disabled` e a escolha pelo teclado com o foco de volta depois da resposta do servidor;
+  - mutantes conferidos: a conta do lado menor trocada, a âncora ignorada, todos os cartões abertos, sem a margem do KV, sem o piso do conteúdo, sem sangria, sem o foco de volta e a lista de conteúdo errada. Cada um faz um caso falhar;
+- `test_tela_funcoes.py`: os pressionados do passo, o cartão aberto, a frase da âncora pelo `textContent`, o cartão do alvo aberto antes do Usar, o cartão aberto pelo "Faltam" e os dois campos novos nas opções;
+- `test_tela_espera_das_familias.py`: o "Ir para o Design system" abre o cartão do motivo, com o aviso logo acima. O outro cartão em conflito diz "confira o aviso";
+- `apoio/vocabulario.py` e `test_vocabulario.py` levam os oito textos novos. O vocabulário fica fora dos shas de `test_tela_estado_servido.py`;
+- `test_tela_estado_servido.py` troca os dez shas: as opções do passo ganham os dois campos. Uma sonda tirou os dois campos no conteúdo de agora e chegou aos shas da 0.31.1 nos sete casos.
+
+Duas revisões independentes antes da suíte, cada uma com revisores e um verificador por revisor: 33 achados confirmados na primeira e 8 na segunda. Os de código estão corrigidos e têm teste. Os que eram regra foram ao Duda, que decidiu o desenho com as forças do Vapt, a nota no cartão e as frases de Cabe e Cobre. Ficam de fora: o teste da janela só de ver no passo 3, um caso de pasta com duas camadas no teste (o KV da diagonal não tem) e o agrupamento do solver por alinhamento, que pode trocar a âncora de um membro do bloco.
+
 ## 0.31.1: A faixa do passo 5 sem culpar o DA
 
 Decisão do Duda em 11/12, sobre a pergunta que a 0.31.0 deixou aberta.

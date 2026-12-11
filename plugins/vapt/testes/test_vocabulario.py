@@ -105,10 +105,17 @@ FOTO_0240 = {
         'contain': 'cabe inteiro na peça', 'cover': 'cobre a peça inteira'},
     # tela.js REGRAS_TEXTO
     'js_regras_texto': {
-        'largura': 'Acompanha a largura da peça.', 'altura': 'Acompanha a altura da peça.',
-        'lado_curto': 'Acompanha o lado menor da peça.', 'lado_longo': 'Acompanha o lado maior da peça.',
-        'raiz_area': 'Acompanha a área da peça.', 'constante': 'Fica sempre do mesmo tamanho.',
-        'contain': 'Cabe inteiro na peça, sem corte.', 'cover': 'Cobre a peça inteira e pode ser cortado.'},
+        'largura': 'Acompanha a largura. Fica pequeno nos formatos estreitos e grande nos largos.',
+        'altura': 'Acompanha a altura. Fica pequeno nos formatos baixos e grande nos altos.',
+        'lado_curto': 'Acompanha o lado menor. Nos formatos compridos, deitados ou em pé, não cresce demais.',
+        'lado_longo': 'Acompanha o lado maior. Nos formatos compridos, deitados ou em pé, cresce junto.',
+        'raiz_area': 'Acompanha o tamanho geral da peça. Cresce nas peças maiores e diminui nas menores.',
+        'constante': 'Fica do mesmo tamanho do KV.',
+        'contain': 'Muda de tamanho como se o KV inteiro coubesse na peça. '
+                   'Quanto mais a proporção da peça muda em relação à do KV, menor ele fica.',
+        'cover': 'Muda de tamanho como se o KV inteiro cobrisse a peça. '
+                 'Quanto mais a proporção da peça muda em relação à do KV, maior ele fica. '
+                 'Só o que encosta na borda do KV passa da borda.'},
     # humano.py MEIO_* e ORIGEM_*, briefing/modelo.py:486 (o meio do importar de teste)
     'origem_da': 'da',
     'origem_fixture': 'fixture_de_teste',
