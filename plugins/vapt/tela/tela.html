@@ -100,11 +100,15 @@
           <button type="button" id="arvore-so-falta" class="botao-vista" aria-pressed="false">Só as sem função</button>
           <span id="arvore-conta" class="arvore-conta" aria-live="polite"></span>
         </div>
+        <div class="arvore-varias-linha">
+          <button type="button" id="arvore-varias" class="botao-vista" aria-pressed="false" aria-describedby="arvore-varias-dica">Escolher várias</button>
+          <span id="arvore-varias-dica" class="arvore-varias-dica"></span>
+        </div>
       </div>
       <nav id="arvore" class="arvore" aria-label="Pastas e camadas"></nav>
     </div>
     <div class="mesa">
-      <div class="mesa-topo"><span class="selo selo-neutro">Mestre do KV</span><span class="medida">A camada escolhida fica marcada</span></div>
+      <div class="mesa-topo"><span class="selo selo-neutro">Mestre do KV</span><span class="medida">As camadas escolhidas ficam marcadas. Passe o mouse num nome para achar a camada no KV.</span></div>
       <div id="sugestoes-chegaram" class="chegaram" role="status" hidden><span class="chegaram-texto">Chegaram as sugestões do Claude. O que você já escolheu não muda.</span><button type="button" id="mostrar-sugestoes" class="botao">Mostrar</button></div>
       <div id="palco-kv" class="area-palco" aria-label="KV"></div>
     </div>

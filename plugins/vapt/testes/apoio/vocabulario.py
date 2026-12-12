@@ -32,6 +32,53 @@ FUNCOES_0240 = (
 )
 
 
+# F5 da critica da tela (S10, 0.33.0): a linha que explica cada funcao, os 21 textos aprovados pelo Duda em 11/12,
+# escritos a mao (vapt.vocabulario.funcoes_de_camada.TEXTO e o dono; a pagina os recebe na tabela)
+TEXTOS_DAS_FUNCOES_0330 = {
+    'fundo': ('Para a cor ou a foto que preenche a peça atrás de tudo. Onde encosta na borda no KV, continua passando '
+              'dela nos outros formatos.'),
+    'imagem': ('Para foto ou ilustração de cena. Se for recorte em foco, use sujeito. Onde encosta na borda no KV, '
+               'continua passando dela.'),
+    'sujeito': ('Para pessoa, produto ou personagem recortado. O Vapt evita pôr texto ou marca sobre ele e não o '
+                'deixa encolher demais.'),
+    'veu_de_legibilidade': ('Para degradê, sombra ou véu que dá contraste ao texto. O texto pode ficar sobre ele. '
+                            'Onde encosta na borda no KV, continua passando dela.'),
+    'grafismo': ('Para forma, ornamento ou textura sem texto. Onde encosta na borda no KV, continua passando dela. A '
+                 'galeria pode tirá-lo, e você o devolve com um clique.'),
+    'titulo': ('Para a mensagem principal. O Vapt não o deixa passar da borda. Na galeria, quando sobra espaço, '
+               'cresce mais que os outros textos.'),
+    'texto_de_apoio': ('Para subtítulo, complemento ou texto corrido. O Vapt não o deixa passar da borda e tenta '
+                       'manter a proporção de tamanho com os outros textos.'),
+    'cta': ('Para o texto que pede uma ação, mesmo sem botão e mesmo com URL dentro. O desenho do botão vai em ícone '
+            'de CTA. O Vapt não o deixa passar da borda.'),
+    'icone_de_cta': ('Para seta, ícone ou botão ligado ao CTA. O Vapt não o deixa passar da borda. Muda de tamanho '
+                     'só por igual, sem achatar nem esticar.'),
+    'url_ou_contato': ('Para site, @, telefone ou QR code. O Vapt não o deixa passar da borda. Na galeria, cresce '
+                       'menos que o título e o texto de apoio.'),
+    'texto_legal': ('Para condições ou advertência obrigatória. O Vapt não o deixa passar da borda. Em camada de '
+                    'texto, se a letra ficar pequena demais, o Vapt avisa.'),
+    'informacao_de_evento': ('Para data, local, horário ou serviço. O Vapt não o deixa passar da borda e tenta manter '
+                             'a proporção de tamanho com os outros textos.'),
+    'destaque_numerico': 'Para preço, porcentagem ou número em destaque. O Vapt não o deixa passar da borda.',
+    'logo_principal': ('Para a marca do anunciante. O Vapt não o deixa passar da borda. Não achata nem estica. Na '
+                       'galeria, cresce menos que o título e o texto de apoio.'),
+    'assinatura_institucional': ('Para a assinatura de governo, ministério, holding ou da campanha. O Vapt não a '
+                                 'deixa passar da borda. Não achata nem estica.'),
+    'selo': ('Para selo ou certificação. O Vapt não o deixa passar da borda. Muda de tamanho só por igual, sem '
+             'achatar nem esticar.'),
+    'logo_de_parceiro': ('Para logo de patrocinador, correalizador ou parceiro. O Vapt não o deixa passar da borda. '
+                         'Não achata nem estica.'),
+    'ajuste_global': ('Para cor, luz ou grão sobre a imagem. Não pede tamanho nem âncora. Se cobrir texto, marca ou '
+                      'sujeito, o Vapt devolve o formato para você.'),
+    'estrutura': 'Para camada sem desenho visível ou só de organização. O Vapt não a desenha nos outros formatos.',
+    'fora_da_peca': 'Para camada oculta, rascunho ou guia. Ela fica fora de todos os outros formatos.',
+    'indeterminado': ('Quando nenhuma função serve. Escreva o motivo na observação. Você escolhe tamanho e âncora só '
+                      'para ela. Sem o tamanho, o formato volta para você.'),
+}
+# F5 (S9): o texto da pendencia da camada coberta no "Faltam"
+TEXTO_COBERTA_0330 = 'Esta camada fica escondida atrás de outras no KV. Escolha o que fazer com ela.'
+
+
 def textos(no):
     """Todo texto da tabela: os valores, em qualquer nivel (as chaves sao ids e codigos)."""
     if isinstance(no, str):
@@ -55,7 +102,8 @@ TEXTO_DICA_SEM_FORMATOS = ('O job ainda não tem formato com medida em pixels. E
 # 0.25.1 (decisao 232, 7): a frase do que fazer no job sem formato, a mesma nos tres textos
 TEXTO_ESCREVA_OS_FORMATOS = 'Escreva os formatos no passo 1, em Valores de spec.'
 FOTO_0240 = {
-    'funcoes': [{'id': i, 'classe': c, 'rotulo': r} for i, c, r in FUNCOES_0240],
+    # 0.33.0 (F5, S10): cada funcao ganhou a linha que a explica
+    'funcoes': [{'id': i, 'classe': c, 'rotulo': r, 'texto': TEXTOS_DAS_FUNCOES_0330[i]} for i, c, r in FUNCOES_0240],
     'classes': [['base', 'Imagem e fundo'], ['texto', 'Texto'], ['marca', 'Marca'], ['global', 'Da peça inteira'],
                 ['fora', 'Fora da peça'], ['indeterminado', 'Outra função']],
     'inversa_decisao_10': {'estrutura': 'fora_da_peca', 'fora_da_peca': 'estrutura'},
@@ -117,9 +165,9 @@ FOTO_0240 = {
         'familia_sem_spec_da_mestre': TEXTO_FAMILIA_SEM_SPEC_DA_MESTRE,
     },
     # o texto de cada item da lista do passo 2 (vapt.tela.funcoes.TEXTOS_DAS_PENDENCIAS), com o da observacao do
-    # indeterminado, e o nome do elemento indeterminado no Design system
+    # indeterminado, e o nome do elemento indeterminado no Design system (0.33.0, F5 S9: o texto novo da coberta)
     'pendencias_do_passo_2': {
-        'textos': {'funcao': 'Escolha a função da camada.', 'coberta': 'Decida a camada que fica coberta no KV.',
+        'textos': {'funcao': 'Escolha a função da camada.', 'coberta': TEXTO_COBERTA_0330,
                    'observacao': 'Escreva a observação.', 'regra': 'Escolha a regra de escala.',
                    'ancora': 'Escolha a âncora.'},
         'outra_funcao': 'Outra função: ',

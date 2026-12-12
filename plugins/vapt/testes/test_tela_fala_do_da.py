@@ -148,8 +148,7 @@ def test_dica_do_rodape_diz_quanto_falta_e_fala_do_passo_aberto(pw, tmp_path):
     with apag.Tela(pw, job) as pg:
         afot.assentar(pg)
         itens = afot.ler_faltam(pg)['itens']
-        camadas = sum(1 for _g, t, _d in itens if t in ('Escolha a função da camada.',
-                                                        'Decida a camada que fica coberta no KV.'))
+        camadas = sum(1 for _g, t, _d in itens if t in ('Escolha a função da camada.', afot.TEXTO_COBERTA))
         # fora do passo 2, o giro do passo 1 vem primeiro, como antes
         apag.passo(pg, 'pecas')
         s = _dica(pg)
@@ -159,8 +158,7 @@ def test_dica_do_rodape_diz_quanto_falta_e_fala_do_passo_aberto(pw, tmp_path):
         s = _dica(pg)
         assert s['dica'] == 'Faltam funções em %d camadas.' % camadas and s['desligado'], s
         # o "Ir até lá" leva a primeira camada que falta
-        primeira = next(d for _g, t, d in itens if t in ('Escolha a função da camada.',
-                                                         'Decida a camada que fica coberta no KV.'))
+        primeira = next(d for _g, t, d in itens if t in ('Escolha a função da camada.', afot.TEXTO_COBERTA))
         apag.clicar(pg, '#dica-ir')
         assert pg.evaluate('() => document.querySelector("#arvore button[aria-current] .nome").textContent') == primeira
         # no Design system sem pendencia dele, volta a ordem de antes

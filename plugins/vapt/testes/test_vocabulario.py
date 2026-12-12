@@ -201,6 +201,14 @@ def test_listas_da_tela_iguais_a_foto():
     assert marca == FOTO_0240['edicao_funcoes_da_marca']
 
 
+def test_texto_das_funcoes_igual_ao_aprovado():
+    """0.33.0 (F5 da critica da tela, S10): a linha que explica cada funcao, na ordem dos botoes, com o texto que o
+    Duda aprovou em 11/12 (escrito a mao em apoio/vocabulario.py)."""
+    from apoio.vocabulario import TEXTOS_DAS_FUNCOES_0330
+    _igual_valor_a_valor(vf.TEXTO, TEXTOS_DAS_FUNCOES_0330)
+    assert tuple(vf.TEXTO) == vf.IDS
+
+
 def test_regras_iguais_a_foto():
     _igual_valor_a_valor(vreg.ROTULO, FOTO_0240['js_regras'])
     _igual_valor_a_valor(vreg.ROTULO, FOTO_0240['diferenca_regras'])

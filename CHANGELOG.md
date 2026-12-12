@@ -2,6 +2,63 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.33.0 (12/12/2026): Funções mais rápidas
+
+Fatia F5 da crítica da tela, aprovada pelo Duda em 11/12 depois da maquete. O passo 2 muda. Quatro textos do servidor mudam, com o sim dele (S7 a S10). Nenhuma regra muda.
+
+- A grade de funções abre com as do tipo da camada. A camada de texto abre com Texto. Imagem, objeto inteligente, forma, cor sólida e preenchimento abrem com Imagem e fundo e Marca. A camada de ajuste abre com Da peça inteira. Pasta, prancheta e outro tipo mostram todas. As outras ficam a um clique, em "Outras funções (N)", com o número de funções escondidas.
+- A ordem dos blocos de funções é sempre a mesma: Imagem e fundo, Marca, Texto, Da peça inteira, Fora da peça e Outra função.
+- A camada com uma função de fora do tipo dela abre as outras sozinha, sem mudar a ordem da frente. A função herdada da pasta não abre.
+- Cada função tem uma linha que diz o que ela faz. A linha aparece num lugar fixo em cima da grade, ao passar o mouse ou o foco, e a grade não se mexe. Sem função sob o mouse, o lugar diz "Passe o mouse numa função para ver o que ela faz.".
+- O nome da lista sob o mouse ou com o foco fica marcado no KV. Ao sair, voltam as camadas escolhidas.
+- Dá para escolher várias camadas de uma vez, com Shift ou Ctrl (Cmd no Mac) e clique, ou com o botão "Escolher várias":
+  - um clique numa função vale para todas, a camada coberta inclusive, e a tela grava uma vez só;
+  - a pasta no meio de um trecho do Shift fica de fora. A pasta na ponta do trecho entra;
+  - Esc volta a uma camada só;
+  - com várias escolhidas, a seta só leva o foco. Shift com a seta estende o trecho.
+- Quando a função nova faz o Faltam subir, um aviso aparece ao lado dele: "Mais N: a função nova pede tamanho e âncora no passo 3.". Ele fica 7 segundos, e mais enquanto o mouse estiver sobre o Faltam ou sobre o aviso. Vale também para os botões da camada coberta.
+- Depois de trocar de prancheta, a seta do teclado pulava dois nomes na lista. Agora anda um.
+- Da revisão da F5:
+  - depois de "Tirar a função" ou "Tirar a função de todas", o foco fica no título do painel. Antes ele caía no começo da página;
+  - o leitor de tela lê a linha de cada função uma vez só, quando o foco chega nela. Antes ele repetia a linha a cada troca;
+  - o nome que sai da escolha continua marcado no KV enquanto o foco ou o mouse estão nele;
+  - com várias escolhidas, a camada coberta já decidida em "Usar ..." não aparece mais como pendente;
+  - no alto contraste do Windows, o aviso "Mais N", o cartão do pedido e "Outras funções" ganham borda;
+  - na janela estreita, a legenda do KV quebra em duas linhas. Antes ela era cortada.
+- Textos novos da página:
+  - o painel sem camada começa com "Escolha uma ou mais camadas à esquerda.";
+  - a legenda do KV: "As camadas escolhidas ficam marcadas. Passe o mouse num nome para achar a camada no KV.";
+  - a dica do botão: "Ou clique com Shift ou Ctrl (Cmd no Mac)." e, com ele ligado, "Cada clique põe ou tira uma camada.";
+  - com várias escolhidas: "Para voltar a uma camada só, clique num nome ou aperte Esc." ou "Para voltar a uma camada só, desligue Escolher várias ou aperte Esc.", "Um clique numa função vale para todas as escolhidas.", "Hoje elas têm funções diferentes. Um clique abaixo dá a mesma função a todas." e "Todas com a função ...";
+  - "Tirar a escolha" passa a "Tirar a função" e, com várias, "Tirar a função de todas".
+- Textos novos do servidor:
+  - S7, o pedido de sugestões: "Quer sugestões de função? Copie o pedido e cole no chat do Claude." O botão "Copiar o pedido" copia "quero sugestões" e diz "Copiado. Cole no chat do Claude.". Se a cópia falha: "Não deu para copiar. Escreva ao Claude: quero sugestões". A frase aparece nos mesmos casos de antes;
+  - S8, o aviso da miniatura: "O Claude recebe uma miniatura do KV sem as camadas de texto. Uma letra desenhada, em imagem ou em forma, pode ir junto, porque o Vapt não a reconhece como texto.";
+  - S9, a camada coberta: "Esta camada fica escondida atrás de outras no KV. Escolha o que fazer com ela.". O título "Camada coberta no KV" fica;
+  - S10, a linha de cada função:
+    - Fundo: "Para a cor ou a foto que preenche a peça atrás de tudo. Onde encosta na borda no KV, continua passando dela nos outros formatos.";
+    - Imagem: "Para foto ou ilustração de cena. Se for recorte em foco, use sujeito. Onde encosta na borda no KV, continua passando dela.";
+    - Sujeito: "Para pessoa, produto ou personagem recortado. O Vapt evita pôr texto ou marca sobre ele e não o deixa encolher demais.";
+    - Véu de legibilidade: "Para degradê, sombra ou véu que dá contraste ao texto. O texto pode ficar sobre ele. Onde encosta na borda no KV, continua passando dela.";
+    - Grafismo: "Para forma, ornamento ou textura sem texto. Onde encosta na borda no KV, continua passando dela. A galeria pode tirá-lo, e você o devolve com um clique.";
+    - Título: "Para a mensagem principal. O Vapt não o deixa passar da borda. Na galeria, quando sobra espaço, cresce mais que os outros textos.";
+    - Texto de apoio: "Para subtítulo, complemento ou texto corrido. O Vapt não o deixa passar da borda e tenta manter a proporção de tamanho com os outros textos.";
+    - CTA: "Para o texto que pede uma ação, mesmo sem botão e mesmo com URL dentro. O desenho do botão vai em ícone de CTA. O Vapt não o deixa passar da borda.";
+    - Ícone de CTA: "Para seta, ícone ou botão ligado ao CTA. O Vapt não o deixa passar da borda. Muda de tamanho só por igual, sem achatar nem esticar.";
+    - URL ou contato: "Para site, @, telefone ou QR code. O Vapt não o deixa passar da borda. Na galeria, cresce menos que o título e o texto de apoio.";
+    - Texto legal: "Para condições ou advertência obrigatória. O Vapt não o deixa passar da borda. Em camada de texto, se a letra ficar pequena demais, o Vapt avisa.";
+    - Informação de evento: "Para data, local, horário ou serviço. O Vapt não o deixa passar da borda e tenta manter a proporção de tamanho com os outros textos.";
+    - Destaque numérico: "Para preço, porcentagem ou número em destaque. O Vapt não o deixa passar da borda.";
+    - Logo principal: "Para a marca do anunciante. O Vapt não o deixa passar da borda. Não achata nem estica. Na galeria, cresce menos que o título e o texto de apoio.";
+    - Assinatura institucional: "Para a assinatura de governo, ministério, holding ou da campanha. O Vapt não a deixa passar da borda. Não achata nem estica.";
+    - Selo: "Para selo ou certificação. O Vapt não o deixa passar da borda. Muda de tamanho só por igual, sem achatar nem esticar.";
+    - Logo de parceiro: "Para logo de patrocinador, correalizador ou parceiro. O Vapt não o deixa passar da borda. Não achata nem estica.";
+    - Ajuste global: "Para cor, luz ou grão sobre a imagem. Não pede tamanho nem âncora. Se cobrir texto, marca ou sujeito, o Vapt devolve o formato para você.";
+    - Estrutura: "Para camada sem desenho visível ou só de organização. O Vapt não a desenha nos outros formatos.";
+    - Fora da peça: "Para camada oculta, rascunho ou guia. Ela fica fora de todos os outros formatos.";
+    - Indeterminado: "Quando nenhuma função serve. Escreva o motivo na observação. Você escolhe tamanho e âncora só para ela. Sem o tamanho, o formato volta para você.".
+- Ficam para depois: a miniatura de cada camada na lista, a diferença entre o rodapé e o Faltam e a correção da taxonomia do ajuste global, que diz que ele vale para o formato inteiro.
+
 ## 0.32.0 (11/12/2026): Design system com prévia
 
 Fatia F4 da crítica da tela, aprovada pelo Duda em 11/12 depois da maquete. O passo 3 muda. As oito explicações das regras de tamanho mudam no servidor, com o sim dele (S11). Nenhuma regra muda.

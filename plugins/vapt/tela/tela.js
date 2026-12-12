@@ -248,19 +248,48 @@
   const APOIO = 'apoio de desenho, não gravado';
   const SEM_REGRA = 'sem regra';
   const POR = { camada: 'da própria camada', grupo: 'herdada da pasta', decisao_10: 'pela sugestão para camada coberta' };
-  /* M7c, S4 (decisao 190, Q4): a frase que o DA escreve ao Claude para pedir sugestoes (vapt/tela/funcoes.py
-     FRASE_PEDIR_SUGESTOES). A tela nunca chama o Claude; ela so mostra a sugestao que o Vapt conferiu */
-  const FRASE_PEDIR_SUGESTOES = 'Para ver sugestões de função, escreva ao Claude: quero sugestões';
+  /* M7c, S4 (decisao 190, Q4): a frase que pede sugestoes ao Claude (vapt/tela/funcoes.py FRASE_PEDIR_SUGESTOES). A
+     tela nunca chama o Claude; ela so mostra a sugestao que o Vapt conferiu.
+     F5 (S7): a frase vem com o botao que copia o pedido. O que vai para a area de transferencia continua sendo
+     "quero sugestões", a frase que a skill sugerir-funcoes conhece */
+  const FRASE_PEDIR_SUGESTOES = 'Quer sugestões de função? Copie o pedido e cole no chat do Claude.';
   const PEDIDO_SUGESTOES = 'quero sugestões';
-  /* decisoes 190 (Q7) e 192, mantidas pela 229 (2): o risco da miniatura (vapt/tela/funcoes.py AVISO_MINIATURA) */
-  const AVISO_MINIATURA = 'A miniatura que vai ao Claude leva só camada sem texto. Uma letra desenhada em pixel ou em forma vetorial o Vapt não enxerga como texto, e ela pode ir na imagem.';
+  const BOTAO_COPIAR_PEDIDO = 'Copiar o pedido';
+  const PEDIDO_COPIADO = 'Copiado. Cole no chat do Claude.';
+  const PEDIDO_NAO_COPIADO = 'Não deu para copiar. Escreva ao Claude: ' + PEDIDO_SUGESTOES;
+  /* decisoes 190 (Q7) e 192, mantidas pela 229 (2): o risco da miniatura (vapt/tela/funcoes.py AVISO_MINIATURA).
+     F5 (S8): o texto de 11/12 */
+  const AVISO_MINIATURA = 'O Claude recebe uma miniatura do KV sem as camadas de texto. Uma letra desenhada, em imagem ou em forma, pode ir junto, porque o Vapt não a reconhece como texto.';
+  // F5 (S10): a caixa da explicacao das funcoes, sem funcao sob o mouse ou com o foco
+  const LER_FUNCAO = 'Passe o mouse numa função para ver o que ela faz.';
+  /* F5 (2.1): os grupos de funcao que abrem primeiro para cada tipo de camada (os tipos do laudo). O tipo fora daqui
+     (pasta, prancheta, outro) mostra todos os grupos abertos */
+  const CLASSES_DO_TIPO = {
+    texto: ['texto'],
+    pixel: ['base', 'marca'], smart_embutido: ['base', 'marca'], smart_linkado: ['base', 'marca'],
+    forma: ['base', 'marca'], cor_solida: ['base', 'marca'], preenchimento: ['base', 'marca'],
+    ajuste: ['global']
+  };
+  const OUTRAS_FUNCOES = 'Outras funções';
+  /* F5 (2.1): uma ordem so dos grupos de funcao, na frente e no "tudo aberto". Imagem e fundo e Marca ficam juntos, e
+     Texto vem sempre depois deles */
+  const ORDEM_DAS_CLASSES = ['base', 'marca', 'texto', 'global', 'fora', 'indeterminado'];
+  /* F5 (2.8): o aviso passageiro quando o Faltam sobe por uma funcao nova. Ele fica parado enquanto o mouse esta sobre
+     o Faltam ou sobre o aviso, e some um pouco depois que o mouse sai */
+  const MAIS_FALTAM_MS = 7000;
+  const MAIS_FALTAM_SAIDA_MS = 2500;
+  // F5: o painel vazio do passo 2 fala de varias camadas
+  const PASSO2_VAZIO = 'Escolha uma ou mais camadas à esquerda. A função dada a uma pasta passa para as camadas de ' +
+    'dentro, e você pode trocar uma camada depois.';
   // a consulta leve do sha256 das sugestoes, so com o passo 2 aberto
   const SUGESTOES_MS = 3000;
   const SO_PARA_VER = 'Nesta janela a tela só mostra. As escolhas ficam para a janela que o Vapt abre para você.';
   /* as funcoes de camada com acento, para o DA; o id cru nunca vai a tela. A tabela vem de
-     vapt/vocabulario/funcoes_de_camada.py (ROTULO) */
+     vapt/vocabulario/funcoes_de_camada.py (ROTULO). F5 (S10): com a linha que explica cada uma (TEXTO), mostrada ao
+     passar o mouse e com o foco */
   const FUNCOES = {};
-  V.funcoes.forEach(function (f) { FUNCOES[f.id] = f.rotulo; });
+  const FUNCOES_TEXTO = {};
+  V.funcoes.forEach(function (f) { FUNCOES[f.id] = f.rotulo; FUNCOES_TEXTO[f.id] = f.texto; });
   /* os identificadores do motor em portugues para o DA. As regras de escala e o que cada uma faz, em palavras de
      designer, vem de vapt/vocabulario/regras_de_escala.py (ROTULO e TEXTO); os tipos de camada sao os do laudo */
   const REGRAS = {};
@@ -901,6 +930,8 @@
       p2idx.por = new Map();
       p2idx.filhos = new Map();
       p2idx.atual = null;
+      p2idx.escolhidas = [];
+      p2idx.ancora = null;
       iniciarPasso2(e.funcoes);
     }
     document.getElementById('aviso-passo-2').hidden = !!(e.passo_3 && e.passo_3.passo_2_aplicado);
@@ -1477,7 +1508,10 @@
     });
     return b;
   }
+  // F5 (2.8): o numero que o Faltam mostra agora, para o aviso "Mais N" comparar
+  let faltamAgora = 0;
   function montarFaltam(lista) {
+    faltamAgora = lista.length;
     const botaoFaltam = document.getElementById('faltam');
     const ol = document.getElementById('itens-faltam');
     botaoFaltam.textContent = lista.length === 1 ? 'Falta 1' : 'Faltam ' + lista.length;
@@ -2466,10 +2500,54 @@
   }
 
   /* M7c, S4: a frase do pedido de sugestoes, com o que o DA escreve destacado (a tela nunca chama o Claude) */
+  /* F5 (S7): a frase e o botao que copia "quero sugestões"; o aviso "Copiado" fica ate o painel mudar */
+  const pedidoCopia = { estado: null };
   function frasePedirSugestoes(classe) {
-    const p = el('p', FRASE_PEDIR_SUGESTOES.slice(0, FRASE_PEDIR_SUGESTOES.length - PEDIDO_SUGESTOES.length), 'pedir-sugestoes ' + classe);
-    p.appendChild(el('span', PEDIDO_SUGESTOES, 'pedido'));
-    return p;
+    const caixa = el('div', null, 'pedir-sugestoes ' + classe);
+    const frase = el('p', FRASE_PEDIR_SUGESTOES, 'pedir-frase');
+    frase.id = 'pedir-frase';
+    caixa.appendChild(frase);
+    const linha = el('div', null, 'pedir-linha');
+    const b = botao(BOTAO_COPIAR_PEDIDO, 'botao copiar-pedido');
+    b.id = 'copiar-pedido';
+    b.setAttribute('aria-describedby', 'pedir-frase');
+    const aviso = el('span', '', 'pedido-copiado');
+    aviso.setAttribute('role', 'status');
+    const mostrar = function () {
+      aviso.textContent = pedidoCopia.estado === 'ok' ? PEDIDO_COPIADO : pedidoCopia.estado === 'falhou' ? PEDIDO_NAO_COPIADO : '';
+      aviso.classList.toggle('falhou', pedidoCopia.estado === 'falhou');
+      caixa.classList.toggle('copiado', pedidoCopia.estado === 'ok');
+    };
+    b.addEventListener('click', function () {
+      copiarTexto(PEDIDO_SUGESTOES).then(function (ok) { pedidoCopia.estado = ok ? 'ok' : 'falhou'; mostrar(); });
+    });
+    mostrar();
+    linha.appendChild(b);
+    linha.appendChild(aviso);
+    caixa.appendChild(linha);
+    return caixa;
+  }
+  /* a area de transferencia pela API do navegador; sem ela (ou recusada), o campo escondido com o copiar antigo */
+  function copiarTexto(t) {
+    const antigo = function () {
+      const campo = document.createElement('textarea');
+      campo.value = t;
+      campo.setAttribute('readonly', '');
+      campo.setAttribute('aria-hidden', 'true');
+      campo.className = 'copia-escondida';
+      document.body.appendChild(campo);
+      const foco = document.activeElement;
+      campo.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      campo.remove();
+      if (foco && foco.focus) foco.focus();
+      return ok;
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(t).then(function () { return true; }, function () { return antigo(); });
+    }
+    return Promise.resolve(antigo());
   }
   function montarLido(l) {
     montarFaixaDoLido(l, montarBloqueios(l));
@@ -2533,7 +2611,10 @@
   }
 
   /* ---------------------------------------------------------------- passo 2: funcoes (fatia 3) */
-  const p2idx = { nos: [], por: new Map(), filhos: new Map(), opcoes: null, atual: null, design: null };
+  /* F5 (2.5): escolhidas e a lista das camadas (ou pastas) escolhidas; atual fica com a ultima clicada, e
+     ancora e o ponto de partida do Shift. outras: o "Outras funções" aberto na escolha de agora */
+  const p2idx = { nos: [], por: new Map(), filhos: new Map(), opcoes: null, atual: null, design: null, escolhidas: [],
+    ancora: null, varios: false, outras: null };
   function iniciarPasso2(f) {
     const d = f.decisoes || { nos: [], opcoes: { funcoes: [], regras: [], ancora_x: [], ancora_y: [], cobertas: [] } };
     p2idx.nos = d.nos;
@@ -2555,8 +2636,7 @@
   function sugestaoDe(lid) { return sug.por.get(Number(lid)) || null; }
   function redesenharSugestoes() {
     atualizarArvore();
-    if (p2idx.atual !== null) detalhar(p2idx.por.get(p2idx.atual));
-    else detalhar(null);
+    redetalhar();
   }
   function aplicarSugestoes(r) {
     sug.sha = r.sha256 || null;
@@ -2589,7 +2669,7 @@
       raiz.dataset.sugestoes = 'chegaram';
       document.getElementById('sugestoes-chegaram').hidden = false;
       // revisao do S4: com a faixa a vista, o painel sem camada aberta deixa de pedir as sugestoes que ja chegaram
-      if (p2idx.atual === null) detalhar(null);
+      if (!p2idx.escolhidas.length) detalhar(null);
     }).catch(function () { sug.consultando = false; });
   }
   function ligarSugestoes() {
@@ -2888,7 +2968,7 @@
     mudouDesign();
     atualizarArvore();
     atualizarFaltam();
-    if (p2idx.atual !== null) detalhar(p2idx.por.get(p2idx.atual));
+    if (p2idx.escolhidas.length) redetalhar();
     montarDesign();
   }
   /* camada (ou pasta) da lista do passo 2: {layer_id: tipo} dos itens de Funcoes (sem funcao, coberta sem decisao,
@@ -2933,7 +3013,12 @@
         const marcaSug = el('span', '', 'sugestao-arvore');
         marcaSug.hidden = true;
         b.appendChild(marcaSug);
-        b.addEventListener('click', function () { escolherNo(n.camada); });
+        b.addEventListener('click', function (ev) { clicarNaLista(n.camada, ev); });
+        // F5 (2.4): o nome sob o mouse ou com o foco fica marcado no KV; ao sair, voltam as escolhidas
+        b.addEventListener('mouseenter', function () { passarNaCamada(n); });
+        b.addEventListener('focus', function () { passarNaCamada(n); });
+        b.addEventListener('mouseleave', marcarEscolhidas);
+        b.addEventListener('blur', marcarEscolhidas);
         li.appendChild(b);
         if (p2idx.filhos.has(n.camada)) li.appendChild(ramo(n.camada));
         ul.appendChild(li);
@@ -2941,18 +3026,169 @@
       return ul;
     }
     nav.appendChild(ramo(null));
-    /* setas sobem e descem na lista, como no painel de camadas */
-    nav.addEventListener('keydown', function (ev) {
-      if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
-      const bs = Array.from(nav.querySelectorAll('button[data-camada]')).filter(function (x) { return !x.closest('li[hidden]'); });
-      const i = bs.indexOf(document.activeElement);
-      if (i < 0) return;
-      ev.preventDefault();
-      const j = Math.max(0, Math.min(bs.length - 1, i + (ev.key === 'ArrowDown' ? 1 : -1)));
-      bs[j].focus();
-      bs[j].click();
-    });
+    /* F5: a arvore e montada de novo quando a prancheta muda, mas o no #arvore e o mesmo. As
+       teclas sao ligadas uma vez so, para a seta nao andar dois nomes */
+    if (!nav.dataset.teclas) {
+      nav.dataset.teclas = '1';
+      nav.addEventListener('keydown', teclaNaLista);
+      document.addEventListener('keydown', escDoPasso2);
+    }
+    atualizarEscolherVarias();
     atualizarArvore();
+    aplicarEscolha(false, true);
+  }
+  function nomesAVista() {
+    return Array.from(document.querySelectorAll('#arvore button[data-camada]')).filter(function (x) {
+      return !x.closest('li[hidden]');
+    });
+  }
+  /* setas sobem e descem na lista, como no painel de camadas. Com uma camada so, a seta escolhe o nome novo. Na escolha
+     de varias, a seta so leva o foco, e Enter ou Espaco poe ou tira (o Escolher várias ligado). Shift com seta estende
+     o trecho a partir do ponto de partida, com a mesma conta do Shift com clique */
+  function teclaNaLista(ev) {
+    if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
+    const bs = nomesAVista();
+    const i = bs.indexOf(document.activeElement);
+    if (i < 0) return;
+    ev.preventDefault();
+    const j = Math.max(0, Math.min(bs.length - 1, i + (ev.key === 'ArrowDown' ? 1 : -1)));
+    bs[j].focus();
+    const lid = Number(bs[j].dataset.camada);
+    if (ev.shiftKey && escrita) { clicarNaLista(lid, { shiftKey: true }); return; }
+    if (variasAtiva()) return;
+    escolherNo(lid);
+  }
+  function variasAtiva() { return p2idx.varios || p2idx.escolhidas.length > 1; }
+  /* F5: Esc volta a uma camada so de qualquer ponto do passo 2 (a lista, o painel ou o proprio
+     botao), e desliga o Escolher várias. Fica de fora quando o foco esta num campo de escrever ou o Faltam esta aberto */
+  function escDoPasso2(ev) {
+    if (ev.key !== 'Escape' || ev.defaultPrevented || !variasAtiva()) return;
+    if (document.getElementById('passo-funcoes').hidden) return;
+    const lista = document.getElementById('lista-faltam');
+    if (lista && !lista.hidden) return;
+    const a = document.activeElement;
+    if (a && /^(TEXTAREA|INPUT|SELECT)$/.test(a.tagName)) return;
+    const lugar = !a || a === document.body || !!a.closest('#arvore, #detalhe, .arvore-ferramentas, #palco-kv');
+    if (!lugar) return;
+    ev.preventDefault();
+    voltarAUma();
+  }
+  function voltarAUma() {
+    p2idx.varios = false;
+    atualizarEscolherVarias();
+    const lid = p2idx.atual;
+    escolherNo(lid);
+    const b = lid === null ? null : document.querySelector('#arvore button[data-camada="' + lid + '"]');
+    if (b && !b.closest('li[hidden]')) b.focus();
+  }
+  /* F5 (2.5): o botao "Escolher várias" embaixo do filtro, como o "Escolher vários" do passo 4. A dica ao
+     lado diz o atalho do teclado e, ligado, o que o clique faz */
+  // a dica quebra a linha, quando precisa, antes do "(Cmd no Mac)", nunca no meio dele
+  const DICA_VARIAS = ['Ou clique com Shift ou Ctrl', '(Cmd no Mac).'];
+  const DICA_VARIAS_LIGADO = 'Cada clique põe ou tira uma camada.';
+  // o botao e a dica moram no tela.html; o clique e ligado uma vez, na partida
+  function ligarEscolherVarias() {
+    const b = document.getElementById('arvore-varias');
+    if (!b) return;
+    // na janela so de ver nada se escolhe em lote: o botao e a dica do atalho saem
+    if (!escrita) { b.parentNode.hidden = true; return; }
+    b.addEventListener('click', function () {
+      p2idx.varios = !p2idx.varios;
+      atualizarEscolherVarias();
+      // desligar volta a uma camada so, a ultima clicada; ligar so muda o que a lista diz ao leitor de tela
+      if (!p2idx.varios && p2idx.escolhidas.length > 1) escolherNo(p2idx.atual);
+      else aplicarEscolha(false);
+    });
+    atualizarEscolherVarias();
+  }
+  function atualizarEscolherVarias() {
+    const b = document.getElementById('arvore-varias');
+    if (!b) return;
+    b.setAttribute('aria-pressed', p2idx.varios ? 'true' : 'false');
+    const dica = document.getElementById('arvore-varias-dica');
+    limpar(dica);
+    if (p2idx.varios) dica.textContent = DICA_VARIAS_LIGADO;
+    else {
+      dica.appendChild(document.createTextNode(DICA_VARIAS[0] + ' '));
+      dica.appendChild(el('span', DICA_VARIAS[1], 'sem-quebra'));
+    }
+  }
+  /* o clique na lista: sozinho escolhe uma; Ctrl (ou o Escolher várias ligado) poe ou tira; Shift escolhe da ultima
+     clicada ate esta, na ordem da lista a vista */
+  function clicarNaLista(lid, ev) {
+    const soma = ev && (ev.ctrlKey || ev.metaKey);
+    if (ev && ev.shiftKey && escrita) {
+      const bs = Array.from(document.querySelectorAll('#arvore button[data-camada]')).filter(function (x) {
+        return !x.closest('li[hidden]');
+      }).map(function (x) { return Number(x.dataset.camada); });
+      const de = p2idx.ancora === null ? -1 : bs.indexOf(p2idx.ancora), ate = bs.indexOf(lid);
+      if (de < 0 || ate < 0) { escolherNo(lid); return; }
+      /* F5: a pasta no meio do trecho fica de fora, porque a funcao dela passaria para camadas
+         fora do trecho. A pasta entra so quando o trecho comeca ou termina nela */
+      p2idx.escolhidas = bs.slice(Math.min(de, ate), Math.max(de, ate) + 1).filter(function (x) {
+        const n = p2idx.por.get(x);
+        return !!n && (n.folha || x === p2idx.ancora || x === lid);
+      });
+      p2idx.atual = lid;
+      aplicarEscolha(true);
+      return;
+    }
+    if ((soma || p2idx.varios) && escrita) {
+      const i = p2idx.escolhidas.indexOf(lid);
+      if (i >= 0) p2idx.escolhidas.splice(i, 1); else p2idx.escolhidas.push(lid);
+      p2idx.ancora = lid;
+      p2idx.atual = p2idx.escolhidas.length ? p2idx.escolhidas[p2idx.escolhidas.length - 1] : null;
+      aplicarEscolha(true);
+      return;
+    }
+    escolherNo(lid);
+  }
+  function nosEscolhidos() {
+    return p2idx.escolhidas.map(function (lid) { return p2idx.por.get(lid); }).filter(Boolean);
+  }
+  /* F5: aria-current fica so na camada atual. Na escolha de varias (ou com o Escolher várias
+     ligado), cada nome da lista diz se esta escolhido por aria-pressed, que o leitor de tela anuncia quando muda */
+  function aplicarEscolha(mudou, soLista) {
+    const quer = new Set(p2idx.escolhidas.map(String));
+    const varias = variasAtiva();
+    document.querySelectorAll('#arvore button[data-camada]').forEach(function (x) {
+      const sim = quer.has(x.dataset.camada);
+      if (sim && x.dataset.camada === String(p2idx.atual)) x.setAttribute('aria-current', 'true');
+      else x.removeAttribute('aria-current');
+      if (varias) x.setAttribute('aria-pressed', sim ? 'true' : 'false'); else x.removeAttribute('aria-pressed');
+    });
+    if (soLista) return;
+    if (mudou) { p2idx.outras = null; pedidoCopia.estado = null; }
+    redetalhar();
+    /* F5 (2.4): o redesenho volta a marcar as escolhidas. O nome com o foco (ou, sem foco na lista, sob o mouse) que
+       saiu da escolha segue marcado no KV, porque o foco e o mouse continuam nele */
+    const foco = document.activeElement;
+    const b = foco && foco.matches('#arvore button[data-camada]') ? foco :
+      document.querySelector('#arvore button[data-camada]:hover');
+    const n = b ? p2idx.por.get(Number(b.dataset.camada)) : null;
+    if (n && p2idx.escolhidas.indexOf(n.camada) < 0) passarNaCamada(n);
+  }
+  // o painel da direita conforme a escolha: nenhuma, uma ou varias
+  function redetalhar() {
+    const ns = nosEscolhidos();
+    if (ns.length > 1) detalharVarias(ns); else detalhar(ns[0] || null);
+  }
+  function camadasEscolhidas() {
+    let out = [];
+    nosEscolhidos().forEach(function (n) { out = out.concat(camadasDentro(n)); });
+    return out;
+  }
+  function marcarEscolhidas() {
+    const area = document.getElementById('palco-kv');
+    if (area) area.classList.remove('passando');
+    marcarNoKv('palco-kv', camadasEscolhidas(), null);
+  }
+  function passarNaCamada(n) {
+    const area = document.getElementById('palco-kv');
+    if (!area) return;
+    marcarNoKv('palco-kv', camadasDentro(n), null);
+    // a marca de passagem e tracejada quando a camada nao esta entre as escolhidas
+    area.classList.toggle('passando', p2idx.escolhidas.indexOf(n.camada) < 0);
   }
   function atualizarArvore() {
     const faltas = faltasDaArvore();
@@ -3031,11 +3267,11 @@
     });
   }
   function escolherNo(lid) {
+    const mudou = !(p2idx.escolhidas.length === 1 && p2idx.escolhidas[0] === lid);
     p2idx.atual = lid;
-    document.querySelectorAll('#arvore button[aria-current]').forEach(function (x) { x.removeAttribute('aria-current'); });
-    const b = document.querySelector('#arvore button[data-camada="' + lid + '"]');
-    if (b) b.setAttribute('aria-current', 'true');
-    detalhar(p2idx.por.get(lid));
+    p2idx.ancora = lid;
+    p2idx.escolhidas = lid === null || lid === undefined ? [] : [lid];
+    aplicarEscolha(mudou);
   }
   function irParaCamada(lid) {
     mostrarPasso('funcoes');
@@ -3057,16 +3293,93 @@
     (p2idx.filhos.get(n.camada) || []).forEach(function (f) { out = out.concat(camadasDentro(f)); });
     return out;
   }
-  function escolherFuncao(n, f) {
-    const lid = String(n.camada);
-    // o indeterminado grava mesmo sem a observacao, e a falta dela entra na lista do passo 2 e trava seguir
-    const obs = f === 'indeterminado' ? observacaoLimpa((p2.funcoes[lid] || {}).observacao) : '';
-    p2.funcoes[lid] = { funcao: f, observacao: obs || null };
-    mudouP2();
-    if (f === 'indeterminado' && !obs) {
+  function escolherFuncao(n, f) { aplicarFuncao([n], f); }
+  /* F5 (2.5): a funcao vale para todas as escolhidas, com uma gravacao so no fim. A camada coberta entra junto: a
+     funcao propria resolve a pendencia dela */
+  function aplicarFuncao(ns, f) {
+    let semObs = false;
+    mudouP2ComAviso(function () {
+      ns.forEach(function (n) {
+        const lid = String(n.camada);
+        // o indeterminado grava mesmo sem a observacao, e a falta dela entra na lista do passo 2 e trava seguir
+        const obs = f === 'indeterminado' ? observacaoLimpa((p2.funcoes[lid] || {}).observacao) : '';
+        if (f === 'indeterminado' && !obs) semObs = true;
+        p2.funcoes[lid] = { funcao: f, observacao: obs || null };
+      });
+    });
+    if (ns.length === 1 && semObs) {
       const t = document.getElementById('observacao');
       if (t) t.focus();
     }
+  }
+  /* F5 (2.8): o Faltam subiu porque a funcao nova pede tamanho e ancora no Design system. O aviso fica um
+     instante perto do Faltam, fora dele e da contagem da lista */
+  function chaveDaPendencia(x) { return x.tipo + '|' + (x.detalhe || '') + '|' + JSON.stringify(x.ir || null); }
+  /* F5: todo ato que da funcao (o clique na grade, o Usar da sugestao e as duas decisoes da camada
+     coberta) passa por aqui, para o aviso do Faltam valer em todos */
+  function mudouP2ComAviso(fazer) {
+    const antes = pendenciasDoPasso2(), faltamAntes = faltamAgora;
+    fazer();
+    mudouP2();
+    avisarMais(antes, faltamAntes);
+  }
+  /* o numero do aviso e o quanto o Faltam subiu, no maximo o numero de pedidos novos de tamanho e ancora */
+  function avisarMais(antes, faltamAntes) {
+    const ja = new Set(antes.map(chaveDaPendencia));
+    const novas = pendenciasDoPasso2().filter(function (x) {
+      return (x.tipo === 'regra' || x.tipo === 'ancora') && !ja.has(chaveDaPendencia(x));
+    });
+    const n = Math.min(faltamAgora - faltamAntes, novas.length);
+    if (n > 0) mostrarMais(n);
+  }
+  /* o aviso e uma regiao viva que existe desde a partida, vazia e transparente. O texto entra um quadro depois de ela
+     aparecer, para o leitor de tela anunciar; ao sumir, o texto sai */
+  const maisFaltam = { tempo: null, segura: false };
+  function ligarMaisFaltam() {
+    const topo = document.querySelector('.topo-direita');
+    if (!topo || document.getElementById('mais-faltam')) return;
+    const b = el('p', '', 'mais-faltam');
+    b.id = 'mais-faltam';
+    b.setAttribute('role', 'status');
+    topo.appendChild(b);
+    const f = document.getElementById('faltam');
+    const segurar = function () { maisFaltam.segura = true; clearTimeout(maisFaltam.tempo); };
+    const soltar = function () {
+      maisFaltam.segura = false;
+      if (b.classList.contains('visivel')) agendarFimDoMais(MAIS_FALTAM_SAIDA_MS);
+    };
+    [f, b].forEach(function (x) {
+      x.addEventListener('mouseenter', segurar);
+      x.addEventListener('mouseleave', soltar);
+    });
+    // o Faltam aberto mostra a lista inteira: o aviso sai da frente
+    f.addEventListener('click', esconderMais);
+  }
+  function agendarFimDoMais(ms) {
+    clearTimeout(maisFaltam.tempo);
+    if (!maisFaltam.segura) maisFaltam.tempo = setTimeout(esconderMais, ms);
+  }
+  function esconderMais() {
+    clearTimeout(maisFaltam.tempo);
+    const b = document.getElementById('mais-faltam');
+    if (!b) return;
+    b.classList.remove('visivel', 'entrando');
+    b.textContent = '';
+  }
+  function mostrarMais(n) {
+    const b = document.getElementById('mais-faltam');
+    if (!b) return;
+    const texto = 'Mais ' + n + ': a função nova pede tamanho e âncora no passo 3.';
+    // a ponta do balao fica embaixo do meio do Faltam
+    const f = document.getElementById('faltam');
+    const topo = b.parentNode.getBoundingClientRect(), r = f.getBoundingClientRect();
+    b.style.setProperty('--ponta', Math.round(topo.right - (r.left + r.width / 2)) + 'px');
+    b.textContent = '';
+    b.classList.remove('entrando');
+    void b.offsetWidth;
+    b.classList.add('visivel', 'entrando');
+    requestAnimationFrame(function () { b.textContent = texto; });
+    agendarFimDoMais(MAIS_FALTAM_MS);
   }
   function botaoOpcao(texto, pressionado, acao, classe) {
     const b = botao(texto, classe || 'opcao');
@@ -3083,12 +3396,11 @@
     const foco = document.activeElement && d.contains(document.activeElement) ? document.activeElement : null;
     const chaveFoco = foco ? chaveDoControle(foco) : null;
     limpar(d);
-    marcarNoKv('palco-kv', n ? camadasDentro(n) : [], null);
+    marcarEscolhidas();
     if (!n) {
       d.appendChild(el('p', 'Passo 2', 'sobretitulo'));
       d.appendChild(el('h2', 'Funções da peça'));
-      d.appendChild(el('p', 'Escolha uma pasta ou uma camada à esquerda. A função dada a uma pasta passa para as ' +
-        'camadas de dentro, e você pode trocar uma camada depois.', 'nota'));
+      d.appendChild(el('p', PASSO2_VAZIO, 'nota'));
       // M7c, S4: quantas tem sugestao, ou a frase para pedir ao Claude
       if (sug.por.size) {
         d.appendChild(el('p', plural(sug.por.size, 'pasta ou camada tem', 'pastas ou camadas têm') +
@@ -3117,11 +3429,11 @@
         linha.setAttribute('role', 'group');
         linha.setAttribute('aria-label', 'Decisão da camada coberta');
         const a = botaoOpcao('Usar ' + nomeFuncao(sug), p2.cobertas[lid] === 'aceita', function () {
-          p2.cobertas[lid] = 'aceita'; mudouP2();
+          mudouP2ComAviso(function () { p2.cobertas[lid] = 'aceita'; });
         });
         a.dataset.coberta = 'aceita';
         const i = botaoOpcao('Usar ' + nomeFuncao(INVERSA[sug]), p2.cobertas[lid] === 'inverte', function () {
-          p2.cobertas[lid] = 'inverte'; mudouP2();
+          mudouP2ComAviso(function () { p2.cobertas[lid] = 'inverte'; });
         });
         i.dataset.coberta = 'inverte';
         linha.appendChild(a);
@@ -3142,23 +3454,7 @@
     const quadroSug = quadroDaSugestao(n);
     if (quadroSug) d.appendChild(quadroSug);
     const escolhida = own ? own.funcao : null;
-    CLASSES_FUNCAO.forEach(function (c) {
-      const fs = (p2idx.opcoes.funcoes || []).filter(function (f) { return f.classe === c[0]; });
-      if (!fs.length) return;
-      const sec = el('div', null, 'classe-funcao');
-      sec.dataset.classe = c[0];
-      sec.appendChild(el('h3', c[1], 'subtitulo'));
-      const grade = el('div', null, 'opcoes-funcao');
-      grade.setAttribute('role', 'group');
-      grade.setAttribute('aria-label', c[1]);
-      fs.forEach(function (f) {
-        const b = botaoOpcao(maiuscula(nomeFuncao(f.id)), escolhida === f.id, function () { escolherFuncao(n, f.id); });
-        b.dataset.funcao = f.id;
-        grade.appendChild(b);
-      });
-      sec.appendChild(grade);
-      d.appendChild(sec);
-    });
+    montarGrade(d, [n], escolhida);
     if (escolhida === 'indeterminado') {
       const campo = el('div', null, 'campo');
       const rotulo = el('label', 'O que esta camada faz na peça');
@@ -3191,18 +3487,200 @@
       d.appendChild(campo);
     }
     if (own) {
-      const tirar = botao(herda ? 'Voltar a herdar da pasta' : 'Tirar a escolha', 'botao tirar');
+      // F5: "escolher" agora e pegar camadas na lista; o botao diz que tira a funcao
+      const tirar = botao(herda ? 'Voltar a herdar da pasta' : 'Tirar a função', 'botao tirar');
       if (!escrita) tirar.disabled = true;
       tirar.addEventListener('click', function () { delete p2.funcoes[lid]; mudouP2(); });
       d.appendChild(tirar);
     }
-    /* o painel foi redesenhado: o foco volta ao mesmo controle, para o teclado seguir dali */
-    if (chaveFoco) {
-      const alvo = Array.from(d.querySelectorAll('button, textarea')).find(function (x) {
-        return chaveDoControle(x) === chaveFoco;
+    devolverFoco(d, chaveFoco);
+  }
+  /* o painel foi redesenhado: o foco volta ao mesmo controle, para o teclado seguir dali. Quando o controle some (o
+     "Tirar a função" sai depois do clique), o foco fica no titulo do painel e nao cai no comeco da pagina */
+  function devolverFoco(d, chaveFoco) {
+    if (!chaveFoco) return;
+    const alvo = Array.from(d.querySelectorAll('button, textarea')).find(function (x) {
+      return chaveDoControle(x) === chaveFoco;
+    });
+    if (alvo) { alvo.focus(); return; }
+    const titulo = d.querySelector('h2');
+    if (titulo) { titulo.tabIndex = -1; titulo.focus(); }
+  }
+  /* F5 (2.1): os grupos que combinam com o tipo das camadas escolhidas. frente e null para todos abertos
+     (pasta, prancheta, tipo "outro"); fora diz que alguma escolhida ja tem funcao propria de fora desses grupos. Nesse
+     caso o resto abre, mas a ordem fica a mesma: a grade nao pula depois do clique */
+  function classesDaFrente(ns) {
+    const frente = new Set();
+    let todas = false;
+    ns.forEach(function (n) {
+      const cs = n.folha ? CLASSES_DO_TIPO[n.tipo] : null;
+      if (!cs) { todas = true; return; }
+      cs.forEach(function (c) { frente.add(c); });
+    });
+    if (todas) return { frente: null, fora: false };
+    const fora = ns.some(function (n) {
+      const o = p2.funcoes[String(n.camada)];
+      return !!o && !frente.has(classeDe(o.funcao));
+    });
+    return { frente: frente, fora: fora };
+  }
+  function classesEmOrdem() {
+    const pos = function (c) { const i = ORDEM_DAS_CLASSES.indexOf(c[0]); return i < 0 ? 99 : i; };
+    return CLASSES_FUNCAO.slice().sort(function (a, b) { return pos(a) - pos(b); });
+  }
+  /* a grade das funcoes: a explicacao num lugar fixo em cima (S10), os grupos do tipo primeiro e o resto atras do
+     "Outras funções" (2.1). Nenhuma funcao some: as de tras ficam no painel, so escondidas.
+     F5: a caixa da explicacao empilha todas as linhas no mesmo lugar e mostra uma so. A altura e a
+     da linha mais longa na largura de agora, e a grade nao desce quando o mouse passa de uma funcao para outra */
+  function montarGrade(d, ns, escolhida) {
+    const caixa = el('div', null, 'grade-funcoes');
+    const explica = el('div', null, 'explica-funcao');
+    /* a caixa fica dentro da regiao viva do painel: o leitor de tela anunciaria cada troca de linha. Ele ja le a
+       explicacao pelo aria-describedby de cada funcao */
+    explica.setAttribute('aria-hidden', 'true');
+    const linhas = new Map();
+    const linha = function (chave, t) {
+      const p = el('p', t, 'explica-linha');
+      linhas.set(chave, p);
+      explica.appendChild(p);
+    };
+    linha('', LER_FUNCAO);
+    (p2idx.opcoes.funcoes || []).forEach(function (f) { linha(f.id, FUNCOES_TEXTO[f.id] || ''); });
+    const ver = function (chave) {
+      if (!linhas.has(chave)) chave = '';
+      linhas.forEach(function (p, k) { p.classList.toggle('atual', k === chave); });
+      explica.classList.toggle('lendo', chave !== '');
+    };
+    const padrao = function () { ver(escolhida || ''); };
+    padrao();
+    caixa.appendChild(explica);
+    // como nas regras de Tamanho: ao sair do mouse vale o botao com foco; ao sair do foco, o botao sob o mouse
+    const voltar = function (ev) {
+      const outro = ev.type === 'blur' ? caixa.querySelector('.opcao[data-funcao]:hover') :
+        caixa.contains(document.activeElement) ? document.activeElement : null;
+      if (outro && outro.dataset.funcao) { ver(outro.dataset.funcao); return; }
+      padrao();
+    };
+    const r = classesDaFrente(ns);
+    const secao = function (c, fs) {
+      const sec = el('div', null, 'classe-funcao');
+      sec.dataset.classe = c[0];
+      sec.appendChild(el('h3', c[1], 'subtitulo'));
+      const grade = el('div', null, 'opcoes-funcao');
+      grade.setAttribute('role', 'group');
+      grade.setAttribute('aria-label', c[1]);
+      fs.forEach(function (f) {
+        const b = botaoOpcao(maiuscula(nomeFuncao(f.id)), escolhida === f.id, function () { aplicarFuncao(ns, f.id); });
+        b.dataset.funcao = f.id;
+        const texto = el('span', FUNCOES_TEXTO[f.id] || '');
+        texto.id = 'texto-funcao-' + f.id;
+        texto.hidden = true;
+        b.appendChild(texto);
+        b.setAttribute('aria-describedby', texto.id);
+        b.addEventListener('mouseenter', function () { ver(f.id); });
+        b.addEventListener('focus', function () { ver(f.id); });
+        b.addEventListener('mouseleave', voltar);
+        b.addEventListener('blur', voltar);
+        grade.appendChild(b);
       });
-      if (alvo) alvo.focus();
+      sec.appendChild(grade);
+      return sec;
+    };
+    const atras = [];
+    classesEmOrdem().forEach(function (c) {
+      const fs = (p2idx.opcoes.funcoes || []).filter(function (f) { return f.classe === c[0]; });
+      if (!fs.length) return;
+      if (!r.frente || r.frente.has(c[0])) caixa.appendChild(secao(c, fs));
+      else atras.push([c, fs]);
+    });
+    if (atras.length) {
+      const resto = el('div', null, 'outras-funcoes');
+      resto.id = 'outras-funcoes';
+      const n = atras.reduce(function (t, x) { return t + x[1].length; }, 0);
+      const abrir = botao(null, 'abrir-outras');
+      abrir.id = 'abrir-outras';
+      abrir.setAttribute('aria-controls', resto.id);
+      abrir.appendChild(el('span', OUTRAS_FUNCOES, 'abrir-outras-nome'));
+      // o espaco fica no nome que o leitor de tela le: "Outras funções (14)"
+      abrir.appendChild(document.createTextNode(' '));
+      abrir.appendChild(el('span', '(' + n + ')', 'abrir-outras-conta'));
+      /* o resto abre sozinho quando a camada ja tem funcao de fora (2.1) e, nesta escolha, fica aberto: tirar a funcao
+         de fora nao fecha a grade embaixo do mouse. Escolher outra camada volta ao comeco (aplicarEscolha) */
+      if (p2idx.outras === null && r.fora) p2idx.outras = true;
+      const aberto = function () { return p2idx.outras === true; };
+      const pintar = function () {
+        resto.hidden = !aberto();
+        abrir.setAttribute('aria-expanded', aberto() ? 'true' : 'false');
+      };
+      abrir.addEventListener('click', function () { p2idx.outras = !aberto(); pintar(); });
+      atras.forEach(function (x) { resto.appendChild(secao(x[0], x[1])); });
+      pintar();
+      caixa.appendChild(abrir);
+      caixa.appendChild(resto);
     }
+    d.appendChild(caixa);
+  }
+  // "Logo, Faixa escondida e Texto de apoio."
+  function listaDeNomes(nomes) {
+    if (nomes.length < 2) return nomes.join('');
+    return nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1];
+  }
+  /* F5 (2.5): o painel com varias camadas (ou pastas) escolhidas. Um clique numa funcao vale para todas */
+  function detalharVarias(ns) {
+    const d = document.getElementById('detalhe');
+    const foco = document.activeElement && d.contains(document.activeElement) ? document.activeElement : null;
+    const chaveFoco = foco ? chaveDoControle(foco) : null;
+    limpar(d);
+    marcarEscolhidas();
+    const pastas = ns.filter(function (n) { return !n.folha; }).length;
+    const camadas = ns.length - pastas;
+    const partes = [];
+    if (camadas) partes.push(plural(camadas, 'camada', 'camadas'));
+    if (pastas) partes.push(plural(pastas, 'pasta', 'pastas'));
+    d.appendChild(el('p', 'Escolha de várias', 'sobretitulo'));
+    d.appendChild(el('h2', partes.join(' e ') + (ns.length > 1 ? ' escolhidas' : ' escolhida')));
+    // F5: os nomes em texto corrido (as pilulas pareciam botoes) e, logo embaixo, a saida
+    const nomeDe = function (n) { return n.nome || (n.folha ? 'Camada sem nome' : 'Pasta sem nome'); };
+    // os nomes na ordem da lista, de cima para baixo, seja qual for a ordem dos cliques
+    const naLista = ns.slice().sort(function (a, b) { return p2idx.nos.indexOf(a) - p2idx.nos.indexOf(b); });
+    d.appendChild(el('p', listaDeNomes(naLista.map(nomeDe)) + '.', 'nomes-escolhidas'));
+    d.appendChild(el('p', p2idx.varios ? 'Para voltar a uma camada só, desligue Escolher várias ou aperte Esc.' :
+      'Para voltar a uma camada só, clique num nome ou aperte Esc.', 'nota nota-varias'));
+    // a coberta ja decidida pelo "Usar ..." nao tem mais pendencia
+    const cobertas = ns.filter(function (n) {
+      const lid = String(n.camada);
+      return n.folha && n.coberta && !p2.funcoes[lid] && !p2.cobertas[lid];
+    });
+    if (cobertas.length) {
+      const box = el('section', null, 'coberta');
+      box.appendChild(el('h3', 'Camada coberta no KV', 'subtitulo'));
+      box.appendChild(el('p', (cobertas.length === 1 ? 'Uma das escolhidas, ' + nomeDe(cobertas[0]) +
+        ', fica atrás de outras no KV.' : 'Algumas das escolhidas ficam atrás de outras no KV: ' +
+        listaDeNomes(cobertas.map(nomeDe)) + '.') +
+        ' A função que você escolher abaixo resolve a pendência.', 'nota'));
+      d.appendChild(box);
+    }
+    const proprias = ns.map(function (n) { return p2.funcoes[String(n.camada)] || null; });
+    const usadas = new Set(proprias.map(function (o) { return o ? o.funcao : ''; }));
+    const escolhida = usadas.size === 1 && proprias[0] ? proprias[0].funcao : null;
+    const estadoTxt = escolhida ? 'Todas com a função ' + nomeFuncao(escolhida) + '.' :
+      proprias.some(Boolean) ? 'Hoje elas têm funções diferentes. Um clique abaixo dá a mesma função a todas.' :
+        'Um clique numa função vale para todas as escolhidas.';
+    d.appendChild(el('p', estadoTxt, 'estado-funcao'));
+    montarGrade(d, ns, escolhida);
+    if (escolhida === 'indeterminado') {
+      d.appendChild(el('p', 'Cada uma pede a sua observação. Escolha uma camada por vez na lista para escrever.', 'nota ajuda'));
+    }
+    if (proprias.some(Boolean)) {
+      const tirar = botao('Tirar a função de todas', 'botao tirar');
+      if (!escrita) tirar.disabled = true;
+      tirar.addEventListener('click', function () {
+        ns.forEach(function (n) { delete p2.funcoes[String(n.camada)]; });
+        mudouP2();
+      });
+      d.appendChild(tirar);
+    }
+    devolverFoco(d, chaveFoco);
   }
 
   /* ---------------------------------------------------------------- KV no palco, com as camadas marcadas */
@@ -3212,7 +3690,7 @@
     if (kvDesenhado) { reajustar(area); return; }
     kvDesenhado = true;
     desenharPalco(area, estado.funcoes.palco_kv, { usarVista: false, semRotulos: true }).then(function () {
-      if (p2idx.atual !== null) marcarNoKv('palco-kv', camadasDentro(p2idx.por.get(p2idx.atual)), null);
+      if (p2idx.escolhidas.length) marcarEscolhidas();
     });
   }
   let kvDesign = false;
@@ -8439,8 +8917,10 @@
   ligarEnterDoSalvar();
   ligarDigitados();
   ligarFiltroDaArvore();
+  ligarEscolherVarias();
   ligarEdicao();
   ligarFaltam();
+  ligarMaisFaltam();
   ligarPainel();
   lerRascunho().then(function () { return pedir('/api/estado'); }).then(function (e) {
     estado = e;

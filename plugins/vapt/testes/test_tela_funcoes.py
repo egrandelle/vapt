@@ -809,7 +809,9 @@ def test_sugestao_na_tela_no_chromium(job_palco, tmp_path):  # noqa: F811
             _clicar(pg, '#passos [data-passo=funcoes]')
             marca = '#arvore button[data-camada="%d"] .sugestao-arvore' % pasta
             assert pg.evaluate('(s) => document.querySelector(s).textContent', marca) == 'Sugestão: título'
-            assert 'quero sugestões' not in pg.evaluate('() => document.getElementById("detalhe").innerText')
+            # F5 (S7, 0.33.0): a frase nova nao tem o "quero sugestões"; o que some e a frase e o botao de copiar
+            assert tf.FRASE_PEDIR_SUGESTOES not in pg.evaluate('() => document.getElementById("detalhe").innerText')
+            assert pg.evaluate('() => !document.getElementById("copiar-pedido")')
             _clicar(pg, '#arvore button[data-camada="%d"]' % pasta)
             texto = pg.evaluate('() => document.querySelector("#detalhe [data-sugestao]").innerText')
             assert 'Sugestão do Claude' in texto and 'modo' not in texto.lower()
@@ -873,6 +875,8 @@ def test_chegada_das_primeiras_sugestoes_tira_a_frase_do_pedido(job_palco, tmp_p
     vez = {'v': {'sha256': None, 'sugestoes': []}}
     c['sugestoes'] = lambda: vez['v']
     detalhe = '() => document.getElementById("detalhe").innerText'
+    # F5 (S7, 0.33.0): o botao que copia o pedido, ou null sem ele
+    copiar = '() => { const b = document.getElementById("copiar-pedido"); return b ? b.textContent : null; }'
     navegador.apontar_playwright()
     with ts.ServidorTela(c, pasta=job, modo_teste=True, atos=ta.atos_do_job(job, conteudo=c)) as srv, \
             sync_playwright() as pw:
@@ -881,14 +885,15 @@ def test_chegada_das_primeiras_sugestoes_tira_a_frase_do_pedido(job_palco, tmp_p
             apag.esperar(pg, '() => document.documentElement.dataset.sugestoes === "nenhuma" ? "1" : ""')
             _clicar(pg, '#passos [data-passo=funcoes]')
             assert tf.FRASE_PEDIR_SUGESTOES in pg.evaluate(detalhe)
+            assert pg.evaluate(copiar) == 'Copiar o pedido'
             assert tf.AVISO_MINIATURA in pg.evaluate(detalhe)
             vez['v'] = {'sha256': '3' * 64, 'sugestoes': [_sugestao(pasta, 'titulo', 'cta')]}
             apag.esperar(pg, '() => document.documentElement.dataset.sugestoes === "chegaram" ? "1" : ""')
             assert 'Chegaram as sugestões' in pg.evaluate(
                 '() => document.getElementById("sugestoes-chegaram").innerText')
-            assert 'quero sugestões' not in pg.evaluate(detalhe)
+            assert tf.FRASE_PEDIR_SUGESTOES not in pg.evaluate(detalhe) and pg.evaluate(copiar) is None
             _clicar(pg, '#mostrar-sugestoes')
-            assert 'quero sugestões' not in pg.evaluate(detalhe)
+            assert tf.FRASE_PEDIR_SUGESTOES not in pg.evaluate(detalhe) and pg.evaluate(copiar) is None
             assert 'sugestão do Claude' in pg.evaluate(detalhe)
             assert not (_rascunho_do_disco(job) or {}).get('funcoes')
             # com a sugestao mostrada, o aviso da miniatura continua

@@ -45,8 +45,8 @@ FOTOS_DO_JOB_NOVO = [
             ('Passo 2, Funções', 'Escolha a função da camada.', 'linha-sintetica'),
             ('Passo 2, Funções', 'Escolha a função da camada.', '{IMG}'),
             ('Passo 2, Funções', 'Escolha a função da camada.', 'fundo-sintetico'),
-            ('Passo 2, Funções', 'Decida a camada que fica coberta no KV.', 'coberta-invertida'),
-            ('Passo 2, Funções', 'Decida a camada que fica coberta no KV.', 'coberta-aceita')],
+            ('Passo 2, Funções', afot.TEXTO_COBERTA, 'coberta-invertida'),
+            ('Passo 2, Funções', afot.TEXTO_COBERTA, 'coberta-aceita')],
         'arvore': [
             ('solto-sintetico', 'Sem função', True),
             ('{APOIO}', 'Sem função', True),
@@ -74,8 +74,8 @@ FOTOS_DO_JOB_NOVO = [
             ('Passo 2, Funções', 'Escolha a função da camada.', '{APOIO}'),
             ('Passo 2, Funções', 'Escolha a função da camada.', 'quadrado-sintetico'),
             ('Passo 2, Funções', 'Escolha a função da camada.', 'fundo-sintetico'),
-            ('Passo 2, Funções', 'Decida a camada que fica coberta no KV.', 'coberta-invertida'),
-            ('Passo 2, Funções', 'Decida a camada que fica coberta no KV.', 'coberta-aceita'),
+            ('Passo 2, Funções', afot.TEXTO_COBERTA, 'coberta-invertida'),
+            ('Passo 2, Funções', afot.TEXTO_COBERTA, 'coberta-aceita'),
             ('Passo 3, Design system', 'Escolha a regra de escala.', 'Título'),
             ('Passo 3, Design system', 'Escolha a âncora.', 'Título')],
         'arvore': [

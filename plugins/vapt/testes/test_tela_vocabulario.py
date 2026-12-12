@@ -107,13 +107,27 @@ def test_tabela_bate_com_a_foto_da_0240_valor_a_valor_e_na_ordem():
         for k in caminho:
             a, b = a[k], b[k]
         assert list(a.items()) == list(b.items()), caminho
-    assert all(set(f) == {'id', 'classe', 'rotulo'} for f in t['funcoes'])
+    # 0.33.0 (F5 da critica da tela, S10): cada funcao leva tambem a linha que a explica
+    assert all(set(f) == {'id', 'classe', 'rotulo', 'texto'} for f in t['funcoes'])
     assert all(set(r) == {'id', 'rotulo', 'texto'} for r in t['regras'])
 
 
 def test_rotulos_das_funcoes_sao_os_do_tela_js_da_0240():
     rotulos = {f['id']: f['rotulo'] for f in avoc.tabela()['funcoes']}
     assert rotulos == FUNCOES_DO_JS_0240
+
+
+def test_linha_de_cada_funcao_e_a_aprovada_e_fala_a_lingua_do_da():
+    """F5 da critica da tela (S10, 0.33.0): a linha de cada funcao, que a tela mostra ao passar o mouse e com o
+    foco, vem do dono (vapt.vocabulario.funcoes_de_camada.TEXTO) e e o texto aprovado, sem palavra de codigo."""
+    textos = {f['id']: f['texto'] for f in avoc.tabela()['funcoes']}
+    assert textos == avoc.TEXTOS_DAS_FUNCOES_0330 == vf.TEXTO
+    assert list(textos) == list(vf.IDS)
+    for i, t in textos.items():
+        assert t.startswith(('Para ', 'Quando ')) and t.endswith('.'), i
+        assert not apag.IDENTIFICADOR.search(t), (i, t)
+        assert not re.search(r'\b(?:grupo|motor|composi[cç][aã]o)\b', t, re.I), (i, t)
+        assert 'lockup' not in t and '—' not in t and '–' not in t, i
 
 
 def test_dicas_da_pagina_sao_os_tres_textos_do_tela_js():

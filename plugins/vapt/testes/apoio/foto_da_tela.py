@@ -97,11 +97,13 @@ def assentar(pg):
     apag.rede_ociosa(pg)
 
 
+# F5 (11/12, S9): o texto do pedido da camada coberta no KV
+TEXTO_COBERTA = 'Esta camada fica escondida atrás de outras no KV. Escolha o que fazer com ela.'
 # F2 (11/12): o fim do titulo da linha que junta o mesmo pedido (tela.js, TITULOS_DO_GRUPO) e o texto do pedido de
 # cada item dela (vapt.tela.funcoes.TEXTOS_DAS_PENDENCIAS), fixos aqui, fora do codigo servido
 PEDIDO_DO_TITULO = (
     ('sem função', 'Escolha a função da camada.'),
-    ('no KV sem decisão', 'Decida a camada que fica coberta no KV.'),
+    ('no KV sem decisão', TEXTO_COBERTA),
     ('a escrever', 'Escreva a observação.'),
     ('sem regra de escala', 'Escolha a regra de escala.'),
     ('sem âncora', 'Escolha a âncora.'))
@@ -160,7 +162,7 @@ def pendencias_na_tela(laudo, dados):
     textos ficam fixos aqui, fora do codigo servido (tf.pendencias_na_tela): a camada ou a pasta pelo nome do laudo, a
     funcao pelo rotulo, e o indeterminado como "Outra funcao"."""
     nomes = {c['identidade']['layer_id']: c.get('nome') or '' for c in laudo['camadas']}
-    textos = {'funcao': 'Escolha a função da camada.', 'coberta': 'Decida a camada que fica coberta no KV.',
+    textos = {'funcao': 'Escolha a função da camada.', 'coberta': TEXTO_COBERTA,
               'observacao': 'Escreva a observação.', 'regra': 'Escolha a regra de escala.',
               'ancora': 'Escolha a âncora.'}
     saida = []

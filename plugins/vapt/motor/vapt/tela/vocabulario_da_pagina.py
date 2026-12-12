@@ -19,7 +19,8 @@ def da_pagina():
     from vapt.derivacao import diferenca
     from vapt.tela import atos, edicao, estado, funcoes, rascunho, servidor, tarefas
     return {
-        'funcoes': [{'id': f.id, 'classe': f.classe, 'rotulo': f.rotulo} for f in vf.FUNCOES],
+        # F5 da critica da tela (S10): com a linha que explica cada funcao, mostrada ao passar o mouse e com o foco
+        'funcoes': [{'id': f.id, 'classe': f.classe, 'rotulo': f.rotulo, 'texto': vf.TEXTO[f.id]} for f in vf.FUNCOES],
         'classes': [list(c) for c in vf.ROTULOS_DAS_CLASSES],
         'inversa_decisao_10': dict(vf.INVERSA_DECISAO_10),
         'conteudo': list(vf.CONTEUDO_DA_TELA),

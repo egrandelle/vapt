@@ -131,7 +131,7 @@ h1, h2 { font-family: var(--fonte-titulo); font-optical-sizing: auto; }
 /* 0.9.2 (B5): no botao escuro (aba, chip ou opcao escolhida) o anel escuro sumia; ali o anel e do acento */
 .botao-primario:focus-visible, .botao-acento:focus-visible, .opcao[aria-pressed="true"]:focus-visible,
 .botao-vista[aria-pressed="true"]:focus-visible, .passos button[aria-selected="true"]:focus-visible,
-.arvore button[aria-current="true"]:focus-visible { outline: none; box-shadow: var(--anel-foco); }
+.arvore button:is([aria-current="true"], [aria-pressed="true"]):focus-visible { outline: none; box-shadow: var(--anel-foco); }
 .visualmente-oculto {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
@@ -215,6 +215,25 @@ h1, h2 { font-family: var(--fonte-titulo); font-optical-sizing: auto; }
 }
 .passos button[data-estado="falta"]::before { border-color: var(--badge-dot); background: var(--badge-bg); color: var(--badge); }
 .topo-direita { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-width: 0; }
+/* F5 (2.8): o aviso de um instante embaixo do Faltam quando o numero sobe por uma funcao nova */
+.topo-direita { position: relative; }
+/* F5: o balao tem o tom do Faltam, como se saisse dele. A regiao viva existe desde a partida: vazia,
+   fica transparente e sem mouse, mas continua na arvore de acessibilidade */
+.mais-faltam {
+  position: absolute; top: calc(100% + 10px); right: 0; z-index: 30; margin: 0; padding: 8px 13px; white-space: nowrap;
+  border-radius: 10px; background: var(--badge-bg); box-shadow: 0 0 0 1px var(--warn-stroke), var(--sombra-pop);
+  color: var(--badge); font-size: var(--t-13); font-weight: 500; line-height: 1.4;
+  opacity: 0; pointer-events: none;
+}
+.mais-faltam.visivel { opacity: 1; pointer-events: auto; }
+.mais-faltam::before {
+  content: ""; position: absolute; top: -5px; right: calc(var(--ponta, 60px) - 5px); width: 10px; height: 10px;
+  background: var(--badge-bg); box-shadow: -1px -1px 0 0 var(--warn-stroke); transform: rotate(45deg);
+}
+/* o tom do Faltam e translucido no escuro: o balao, por cima do painel, leva o cartao embaixo do tom */
+.mais-faltam, .mais-faltam::before { background: linear-gradient(var(--badge-bg), var(--badge-bg)), var(--card); }
+.mais-faltam.entrando { animation: surgir 0.22s var(--curva) both; }
+@media (prefers-reduced-motion: reduce) { .mais-faltam.entrando, .outras-funcoes { animation: none; } }
 /* 0.13.0 (P3): a frase do rascunho mora no rodape, depois do passo, como no mockup: uma linha no tom do passo, com a
    frase inteira no title quando a janela aperta */
 .selo-leitura {
@@ -552,6 +571,27 @@ main { flex: 1; min-height: 0; display: flex; }
   white-space: nowrap;
 }
 .passo-pedido { margin-top: 12px; font-size: 13px; }
+/* F5 (S7): a frase e o botao que copia o pedido, num cartao leve; o "Copiado" aparece ao lado do botao */
+.pedir-sugestoes.passo-pedido {
+  display: grid; gap: 10px; margin-top: 16px; padding: 12px 14px; border-radius: var(--raio);
+  background: var(--tip-bg); box-shadow: 0 0 0 1px var(--accent-stroke); color: var(--text);
+}
+.pedir-frase { line-height: 1.45; }
+.pedir-linha { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-width: 0; }
+.copiar-pedido { flex: none; height: 28px; padding: 0 14px; font-size: 12px; background: var(--card); }
+.pedido-copiado { min-width: 0; color: var(--ok); font-size: var(--t-12); font-weight: 600; line-height: 1.35; }
+/* F5: a regiao viva fica sempre na arvore; vazia, ela so nao ocupa lugar */
+.pedido-copiado:empty { width: 0; margin-left: -10px; }
+.pedido-copiado.falhou { color: var(--text3); font-weight: 400; }
+.pedido-copiado:not(:empty)::before {
+  content: ""; display: inline-block; width: 9px; height: 5px; margin-right: 6px; border-left: 2px solid currentColor;
+  border-bottom: 2px solid currentColor; transform: translateY(-3px) rotate(-45deg);
+}
+.pedido-copiado.falhou::before { display: none; }
+/* o campo do copiar antigo, fora da tela */
+.copia-escondida { position: fixed; top: 0; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+/* F5 (S8): o aviso da miniatura logo abaixo, em letra de nota */
+.aviso-miniatura { margin-top: 12px; font-size: var(--t-12); line-height: 1.45; }
 /* 0.9.2 (A2): o fim do Design system, com o caminho para as familias */
 .design-fim { display: grid; gap: var(--e-2); justify-items: start; margin-top: var(--e-4); padding-top: var(--e-4); border-top: 1px solid var(--sep); }
 
@@ -806,9 +846,16 @@ main { flex: 1; min-height: 0; display: flex; }
 #arvore-so-falta { font-weight: 500; flex: none; }
 #arvore-so-falta[aria-pressed="true"] { background: var(--acao); border-color: var(--acao); color: var(--on-acao); }
 .arvore-filtro { display: flex; align-items: center; justify-content: space-between; gap: var(--e-2); min-width: 0; }
+/* F5 (2.5): o Escolher várias embaixo do filtro, com a dica do teclado ao lado */
+.arvore-varias-linha { display: grid; justify-items: start; gap: 4px; min-width: 0; }
+#arvore-varias { flex: none; font-weight: 500; }
+#arvore-varias[aria-pressed="true"] { background: var(--acao); border-color: var(--acao); color: var(--on-acao); }
+.arvore-varias-dica { min-width: 0; padding-left: 2px; color: var(--text2); font-size: var(--t-12); line-height: 1.3; }
+.arvore-varias-dica .sem-quebra { white-space: nowrap; }
+/* F5: a contagem quebra a linha em vez de sair cortada ("8 de 8 sem fun...") */
 .arvore-conta {
   color: var(--text2); font-size: var(--t-12); font-variant-numeric: tabular-nums; text-align: right; min-width: 0;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  line-height: 1.3;
 }
 .arvore-vazia { padding: var(--e-3) var(--e-2); color: var(--text2); }
 .arvore { flex: 1; min-height: 0; overflow: auto; background: var(--panel); padding: 4px 12px 12px; }
@@ -827,9 +874,9 @@ main { flex: 1; min-height: 0; display: flex; }
   transition: background-color 0.15s var(--curva);
 }
 .arvore button:hover { background: var(--hover); }
-.arvore button[aria-current="true"] { background: var(--acao); color: var(--on-acao); }
-.arvore button[aria-current="true"] .nome { font-weight: 600; }
-.arvore button[aria-current="true"] .funcao { color: var(--on-acao); }
+.arvore button:is([aria-current="true"], [aria-pressed="true"]) { background: var(--acao); color: var(--on-acao); }
+.arvore button:is([aria-current="true"], [aria-pressed="true"]) .nome { font-weight: 600; }
+.arvore button:is([aria-current="true"], [aria-pressed="true"]) .funcao { color: var(--on-acao); }
 .arvore .nome { display: block; overflow-wrap: anywhere; color: inherit; }
 .arvore .funcao { display: block; margin-top: 1px; color: var(--text2); font-size: 12px; }
 /* a cor da classe de cada funcao: imagem, texto, marca e a peca inteira (o ponto na lista, nos botoes e no palco) */
@@ -841,7 +888,7 @@ main { flex: 1; min-height: 0; display: flex; }
   content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%;
   background: var(--cor-classe); vertical-align: 0;
 }
-.arvore button[aria-current="true"][data-classe] .funcao::before { background: var(--on-acao); }
+.arvore button:is([aria-current="true"], [aria-pressed="true"])[data-classe] .funcao::before { background: var(--on-acao); }
 .arvore .grupo > button .nome { font-weight: 600; }
 .detalhe { overflow: auto; background: var(--panel); border-left: 1px solid var(--sep); padding: 20px; }
 .detalhe > .sobretitulo { font-weight: 400; letter-spacing: 0; margin-bottom: 2px; }
@@ -1009,13 +1056,42 @@ main { flex: 1; min-height: 0; display: flex; }
 .arvore li.pasta > button .nome { font-weight: 600; }
 .arvore button.falta .funcao { color: var(--warn); }
 .arvore button.falta .funcao::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--warn); vertical-align: 0; }
-.arvore button.propria:not([aria-current="true"]) .funcao { color: var(--text3); }
+.arvore button.propria:not([aria-current="true"], [aria-pressed="true"]) .funcao { color: var(--text3); }
 /* o nome da funcao na cor da classe, como no mockup; na camada escolhida fica o branco sobre o azul */
-.arvore button[data-classe]:not([aria-current="true"]):not(.falta) .funcao { color: var(--cor-classe); }
-.arvore button[aria-current="true"].falta .funcao { color: var(--on-acao); }
-.arvore button[aria-current="true"].falta .funcao::before { background: var(--on-acao); }
+.arvore button[data-classe]:not([aria-current="true"], [aria-pressed="true"]):not(.falta) .funcao { color: var(--cor-classe); }
+.arvore button:is([aria-current="true"], [aria-pressed="true"]).falta .funcao { color: var(--on-acao); }
+.arvore button:is([aria-current="true"], [aria-pressed="true"]).falta .funcao::before { background: var(--on-acao); }
 .estado-funcao { color: var(--text2); padding: 12px 2px; border-top: 1px solid var(--sep); }
 .classe-funcao { margin-bottom: 12px; }
+/* F5 (S10): a explicacao da funcao num lugar fixo em cima da grade, como a das regras de Tamanho */
+.grade-funcoes { padding-top: 4px; }
+.explica-funcao {
+  display: grid; margin: 0 0 14px; padding: 8px 10px; border: 1px dashed var(--stroke-forte); border-radius: 9px;
+  color: var(--text2); font-size: 12px; line-height: 1.45;
+}
+/* F5: todas as linhas ficam empilhadas no mesmo lugar e so uma aparece. A caixa tem a altura da mais
+   longa na largura de agora, e a grade embaixo nao se mexe. Vazia, a caixa e so o fio tracejado; com a explicacao, o
+   fundo cinza */
+.explica-linha { grid-area: 1 / 1; margin: 0; visibility: hidden; }
+.explica-linha.atual { visibility: visible; }
+.explica-funcao.lendo { border-color: transparent; background: var(--track); color: var(--text); }
+/* F5 (2.1): o resto das funcoes atras de um botao, a um clique; o numero diz quantas ha atras */
+.abrir-outras {
+  display: flex; align-items: center; gap: 8px; width: 100%; height: 34px; margin: 2px 0 10px; padding: 0 10px;
+  border: 0; border-radius: 9px; background: var(--chip); color: var(--text); font-size: var(--t-13); font-weight: 500;
+  cursor: pointer; transition: background-color 0.15s var(--curva);
+}
+.abrir-outras:hover { box-shadow: inset 0 0 0 1px var(--stroke-forte); }
+.abrir-outras::after {
+  content: ""; flex: none; order: 3; width: 7px; height: 7px; margin: 0 4px 3px auto; border-right: 1.5px solid var(--text2);
+  border-bottom: 1.5px solid var(--text2); transform: rotate(45deg); transition: transform 0.18s var(--curva);
+}
+.abrir-outras[aria-expanded="true"]::after { transform: translateY(3px) rotate(-135deg); }
+.abrir-outras-conta { margin-left: -4px; color: var(--text2); font-weight: 400; font-variant-numeric: tabular-nums; }
+.outras-funcoes { animation: surgir 0.2s var(--curva) both; }
+/* F5 (2.5): os nomes das camadas escolhidas juntas, em texto corrido, e a saida logo embaixo */
+.nomes-escolhidas { margin: -6px 0 4px; overflow-wrap: anywhere; }
+.nota-varias { margin: 0 0 14px; font-size: var(--t-12); }
 .classe-funcao .subtitulo { color: var(--text2); font-size: 12px; font-weight: 600; margin: 2px 2px 6px; }
 .opcoes-funcao, .opcoes-coberta { display: flex; flex-wrap: wrap; gap: 6px; }
 /* os botoes de funcao em chip; dentro das classes de funcao, com o ponto da cor da classe */
@@ -1091,7 +1167,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .arvore .sugestao-arvore { display: block; margin-top: 1px; color: var(--link); font-size: var(--t-12); }
 .arvore .sugestao-arvore::before { content: ""; display: inline-block; width: 8px; height: 0; margin-right: 5px; border-top: 1px dashed currentColor; vertical-align: 3px; }
 .arvore .sugestao-arvore[hidden] { display: none; }
-.arvore button[aria-current="true"] .sugestao-arvore { color: var(--on-acao); }
+.arvore button:is([aria-current="true"], [aria-pressed="true"]) .sugestao-arvore { color: var(--on-acao); }
 /* a faixa de sugestoes novas: fica entre o topo da mesa e o KV, e espera o "Mostrar" */
 .chegaram {
   display: flex;
@@ -1107,6 +1183,8 @@ main { flex: 1; min-height: 0; display: flex; }
 .chegaram .botao { flex: none; height: 28px; padding: 0 14px; font-size: 12px; }
 
 /* camadas marcadas no KV e o ponto da ancora, no mundo do palco */
+/* F5 (2.4): a camada sob o mouse, fora das escolhidas, fica com a marca tracejada */
+.area-palco.passando .marca-peca { outline-style: dashed; background: color-mix(in srgb, var(--accent) 6%, transparent); animation: none; }
 .marca-peca {
   position: absolute;
   pointer-events: none;
@@ -1273,6 +1351,10 @@ main { flex: 1; min-height: 0; display: flex; }
 .passo-funcoes .mesa-topo .selo, .passo-design .mesa-topo .selo { height: 22px; padding: 0 10px; color: var(--text); background: var(--chip); }
 .passo-funcoes .mesa-topo .selo::before, .passo-design .mesa-topo .selo::before { background: var(--accent); opacity: 1; }
 .passo-funcoes .mesa-topo .medida, .passo-design .mesa-topo .medida { font-size: var(--t-12); }
+/* revisao da F5: a legenda do KV nas Funcoes ensina a passar o mouse num nome. Na janela estreita ela quebra em duas
+   linhas e a pilula cresce, em vez de cortar a frase com reticencias */
+.passo-funcoes .mesa-topo { height: auto; min-height: 32px; padding-block: 4px; }
+.passo-funcoes .mesa-topo .medida { white-space: normal; line-height: 1.35; }
 /* nas Familias, a barra de cima e o cabecalho ficam no fundo da tela, e o palco na mesa */
 .passo-pecas .mesa { background: var(--bg); }
 .mesa-info { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 auto; overflow: hidden; }
@@ -2637,4 +2719,9 @@ button.membro:active { transform: scale(0.98); }
   .lista-faltam, .faltam { border: 1px solid CanvasText; }
   /* revisao da 0.13.0: a tecla Enter e desenhada so com fundo e sombra, que o alto contraste tira: ela ganha a borda */
   .tecla { border: 1px solid CanvasText; }
+  /* revisao da F5: o balao "Mais N", o cartao do pedido e o "Outras funções" tinham o contorno so na sombra (ou
+     nenhum). A ponta do balao, feita de fundo e sombra, sai */
+  .mais-faltam, .pedir-sugestoes.passo-pedido, .abrir-outras { border: 1px solid CanvasText; }
+  .mais-faltam::before { display: none; }
+  .explica-funcao.lendo { border-color: CanvasText; }
 }

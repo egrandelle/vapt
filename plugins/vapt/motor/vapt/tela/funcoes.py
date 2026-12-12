@@ -134,7 +134,9 @@ def resolver(laudo, dados, quadro=None):
 TIPO_DO_ERRO = {'camada_sem_funcao': 'funcao', 'coberta_sem_decisao': 'coberta',
                 'indeterminado_sem_observacao': 'observacao'}
 # o texto de cada item na lista do que falta, o mesmo na pagina (vapt.tela.vocabulario_da_pagina) e no estado
-TEXTOS_DAS_PENDENCIAS = {'funcao': 'Escolha a função da camada.', 'coberta': 'Decida a camada que fica coberta no KV.',
+# (F5 da critica da tela, S9: o texto da camada coberta diz o que ela e e o que fazer)
+TEXTOS_DAS_PENDENCIAS = {'funcao': 'Escolha a função da camada.',
+                         'coberta': 'Esta camada fica escondida atrás de outras no KV. Escolha o que fazer com ela.',
                          'observacao': 'Escreva a observação.', 'regra': 'Escolha a regra de escala.',
                          'ancora': 'Escolha a âncora.'}
 # o nome do elemento indeterminado no detalhe do item do Design system
@@ -263,10 +265,12 @@ def decisoes_minimas(laudo, alvo, quadro=None):
     return escolhas
 
 
-FRASE_PEDIR_SUGESTOES = 'Para ver sugestões de função, escreva ao Claude: quero sugestões'
-# decisoes-v1.md, 190 (Q7) e 192, mantidas pela 229 (2): o risco da miniatura que a tela avisa ao DA
-AVISO_MINIATURA = ('A miniatura que vai ao Claude leva só camada sem texto. Uma letra desenhada em pixel ou em forma '
-                   'vetorial o Vapt não enxerga como texto, e ela pode ir na imagem.')
+# F5 da critica da tela (S7, 0.33.0): a frase vem com o botao "Copiar o pedido", que copia "quero sugestões", a frase
+# que a skill sugerir-funcoes conhece
+FRASE_PEDIR_SUGESTOES = 'Quer sugestões de função? Copie o pedido e cole no chat do Claude.'
+# decisoes-v1.md, 190 (Q7) e 192, mantidas pela 229 (2): o risco da miniatura que a tela avisa ao DA (texto da F5, S8)
+AVISO_MINIATURA = ('O Claude recebe uma miniatura do KV sem as camadas de texto. Uma letra desenhada, em imagem ou em '
+                   'forma, pode ir junto, porque o Vapt não a reconhece como texto.')
 
 
 def _sem_sugestao():

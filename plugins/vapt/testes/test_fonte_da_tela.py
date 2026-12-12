@@ -179,8 +179,13 @@ def test_tela_js_le_a_meta_e_sai_sem_ela():
     assert i_raiz < i_meta < i_v
     # o tela.js nao copia mais as tabelas
     for copia in (r"const FUNCOES = \{[^}]*:\s*'", r"const REGRAS = \{[^}]*:\s*'", r"const REGRAS_TEXTO = \{[^}]*:\s*'",
-                  r"const MARCAS = \{[^}]*:\s*'", r"const CLASSES_FUNCAO = \[\s*\[", r"const SITUACOES = \{"):
+                  r"const MARCAS = \{[^}]*:\s*'", r"const CLASSES_FUNCAO = \[\s*\[", r"const SITUACOES = \{",
+                  r"const FUNCOES_TEXTO = \{[^}]*:\s*'"):
         assert not re.search(copia, js), copia
+    # F5 da critica da tela (S10, 0.33.0): a linha que explica cada funcao vem da tabela, sem copia no tela.js
+    assert 'FUNCOES_TEXTO[f.id] = f.texto' in js
+    for f in FOTO_0240['funcoes']:
+        assert f['texto'] not in js, f['id']
     for literal in ("'spec_por_confirmar'", "'mestre_por_confirmar'", "'familia_sem_confirmacao'",
                     "'formato_devolvido'", "'quebra_sem_medida'", "'quadro_sem_escolha'", "'passo_2_incompleto'",
                     "'sem_formatos'", "'sem_derivacao'", "'falta_sentido'", "'feita'", "'aprovado'", "'preparo'",
@@ -273,11 +278,20 @@ def test_frase_do_pedido_esta_na_pagina_e_o_selo_nao_cita_modo():
     from vapt.tela import atos as ta
     assert not hasattr(ta, 'MODOS')
     js = _js()
-    # a frase da decisao 190 (Q4), que vale em todo job desde a decisao 229
-    assert tf.FRASE_PEDIR_SUGESTOES == 'Para ver sugestões de função, escreva ao Claude: quero sugestões'
-    assert tf.FRASE_PEDIR_SUGESTOES in js
-    # decisoes 190 (Q7) e 192, mantidas pela 229 (2): o aviso da letra desenhada que pode ir na miniatura
-    assert 'pixel' in tf.AVISO_MINIATURA and 'vetorial' in tf.AVISO_MINIATURA and 'imagem' in tf.AVISO_MINIATURA
+    # a frase da decisao 190 (Q4), que vale em todo job desde a decisao 229. F5 da critica da tela (S7, 0.33.0): a
+    # frase vem com o botao "Copiar o pedido", e o que ele copia continua sendo "quero sugestões", a frase que a skill
+    # sugerir-funcoes conhece (test_skill_sugerir_funcoes.py)
+    assert tf.FRASE_PEDIR_SUGESTOES == 'Quer sugestões de função? Copie o pedido e cole no chat do Claude.'
+    assert "const FRASE_PEDIR_SUGESTOES = '%s';" % tf.FRASE_PEDIR_SUGESTOES in js
+    assert "const PEDIDO_SUGESTOES = 'quero sugestões';" in js
+    assert "const BOTAO_COPIAR_PEDIDO = 'Copiar o pedido';" in js
+    assert "const PEDIDO_COPIADO = 'Copiado. Cole no chat do Claude.';" in js
+    assert "const PEDIDO_NAO_COPIADO = 'Não deu para copiar. Escreva ao Claude: ' + PEDIDO_SUGESTOES;" in js
+    assert 'copiarTexto(PEDIDO_SUGESTOES)' in js
+    # decisoes 190 (Q7) e 192, mantidas pela 229 (2): o aviso da letra desenhada que pode ir na miniatura. F5 (S8): o
+    # texto novo diz que a letra pode estar em imagem ou em forma
+    assert tf.AVISO_MINIATURA == ('O Claude recebe uma miniatura do KV sem as camadas de texto. Uma letra desenhada, '
+                                  'em imagem ou em forma, pode ir junto, porque o Vapt não a reconhece como texto.')
     assert "const AVISO_MINIATURA = '%s';" % tf.AVISO_MINIATURA in js
     assert not any(x in tf.AVISO_MINIATURA for x in ('—', '–'))
     assert 'Sugestão do Claude' in js and 'Sugestão do Claude, modo' not in js
