@@ -521,11 +521,28 @@ main { flex: 1; min-height: 0; display: flex; }
 .bloco li.aviso { color: var(--bad); }
 .bloco li.aviso::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor; margin-right: 8px; vertical-align: 1px; }
 .vazio-calmo { color: var(--text2); }
-.numeros { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--sep); border: 0; box-shadow: 0 0 0 1px var(--stroke); border-radius: var(--raio-g); overflow: hidden; margin-bottom: 12px; }
-.numero-bloco { background: var(--card); padding: 10px 12px; }
-.numero-bloco .numero { display: block; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; }
-.numero-bloco .rotulo-numero { color: var(--text2); font-size: 12px; }
-.numero-bloco.aviso .numero { color: var(--bad); }
+/* F6 (1.2): a frase do que espera o DA no alto de Valores de spec, no lugar dos quatro numeros, com o botao que leva
+   a tabela. O valor com mais de uma leitura vem no tom de aviso, so quando existe */
+.resumo-spec {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--e-2) var(--e-4);
+  margin-bottom: var(--e-3); padding: 12px 16px; background: var(--card); border-radius: var(--raio-g);
+  box-shadow: 0 0 0 1px var(--stroke);
+}
+.resumo-textos { display: grid; gap: 4px; min-width: 0; }
+.resumo-linha { color: var(--text3); font-size: var(--t-13); line-height: 1.45; max-width: 62ch; }
+.resumo-principal { color: var(--text); font-size: var(--t-14); font-weight: 600; }
+.resumo-aviso { position: relative; padding-left: 14px; color: var(--warn); font-weight: 500; }
+.resumo-aviso .resumo-ir-valor { margin-left: 8px; vertical-align: 1px; font-weight: 500; }
+/* revisao da F6: o nome da linha na frase ("300 x 600") nao parte no meio da medida */
+.resumo-aviso .resumo-nome { white-space: nowrap; }
+.resumo-aviso::before {
+  content: ""; position: absolute; left: 0; top: 0.5em; width: 7px; height: 7px; border-radius: 50%; background: currentColor;
+}
+.resumo-spec .botao { height: 30px; }
+@media (max-width: 1100px) {
+  .resumo-spec { grid-template-columns: minmax(0, 1fr); }
+  .resumo-spec .botao { justify-self: start; }
+}
 .pares { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0; }
 .pares dt { color: var(--text2); }
 .pares dd { margin: 0; }
@@ -596,6 +613,26 @@ main { flex: 1; min-height: 0; display: flex; }
 .design-fim { display: grid; gap: var(--e-2); justify-items: start; margin-top: var(--e-4); padding-top: var(--e-4); border-top: 1px solid var(--sep); }
 
 /* 0.9.2: formatos digitados, sem folha de spec (passo 1, Valores de spec) */
+.digitados-lugar { margin-top: var(--e-3); }
+/* F6 (1.3): com formato no job, a caixa fica fechada atras deste link, que a abre */
+.link-botao {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 2px; border: 0; background: none; color: var(--link);
+  font: inherit; font-size: var(--t-13); font-weight: 500; cursor: pointer; border-radius: var(--raio-s);
+}
+.link-botao::before {
+  content: "+"; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%;
+  box-shadow: 0 0 0 1px currentColor; font-size: 14px; font-weight: 600; line-height: 1;
+}
+.link-botao:hover { text-decoration: underline; text-underline-offset: 3px; }
+.link-botao:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.link-botao[hidden] { display: none; }
+.digitados-topo { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.digitados-topo .botao { flex: none; }
+.digitados-lista-bloco {
+  margin-bottom: var(--e-3); padding: 4px 16px 6px; background: var(--card); border-radius: var(--raio-g);
+  box-shadow: 0 0 0 1px var(--stroke);
+}
+.digitados-lista-bloco[hidden] { display: none; }
 .digitados { margin: var(--e-1) 0 var(--e-4); padding: var(--e-4) 18px; border: 0; border-radius: var(--raio-g); background: var(--card); box-shadow: 0 0 0 1px var(--stroke); }
 .digitados .subtitulo { font-size: var(--t-14); }
 .digitados .nota { margin-bottom: var(--e-3); }
@@ -630,7 +667,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .digitados-previa:empty { display: none; }
 .digitados-erro { margin-top: 6px; color: var(--bad); overflow-wrap: anywhere; }
 .digitados-erro:empty { display: none; }
-.digitados-titulo-lista { margin: 14px 0 4px; font-size: 12px; font-weight: 600; }
+.digitados-titulo-lista { margin: 10px 0 2px; font-size: 12px; font-weight: 600; }
 .digitados-lista { list-style: none; margin: 0; padding: 0; }
 .digitados-item { padding: 8px 0; border-bottom: 1px solid var(--sep); }
 .digitados-item:last-child { border-bottom: 0; }
@@ -666,10 +703,10 @@ main { flex: 1; min-height: 0; display: flex; }
 #bloco-specs .formatos-job { margin-top: var(--e-4); }
 #bloco-specs .formatos-cabeca { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 8px; }
 #bloco-specs .formatos-cabeca .subtitulo { margin: 0; font-size: var(--t-14); }
-#bloco-specs .formatos-resumo { margin: 0; }
-#bloco-specs .formatos-como { flex-basis: 100%; margin: 0; font-size: var(--t-12); }
+#bloco-specs .formatos-cabeca .subtitulo:focus:not(:focus-visible),
+#bloco-specs .cel-estado .chip:focus:not(:focus-visible) { outline: none; }
 /* a barra de lote fica presa no alto enquanto o DA rola a tabela (como a barra do lote da 0.9.6): com muitos
-   formatos, o "Confirmar os marcados" segue a vista */
+   formatos, o "Confirmar os N" segue a vista */
 #bloco-specs .lote-barra {
   position: sticky; top: 0; z-index: 1;
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-bottom: 10px; padding: 8px 12px;
@@ -678,6 +715,7 @@ main { flex: 1; min-height: 0; display: flex; }
 #bloco-specs .lote-grupo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
 #bloco-specs .lote-rotulo { color: var(--text2); font-size: var(--t-12); font-weight: 600; }
 #bloco-specs .lote-barra .botao { height: 28px; padding: 0 12px; font-size: var(--t-13); }
+#bloco-specs .lote-barra .botao-primario { padding: 0 14px; }
 #bloco-specs .formatos-tabela {
   width: 100%; table-layout: fixed; border-collapse: collapse; background: var(--card); border-radius: var(--raio-g);
   box-shadow: 0 0 0 1px var(--stroke); overflow: hidden;
@@ -689,28 +727,32 @@ main { flex: 1; min-height: 0; display: flex; }
 #bloco-specs .formatos-tabela th:first-child, #bloco-specs .formatos-tabela td:first-child { padding-left: 12px; }
 #bloco-specs .formatos-tabela th:last-child, #bloco-specs .formatos-tabela td:last-child { padding-right: 12px; }
 #bloco-specs .formatos-tabela tbody tr:last-child td { border-bottom: 0; }
-/* as larguras (a 720 px da coluna do passo 1): a medida, a caixa com "N a confirmar", os tres botoes do tipo, os
-   quatro do giro numa linha so, e o chip do estado */
-#bloco-specs .formatos-tabela .col-formato { width: 15%; }
-#bloco-specs .formatos-tabela .col-spec { width: 19%; }
-#bloco-specs .formatos-tabela .col-tipo { width: 26%; }
-#bloco-specs .formatos-tabela .col-giro { width: 27%; }
-#bloco-specs .formatos-tabela .col-estado { width: 13%; }
-/* o rotulo discreto de cada caminho de gravacao: a spec e o tipo pedem a janela, o giro vai ao rascunho */
-#bloco-specs .col-nota { display: block; color: var(--text3); font-size: 11px; font-weight: 400; letter-spacing: 0; }
-#bloco-specs .linha-spec.marcada { background: var(--tip-bg); }
+/* as larguras (a 720 px da coluna do passo 1). F6 (1.4, 1.5, 1.8): a spec fica com o resto, porque os valores ficam
+   a vista na linha; o giro tem os quatro desenhos numa linha so; o estado tem a largura minima para a etiqueta caber
+   numa linha */
+#bloco-specs .formatos-tabela .col-formato { width: 104px; }
+#bloco-specs .formatos-tabela .col-tipo { width: 100px; }
+#bloco-specs .formatos-tabela .col-giro { width: 176px; }
+#bloco-specs .formatos-tabela .col-estado { width: 156px; }
 #bloco-specs .formato-nome { display: block; font-weight: 600; font-variant-numeric: tabular-nums; }
 #bloco-specs .formato-origem { display: block; color: var(--text2); font-size: var(--t-12); }
 #bloco-specs .cel-nota { display: block; color: var(--text2); font-size: var(--t-12); margin-top: 4px; }
 #bloco-specs .cel-aviso { color: var(--warn); font-weight: 600; }
 #bloco-specs .cel-texto { display: block; padding-top: 4px; }
-#bloco-specs .spec-grupo-rotulo { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
-#bloco-specs .spec-grupo-texto { font-weight: 600; }
-#bloco-specs .ver-valores {
-  display: block; margin-top: 4px; padding: 0; border: 0; background: none; color: var(--link); font-size: var(--t-12);
-  cursor: pointer; text-decoration: underline; text-underline-offset: 2px;
+/* F6 (1.4): os valores do lote a vista na linha, o nome do campo em cinza e o valor da folha, e o Confirmar da linha */
+#bloco-specs .spec-na-linha { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+#bloco-specs .spec-na-linha li { padding: 0; line-height: 1.35; }
+#bloco-specs .spec-na-linha .spec-valor-campo { display: block; }
+#bloco-specs .spec-valor-texto {
+  display: block; max-width: 100%; color: var(--text); font-size: var(--t-13); font-variant-numeric: tabular-nums;
 }
-#bloco-specs .ver-valores:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+#bloco-specs .spec-confirmar-linha { margin-top: 8px; }
+/* o valor de escolha um por um, depois do Confirmar da linha, fica separado por um fio, no tom do aviso da frase do
+   topo */
+#bloco-specs .spec-confirmar-linha ~ .spec-avulso { margin-top: 14px; padding-top: 10px; border-top: 2px solid var(--stroke-forte); }
+/* o "Ir ate o valor" da frase do topo para abaixo da barra presa */
+#bloco-specs .spec-avulso { scroll-margin-top: 72px; }
+#bloco-specs .spec-avulso > .cel-nota { color: var(--warn); }
 #bloco-specs .spec-avulso { display: grid; gap: 4px; margin-top: 6px; }
 #bloco-specs .spec-leituras { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 #bloco-specs .spec-leitura { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
@@ -718,29 +760,51 @@ main { flex: 1; min-height: 0; display: flex; }
 /* os segmentados compactos: 28 px de altura, botoes estreitos, e o que nao cabe passa para a linha de baixo */
 #bloco-specs .seg-compacto { display: inline-flex; flex-wrap: wrap; max-width: 100%; }
 #bloco-specs .seg-compacto .botao-vista { height: 28px; padding: 0 6px; font-size: var(--t-12); }
+/* F6: dentro da tabela o trilho e o do cartao (no escuro, um tom acima da linha), para os botoes lerem como botoes */
+#bloco-specs .formatos-tabela .seg-compacto .botao-vista:not([aria-pressed="true"]) { background: var(--track-cartao); }
+/* F6: o tipo de cada linha empilhado, um por linha, na largura da coluna */
+#bloco-specs .cel-tipo .seg-compacto { display: flex; flex-direction: column; width: 100%; }
+#bloco-specs .cel-tipo .seg-compacto .botao-vista { width: 100%; margin-left: 0; border-radius: 0; justify-content: center; }
+#bloco-specs .cel-tipo .seg-compacto .botao-vista:first-child { border-radius: var(--raio-p) var(--raio-p) 0 0; }
+#bloco-specs .cel-tipo .seg-compacto .botao-vista:last-child { border-radius: 0 0 var(--raio-p) var(--raio-p); }
 #bloco-specs .seg-compacto + .seg-compacto { margin-top: 4px; }
-/* a linha de baixo com os valores do lote do formato (0.9.6: cada um com a sua caixa) */
-#bloco-specs .linha-valores td { padding: 0 12px 6px; background: var(--panel); }
-#bloco-specs .spec-valores { list-style: none; margin: 0; padding: 4px 0; display: grid; }
-#bloco-specs .spec-valores li { padding: 0; }
-#bloco-specs .spec-valor-rotulo { display: flex; align-items: flex-start; gap: 10px; padding: 4px 8px; cursor: pointer; border-radius: var(--raio-s); }
-#bloco-specs .spec-valor-rotulo:hover { background: var(--hover); }
-#bloco-specs .spec-valor-marca { width: 16px; height: 16px; margin: 2px 0 0; flex: none; accent-color: var(--acao); cursor: pointer; }
-#bloco-specs .spec-valor-linha { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
 #bloco-specs .spec-valor-campo { color: var(--text2); font-size: 12px; }
-#bloco-specs .chip { white-space: normal; height: auto; min-height: 22px; padding: 2px 8px; line-height: 1.3; font-size: 11px; }
+/* F6 (1.5): cada botao do giro com o desenho do formato ja girado em cima do texto */
+#bloco-specs .giro-seg .giro-opcao {
+  flex-direction: column; gap: 2px; height: auto; min-height: 44px; min-width: 36px; padding: 4px 4px;
+}
+#bloco-specs .giro-sentido .giro-opcao { padding: 4px 8px; }
+#bloco-specs .giro-desenho { display: block; width: 24px; height: 24px; flex: none; overflow: visible; }
+#bloco-specs .giro-desenho .giro-peca { fill: var(--card); stroke: var(--text2); stroke-width: 1; }
+#bloco-specs .giro-desenho .giro-alto { fill: var(--text2); }
+#bloco-specs .giro-desenho .giro-arco { fill: none; stroke: var(--text2); stroke-width: 1.5; stroke-linecap: round; }
+#bloco-specs .giro-desenho .giro-ponta { fill: var(--text2); }
+#bloco-specs .giro-opcao[aria-pressed="true"] .giro-peca { fill: var(--tip-bg); stroke: var(--accent); }
+#bloco-specs .giro-opcao[aria-pressed="true"] .giro-alto,
+#bloco-specs .giro-opcao[aria-pressed="true"] .giro-ponta { fill: var(--accent); }
+#bloco-specs .giro-opcao[aria-pressed="true"] .giro-arco { stroke: var(--accent); }
+#bloco-specs .giro-texto { font-size: 11px; line-height: 1.1; }
+/* F6 (1.8): a etiqueta numa linha so */
+#bloco-specs .chip { white-space: nowrap; height: auto; min-height: 22px; padding: 2px 8px; line-height: 1.3; font-size: 11px; }
 #bloco-specs .chip-pronto { background: var(--ok-bg); color: var(--ok); }
 #bloco-specs .chip-falta { background: var(--warn-bg); color: var(--warn); }
 .spec-lista-janela { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 13px; overflow-wrap: anywhere; }
+/* F6: o valor num bloco so, que vai inteiro para a linha de baixo quando nao cabe ao lado do nome */
+.spec-lista-janela .spec-janela-valor { display: inline-block; max-width: 100%; }
 .spec-vazio { margin: 0; }
 #confirmacao-extra:has(.spec-lista-janela) { max-height: 50vh; overflow-y: auto; }
 /* na coluna estreita, o formato e a spec ganham espaco e os segmentados do tipo e do giro quebram a linha dentro da
    celula (flex-wrap), sem a pagina correr para o lado */
 @media (max-width: 1100px) {
-  #bloco-specs .formatos-tabela .col-formato { width: 22%; }
-  #bloco-specs .formatos-tabela .col-spec { width: 26%; }
-  #bloco-specs .formatos-tabela .col-tipo, #bloco-specs .formatos-tabela .col-giro { width: 20%; }
-  #bloco-specs .formatos-tabela .col-estado { width: 12%; }
+  #bloco-specs .formatos-tabela .col-formato { width: 80px; }
+  #bloco-specs .formatos-tabela .col-tipo { width: 92px; }
+  #bloco-specs .formatos-tabela .col-giro { width: 104px; }
+  /* revisao da F6: a 1000 px a Spec fica com 88 px. Os botoes dela ("Confirmar os N", "Usar este valor") quebram a
+     linha e cabem na celula, sem cobrir a coluna do tipo */
+  #bloco-specs .cel-spec .botao-mini {
+    white-space: normal; height: auto; min-height: 24px; max-width: 100%; padding: 3px 10px; line-height: 1.25;
+    text-align: center; border-radius: var(--raio-p);
+  }
 }
 @media (max-width: 640px) {
   #bloco-specs .lote-barra .botao { flex: 1 1 auto; }
@@ -754,32 +818,71 @@ main { flex: 1; min-height: 0; display: flex; }
 
 /* passo 1, revisao do M7a: a prancheta da peca e o giro de cada formato, escolhas do DA sem nada marcado */
 .bloco-nota { margin-bottom: 10px; max-width: 62ch; }
-.quadros { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 10px; }
+.quadros { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+/* F6 (1.1): cada prancheta num cartao, como as versoes da galeria: a previa grande, o circulo de escolha e a frase do
+   que o clique faz. A escolhida com o anel do acento e o visto azul. A oculta no PSD fica apagada e com o selo, e
+   continua um botao como as outras */
 .quadro {
   display: grid;
-  gap: 6px;
-  padding: 0;
+  gap: 10px;
+  padding: 10px;
   border: 0;
-  border-radius: 10px;
-  background: none;
+  border-radius: var(--raio-g);
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--stroke);
+  color: var(--text);
+  font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color 0.15s var(--curva), background-color 0.15s var(--curva), transform 0.12s var(--curva);
+  transition: box-shadow 0.15s var(--curva), transform 0.12s var(--curva);
 }
-.quadro:hover:not(:disabled) .quadro-previa { box-shadow: 0 0 0 1px var(--text2); }
+.quadro:hover:not(:disabled) { box-shadow: 0 0 0 1px var(--text2); }
 .quadro:active:not(:disabled) { transform: scale(0.99); }
 .quadro:disabled { cursor: default; }
-.quadro[aria-pressed="true"] .quadro-previa { box-shadow: 0 0 0 2px var(--accent); }
+.quadro:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.quadro[aria-pressed="true"], .quadro[aria-pressed="true"]:hover:not(:disabled) { box-shadow: 0 0 0 2px var(--accent); }
 .quadro-previa {
-  display: flex; align-items: center; justify-content: center; height: 104px; background: var(--stage);
-  border-radius: 10px; box-shadow: 0 0 0 1px var(--stroke); transition: box-shadow 0.15s var(--curva);
+  position: relative; display: flex; align-items: center; justify-content: center; height: 160px;
+  background: var(--stage); border-radius: var(--raio-p); overflow: hidden;
 }
 .quadro-previa .mini-palco { display: flex; align-items: center; justify-content: center; }
+/* a oculta nao escolhida fica atras de um veu e com o contorno tracejado; no escuro o veu e mais leve, para a peca nao
+   sumir no fundo. Escolhida, ela aparece inteira, com o selo */
+.quadro.oculta:not([aria-pressed="true"]) .quadro-previa::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: light-dark(rgba(255, 255, 255, 0.55), rgba(28, 28, 30, 0.3));
+  box-shadow: inset 0 0 0 1px var(--stroke-forte);
+}
+.quadro.oculta:not([aria-pressed="true"]) .quadro-previa { outline: 1px dashed var(--text2); outline-offset: -1px; }
+.quadro.oculta .selo-oculta { z-index: 1; }
+.selo-oculta {
+  position: absolute; top: 8px; left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--card);
+  box-shadow: 0 0 0 1px var(--stroke); color: var(--text2); font-size: var(--t-12); font-weight: 600; line-height: 18px;
+}
 .quadro-sem-previa { color: var(--text2); font-size: var(--t-12); }
-.quadro-texto { display: grid; gap: 1px; min-width: 0; }
-.quadro-nome { font-size: var(--t-12); color: var(--text2); overflow-wrap: anywhere; }
-.quadro[aria-pressed="true"] .quadro-nome { color: var(--text); font-weight: 600; }
-.quadro-medida { color: var(--text2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.quadro-texto { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 0 2px 2px; }
+.quadro-circulo {
+  flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+  border: 1.5px solid var(--borda-campo); color: var(--on-acao); font-size: 11px; font-weight: 700; line-height: 1;
+}
+.quadro[aria-pressed="true"] .quadro-circulo { border-color: var(--acao); background: var(--acao); }
+.quadro[aria-pressed="true"] .quadro-circulo::after { content: "\2713" / ""; }
+.quadro-linhas { display: grid; gap: 1px; min-width: 0; }
+.quadro-acao { font-size: var(--t-13); font-weight: 600; color: var(--text); }
+.quadro[aria-pressed="true"] .quadro-acao { color: var(--link); }
+.quadro-medida { color: var(--text2); font-size: 12px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.quadro.oculta .quadro-acao { color: var(--text2); }
+/* so para ver (sem escrita): o cartao nao convida ao clique, sem o circulo nem a frase da escolha */
+.quadro:disabled:not([aria-pressed="true"]) .quadro-circulo, .quadro:disabled:not([aria-pressed="true"]) .quadro-acao { display: none; }
+/* F6: um cartao so fica deitado, a previa a esquerda e o circulo com o texto a direita, na largura toda */
+.quadros.um { grid-template-columns: minmax(0, 1fr); }
+.quadros.um .quadro { grid-template-columns: 252px minmax(0, 1fr); align-items: center; gap: 16px; }
+.quadros.um .quadro-texto { padding: 0; }
+/* abaixo de 1360 px a previa fica mais baixa, para a tabela aparecer na primeira tela */
+@media (max-width: 1359px) {
+  .quadro-previa { height: 120px; }
+}
+.quadro.oculta[aria-pressed="true"] .quadro-acao { color: var(--link); }
 /* 0.9.2 (A3): sem formato e um estado normal do job novo, nunca um erro: o cartao neutro com a saida */
 .vazio-formatos {
   display: grid; gap: var(--e-2); justify-items: start; padding: var(--e-4) 18px;
@@ -802,7 +905,7 @@ main { flex: 1; min-height: 0; display: flex; }
   margin-bottom: 12px;
 }
 .especime .rotulo-fonte { color: var(--text2); font-size: 12px; font-family: var(--fonte); }
-.especime .nome-fonte { font-weight: 600; font-size: var(--t-14); margin-bottom: 1px; font-family: var(--fonte); }
+.especime .nome-fonte { font-weight: 600; font-size: var(--t-14); margin-bottom: 2px; font-family: var(--fonte); }
 .especime .amostra { font-size: 38px; line-height: 1.1; margin-top: 10px; overflow-wrap: anywhere; color: var(--text); }
 /* 0.9.2 (M10): a amostra com letra que a fonte nao tem avisa, para o DA nao achar que a fonte esta errada */
 .amostra-nota { margin-top: 8px; color: var(--text2); font-size: var(--t-12); font-family: var(--fonte); }
@@ -2722,6 +2825,9 @@ button.membro:active { transform: scale(0.98); }
   /* revisao da F5: o balao "Mais N", o cartao do pedido e o "Outras funções" tinham o contorno so na sombra (ou
      nenhum). A ponta do balao, feita de fundo e sombra, sai */
   .mais-faltam, .pedir-sugestoes.passo-pedido, .abrir-outras { border: 1px solid CanvasText; }
+  /* revisao da F6: o cartao da prancheta, a caixa da frase do topo e a lista dos formatos escritos tambem tinham o
+     contorno so na sombra */
+  .quadro, .resumo-spec, .digitados-lista-bloco { border: 1px solid CanvasText; }
   .mais-faltam::before { display: none; }
   .explica-funcao.lendo { border-color: CanvasText; }
 }

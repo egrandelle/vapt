@@ -50,8 +50,13 @@ def confirmar_a_medida_da_folha(job, medida):
 
 
 def escrever(pg, texto):
-    """O DA escreve os formatos no passo 1 e clica Acrescentar."""
+    """O DA escreve os formatos no passo 1 e clica Acrescentar. F6 (1.3): o job ja tem os formatos da folha, entao a
+    caixa fica fechada atras do link "Acrescentar formato sem folha de spec", e o DA a abre antes de escrever."""
     apag.passo(pg, 'lido')
+    assert pg.evaluate('() => document.getElementById("digitados").hidden') is True
+    pg.evaluate('() => document.getElementById("digitados-abrir").click()')
+    assert pg.evaluate('() => document.getElementById("digitados").hidden') is False
+    assert pg.evaluate('() => document.activeElement && document.activeElement.id') == 'digitados-campo'
     apag.valor(pg, '#digitados-campo', texto)
     pg.evaluate('() => document.getElementById("digitados-acrescentar").click()')
 

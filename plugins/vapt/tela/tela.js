@@ -369,9 +369,11 @@
   /* as escolhas do passo 1 (revisao do M7a): a prancheta (id do quadro) e o giro por chave do formato na folha */
   const p1 = { quadro: null, rotacoes: {} };
   const giroSemSentido = {}; // quarto de volta escolhido sem o sentido: fica so na tela ate o DA escolher o sentido
-  // decisao 209: o segmentado da tabela e estreito; o nome inteiro fica no aria-label
-  const GIROS = [[0, 'Sem giro', 'Sem giro'], [90, '90', 'Girar 90 graus'], [180, '180', 'Girar 180 graus'],
-    [270, '270', 'Girar 270 graus']];
+  // decisao 209: o segmentado da tabela e estreito; o nome inteiro fica no aria-label. F6 (1.5): o sinal de grau, e
+  // cada botao com o desenho do formato ja girado (desenhoDoGiro). O nome falado leva o texto visivel (o comando de voz
+  // acha o botao pelo que o DA le)
+  const GIROS = [[0, 'Sem giro', 'Sem giro'], [90, '90°', 'Girar 90°'], [180, '180°', 'Girar 180°'],
+    [270, '270°', 'Girar 270°']];
   const SENTIDOS = [['horario', 'Horário'], ['anti_horario', 'Anti-horário']];
   const TEXTO_RASCUNHO = {
     pronto: 'Suas escolhas ficam salvas no rascunho',
@@ -541,6 +543,12 @@
   function dicaDoTipo(n) {
     return 'Pode salvar. Para aprovar no passo 5, escolha o tipo de arquivo ' +
       (n === 1 ? 'de 1 formato' : 'de ' + n + ' formatos') + ' no passo 1, em Formatos do job.';
+  }
+  /* F6 (1.6): com o passo 1 aberto, a dica do rodape nao manda ir ao passo 1. So a pagina muda: a frase do servidor
+     fica igual, e nos outros passos ela aparece como sempre */
+  function semNoPasso1(t) {
+    if (passoAberto() !== 'lido') return t;
+    return t.replace(' no passo 1, em ', ' em ').replace(' no passo 1.', '.');
   }
   /* revisao 0.9.3: sem familia, o motivo do servidor ao lado do botao. O comeco da frase vem da tabela
      (vapt.tela.atos.SEM_FAMILIAS) */
@@ -1452,6 +1460,9 @@
   }
   /* rola ate o lugar, marca por um instante e poe o foco no primeiro controle dele (ou no indicado) */
   function chegarEm(idAlvo, idFoco) {
+    // F6 (1.3): todo caminho que leva a caixa dos formatos sem folha (o Ir do servidor, a faixa, o rodape, o cartao
+    // vazio e a lista das Familias) abre a caixa antes de rolar ate ela
+    if (idAlvo === 'digitados' || idAlvo === 'digitados-campo' || idFoco === 'digitados-campo') abrirDigitados(false);
     const alvo = idAlvo ? document.getElementById(idAlvo) : null;
     if (!alvo) return;
     const calmo = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1460,7 +1471,8 @@
     void alvo.offsetWidth; // a marca recomeca a cada chegada
     alvo.classList.add('chegou-aqui');
     setTimeout(function () { alvo.classList.remove('chegou-aqui'); }, 1500);
-    const foco = idFoco ? document.getElementById(idFoco) :
+    // o foco pode vir como id ou como o proprio botao (o "Ver na tabela" sem lote, montarResumoDaSpec)
+    const foco = idFoco ? (typeof idFoco === 'string' ? document.getElementById(idFoco) : idFoco) :
       alvo.querySelector('button:not(:disabled), textarea:not(:disabled), input:not(:disabled)');
     if (foco && !foco.disabled) foco.focus({ preventScroll: true });
   }
@@ -1637,12 +1649,6 @@
     itens.forEach(function (t) { item(ul, t[0], t[1]); });
     no.appendChild(ul);
   }
-  function numero(valor, rotulo, aviso) {
-    const d = el('div', null, 'numero-bloco' + (aviso ? ' aviso' : ''));
-    d.appendChild(el('span', valor, 'numero'));
-    d.appendChild(el('span', rotulo, 'rotulo-numero'));
-    return d;
-  }
   /* botao de ato: o nome do ato e os dados vao no proprio botao; sem a escrita, o botao fica desligado */
   function botaoAto(texto, ato, dados, classe) {
     const b = botao(texto, classe || 'botao');
@@ -1817,7 +1823,8 @@
     if (!d) return;
     digitadosRegras = d;
     // revisao do 0.9.2: a lista gravada que nao se le (ou de outro job) aparece como aviso, sem sumir em silencio
-    const raizDig = document.getElementById('digitados');
+    // F6 (1.3): o aviso fica fora da caixa, que pode estar fechada
+    const raizDig = document.getElementById('digitados-lugar');
     let aviso = document.getElementById('digitados-problema');
     if (!aviso && raizDig) {
       aviso = el('p', null, 'decisao-nota aviso');
@@ -1868,12 +1875,18 @@
     if (d && d.acao === 'acrescentar') {
       campo.value = '';
       lerCampoDigitados();
+      // F6 (1.3): a caixa segue aberta depois de acrescentar, para o DA escrever o proximo
+      digitadosVista.aberta = true;
+      mostrarDigitados();
       campo.focus();
       return;
     }
-    // depois do Remover, o foco vai ao proximo item da lista ou ao campo
+    // depois do Remover, o foco vai ao proximo item da lista ou ao campo. F6 (1.3): com a caixa fechada (a lista fica
+    // fora dela), o foco vai ao link que a abre, nunca a um campo escondido
     const botoes = Array.from(document.querySelectorAll('#digitados-lista button[data-ato]'));
-    if (botoes.length) botoes[0].focus(); else campo.focus();
+    if (botoes.length) botoes[0].focus();
+    else if (!document.getElementById('digitados').hidden) campo.focus();
+    else document.getElementById('digitados-abrir').focus();
   };
   /* 0.9.2 (A4): onde cada bloqueio se resolve na tela, pela etapa que parou. As fontes vao a coluna das fontes (o
      arquivo ou o texto como imagem); as specs, a Valores de spec. O bloqueio sem botao na tela diz isso, sem comando */
@@ -1940,8 +1953,10 @@
       linhas.push({ classe: 'formatos', titulo: 'O job ainda não tem formato',
         texto: semFolha ? 'As famílias saem dos formatos. Sem folha de spec, escreva a largura e a altura de cada formato em pixels.' :
           (l.specs.sem_formatos || 'As folhas de spec não trazem medida em pixels que o Vapt consiga usar.'),
-        botao: semFolha ? 'Escrever os formatos' : 'Ver os valores de spec',
-        ir: semFolha ? { passo: 'lido', alvo: 'digitados', foco: 'digitados-campo' } : { passo: 'lido', alvo: 'bloco-specs', foco: null } });
+        // F6 (1.3): sem folha, a caixa dos formatos fica aberta e em destaque logo abaixo, e o botao da faixa seria a
+        // terceira chamada para o mesmo lugar (com a caixa e o rodape): a faixa so diz o que falta
+        botao: semFolha ? null : 'Ver os valores de spec',
+        ir: semFolha ? null : { passo: 'lido', alvo: 'bloco-specs', foco: null } });
     }
     linhas.forEach(function (x) {
       const linha = el('div', null, 'faixa-linha ' + x.classe);
@@ -1949,9 +1964,11 @@
       textos.appendChild(el('p', x.titulo, 'faixa-titulo'));
       textos.appendChild(el('p', x.texto, 'faixa-texto'));
       linha.appendChild(textos);
-      const b = botao(x.botao, 'botao' + (x.classe === 'formatos' ? ' botao-primario' : ''));
-      b.addEventListener('click', function () { irPara(x.ir); });
-      linha.appendChild(b);
+      if (x.botao) {
+        const b = botao(x.botao, 'botao' + (x.classe === 'formatos' ? ' botao-primario' : ''));
+        b.addEventListener('click', function () { irPara(x.ir); });
+        linha.appendChild(b);
+      }
       no.appendChild(linha);
     });
     no.hidden = !linhas.length;
@@ -1986,63 +2003,22 @@
       no.appendChild(art);
     });
   }
-  /* 0.9.6: os valores de spec em lote (decisao 198, 3). Nada vem marcado (decisoes 31 e 170): "Marcar todos" e um
-     clique do DA. O botao "Confirmar os marcados" pede uma janela so, que lista cada valor, e o motor grava uma
-     confirmacao por valor, igual a do botao de um valor (ato spec_valores). O valor com leituras diferentes e o
-     formato com duas medidas ficam fora do lote, com a escolha um por um na propria linha. Decisao 209: tudo isso
-     mora na coluna Spec da tabela "Formatos do job" (montarFormatos); a caixa da linha marca os valores do formato, e
-     "ver os N valores" abre a lista deles. Os textos da folha entram so por textContent */
-  const specsMarcados = new Set();
-  const specsAbertos = new Set(); // as linhas com os valores da spec a vista (o DA abriu "ver os N valores")
-  const LOTE_SEM_MARCA = 'Marque os valores que você quer confirmar.';
+  /* 0.9.6: os valores de spec em lote (decisao 198, 3). F6 (1.4, 12/12): os valores ficam a vista na linha de cada
+     formato, com um "Confirmar" por linha, e "Confirmar os N" em cima da tabela abre a janela com todos os valores do
+     lote. Nada vem marcado: cada botao e um clique do DA, e a confirmacao continua na janela (decisoes 159 e 198), que
+     lista cada valor (ato spec_valores, o mesmo de antes, com a lista da linha ou a lista inteira). O valor com
+     leituras diferentes e o formato com duas medidas ficam fora do lote, com a escolha um por um na propria linha. Os
+     textos da folha entram so por textContent */
   function valoresDoLote(lista) { return lista.filter(function (v) { return v.em_lote; }); }
-  function atualizarLoteDeSpecs() {
-    const caixa = document.getElementById('lido-formatos');
-    if (!caixa) return;
-    const todos = Array.from(caixa.querySelectorAll('input.spec-valor-marca'));
-    todos.forEach(function (c) { c.checked = specsMarcados.has(c.dataset.valor); c.disabled = !escrita; });
-    caixa.querySelectorAll('input.spec-grupo-marca').forEach(function (g) {
-      const dele = todos.filter(function (c) { return c.dataset.grupo === g.dataset.grupo; });
-      const n = dele.filter(function (c) { return c.checked; }).length;
-      g.checked = n > 0 && n === dele.length;
-      g.indeterminate = n > 0 && n < dele.length;
-      g.disabled = !escrita;
-      const tr = g.closest('tr');
-      if (tr) tr.classList.toggle('marcada', n > 0);
-    });
-    const ordem = todos.filter(function (c) { return c.checked; }).map(function (c) { return c.dataset.valor; });
-    const b = document.getElementById('spec-lote-confirmar');
-    if (b) {
-      limpar(b);
-      b.appendChild(document.createTextNode('Confirmar os marcados'));
-      if (ordem.length) b.appendChild(el('span', String(ordem.length), 'contagem-botao'));
-      b.setAttribute('aria-label', ordem.length ? 'Confirmar os marcados, ' + plural(ordem.length, 'valor', 'valores') :
-        'Confirmar os marcados');
-      b.disabled = !escrita || !ordem.length;
-      b.title = b.disabled && escrita ? LOTE_SEM_MARCA : '';
-      b.dataset.dados = JSON.stringify({ valor_ids: ordem });
-    }
-    const t = document.getElementById('spec-lote-todos');
-    if (t) {
-      const tudo = ordem.length === todos.length && todos.length > 0;
-      t.textContent = tudo ? 'Desmarcar todos' : 'Marcar todos';
-      t.disabled = !escrita;
-    }
-  }
-  /* a caixa de um valor do lote, ou a da linha inteira (grupo): marcar e um clique do DA */
-  function caixaDeMarcar(classe, valores, rotulo) {
-    const c = el('input', null, classe);
-    c.type = 'checkbox';
-    c.setAttribute('aria-label', rotulo);
-    c.addEventListener('change', function () {
-      valores.forEach(function (v) { if (c.checked) specsMarcados.add(v.valor_id); else specsMarcados.delete(v.valor_id); });
-      atualizarLoteDeSpecs();
-    });
-    return c;
-  }
-  /* a barra de lote no cabecalho da tabela: os marcados da spec (#spec-lote, so enquanto ha valor em lote), o tipo
-     de arquivo de todos os formatos que recebem a escolha (decisao 205; 0.17.3, tambem os ja escolhidos) e o giro dos
-     que faltam (decisao 198) */
+  function idsDosValores(vs) { return vs.map(function (v) { return v.valor_id; }); }
+  /* o texto do botao de cima, que conta so os valores do lote (o mesmo numero da frase do topo, montarResumoDaSpec) */
+  function textoConfirmarTodos(n) { return n === 1 ? 'Confirmar o valor' : 'Confirmar os ' + n; }
+  /* a linha cujo "Confirmar" abriu a janela ({grupo, seguintes}: o grupo dela e os das linhas de baixo), para o foco
+     seguir dali depois da janela (depoisDoAto.spec_valores); null quando foi o "Confirmar os N" de cima */
+  let specDaLinha = null;
+  /* a barra de lote no cabecalho da tabela: o "Confirmar os N" da spec (#spec-lote, so enquanto ha valor em lote), o
+     tipo de arquivo de todos os formatos que recebem a escolha (decisao 205; 0.17.3, tambem os ja escolhidos) e o giro
+     dos que faltam (decisao 198) */
   function montarBarraDeLote(no, s) {
     const lote = valoresDoLote(s.lista || []);
     // 0.17.3: o tipo em lote vale para todos os formatos que recebem a escolha (a folha nao diz o tipo), com ou sem
@@ -2057,17 +2033,12 @@
       const g = el('div', null, 'lote-grupo');
       g.id = 'spec-lote';
       g.appendChild(el('span', 'Spec', 'lote-rotulo'));
-      const todos = botao('Marcar todos', 'botao');
-      todos.id = 'spec-lote-todos';
-      todos.addEventListener('click', function () {
-        const tudo = lote.every(function (v) { return specsMarcados.has(v.valor_id); });
-        lote.forEach(function (v) { if (tudo) specsMarcados.delete(v.valor_id); else specsMarcados.add(v.valor_id); });
-        atualizarLoteDeSpecs();
-      });
-      const conf = botao('Confirmar os marcados', 'botao botao-primario');
+      const conf = botaoAto(textoConfirmarTodos(lote.length), 'spec_valores', { valor_ids: idsDosValores(lote) },
+        'botao botao-primario');
       conf.id = 'spec-lote-confirmar';
-      conf.dataset.ato = 'spec_valores';
-      g.appendChild(todos);
+      conf.setAttribute('aria-label', textoConfirmarTodos(lote.length) + ', ' +
+        plural(lote.length, 'valor de spec', 'valores de spec'));
+      conf.addEventListener('click', function () { specDaLinha = null; });
       g.appendChild(conf);
       barra.appendChild(g);
     }
@@ -2127,7 +2098,12 @@
       topo.appendChild(el('span', plural(g.valores.length, 'valor', 'valores'), 'registro-conta'));
       bloco.appendChild(topo);
       const ul = el('ul', null, 'spec-lista-janela');
-      g.valores.forEach(function (v) { ul.appendChild(el('li', v.campo + ': ' + v.descricao)); });
+      // F6: o valor num bloco so, que desce inteiro para a linha de baixo (o DA confere o valor sem ele partir)
+      g.valores.forEach(function (v) {
+        const li = el('li', v.campo + ': ');
+        li.appendChild(el('span', v.descricao, 'spec-janela-valor'));
+        ul.appendChild(li);
+      });
       bloco.appendChild(ul);
       corpo.appendChild(bloco);
     });
@@ -2135,11 +2111,15 @@
   }
   /* o valor fora do lote, na propria linha do formato: as leituras diferentes com "Usar este valor" (ato spec_valor
      com a leitura), ou o valor do formato com duas medidas com "Confirmar valor" */
+  function idDoAvulso(v) { return 'spec-avulso-' + v.valor_id; }
   function avulsoNaLinha(v) {
     const caixa = el('div', null, 'spec-avulso');
+    caixa.id = idDoAvulso(v); // o "Ir até o valor" da frase do topo leva aqui (montarResumoDaSpec)
     caixa.appendChild(el('span', v.campo, 'spec-valor-campo'));
     if (v.leituras.length) {
-      caixa.appendChild(el('span', 'As folhas trazem valores diferentes. Escolha o que vale.', 'cel-nota'));
+      // F6: o valor com mais de uma leitura pode vir de uma folha so (dois pesos no mesmo trecho), entao a nota nao fala
+      // de folhas
+      caixa.appendChild(el('span', 'Este valor tem mais de uma leitura. Escolha o que vale.', 'cel-nota'));
       const ul = el('ul', null, 'spec-leituras');
       v.leituras.forEach(function (lei) {
         const li = el('li', null, 'spec-leitura');
@@ -2162,72 +2142,46 @@
     }
     return caixa;
   }
-  /* a coluna Spec: o chip dos confirmados quando nada espera; senao a caixa que marca os valores do lote, "ver os N
-     valores" (a linha de baixo, com a caixa de cada valor) e os valores de escolha um por um */
-  function montarCelulaDaSpec(td, linha, i) {
+  /* a coluna Spec: o chip dos confirmados quando nada espera; senao os valores do lote a vista, um por linha (o nome
+     do campo e o valor da folha), o "Confirmar" da linha (a janela so com os valores dela) e os valores de escolha um
+     por um (F6, 1.4) */
+  function montarCelulaDaSpec(td, linha, i, s) {
     const sp = linha.spec || { lote: [], avulsos: [], a_confirmar: 0, confirmados: 0 };
     if (!sp.a_confirmar) {
       if (sp.confirmados) td.appendChild(el('span', plural(sp.confirmados, 'confirmado', 'confirmados'), 'chip chip-pronto'));
-      else td.appendChild(el('span', 'sem valor na folha', 'cel-nota'));
+      // sem folha nenhuma, a frase do topo ja diz; a celula fica vazia, sem repetir a falta em cada linha
+      else if (s.folhas) td.appendChild(el('span', 'sem valor na folha', 'cel-nota'));
       return;
     }
     if (sp.lote.length) {
-      const rot = el('label', null, 'spec-grupo-rotulo');
-      const gm = caixaDeMarcar('linha-marca spec-grupo-marca', sp.lote,
-        'Marcar os valores de ' + linha.nome + ' para confirmar');
-      gm.dataset.grupo = linha.grupo;
-      rot.appendChild(gm);
-      rot.appendChild(el('span', sp.lote.length + ' a confirmar', 'spec-grupo-texto'));
-      td.appendChild(rot);
-      const idValores = 'spec-valores-' + i;
-      const aberto = specsAbertos.has(linha.grupo);
-      const textoVer = function (ab) {
-        if (sp.lote.length === 1) return ab ? 'esconder o valor' : 'ver o valor';
-        return (ab ? 'esconder os ' : 'ver os ') + sp.lote.length + ' valores';
-      };
-      const ver = botao(textoVer(aberto), 'ver-valores');
-      ver.setAttribute('aria-expanded', aberto ? 'true' : 'false');
-      ver.setAttribute('aria-controls', idValores);
-      ver.addEventListener('click', function () {
-        const agora = !specsAbertos.has(linha.grupo);
-        if (agora) specsAbertos.add(linha.grupo); else specsAbertos.delete(linha.grupo);
-        const trv = document.getElementById(idValores);
-        if (trv) trv.hidden = !agora;
-        ver.textContent = textoVer(agora);
-        ver.setAttribute('aria-expanded', agora ? 'true' : 'false');
+      const ul = el('ul', null, 'spec-na-linha');
+      sp.lote.forEach(function (v) {
+        // o nome do campo em cima e o valor embaixo, em todas as linhas; o ": " fica no texto, como na janela
+        const li = el('li', null, 'spec-valor');
+        li.dataset.valor = v.valor_id;
+        li.appendChild(el('span', v.campo + ': ', 'spec-valor-campo'));
+        li.appendChild(el('span', v.descricao, 'spec-valor-texto'));
+        ul.appendChild(li);
       });
-      td.appendChild(ver);
+      td.appendChild(ul);
+      // com valor fora do lote na mesma linha, o botao diz quantos confirma, para o DA nao achar que confirmou tudo
+      const n = sp.lote.length;
+      const texto = sp.avulsos.length ? (n === 1 ? 'Confirmar o valor' : 'Confirmar os ' + n) : 'Confirmar';
+      const b = botaoAto(texto, 'spec_valores', { valor_ids: idsDosValores(sp.lote) }, 'botao botao-mini spec-confirmar-linha');
+      const deQuem = linha.grupo === 'geral' ? (n === 1 ? 'o valor geral da folha' : 'os ' + n + ' valores gerais da folha') :
+        (n === 1 ? 'o valor de ' : 'os ' + n + ' valores de ') + linha.nome;
+      b.setAttribute('aria-label', 'Confirmar ' + deQuem);
+      // revisao da F6: guarda o grupo da linha e os das linhas de baixo. A linha do formato da folha fora do briefing
+      // some depois de confirmada, e o indice da tabela antiga apontaria para a linha errada
+      b.addEventListener('click', function () {
+        const tr = b.closest('tr');
+        const seguintes = [];
+        for (let x = tr && tr.nextElementSibling; x; x = x.nextElementSibling) seguintes.push(x.dataset.grupo);
+        specDaLinha = { grupo: linha.grupo, seguintes: seguintes };
+      });
+      td.appendChild(b);
     }
     sp.avulsos.forEach(function (v) { td.appendChild(avulsoNaLinha(v)); });
-  }
-  /* a linha de baixo com os valores do lote do formato, cada um com a sua caixa (input.spec-valor-marca[data-valor]) */
-  function linhaDosValores(linha, i) {
-    const tr = el('tr', null, 'linha-valores');
-    tr.id = 'spec-valores-' + i;
-    tr.hidden = !specsAbertos.has(linha.grupo);
-    const td = el('td');
-    td.colSpan = 5;
-    const ul = el('ul', null, 'spec-valores');
-    linha.spec.lote.forEach(function (v) {
-      const li = el('li', null, 'spec-valor');
-      const rot = el('label', null, 'spec-valor-rotulo');
-      const c = caixaDeMarcar('spec-valor-marca', [v], 'Marcar ' + v.campo + ' de ' + linha.nome);
-      c.dataset.valor = v.valor_id;
-      c.dataset.grupo = linha.grupo;
-      rot.appendChild(c);
-      const info = el('span', null, 'opcao-info');
-      const texto = el('span', null, 'spec-valor-linha');
-      texto.appendChild(el('span', v.campo, 'spec-valor-campo'));
-      texto.appendChild(el('span', v.descricao, 'opcao-nome'));
-      info.appendChild(texto);
-      if (v.trecho && v.trecho !== v.descricao) info.appendChild(el('span', v.trecho, 'opcao-detalhe'));
-      rot.appendChild(info);
-      li.appendChild(rot);
-      ul.appendChild(li);
-    });
-    td.appendChild(ul);
-    tr.appendChild(td);
-    return tr;
   }
   /* a coluna Tipo (decisao 205): o segmentado JPEG, PNG, JPEG e PNG quando a folha nao diz (ato spec_tipos, pela
      janela), o texto "JPEG, da folha" quando ela diz, e a nota onde o tipo ainda nao se aplica */
@@ -2251,7 +2205,10 @@
       return;
     }
     if (t.da_folha) { td.appendChild(el('span', t.texto + ', da folha', 'cel-texto')); return; }
-    if (linha.spec && linha.spec.a_confirmar) td.appendChild(el('span', 'depois da spec', 'cel-nota'));
+    // F6: o tipo so aparece depois da spec da linha, e a nota diz o que o DA faz antes; sem nada a escolher, a celula
+    // diz isso, para o "Pronto" ao lado nao parecer esquecimento
+    if (linha.spec && linha.spec.a_confirmar) td.appendChild(el('span', 'Confirme a spec antes.', 'cel-nota'));
+    else td.appendChild(el('span', 'Nada a escolher', 'cel-nota'));
   }
   /* ---------------------------------------------------------------- passo 1: giro e prancheta (revisao do M7a) */
   function giroDe(f) {
@@ -2321,29 +2278,94 @@
     }
     barra.appendChild(g);
   }
-  function botaoGiro(texto, pressionado, chave, acao, rotulo) {
-    const b = botaoOpcao(texto, pressionado, acao, 'botao-vista');
+  function botaoGiro(texto, pressionado, chave, acao, rotulo, desenho) {
+    const b = botaoOpcao(desenho ? '' : texto, pressionado, acao, 'botao-vista' + (desenho ? ' giro-opcao' : ''));
     b.dataset.giro = chave;
+    if (desenho) {
+      b.appendChild(desenho);
+      b.appendChild(el('span', texto, 'giro-texto'));
+    }
     if (rotulo) b.setAttribute('aria-label', rotulo);
     return b;
   }
-  /* a coluna Giro: o segmentado Sem giro, 90, 180, 270 e, no quarto de volta, o sentido (o rascunho so grava com
-     ele, escolherGiro); a dica da folha em cinza, so referencia (revisao do M7a) */
+  /* F6 (1.5): o desenho pequeno do formato ja girado, na proporcao do formato, com o arco do quanto ele gira (um quarto
+     de volta no 90°, meia volta no 180°, tres quartos no 270°; nenhum em Sem giro). A faixa grossa e o alto da peca:
+     em 0 ela fica em cima, em 180 embaixo. No quarto de volta o desenho deita o formato, e a faixa e a ponta da seta so
+     aparecem no sentido escolhido (o desenho nunca escolhe o sentido pelo DA). Tudo em pixel inteiro, com o fio de 1
+     px, para os quatro desenhos terem o mesmo peso */
+  const GIRO_SVG = 'http://www.w3.org/2000/svg';
+  const GIRO_CAIXA = 24; // o lado do desenho, em px
+  const GIRO_PECA = 11; // o lado maior da peca dentro do arco
+  const GIRO_RAIO = 9.5;
+  function noDoGiro(tag, attrs, classe) {
+    const n = document.createElementNS(GIRO_SVG, tag);
+    Object.keys(attrs).forEach(function (k) { n.setAttribute(k, attrs[k]); });
+    if (classe) n.setAttribute('class', classe);
+    return n;
+  }
+  function desenhoDoGiro(f, graus, sentido) {
+    const svg = noDoGiro('svg', { width: GIRO_CAIXA, height: GIRO_CAIXA, viewBox: '0 0 ' + GIRO_CAIXA + ' ' + GIRO_CAIXA,
+      'aria-hidden': 'true', focusable: 'false' }, 'giro-desenho');
+    const c = GIRO_CAIXA / 2;
+    const quarto = graus === 90 || graus === 270;
+    const k = GIRO_PECA / Math.max(f.largura || 1, f.altura || 1);
+    let w = Math.max(4, Math.round((f.largura || 1) * k));
+    let h = Math.max(4, Math.round((f.altura || 1) * k));
+    if (quarto) { const t = w; w = h; h = t; }
+    const x = c - Math.round(w / 2);
+    const y = c - Math.round(h / 2);
+    svg.appendChild(noDoGiro('rect', { x: x + 0.5, y: y + 0.5, width: w - 1, height: h - 1, rx: 1 }, 'giro-peca'));
+    // o lado onde o alto da peca fica depois do giro: 0 em cima, 90 a direita, 180 embaixo, 270 a esquerda
+    const sinal = sentido === 'anti_horario' ? -1 : 1;
+    if (!quarto || sentido) {
+      const lado = (((graus * sinal) % 360) + 360) % 360;
+      const faixa = lado === 0 ? [x, y, w, 2] : lado === 90 ? [x + w - 2, y, 2, h] : lado === 180 ? [x, y + h - 2, w, 2] :
+        [x, y, 2, h];
+      svg.appendChild(noDoGiro('rect', { x: faixa[0], y: faixa[1], width: faixa[2], height: faixa[3] }, 'giro-alto'));
+    }
+    if (graus) {
+      // o arco comeca no alto e corre no sentido do giro (o horario, quando o sentido ainda nao foi escolhido)
+      const ang = function (g) { return (g - 90) * Math.PI / 180; };
+      const fim = graus * sinal;
+      const px = function (g) { return (c + GIRO_RAIO * Math.cos(ang(g))).toFixed(2); };
+      const py = function (g) { return (c + GIRO_RAIO * Math.sin(ang(g))).toFixed(2); };
+      svg.appendChild(noDoGiro('path', { d: 'M ' + px(0) + ' ' + py(0) + ' A ' + GIRO_RAIO + ' ' + GIRO_RAIO + ' 0 ' +
+        (graus > 180 ? 1 : 0) + ' ' + (sinal > 0 ? 1 : 0) + ' ' + px(fim) + ' ' + py(fim) }, 'giro-arco'));
+      if (sentido) {
+        // a ponta da seta no fim do arco, na direcao em que ele corre
+        const a = ang(fim);
+        const ex = c + GIRO_RAIO * Math.cos(a), ey = c + GIRO_RAIO * Math.sin(a);
+        const tx = -Math.sin(a) * sinal, ty = Math.cos(a) * sinal;
+        const nx = Math.cos(a), ny = Math.sin(a);
+        const pts = [[ex + tx * 2.6, ey + ty * 2.6], [ex - tx * 1.2 + nx * 2.2, ey - ty * 1.2 + ny * 2.2],
+          [ex - tx * 1.2 - nx * 2.2, ey - ty * 1.2 - ny * 2.2]];
+        svg.appendChild(noDoGiro('polygon', { points: pts.map(function (p) { return p[0].toFixed(2) + ',' + p[1].toFixed(2); }).join(' ') },
+          'giro-ponta'));
+      }
+    }
+    return svg;
+  }
+  /* a coluna Giro: Sem giro, 90°, 180° e 270°, cada um com o desenho (nada vem marcado; "Sem giro" e escolha do DA
+     como os outros) e, no quarto de volta, o sentido (o rascunho so grava com ele, escolherGiro); a dica da folha em
+     cinza, so referencia (revisao do M7a) */
   function montarCelulaDoGiro(td, f, nome) {
     const g = giroDe(f);
     const seg = segmentado('Giro de ' + nome);
+    seg.classList.add('giro-seg');
     GIROS.forEach(function (x) {
-      seg.appendChild(botaoGiro(x[1], !!g && g.graus === x[0], f.chave + '|' + x[0] + '|', function () {
+      const marcado = !!g && g.graus === x[0];
+      seg.appendChild(botaoGiro(x[1], marcado, f.chave + '|' + x[0] + '|', function () {
         escolherGiro(f, x[0], null);
-      }, x[2]));
+      }, x[2], desenhoDoGiro(f, x[0], marcado ? g.sentido : null)));
     });
     td.appendChild(seg);
     if (g && (g.graus === 90 || g.graus === 270)) {
       const sent = segmentado('Sentido do giro de ' + nome);
+      sent.classList.add('giro-seg', 'giro-sentido');
       SENTIDOS.forEach(function (x) {
         sent.appendChild(botaoGiro(x[1], g.sentido === x[0], f.chave + '|' + g.graus + '|' + x[0], function () {
           escolherGiro(f, g.graus, x[0]);
-        }));
+        }, null, desenhoDoGiro(f, g.graus, x[0])));
       });
       td.appendChild(sent);
       if (!g.sentido) td.appendChild(el('span', 'Escolha o sentido, como o veículo pede.', 'cel-nota cel-aviso'));
@@ -2381,14 +2403,14 @@
   function cabecalhoDaTabela() {
     const thead = el('thead');
     const tr = el('tr');
-    [['Formato', null], ['Spec', 'pede Confirmar'], ['Tipo', 'pede Confirmar'], ['Giro', 'salvo no rascunho'],
-      ['Estado', null]].forEach(function (c) {
-      const th = el('th', null, 'col-' + c[0].toLowerCase());
-      th.setAttribute('scope', 'col');
-      th.appendChild(el('span', c[0]));
-      if (c[1]) th.appendChild(el('small', c[1], 'col-nota'));
-      tr.appendChild(th);
-    });
+    // F6 (1.4): os cabecalhos so dizem o que e cada coluna
+    [['Formato', 'formato'], ['Spec', 'spec'], ['Tipo de arquivo', 'tipo'], ['Giro', 'giro'], ['Estado', 'estado']]
+      .forEach(function (c) {
+        const th = el('th', null, 'col-' + c[1]);
+        th.setAttribute('scope', 'col');
+        th.appendChild(el('span', c[0]));
+        tr.appendChild(th);
+      });
     thead.appendChild(tr);
     return thead;
   }
@@ -2400,9 +2422,11 @@
     const tdF = el('td', null, 'cel-formato');
     tdF.appendChild(el('span', linha.nome, 'formato-nome'));
     if (linha.origem) tdF.appendChild(el('span', linha.origem, 'formato-origem'));
+    // F6: a linha geral traz medidas que nao sao formatos do job; a nota diz de onde vem o que ela confirma
+    if (linha.grupo === 'geral') tdF.appendChild(el('span', 'Valores que a folha dá para todos os formatos.', 'formato-origem'));
     tr.appendChild(tdF);
     const tdS = el('td', null, 'cel-spec');
-    montarCelulaDaSpec(tdS, linha, i);
+    montarCelulaDaSpec(tdS, linha, i, s);
     tr.appendChild(tdS);
     const tdT = el('td', null, 'cel-tipo');
     montarCelulaDoTipo(tdT, linha);
@@ -2424,8 +2448,7 @@
     const no = document.getElementById('lido-formatos');
     limpar(no);
     const linhas = s.linhas || [];
-    const ids = new Set(valoresDoLote(s.lista || []).map(function (v) { return v.valor_id; }));
-    Array.from(specsMarcados).forEach(function (i) { if (!ids.has(i)) specsMarcados.delete(i); });
+    if (!s.formatos.length && !s.folhas) return; // F6 (1.3): sem folha, a caixa aberta logo abaixo e o caminho
     if (!s.formatos.length) {
       // 0.9.2 (A3): o estado normal do job novo, num cartao neutro com a saida ao lado do texto
       const vazio = el('div', null, 'vazio-formatos');
@@ -2443,36 +2466,49 @@
     const titulo = el('h3', 'Formatos do job', 'subtitulo');
     titulo.id = 't-formatos-job';
     cabeca.appendChild(titulo);
-    const pend = (s.lista || []).length;
-    if (pend) cabeca.appendChild(el('p', pend === 1 ? '1 valor de spec espera a sua confirmação.' : pend + ' valores de spec esperam a sua confirmação.', 'nota formatos-resumo'));
-    else if (s.tem_rascunho) cabeca.appendChild(el('p', 'Todos os valores de spec estão confirmados.', 'nota formatos-resumo spec-vazio'));
-    cabeca.appendChild(el('p', 'A spec e o tipo pedem a confirmação na janela. O giro fica salvo no rascunho e vai ao briefing no Salvar e seguir.', 'nota formatos-como'));
+    // F6 (1.2 e 1.4): a frase do que espera o DA fica no alto de Valores de spec (montarResumoDaSpec), e a nota da
+    // janela saiu: a janela continua, e o DA a ve quando clica
     no.appendChild(cabeca);
     montarBarraDeLote(no, s);
     const tabela = el('table', null, 'formatos-tabela');
     tabela.appendChild(el('caption', 'Formatos do job: a spec, o tipo de arquivo e o giro de cada um', 'visualmente-oculto'));
     tabela.appendChild(cabecalhoDaTabela());
     const tbody = el('tbody');
-    linhas.forEach(function (linha, i) {
-      tbody.appendChild(linhaDaTabela(s, linha, i));
-      if (linha.spec && linha.spec.lote.length) tbody.appendChild(linhaDosValores(linha, i));
-    });
+    linhas.forEach(function (linha, i) { tbody.appendChild(linhaDaTabela(s, linha, i)); });
     tabela.appendChild(tbody);
     no.appendChild(tabela);
-    atualizarLoteDeSpecs();
     if (foco) {
       const b = Array.from(no.querySelectorAll('button[data-giro]')).find(function (x) { return x.dataset.giro === foco; });
       if (b) b.focus();
     }
   }
+  /* F6 (1.1, 12/12): a prancheta e uma escolha clara. Cada cartao tem a previa grande, o circulo de escolha (vazio;
+     cheio na escolhida) e a frase do que o clique faz. Nada vem marcado, nem com uma prancheta so: o DA escolhe
+     sempre (o servidor pede a escolha com qualquer quadro). A oculta no PSD fica mais apagada, com o selo, e continua
+     clicavel. O cartao inteiro e o botao com data-quadro, e a previa .peca fica dentro dele */
+  const QUADRO_USAR = 'Usar esta prancheta';
+  const QUADRO_ESCOLHIDO = 'Prancheta escolhida';
+  const QUADRO_OCULTA = 'oculta no PSD';
+  // um cartao so e sempre uma prancheta: a pasta do topo so vira cartao com duas ou mais (quadros.min_candidatos)
+  function notaDosQuadros(n) {
+    return n === 1 ? 'O PSD tem uma prancheta. Clique no cartão para a peça sair dela.' :
+      'Cada cartão é uma prancheta do PSD ou uma pasta do topo dele. Escolha de qual a peça sai. As outras ficam de fora.';
+  }
+  // a previa cabe no cartao mais estreito (260 px menos o recuo), mais baixa abaixo de 1360 px de largura
+  const PREVIA_BAIXA = '(max-width: 1359px)';
   function montarQuadros(qs) {
     const bloco = document.getElementById('bloco-quadros');
     const no = document.getElementById('lido-quadros');
     limpar(no);
     bloco.hidden = !qs.length;
+    no.classList.toggle('um', qs.length === 1); // um cartao so fica deitado, na largura toda
+    const nota = bloco.querySelector('.bloco-nota');
+    if (nota && qs.length) nota.textContent = notaDosQuadros(qs.length);
+    const baixa = !!(window.matchMedia && window.matchMedia(PREVIA_BAIXA).matches);
     const escolhido = p1.quadro || (qs.find(function (q) { return q.escolhido; }) || {}).id;
     qs.forEach(function (q) {
-      const b = botaoOpcao('', escolhido === q.id, function () {
+      const sim = escolhido === q.id;
+      const b = botaoOpcao('', sim, function () {
         if (p1.quadro !== q.id) {
           p1.quadro = q.id;
           mudouP1();
@@ -2481,16 +2517,26 @@
         const novo = no.querySelector('[data-quadro="' + q.id + '"]');
         if (novo) novo.focus();
         atualizarSalvar();
-      }, 'quadro');
+      }, 'quadro' + (q.visivel ? '' : ' oculta'));
       b.dataset.quadro = q.id;
+      // revisao da F6: o nome falado fica fixo, a prancheta e a medida (e o selo na oculta). O desenho da previa, o
+      // circulo e a frase da escolha ficam fora dele: o estado vem do aria-pressed, e o nome nao muda com o clique
+      const medida = (q.nome || 'Prancheta sem nome') + ', ' + dimensao(q.largura, q.altura);
+      b.setAttribute('aria-label', medida + (q.visivel ? '' : ', ' + QUADRO_OCULTA));
       const caixa = el('span', null, 'quadro-previa');
+      caixa.setAttribute('aria-hidden', 'true');
       const mini = el('span', null, 'mini-palco');
-      caixaMini(mini, q.largura, q.altura, 168, 96);
+      caixaMini(mini, q.largura, q.altura, 232, baixa ? 108 : 148);
       caixa.appendChild(mini);
+      if (!q.visivel) caixa.appendChild(el('span', QUADRO_OCULTA, 'selo-oculta'));
       b.appendChild(caixa);
       const texto = el('span', null, 'quadro-texto');
-      texto.appendChild(el('span', q.nome || 'Prancheta sem nome', 'quadro-nome'));
-      texto.appendChild(el('span', dimensao(q.largura, q.altura) + (q.visivel ? '' : ', oculta no PSD'), 'quadro-medida'));
+      texto.setAttribute('aria-hidden', 'true');
+      texto.appendChild(el('span', null, 'quadro-circulo'));
+      const linhas = el('span', null, 'quadro-linhas');
+      linhas.appendChild(el('span', sim ? QUADRO_ESCOLHIDO : QUADRO_USAR, 'quadro-acao'));
+      linhas.appendChild(el('span', medida, 'quadro-medida'));
+      texto.appendChild(linhas);
       b.appendChild(texto);
       no.appendChild(b);
       if (q.palco && q.palco.pecas && q.palco.pecas.length) desenharPalco(mini, q.palco, { miniatura: true });
@@ -2549,27 +2595,134 @@
     }
     return Promise.resolve(antigo());
   }
+  /* F6 (1.2, 12/12): no lugar dos quatro numeros, a frase do que espera o DA, com o botao que leva a tabela. O numero
+     da frase e o do lote (os valores com em_lote), o mesmo do "Confirmar os N" em cima da tabela. O valor com leituras
+     diferentes so aparece quando existe, com o que o DA faz; o formato com duas medidas tambem. O "so registro" sai
+     da vista: o motor nunca pede confirmacao dele */
+  /* revisao da F6: o nome da linha entra na frase com cada medida ("300 x 600", "640 x 320 px") num trecho que nao
+     parte; o texto fica o mesmo */
+  function medidasInteiras(no, nome) {
+    const re = /\d+ x \d+(?: px)?/g;
+    let ultimo = 0;
+    let m;
+    while ((m = re.exec(nome)) !== null) {
+      if (m.index > ultimo) no.appendChild(document.createTextNode(nome.slice(ultimo, m.index)));
+      no.appendChild(el('span', m[0], 'resumo-nome'));
+      ultimo = m.index + m[0].length;
+    }
+    if (ultimo < nome.length) no.appendChild(document.createTextNode(nome.slice(ultimo)));
+  }
+  function montarResumoDaSpec(sp, s) {
+    limpar(sp);
+    if (!s.tem_rascunho || !s.folhas) { sp.appendChild(el('p', 'O job não tem folha de spec.', 'vazio-calmo')); return; }
+    const lista = s.lista || [];
+    const lote = valoresDoLote(lista).length;
+    // o valor com mais de uma leitura (de duas folhas, ou da mesma folha) e o valor do formato com duas medidas: os
+    // dois ficam fora do lote. As tres linhas somam o numero do Faltam ("Mais" depois da primeira)
+    const diferentes = lista.filter(function (v) { return !v.em_lote && v.leituras && v.leituras.length; });
+    const outros = lista.filter(function (v) { return !v.em_lote && !(v.leituras && v.leituras.length); });
+    const caixa = el('div', null, 'resumo-spec');
+    const textos = el('div', null, 'resumo-textos');
+    if (!lote && !diferentes.length && !outros.length) {
+      // a frase so diz o que nao espera o DA: a pagina sem texto e a folha so com registro tambem chegam aqui
+      textos.appendChild(el('p', 'Nenhum valor de spec espera a sua confirmação.', 'resumo-linha'));
+      caixa.appendChild(textos);
+      sp.appendChild(caixa);
+      return;
+    }
+    const mais = function (t, antes) { return antes ? 'Mais ' + t : t; };
+    if (lote) {
+      textos.appendChild(el('p', lote === 1 ? '1 valor de spec espera a sua confirmação.' :
+        lote + ' valores de spec esperam a sua confirmação.', 'resumo-linha resumo-principal'));
+    }
+    if (diferentes.length) {
+      // com um valor so, numa linha de formato, a frase diz qual linha; senao, a tabela
+      const n = diferentes.length;
+      const linhaDele = n === 1 && diferentes[0].grupo !== 'geral' ?
+        (s.linhas || []).find(function (x) { return x.grupo === diferentes[0].grupo; }) : null;
+      const linha = el('div', null, 'resumo-linha resumo-aviso');
+      const texto = el('span', mais(n === 1 ? '1 valor tem mais de uma leitura. ' :
+        n + ' valores têm mais de uma leitura. ', lote), 'resumo-aviso-texto');
+      if (linhaDele) {
+        texto.appendChild(document.createTextNode('Escolha o que vale na linha do '));
+        medidasInteiras(texto, linhaDele.nome);
+        texto.appendChild(document.createTextNode('.'));
+      } else texto.appendChild(document.createTextNode('Escolha o que vale na tabela.'));
+      linha.appendChild(texto);
+      const ate = botao('Ir até o valor', 'botao botao-mini resumo-ir-valor');
+      ate.addEventListener('click', function () { chegarEm(idDoAvulso(diferentes[0]), null); });
+      linha.appendChild(ate);
+      textos.appendChild(linha);
+    }
+    if (outros.length) {
+      const n = outros.length;
+      const formatos = new Set(outros.map(function (v) { return v.grupo; })).size;
+      const deQuem = formatos === 1 ? 'de um formato com duas medidas' : 'de formatos com duas medidas';
+      textos.appendChild(el('p', mais(n === 1 ? '1 valor depende ' + deQuem + '. Escolha a medida na tabela, depois confirme o valor.' :
+        n + ' valores dependem ' + deQuem + '. Escolha a medida na tabela, depois confirme os valores.',
+      lote || diferentes.length), 'resumo-linha' + (lote || diferentes.length ? '' : ' resumo-principal')));
+    }
+    caixa.appendChild(textos);
+    // o botao so leva a tabela; com valor no lote, o foco ja chega no "Confirmar os N". Revisao da F6: sem lote, o
+    // foco vai ao primeiro botao de escolha da tabela (o valor com mais de uma leitura ou o do formato com duas
+    // medidas), nunca aos lotes de tipo e de giro, que gravam sem janela; sem ele, ao titulo da tabela
+    const ir = botao('Ver na tabela', 'botao');
+    ir.id = 'resumo-spec-ir';
+    ir.addEventListener('click', function () {
+      if (lote) { chegarEm('lido-formatos', 'spec-lote-confirmar'); return; }
+      const escolha = document.querySelector('#lido-formatos .spec-avulso button:not(:disabled)');
+      if (escolha) { chegarEm('lido-formatos', escolha); return; }
+      const titulo = document.getElementById('t-formatos-job');
+      if (titulo) titulo.tabIndex = -1;
+      chegarEm('lido-formatos', 't-formatos-job');
+    });
+    caixa.appendChild(ir);
+    sp.appendChild(caixa);
+  }
+  /* F6 (1.3, 12/12): a tabela vem antes da caixa dos formatos sem folha. Com formato no job, a caixa fica fechada
+     atras do link "Acrescentar formato sem folha de spec", que a abre; "Fechar" a fecha de novo e o texto escrito fica no
+     campo. Sem formato nenhum, ela fica aberta e em destaque, sem o link nem o Fechar. A lista "Formatos que você
+     escreveu" fica sempre a vista, fora da caixa */
+  const digitadosVista = { fechavel: false, aberta: false };
+  function mostrarDigitados() {
+    const caixa = document.getElementById('digitados');
+    const abrir = document.getElementById('digitados-abrir');
+    const fechar = document.getElementById('digitados-fechar');
+    const aberta = !digitadosVista.fechavel || digitadosVista.aberta;
+    caixa.hidden = !aberta;
+    abrir.hidden = aberta; // so aparece com a caixa fechada, e entao diz aria-expanded false (no HTML)
+    fechar.hidden = !digitadosVista.fechavel;
+  }
+  function abrirDigitados(foco) {
+    if (!digitadosVista.fechavel || digitadosVista.aberta) return;
+    digitadosVista.aberta = true;
+    mostrarDigitados();
+    if (!foco) return;
+    // revisao da F6: na janela que so mostra, o campo fica desligado e o foco iria ao corpo da pagina; vai ao Fechar
+    const campo = document.getElementById('digitados-campo');
+    (campo.disabled ? document.getElementById('digitados-fechar') : campo).focus();
+  }
+  function ligarAbrirDigitados() {
+    document.getElementById('digitados-abrir').addEventListener('click', function () { abrirDigitados(true); });
+    document.getElementById('digitados-fechar').addEventListener('click', function () {
+      digitadosVista.aberta = false;
+      mostrarDigitados();
+      document.getElementById('digitados-abrir').focus();
+    });
+  }
   function montarLido(l) {
     montarFaixaDoLido(l, montarBloqueios(l));
     montarLinkados(l.linkados);
     const s = l.specs;
-    const sp = document.getElementById('lido-specs');
-    limpar(sp);
-    if (!s.tem_rascunho) sp.appendChild(el('p', 'O job não tem folha de spec.', 'vazio-calmo'));
-    else {
-      const n = el('div', null, 'numeros');
-      n.appendChild(numero(s.confirmados, 'confirmados'));
-      n.appendChild(numero(s.rascunhos, 'em rascunho'));
-      n.appendChild(numero(s.divergentes, 'divergentes', s.divergentes > 0));
-      n.appendChild(numero(s.registros, 'só registro'));
-      sp.appendChild(n);
-    }
+    montarResumoDaSpec(document.getElementById('lido-specs'), s);
     montarDigitados(s.digitados);
     // 0.9.2 (A3): sem formato nenhum, o bloco dos formatos escritos e o primeiro passo; com a folha, fica discreto
     const blocoDig = document.getElementById('digitados');
     const soDaFolha = s.formatos.length > 0 && !s.formatos.some(function (f) { return f.digitado; });
     blocoDig.classList.toggle('em-destaque', !s.formatos.length && !s.folhas);
     blocoDig.classList.toggle('secundario', soDaFolha);
+    digitadosVista.fechavel = s.formatos.length > 0;
+    mostrarDigitados();
     // decisao 209: a spec, o tipo e o giro de cada formato numa tabela so
     montarFormatos(s);
     montarQuadros(l.quadros || []);
@@ -2579,35 +2732,82 @@
     montarTextoComoImagem(fo, l);
     l.fontes.forEach(function (f) {
       const c = el('article', null, 'especime');
+      // F6 (1.7): o nome tecnico saiu; sem familia nem estilo, o titulo usa o que houver, uma vez so
       c.appendChild(el('p', [f.familia, f.estilo].filter(Boolean).join(' ') || f.nome_ps || 'Fonte enviada', 'nome-fonte'));
-      if (f.nome_ps) c.appendChild(el('p', f.nome_ps, 'rotulo-fonte'));
-      const p = el('p', AMOSTRA, 'amostra');
+      // a amostra ja medida (a mesma fonte, de um desenho anterior) volta na hora, com a nota; a primeira vez nasce com a
+      // amostra de sempre, que montarAmostra troca depois da medida
+      const medida = amostrasMedidas.get(f.id);
+      const p = el('p', medida && medida.familia === f.familia_css ? medida.texto : AMOSTRA, 'amostra');
       p.id = 'amostra-' + f.id;
       // 0.9.2 (M10): a letra que a fonte nao tem cai numa sem serifa do sistema, nunca na serifada do navegador
       p.style.fontFamily = '"' + f.familia_css + '", sans-serif';
       c.appendChild(p);
+      if (medida && medida.familia === f.familia_css && medida.nota) c.appendChild(el('p', medida.nota, 'amostra-nota'));
       fo.appendChild(c);
     });
     return Promise.all(l.fontes.map(function (f) {
       return document.fonts.load('22px "' + f.familia_css + '"').catch(function () { return null; });
     })).then(function (r) {
-      l.fontes.forEach(avisarLetraQueFalta);
+      l.fontes.forEach(montarAmostra);
       return r;
     });
   }
-  /* 0.9.2 (M10): a amostra que mistura a fonte do job com a do sistema leva a nota. A conta: a mesma frase medida com
-     duas quedas diferentes so da larguras diferentes quando alguma letra cai fora da fonte */
-  function avisarLetraQueFalta(f) {
-    const p = document.getElementById('amostra-' + f.id);
-    if (!p || !regua) return;
+  /* F6 (1.7, 12/12): a amostra usa so as letras que a fonte tem. Cada letra e medida com a mesma conta da 0.9.2 (M10):
+     medida com duas quedas diferentes, ela so muda de largura quando cai fora da fonte. A amostra junta pares de
+     maiuscula e minuscula ("Aa Bb Cc") e numeros; sem pares, as maiusculas ou as minusculas que houver. Quando falta um
+     conjunto inteiro, uma linha curta diz qual */
+  const AMOSTRA_MAIUSCULAS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const AMOSTRA_NUMEROS = '0123456789';
+  // a letra repetida aumenta a diferenca: numa letra so, a queda mono e a serifada podem ficar a menos de 0,5 px
+  // (o F, por exemplo); a terceira queda tira o empate que ainda sobrar
+  const AMOSTRA_REPETE = 20;
+  function letraNaFonte(f, c) {
     const largura = function (queda) {
       regua.font = '40px "' + f.familia_css + '", ' + queda;
-      return regua.measureText(AMOSTRA).width;
+      return regua.measureText(c.repeat(AMOSTRA_REPETE)).width;
     };
-    const falta = Math.abs(largura('monospace') - largura('serif')) > 0.5;
+    const mono = largura('monospace');
+    return Math.abs(mono - largura('serif')) <= 0.5 && Math.abs(mono - largura('sans-serif')) <= 0.5;
+  }
+  function textoDaAmostra(f) {
+    const tem = function (c) { return letraNaFonte(f, c); };
+    const maiusculas = AMOSTRA_MAIUSCULAS.split('').filter(tem);
+    const minusculas = AMOSTRA_MAIUSCULAS.toLowerCase().split('').filter(tem);
+    const numeros = AMOSTRA_NUMEROS.split('').filter(tem);
+    const pares = maiusculas.filter(function (c) { return minusculas.indexOf(c.toLowerCase()) >= 0; })
+      .slice(0, 3).map(function (c) { return c + c.toLowerCase(); });
+    let partes = pares.length ? pares : [maiusculas.slice(0, 5).join(''), minusculas.slice(0, 5).join('')];
+    partes = partes.concat([numeros.slice(0, 4).join('')]).filter(Boolean);
+    // a nota do conjunto que falta; sem maiusculas nem minusculas, "letras" uma vez so
+    const falta = [];
+    if (!maiusculas.length && !minusculas.length) falta.push('letras');
+    else if (!maiusculas.length) falta.push('letras maiúsculas');
+    else if (!minusculas.length) falta.push('letras minúsculas');
+    if (!numeros.length) falta.push('números');
+    return { texto: partes.join(tem(' ') ? ' ' : ''), falta: falta };
+  }
+  /* a amostra medida de cada fonte (por f.id, com a familia_css medida): o cartao e refeito a cada estado novo (cada
+     Confirmar, giro ou prancheta), e a amostra volta na hora, sem piscar nem medir de novo a mesma fonte */
+  const amostrasMedidas = new Map();
+  function montarAmostra(f) {
+    const p = document.getElementById('amostra-' + f.id);
+    if (!p || !regua) return; // sem a regua, fica a amostra de sempre, com que o cartao nasceu
+    const guardada = amostrasMedidas.get(f.id);
+    if (guardada && guardada.familia === f.familia_css) return; // o cartao ja nasceu com ela (montarLido)
+    const a = textoDaAmostra(f);
     const velha = p.parentNode.querySelector('.amostra-nota');
     if (velha) velha.remove();
-    if (falta) p.parentNode.appendChild(el('p', 'Algumas letras desta amostra não estão na fonte e aparecem numa fonte do sistema.', 'amostra-nota'));
+    if (!a.texto) {
+      // a fonte que nao respondeu a medida: a amostra de sempre, com o aviso de antes (nao fica guardada: a proxima vez
+      // mede de novo)
+      p.textContent = AMOSTRA;
+      p.parentNode.appendChild(el('p', 'Algumas letras desta amostra não estão na fonte e aparecem numa fonte do sistema.', 'amostra-nota'));
+      return;
+    }
+    const nota = a.falta.length ? 'Esta fonte não tem ' + a.falta.join(' nem ') + '.' : '';
+    amostrasMedidas.set(f.id, { familia: f.familia_css, texto: a.texto, nota: nota });
+    p.textContent = a.texto;
+    if (nota) p.parentNode.appendChild(el('p', nota, 'amostra-nota'));
   }
 
   /* ---------------------------------------------------------------- passo 2: funcoes (fatia 3) */
@@ -2907,11 +3107,11 @@
       dica.textContent = d.texto;
       destino = d.ir;
     } else if (semFormatos) {
-      dica.textContent = DICA_SEM_FORMATOS;
+      dica.textContent = semNoPasso1(DICA_SEM_FORMATOS);
       destino = lido.specs.folhas ? { passo: 'lido', alvo: 'bloco-specs' } : { passo: 'lido', alvo: 'digitados', foco: 'digitados-campo' };
-    } else if (semMedida) { dica.textContent = DICA_MEDIDA; destino = { passo: 'lido', alvo: 'bloco-specs' }; }
-    else if (semQuadro) { dica.textContent = DICA_QUADRO; destino = { passo: 'lido', alvo: 'bloco-quadros' }; }
-    else if (semGiro) { dica.textContent = DICA_GIRO; destino = { passo: 'lido', alvo: 'lido-formatos' }; }
+    } else if (semMedida) { dica.textContent = semNoPasso1(DICA_MEDIDA); destino = { passo: 'lido', alvo: 'bloco-specs' }; }
+    else if (semQuadro) { dica.textContent = semNoPasso1(DICA_QUADRO); destino = { passo: 'lido', alvo: 'bloco-quadros' }; }
+    else if (semGiro) { dica.textContent = semNoPasso1(DICA_GIRO); destino = { passo: 'lido', alvo: 'lido-formatos' }; }
     else if (p2falta) { const d = dicaDoPasso2(pendP2, aberto); dica.textContent = d.texto; destino = d.ir; }
     else if (semFamilias) {
       // revisao 0.9.3: sem familia nenhuma, nunca "Tudo confirmado"; o motivo e o do servidor, e o "Ir até lá" leva ao
@@ -2933,7 +3133,7 @@
       // ja na familia que falta, o botao ao lado (Confirmar família) e o caminho; o "Ir até lá" so leva a outra
       if (gid && !(vista.familia === gid && !document.getElementById('passo-pecas').hidden)) destino = { passo: 'pecas', familia: gid };
     } else if (refazer.length) { dica.textContent = DICA_REFAZER; dica.classList.add('pronta'); }
-    else if (semTipo) { dica.textContent = dicaDoTipo(semTipo); destino = { passo: 'lido', alvo: 'lido-formatos' }; }
+    else if (semTipo) { dica.textContent = semNoPasso1(dicaDoTipo(semTipo)); destino = { passo: 'lido', alvo: 'lido-formatos' }; }
     else { dica.textContent = DICA_PRONTA; dica.classList.add('pronta'); }
     b.disabled = !!(semConfirmar || p2falta || semFormatos || semQuadro || semGiro || semMedida || semFamilias);
     if (b.disabled) {
@@ -8162,6 +8362,28 @@
       } else if (resposta && resposta.confirmados) {
         selo.textContent = plural(resposta.confirmados, 'valor de spec confirmado', 'valores de spec confirmados') + '.';
       }
+      // F6 (1.4): depois do "Confirmar" de uma linha, o foco segue para o "Confirmar" da proxima linha (ou de uma
+      // anterior), depois para a etiqueta da mesma linha; o titulo fica so para o "Confirmar os N" de cima
+      const origem = specDaLinha;
+      specDaLinha = null;
+      if (origem !== null) {
+        const linhas = Array.from(document.querySelectorAll('#lido-formatos tbody > tr'));
+        const indiceDe = function (g) { return linhas.findIndex(function (tr) { return tr.dataset.grupo === g; }); };
+        const botaoDe = function (tr) { return tr.querySelector('button.spec-confirmar-linha:not(:disabled)'); };
+        // a mesma linha, se ainda existe; senao a primeira das que vinham depois dela (as de baixo sobem)
+        const mesma = indiceDe(origem.grupo);
+        let comeco = mesma >= 0 ? mesma + 1 : linhas.length;
+        if (mesma < 0) {
+          const g = origem.seguintes.find(function (x) { return indiceDe(x) >= 0; });
+          if (g !== undefined) comeco = indiceDe(g);
+        }
+        const depois = linhas.slice(comeco).map(botaoDe).find(Boolean);
+        const antes = linhas.slice(0, mesma >= 0 ? mesma : comeco).map(botaoDe).find(Boolean);
+        const prox = depois || antes;
+        if (prox) { prox.focus(); return; }
+        const chip = mesma >= 0 && linhas[mesma].querySelector('.cel-estado .chip');
+        if (chip) { chip.tabIndex = -1; chip.focus(); return; }
+      }
       const alvo = document.getElementById('t-formatos-job') || document.getElementById('t-specs');
       if (alvo) { alvo.tabIndex = -1; alvo.focus({ preventScroll: true }); }
     };
@@ -8860,6 +9082,21 @@
       b.addEventListener('click', function () { mostrarPasso(b.dataset.passo); });
     });
     ['passos', 'orientacoes', 'composicoes', 'variantes'].forEach(function (id) { navegarComSetas(document.getElementById(id)); });
+    // revisao da F6: a altura da previa da prancheta vem da largura da janela na hora de montar; quando a janela passa
+    // de um lado para o outro dos 1360 px, os cartoes sao montados de novo, com o foco no mesmo cartao
+    if (window.matchMedia) {
+      const baixa = window.matchMedia(PREVIA_BAIXA);
+      const remontar = function () {
+        if (!estado || !estado.lido) return;
+        const ativo = document.activeElement;
+        const quadro = ativo && ativo.dataset ? ativo.dataset.quadro : null;
+        montarQuadros(estado.lido.quadros || []);
+        const novo = quadro ? document.querySelector('#lido-quadros [data-quadro="' + quadro + '"]') : null;
+        if (novo) novo.focus({ preventScroll: true });
+      };
+      if (baixa.addEventListener) baixa.addEventListener('change', remontar);
+      else if (baixa.addListener) baixa.addListener(remontar);
+    }
     let espera = null;
     window.addEventListener('resize', function () {
       clearTimeout(espera);
@@ -8916,6 +9153,7 @@
   ligarAtos();
   ligarEnterDoSalvar();
   ligarDigitados();
+  ligarAbrirDigitados();
   ligarFiltroDaArvore();
   ligarEscolherVarias();
   ligarEdicao();

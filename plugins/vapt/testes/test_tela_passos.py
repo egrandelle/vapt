@@ -28,15 +28,21 @@ def test_bloqueio_de_fase_nao_contradiz_a_tela(fase):
 
 
 def test_faixa_abas_e_busca_da_arvore(base, pw, tmp_path):
-    """D2 da revisao de regressao (melhorias sem teste): a faixa do passo 1 leva ao campo dos formatos no job sem folha,
-    as abas dizem o que falta, e a busca e o filtro "So as sem funcao" da arvore do passo 2 escondem e mostram camadas."""
+    """D2 da revisao de regressao (melhorias sem teste): no job sem folha, a faixa do passo 1 diz que falta formato e
+    a caixa dos formatos fica aberta e em destaque logo abaixo (F6, 1.3: sem o botao da faixa, que seria a terceira
+    chamada para o mesmo lugar); o "Ir até lá" do rodape leva ao campo. As abas dizem o que falta, e a busca e o filtro
+    "So as sem funcao" da arvore do passo 2 escondem e mostram camadas."""
     job, funcoes = ajt.copia(base, 'sem-folha', tmp_path)
     with apag.Tela(pw, job) as pg:
         faixa = pg.evaluate('() => { const f = document.getElementById("faixa-lido"); '
                             'return f.hidden ? "" : f.innerText; }')
-        assert 'Escrever os formatos' in faixa
-        pg.evaluate('''() => Array.from(document.querySelectorAll("#faixa-lido button"))
-            .find(b => b.textContent === "Escrever os formatos").click()''')
+        assert 'O job ainda não tem formato' in faixa, faixa
+        assert pg.evaluate('() => document.querySelectorAll("#faixa-lido button").length') == 0
+        caixa = pg.evaluate('''() => { const d = document.getElementById("digitados");
+            return [d.hidden, d.classList.contains("em-destaque"), document.getElementById("digitados-abrir").hidden,
+                    document.getElementById("digitados-fechar").hidden]; }''')
+        assert caixa == [False, True, True, True], caixa
+        pg.evaluate('() => document.getElementById("dica-ir").click()')
         assert pg.evaluate('() => document.activeElement && document.activeElement.id') == 'digitados-campo'
         assert pg.evaluate('() => document.querySelector("#passos [data-passo=funcoes]").dataset.estado') == 'falta'
         apag.passo(pg, 'funcoes')

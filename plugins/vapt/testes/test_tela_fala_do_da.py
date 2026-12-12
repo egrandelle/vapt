@@ -23,6 +23,8 @@ from vapt.tela import estado as te
 
 # a dica do giro, a mesma frase da recusa do servidor (S5 fica como esta na F2)
 DICA_GIRO = atos.MOTIVOS_DO_SALVAR['rotacao_sem_escolha']
+# F6 (1.6): com o passo 1 aberto, a pagina tira " no passo 1" da mesma frase (o servidor nao muda)
+DICA_GIRO_NO_PASSO_1 = 'Escolha o giro de cada formato.'
 
 
 def _codigos(e):
@@ -186,6 +188,7 @@ def test_dica_do_rodape_diz_quanto_falta_e_fala_do_passo_aberto(pw, tmp_path):
         assert n >= 2
         s = _dica(pg)
         assert s['dica'] == 'Falta regra de escala ou âncora em %d funções.' % n and s['desligado'], s
-        # no passo 1, o giro, que ainda falta, vem primeiro
+        # no passo 1, o giro, que ainda falta, vem primeiro, sem mandar ir ao passo 1 (F6, 1.6)
         apag.passo(pg, 'lido')
-        assert _dica(pg)['dica'] == DICA_GIRO
+        assert DICA_GIRO == DICA_GIRO_NO_PASSO_1[:-1] + ' no passo 1.'
+        assert _dica(pg)['dica'] == DICA_GIRO_NO_PASSO_1

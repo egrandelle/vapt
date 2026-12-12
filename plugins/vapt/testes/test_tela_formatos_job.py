@@ -8,8 +8,8 @@ Criterios cobertos aqui:
     o giro; formato escrito na tela;
   - a lista do que falta ganha o item do tipo de arquivo, que leva ao passo 1;
   - na pagina, a 1280 x 800, a tabela cabe sem rolagem lateral, tem uma linha por formato, e o fluxo comum de um CSV
-    so com medidas (marcar todos, confirmar os marcados, todos em JPEG, sem giro nos que faltam) deixa todas as linhas
-    em "Pronto" e o que falta sem item de spec, tipo ou giro.
+    so com medidas ("Confirmar os N" com todos os valores do lote numa janela so, todos em JPEG, sem giro nos que
+    faltam) deixa todas as linhas em "Pronto" e o que falta sem item de spec, tipo ou giro.
 Tudo sintetico: linhas montadas a mao e um CSV de uma coluna."""
 import sys
 
@@ -273,6 +273,8 @@ def test_tabela_a_1280_cabe_e_o_fluxo_comum_deixa_tudo_pronto(job_csv):
     conteudo = te.montar(job_csv)
     n_formatos = len(conteudo['estado']['lido']['specs']['formatos'])
     assert n_formatos == 2
+    n_lote = sum(1 for v in conteudo['estado']['lido']['specs']['lista'] if v['em_lote'])
+    assert n_lote >= 2
     navegador.apontar_playwright()
     with ts.ServidorTela(conteudo, pasta=job_csv, modo_teste=False,
                          atos=ta.atos_do_job(job_csv, conteudo=conteudo)) as srv, sync_playwright() as pw:
@@ -288,10 +290,10 @@ def test_tabela_a_1280_cabe_e_o_fluxo_comum_deixa_tudo_pronto(job_csv):
             larguras = pg.evaluate(JS_SEM_ROLAGEM)
             assert larguras[0] <= larguras[1] and larguras[2] <= larguras[3] and larguras[4] <= larguras[5], larguras
             cabecas = pg.evaluate('() => Array.from(document.querySelectorAll("#lido-formatos th[scope=col]")).map(t => t.firstChild.textContent)')
-            assert cabecas == ['Formato', 'Spec', 'Tipo', 'Giro', 'Estado'], cabecas
-            # os dois caminhos de gravacao, ditos no cabecalho
-            notas = pg.evaluate('() => Array.from(document.querySelectorAll("#lido-formatos th .col-nota")).map(t => t.textContent)')
-            assert notas == ['pede Confirmar', 'pede Confirmar', 'salvo no rascunho'], notas
+            # F6 (1.4): os cabecalhos so dizem o que e cada coluna, sem a nota do caminho de gravacao
+            assert cabecas == ['Formato', 'Spec', 'Tipo de arquivo', 'Giro', 'Estado'], cabecas
+            assert pg.evaluate('() => document.querySelectorAll("#lido-formatos th small, #lido-formatos .col-nota")'
+                               '.length') == 0
             assert all(e.startswith('Falta: spec') for e in pg.evaluate(JS_ESTADOS))
             # os segmentados sao acessiveis e nada vem marcado
             assert pg.evaluate('() => document.querySelectorAll("#lido-formatos [role=group][aria-label]").length') >= n_formatos
@@ -300,9 +302,14 @@ def test_tabela_a_1280_cabe_e_o_fluxo_comum_deixa_tudo_pronto(job_csv):
             assert pg.evaluate('() => getComputedStyle(document.querySelector("#lido-formatos .lote-barra")).position') == 'sticky'
             texto = pg.evaluate('() => document.getElementById("lido-formatos").innerText')
             assert not any(x in texto for x in alid.PROIBIDOS) and '—' not in texto, texto
-            # 1. marcar todos e confirmar os marcados (uma janela so)
-            pg.evaluate('() => document.getElementById("spec-lote-todos").click()')
+            # 1. F6 (1.4): "Confirmar os N" com o numero do lote, sem marcar antes; uma janela so, um item por valor
+            assert pg.evaluate('() => document.getElementById("spec-lote-confirmar").textContent') == \
+                'Confirmar os %d' % n_lote
+            assert pg.evaluate('() => JSON.parse(document.getElementById("spec-lote-confirmar").dataset.dados)'
+                               '.valor_ids.length') == n_lote
             pg.evaluate('() => document.getElementById("spec-lote-confirmar").click()')
+            apag.esperar(pg, '() => document.getElementById("confirmacao").open ? "1" : ""')
+            assert pg.evaluate('() => document.querySelectorAll("#confirmacao .spec-lista-janela li").length') == n_lote
             _confirmar_janela(pg)
             apag.esperar(pg, '() => document.getElementById("spec-lote") ? "" : "1"')
             apag.esperar(pg, '() => document.getElementById("tipo-lote") ? "1" : ""')

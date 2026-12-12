@@ -1602,6 +1602,10 @@ def test_enter_aciona_o_salvar_como_o_clique_e_so_quando_nao_tem_outro_dono(base
         pg.focus('#arvore-busca')
         assert conta.depois_de() == 0
         apag.passo(pg, 'lido')
+        # F6 (1.3): o job tem formatos, entao a caixa dos formatos escritos fica fechada atras do link; o DA a abre
+        assert pg.evaluate('() => document.getElementById("digitados").hidden') is True
+        pg.evaluate('() => document.getElementById("digitados-abrir").click()')
+        assert pg.evaluate('() => document.activeElement.id') == 'digitados-campo'
         pg.focus('#digitados-campo')
         assert conta.depois_de() == 0
         # o palco: o elemento em foco (o Enter escolhe o elemento) e o campo Tamanho dele

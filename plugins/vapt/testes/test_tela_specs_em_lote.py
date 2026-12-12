@@ -98,7 +98,7 @@ def test_lote_com_a_folha_mudada_no_meio_nao_grava_nada(job_spec, monkeypatch): 
 
 
 @pytest.mark.skipif(sys.platform != 'win32', reason='o isolador dos filhos roda no Windows')
-def test_passo_1_confirma_os_valores_marcados_em_lote_no_chromium(job_email):
+def test_passo_1_confirma_a_linha_e_o_resto_em_lote_no_chromium(job_email):
     from playwright.sync_api import sync_playwright
 
     from vapt.chromium import navegador
@@ -119,34 +119,60 @@ def test_passo_1_confirma_os_valores_marcados_em_lote_no_chromium(job_email):
             apag.esperar(pg, apag.JS_PRONTO)
             pg.evaluate('() => document.querySelector("#passos [data-passo=lido]").click()')
             apag.esperar(pg, '() => document.getElementById("spec-lote") ? "1" : ""')
-            # decisao 209: o lote mora na tabela "Formatos do job" (#lido-formatos): a caixa da linha marca os valores
-            # do formato, e cada valor tem a sua caixa na linha de baixo
+            # decisao 209 e F6 (1.4): o lote mora na tabela "Formatos do job" (#lido-formatos). Os valores ficam a vista
+            # na linha de cada formato, sem caixa de marcar; cada linha tem o seu "Confirmar", e "Confirmar os N" no
+            # alto leva o lote inteiro. Nada vem marcado: cada botao e um clique do DA, e a confirmacao e na janela
             antes = pg.evaluate('''() => ({
                 cartoes: Array.from(document.querySelectorAll("#lido-formatos tr.linha-spec .formato-nome"))
                   .map(n => n.textContent),
-                marcados: document.querySelectorAll("#lido-formatos input:checked").length,
-                valores: document.querySelectorAll("#lido-formatos input.spec-valor-marca").length,
+                caixas: document.querySelectorAll("#lido-formatos input[type=checkbox]").length,
+                valores: Array.from(document.querySelectorAll("#lido-formatos li.spec-valor[data-valor]"))
+                  .map(n => n.dataset.valor),
+                linhas: document.querySelectorAll("#lido-formatos button.spec-confirmar-linha").length,
                 confirmar: document.getElementById("spec-lote-confirmar").disabled,
+                rotulo: document.getElementById("spec-lote-confirmar").textContent,
+                ids: JSON.parse(document.getElementById("spec-lote-confirmar").dataset.dados).valor_ids,
+                todos: document.getElementById("spec-lote-todos"),
                 texto: document.getElementById("lido-formatos").textContent})''')
-            assert antes['marcados'] == 0 and antes['confirmar'] is True, antes
-            assert antes['valores'] == len(lote) and any('640 x 320' in c for c in antes['cartoes']), antes
+            assert antes['caixas'] == 0 and antes['todos'] is None and antes['confirmar'] is False, antes
+            assert sorted(antes['valores']) == sorted(x['valor_id'] for x in lote), antes
+            assert antes['rotulo'] == 'Confirmar os %d' % len(lote), antes
+            assert sorted(antes['ids']) == sorted(x['valor_id'] for x in lote), antes
+            assert antes['linhas'] >= 2 and any('640 x 320' in c for c in antes['cartoes']), antes
             assert not any(x in antes['texto'] for x in alid.PROIBIDOS), antes['texto']
-            # uma linha inteira pela caixa dela: o contador do botao acompanha
-            pg.evaluate('() => document.querySelector("#lido-formatos input.spec-grupo-marca").click()')
-            um = pg.evaluate('''() => [document.querySelectorAll("#lido-formatos input.spec-valor-marca:checked").length,
-                document.querySelector("#spec-lote-confirmar .contagem-botao").textContent]''')
-            assert um[0] >= 1 and um[1] == str(um[0]), um
-            pg.evaluate('() => document.getElementById("spec-lote-todos").click()')
-            assert pg.evaluate('() => document.getElementById("spec-lote-todos").textContent') == 'Desmarcar todos'
-            assert pg.evaluate('() => document.querySelector("#spec-lote-confirmar .contagem-botao").textContent') == \
-                str(len(lote))
+            # o "Confirmar" da primeira linha: a janela lista so os valores dela, um item por valor
+            linha = pg.evaluate('''() => {
+                const b = document.querySelector("#lido-formatos button.spec-confirmar-linha");
+                const vs = Array.from(b.closest("tr").querySelectorAll("li.spec-valor[data-valor]"));
+                return {ids: JSON.parse(b.dataset.dados).valor_ids, daLinha: vs.map(n => n.dataset.valor)}; }''')
+            assert linha['ids'] and sorted(linha['ids']) == sorted(linha['daLinha']), linha
+            assert len(linha['ids']) < len(lote), linha
+            pg.evaluate('() => document.querySelector("#lido-formatos button.spec-confirmar-linha").click()')
+            apag.esperar(pg, '() => document.getElementById("confirmacao").open ? "1" : ""')
+            janela = pg.evaluate('''() => ({texto: document.getElementById("confirmacao-texto").textContent,
+                itens: document.querySelectorAll("#confirmacao-extra .spec-lista-janela li").length,
+                foco: document.activeElement.tagName})''')
+            n_linha = len(linha['ids'])
+            assert janela['itens'] == n_linha and janela['foco'] != 'BUTTON', janela
+            assert ('1 valor de spec' if n_linha == 1 else '%d valores de spec' % n_linha) in janela['texto'], janela
+            pg.evaluate('''() => Array.from(document.querySelectorAll("#confirmacao button"))
+                .find(b => b.dataset.resposta === "sim").click()''')
+            apag.esperar(pg, '() => document.documentElement.dataset.estadoAto === "feito" ? "1" : ""')
+            pg.evaluate('() => { document.documentElement.dataset.estadoAto = ""; }')
+            resto = len(lote) - n_linha
+            apag.esperar(pg, '() => { const b = document.getElementById("spec-lote-confirmar"); '
+                         'return b && JSON.parse(b.dataset.dados).valor_ids.length === %d ? "1" : ""; }' % resto)
+            assert srv.contagem['ato_confirmar'] == 1
+            # o resto pelo "Confirmar os N": o numero do botao e o do lote que sobrou
+            assert pg.evaluate('() => document.getElementById("spec-lote-confirmar").textContent') == \
+                ('Confirmar o valor' if resto == 1 else 'Confirmar os %d' % resto)
             pg.evaluate('() => document.getElementById("spec-lote-confirmar").click()')
             apag.esperar(pg, '() => document.getElementById("confirmacao").open ? "1" : ""')
             janela = pg.evaluate('''() => ({texto: document.getElementById("confirmacao-texto").textContent,
                 itens: document.querySelectorAll("#confirmacao-extra .spec-lista-janela li").length,
                 foco: document.activeElement.tagName})''')
-            assert janela['itens'] == len(lote) and janela['foco'] != 'BUTTON', janela
-            assert ('%d valores de spec' % len(lote)) in janela['texto'], janela
+            assert janela['itens'] == resto and janela['foco'] != 'BUTTON', janela
+            assert ('1 valor de spec' if resto == 1 else '%d valores de spec' % resto) in janela['texto'], janela
             # revisao adversarial: a frase nao repete os formatos, que a lista ja mostra; o numero do grupo tem unidade
             assert '640 x 320' not in janela['texto'] and '300 x 600' not in janela['texto'], janela
             contas = pg.evaluate('''() => Array.from(document.querySelectorAll("#confirmacao-extra .registro-conta"))
@@ -172,7 +198,8 @@ def test_passo_1_confirma_os_valores_marcados_em_lote_no_chromium(job_email):
             assert 'giro' not in depois[2], depois
         finally:
             nav.close()
-        assert srv.contagem['ato_confirmar'] == 1 and srv.contagem['csrf_recusado'] == 0
+        # uma janela pela linha e outra pelo resto: as duas somam no ato_confirmar
+        assert srv.contagem['ato_confirmar'] == 2 and srv.contagem['csrf_recusado'] == 0
     acoes = importar.ler_confirmacoes(job_email)['acoes']
     assert sorted(a['valor_id'] for a in acoes) == sorted(x['valor_id'] for x in lote)
     assert all(a['acao'] == 'confirmar' and a['meio'] == 'tela' and a['por'] == 'da' for a in acoes)

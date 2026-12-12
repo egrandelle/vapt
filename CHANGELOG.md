@@ -2,6 +2,57 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.34.0 (12/12/2026): Passo 1 em ordem
+
+Fatia F6 da crítica da tela, aprovada pelo Duda em 12/12 depois da maquete. Só a página do passo 1 muda. Nenhum texto do servidor muda e nenhuma regra muda. A forma nova revisa a forma da nº209 e da nº198 (3), e fica registrada como nº244.
+
+- Prancheta:
+  - o DA escolhe sempre, mesmo quando o PSD tem uma prancheta só. Nada vem marcado;
+  - cada prancheta é um cartão maior, com a prévia, um círculo e a frase "Usar esta prancheta". Na escolhida, o círculo fica cheio e a frase passa a "Prancheta escolhida";
+  - a prancheta oculta no PSD fica mais apagada, com contorno tracejado e o selo "oculta no PSD". Ela continua clicável. Escolhida, a prévia aparece inteira e o selo fica;
+  - a linha de baixo do cartão diz o nome e a medida, separados por vírgula. Sem nome, diz "Prancheta sem nome" e a medida;
+  - a nota do bloco, com uma prancheta: "O PSD tem uma prancheta. Clique no cartão para a peça sair dela.". Com duas ou mais: "Cada cartão é uma prancheta do PSD ou uma pasta do topo dele. Escolha de qual a peça sai. As outras ficam de fora.";
+  - na janela que só mostra, o cartão fica sem o círculo e sem a frase;
+  - o leitor de tela lê o nome e a medida da prancheta, mais "oculta no PSD" na oculta. Esse nome não muda com a escolha: o leitor diz a escolha como botão pressionado;
+  - um cartão só fica deitado, na largura toda. Abaixo de 1360 px de largura, a prévia fica mais baixa. Ela muda de altura quando a janela passa desse ponto.
+- Valores de spec: os quatro números saem. No lugar ficam uma frase e o botão "Ver na tabela":
+  - "1 valor de spec espera a sua confirmação." ou "N valores de spec esperam a sua confirmação.". O número é o mesmo do "Confirmar os N";
+  - sem nada à espera do DA: "Nenhum valor de spec espera a sua confirmação.";
+  - valor com mais de uma leitura: "1 valor tem mais de uma leitura. Escolha o que vale na linha do 300 x 600.", com a medida da linha. Quando o valor é da linha geral, a frase termina em "Escolha o que vale na tabela.". Com dois ou mais: "N valores têm mais de uma leitura. Escolha o que vale na tabela.". Ao lado, o botão "Ir até o valor". A medida da linha não se parte entre duas linhas da frase;
+  - formato com duas medidas: "1 valor depende de um formato com duas medidas. Escolha a medida na tabela, depois confirme o valor." ou "N valores dependem de um formato com duas medidas. Escolha a medida na tabela, depois confirme os valores.". Com mais de um formato, a frase diz "de formatos com duas medidas";
+  - as linhas de baixo começam com "Mais " quando há uma linha antes, para a soma bater com o Faltam;
+  - "Ver na tabela" leva à tabela. Com valores à espera do "Confirmar os N", o foco chega nele. Sem eles, o foco vai ao primeiro valor de escolha da tabela, nunca aos botões do tipo e do giro para todos os formatos.
+- Formatos do job:
+  - a tabela vem antes da caixa dos formatos sem folha de spec;
+  - os valores de cada formato ficam à vista na linha, o nome do campo em cima e o valor embaixo;
+  - cada linha tem o seu "Confirmar", que abre a janela só com os valores dela. Quando a linha também tem um valor fora do lote, o botão diz "Confirmar os N" ou "Confirmar o valor";
+  - em cima da tabela, "Confirmar os N" (ou "Confirmar o valor") abre a janela com todos os valores do lote;
+  - saem as caixas de marcar, "Marcar todos" e "Confirmar os marcados". A confirmação continua na janela, com um item por valor;
+  - depois do "Confirmar" de uma linha, o foco vai ao "Confirmar" da linha seguinte. Se a linha confirmada sai da tabela, vale a linha que vinha logo depois dela;
+  - os cabeçalhos são "Formato", "Spec", "Tipo de arquivo", "Giro" e "Estado". Saem as notas "pede Confirmar" e "salvo no rascunho" e a nota sobre a janela;
+  - a linha "Valores gerais da folha" ganha a nota "Valores que a folha dá para todos os formatos.";
+  - a nota do valor fora do lote passa a "Este valor tem mais de uma leitura. Escolha o que vale.";
+  - na coluna do tipo, "depois da spec" passa a "Confirme a spec antes.". Sem tipo a escolher, a célula diz "Nada a escolher";
+  - sem folha de spec, a célula da spec fica vazia;
+  - os botões do tipo de cada linha ficam um embaixo do outro;
+  - abaixo de 1100 px de largura, os botões da coluna Spec quebram a linha e cabem na célula;
+  - a etiqueta de estado fica numa linha só, como "Falta: spec, tipo, giro".
+- Giro: cada botão tem o desenho do formato já girado, na proporção dele, com um arco do quanto gira. Os textos são "Sem giro", "90°", "180°" e "270°". O leitor de tela lê "Sem giro", "Girar 90°", "Girar 180°" e "Girar 270°". Nada vem marcado. No 90° e no 270°, a página segue pedindo o sentido, e o desenho só mostra a ponta da seta depois dele.
+- Formatos sem folha de spec:
+  - com formato no job, a caixa fica fechada atrás do link "Acrescentar formato sem folha de spec". "Fechar" a fecha de novo, e o texto escrito fica no campo;
+  - a lista "Formatos que você escreveu" fica fora da caixa, sempre à vista;
+  - sem formato nenhum, a caixa fica aberta e em destaque, e a faixa do alto perde o botão "Escrever os formatos";
+  - todo "Ir até aqui" que leva à caixa a abre;
+  - na janela que só mostra, o link abre a caixa com o campo desligado, e o foco vai ao "Fechar".
+- Rodapé: com o passo 1 aberto, as dicas não mandam mais ir ao passo 1. Vale para a dica sem formatos, a da medida, a da prancheta, a do giro e a do tipo. Por exemplo, "Escolha o giro de cada formato no passo 1." vira "Escolha o giro de cada formato.". Nos outros passos, a frase fica como era.
+- Fontes do job:
+  - o cartão perde a linha do nome técnico. O título é a família e o estilo. Sem eles, o título é o nome técnico, uma vez só;
+  - a amostra usa só as letras que a fonte tem;
+  - quando falta um conjunto inteiro, uma nota diz qual: "Esta fonte não tem letras.", "Esta fonte não tem letras maiúsculas.", "Esta fonte não tem letras minúsculas." ou "Esta fonte não tem números.". Faltando dois, eles vêm ligados por "nem", como em "Esta fonte não tem letras minúsculas nem números.".
+- Alto contraste do Windows: o cartão da prancheta, a caixa da frase de Valores de spec e a lista "Formatos que você escreveu" ganham borda.
+- Skill novo-job: o glossário e o SKILL.md passam a dizer que o DA escolhe a prancheta mesmo quando o PSD tem uma só.
+- Fica de fora: o nome da folha em cada leitura do valor. O servidor não manda esse dado, e mostrar pediria mudar o servidor.
+
 ## 0.33.0 (12/12/2026): Funções mais rápidas
 
 Fatia F5 da crítica da tela, aprovada pelo Duda em 11/12 depois da maquete. O passo 2 muda. Quatro textos do servidor mudam, com o sim dele (S7 a S10). Nenhuma regra muda.
