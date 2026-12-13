@@ -206,8 +206,10 @@ def test_oferta_filtrada_em_ordem_e_o_clique_apaga_numa_gravacao(tmp_path, relog
                 'No 300x600 e no 1080x1350, você apagou %s.' % nome['apoio'],
                 'No 1080x1080, você apagou %s.' % nome['icone1'],
                 'No 2048x720, você apagou %s e %s.' % (nome['titulo'], nome['linha'])]
-            assert all(x['nota'] == 'Saem de todos os arquivos desta família.' and x['botao'] == 'Apagar aqui também'
-                       for x in o)
+            # 0.36.0 (decisao 246, 6): a nota concorda com o numero de elementos da oferta
+            assert [x['nota'] for x in o] == ['Sai de todos os arquivos desta família.'] * 2 + [
+                'Saem de todos os arquivos desta família.']
+            assert all(x['botao'] == 'Apagar aqui também' for x in o)
             # a miniatura e a do cartao do palco, sem os elementos que sairiam
             assert el['titulo'] not in o[2]['mini'] and el['linha'] not in o[2]['mini'] and el['apoio'] in o[2]['mini']
             assert el['apoio'] not in o[0]['mini'] and el['titulo'] in o[0]['mini']

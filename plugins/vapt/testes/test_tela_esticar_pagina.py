@@ -525,6 +525,10 @@ def test_altura_da_barra_nao_muda(tela):
         _escolher(t, circ)
         assert pg.evaluate(JS_LINHA)['botao']
         medidas.append((pg.evaluate(altura), pg.evaluate(palco)))
+        # nº246 (texto de 13 px, F8): a nota dos selos de "Como fica em cada arquivo" ganha uma linha, e o palco perde
+        # 23 px a 1280 x 720. A garrafa (2 px de largura ali) fica embaixo da alca do circulo escolhido: o Esc tira a
+        # escolha antes do clique nela
+        pg.keyboard.press('Escape')
         _escolher(t, t['garrafa'])
         medidas.append((pg.evaluate(altura), pg.evaluate(palco)))
         for h, p in medidas[1:]:

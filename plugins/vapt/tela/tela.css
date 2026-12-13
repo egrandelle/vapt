@@ -23,6 +23,9 @@
   --seg: light-dark(#ffffff, #636366);
   --seg-sh: 0 1px 3px light-dark(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.4)), 0 0 0 0.5px light-dark(rgba(0, 0, 0, 0.06), transparent);
   --chip: light-dark(#ededf0, #3a3a3c);
+  /* F8 (contraste): o cinza do texto sobre o --chip. No escuro o --text2 dava 4,41:1; este da 5,1:1. O botao desligado
+     segue com o --text2 */
+  --text2-sobre-chip: light-dark(#66666b, #aeaeb2);
   --hover: light-dark(rgba(0, 0, 0, 0.04), rgba(255, 255, 255, 0.06));
   --float: light-dark(rgba(255, 255, 255, 0.94), rgba(44, 44, 46, 0.94));
   --ring: light-dark(#c7c7cc, #636366);
@@ -77,7 +80,10 @@
   /* tipografia: a do sistema na moldura; as fontes do job so no palco */
   --fonte: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --fonte-titulo: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
-  --t-12: 12px; /* meta, contagens, selos */
+  /* F8 (T6): o menor texto que o DA le tem 13 px. O nome --t-12 fica para nao mexer nas regras que o usam; os sinais
+     dentro dos circulos (o numero do passo, o "!" do aviso, o circulo da prancheta e o da versao) e o texto da peca
+     no palco ficam fora */
+  --t-12: 13px; /* meta, contagens, selos, notas, etiquetas, cabecalhos de tabela, legendas */
   --t-13: 13px; /* barras de ferramenta, listas densas */
   --t-14: 14px; /* corpo dos passos de leitura */
   --t-16: 16px; /* titulos de bloco e de janela */
@@ -252,7 +258,7 @@ h1, h2 { font-family: var(--fonte-titulo); font-optical-sizing: auto; }
    rodape baixo (46 px) */
 .selo-leitura[data-estado="erro"], .selo-leitura[data-estado="outro_laudo"] {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-width: 380px;
-  font-size: 12px; white-space: normal; text-overflow: clip;
+  font-size: var(--t-12); white-space: normal; text-overflow: clip;
 }
 /* Faltam N: a pilula com o ponto ambar; com nada faltando, o anel verde */
 .faltam {
@@ -340,7 +346,7 @@ h1, h2 { font-family: var(--fonte-titulo); font-optical-sizing: auto; }
 .lista-faltam li.abre-grupo .detalhe-item { grid-row: 3; }
 .lista-faltam li.abre-grupo .ir { grid-row: 2 / span 2; }
 .lista-faltam .texto-item { grid-column: 2; }
-.lista-faltam .detalhe-item { grid-column: 2; color: var(--text2); font-size: 12px; overflow-wrap: anywhere; }
+.lista-faltam .detalhe-item { grid-column: 2; color: var(--text2); font-size: var(--t-12); overflow-wrap: anywhere; }
 .lista-faltam .ir { grid-column: 3; grid-row: 1 / span 2; }
 /* F2 (T2, 11/12): o mesmo pedido em varias camadas numa linha; "Ver as N" abre os nomes embaixo, cada um leva a ela */
 .lista-faltam .ver-grupo {
@@ -380,7 +386,7 @@ h1, h2 { font-family: var(--fonte-titulo); font-optical-sizing: auto; }
 .botao { padding: 0 14px; font-weight: 500; }
 .botao:hover:not(:disabled), .ir:hover, .botao-vista:hover { border-color: var(--text2); }
 .botao:active:not(:disabled), .ir:active, .botao-vista:active { transform: scale(0.98); }
-.ir { height: 26px; padding: 0 10px; font-size: 12px; font-weight: 500; background: var(--chip); border-color: transparent; }
+.ir { height: 26px; padding: 0 10px; font-size: var(--t-12); font-weight: 500; background: var(--chip); border-color: transparent; }
 .botao-primario { background: var(--acao); border-color: var(--acao); color: var(--on-acao); font-weight: 600; }
 .botao-primario:hover:not(:disabled) { background: var(--acao-hover); border-color: var(--acao-hover); }
 /* 0.9.2 (A5): o botao desligado com cor propria, sem a transparencia que deixava o texto em 2,6:1 */
@@ -422,7 +428,7 @@ main { flex: 1; min-height: 0; display: flex; }
   min-width: 0;
   max-width: 72ch;
   color: var(--text2);
-  font-size: 12px;
+  font-size: var(--t-12);
   animation: entrar 0.32s var(--curva);
 }
 .salvo::before {
@@ -456,7 +462,7 @@ main { flex: 1; min-height: 0; display: flex; }
    botao: desligado ou conferindo, a tecla sai */
 .tecla {
   flex: none; padding: 2px 6px; border-radius: 5px; background: var(--card); box-shadow: 0 0 0 1px var(--stroke);
-  color: var(--text2); font: 11px/1.35 var(--fonte); white-space: nowrap;
+  color: var(--text2); font: var(--t-12)/1.35 var(--fonte); white-space: nowrap;
 }
 .acoes-direita:has(#salvar-seguir:disabled) .tecla, .acoes-direita:has(#salvar-seguir[aria-busy="true"]) .tecla,
 .acoes-direita:has(#salvar-seguir[hidden]) .tecla { display: none; }
@@ -547,6 +553,12 @@ main { flex: 1; min-height: 0; display: flex; }
 .pares dt { color: var(--text2); }
 .pares dd { margin: 0; }
 .lido-fontes { align-self: start; position: sticky; top: 0; padding-top: 60px; }
+/* F8 (texto minimo de 13 px): abaixo de 1100 px a tabela dos formatos fica com os 720 px dela, e as Fontes do job
+   descem para baixo dela. Lado a lado, a 1000 px, a Spec ficava com 80 px e o "Confirmar" partia no meio */
+@media (max-width: 1100px) {
+  .lido-grade { grid-template-columns: minmax(0, 720px); gap: 0; }
+  .lido-fontes { position: static; padding-top: 0; }
+}
 
 /* 0.9.2 (A4): a faixa do topo do passo 1. Diz o que trava o job (bloqueio, no tom de aviso) e o que falta para as
    familias (formato, no tom do acento), cada linha com o botao que leva ao lugar onde ela se resolve */
@@ -595,7 +607,7 @@ main { flex: 1; min-height: 0; display: flex; }
 }
 .pedir-frase { line-height: 1.45; }
 .pedir-linha { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-width: 0; }
-.copiar-pedido { flex: none; height: 28px; padding: 0 14px; font-size: 12px; background: var(--card); }
+.copiar-pedido { flex: none; height: 28px; padding: 0 14px; font-size: var(--t-12); background: var(--card); }
 .pedido-copiado { min-width: 0; color: var(--ok); font-size: var(--t-12); font-weight: 600; line-height: 1.35; }
 /* F5: a regiao viva fica sempre na arvore; vazia, ela so nao ocupa lugar */
 .pedido-copiado:empty { width: 0; margin-left: -10px; }
@@ -667,7 +679,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .digitados-previa:empty { display: none; }
 .digitados-erro { margin-top: 6px; color: var(--bad); overflow-wrap: anywhere; }
 .digitados-erro:empty { display: none; }
-.digitados-titulo-lista { margin: 10px 0 2px; font-size: 12px; font-weight: 600; }
+.digitados-titulo-lista { margin: 10px 0 2px; font-size: var(--t-12); font-weight: 600; }
 .digitados-lista { list-style: none; margin: 0; padding: 0; }
 .digitados-item { padding: 8px 0; border-bottom: 1px solid var(--sep); }
 .digitados-item:last-child { border-bottom: 0; }
@@ -693,9 +705,9 @@ main { flex: 1; min-height: 0; display: flex; }
 .opcao-linha { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 12px; background: var(--card); border: 0; box-shadow: 0 0 0 1px var(--stroke); border-radius: var(--raio); }
 .opcao-info { display: grid; gap: 1px; min-width: 0; }
 .opcao-nome { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
-.opcao-detalhe { color: var(--text2); font-size: 12px; overflow-wrap: anywhere; }
+.opcao-detalhe { color: var(--text2); font-size: var(--t-12); overflow-wrap: anywhere; }
 .opcao-em-uso { color: var(--ok); font-weight: 600; flex: none; }
-.opcao-linha .botao { flex: none; height: 28px; padding: 0 12px; font-size: 12px; }
+.opcao-linha .botao { flex: none; height: 28px; padding: 0 12px; font-size: var(--t-12); }
 /* decisao 209: a tabela "Formatos do job" do passo 1, um lugar so para a spec (decisao 198, 3), o tipo de arquivo
    (decisao 205) e o giro de cada formato. Tudo escopado em #bloco-specs. A 1280 px a coluna do passo 1 tem 720 px:
    a tabela e fixa na largura, os controles tem 28 px de altura e os segmentados sao estreitos, e o que nao cabe
@@ -732,9 +744,13 @@ main { flex: 1; min-height: 0; display: flex; }
    numa linha */
 #bloco-specs .formatos-tabela .col-formato { width: 104px; }
 #bloco-specs .formatos-tabela .col-tipo { width: 100px; }
-#bloco-specs .formatos-tabela .col-giro { width: 176px; }
-#bloco-specs .formatos-tabela .col-estado { width: 156px; }
+/* F8: os quatro desenhos do giro numa linha so com o texto de 13 px ("270°" nunca desce): 196 px */
+#bloco-specs .formatos-tabela .col-giro { width: 196px; }
+/* F8 (texto minimo de 13 px): a etiqueta mais longa ("Falta: spec, tipo, giro") pede 146 px com 6 px de folga */
+#bloco-specs .formatos-tabela .col-estado { width: 166px; }
 #bloco-specs .formato-nome { display: block; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* F8: a medida do formato numa linha so ("1080 x" e "1920" nunca se separam) */
+#bloco-specs .formato-nome.formato-medida { white-space: nowrap; overflow-wrap: normal; }
 #bloco-specs .formato-origem { display: block; color: var(--text2); font-size: var(--t-12); }
 #bloco-specs .cel-nota { display: block; color: var(--text2); font-size: var(--t-12); margin-top: 4px; }
 #bloco-specs .cel-aviso { color: var(--warn); font-weight: 600; }
@@ -768,11 +784,12 @@ main { flex: 1; min-height: 0; display: flex; }
 #bloco-specs .cel-tipo .seg-compacto .botao-vista:first-child { border-radius: var(--raio-p) var(--raio-p) 0 0; }
 #bloco-specs .cel-tipo .seg-compacto .botao-vista:last-child { border-radius: 0 0 var(--raio-p) var(--raio-p); }
 #bloco-specs .seg-compacto + .seg-compacto { margin-top: 4px; }
-#bloco-specs .spec-valor-campo { color: var(--text2); font-size: 12px; }
+#bloco-specs .spec-valor-campo { color: var(--text2); font-size: var(--t-12); }
 /* F6 (1.5): cada botao do giro com o desenho do formato ja girado em cima do texto */
 #bloco-specs .giro-seg .giro-opcao {
   flex-direction: column; gap: 2px; height: auto; min-height: 44px; min-width: 36px; padding: 4px 4px;
 }
+#bloco-specs .giro-seg:not(.giro-sentido) { flex-wrap: nowrap; }
 #bloco-specs .giro-sentido .giro-opcao { padding: 4px 8px; }
 #bloco-specs .giro-desenho { display: block; width: 24px; height: 24px; flex: none; overflow: visible; }
 #bloco-specs .giro-desenho .giro-peca { fill: var(--card); stroke: var(--text2); stroke-width: 1; }
@@ -783,9 +800,9 @@ main { flex: 1; min-height: 0; display: flex; }
 #bloco-specs .giro-opcao[aria-pressed="true"] .giro-alto,
 #bloco-specs .giro-opcao[aria-pressed="true"] .giro-ponta { fill: var(--accent); }
 #bloco-specs .giro-opcao[aria-pressed="true"] .giro-arco { stroke: var(--accent); }
-#bloco-specs .giro-texto { font-size: 11px; line-height: 1.1; }
+#bloco-specs .giro-texto { font-size: var(--t-12); line-height: 1.1; }
 /* F6 (1.8): a etiqueta numa linha so */
-#bloco-specs .chip { white-space: nowrap; height: auto; min-height: 22px; padding: 2px 8px; line-height: 1.3; font-size: 11px; }
+#bloco-specs .chip { white-space: nowrap; height: auto; min-height: 22px; padding: 2px 6px; line-height: 1.3; font-size: var(--t-12); }
 #bloco-specs .chip-pronto { background: var(--ok-bg); color: var(--ok); }
 #bloco-specs .chip-falta { background: var(--warn-bg); color: var(--warn); }
 .spec-lista-janela { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 13px; overflow-wrap: anywhere; }
@@ -796,9 +813,6 @@ main { flex: 1; min-height: 0; display: flex; }
 /* na coluna estreita, o formato e a spec ganham espaco e os segmentados do tipo e do giro quebram a linha dentro da
    celula (flex-wrap), sem a pagina correr para o lado */
 @media (max-width: 1100px) {
-  #bloco-specs .formatos-tabela .col-formato { width: 80px; }
-  #bloco-specs .formatos-tabela .col-tipo { width: 92px; }
-  #bloco-specs .formatos-tabela .col-giro { width: 104px; }
   /* revisao da F6: a 1000 px a Spec fica com 88 px. Os botoes dela ("Confirmar os N", "Usar este valor") quebram a
      linha e cabem na celula, sem cobrir a coluna do tipo */
   #bloco-specs .cel-spec .botao-mini {
@@ -870,7 +884,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .quadro-linhas { display: grid; gap: 1px; min-width: 0; }
 .quadro-acao { font-size: var(--t-13); font-weight: 600; color: var(--text); }
 .quadro[aria-pressed="true"] .quadro-acao { color: var(--link); }
-.quadro-medida { color: var(--text2); font-size: 12px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.quadro-medida { color: var(--text2); font-size: var(--t-12); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .quadro.oculta .quadro-acao { color: var(--text2); }
 /* so para ver (sem escrita): o cartao nao convida ao clique, sem o circulo nem a frase da escolha */
 .quadro:disabled:not([aria-pressed="true"]) .quadro-circulo, .quadro:disabled:not([aria-pressed="true"]) .quadro-acao { display: none; }
@@ -895,7 +909,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .aviso-tela::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--bad); transform: translateY(-1px); }
 .parada-titulo { font-weight: 600; color: var(--bad); }
 .parada-texto { color: var(--text); max-width: 70ch; }
-.parada-camadas { color: var(--text2); font-size: 12px; }
+.parada-camadas { color: var(--text2); font-size: var(--t-12); }
 .especime {
   background: var(--card);
   border: 0;
@@ -904,7 +918,7 @@ main { flex: 1; min-height: 0; display: flex; }
   padding: 16px 18px 18px;
   margin-bottom: 12px;
 }
-.especime .rotulo-fonte { color: var(--text2); font-size: 12px; font-family: var(--fonte); }
+.especime .rotulo-fonte { color: var(--text2); font-size: var(--t-12); font-family: var(--fonte); }
 .especime .nome-fonte { font-weight: 600; font-size: var(--t-14); margin-bottom: 2px; font-family: var(--fonte); }
 .especime .amostra { font-size: 38px; line-height: 1.1; margin-top: 10px; overflow-wrap: anywhere; color: var(--text); }
 /* 0.9.2 (M10): a amostra com letra que a fonte nao tem avisa, para o DA nao achar que a fonte esta errada */
@@ -923,7 +937,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .peca.como-imagem .como-imagem-pixels { position: absolute; display: block; width: 100%; height: 100%; user-select: none; pointer-events: none; }
 .peca.como-imagem { outline: 1px dashed var(--accent-stroke); pointer-events: none; }
 /* no palco, o selo vai na etiqueta do elemento: fora dos pixels da camada, no tamanho da tela, e sai com ela no Ver limpo */
-.rotulo .etiqueta .selo-texto-imagem { margin-left: 6px; padding: 0 6px; line-height: 14px; font-size: 10px; vertical-align: 1px; }
+.rotulo .etiqueta .selo-texto-imagem { margin-left: 6px; padding: 0 6px; line-height: 16px; font-size: var(--t-12); vertical-align: 0; }
 .limpo .peca.como-imagem { outline: none; }
 
 /* ---------------------------------------------------------------- passo 2 */
@@ -981,7 +995,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .arvore button:is([aria-current="true"], [aria-pressed="true"]) .nome { font-weight: 600; }
 .arvore button:is([aria-current="true"], [aria-pressed="true"]) .funcao { color: var(--on-acao); }
 .arvore .nome { display: block; overflow-wrap: anywhere; color: inherit; }
-.arvore .funcao { display: block; margin-top: 1px; color: var(--text2); font-size: 12px; }
+.arvore .funcao { display: block; margin-top: 1px; color: var(--text2); font-size: var(--t-12); }
 /* a cor da classe de cada funcao: imagem, texto, marca e a peca inteira (o ponto na lista, nos botoes e no palco) */
 [data-classe="base"] { --cor-classe: var(--c-img); }
 [data-classe="texto"] { --cor-classe: var(--c-txt); }
@@ -997,7 +1011,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .detalhe > .sobretitulo { font-weight: 400; letter-spacing: 0; margin-bottom: 2px; }
 .detalhe h2 { font-size: var(--t-22); font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; margin-bottom: 14px; overflow-wrap: anywhere; }
 .detalhe dl { margin: 0; display: grid; grid-template-columns: 1fr; gap: 0; }
-.detalhe dt { color: var(--text2); font-size: 12px; padding-top: 10px; border-top: 1px solid var(--sep); }
+.detalhe dt { color: var(--text2); font-size: var(--t-12); padding-top: 10px; border-top: 1px solid var(--sep); }
 .detalhe dd { margin: 2px 0 10px; overflow-wrap: anywhere; }
 .detalhe .nota { line-height: 1.5; }
 
@@ -1046,8 +1060,8 @@ main { flex: 1; min-height: 0; display: flex; }
 /* 0.17.2: Tamanho em cima e Âncora embaixo, com a grade de pontos à esquerda e o texto à direita. Antes as duas iam
    lado a lado, a coluna do texto da Âncora espremia os botões de Tamanho e o nome deles quebrava por cima. Desde a
    F4 (0.32.0), Tamanho vem em 4 x 2, com a explicação entre o título e a grade */
-.funcao-ds-corpo { display: grid; gap: 14px; padding-top: 8px; }
-.bloco-ds .subtitulo { color: var(--text2); font-size: 12px; font-weight: 600; margin-bottom: 6px; }
+.funcao-ds-corpo { display: grid; gap: 14px; padding-top: 8px; container-type: inline-size; container-name: cartao-ds; }
+.bloco-ds .subtitulo { color: var(--text2); font-size: var(--t-12); font-weight: 600; margin-bottom: 6px; }
 /* F4 da critica de 10/12 (3.2): os 8 tamanhos a vista, em 4 x 2, cada um com o desenho do elemento num formato
    estreito e num largo. A explicacao fica entre o titulo e a grade: ao passar o mouse ela muda, sem sair da vista */
 .regras { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
@@ -1083,8 +1097,13 @@ main { flex: 1; min-height: 0; display: flex; }
 .opcao.regra[aria-pressed="true"] .desenho-elemento { fill: var(--on-acao); opacity: 0.95; }
 .opcao.regra[aria-pressed="true"] .desenho-pedido { stroke: var(--on-acao); }
 /* revisao da 0.32.0: mais forte que .explica (que vem depois): a explicação usa a largura toda e guarda três linhas,
-   e a grade não pula ao passar o mouse */
+   e a grade não pula ao passar o mouse. F8 (texto minimo de 13 px): a explicação mais longa (a da regra "cobre a
+   peça inteira") pede quatro linhas no cartão de 359 px (janela de 1280 para baixo); com 370 px ou mais, cabe em
+   três. Revisao da F8: a reserva de quatro linhas fica só no cartão estreito, e o largo guarda as três de antes */
 .explica.explica-regra { margin: 0 0 8px; min-height: calc(3 * 1.45em); max-width: none; line-height: 1.45; }
+@container cartao-ds (max-width: 399px) {
+  .explica.explica-regra { min-height: calc(4 * 1.45em); }
+}
 .explica.lendo { color: var(--text); }
 /* decisao do Duda em 11/12: o limite da imagem e do grafismo soltos, acima da explicacao */
 .bloco-ds .nota-parte-solta { margin: 0 0 6px; max-width: none; font-size: var(--t-12); }
@@ -1101,7 +1120,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .bloco-ancora > .grade-ancora { grid-column: 1; grid-row: 2 / span 2; }
 .bloco-ancora > :not(.subtitulo):not(.grade-ancora) { grid-column: 2; }
 .bloco-ancora .explica { max-width: none; }
-.explica { font-size: 12px; margin-top: 6px; max-width: 40ch; }
+.explica { font-size: var(--t-12); margin-top: 6px; max-width: 40ch; }
 .grade-ancora {
   display: grid;
   grid-template-columns: repeat(3, 28px);
@@ -1170,7 +1189,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .grade-funcoes { padding-top: 4px; }
 .explica-funcao {
   display: grid; margin: 0 0 14px; padding: 8px 10px; border: 1px dashed var(--stroke-forte); border-radius: 9px;
-  color: var(--text2); font-size: 12px; line-height: 1.45;
+  color: var(--text2); font-size: var(--t-12); line-height: 1.45;
 }
 /* F5: todas as linhas ficam empilhadas no mesmo lugar e so uma aparece. A caixa tem a altura da mais
    longa na largura de agora, e a grade embaixo nao se mexe. Vazia, a caixa e so o fio tracejado; com a explicacao, o
@@ -1195,7 +1214,7 @@ main { flex: 1; min-height: 0; display: flex; }
 /* F5 (2.5): os nomes das camadas escolhidas juntas, em texto corrido, e a saida logo embaixo */
 .nomes-escolhidas { margin: -6px 0 4px; overflow-wrap: anywhere; }
 .nota-varias { margin: 0 0 14px; font-size: var(--t-12); }
-.classe-funcao .subtitulo { color: var(--text2); font-size: 12px; font-weight: 600; margin: 2px 2px 6px; }
+.classe-funcao .subtitulo { color: var(--text2); font-size: var(--t-12); font-weight: 600; margin: 2px 2px 6px; }
 .opcoes-funcao, .opcoes-coberta { display: flex; flex-wrap: wrap; gap: 6px; }
 /* os botoes de funcao em chip; dentro das classes de funcao, com o ponto da cor da classe */
 .opcao {
@@ -1239,8 +1258,8 @@ main { flex: 1; min-height: 0; display: flex; }
   background: var(--card);
 }
 .campo textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.campo .ajuda { font-size: 12px; }
-.erro-campo { color: var(--bad); font-size: 12px; }
+.campo .ajuda { font-size: var(--t-12); }
+.erro-campo { color: var(--bad); font-size: var(--t-12); }
 .tirar { margin-top: 4px; }
 
 /* M7c, S4: a sugestao do Claude ao lado da funcao. Borda tracejada: e sugestao, nunca valor, ate o clique em Usar */
@@ -1255,17 +1274,17 @@ main { flex: 1; min-height: 0; display: flex; }
   animation: subir 0.25s var(--curva) both;
 }
 .sugestao-fonte { margin: 0 0 2px; }
-.sugestao-selo { color: var(--link); font-size: 12px; font-weight: 600; letter-spacing: 0.01em; overflow-wrap: anywhere; }
+.sugestao-selo { color: var(--link); font-size: var(--t-12); font-weight: 600; letter-spacing: 0.01em; overflow-wrap: anywhere; }
 .sugestao-linha { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 30px; }
 .sugestao-linha + .sugestao-linha { border-top: 1px solid var(--sep); padding-top: 6px; }
 .sugestao-info { display: grid; gap: 0; min-width: 0; }
 .sugestao-rotulo { color: var(--text2); font-size: var(--t-12); overflow-wrap: anywhere; }
 .sugestao-funcao { font-weight: 600; overflow-wrap: anywhere; }
 .alternativa .sugestao-funcao { font-weight: 500; }
-.sugestao .usar { flex: none; height: 28px; padding: 0 14px; font-size: 12px; }
+.sugestao .usar { flex: none; height: 28px; padding: 0 14px; font-size: var(--t-12); }
 .sugestao .usar:active:not(:disabled) { transform: scale(0.97); }
-.sugestao-em-uso { flex: none; color: var(--ok); font-size: 12px; font-weight: 600; }
-.sugestao-nota { font-size: 12px; margin-top: 2px; }
+.sugestao-em-uso { flex: none; color: var(--ok); font-size: var(--t-12); font-weight: 600; }
+.sugestao-nota { font-size: var(--t-12); margin-top: 2px; }
 .sugestao-resumo { margin-top: 12px; }
 .arvore .sugestao-arvore { display: block; margin-top: 1px; color: var(--link); font-size: var(--t-12); }
 .arvore .sugestao-arvore::before { content: ""; display: inline-block; width: 8px; height: 0; margin-right: 5px; border-top: 1px dashed currentColor; vertical-align: 3px; }
@@ -1283,7 +1302,7 @@ main { flex: 1; min-height: 0; display: flex; }
 }
 .chegaram[hidden] { display: none; }
 .chegaram-texto { flex: 1; min-width: 0; color: var(--text); }
-.chegaram .botao { flex: none; height: 28px; padding: 0 14px; font-size: 12px; }
+.chegaram .botao { flex: none; height: 28px; padding: 0 14px; font-size: var(--t-12); }
 
 /* camadas marcadas no KV e o ponto da ancora, no mundo do palco */
 /* F5 (2.4): a camada sob o mouse, fora das escolhidas, fica com a marca tracejada */
@@ -1376,7 +1395,7 @@ main { flex: 1; min-height: 0; display: flex; }
   background: transparent;
   color: var(--text3);
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--t-12);
   font-weight: 500;
   white-space: nowrap;
   transition: background-color 0.2s var(--curva), color 0.2s var(--curva), box-shadow 0.2s var(--curva);
@@ -1465,7 +1484,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .medida { color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1000 auto; }
 .controles { margin-left: auto; display: flex; align-items: center; gap: 2px; padding: 2px; flex: none; background: var(--track); border-radius: 8px; }
 /* o peso da letra fica o de antes: a barra de edicao foi medida com ele (a 1024 px os botoes cabem numa linha so) */
-.botao-vista { height: 28px; padding: 0 10px; font-size: 12px; border-color: var(--stroke-forte); }
+.botao-vista { height: 28px; padding: 0 10px; font-size: var(--t-12); border-color: var(--stroke-forte); }
 .botao-icone { width: 28px; padding: 0; }
 /* o botao ligado fora de um trilho: o tom azul claro com o anel */
 .botao-vista[aria-pressed="true"] { background: var(--tip-bg); border-color: var(--accent-stroke); color: var(--link); }
@@ -1490,7 +1509,10 @@ main { flex: 1; min-height: 0; display: flex; }
   border-bottom: 1px solid var(--sep);
   flex: none;
 }
-.cabecalho-texto { color: var(--text3); font-size: 12.5px; }
+/* F8 (texto minimo de 13 px): a frase quebra dentro dela e os botoes ficam juntos a direita, numa linha so (o palco
+   nao perde a altura de uma segunda fileira de botoes) */
+.cabecalho-texto { color: var(--text3); font-size: var(--t-13); flex: 1 1 200px; min-width: 0; }
+.trocar-arquivo > summary, .copiar-layout > summary { white-space: nowrap; }
 .cabecalho-arquivo { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
 .cabecalho-nota { color: var(--text2); font-size: var(--t-12); }
 .etiqueta-giro {
@@ -1501,7 +1523,7 @@ main { flex: 1; min-height: 0; display: flex; }
   border: 1px solid transparent;
   border-radius: 999px;
   background: var(--chip);
-  color: var(--text2);
+  color: var(--text2-sobre-chip);
   font-size: var(--t-12);
   white-space: nowrap;
 }
@@ -1565,7 +1587,7 @@ main { flex: 1; min-height: 0; display: flex; }
   align-items: center;
   gap: 8px;
   color: var(--text2);
-  font-size: 12px;
+  font-size: var(--t-12);
   pointer-events: none;
 }
 .limpo .aviso-apoio { display: none; }
@@ -1591,7 +1613,7 @@ main { flex: 1; min-height: 0; display: flex; }
   flex: none;
 }
 .var-palco-descricao { color: var(--text); font-weight: 500; }
-.var-palco-aviso { display: inline-flex; align-items: baseline; gap: 6px; color: var(--badge); font-size: 12px; }
+.var-palco-aviso { display: inline-flex; align-items: baseline; gap: 6px; color: var(--badge); font-size: var(--t-12); }
 .var-palco-aviso::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; transform: translateY(-1px); }
 .var-palco-aviso.forte { color: var(--bad); }
 /* M7b, D5: a decisao do DA e informacao, nunca alerta: a tinta neutra, com o valor a vista */
@@ -1606,11 +1628,13 @@ main { flex: 1; min-height: 0; display: flex; }
   background: var(--panel);
   border-left: 1px solid var(--sep);
 }
-.galeria-topo { padding: 14px 16px 10px; flex: none; }
+/* F8 (texto minimo de 13 px): menos respiro no topo e nas linhas do texto, para as quatro versoes seguirem inteiras
+   com a oferta aberta na janela de 1440 x 900 */
+.galeria-topo { padding: 12px 16px 8px; flex: none; }
 .galeria-topo h2 { font-size: var(--t-15); font-weight: 600; letter-spacing: -0.01em; margin-bottom: 4px; }
-.motivo-galeria { color: var(--text2); font-size: 12px; line-height: 1.45; margin-bottom: 6px; }
+.motivo-galeria { color: var(--text2); font-size: var(--t-12); line-height: 1.35; margin-bottom: 6px; text-wrap: pretty; }
 .motivo-galeria:empty { display: none; }
-.galeria-topo .nota { font-size: 12px; line-height: 1.45; color: var(--text3); }
+.galeria-topo .nota { font-size: var(--t-12); line-height: 1.35; color: var(--text3); text-wrap: pretty; }
 /* F7 (4.11, "Duas por linha"): os cartoes das versoes lado a lado, dois por linha, para as quatro versoes caberem juntas
    a vista. A galeria continua com 300 px; a ordem dos cartoes (e dos filhos de cada um) e a de antes */
 .variantes {
@@ -1671,7 +1695,7 @@ main { flex: 1; min-height: 0; display: flex; }
   flex: none;
   max-height: 45%;
   overflow: auto;
-  padding: 8px 10px 10px;
+  padding: 6px 10px 8px;
   border-top: 1px solid var(--sep);
   display: flex;
   flex-direction: column;
@@ -1692,13 +1716,13 @@ main { flex: 1; min-height: 0; display: flex; }
   box-shadow: 0 0 0 1px var(--stroke);
 }
 .oferta-texto { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.oferta-frase { font-size: 12px; line-height: 1.4; color: var(--text); overflow-wrap: anywhere; }
-.oferta-nota { font-size: 12px; line-height: 1.4; color: var(--text3); }
+.oferta-frase { font-size: var(--t-12); line-height: 1.4; color: var(--text); overflow-wrap: anywhere; }
+.oferta-nota { font-size: var(--t-12); line-height: 1.4; color: var(--text3); }
 .oferta-botao { align-self: flex-start; margin-top: 2px; }
 .var-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .var-numero { color: var(--text); font-size: var(--t-13); line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .var-descricao {
-  font-size: 12px;
+  font-size: var(--t-12);
   line-height: 1.35;
   color: var(--text2);
   overflow-wrap: anywhere;
@@ -1741,7 +1765,7 @@ main { flex: 1; min-height: 0; display: flex; }
   white-space: nowrap;
   border: 1px solid transparent;
   background: var(--chip);
-  color: var(--text2);
+  color: var(--text2-sobre-chip);
 }
 .selo:empty { display: none; }
 .selo::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.8; }
@@ -1844,7 +1868,7 @@ img.peca { user-select: none; pointer-events: none; }
   background: var(--float);
   color: var(--text);
   box-shadow: 0 0 0 1px var(--stroke);
-  font: 500 11px/1.35 var(--fonte);
+  font: 500 var(--t-12)/1.35 var(--fonte);
   padding: 2px 6px;
   border-radius: 5px 5px 5px 0;
   white-space: nowrap;
@@ -1928,7 +1952,7 @@ img.peca { user-select: none; pointer-events: none; }
      bloco vem depois do ponto (max-width 1100) para valer sobre ele */
   .selo-leitura[data-estado="erro"], .selo-leitura[data-estado="outro_laudo"] {
     flex: none; width: min(360px, 36vw); height: auto; max-width: none; padding: 4px 10px;
-    font-size: 12px; line-height: 1.35; text-align: left; border-radius: var(--raio-p); background: var(--bad-bg);
+    font-size: var(--t-12); line-height: 1.35; text-align: left; border-radius: var(--raio-p); background: var(--bad-bg);
     color: var(--bad); box-shadow: inset 0 0 0 1px var(--bad-stroke);
   }
   .selo-leitura[data-estado="outro_laudo"] { background: var(--chip); color: var(--text); box-shadow: inset 0 0 0 1px var(--stroke); }
@@ -2042,7 +2066,7 @@ img.peca { user-select: none; pointer-events: none; }
   padding: 0;
   border: 0;
   background: none;
-  font: 12px var(--fonte);
+  font: var(--t-12) var(--fonte);
   color: var(--link);
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -2066,7 +2090,7 @@ img.peca { user-select: none; pointer-events: none; }
 }
 .ajuda-painel[hidden] { display: none; }
 .ajuda-titulo { margin: 0 0 6px; font-weight: 600; color: var(--text); }
-.ajuda-lista { margin: 0 0 10px; padding-left: 18px; color: var(--text2); font-size: 12px; line-height: 1.5; }
+.ajuda-lista { margin: 0 0 10px; padding-left: 18px; color: var(--text2); font-size: var(--t-12); line-height: 1.5; }
 .ajuda-lista li + li { margin-top: 4px; }
 /* F7 (4.9): as quatro dicas dos gestos sem botao ficam a vista; o resto, recolhido em Mais dicas */
 .ajuda-mais { margin: -2px 0 10px; }
@@ -2075,7 +2099,7 @@ img.peca { user-select: none; pointer-events: none; }
   align-items: center;
   gap: 6px;
   height: 24px;
-  font-size: 12px;
+  font-size: var(--t-12);
   color: var(--link);
   cursor: pointer;
   list-style: none;
@@ -2126,7 +2150,7 @@ img.peca { user-select: none; pointer-events: none; }
    na tinta do texto, para nunca ler como um botao desligado (esses ficam no cinza da tinta 2, no fundo do chip) */
 .barra-edicao .bloco-nome { flex: none; white-space: nowrap; margin-right: 2px; font-weight: 600; color: var(--text); }
 /* F7 (4.8): o "pela" antes de Margem e Area segura: o par diz por onde os botoes de Posicao alinham */
-.barra-pela { flex: none; color: var(--text2); font-size: 12px; white-space: nowrap; }
+.barra-pela { flex: none; color: var(--text2); font-size: var(--t-12); white-space: nowrap; }
 /* F7 (4.8): Diminuir e Aumentar com o sinal do zoom (o nome no aria-label, a dica no title); 28 px em toda largura */
 .barra-grupo .botao-vista.botao-sinal { width: 28px; padding: 0; justify-content: center; }
 .barra-grupo .botao-sinal svg { width: 16px; height: 16px; flex: none; }
@@ -2142,7 +2166,7 @@ img.peca { user-select: none; pointer-events: none; }
   align-items: center;
   gap: 8px;
   height: 18px;
-  font-size: 12px;
+  font-size: var(--t-12);
   line-height: 18px;
   color: var(--text2);
   white-space: nowrap;
@@ -2153,7 +2177,7 @@ img.peca { user-select: none; pointer-events: none; }
   padding: 0;
   border: 0;
   background: none;
-  font: 12px var(--fonte);
+  font: var(--t-12) var(--fonte);
   line-height: 18px;
   color: var(--link);
   text-decoration: underline;
@@ -2198,7 +2222,7 @@ img.peca { user-select: none; pointer-events: none; }
 .tamanho-caixa input:disabled { cursor: not-allowed; }
 .tamanho-caixa:has(input:disabled) { background: var(--chip); border-color: transparent; color: var(--text2); }
 .tamanho-caixa:has(input[aria-invalid="true"]) { border-color: var(--bad); box-shadow: 0 0 0 3px var(--bad-bg); }
-.tamanho-unidade { color: var(--text2); font-size: 12px; }
+.tamanho-unidade { color: var(--text2); font-size: var(--t-12); }
 /* alinhar no quadro (M7b, D2): a referencia em dois botoes colados e os seis alvos, com o desenho do alinhamento e o
    nome escrito; a linha fica abaixo dos botoes do elemento, no mesmo eixo esquerdo (melhoria t4) */
 .barra-alinhar { order: 2; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
@@ -2206,7 +2230,7 @@ img.peca { user-select: none; pointer-events: none; }
    Alinhar pela no comeco da linha 2, uma largura igual nao alinhava nada e abria um vazio de 24 px antes da caixa do
    numero. Sem ela, o rotulo escondido abaixo de 1280 px tambem volta a medir 1 x 1 px, como todo texto so do leitor
    de tela */
-.barra-rotulo { color: var(--text2); font-size: 12px; }
+.barra-rotulo { color: var(--text2); font-size: var(--t-12); }
 .segmentado { display: inline-flex; }
 .segmentado .botao-vista { border-radius: 0; }
 .segmentado .botao-vista:first-child { border-radius: var(--raio-p) 0 0 var(--raio-p); }
@@ -2255,6 +2279,11 @@ img.peca { user-select: none; pointer-events: none; }
    e o selo so ganha reticencias quando nem ele cabe (o texto inteiro fica no title). O 1 px a mais a direita e a folga
    do arredondamento: com a largura exata do texto, o Chromium cortava a ultima letra */
 .mesa-info .medida { flex: 1 1 0; }
+/* F8 (texto minimo de 13 px): abaixo de 1280 px a barra do passo 4 nao cabe o chip e a exibicao juntos; o chip fica
+   inteiro e a exibicao sai (o texto inteiro segue no elemento, e o Ajustar e o 1:1 dizem a vista) */
+@media (max-width: 1279px) {
+  #passo-pecas .mesa-info .medida { display: none; }
+}
 /* F7 (4.10): o tamanho que o nome do arquivo ja diz sai da vista; a porcentagem da exibicao aparece antes do corte */
 .medida-repete { display: none; }
 .mesa-info .selo { padding-right: 9px; }
@@ -2272,7 +2301,7 @@ img.peca { user-select: none; pointer-events: none; }
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   color: var(--text2);
-  font-size: 12px;
+  font-size: var(--t-12);
 }
 @media (min-width: 1700px) {
   .ed-mensagem { height: 18px; -webkit-line-clamp: 1; }
@@ -2287,7 +2316,7 @@ img.peca { user-select: none; pointer-events: none; }
   flex: none;
   animation: entrar 0.2s var(--curva);
 }
-.editor-rotulo { font-weight: 600; font-size: 12px; }
+.editor-rotulo { font-weight: 600; font-size: var(--t-12); }
 .editor-texto textarea {
   width: 100%;
   min-height: 64px;
@@ -2301,14 +2330,14 @@ img.peca { user-select: none; pointer-events: none; }
 }
 .editor-texto textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .editor-texto textarea[aria-invalid="true"] { border-color: var(--bad); }
-.editor-texto .nota { font-size: 12px; }
+.editor-texto .nota { font-size: var(--t-12); }
 /* com o editor de texto aberto, o palco fica com o espaco: sem as miniaturas e so com a etiqueta do escolhido */
 .mesa-palco.escrevendo .membros { display: none; }
 .mesa-palco.escrevendo .rotulo:not(.destaque) .etiqueta { display: none; }
 .mesa-palco.escrevendo .editor-texto { grid-template-columns: minmax(0, 1fr) auto; align-items: start; column-gap: 12px; }
 .mesa-palco.escrevendo .editor-texto > :not(textarea):not(.editor-acoes) { grid-column: 1 / -1; }
 .mesa-palco.escrevendo .editor-texto textarea { min-height: 44px; }
-.erro-campo { color: var(--bad); font-size: 12px; }
+.erro-campo { color: var(--bad); font-size: var(--t-12); }
 .erro-campo:empty { display: none; }
 .editor-acoes { display: flex; justify-content: flex-end; gap: 8px; }
 /* ---------------------------------------------------------------- quebra de linha (M7b, C4)
@@ -2332,8 +2361,8 @@ img.peca { user-select: none; pointer-events: none; }
   animation: surgir 0.24s var(--curva);
 }
 .faixa-quebra[hidden] { display: none; }
-.faixa-quebra p { flex: 1; min-width: 0; font-size: 12px; line-height: 1.45; }
-.faixa-quebra .botao { height: 28px; font-size: 12px; }
+.faixa-quebra p { flex: 1; min-width: 0; font-size: var(--t-12); line-height: 1.45; }
+.faixa-quebra .botao { height: 28px; font-size: var(--t-12); }
 .botao-acento { background: var(--acao); border-color: var(--acao); color: var(--on-acao); font-weight: 600; }
 .botao-acento:hover:not(:disabled) { background: var(--acao-hover); border-color: var(--acao-hover); }
 .editor-quebra {
@@ -2347,7 +2376,7 @@ img.peca { user-select: none; pointer-events: none; }
 }
 .editor-quebra[hidden] { display: none; }
 .quebra-topo { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; }
-.quebra-topo .nota { font-size: 12px; }
+.quebra-topo .nota { font-size: var(--t-12); }
 .quebra-linhas {
   display: grid;
   gap: 2px;
@@ -2411,7 +2440,7 @@ img.peca { user-select: none; pointer-events: none; }
 .quebra-marca:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .quebra-marca.do-kv { border-color: transparent; background: var(--chip); color: light-dark(var(--text2), var(--text3)); }
 .quebra-pe { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.quebra-situacao { flex: 1; min-width: 0; color: var(--text2); font-size: 12px; }
+.quebra-situacao { flex: 1; min-width: 0; color: var(--text2); font-size: var(--t-12); }
 .rotulo.passa-da-borda { border: 1.5px dashed var(--bad); }
 .rotulo.passa-da-borda .etiqueta { background: var(--float); color: var(--bad); box-shadow: 0 0 0 1px var(--bad); }
 /* com o controle aberto, as miniaturas dos membros viram uma coluna ao lado do palco (revisao 2 do C): o DA ve a
@@ -2469,7 +2498,7 @@ img.peca { user-select: none; pointer-events: none; }
 .membros { flex: none; background: var(--panel); border-top: 1px solid var(--sep); padding: 8px 16px 10px; }
 .membros-topo { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 6px; }
 .membros-topo h2 { font-size: var(--t-13); font-weight: 600; letter-spacing: -0.01em; }
-.resumo-edicao { color: var(--text2); font-size: 12px; }
+.resumo-edicao { color: var(--text2); font-size: var(--t-12); }
 /* decisao 199 (0.10.0): cada arquivo legivel, com cerca de 200 px de altura, e o selo em palavras. O arquivo de edicao
    abre a faixa, com fio do acento; os outros abrem o "Ver grande" no clique, so para ver */
 .membros-lista { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x proximity; }
@@ -2612,7 +2641,7 @@ button.membro:active { transform: scale(0.98); }
 .tarefa { margin: 0 0 16px; padding: 14px 16px; background: var(--card); border: 0; box-shadow: 0 0 0 1px var(--stroke); border-radius: var(--raio-g); animation: surgir 0.24s var(--curva); }
 .tarefa-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .tarefa-texto { font-weight: 600; }
-.tarefa-detalhe { margin-top: 6px; color: var(--text2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.tarefa-detalhe { margin-top: 6px; color: var(--text2); font-size: var(--t-12); font-variant-numeric: tabular-nums; }
 .tarefa-detalhe:empty { display: none; }
 .tarefa-trilho { position: relative; height: 4px; margin-top: 10px; border-radius: 999px; background: var(--track-cartao); overflow: hidden; }
 .tarefa-barra { position: absolute; inset: 0; background: var(--accent); transform-origin: 0 50%; transform: scaleX(0.02); transition: transform 0.5s var(--curva); }
@@ -2654,12 +2683,12 @@ button.membro:active { transform: scale(0.98); }
 .linha-textos { display: grid; gap: 2px; min-width: 0; }
 .linha-nome { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .linha-medida { font-weight: 600; font-variant-numeric: tabular-nums; }
-.linha-giro { color: var(--text2); font-size: 12px; white-space: nowrap; }
-.linha-motivo { color: var(--text2); font-size: 12px; overflow-wrap: anywhere; }
+.linha-giro { color: var(--text2); font-size: var(--t-12); white-space: nowrap; }
+.linha-motivo { color: var(--text2); font-size: var(--t-12); overflow-wrap: anywhere; }
 /* 0.9.6 (aprovacao soberana): o aviso que o DA aceitou, discreto e sem cor de erro */
 .linha-aviso-aceito, .detalhe-aviso-aceito {
   display: block; padding-left: 8px; border-left: 2px solid var(--stroke-forte); color: var(--text2);
-  font-size: 12px; overflow-wrap: anywhere;
+  font-size: var(--t-12); overflow-wrap: anywhere;
 }
 .detalhe-aviso-aceito { max-width: 60ch; margin: 0; }
 .conta-mudancas { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; background: var(--tip-bg); color: var(--link); font-size: var(--t-12); font-weight: 600; white-space: nowrap; }
@@ -2682,7 +2711,7 @@ button.membro:active { transform: scale(0.98); }
   border-radius: 999px;
   border: 1px solid transparent;
   background: var(--chip);
-  color: var(--text2);
+  color: var(--text2-sobre-chip);
   font-size: var(--t-12);
   font-weight: 600;
   white-space: nowrap;
@@ -2694,16 +2723,37 @@ button.membro:active { transform: scale(0.98); }
 /* n 225: a familia sem confirmacao (o render pula, o aprovar recusa) pede atencao como o render que falta */
 .chip-desatualizado, .chip-pede_render,
 .chip-familia_sem_confirmacao { background: var(--warn-bg); color: var(--warn); }
+/* F8 (5.6): no passo 5 o ambar quer dizer "pede render"; a familia sem confirmacao (a acao fica em Familias, e o
+   motivo da linha diz qual) fica no neutro do "Sem layout" (decisao 246, 3: cinza sem acao) */
+#lista-formatos .chip-familia_sem_confirmacao,
+#formato-detalhe .chip-familia_sem_confirmacao { background: var(--chip); color: var(--text2-sobre-chip); }
 .chip-aprovacao_caida { background: var(--bad-bg); color: var(--bad); }
-.chip-sem_derivacao { color: var(--text2); }
-.etiqueta-painel { font-size: var(--t-12); color: var(--text2); white-space: nowrap; }
-.etiqueta-painel.pede { color: var(--warn); font-weight: 600; }
-.etiqueta-painel.pode { color: var(--link); font-weight: 600; }
+.chip-sem_derivacao { color: var(--text2-sobre-chip); }
+/* F8 (5.6): um chip so por linha, e a cor diz a acao. Ambar: pede render (layout pronto, render desatualizado ou
+   interrompido, aprovacao que caiu sem render em dia). Azul: pode aprovar (renderizado, aprovacao que caiu com o render
+   em dia). Estas duas regras vem depois das da situacao para valer sobre elas */
+.chip.chip-pede { background: var(--warn-bg); color: var(--warn); }
+/* o azul do pode aprovar um tom acima do --tip-bg (o fundo da linha aberta), sem contorno (nao parece botao), e o texto
+   puxado para o --text (mais contraste nos dois temas). O mesmo chip na linha, na linha aberta e no detalhe */
+.chip.chip-pode {
+  background: color-mix(in srgb, var(--tip-bg) 88%, var(--link));
+  color: light-dark(color-mix(in srgb, var(--link) 82%, var(--text)), color-mix(in srgb, var(--link) 45%, var(--text)));
+}
+.chip.chip-sem-acao { background: var(--chip); color: var(--text2-sobre-chip); }
+/* o resumo do topo e a legenda das cores: o ponto do chip antes do que pede render e do que pode ser aprovado. Cada
+   parte numa peca so */
+#painel-resumo { text-wrap: pretty; }
+.resumo-parte { white-space: nowrap; }
+.resumo-pede::before, .resumo-pode::before {
+  content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; vertical-align: 2px;
+}
+.resumo-pede::before { background: var(--warn); }
+.resumo-pode::before { background: var(--link); }
 
 /* o historico, so para leitura: uma linha do tempo discreta */
 .historico { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--sep); }
 .historico h2 { font-size: var(--t-13); font-weight: 600; color: var(--text2); margin-bottom: 4px; }
-.historico-nota { font-size: 12px; margin-bottom: 12px; }
+.historico-nota { font-size: var(--t-12); margin-bottom: 12px; }
 .historico-versoes { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 1px solid var(--stroke-forte); display: grid; gap: 12px; }
 .historico-versoes .vazio { color: var(--text2); }
 .versao { position: relative; display: grid; gap: 1px; }
@@ -2711,14 +2761,14 @@ button.membro:active { transform: scale(0.98); }
 .versao:first-child::before { background: var(--accent); border-color: var(--accent); }
 .versao-topo { display: flex; align-items: baseline; gap: 10px; }
 .versao-numero { font-weight: 600; font-variant-numeric: tabular-nums; }
-.versao-data, .versao-origem, .versao-formatos { color: var(--text2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.versao-data, .versao-origem, .versao-formatos { color: var(--text2); font-size: var(--t-12); font-variant-numeric: tabular-nums; }
 .versao-formatos { color: var(--text3); }
 
 /* o detalhe do formato escolhido */
-.formato-detalhe { min-height: 0; overflow: auto; padding: 28px 24px 32px; background: var(--panel); border-left: 1px solid var(--sep); display: flex; flex-direction: column; gap: 14px; }
+.formato-detalhe { min-height: 0; overflow: auto; scrollbar-gutter: stable; padding: 28px 24px 32px; background: var(--panel); border-left: 1px solid var(--sep); display: flex; flex-direction: column; gap: 14px; }
 .detalhe-formato-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .detalhe-formato-nome { font-size: var(--t-22); font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-.detalhe-giro { color: var(--text2); font-size: 12px; }
+.detalhe-giro { color: var(--text2); font-size: var(--t-12); }
 .detalhe-motivo { color: var(--text); max-width: 60ch; }
 .antes-depois { margin: 0; display: grid; gap: 8px; }
 .ad-quadro { position: relative; justify-self: start; overflow: hidden; border-radius: 6px; background-color: var(--stage); background-image: radial-gradient(var(--dot) 1px, transparent 1.3px); background-size: 12px 12px; box-shadow: var(--paper); animation: entrar 0.3s var(--curva); }
@@ -2730,7 +2780,7 @@ button.membro:active { transform: scale(0.98); }
 .caixa-antes { border: 1.5px dashed #b3261e; background: rgba(179, 38, 30, 0.06); }
 .caixa-depois { border: 1.5px solid var(--acao); background: rgba(0, 113, 227, 0.1); }
 .ad-caixas:has(.realce) > :not(.realce) { opacity: 0.25; }
-.ad-legenda { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; color: var(--text2); font-size: 12px; }
+.ad-legenda { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; color: var(--text2); font-size: var(--t-12); }
 .ad-origem { flex-basis: 100%; color: var(--text3); font-weight: 500; }
 .ad-antes, .ad-depois { display: inline-flex; align-items: center; gap: 6px; }
 .ad-antes::before, .ad-depois::before { content: ""; width: 14px; height: 9px; border-radius: 1px; }
@@ -2738,8 +2788,8 @@ button.membro:active { transform: scale(0.98); }
 .ad-depois::before { border: 1.5px solid var(--acao); }
 .mudou { padding-top: 14px; border-top: 1px solid var(--sep); }
 .mudou-topo { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
-.mudou h3 { font-size: 12px; font-weight: 600; color: var(--text2); margin: 0; }
-.mudou-versao { color: var(--text2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.mudou h3 { font-size: var(--t-12); font-weight: 600; color: var(--text2); margin: 0; }
+.mudou-versao { color: var(--text2); font-size: var(--t-12); font-variant-numeric: tabular-nums; }
 .mudou-itens { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
 .mudou-item { padding-left: 2px; animation: subir 0.3s var(--curva) both; }
 .mudou-item::marker { color: var(--text2); font-variant-numeric: tabular-nums; }
@@ -2757,7 +2807,7 @@ button.membro:active { transform: scale(0.98); }
 .final-caixa.carregando { position: relative; overflow: hidden; background: var(--sep); }
 .final-caixa img { display: block; width: auto; height: auto; max-width: 100%; max-height: 132px; object-fit: contain; box-shadow: var(--paper-p); }
 .confirmacao-larga .confirmacao-texto { max-width: 72ch; }
-.final-legenda { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 12px; }
+.final-legenda { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: var(--t-12); }
 .final-nome { font-weight: 600; font-variant-numeric: tabular-nums; }
 .final-tipo { color: var(--text2); font-size: var(--t-12); font-weight: 600; letter-spacing: 0.04em; }
 
@@ -2780,7 +2830,7 @@ button.membro:active { transform: scale(0.98); }
 .sentido-opcao:hover { border-color: var(--text2); }
 .sentido-opcao:active { transform: scale(0.98); }
 .sentido-opcao[aria-pressed="true"] { border-color: var(--accent); background: var(--tip-bg); box-shadow: inset 0 0 0 1px var(--accent); }
-.sentido-opcao-texto { color: var(--text2); font-size: 12px; max-width: 30ch; }
+.sentido-opcao-texto { color: var(--text2); font-size: var(--t-12); max-width: 30ch; }
 .figura-giro .giro-peca { fill: var(--card); stroke: var(--text); stroke-width: 1.5; }
 .figura-giro .giro-topo { fill: var(--accent); }
 .figura-giro .giro-seta { fill: none; stroke: var(--text); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
@@ -2796,7 +2846,7 @@ button.membro:active { transform: scale(0.98); }
    como imagem e os valores do lote de specs. Da 0.19.0 em diante, sem o registro do padrao da marca (nº213). */
 .registro-extra { display: grid; gap: 18px; }
 .registro-grupo-topo { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
-.registro-grupo h3 { font-size: 12px; font-weight: 600; color: var(--text2); margin: 0; }
+.registro-grupo h3 { font-size: var(--t-12); font-weight: 600; color: var(--text2); margin: 0; }
 .registro-conta { color: var(--text2); font-size: var(--t-12); font-variant-numeric: tabular-nums; }
 @media (min-width: 900px) {
   .registro-extra { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); column-gap: 28px; }
@@ -2876,28 +2926,44 @@ button.membro:active { transform: scale(0.98); }
      botoes e os 12 px entre os blocos (672 px);
    - linha 2 (Posicao, 889 px com os nomes): ate 888 px, 7 px de folga (841 px); ate 840 px, 6 px e 4 px entre os
      botoes (815 px); ate 814 px, os seis de alinhar ficam so com o desenho (444 px).
-   Assim o Apagar e o Na base nao descem sozinhos para uma linha so deles; o nome segue no title e no leitor de tela */
-@container barra (max-width: 838px) {
+   Assim o Apagar e o Na base nao descem sozinhos para uma linha so deles; o nome segue no title e no leitor de tela.
+   F8 (texto minimo de 13 px): a letra maior pede mais largura; os limites sobem na mesma conta (linha 1: 872, 838
+   e 723 px, este com 4 px de folga e 4 px entre os botoes; linha 2: 934, 888 e 860 px), medidos na maquete da F8.
+   Revisao da F8: com a galeria aberta na janela de 1440 (844 px de miolo), os seis nomes de Posicao saiam da vista,
+   e a nº245 os quer a vista ali. De 835 a 860 px, 4 px de folga nos botoes da linha 2 (828 px com os nomes); os
+   nomes saem so ate 834 px, e ali Margem e Area segura ficam com os 6 px da maquete */
+@container barra (max-width: 872px) {
   .barra-grupo .botao-vista { padding: 0 7px; }
 }
-@container barra (max-width: 802px) {
+@container barra (max-width: 838px) {
   .barra-grupo .bloco-nome { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .barra-grupo .alinhar-texto .botao-vista { width: 24px; padding: 0; }
 }
-@container barra (max-width: 695px) {
-  .barra-grupo .botao-vista { padding: 0 5px; }
+@container barra (max-width: 723px) {
+  .barra-grupo .botao-vista { padding: 0 4px; }
+  .barra-grupo .barra-bloco, .barra-grupo .campo-tamanho { gap: 4px; }
   .barra-grupo .alinhar-texto .botao-vista { width: 24px; padding: 0; }
 }
-@container barra (max-width: 888px) {
+@container barra (max-width: 934px) {
   .barra-alinhar .botao-vista { padding: 0 7px; }
 }
-@container barra (max-width: 840px) {
+@container barra (max-width: 888px) {
   .barra-alinhar .botao-vista { padding: 0 6px; }
   .barra-alinhar .barra-bloco { gap: 4px; }
 }
-@container barra (max-width: 814px) {
+@container barra (min-width: 835px) and (max-width: 860px) {
+  .barra-alinhar .botao-vista { padding: 0 4px; }
+}
+@container barra (max-width: 834px) {
   .barra-edicao .botao-alinhar { position: relative; width: 28px; padding: 0; }
   .barra-edicao .botao-alinhar .rotulo-botao { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+/* F8 (texto minimo de 13 px): com a galeria de versoes aberta na janela de 1024 (a barra tem 428 px de miolo ali), a
+   linha de Posicao pedia 432 px com a letra de 13 px e descia o ultimo bloco. Menos folga em Margem e Area segura e
+   4 px entre os blocos: 418 px, a mesma linha de antes */
+@container barra (max-width: 480px) {
+  .barra-alinhar { gap: 4px; }
+  .barra-alinhar .botao-vista:not(.botao-alinhar) { padding: 0 4px; }
 }
 
 /* o alto contraste do Windows tira o fundo e a sombra: o escolhido ganha o contorno do sistema e o cartao a borda */

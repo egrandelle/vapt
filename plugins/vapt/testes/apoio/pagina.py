@@ -672,11 +672,11 @@ def confirmar_familias(pg, teto=8):
 
 
 def legivel_perto_do_salvar(pg):
-    """O aviso do rodape: visivel na janela, em letra de 12 px ou mais, sem corte, e na mesma faixa do botao."""
+    """O aviso do rodape: visivel na janela, em letra de 13 px ou mais (0.36.0), sem corte, na faixa do botao."""
     return pg.evaluate('''() => { const n = document.getElementById("aviso-acoes"), b = document.getElementById("salvar-seguir");
       if (!n || n.hidden) return "escondido";
       const s = getComputedStyle(n), r = n.getBoundingClientRect(), rb = b.getBoundingClientRect();
-      if (parseFloat(s.fontSize) < 12) return "letra " + s.fontSize;
+      if (parseFloat(s.fontSize) < 13) return "letra " + s.fontSize;
       if (r.width < 120 || r.height < 12) return "pequeno " + r.width + "x" + r.height;
       if (r.left < 0 || r.right > innerWidth + 1 || r.top < 0 || r.bottom > innerHeight + 1) return "fora da janela";
       if (n.scrollWidth > n.clientWidth + 2) return "cortado";

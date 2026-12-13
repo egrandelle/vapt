@@ -120,8 +120,8 @@ FOTO_JANELA_ABERTA = {
         'cabecalho': CABECALHO_SEM_COPIA,
         'aviso': AVISO_LAYOUT_MUDOU,
         'selo_do_palco': SELO_EDITADO,
-        # hoje a mensagem da edicao fica a da copia na origem, mesmo com o DA de volta ao destino
-        'mensagem': copiado('1080x1350', '1080x1920'),
+        # 0.36.0 (decisao 246, 6): a frase embaixo da barra era da familia de origem; de volta ao destino, ela sai
+        'mensagem': '',
         'nota': NOTA_DA_GALERIA,
         'rodape': ''},
     'destino gravado': {

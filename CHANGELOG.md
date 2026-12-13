@@ -2,6 +2,58 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.36.0 (13/12/2026): Passo 5 e acabamento
+
+Fatia F8 da crítica da tela, aprovada pelo Duda em 13/12 depois da maquete. Só a página muda. Nenhum texto do servidor muda e nenhuma regra muda. A forma nova revisa a forma da nº245 e as frases de gravação da página, e fica registrada como nº246.
+
+- Histórico do passo 5:
+  - o título passa a "Histórico de salvamentos". Antes era "Versões do briefing";
+  - a nota passa a "Só para consulta. São os salvamentos do briefing, o mais novo em cima. O rascunho não entra aqui.";
+  - cada item se chama "Salvamento N". Em "O que mudou", o detalhe diz "Salvamento N, data";
+  - sem nenhum salvamento, a página diz "Nenhum salvamento ainda.";
+  - quando o salvamento não registrou os formatos, a linha deles sai do item. "Versão de teste", que vem do servidor, fica.
+- Prévia do passo 5:
+  - a prévia e a imagem do render ocupam a altura útil do painel, com lugar para "O que mudou". Antes a altura parava em 300 px;
+  - quando a janela muda, ou quando um aviso no topo muda a altura do painel, a caixa muda junto. A prévia muda de tamanho no lugar, sem ser montada de novo, e o leitor de tela não lê o texto dela. A rolagem e o foco ficam onde estavam;
+  - nos jobs medidos, o painel não rola de lado nem para baixo em 1280 x 720, 1280 x 800, 1440 x 900 e 1920 x 1080. Com muitas mudanças em "O que mudou", ou numa janela baixa, o painel rola para baixo, como antes;
+  - o quadro vazio do formato sem layout usa a mesma caixa.
+- Um estado por linha:
+  - cada formato tem um chip só. As etiquetas separadas "Pede render", "Pode aprovar" e "Falta o tipo de arquivo" saem;
+  - o formato com o layout pronto diz "Pronto para render". Os outros seguem com o nome que vem do servidor;
+  - a cor diz a ação: âmbar pede render, azul pode aprovar e verde está aprovado. O cinza fica para o formato que só a falta do tipo de arquivo segura e, no passo 5, para "Falta confirmar a família";
+  - o chip leva a ação, "Pede render" ou "Pode aprovar", na dica do mouse e num texto para o leitor de tela;
+  - o resumo do topo ganha o ponto âmbar antes do que pede render e o azul antes do que pode ser aprovado. Cada parte fica inteira numa linha;
+  - a falta do tipo de arquivo vai para o motivo da linha: "Falta o tipo de arquivo. Escolha JPEG ou PNG em O que eu li, nos valores de spec.";
+  - na linha aberta, o chip fica igual ao das outras linhas, sem contorno.
+- Falha de gravação:
+  - a falha fica no selo do rodapé, cada uma com a sua frase:
+    - sem resposta do Vapt: "O Vapt não está respondendo. Confira se a janela do Vapt está aberta. A próxima escolha tenta de novo.". A dica do mouse junta "Se a falha continuar, feche esta janela e peça ao Claude para abrir a tela de novo.";
+    - recusa sem motivo: "O Vapt não aceitou a última escolha. Feche esta janela e peça ao Claude para abrir a tela de novo.". A página deixa de tentar sozinha;
+    - recusa com o motivo do servidor: "A última escolha não foi salva. O motivo está no aviso, acima dos botões.";
+    - leitura do rascunho que falha ao abrir a tela: "A tela não conseguiu ler o rascunho. Feche esta janela e peça ao Claude para abrir a tela de novo.";
+    - erro do Vapt depois das tentativas, e releitura do rascunho que falha: "Não foi possível salvar a última escolha. Ela continua na tela. Faça uma mudança para tentar de novo.", a frase de antes;
+  - o aviso acima dos botões fica só para o clique recusado, para a cópia ou as folhas que mudaram e para a recusa com o motivo do servidor, que começa por "A sua última escolha não foi salva.";
+  - quando o Vapt não responde a um clique, o aviso diz "O Vapt não está respondendo. Confira se a janela do Vapt está aberta. Se ela foi fechada, peça ao Claude para abrir a tela de novo.";
+  - a espera das Famílias e a dica do rodapé dizem só "As famílias esperam a sua última escolha ser salva.". Com o motivo do servidor, a espera segue com ele;
+  - a escolha nova tira a frase da falha velha, e o selo diz "Salvando no rascunho";
+  - depois de um clique com a escolha sem salvar, o selo diz "O clique não foi registrado porque a sua última escolha não foi salva." enquanto o Vapt tenta de novo ou o aviso mostra o motivo. Fora disso, o selo segue com o que fazer, e a dica do mouse leva as duas frases;
+  - saem do aviso "A tela perdeu a conexão com o Vapt.", "Ela continua na tela, e o Vapt tenta salvar de novo sozinho." e "Ela continua na tela. Faça uma mudança para salvar de novo.".
+- Texto:
+  - todo texto que o DA lê tem pelo menos 13 px. Antes havia notas, etiquetas, legendas e o selo de erro com 10, 11 e 12 px;
+  - os sinais dentro de círculo e o texto da peça no palco ficam como estão;
+  - para caber com a letra maior, a coluna do giro na tabela do passo 1 passa a 196 px e a do estado a 166 px. Abaixo de 1280 px, a medida acima do palco ("exibição em N%, ajustada") sai da vista e deixa o lugar para o selo;
+  - com a galeria aberta em 1440 x 900, os seis nomes de Posição seguem à vista na barra do passo 4, com os botões um pouco mais justos. Nas barras mais estreitas, Margem e Área segura ficam com a folga da maquete;
+  - no Design system, a explicação da regra guarda três linhas. No cartão estreito, da janela de 1280 para baixo, guarda quatro, porque a explicação mais longa pede quatro ali. A grade não pula ao passar o mouse nas regras;
+  - as medidas de antes continuam: a barra do passo 4 com 149 px numa linha em 1024, o título do passo 5 numa linha em 1440, as quatro versões da galeria inteiras em 1440 x 900 com e sem a oferta, a regra do passo 3 em 3 linhas no cartão largo e o rodapé com 46 e 68 px;
+  - em 1280 x 720, o palco do passo 4 pode ficar mais baixo, porque a nota dos cartões de "Como fica em cada arquivo" ganha uma linha. No job medido, são 24 px a menos (de 103 para 79 px).
+- Sobras:
+  - na tabela do passo 1, a medida do formato ("1080 x 1920") fica numa linha, e os quatro botões do giro também. Até 1100 px, "Fontes do job" vai para baixo da tabela;
+  - a frase embaixo da barra do passo 4 sai quando a escolha muda ou quando outra família abre;
+  - enquanto a prévia não chega, a dica de "Área segura" diz "Espere a prévia desta família chegar. Depois dela, a tela mostra se há área segura.", e o botão fica desligado. Quando o Desfazer da cópia não é salvo de primeira, a prévia vem depois que a próxima tentativa salvar;
+  - a nota da oferta fica no singular com um elemento: "Sai de todos os arquivos desta família.";
+  - no tema escuro, o texto cinza dos chips passa de 4,4:1 para 5,1:1 de contraste.
+- Fica de fora: o servidor e as regras; as frases "A sua última mudança ainda não foi salva no rascunho. Espere o Vapt salvar." e "Salve sua última escolha antes de pedir o trabalho."; a dica da Área segura quando a prévia falha; o selo do topo do passo 4 cortado em 1024; o limite de linhas na nota dos cartões de "Como fica em cada arquivo"; e o aviso que cobre "Como editar" no passo 4, que fica como na 0.35.0, por decisão do Duda.
+
 ## 0.35.0 (12/12/2026): Barra de edição e ajuda
 
 Fatia F7 da crítica da tela, aprovada pelo Duda em 12/12 depois da maquete. Só a página do passo 4 muda. Nenhum texto do servidor muda e nenhuma regra muda. A forma nova revisa a forma da nº210, da nº162 e da nº164, e fica registrada como nº245.

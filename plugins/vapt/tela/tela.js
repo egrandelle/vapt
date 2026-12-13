@@ -413,6 +413,15 @@
     salvo: 'Salvo no rascunho',
     erro: 'Não foi possível salvar a última escolha. Ela continua na tela, e o Vapt tenta de novo sozinho.',
     erro_parado: 'Não foi possível salvar a última escolha. Ela continua na tela. Faça uma mudança para tentar de novo.',
+    // F8 (T4): a janela do Vapt fora (status 0, sem resposta nenhuma). A mudanca nova tenta de novo (mudouRascunho); o
+    // caminho de quando a falha continua fica no title (SE_A_FALHA_CONTINUAR)
+    sem_resposta: 'O Vapt não está respondendo. Confira se a janela do Vapt está aberta. A próxima escolha tenta de novo.',
+    // F8 (T4): a recusa sem motivo do servidor (a da seguranca): tentar de novo nao resolve, e a pagina nao tenta
+    recusada: 'O Vapt não aceitou a última escolha. Feche esta janela e peça ao Claude para abrir a tela de novo.',
+    // F8 (T4): a recusa com motivo do servidor (o PSD relido): o motivo, com o que fazer, fica no aviso acima dos botoes
+    com_motivo: 'A última escolha não foi salva. O motivo está no aviso, acima dos botões.',
+    // F8 (T4): a leitura do rascunho na abertura falhou: sem ela nada grava (rascunho.espera fica nulo)
+    leitura: 'A tela não conseguiu ler o rascunho. Feche esta janela e peça ao Claude para abrir a tela de novo.',
     outro_laudo: 'O PSD foi lido de novo, e as escolhas antigas ficaram de fora. Comece pelas versões desta leitura.'
   };
   const NOTA_GALERIA_RASCUNHO = 'Escolha uma versão para começar. A escolha fica salva no rascunho.';
@@ -456,7 +465,10 @@
        aplicando }, ou null com o campo fechado */
     noPalco: null,
     /* revisao 1 da fase D: o tamanho de cada um quando o grupo de tamanhos diferentes foi escolhido (o 100 do campo) */
-    baseGrupo: null };
+    baseGrupo: null,
+    /* revisao da F8: a familia cujo Desfazer da copia nao gravou e ficou sem previa (gravarODesfazerDaCopia); a
+       gravacao que da certo depois a pede */
+    previaDevida: null };
   /* M7b, D2: os botoes de alinhar no quadro, o alvo de cada um e a frase depois do alinhamento */
   const ALINHAR = { 'ed-al-esquerda': 'margem_esquerda', 'ed-al-centro': 'centro_horizontal',
     'ed-al-direita': 'margem_direita', 'ed-al-topo': 'topo', 'ed-al-meio': 'centro_vertical', 'ed-al-base': 'base' };
@@ -585,6 +597,7 @@
      (vapt.tela.atos.SEM_FAMILIAS) */
   const DICA_SEM_FAMILIAS = V.textos.dica_sem_familias;
   const DICA_GRAVANDO = 'Salvando as suas escolhas. As famílias aparecem logo depois.';
+  const DICA_ESPERA_SALVAR = 'As famílias esperam a sua última escolha ser salva.';
   /* curto para caber em duas linhas no rodape a 1280 px (revisao do M7b, fase B) */
   const AVISO_SALVO = 'O briefing está salvo. Cada formato parte agora das famílias que você confirmou. ' +
     'O render e a aprovação ficam no passo 5.';
@@ -662,7 +675,8 @@
   }
   /* revisao 0.9.3: o aviso do rodape, ao lado de "Salvar e seguir": o motivo da recusa do ato ou da gravacao que
      falhou, em frase legivel em qualquer largura. O selo continua; este aviso fica perto do botao */
-  const AVISO_SEM_CONEXAO = 'A tela perdeu a conexão com o Vapt. Confira se a janela do Vapt continua aberta. ' +
+  // F8 (T4): comeca como o selo do rodape na mesma falha (TEXTO_RASCUNHO.sem_resposta)
+  const AVISO_SEM_CONEXAO = 'O Vapt não está respondendo. Confira se a janela do Vapt está aberta. ' +
     'Se ela foi fechada, peça ao Claude para abrir a tela de novo.';
   const AVISO_RECUSA_SEM_MOTIVO = 'O Vapt não aceitou este clique. Feche esta janela e peça ao Claude para abrir ' +
     'a tela de novo.';
@@ -692,14 +706,31 @@
     const antes = raiz.dataset.rascunho;
     raiz.dataset.rascunho = situacao;
     const selo = document.getElementById('selo');
-    selo.textContent = situacao === 'erro' && rascunho.tentativas >= REPETIR_RASCUNHO_MS.length ?
-      TEXTO_RASCUNHO.erro_parado : TEXTO_RASCUNHO[situacao];
-    selo.title = selo.textContent; // 0.9.2 (B6): na janela estreita (desde a 0.13.0, abaixo de 1100 px) o selo e um ponto, e a frase fica no title
+    selo.textContent = situacao === 'erro' ? textoDoErro() : TEXTO_RASCUNHO[situacao];
+    // 0.9.2 (B6): na janela estreita (desde a 0.13.0, abaixo de 1100 px) o selo e um ponto, e a frase fica no title
+    selo.title = situacao === 'erro' ? tituloDoErro() : selo.textContent;
     selo.dataset.estado = situacao;
     // "Confirmar família" segue o rascunho gravado: desliga no erro e volta quando ele grava
     if ((antes === 'erro') !== (situacao === 'erro') && typeof atualizarBotaoFamilia === 'function' && vista.familia) {
       atualizarBotaoFamilia();
     }
+  }
+  /* F8 (T4): a falha da gravacao mora so no selo do rodape. A frase segue o que aconteceu: a leitura da abertura que
+     falhou, a recusa com motivo do servidor (o motivo fica no aviso acima dos botoes, com o que fazer), a janela do
+     Vapt fora (status 0), a recusa sem motivo e o erro do Vapt (5xx). O selo so diz que o Vapt tenta sozinho enquanto
+     ha tentativa por vir; depois delas, o erro do Vapt volta ao "Faca uma mudanca" de sempre */
+  const SE_A_FALHA_CONTINUAR = 'Se a falha continuar, feche esta janela e peça ao Claude para abrir a tela de novo.';
+  function textoDoErro() {
+    const e = rascunho.erro || {};
+    if (rascunho.leituraFalhou) return TEXTO_RASCUNHO.leitura;
+    if (rascunho.recusada && rascunho.avisoNoRodape) return TEXTO_RASCUNHO.com_motivo;
+    if (e.status === 0) return TEXTO_RASCUNHO.sem_resposta;
+    if (e.status >= 400 && e.status < 500 && !e.motivo) return TEXTO_RASCUNHO.recusada;
+    return rascunho.tentativas >= REPETIR_RASCUNHO_MS.length ? TEXTO_RASCUNHO.erro_parado : TEXTO_RASCUNHO.erro;
+  }
+  function tituloDoErro() {
+    const t = textoDoErro();
+    return t === TEXTO_RASCUNHO.sem_resposta ? t + ' ' + SE_A_FALHA_CONTINUAR : t;
   }
   function lerRascunho() {
     if (!escrita) return Promise.resolve(null);
@@ -712,8 +743,17 @@
       CAMPOS_P2.forEach(function (k) { p2[k] = (r.rascunho && r.rascunho[k]) || {}; });
       p1.quadro = (r.rascunho && r.rascunho.quadro) || null;
       p1.rotacoes = (r.rascunho && r.rascunho.rotacoes) || {};
+      rascunho.erro = null;
+      rascunho.leituraFalhou = false;
       marcarRascunho(r.de_outro_laudo ? 'outro_laudo' : 'pronto');
-    }).catch(function () { marcarRascunho('erro'); });
+    }).catch(function (e) {
+      rascunho.erro = e;
+      // F8 (T4): na abertura (rascunho.espera ainda nulo) nenhuma mudanca grava, e o selo diz como sair; na releitura
+      // (a copia que mudou, o Salvar recusado) nada tenta sozinho, e o selo nao promete tentativa
+      if (rascunho.espera === null) rascunho.leituraFalhou = true;
+      else rascunho.tentativas = REPETIR_RASCUNHO_MS.length;
+      marcarRascunho('erro');
+    });
   }
   /* os campos da familia que so o servidor grava (vapt.tela.rascunho.CAMPOS_DO_SERVIDOR). A pagina os guarda para
      mostrar e nunca os manda no autosave: eles voltam na resposta dele (aplicarCamposDoServidor) */
@@ -800,6 +840,7 @@
         }
         rascunho.tentativas = 0;
         rascunho.recusada = false;
+        rascunho.erro = null;
         if (rascunho.espera_id === null) marcarRascunho('salvo');
         // a escolha nova gravou: o aviso do rodape (da gravacao que falhou ou da recusa de um ato) ficou velho
         rascunho.avisoNoRodape = false;
@@ -819,7 +860,15 @@
       })
       .then(function () { return refazer ? refazerPasso3().then(function (x) { fim(); return x; }, function (e) { fim(); throw e; }) : conferirSalvo(); })
       .then(function () { return Object.keys(desfeitas).length && !refazer ? avisosDoServidor() : null; })
-      .then(function () { atualizarSalvar(); redesenharEspera(); return true; })
+      .then(function () {
+        atualizarSalvar();
+        redesenharEspera();
+        /* revisao da F8: o Desfazer da copia que nao gravou deixou a familia sem previa, e a Area segura esperando
+           por ela. A gravacao que da certo depois (a tentativa sozinha ou a mudanca seguinte) pede a previa */
+        if (ed.previaDevida && ed.previaDevida === vista.familia && !rascunho.desfazendo &&
+            !document.getElementById('passo-pecas').hidden) mostrarFormato(vista.formato);
+        return true;
+      })
       .catch(function (e) {
         if (!gravou) fim();
         if (gravou) {
@@ -835,10 +884,13 @@
         // decisao 215 (M5): a copia do layout mudou no servidor (o ato da janela gravou outra): a pagina le o rascunho
         // gravado de novo, e o que ela tinha antes da copia sai
         if (e && e.codigo === V.recusas.COPIA_MUDOU) return copiaMudou();
-        // revisao 0.9.3: o motivo do servidor vale para o DA, e gravar de novo sozinho nao resolve
-        if (e && e.motivo) rascunho.tentativas = REPETIR_RASCUNHO_MS.length;
-        marcarRascunho('erro');
+        // revisao 0.9.3: o motivo do servidor vale para o DA, e gravar de novo sozinho nao resolve. F8 (T4): a recusa
+        // sem motivo (4xx) tambem nao passa tentando de novo, e o selo dela manda abrir a tela de novo
+        if (e && (e.motivo || (e.status >= 400 && e.status < 500))) rascunho.tentativas = REPETIR_RASCUNHO_MS.length;
+        rascunho.erro = e;
+        // o aviso vem antes do selo: o selo da recusa com motivo aponta para ele
         avisoDoRascunho(e);
+        marcarRascunho('erro');
         repetirRascunho();
         // revisao adversarial 0.9.3 (D1): o rodape e a espera das Familias mostram a falha, nunca "Salvando"
         atualizarSalvar();
@@ -895,7 +947,10 @@
       mensagem(MSG_COPIA_MUDOU);
       avisarNoRodape(MSG_COPIA_MUDOU);
       return false;
-    }, function () {
+    }, function (e) {
+      // F8 (T4): nada tenta sozinho depois daqui; o selo nao promete tentativa
+      rascunho.erro = e;
+      rascunho.tentativas = REPETIR_RASCUNHO_MS.length;
       marcarRascunho('erro');
       return false;
     });
@@ -903,16 +958,13 @@
   /* revisao 0.9.3: a escolha que nao gravou aparece no rodape, ao lado de "Salvar e seguir", com o motivo do servidor
      quando ele vem */
   function avisoDoRascunho(e) {
-    let resto;
-    if (e && e.motivo) resto = e.motivo;
-    else if (e && e.status === 0) resto = AVISO_SEM_CONEXAO;
-    else if (e && e.status >= 400 && e.status < 500) resto = AVISO_RECUSA_SEM_MOTIVO;
-    else resto = rascunho.tentativas >= REPETIR_RASCUNHO_MS.length ?
-      'Ela continua na tela. Faça uma mudança para salvar de novo.' :
-      'Ela continua na tela, e o Vapt tenta salvar de novo sozinho.';
+    // F8 (T4): o aviso acima dos botoes fica so para a recusa com motivo do servidor, que diz o que fazer. A rede, o
+    // erro do Vapt e a recusa sem motivo ficam so no selo do rodape, sem cobrir os botoes. rascunho.falha guarda so o
+    // motivo do servidor (a espera das Familias o mostra)
+    if (!(e && e.motivo)) { rascunho.falha = null; return; }
+    rascunho.falha = e.motivo;
     rascunho.avisoNoRodape = true;
-    rascunho.falha = resto;
-    avisarNoRodape(RASCUNHO_NAO_SALVO + ' ' + resto);
+    avisarNoRodape(RASCUNHO_NAO_SALVO + ' ' + e.motivo);
   }
   /* revisao adversarial 0.9.3 (D1): a ultima escolha nao gravou (recusada, ou as tentativas sozinhas ainda nao
      deram certo). Enquanto isso, a pagina nao diz que esta salvando nem que esta tudo pronto: o servidor nao viu a
@@ -1036,11 +1088,21 @@
       if (estado && estado.briefing) estado.briefing = Object.assign({}, estado.briefing, { refazer_layout: [], sem_layout: [] });
       atualizarSalvar();
     }
+    // F8 (T4): a mudanca nova vai gravar: a frase da falha velha sai (o selo diz "Salvando"); se esta tambem falhar,
+    // a falha volta
+    const vinhaDoErro = raiz.dataset.rascunho === 'erro';
+    rascunho.avisoNoRodape = false;
     tirarAvisoDeAto();
     clearTimeout(rascunho.espera_id);
     rascunho.tentativas = 0; // a mudanca nova tenta de novo, tambem depois das tentativas sozinhas
     marcarRascunho('pendente');
     rascunho.espera_id = setTimeout(gravarRascunho, rascunho.espera);
+    // F8 (T4): a dica do rodape e a espera das Familias deixam a falha velha junto com o selo
+    if (vinhaDoErro) {
+      rascunho.falha = null;
+      atualizarSalvar();
+      redesenharEspera();
+    }
   }
   /* a janela que fecha com o rascunho por gravar (revisao 2 da fase D): a espera, a gravacao em andamento ou a que
      falhou vao ao servidor na hora, por um pedido que sobrevive ao fechamento (keepalive), com o mesmo cookie, o mesmo
@@ -1286,6 +1348,12 @@
     const av = document.getElementById('aviso-acoes');
     if (!b.disabled) b.focus();
     else if (av && !av.hidden) { av.tabIndex = -1; av.focus(); }
+    else if (raiz.dataset.estadoAto === 'erro' && raiz.dataset.rascunho === 'erro') {
+      // F8 (T4): a falha de gravacao nao vai mais ao aviso; o foco vai ao selo do rodape, que diz o que houve
+      const selo = document.getElementById('selo');
+      selo.tabIndex = -1;
+      selo.focus();
+    }
   }
   function pedirAto(nome, dados, aoRecusar, origem) {
     /* aoRecusar (revisao do M3): quem chama sabe dizer ao DA por que o motor recusou o pedido (403 antes da janela);
@@ -1348,7 +1416,12 @@
       // revisao 0.9.3: o motivo que o servidor deu, no rodape; nunca "Tente de novo" quando nao resolve
       const selo = document.getElementById('selo');
       if (e && e.message === 'rascunho') {
-        selo.textContent = 'O clique não foi registrado porque a sua última escolha não foi salva.';
+        /* F8 (T4): a frase do clique fica no selo enquanto o aviso diz o motivo do servidor ou o Vapt ainda tenta
+           sozinho; sem isso (a janela do Vapt fora, as tentativas acabadas) o selo segue com o que fazer
+           (textoDoErro). O title leva as duas */
+        const tenta = rascunho.tentativas < REPETIR_RASCUNHO_MS.length && !(rascunho.erro && rascunho.erro.status === 0);
+        if (rascunho.avisoNoRodape || tenta) selo.textContent = CLIQUE_SEM_GRAVAR;
+        selo.title = CLIQUE_SEM_GRAVAR + ' ' + tituloDoErro();
         trabalhando(origem, false);
         return;
       }
@@ -1373,6 +1446,7 @@
     });
   }
   const SELO_CLIQUE_RECUSADO = 'O clique não foi registrado. O motivo está no rodapé.';
+  const CLIQUE_SEM_GRAVAR = 'O clique não foi registrado porque a sua última escolha não foi salva.';
   const SALVO_SEM_LAYOUT = 'O briefing está salvo, mas o Vapt não conseguiu montar os layouts. Clique em Salvar e ' +
     'seguir de novo. Se continuar, fale com a Trezion.';
   function ligarAtos() {
@@ -2461,7 +2535,8 @@
     tr.dataset.grupo = linha.grupo;
     if (f) tr.dataset.formato = f.id;
     const tdF = el('td', null, 'cel-formato');
-    tdF.appendChild(el('span', linha.nome, 'formato-nome'));
+    // F8: a medida do formato (1080 x 1920) fica numa linha so; o nome da linha geral segue quebrando
+    tdF.appendChild(el('span', linha.nome, f ? 'formato-nome formato-medida' : 'formato-nome'));
     if (linha.origem) tdF.appendChild(el('span', linha.origem, 'formato-origem'));
     // F6: a linha geral traz medidas que nao sao formatos do job; a nota diz de onde vem o que ela confirma
     if (linha.grupo === 'geral') tdF.appendChild(el('span', 'Valores que a folha dá para todos os formatos.', 'formato-origem'));
@@ -3159,7 +3234,8 @@
       // passo dele
       const m = esperaDoServidor();
       // revisao adversarial 0.9.3 (D1): a escolha que nao gravou; o motivo inteiro fica no aviso acima do rodape
-      if (rascunhoNaoSalvo()) { dica.textContent = RASCUNHO_NAO_SALVO; dica.title = RASCUNHO_NAO_SALVO + ' ' + (rascunho.falha || ''); }
+      // F8 (T4): a falha ja esta no selo, a esquerda; a dica diz so o que ela segura
+      if (rascunhoNaoSalvo()) { dica.textContent = DICA_ESPERA_SALVAR; dica.title = DICA_ESPERA_SALVAR; }
       else if (!paginaParada()) dica.textContent = DICA_GRAVANDO;
       else if (m) {
         // curto no rodape (cabe em duas linhas a 1024 px); a frase inteira no title, na espera e no Design system
@@ -4710,9 +4786,11 @@
     const ir = document.getElementById('espera-ir');
     const primeira = lista.find(function (c) { return !c.feito; });
     // revisao adversarial 0.9.3 (D1): a ultima escolha nao gravou; o servidor nao a viu, e as familias esperam por ela
+    // F8 (T4): a falha mora no selo do rodape; aqui fica so o que as familias esperam. O motivo do servidor (o PSD
+    // relido) fica, porque diz o que fazer
     if (rascunhoNaoSalvo()) {
-      document.getElementById('espera-texto').textContent = RASCUNHO_NAO_SALVO + ' ' + (rascunho.falha || '') +
-        ' As famílias aparecem aqui depois que ela for salva.';
+      document.getElementById('espera-texto').textContent = rascunho.falha ? RASCUNHO_NAO_SALVO + ' ' + rascunho.falha +
+        ' As famílias aparecem aqui depois que ela for salva.' : DICA_ESPERA_SALVAR;
     }
     // o item sem lugar na tela (a regra de bloco, D2) fica sem botao: o texto diz que o Claude resolve
     ir.hidden = !(primeira && primeira.ir);
@@ -4933,7 +5011,9 @@
      tabela (vapt/vocabulario/funcoes_de_camada.py QUE_VIAJAM) */
   const FUNCOES_QUE_VIAJAM = V.funcoes_que_viajam;
   const OFERTAS_TITULO = 'Do que você já confirmou';
+  // F8 (sobra d): a nota concorda com um elemento ou com varios
   const OFERTA_NOTA = 'Saem de todos os arquivos desta família.';
+  const OFERTA_NOTA_UM = 'Sai de todos os arquivos desta família.';
   const OFERTA_BOTAO = 'Apagar aqui também';
   // as familias que esta pagina confirmou pelo ato (o ato so rele o rascunho, e estado.confirmadas e da montagem)
   const confirmadasNaPagina = new Set();
@@ -5086,7 +5166,7 @@
       item.appendChild(quadro);
       const texto = el('div', null, 'oferta-texto');
       texto.appendChild(el('p', fraseDaOferta(oferta), 'oferta-frase'));
-      texto.appendChild(el('p', OFERTA_NOTA, 'oferta-nota'));
+      texto.appendChild(el('p', oferta.ids.length === 1 ? OFERTA_NOTA_UM : OFERTA_NOTA, 'oferta-nota'));
       const b = botao(OFERTA_BOTAO, 'botao botao-vista oferta-botao');
       b.addEventListener('click', function () { aceitarOferta(oferta); });
       texto.appendChild(b);
@@ -5203,6 +5283,8 @@
     no.appendChild(d);
   }
   function grupo(g, alvo) {
+    // F8 (sobra b): a frase embaixo da barra e da familia de antes; a remontagem da mesma familia a deixa
+    if (vista.familia !== g.id) mensagem('');
     montarCabecalho(g);
     // decisao 199: a familia abre sempre no arquivo de edicao; os outros arquivos ficam na faixa, so para ver
     const fid = arquivoDeEdicao(g);
@@ -5214,6 +5296,7 @@
     // o id da familia segue os formatos dela; quando eles mudaram, a frase do servidor diz o que entrou ou saiu
     mostrarAvisoDaFamilia(g);
     ed.previa = null;
+    seguraSemPrevia();
     ed.selecionado = null;
     ed.selecao = [];
     fecharEditorTexto();
@@ -5390,8 +5473,11 @@
         // revisao da F1: enquanto a previa da familia nova monta, a galeria ainda e a do arquivo de antes; o clique nela
         // nao grava nada na familia nova
         if (vista.formato !== fid) return;
+        // F8 (sobra b): a frase embaixo da barra era da versao de antes
+        if (vista.variante !== v.id) mensagem('');
         escolherNoRascunho(v.id); // so o clique do DA vai ao rascunho; a primeira versao do motor, nao
         ed.previa = null;
+        seguraSemPrevia();
         escolherVariante(fid, v);
       });
       lista.appendChild(b);
@@ -5974,16 +6060,35 @@
   /* a edicao vai ao motor, que a leva a cada arquivo da familia; o pedido mais novo vence. As quebras de linha do
      rascunho da familia (M7b, C3) vao sempre junto, a lista vazia quando o DA tirou a ultima: o motor mede o texto
      com elas e refaz os membros, e nunca volta a quebra do briefing de antes */
+  /* F8 (sobra c): o title da Area segura. Sem a previa da familia, a tela ainda nao sabe se a folha tem area segura:
+     enquanto ela chega, o title diz isso; depois que ela falha (ed.previaFalhou), fica a frase de sempre */
+  const SEGURA_ESPERA_PREVIA = 'Espere a prévia desta família chegar. Depois dela, a tela mostra se há área segura.';
+  function tituloDaSegura(comSegura) {
+    const segura = document.getElementById('ed-ref-segura');
+    if (comSegura) segura.title = DICA.seguraLigada;
+    else if (!ed.previa && !ed.previaFalhou) segura.title = SEGURA_ESPERA_PREVIA;
+    else segura.title = 'Os arquivos desta família não têm área segura na folha.';
+  }
+  /* a previa da familia saiu (outra familia, outra versao, a copia desfeita): a Area segura desliga e espera a nova.
+     So o botao: a referencia escolhida fica, e atualizarBarra a confere quando a previa chega */
+  function seguraSemPrevia() {
+    ed.previaFalhou = false;
+    document.getElementById('ed-ref-segura').disabled = true;
+    tituloDaSegura(false);
+  }
   function pedirPrevia() {
     clearTimeout(ed.esperaQuebra);
     ed.esperaQuebra = null;
     const n = ++ed.pedido;
+    ed.previaDevida = null; // revisao da F8: a previa pedida aqui e a que faltava
     const fam = rascunho.familias[vista.familia];
     // decisao 199: o pedido diz o arquivo do palco, e o servidor recusa o que nao e o arquivo de edicao
     const dados = { familia: vista.familia, versao: versaoDaFamilia(), edicoes: edicoesDa(),
       quebras: (fam && fam.quebras) || [], arquivo: vista.formato };
     raiz.dataset.previa = 'pedindo';
+    ed.previaFalhou = false;
     atualizarBotaoFamilia();
+    if (!ed.previa) tituloDaSegura(false);
     return enviar('/api/familia/previa', dados).then(function (r) {
       if (n !== ed.pedido) return null;
       ed.previa = r;
@@ -6002,7 +6107,9 @@
     }).catch(function () {
       if (n !== ed.pedido) return;
       raiz.dataset.previa = 'erro';
+      ed.previaFalhou = true;
       atualizarBotaoFamilia();
+      if (!ed.previa) tituloDaSegura(false);
       // o campo do texto no palco volta a aceitar a escrita (o texto dele ja esta no rascunho)
       if (ed.noPalco) {
         ed.noPalco.aplicando = false;
@@ -6064,7 +6171,8 @@
     if (vista.grupo && !document.querySelector('#cabecalho-familia details[open]')) montarCabecalho(vista.grupo);
     travarGaleria();
     const m = r.membros.find(function (x) { return x.formato === vista.formato; });
-    if (!m) return null;
+    // F8 (sobra c): a previa chegou sem o arquivo do palco; a barra (e o title da Area segura) segue a previa
+    if (!m) { atualizarBarra(); return null; }
     const area = document.getElementById('palco');
     const focar = ed.focar;
     ed.focar = false;
@@ -7120,6 +7228,7 @@
     tirarConfirmacao(f);
     vista.variante = f.versao;
     ed.previa = null;
+    seguraSemPrevia();
     ed.selecionado = null;
     ed.selecao = [];
     fecharEditorTexto();
@@ -7142,7 +7251,7 @@
     clearTimeout(rascunho.espera_id);
     rascunho.espera_id = null;
     const p = gravarRascunho().then(function (ok) {
-      if (!ok) return false;
+      if (!ok) { ed.previaDevida = vista.familia; return false; }
       return Promise.resolve(mostrarFormato(vista.formato)).then(function () { return true; });
     }).then(function (ok) {
       if (rascunho.desfazendo === p) rascunho.desfazendo = null;
@@ -7152,9 +7261,17 @@
     return p;
   }
   /* ------------------------------------------------ escolha, arraste e teclado no palco */
+  /* F8 (sobra b): a frase embaixo da barra fala da escolha de antes. Quando a escolha inteira muda (nao so o id: o
+     grupo poe o ultimo em ed.selecionado), ela sai; a acao que muda a escolha e escreve depois (o Apagar, o retangulo,
+     o texto no palco, o arraste) escreve a dela por cima */
+  function tirarMensagemDaEscolha(antes) {
+    if (ed.selecao.join(' ') !== antes) mensagem('');
+  }
   function selecionarElemento(id) {
+    const antes = ed.selecao.join(' ');
     ed.selecionado = id;
     ed.selecao = id ? [id] : [];
+    tirarMensagemDaEscolha(antes);
     fecharEditorTexto();
     if (ed.noPalco && ed.noPalco.id !== id) fecharTextoNoPalco(false);
     // o controle da quebra aberto segue o texto escolhido, e fecha no elemento sem texto para quebrar
@@ -7173,8 +7290,10 @@
   /* o grupo muda de uma vez: Shift+clique, o modo "Escolher vários" ou o retangulo. Texto e quebra sao de um
      elemento so, entao o editor e o controle fecham com o grupo */
   function escolherVarios(ids) {
+    const antes = ed.selecao.join(' ');
     ed.selecao = ids.slice();
     ed.selecionado = ids.length ? ids[ids.length - 1] : null;
+    tirarMensagemDaEscolha(antes);
     if (ids.length > 1) {
       fecharEditorTexto();
       if (ed.noPalco) fecharTextoNoPalco(false);
@@ -7419,8 +7538,7 @@
     if (!comSegura && ed.referencia === 'area_segura') ed.referencia = 'margem';
     const segura = document.getElementById('ed-ref-segura');
     segura.disabled = !comSegura;
-    segura.title = comSegura ? DICA.seguraLigada :
-      'Os arquivos desta família não têm área segura na folha.';
+    tituloDaSegura(comSegura);
     segura.setAttribute('aria-pressed', ed.referencia === 'area_segura' ? 'true' : 'false');
     document.getElementById('ed-ref-margem').setAttribute('aria-pressed', ed.referencia === 'margem' ? 'true' : 'false');
   }
@@ -8561,7 +8679,9 @@
   const PAINEL_SO_VER = 'Nesta janela a tela só mostra. O render e a aprovação ficam para a janela que o Vapt abre para você.';
   const PEDE_RENDER = 'Pede render';
   const PODE_APROVAR = 'Pode aprovar';
-  const FALTA_TIPO = 'Falta o tipo de arquivo'; // 0.15.0: a folha nao diz JPEG ou PNG (escolha no passo 1)
+  // 0.15.0: a folha nao diz JPEG ou PNG (escolha no passo 1). F8 (5.6): a falta vai ao motivo da linha, nunca num
+  // segundo chip
+  const FALTA_TIPO_NO_MOTIVO = 'Falta o tipo de arquivo. Escolha JPEG ou PNG em O que eu li, nos valores de spec.';
   const ESCOLHA_UM_FORMATO = 'Escolha um formato na lista para ver o que mudou nele.';
   const IMAGEM_RENDER = 'Último render';
   const IMAGEM_PREVIA = 'Prévia do layout, ainda sem render';
@@ -8570,7 +8690,7 @@
   const LEGENDA_DEPOIS = 'Contínuo: onde ficou';
   const TITULO_MUDOU = 'O que mudou';
   const SEM_MUDANCA = 'Nenhuma mudança à espera neste formato.';
-  const SEM_VERSOES = 'Nenhuma versão salva ainda.';
+  const SEM_VERSOES = 'Nenhum salvamento ainda.';
   const ERRO_PEDIDO = 'A tela não conseguiu pedir o trabalho. Tente de novo.';
   const ERRO_TAREFA = 'A tela perdeu o andamento do trabalho. Confira os formatos de novo.';
   // o rascunho que nao gravou antes do render ou da aprovacao: o pedido nao sai, e o rodape diz o motivo
@@ -8619,22 +8739,33 @@
     Array.from(pn.marcados).forEach(function (fid) { if (!podem.has(fid)) pn.marcados.delete(fid); });
     if (!document.getElementById('passo-formatos').hidden) montarPainel();
   }
+  /* F8 (5.6): cada parte numa peca so (o numero nunca fica longe do que conta), e o render e a aprovacao com o ponto
+     da cor do chip: o resumo e a legenda das cores, sem texto novo */
   function contagens(fs) {
     const n = function (teste) { return fs.filter(teste).length; };
-    const partes = [plural(fs.length, 'formato', 'formatos')];
+    const partes = [[plural(fs.length, 'formato', 'formatos'), null]];
     const pede = n(function (f) { return f.pede_render; });
     const podem = n(function (f) { return f.pode_aprovar; });
     const aprovados = n(function (f) { return f.situacao === V.codigos.SITUACAO_APROVADO; });
-    if (pede) partes.push(pede === 1 ? '1 pede render' : pede + ' pedem render');
-    if (podem) partes.push(podem === 1 ? '1 pode ser aprovado' : podem + ' podem ser aprovados');
-    if (aprovados) partes.push(aprovados === 1 ? '1 aprovado' : aprovados + ' aprovados');
-    return partes.join(', ') + '.';
+    if (pede) partes.push([pede === 1 ? '1 pede render' : pede + ' pedem render', 'resumo-pede']);
+    if (podem) partes.push([podem === 1 ? '1 pode ser aprovado' : podem + ' podem ser aprovados', 'resumo-pode']);
+    if (aprovados) partes.push([aprovados === 1 ? '1 aprovado' : aprovados + ' aprovados', null]);
+    return partes;
+  }
+  function mostrarResumo(no, fs) {
+    limpar(no);
+    if (!escrita) { no.textContent = PAINEL_SO_VER; return; }
+    const partes = fs.length ? contagens(fs) : [];
+    partes.forEach(function (p, i) {
+      if (i) no.appendChild(document.createTextNode(', '));
+      no.appendChild(el('span', p[0] + (i === partes.length - 1 ? '.' : ''), 'resumo-parte' + (p[1] ? ' ' + p[1] : '')));
+    });
   }
   function montarPainel() {
     const fs = formatosDoPainel();
     const lista = document.getElementById('lista-formatos');
     limpar(lista);
-    document.getElementById('painel-resumo').textContent = !escrita ? PAINEL_SO_VER : (fs.length ? contagens(fs) : '');
+    mostrarResumo(document.getElementById('painel-resumo'), fs);
     // 0.9.2 (M8): sem formato, o passo e um estado normal: sem os botoes do render, com o caminho para as familias
     document.querySelector('.painel-acoes').hidden = !fs.length;
     document.querySelector('.lista-formatos-topo').hidden = !fs.length;
@@ -8691,7 +8822,7 @@
       nome.appendChild(el('span', plural(f.mudou.itens.length, 'mudança', 'mudanças'), 'conta-mudancas'));
     }
     textos.appendChild(nome);
-    textos.appendChild(el('span', f.motivo, 'linha-motivo'));
+    textos.appendChild(el('span', motivoDoFormato(f), 'linha-motivo'));
     /* 0.9.6 (aprovacao soberana): o aviso que o DA aceitou ao confirmar a familia, discreto, nunca "Sem layout" */
     if (f.avisos_aceitos && f.avisos_aceitos.length) {
       textos.appendChild(el('span', AVISO_ACEITO_PAINEL + ' ' + f.avisos_aceitos.join(' '), 'linha-aviso-aceito'));
@@ -8706,12 +8837,38 @@
     });
     linha.appendChild(abrir);
     const marcas = el('span', null, 'linha-marcas');
-    marcas.appendChild(el('span', f.rotulo, 'chip chip-' + f.situacao));
-    if (f.pede_render) marcas.appendChild(el('span', PEDE_RENDER, 'etiqueta-painel pede'));
-    else if (f.pode_aprovar) marcas.appendChild(el('span', PODE_APROVAR, 'etiqueta-painel pode'));
-    else if (f.falta_tipo) marcas.appendChild(el('span', FALTA_TIPO, 'etiqueta-painel pede'));
+    marcas.appendChild(chipDoFormato(f));
+    const acao = acaoParaLeitor(f);
+    if (acao) marcas.appendChild(acao);
     linha.appendChild(marcas);
     return linha;
+  }
+  /* F8 (5.6): um estado so por linha. O chip leva o rotulo do servidor, e a cor diz a acao: ambar no que pede render,
+     azul no que pode ser aprovado. So o layout pronto ganha o nome da pagina, "Pronto para render" (a situacao e
+     comparada, nunca o texto do servidor). A falta do tipo de arquivo vai para o motivo da linha */
+  const PRONTO_PARA_RENDER = 'Pronto para render';
+  /* o formato que so a falta do tipo de arquivo segura: o render esta em dia e ele poderia ser aprovado (renderizado
+     ou aprovacao que caiu). O servidor ja troca o motivo dele pela falta do tipo (estado.FALTA_TIPO_DE_ARQUIVO) */
+  function soFaltaOTipo(f) {
+    return !!(f.falta_tipo && f.render_em_dia && (f.situacao === 'renderizado' || f.situacao === 'aprovacao_caida'));
+  }
+  function chipDoFormato(f) {
+    // so o formato que a falta do tipo segura fica neutro (nenhuma acao do passo 5 vale); nas outras situacoes, sem
+    // render a pedir nem aprovacao, a cor da situacao fica
+    const acao = f.pede_render ? ' chip-pede' : (f.pode_aprovar ? ' chip-pode' : (soFaltaOTipo(f) ? ' chip-sem-acao' : ''));
+    const c = el('span', f.situacao === 'derivado' ? PRONTO_PARA_RENDER : f.rotulo, 'chip chip-' + f.situacao + acao);
+    if (f.pede_render) c.title = PEDE_RENDER;
+    else if (f.pode_aprovar) c.title = PODE_APROVAR;
+    return c;
+  }
+  /* a acao do chip para quem nao ve a cor nem passa o mouse (o leitor de tela): fora do chip, escondida da vista */
+  function acaoParaLeitor(f) {
+    if (!f.pede_render && !f.pode_aprovar) return null;
+    return el('span', f.pede_render ? PEDE_RENDER : PODE_APROVAR, 'visualmente-oculto');
+  }
+  /* nos outros casos a pagina junta a falta do tipo ao motivo */
+  function motivoDoFormato(f) {
+    return f.falta_tipo && !soFaltaOTipo(f) ? f.motivo + ' ' + FALTA_TIPO_NO_MOTIVO : f.motivo;
   }
   const PAINEL_OCUPADO = 'Espere o trabalho em andamento terminar.';
   const AVISO_ACEITO_PAINEL = 'Aviso aceito por você:';
@@ -8812,11 +8969,13 @@
     h.forEach(function (v) {
       const li = el('li', null, 'versao');
       const topo = el('div', null, 'versao-topo');
-      topo.appendChild(el('span', 'Versão ' + v.versao, 'versao-numero'));
+      // F8 (5.4, S13): o historico conta salvamentos; "Versao" fica so para as versoes do Vapt na galeria
+      topo.appendChild(el('span', 'Salvamento ' + v.versao, 'versao-numero'));
       if (v.quando_texto) topo.appendChild(el('span', v.quando_texto, 'versao-data'));
       li.appendChild(topo);
       li.appendChild(el('span', v.origem_texto, 'versao-origem'));
-      li.appendChild(el('span', v.formatos_texto, 'versao-formatos'));
+      // F8 (S13): sem os formatos registrados (formatos nulo), a linha nao diz nada ao DA e fica de fora
+      if (v.formatos !== null && v.formatos !== undefined) li.appendChild(el('span', v.formatos_texto, 'versao-formatos'));
       ol.appendChild(li);
     });
   }
@@ -8832,13 +8991,25 @@
     const fig = el('figure', null, 'antes-depois');
     const quadro = el('div', null, 'ad-quadro carregando');
     const W = f.composicao[0] || 1, H = f.composicao[1] || 1;
-    const largura = Math.max(160, aside.clientWidth - 48);
-    caixaMini(quadro, W, H, largura, 300);
+    // F8 (5.5): o tamanho de partida; o certo sai em medirPrevia, com o detalhe inteiro montado e antes da imagem
+    quadro.dataset.largura = W;
+    quadro.dataset.altura = H;
+    // o quadro vazio (sem layout) usa a mesma caixa: o painel nao pula de tamanho de uma linha para a outra
+    caixaMini(quadro, W, H, Math.max(160, aside.clientWidth - 48), PREVIA_MIN_PX);
     fig.appendChild(quadro);
+    const itens = ((f.mudou && f.mudou.itens) || []).filter(function (x) { return x.antes && x.depois; });
+    /* F8 (5.5): a legenda ja tem a altura dela na medida (medirPrevia): a origem guarda o lugar, escondida, com a frase
+       mais longa, ate a imagem chegar; o tracejado e o continuo entram logo */
     const legenda = el('figcaption', null, 'ad-legenda');
+    const origem = el('span', IMAGEM_PREVIA, 'ad-origem');
+    origem.style.visibility = 'hidden';
+    legenda.appendChild(origem);
+    if (itens.length) {
+      legenda.appendChild(el('span', LEGENDA_ANTES, 'ad-antes'));
+      legenda.appendChild(el('span', LEGENDA_DEPOIS, 'ad-depois'));
+    }
     fig.appendChild(legenda);
     const caixas = el('div', null, 'ad-caixas');
-    const itens = ((f.mudou && f.mudou.itens) || []).filter(function (x) { return x.antes && x.depois; });
     itens.forEach(function (x) {
       [['antes', 'caixa-antes'], ['depois', 'caixa-depois']].forEach(function (par) {
         const c = el('div', null, par[1]);
@@ -8850,36 +9021,89 @@
     function pronto(texto) {
       quadro.classList.remove('carregando');
       quadro.appendChild(caixas);
-      legenda.appendChild(el('span', texto, 'ad-origem'));
-      if (itens.length) {
-        legenda.appendChild(el('span', LEGENDA_ANTES, 'ad-antes'));
-        legenda.appendChild(el('span', LEGENDA_DEPOIS, 'ad-depois'));
-      }
+      origem.textContent = texto;
+      origem.style.visibility = '';
       quadro.dataset.pronto = '1';
     }
     function comPrevia() {
       if (f.situacao === V.codigos.SITUACAO_SEM_DERIVACAO) { pronto(IMAGEM_SEM); return; }
       const mini = el('div', null, 'mini-palco ad-previa');
-      mini.style.width = quadro.style.width;
-      mini.style.height = quadro.style.height;
+      /* revisao da F8: a previa e so desenho (a legenda e o motivo dizem o que ela e). O painel tem aria-live, e o
+         leitor de tela nao le o texto das pecas */
+      mini.setAttribute('aria-hidden', 'true');
       quadro.appendChild(mini);
+      /* a previa se desenha uma vez, na caixa do quadro. Revisao da F8: a janela ou o painel que muda de tamanho so
+         muda a escala dela no lugar (reajustarPrevia), sem montar as pecas de novo */
+      quadro.reescalar = function () {
+        mini.style.width = quadro.style.width;
+        mini.style.height = quadro.style.height;
+        reajustar(mini);
+      };
+      quadro.reescalar();
       previaSalva(f).then(function (m) {
         // o layout salvo do formato (m.salvo); sem ele, a previa da abertura
         return desenharPalco(mini, m.salvo || vistaInicial(m), { miniatura: true });
-      }).then(function () { pronto(IMAGEM_PREVIA); }).catch(function () { mini.remove(); pronto(IMAGEM_SEM); });
+      }).then(function () { pronto(IMAGEM_PREVIA); }).catch(function () {
+        mini.remove();
+        quadro.reescalar = null;
+        pronto(IMAGEM_SEM);
+      });
     }
-    if (f.render_em_dia) {
-      const img = document.createElement('img');
-      img.className = 'ad-imagem';
-      img.alt = 'Último render do formato ' + f.nome;
-      img.addEventListener('load', function () { pronto(IMAGEM_RENDER); });
-      img.addEventListener('error', function () { img.remove(); comPrevia(); });
-      quadro.appendChild(img);
-      carregarImagem(img, '/render/' + encodeURIComponent(f.id));
-    } else {
-      comPrevia();
-    }
+    // a imagem do render e a previa usam a mesma caixa: as duas so comecam depois da medida (medirPrevia)
+    fig.iniciar = function () {
+      if (f.render_em_dia) {
+        const img = document.createElement('img');
+        img.className = 'ad-imagem';
+        img.alt = 'Último render do formato ' + f.nome;
+        img.addEventListener('load', function () { pronto(IMAGEM_RENDER); });
+        img.addEventListener('error', function () { img.remove(); comPrevia(); });
+        quadro.appendChild(img);
+        carregarImagem(img, '/render/' + encodeURIComponent(f.id));
+      } else {
+        comPrevia();
+      }
+    };
     return fig;
+  }
+  /* F8 (5.5): a previa ocupa a altura util do painel do lado: a altura dele menos o resto do detalhe (o nome, o giro,
+     a legenda, o motivo e o que mudou), com no minimo os 300 px de antes, e a largura do painel menos o respiro dos
+     lados. Sem rolagem de lado; com muito o que mudou, o painel rola para baixo como antes */
+  const PREVIA_MIN_PX = 300;
+  function tamanhoDaPrevia(aside) {
+    const quadro = aside.querySelector('.ad-quadro');
+    if (!quadro) return null;
+    const alto = quadro.style.height;
+    quadro.style.height = '0px';
+    const caixa = aside.getBoundingClientRect();
+    const ultimo = aside.lastElementChild.getBoundingClientRect();
+    const usado = ultimo.bottom - caixa.top + aside.scrollTop + parseFloat(getComputedStyle(aside).paddingBottom);
+    quadro.style.height = alto;
+    const W = Number(quadro.dataset.largura) || 1, H = Number(quadro.dataset.altura) || 1;
+    const largura = Math.max(160, aside.clientWidth - 48);
+    const altura = Math.max(PREVIA_MIN_PX, Math.floor(aside.clientHeight - usado));
+    const k = Math.min(largura / W, altura / H);
+    return { quadro: quadro, W: W, H: H, largura: largura, altura: Math.max(8, H * k) };
+  }
+  function medirPrevia(aside) {
+    const t = tamanhoDaPrevia(aside);
+    if (t) caixaMini(t.quadro, t.W, t.H, t.largura, t.altura);
+  }
+  /* a janela ou o painel mudou de tamanho: so a caixa da previa muda, no lugar. A imagem do render segue a caixa
+     sozinha (100 %); a previa muda de escala na medida nova (quadro.reescalar). O resto do detalhe, o foco e a
+     rolagem ficam */
+  function reajustarPrevia() {
+    const aside = document.getElementById('formato-detalhe');
+    if (!aside || document.getElementById('passo-formatos').hidden || !pn.escolhido) return;
+    const rolagem = aside.scrollTop;
+    const t = tamanhoDaPrevia(aside);
+    if (!t) return;
+    const largura = Math.min(t.largura, t.W * t.altura / t.H);
+    if (Math.abs(t.altura - parseFloat(t.quadro.style.height)) >= 1 ||
+        Math.abs(largura - parseFloat(t.quadro.style.width)) >= 1) {
+      caixaMini(t.quadro, t.W, t.H, t.largura, t.altura);
+      if (t.quadro.reescalar) t.quadro.reescalar();
+    }
+    aside.scrollTop = rolagem;
   }
   function mostrarDetalhe(fid) {
     const aside = document.getElementById('formato-detalhe');
@@ -8893,14 +9117,17 @@
     }
     const topo = el('header', null, 'detalhe-formato-topo');
     topo.appendChild(el('h2', f.nome, 'detalhe-formato-nome'));
-    topo.appendChild(el('span', f.rotulo, 'chip chip-' + f.situacao));
+    topo.appendChild(chipDoFormato(f));
+    const acaoDoDetalhe = acaoParaLeitor(f);
+    if (acaoDoDetalhe) topo.appendChild(acaoDoDetalhe);
     aside.appendChild(topo);
     if (f.giro) {
       aside.appendChild(el('p', 'Vai para o veículo girado ' + f.giro + ' graus. A imagem mostra a peça antes do giro.',
         'detalhe-giro'));
     }
-    aside.appendChild(antesEDepois(f, aside));
-    aside.appendChild(el('p', f.motivo, 'detalhe-motivo'));
+    const figura = antesEDepois(f, aside);
+    aside.appendChild(figura);
+    aside.appendChild(el('p', motivoDoFormato(f), 'detalhe-motivo'));
     if (f.avisos_aceitos && f.avisos_aceitos.length) {
       aside.appendChild(el('p', AVISO_ACEITO_PAINEL + ' ' + f.avisos_aceitos.join(' '), 'detalhe-aviso-aceito'));
     }
@@ -8908,7 +9135,7 @@
     sec.setAttribute('aria-label', TITULO_MUDOU);
     const cab = el('div', null, 'mudou-topo');
     cab.appendChild(el('h3', TITULO_MUDOU));
-    if (f.mudou) cab.appendChild(el('span', 'Versão ' + f.mudou.versao + (f.mudou.quando_texto ? ', ' + f.mudou.quando_texto : ''), 'mudou-versao'));
+    if (f.mudou) cab.appendChild(el('span', 'Salvamento ' + f.mudou.versao + (f.mudou.quando_texto ? ', ' + f.mudou.quando_texto : ''), 'mudou-versao'));
     sec.appendChild(cab);
     if (!f.mudou) {
       sec.appendChild(el('p', SEM_MUDANCA, 'nota'));
@@ -8933,6 +9160,8 @@
       sec.appendChild(ol);
     }
     aside.appendChild(sec);
+    medirPrevia(aside);
+    figura.iniciar();
   }
 
   /* ---- tarefas: o preparo do pedido, o render e a aprovacao rodam no servidor; a pagina acompanha */
@@ -9257,9 +9486,20 @@
         reajustar(document.getElementById('palco'));
         reajustar(document.getElementById('palco-kv'));
         reajustar(document.getElementById('palco-ds'));
+        reajustarPrevia(); // F8 (5.5): a previa do passo 5 acompanha a altura do painel
         redesenharMiniaturas(); // F7 (4.11): a janela que passa dos 740 px de altura muda a miniatura da galeria
       }, 100);
     });
+    /* revisao da F8 (5.5): o painel do passo 5 tambem muda de altura com a janela parada (a faixa de avisos do topo
+       que entra ou sai depois de um render, o aviso do rodape). A previa acompanha, com a mesma espera */
+    const detalhe = document.getElementById('formato-detalhe');
+    if (detalhe && window.ResizeObserver) {
+      let esperaDoPainel = null;
+      new ResizeObserver(function () {
+        clearTimeout(esperaDoPainel);
+        esperaDoPainel = setTimeout(reajustarPrevia, 100);
+      }).observe(detalhe);
+    }
   }
 
   /* ---------------------------------------------------------------- tema da moldura
