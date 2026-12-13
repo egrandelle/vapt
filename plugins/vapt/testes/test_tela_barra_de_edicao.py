@@ -2,6 +2,7 @@
 """A barra de edicao do palco: duas linhas, a grade, a altura que nao muda com a frase e a ajuda com todos os gestos."""
 import pytest
 
+from apoio import leitura as alei
 from apoio import pagina as apag
 
 
@@ -14,15 +15,16 @@ JS_BARRA = """() => {
 
 
 JS_LINHA_DO_ELEMENTO = """() => {
-  // o meio de cada controle a vista da linha 1 (os botoes e a caixa do Tamanho, dentro dos blocos)
+  // o meio de cada controle a vista da linha 1 (os botoes e a caixa do Tamanho, dentro dos blocos). F7: o bloco que
+  // sai da vista (display none no bloco Texto) nao tem caixa; o filtro e pela caixa, e nao pelo display do botao
   const tops = Array.from(document.querySelectorAll('.barra-grupo .botao-vista, .barra-grupo .tamanho-caixa'))
-    .filter(n => getComputedStyle(n).display !== 'none').map(n => {
+    .filter(n => n.getClientRects().length > 0).map(n => {
       const r = n.getBoundingClientRect(); return Math.round((r.top + r.bottom) / 2); });
   const nomes = Array.from(document.querySelectorAll('.botao-alinhar .rotulo-botao'))
     .map(n => n.getBoundingClientRect().width);
   return {tops: tops, nomes: nomes, barra: document.querySelector('.barra-edicao').getBoundingClientRect().height};
 }"""
-# numero-neutro: a barra da melhoria t4 nessas janelas, quatro linhas (botoes do elemento, Alinhar pela, nome, frase)
+# numero-neutro: a barra da melhoria t4 nessas janelas, quatro linhas (botoes do elemento, Posicao, nome, frase)
 BARRA_DE_DUAS_LINHAS_PX = 149
 
 
@@ -67,27 +69,33 @@ def test_barra_em_duas_linhas_e_resumo_do_grupo_inteiro(job_escala, conteudo_esc
         b = pg.evaluate(JS_BARRA)
         assert not b['cortado'], b
         assert b['texto'].startswith('Escolhidos juntos: 3 elementos'), b
-        # melhoria t4: Alinhar pela fica sempre numa linha propria, abaixo dos botoes do elemento (antes, na tela
-        # larga do Duda, as duas dividiam a primeira linha e a de alinhar encostava a direita)
+        # melhoria t4: Posicao (antes Alinhar pela) fica sempre numa linha propria, abaixo dos botoes do elemento
+        # (antes, na tela larga do Duda, as duas dividiam a primeira linha e a de alinhar encostava a direita)
         assert b['alinhar'] > b['grupo'], b
 
 
 @pytest.mark.parametrize('janela', [(1024, 768), (1600, 900), (1920, 1080)], ids=['1024x768', '1600x900', '1920x1080'])
 def test_alinhamento_do_texto_nao_tira_os_nomes_nem_desce_o_apagar(job_escala, conteudo_escala, janela):  # noqa: F811
     # 0.12.0 (revisao): os tres botoes do alinhamento do texto cabem na linha dos botoes do elemento a 1024 px (o
-    # Apagar nao desce sozinho). Melhoria t4: os seis botoes de Alinhar pela tem o nome a vista em toda janela de
-    # 1280 px ou mais (a faixa de 1660 a 1790 px da barra que os tirava saiu com a grade)
+    # Apagar nao desce sozinho). Melhoria t4: os seis botoes de Posicao (antes Alinhar pela) tem o nome a vista em
+    # toda janela de 1280 px ou mais (a faixa de 1660 a 1790 px da barra que os tirava saiu com a grade). F7 (4.8): o
+    # bloco Texto so aparece com o texto escolhido; a linha mais larga e a do titulo, e a garrafa mede os nomes
     job, grupo = job_escala['job'], job_escala['grupo']
-    with apag.tela(conteudo_escala, job, *janela) as (_srv, pg, _gid):
+    with apag.tela(conteudo_escala, job, *janela) as (_srv, pg, gid):
+        x, y = apag.ponto(pg, alei.titulo(conteudo_escala, gid))
+        pg.mouse.click(x, y)
+        apag.esperar(pg, '() => document.querySelector(".barra-edicao.com-texto") ? "1" : ""')
+        b = pg.evaluate(JS_LINHA_DO_ELEMENTO)
+        assert len(b['tops']) == 12, b  # numero-neutro: os 11 botoes da linha 1 e a caixa do Tamanho, todos a vista
+        assert max(b['tops']) - min(b['tops']) <= 1, b  # numero-neutro: px, uma linha so
+        assert b['barra'] == pytest.approx(BARRA_DE_DUAS_LINHAS_PX, abs=1) or janela[0] != 1024, b
         x, y = apag.ponto(pg, grupo[0])
         pg.mouse.click(x, y)
-        apag.esperar(pg, '() => document.querySelector(".barra-edicao.sem-escolha") ? "" : "1"')
-        b = pg.evaluate(JS_LINHA_DO_ELEMENTO)
-        assert max(b['tops']) - min(b['tops']) <= 1, b  # numero-neutro: px, uma linha so
-        if janela[0] == 1024:  # numero-neutro: a janela menor
-            assert b['barra'] == pytest.approx(BARRA_DE_DUAS_LINHAS_PX, abs=1), b
-        else:
-            assert len(b['nomes']) == 6 and min(b['nomes']) > 10, b  # numero-neutro: os seis nomes a vista
+        apag.esperar(pg, '() => document.querySelector(".barra-edicao.com-texto") ? "" : "1"')
+        g = pg.evaluate(JS_LINHA_DO_ELEMENTO)
+        assert max(g['tops']) - min(g['tops']) <= 1 and g['barra'] == b['barra'], (g, b)  # numero-neutro: px
+        if janela[0] != 1024:  # numero-neutro: a janela menor
+            assert len(g['nomes']) == 6 and min(g['nomes']) > 10, g  # numero-neutro: os seis nomes a vista
 
 
 @pytest.mark.parametrize('janela', [(1280, 800), (1920, 1080)], ids=['1280x800', '1920x1080'])

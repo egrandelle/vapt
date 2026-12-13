@@ -228,7 +228,8 @@
   })();
   // ESPELHO, fim
   const SELOS = {
-    proposta: 'Primeira tentativa: proposta, não aprovada',
+    // F7 (4.10): a proposta diz quem propos e o que falta, sem a palavra que assusta
+    proposta: 'Proposta do Vapt, ainda sem a sua confirmação',
     escala_pura: 'Escala pura, medida',
     devolvido: 'Sem proposta ainda',
     kv: 'Mestre do KV'
@@ -237,7 +238,7 @@
      versoes da galeria do motor, e so cai nos fantasmas quando a galeria nao montou nenhuma */
   const SELOS_CURTOS = { proposta: 'Proposta', escala_pura: 'Escala pura', devolvido: 'Sem proposta ainda',
     galeria: 'Versões para escolher', confirmada: 'Confirmada' };
-  const SELO_VARIANTE = 'proposta, não aprovada';
+  const SELO_VARIANTE = 'ainda sem a sua confirmação';
   /* as marcas discretas da variante: o codigo do aviso do motor vira um nome curto; o texto inteiro vai no title. Os
      codigos e os nomes vem da tabela (vapt/vocabulario/motivos.py MARCAS_DA_GALERIA e MARCA_GERAL) */
   const MARCAS = V.marcas_da_galeria;
@@ -323,7 +324,37 @@
   const PASSO_ZOOM = 1.25;
   const MARGEM = 40;
   const MINI = { largura: 216, altura: 104, baixa: 84 };
-  const MINI_VARIANTE = { largura: 88, altura: 64 };
+  /* F7 (4.11): a miniatura da versao e da oferta 1,5 vez mais alta (antes 88 x 64), em cima da frase, com os cartoes
+     dois por linha: 104 px de largura (o que cabe na coluna do cartao na galeria de 300 px, tambem com a barra de
+     rolagem; a peca deitada fica limitada por ela) e 96 de altura; na janela baixa, de ate 740 px de altura (2048 x 720,
+     1280 x 720), 72 de altura. Revisao da F7: o corte voltou aos 740 px aprovados (estava em 800, o que deixava 1280 x
+     800 com 72). Com a oferta aberta, 1280 x 800 mostra 2 das 4 versoes da peca em pe ou quadrada inteiras (a lista
+     tem 349 e 332 px, e duas linhas de cartoes de 174 pedem 358). O quadro (tela.css, .var-quadro) abraca a
+     miniatura: nada e cortado. Cartao e oferta usam a mesma altura, guardada ao montar a galeria (alturaMiniVariante);
+     a janela que passa dos 740 px redesenha as duas listas */
+  const MINI_VARIANTE = { largura: 104, altura: 96, baixa: 72, janelaBaixa: 740 };
+  const miniDaGaleria = { altura: null };
+  function alturaMiniVariante() {
+    return window.innerHeight <= MINI_VARIANTE.janelaBaixa ? MINI_VARIANTE.baixa : MINI_VARIANTE.altura;
+  }
+  function caixaMiniVariante(no, palco) {
+    if (miniDaGaleria.altura === null) miniDaGaleria.altura = alturaMiniVariante();
+    miniDesenhada.set(no, palco);
+    caixaMini(no, palco.largura, palco.altura, MINI_VARIANTE.largura, miniDaGaleria.altura);
+  }
+  // o palco de cada miniatura da galeria e das ofertas, para redesenhar na altura nova
+  const miniDesenhada = new WeakMap();
+  function redesenharMiniaturas() {
+    const nova = alturaMiniVariante();
+    if (miniDaGaleria.altura === null || nova === miniDaGaleria.altura) return;
+    miniDaGaleria.altura = nova;
+    document.querySelectorAll('#variantes .mini-palco, #ofertas .mini-palco').forEach(function (no) {
+      const palco = miniDesenhada.get(no);
+      if (!palco) return;
+      caixaMiniVariante(no, palco);
+      desenharPalco(no, palco, { miniatura: true });
+    });
+  }
   /* decisao 199 (0.10.0): a faixa "Como fica em cada arquivo" mostra cada arquivo legivel, com cerca de 200 px de
      altura, pela mesma conta do "Salvar e seguir"; o "Ver grande" usa o espaco da janela */
   // baixa e baixa_coluna: a altura na tela de ate 800 px de altura, com a faixa embaixo do palco ou na coluna; coluna:
@@ -1413,19 +1444,29 @@
     p.catch(function () { previasSalvas.delete(f.id); });
     return p;
   }
-  /* setas movem entre as abas de uma lista (role=tablist), Home e End vao as pontas */
-  function navegarComSetas(lista) {
+  /* setas movem entre as abas de uma lista (role=tablist), Home e End vao as pontas. Revisao da F7: na lista em grade
+     (a galeria de duas por linha), Esquerda e Direita andam uma aba e Cima e Baixo andam uma linha, pelas colunas da
+     grade de agora; sem aba na linha de cima ou de baixo, a seta nao troca nada */
+  function colunasDaGrade(lista) {
+    const c = getComputedStyle(lista).gridTemplateColumns;
+    return c && c !== 'none' ? c.trim().split(/\s+/).length : 1;
+  }
+  function navegarComSetas(lista, emGrade) {
     lista.addEventListener('keydown', function (ev) {
       const abas = Array.from(lista.querySelectorAll('[role=tab]'));
       const i = abas.indexOf(document.activeElement);
       if (i < 0) return;
+      const linha = emGrade ? colunasDaGrade(lista) : 1;
       let j = null;
-      if (ev.key === 'ArrowRight' || ev.key === 'ArrowDown') j = (i + 1) % abas.length;
-      else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowUp') j = (i - 1 + abas.length) % abas.length;
+      if (ev.key === 'ArrowRight' || (ev.key === 'ArrowDown' && linha === 1)) j = (i + 1) % abas.length;
+      else if (ev.key === 'ArrowLeft' || (ev.key === 'ArrowUp' && linha === 1)) j = (i - 1 + abas.length) % abas.length;
+      else if (ev.key === 'ArrowDown') j = i + linha < abas.length ? i + linha : i;
+      else if (ev.key === 'ArrowUp') j = i - linha >= 0 ? i - linha : i;
       else if (ev.key === 'Home') j = 0;
       else if (ev.key === 'End') j = abas.length - 1;
       if (j === null) return;
       ev.preventDefault();
+      if (j === i) return;
       abas[j].focus();
       abas[j].click();
     });
@@ -5039,7 +5080,8 @@
       item.dataset.elementos = oferta.ids.join(' ');
       const quadro = el('div', null, 'var-quadro oferta-quadro');
       const mini = el('div', null, 'mini-palco');
-      caixaMini(mini, v.palco.largura, v.palco.altura, MINI_VARIANTE.largura, MINI_VARIANTE.altura);
+      const semEles = palcoSem(v.palco, oferta.ids);
+      caixaMiniVariante(mini, semEles);
       quadro.appendChild(mini);
       item.appendChild(quadro);
       const texto = el('div', null, 'oferta-texto');
@@ -5050,7 +5092,7 @@
       texto.appendChild(b);
       item.appendChild(texto);
       no.appendChild(item);
-      desenharPalco(mini, palcoSem(v.palco, oferta.ids), { miniatura: true });
+      desenharPalco(mini, semEles, { miniatura: true });
     });
   }
   /* o clique: os apagar de uma vez, numa gravacao e numa previa so (como N apagar a mao, sem gravar N vezes). A versao
@@ -5182,6 +5224,8 @@
   function mostrarSelo(texto, tipo) {
     const selo = document.getElementById('selo-palco');
     selo.textContent = texto;
+    // F7 (4.10): o selo pode ser cortado com reticencias; o texto inteiro fica no title
+    if (texto) selo.title = texto; else selo.removeAttribute('title');
     selo.className = 'selo selo-' + tipo;
   }
   /* F1 (4.4, 10/12): a faixa no meio do palco enquanto a previa nao chega: diz o que esta montando, avisa quando demora e,
@@ -5227,6 +5271,9 @@
     const nomeAntes = document.getElementById('nome-palco');
     nomeAntes.textContent = nomeDoArquivo(fid);
     nomeAntes.dataset.formato = fid;
+    // revisao da F7: o selo da familia de antes sai junto com o nome dela; a confirmada ja mostra o dela, e as outras
+    // ficam sem selo ate a previa chegar (sem ela, nenhum selo e melhor que o de outra familia)
+    if (familiaConfirmada()) mostrarSelo(SELO_CONFIRMADA, 'confirmada'); else mostrarSelo('', 'neutro');
     // revisao da F1: o desenho de antes fica apagado, o palco volta ao topo (a faixa fica na vista) e o tempo da
     // espera longa e so o desta chamada
     area.classList.add('montando');
@@ -5268,6 +5315,7 @@
       }
       area.dataset.variante = '';
       mostrarSelo(SELOS[m.selo] || '', m.selo);
+      seloDaConfirmada();
       descreverVariante(null);
       return desenharPalco(area, m, { usarVista: true }).then(function () { return depoisDoDesenho(fid); });
     }).then(function () {
@@ -5304,6 +5352,7 @@
     const lista = document.getElementById('variantes');
     limpar(lista);
     aside.hidden = !vs.length;
+    miniDaGaleria.altura = alturaMiniVariante(); // a medida da vez, a mesma para os cartoes e as ofertas
     vs.forEach(function (v, i) {
       const b = botao(null, 'variante');
       b.setAttribute('role', 'tab');
@@ -5315,12 +5364,14 @@
       b.style.animationDelay = (i * 45) + 'ms';
       const quadro = el('div', null, 'var-quadro');
       const mini = el('div', null, 'mini-palco');
-      caixaMini(mini, v.palco.largura, v.palco.altura, MINI_VARIANTE.largura, MINI_VARIANTE.altura);
+      caixaMiniVariante(mini, v.palco);
       quadro.appendChild(mini);
       b.appendChild(quadro);
       const texto = el('div', null, 'var-texto');
       texto.appendChild(el('span', 'Versão ' + v.ordem, 'var-numero'));
-      texto.appendChild(el('span', v.descricao, 'var-descricao'));
+      // F7 (4.11): a frase fica em ate duas linhas no cartao; a inteira vai no title (e no nome falado, acima)
+      const frase = texto.appendChild(el('span', v.descricao, 'var-descricao'));
+      frase.title = v.descricao;
       const marcas = marcasDa(v);
       if (marcas.length) {
         const caixa = el('span', null, 'var-marcas');
@@ -5394,11 +5445,10 @@
     const lista = document.getElementById('variantes');
     const b = Array.from(lista.querySelectorAll('[role=tab]')).find(function (x) { return x.dataset.variante === v.id; });
     if (b) selecionar(lista, b);
-    const total = lista.querySelectorAll('[role=tab]').length;
     // decisao 215: com a copia valendo, a versao e so a partida dela; o selo diz de onde veio o layout
     const copia = copiaValendo();
-    mostrarSelo(copia ? notaCopiado(nomeDoArquivo(copia.arquivo)) :
-      'Versão ' + v.ordem + ' de ' + total + ': ' + SELO_VARIANTE, 'proposta');
+    mostrarSelo(copia ? notaCopiado(nomeDoArquivo(copia.arquivo)) : seloDaVersao(v), 'proposta');
+    seloDaConfirmada();
     descreverVariante(v);
     return desenharPalco(area, v.palco, { usarVista: true }).then(function () {
       return depoisDoDesenho(fid);
@@ -5415,6 +5465,13 @@
     if (e.nome) partes.push(e.nome);
     if (e.fantasma) { if (!e.regra) partes.push(SEM_REGRA); } else if (e.regra) partes.push(nomeRegra(e.regra));
     return partes.join(' · ');
+  }
+  /* F7 (4.8): na linha do escolhido, logo abaixo de Margem e Area segura, a regra que comeca por "pela" ou "pelo" diz
+     que e a do tamanho ("tamanho pela área"); o rotulo do elemento (aria-label, title) fica como e */
+  function rotuloDoEscolhido(e) {
+    const r = rotuloElemento(e);
+    const n = !e.fantasma && e.regra ? nomeRegra(e.regra) : '';
+    return /^pel[ao] /.test(n) ? r.slice(0, r.length - n.length) + 'tamanho ' + n : r;
   }
   /* 0.9.2 (M2): a etiqueta no palco fica curta, so a funcao e o nome da camada; a regra vai no title e na linha do
      escolhido, embaixo do palco. Menos texto por cima da peca e menos etiqueta encavalada */
@@ -5571,8 +5628,14 @@
       });
       separarEtiquetas(etiquetas.map(function (par) { return par[0]; }));
       if (opcoes.usarVista && medida) {
-        medida.textContent = dimensao(m.largura, m.altura) + ' px, exibição em ' + Math.round(k * 100) + '%' +
-          (opcoes.usarVista && vista.k ? '' : ', ajustada');
+        /* F7 (4.10): o selo ficou mais longo e a medida encolhe primeiro. O tamanho que o nome do arquivo, logo antes,
+           ja diz fica fora da vista (continua no texto e no title), e a porcentagem da exibicao aparece */
+        const dim = dimensao(m.largura, m.altura);
+        const repete = area.id === 'palco' && document.getElementById('nome-palco').textContent.indexOf(dim) === 0;
+        limpar(medida);
+        medida.appendChild(el('span', dim + ' px, ', repete ? 'medida-repete' : null));
+        medida.appendChild(document.createTextNode('exibição em ' + Math.round(k * 100) + '%' +
+          (opcoes.usarVista && vista.k ? '' : ', ajustada')));
         medida.title = medida.textContent; // 0.9.2 (M4): na janela estreita a frase termina em reticencias
         area.dataset.vista = opcoes.usarVista && vista.k ? 'zoom' : 'ajustar';
       }
@@ -6075,11 +6138,30 @@
         'var-palco-aviso' + (forte && aceito ? ' aceito' : (x[2] ? ' ' + x[2] : ''))));
     });
   }
+  /* F7 (4.10): a familia confirmada abre com o selo dela, antes da previa (atualizarSelo, depois dela, chegava tarde e,
+     sem a previa, nunca); o selo da proposta diz "ainda sem a sua confirmação", e ali seria falso */
+  function seloDaConfirmada() { if (familiaConfirmada()) mostrarSelo(SELO_CONFIRMADA, 'confirmada'); }
+  /* o selo da versao da galeria: o numero dela e quantas sao */
+  function seloDaVersao(v) {
+    const total = document.getElementById('variantes').querySelectorAll('[role=tab]').length;
+    return 'Versão ' + v.ordem + ' de ' + total + ', ' + SELO_VARIANTE;
+  }
   function atualizarSelo() {
     const copia = copiaValendo();
     if (familiaConfirmada()) mostrarSelo(SELO_CONFIRMADA, 'confirmada');
     else if (copia) mostrarSelo(notaCopiado(nomeDoArquivo(copia.arquivo)), 'proposta'); // decisao 215
-    else if (comEdicoes()) mostrarSelo('Com as suas edições: ' + SELO_VARIANTE, 'proposta');
+    else if (comEdicoes()) mostrarSelo('Com as suas edições, ' + SELO_VARIANTE, 'proposta');
+    else seloSemEdicao();
+  }
+  /* revisao da F7: sem confirmacao, sem copia e sem edicao (o Desfazer da ultima, a confirmacao tirada), o selo volta
+     ao de quando a familia abriu: a versao da galeria ou o selo da previa do arquivo. Com a previa de outro arquivo
+     (a troca de familia em curso), nada muda: mostrarFormato refaz o selo */
+  function seloSemEdicao() {
+    const m = vista.modeloDe === vista.formato ? vista.modelo : null;
+    if (!m) return;
+    const v = variantesDe(m).find(function (x) { return x.id === vista.variante; });
+    if (v) mostrarSelo(seloDaVersao(v), 'proposta');
+    else if (!variantesDe(m).length) mostrarSelo(SELOS[m.selo] || '', m.selo);
   }
   /* ------------------------------------------------ como fica em cada arquivo (decisao 199, 6; 0.10.0)
      Cada arquivo da familia diz em palavras como ficou: "Igual ao seu", "Ajustado pelo Vapt" com a frase de cada
@@ -7099,7 +7181,7 @@
       fecharControle();
       ed.baseGrupo = null; // o grupo novo comeca em 100 no campo Tamanho
       mensagem('Os ' + ids.length + ' elementos escolhidos andam e mudam de tamanho juntos, em volta do mesmo ponto.' +
-        (tamanhoDaSelecao(ids) === null ? ' ' + FRASE_GRUPO_MISTO : ''));
+        (tamanhoDaSelecao(ids) === null ? ' ' + FRASE_GRUPO_MISTO : '') + ' ' + DICA.grupoSoUm);
     }
     marcarSelecao();
     atualizarBarra();
@@ -7209,12 +7291,51 @@
   /* revisao 2 da fase D: a linha do nome cabe numa linha em qualquer janela; todos os gestos ficam na lista de
      "Como editar" (tela.html, #ed-ajuda-painel), que abre por cima do palco */
   const AJUDA_PALCO = 'Clique num elemento do palco para mexer nele. Os outros jeitos de editar estão em Como editar.';
+  /* F7 (4.9): a dica de cada botao da barra, no title: o que ele faz e o atalho, quando ha. Desligado, o title diz o
+     motivo (as frases de motivo de antes ficam iguais) */
+  const DICA = {
+    desfazer: 'Desfaz a última edição. Ctrl+Z faz o mesmo.',
+    desfazerNada: 'Não há edição para desfazer nesta família.',
+    diminuir: 'Diminui um pouco o tamanho. No palco, a tecla - faz o mesmo.',
+    aumentar: 'Aumenta um pouco o tamanho. No palco, a tecla + faz o mesmo.',
+    texto: 'Abre um campo para você escrever o texto, só nesta família. No palco, clique duas vezes no texto ou ' +
+      'aperte F2.',
+    quebra: 'Abre as quebras deste texto, para você escolher onde cada linha termina, só nesta família.',
+    // desligado, na ordem do servidor (vapt.tela.edicao, _textos_da_quebra): um texto so, de ponto, e a previa pronta
+    quebraVariosTextos: 'Este elemento tem mais de um texto. A quebra muda aqui só no elemento com um texto.',
+    quebraSemPrevia: 'A quebra depende da prévia, que ainda não está pronta.',
+    quebraEmCaixa: 'Este texto está numa caixa de texto do Photoshop. Por enquanto, a quebra muda aqui só no texto ' +
+      'de ponto.',
+    apagar: 'Tira o elemento de todos os arquivos desta família. No palco, a tecla Delete faz o mesmo.',
+    // a referencia de Posicao: o par diz por onde os seis botoes de alinhar encostam
+    seguraLigada: 'Os botões de Posição usam a área segura de cada arquivo da família, pela folha.',
+    // o grupo: o que nao vale para ele, dito na linha da mensagem (o Apagar e o bloco Texto saem da vista)
+    grupoSoUm: 'Para apagar ou mexer no texto, escolha um elemento só.'
+  };
+  // o alvo de cada botao de alinhar na peca, com um escolhido ou com varios
+  const DICA_ALINHAR = { 'ed-al-esquerda': ['Encosta ', ' à esquerda'], 'ed-al-centro': ['Põe ', ' no centro da largura'],
+    'ed-al-direita': ['Encosta ', ' à direita'], 'ed-al-topo': ['Encosta ', ' no topo'],
+    'ed-al-meio': ['Põe ', ' no meio da altura'], 'ed-al-base': ['Encosta ', ' na base'] };
   function abrirAjuda(abrir) {
     const painel = document.getElementById('ed-ajuda-painel');
     const botao = document.getElementById('ed-ajuda');
     painel.hidden = !abrir;
     botao.setAttribute('aria-expanded', abrir ? 'true' : 'false');
-    if (abrir) document.getElementById('ed-ajuda-fechar').focus();
+    if (abrir) { medirAjuda(); document.getElementById('ed-ajuda-fechar').focus(); }
+  }
+  /* F7 (4.9): o painel abre acima da barra e nunca passa do alto do palco (a barra do zoom fica a vista). O que nao
+     cabe rola dentro de Mais dicas; numa janela muito baixa, o painel inteiro rola */
+  function medirAjuda() {
+    const painel = document.getElementById('ed-ajuda-painel');
+    if (painel.hidden) return;
+    const lista = painel.querySelector('.ajuda-mais > .ajuda-lista');
+    lista.style.maxHeight = '';
+    painel.style.maxHeight = '';
+    const palco = document.getElementById('palco').getBoundingClientRect();
+    const cabe = Math.floor(painel.getBoundingClientRect().bottom - Math.max(0, palco.top) - 4);
+    const sobra = painel.offsetHeight - cabe;
+    if (sobra > 0 && lista.offsetHeight) lista.style.maxHeight = Math.max(72, lista.offsetHeight - sobra) + 'px';
+    if (painel.offsetHeight > cabe) painel.style.maxHeight = Math.max(120, cabe) + 'px';
   }
   function atualizarBarra() {
     const ids = escolhidos();
@@ -7231,34 +7352,48 @@
         ids.map(function (i) { return nomeCurto(elementoDoPalco(i)); }).join(', ') + ')';
       no.title = ids.map(function (i) { return rotuloElemento(elementoDoPalco(i)); }).join('; ');
     } else {
-      no.textContent = e ? 'Escolhido: ' + rotuloElemento(e) : AJUDA_PALCO;
+      no.textContent = e ? 'Escolhido: ' + rotuloDoEscolhido(e) : AJUDA_PALCO;
       no.title = no.textContent;
     }
+    /* F7 (4.8): a barra mostra so o que vale para o escolhido. O bloco Texto fica so com um elemento de texto (tambem o
+       texto como imagem, que diz por que nao se mexe); no grupo valem mover, escalar e alinhar, e o Apagar sai da
+       vista (ele e de um elemento so). Sem escolha, os blocos guardam o lugar como antes (sem-escolha) */
+    const barra = document.getElementById('barra-edicao');
+    barra.classList.toggle('com-texto', !!(e && (pecasDeTexto(e.id).length || pecasComoImagem(e.id).length)));
+    barra.classList.toggle('em-grupo', ids.length > 1);
     // Diminuir e Aumentar desligam no limite do tamanho; o campo Tamanho mostra o tamanho dos escolhidos (M7b, D3)
     const faixa = faixaDoFator(ids);
     const diminuir = document.getElementById('ed-diminuir');
     const aumentar = document.getElementById('ed-aumentar');
     diminuir.disabled = !ids.length || faixa[0] >= 1 - FATOR_IGUAL;
     aumentar.disabled = !ids.length || faixa[1] <= 1 + FATOR_IGUAL;
-    // decisao 222: no elemento esticado, o botao desligado diz o lado que chegou ao limite
-    const esticado = ids.length === 1 && temEsticar(ids[0]);
-    [[diminuir, false], [aumentar, true]].forEach(function (par) {
-      if (esticado && par[0].disabled) par[0].title = fraseDoLimiteDoTamanho(ids, par[1]);
-      else par[0].removeAttribute('title');
+    // decisao 222: no elemento esticado, o botao desligado diz o lado que chegou ao limite; F7: nos outros, a frase do
+    // limite de antes, e ligado, a dica com o atalho
+    [[diminuir, false, DICA.diminuir], [aumentar, true, DICA.aumentar]].forEach(function (par) {
+      par[0].title = par[0].disabled && ids.length ? fraseDoLimiteDoTamanho(ids, par[1]) : par[2];
     });
     mostrarTamanho(ids);
     mostrarEixos(ids);
     // apagar, texto e quebra sao de um elemento so
     const botaoApagar = document.getElementById('ed-apagar');
     botaoApagar.disabled = !e;
-    botaoApagar.title = ids.length > 1 ? APAGAR_SO_UM : '';
-    document.getElementById('ed-texto').disabled = !e || pecasDeTexto(e.id).length !== 1;
-    document.getElementById('ed-quebra').disabled = !e || !textoDaQuebra(e.id);
-    // 0.9.1: o texto como imagem diz por que o texto e a quebra ficam desligados
+    botaoApagar.title = ids.length > 1 ? APAGAR_SO_UM : DICA.apagar;
+    const botaoTexto = document.getElementById('ed-texto');
+    const botaoQuebra = document.getElementById('ed-quebra');
+    botaoTexto.disabled = !e || pecasDeTexto(e.id).length !== 1;
+    botaoQuebra.disabled = !e || !textoDaQuebra(e.id);
+    // 0.9.1: o texto como imagem diz por que o texto e a quebra ficam desligados; F7: ligados, a dica de cada um
     const comoImagem = !!(e && pecasComoImagem(e.id).length);
-    ['ed-texto', 'ed-quebra'].forEach(function (i) {
-      document.getElementById(i).title = comoImagem ? 'Texto como imagem: o texto e a quebra não se mexem aqui.' : '';
-    });
+    if (comoImagem) {
+      botaoTexto.title = TEXTO_COMO_IMAGEM;
+      botaoQuebra.title = TEXTO_COMO_IMAGEM;
+    } else {
+      // o motivo so no elemento de texto; sem texto (imagem, logo, varios) o bloco Texto sai da vista e fica a dica
+      const nTextos = e ? pecasDeTexto(e.id).length : 0;
+      botaoTexto.title = botaoTexto.disabled && nTextos > 1 ? TEXTO_VARIOS : DICA.texto;
+      botaoQuebra.title = !botaoQuebra.disabled || !nTextos ? DICA.quebra : nTextos > 1 ? DICA.quebraVariosTextos :
+        !ed.previa ? DICA.quebraSemPrevia : DICA.quebraEmCaixa;
+    }
     // 0.12.0: o alinhamento das linhas vale para um texto de ponto so; o botao do alinhamento de agora fica marcado
     const semAlinhar = motivoSemAlinhar(ids, e);
     const alinhamento = semAlinhar ? null : alinhamentoAtual(e.id);
@@ -7268,16 +7403,23 @@
       b.title = semAlinhar && ids.length ? semAlinhar : ALINHAR_TEXTO_TITULO[ALINHAR_TEXTO[i]];
       b.setAttribute('aria-pressed', alinhamento === ALINHAR_TEXTO[i] ? 'true' : 'false');
     });
-    document.getElementById('ed-desfazer').disabled = !edicoesDa().length;
+    const botaoDesfazer = document.getElementById('ed-desfazer');
+    botaoDesfazer.disabled = !edicoesDa().length;
+    botaoDesfazer.title = botaoDesfazer.disabled ? DICA.desfazerNada : DICA.desfazer;
     const varios = document.getElementById('ed-varios');
     varios.setAttribute('aria-pressed', ed.varios ? 'true' : 'false');
     // alinhar no quadro (M7b, D2) vale para o elemento ou para o grupo; a area segura so com area segura na folha
-    Object.keys(ALINHAR).forEach(function (i) { document.getElementById(i).disabled = !ids.length; });
+    Object.keys(ALINHAR).forEach(function (i) {
+      const b = document.getElementById(i);
+      b.disabled = !ids.length;
+      b.title = DICA_ALINHAR[i][0] + (ids.length > 1 ? 'os escolhidos juntos' : 'o escolhido') + DICA_ALINHAR[i][1] +
+        ', em cada arquivo da família.';
+    });
     const comSegura = !!(ed.previa && ed.previa.membros.some(function (x) { return x.quadro && x.quadro.area_segura; }));
     if (!comSegura && ed.referencia === 'area_segura') ed.referencia = 'margem';
     const segura = document.getElementById('ed-ref-segura');
     segura.disabled = !comSegura;
-    segura.title = comSegura ? 'A área segura de cada arquivo da família, pela folha.' :
+    segura.title = comSegura ? DICA.seguraLigada :
       'Os arquivos desta família não têm área segura na folha.';
     segura.setAttribute('aria-pressed', ed.referencia === 'area_segura' ? 'true' : 'false');
     document.getElementById('ed-ref-margem').setAttribute('aria-pressed', ed.referencia === 'margem' ? 'true' : 'false');
@@ -8223,6 +8365,9 @@
       abrirAjuda(false);
       document.getElementById('ed-ajuda').focus();
     });
+    // F7 (4.9): Mais dicas aberto ou fechado, e a janela que muda, refazem a altura do painel
+    document.querySelector('#ed-ajuda-painel .ajuda-mais').addEventListener('toggle', medirAjuda);
+    window.addEventListener('resize', medirAjuda);
     document.addEventListener('keydown', function (ev) {
       if (ev.key !== 'Escape' || document.getElementById('ed-ajuda-painel').hidden) return;
       ev.preventDefault();
@@ -9081,7 +9226,8 @@
     document.querySelectorAll('#passos [role=tab]').forEach(function (b) {
       b.addEventListener('click', function () { mostrarPasso(b.dataset.passo); });
     });
-    ['passos', 'orientacoes', 'composicoes', 'variantes'].forEach(function (id) { navegarComSetas(document.getElementById(id)); });
+    ['passos', 'orientacoes', 'composicoes'].forEach(function (id) { navegarComSetas(document.getElementById(id)); });
+    navegarComSetas(document.getElementById('variantes'), true); // revisao da F7: a galeria e uma grade
     // revisao da F6: a altura da previa da prancheta vem da largura da janela na hora de montar; quando a janela passa
     // de um lado para o outro dos 1360 px, os cartoes sao montados de novo, com o foco no mesmo cartao
     if (window.matchMedia) {
@@ -9111,6 +9257,7 @@
         reajustar(document.getElementById('palco'));
         reajustar(document.getElementById('palco-kv'));
         reajustar(document.getElementById('palco-ds'));
+        redesenharMiniaturas(); // F7 (4.11): a janela que passa dos 740 px de altura muda a miniatura da galeria
       }, 100);
     });
   }

@@ -2,6 +2,52 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.35.0 (12/12/2026): Barra de edição e ajuda
+
+Fatia F7 da crítica da tela, aprovada pelo Duda em 12/12 depois da maquete. Só a página do passo 4 muda. Nenhum texto do servidor muda e nenhuma regra muda. A forma nova revisa a forma da nº210, da nº162 e da nº164, e fica registrada como nº245.
+
+- Barra de edição:
+  - a barra mostra só o que vale para o escolhido. O bloco Texto aparece com um elemento de texto, e também com o texto como imagem, que diz por que não se mexe. Com uma imagem, um logo ou vários escolhidos, ele sai da vista;
+  - com vários escolhidos, o Apagar sai da vista e a mensagem ganha a frase "Para apagar ou mexer no texto, escolha um elemento só.";
+  - sem nada escolhido, os blocos guardam o lugar, como antes;
+  - a barra tem a mesma altura em todo estado: com ou sem escolha, com texto, imagem ou vários, e com a galeria aberta;
+  - os nomes dos blocos ficam à vista: Tamanho, Texto e Posição. "Alinhar pela" passa a "Posição", e a palavra "pela" vem antes de Margem e Área segura;
+  - Diminuir e Aumentar mostram os sinais − e +. O leitor de tela segue dizendo "Diminuir" e "Aumentar";
+  - a Área segura desligada tem a borda tracejada, com cara de botão desligado;
+  - na linha do escolhido, a regra do tamanho diz "tamanho pela área";
+  - acima do palco, a medida diz "exibição em N%, ajustada". O tamanho em px sai da vista quando o nome do arquivo já o diz. Ele fica na dica que aparece ao passar o mouse.
+- Dicas dos botões: cada botão da barra ganha uma dica, que aparece ao passar o mouse, ligado ou desligado. Por exemplo:
+  - Desfazer: "Desfaz a última edição. Ctrl+Z faz o mesmo." ou "Não há edição para desfazer nesta família.";
+  - Diminuir: "Diminui um pouco o tamanho. No palco, a tecla - faz o mesmo.". No limite, a frase do limite, como antes;
+  - Editar texto: "Abre um campo para você escrever o texto, só nesta família. No palco, clique duas vezes no texto ou aperte F2.";
+  - Quebrar linha, desligado: "Este elemento tem mais de um texto. A quebra muda aqui só no elemento com um texto.", "A quebra depende da prévia, que ainda não está pronta." ou "Este texto está numa caixa de texto do Photoshop. Por enquanto, a quebra muda aqui só no texto de ponto.";
+  - Apagar: "Tira o elemento de todos os arquivos desta família. No palco, a tecla Delete faz o mesmo.";
+  - Margem: "Os botões de Posição usam a margem de cada arquivo da família.". Área segura, ligada: "Os botões de Posição usam a área segura de cada arquivo da família, pela folha.";
+  - os seis de Posição: "Encosta o escolhido à esquerda, em cada arquivo da família.". Com vários, "os escolhidos juntos".
+- Como editar:
+  - o painel mostra quatro dicas, as dos gestos sem botão: escolher e arrastar, escolher vários, Ctrl+Z e a barrinha de achatar ou esticar;
+  - as outras nove ficam em "Mais dicas", fechado, dentro do painel e antes do Fechar;
+  - o painel abre acima da barra e nunca passa do alto do palco. Na janela baixa, ele não fica mais preso ao alto da janela.
+- Selos acima do palco:
+  - "Proposta do Vapt, ainda sem a sua confirmação";
+  - "Versão N de M, ainda sem a sua confirmação";
+  - "Com as suas edições, ainda sem a sua confirmação";
+  - cada selo leva o texto inteiro na dica do mouse;
+  - a família confirmada mostra "Família confirmada" assim que abre, antes da prévia;
+  - ao abrir outra família, o selo da família de antes sai na hora. Se a prévia não vem, nenhum selo fica no lugar;
+  - o Desfazer que tira a última edição, ou a confirmação, volta o selo ao da proposta ou ao da versão;
+  - os selos curtos do cartão da família ficam iguais.
+- Galeria de versões:
+  - os cartões ficam lado a lado, dois por linha. As quatro versões cabem juntas à vista em 1440 x 900, com e sem a oferta do layout confirmado. Sem a oferta, as quatro cabem também em 1280 x 800, 2048 x 720 e 1280 x 720;
+  - com a oferta aberta, a peça em pé ou quadrada mostra 2 das 4 versões inteiras em 1280 x 800, 2048 x 720 e 1280 x 720. As outras duas ficam abaixo, rolando a lista. A peça deitada mostra as 4;
+  - em cada cartão, a miniatura fica em cima e a frase embaixo, em até duas linhas. A frase inteira fica na dica do mouse e no nome falado;
+  - a miniatura cresce: até 104 x 96 px, ou 104 x 72 na janela de até 740 px de altura. Antes era 88 x 64. Nenhuma peça é cortada;
+  - o círculo de escolha fica na linha de "Versão N";
+  - pelo teclado, as setas andam pela grade: esquerda e direita passam à versão ao lado, cima e baixo passam à linha de cima ou de baixo;
+  - a moldura do foco pelo teclado fica inteira, também nas versões de cima;
+  - a galeria segue com 300 px. A oferta fica na largura inteira, com a miniatura na mesma medida do cartão.
+- Fica de fora: o servidor, o plural da nota da oferta e a mensagem que fica ao trocar a escolha ou a família.
+
 ## 0.34.0 (12/12/2026): Passo 1 em ordem
 
 Fatia F6 da crítica da tela, aprovada pelo Duda em 12/12 depois da maquete. Só a página do passo 1 muda. Nenhum texto do servidor muda e nenhuma regra muda. A forma nova revisa a forma da nº209 e da nº198 (3), e fica registrada como nº244.

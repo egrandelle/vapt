@@ -28,7 +28,7 @@ from vapt.tela import estado as te
 from vapt.tela import servidor as ts
 
 APOIO = 'apoio de desenho, não gravado'
-SELO_PROPOSTA = 'proposta, não aprovada'
+SELO_PROPOSTA = 'ainda sem a sua confirmação'  # F7 (4.10): a forma nova, que vale para os tres selos
 DEVOLVIDOS = ('vertical', 'vertical2', 'quadrado', 'faixa')
 # decisao 199: a galeria so no arquivo de edicao de cada familia (o vertical2, o maior do grupo vertical); o vertical
 # copia o layout aprovado nele e nao tem galeria propria
@@ -178,9 +178,10 @@ def test_galeria_no_palco_do_chromium(job_galeria, conteudo):
             assert vs[1]['descricao'] in pg.evaluate('() => document.getElementById("variante-palco").textContent')
             assert AVISO_INJETADO['texto'] in pg.evaluate('() => document.getElementById("variante-palco").textContent')
             assert SELO_PROPOSTA in pg.evaluate('() => document.getElementById("selo-palco").textContent')
-            # pelo teclado: seta para baixo leva a proxima
+            # pelo teclado: seta para a direita leva a proxima (revisao da F7: a galeria e uma grade de duas por linha,
+            # e a seta para baixo anda uma linha; test_tela_barra_e_ajuda.py)
             pg.evaluate('() => document.querySelector("#variantes [aria-selected=true]").focus()')
-            pg.keyboard.press('ArrowDown')
+            pg.keyboard.press('ArrowRight')
             apag.esperar(pg, '() => document.getElementById("palco").dataset.pronto || ""')
             assert apag.variante_no_palco(pg) == vs[2]['id']
             assert pg.evaluate('() => document.activeElement.dataset.variante') == vs[2]['id']

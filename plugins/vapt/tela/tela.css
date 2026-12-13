@@ -1606,20 +1606,34 @@ main { flex: 1; min-height: 0; display: flex; }
   background: var(--panel);
   border-left: 1px solid var(--sep);
 }
-.galeria-topo { padding: 16px 16px 12px; flex: none; }
+.galeria-topo { padding: 14px 16px 10px; flex: none; }
 .galeria-topo h2 { font-size: var(--t-15); font-weight: 600; letter-spacing: -0.01em; margin-bottom: 4px; }
 .motivo-galeria { color: var(--text2); font-size: 12px; line-height: 1.45; margin-bottom: 6px; }
 .motivo-galeria:empty { display: none; }
 .galeria-topo .nota { font-size: 12px; line-height: 1.45; color: var(--text3); }
-.variantes { flex: 1; min-height: 0; overflow: auto; padding: 4px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
-/* cada versao num cartao, com o circulo de escolha a direita; a escolhida com o anel e o visto azul */
+/* F7 (4.11, "Duas por linha"): os cartoes das versoes lado a lado, dois por linha, para as quatro versoes caberem juntas
+   a vista. A galeria continua com 300 px; a ordem dos cartoes (e dos filhos de cada um) e a de antes */
+.variantes {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 2px 10px 8px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  gap: 8px;
+}
+/* cada versao num cartao: a miniatura em cima, na largura do cartao, e embaixo "Versao N" com o circulo de escolha a
+   direita e a frase em ate duas linhas (a frase inteira no title e no nome falado); a escolhida com o anel e o visto */
 .variante {
   display: grid;
-  grid-template-columns: 100px minmax(0, 1fr) 20px;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr) 20px;
+  grid-template-rows: auto auto;
+  gap: 4px;
   align-items: start;
+  min-width: 0;
   width: 100%;
-  padding: 8px;
+  padding: 5px;
   border: 1px solid transparent;
   border-radius: var(--raio);
   background: var(--card);
@@ -1629,38 +1643,50 @@ main { flex: 1; min-height: 0; display: flex; }
   animation: subir 0.4s var(--curva) both;
   transition: background-color 0.2s var(--curva), box-shadow 0.2s var(--curva), transform 0.15s var(--curva);
 }
+.variante > .var-quadro { grid-column: 1 / -1; grid-row: 1; }
+.variante > .var-texto { grid-column: 1 / -1; grid-row: 2; }
+/* o circulo na linha de "Versao N", que tem a altura dele; a frase comeca embaixo e usa a largura inteira */
 .variante::after {
+  grid-column: 2;
+  grid-row: 2;
   content: ""; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
   border: 1.5px solid var(--borda-campo); color: var(--on-acao); font-size: 11px; font-weight: 700; line-height: 1;
 }
 .variante:hover { box-shadow: 0 0 0 1px var(--text2); }
 .variante:active { transform: scale(0.99); }
+/* revisao da F7: o anel de foco por dentro do cartao; a lista rola e tem 2 px de folga em cima, e o anel de fora (4 px)
+   ficava cortado nas versoes 1 e 2 */
+.variante:focus-visible { outline-offset: -2px; }
 .variante[aria-selected="true"] { box-shadow: 0 0 0 2px var(--accent); }
 .variante[aria-selected="true"]::after { content: "\2713" / ""; border-color: var(--acao); background: var(--acao); }
 /* decisao 215: a galeria travada enquanto vale o layout copiado de outra familia */
 .variante[aria-disabled="true"] { opacity: 0.55; cursor: default; }
 .variante[aria-disabled="true"]:hover { box-shadow: 0 0 0 1px var(--stroke); }
 .variante[aria-disabled="true"]:active { transform: none; }
-.var-quadro { display: grid; place-items: center; height: 84px; border-radius: 7px; background: var(--stage); overflow: hidden; }
+/* F7 (4.11): o quadro abraca a miniatura (ate 104 x 96 px, ou 104 x 72 na janela de ate 740 px de altura; tela.js, MINI_VARIANTE),
+   com 4 px em volta: a peca em pe fica com o quadro alto, a faixa deitada com o quadro baixo, e nenhuma e cortada */
+.var-quadro { display: grid; place-items: center; min-height: 32px; padding: 4px; border-radius: 7px; background: var(--stage); overflow: hidden; }
 /* decisao 219: as ofertas dos apagados de outra familia, abaixo dos cartoes, no molde do cartao da versao */
 .ofertas {
   flex: none;
   max-height: 45%;
   overflow: auto;
-  padding: 10px 12px 12px;
+  padding: 8px 10px 10px;
   border-top: 1px solid var(--sep);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 .ofertas[hidden] { display: none; }
 .ofertas-titulo { font-size: var(--t-13); font-weight: 600; color: var(--text); padding: 0 4px; }
+/* F7 (4.11): a oferta e um item so e fica na largura inteira, abaixo dos cartoes: a miniatura na mesma medida da do
+   cartao (tela.js, caixaMiniVariante), a esquerda, e a frase com o botao ao lado */
 .oferta {
   display: grid;
-  grid-template-columns: 100px minmax(0, 1fr);
-  gap: 10px;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
   align-items: start;
-  padding: 8px;
+  padding: 6px;
   border-radius: var(--raio);
   background: var(--card);
   box-shadow: 0 0 0 1px var(--stroke);
@@ -1669,19 +1695,21 @@ main { flex: 1; min-height: 0; display: flex; }
 .oferta-frase { font-size: 12px; line-height: 1.4; color: var(--text); overflow-wrap: anywhere; }
 .oferta-nota { font-size: 12px; line-height: 1.4; color: var(--text3); }
 .oferta-botao { align-self: flex-start; margin-top: 2px; }
-.var-texto { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding-top: 1px; }
-.var-numero { color: var(--text); font-size: var(--t-13); font-weight: 600; font-variant-numeric: tabular-nums; }
+.var-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.var-numero { color: var(--text); font-size: var(--t-13); line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .var-descricao {
   font-size: 12px;
-  line-height: 1.4;
+  line-height: 1.35;
   color: var(--text2);
   overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
+  -webkit-line-clamp: 2;
   overflow: hidden;
 }
-.var-marcas { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.var-marcas { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; min-width: 0; }
+/* F7 (4.11): no cartao estreito, a marca longa termina em reticencias; o texto inteiro fica no title dela */
+.var-marcas .marca-aviso { max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: inline-block; line-height: 18px; }
 .marca-aviso {
   display: inline-flex;
   align-items: center;
@@ -1876,9 +1904,9 @@ img.peca { user-select: none; pointer-events: none; }
   #confirmar-familia { height: 32px; }
   .cabecalho-familia { min-height: 38px; padding: 5px 16px; }
   .mini-quadro { height: 84px; }
-  .var-quadro { height: 60px; }
-  .variante { padding: 6px 8px; gap: 8px; }
-  .var-descricao { -webkit-line-clamp: 3; }
+  /* F7 (4.11): saiu o quadro de 60 px, que cortava a miniatura de 64 (a peca mais estreita que 1,375:1). O quadro
+     abraca a miniatura: 72 px de altura na janela de ate 740 px (tela.js, MINI_VARIANTE); a frase fica em ate
+     duas linhas, como nas outras janelas */
   .galeria-topo { padding: 10px 16px 8px; }
   .motivo-galeria { margin-bottom: 4px; }
   .variante-palco { padding: 6px 16px; }
@@ -2040,6 +2068,29 @@ img.peca { user-select: none; pointer-events: none; }
 .ajuda-titulo { margin: 0 0 6px; font-weight: 600; color: var(--text); }
 .ajuda-lista { margin: 0 0 10px; padding-left: 18px; color: var(--text2); font-size: 12px; line-height: 1.5; }
 .ajuda-lista li + li { margin-top: 4px; }
+/* F7 (4.9): as quatro dicas dos gestos sem botao ficam a vista; o resto, recolhido em Mais dicas */
+.ajuda-mais { margin: -2px 0 10px; }
+.ajuda-mais > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  font-size: 12px;
+  color: var(--link);
+  cursor: pointer;
+  list-style: none;
+}
+.ajuda-mais > summary::-webkit-details-marker { display: none; }
+.ajuda-mais > summary::before {
+  content: ""; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg); transition: transform 0.15s var(--curva);
+}
+.ajuda-mais[open] > summary::before { transform: rotate(45deg) translate(-1px, -1px); }
+.ajuda-mais > summary:hover { color: var(--accent); }
+.ajuda-mais > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+.ajuda-mais > .ajuda-lista { margin: 6px 0 0; overflow-y: auto; overscroll-behavior: contain; }
+/* o painel nunca passa do alto do palco (tela.js, medirAjuda): o que nao cabe rola dentro de Mais dicas */
+.ajuda-painel { overflow-y: auto; }
 .elemento-escolhido {
   flex: 1 1 auto;
   min-width: 0;
@@ -2067,6 +2118,22 @@ img.peca { user-select: none; pointer-events: none; }
    t4 o que some sao os blocos inteiros que nao sao os de Desfazer e Escolher vários */
 .barra-edicao.sem-escolha .barra-grupo > .barra-bloco:not(:has(#ed-varios)):not(:has(#ed-desfazer)), .barra-edicao.sem-escolha .barra-alinhar { visibility: hidden; }
 .barra-edicao.sem-escolha .elemento-escolhido { color: var(--text); font-weight: 500; }
+/* F7 (4.8): com um escolhido, o bloco Texto so aparece no elemento de texto (com-texto, posto pela tela); no grupo,
+   o Apagar sai da vista e guarda o lugar na ponta. A altura da barra nao muda: a linha 1 continua com 28 px */
+.barra-edicao:not(.sem-escolha):not(.com-texto) .bloco-texto { display: none; }
+.barra-edicao.em-grupo .bloco-apagar { visibility: hidden; }
+/* o nome de cada bloco a vista (Tamanho, Texto e Posicao), antes dos controles dele: o titulo do bloco, em peso 600 e
+   na tinta do texto, para nunca ler como um botao desligado (esses ficam no cinza da tinta 2, no fundo do chip) */
+.barra-edicao .bloco-nome { flex: none; white-space: nowrap; margin-right: 2px; font-weight: 600; color: var(--text); }
+/* F7 (4.8): o "pela" antes de Margem e Area segura: o par diz por onde os botoes de Posicao alinham */
+.barra-pela { flex: none; color: var(--text2); font-size: 12px; white-space: nowrap; }
+/* F7 (4.8): Diminuir e Aumentar com o sinal do zoom (o nome no aria-label, a dica no title); 28 px em toda largura */
+.barra-grupo .botao-vista.botao-sinal { width: 28px; padding: 0; justify-content: center; }
+.barra-grupo .botao-sinal svg { width: 16px; height: 16px; flex: none; }
+/* F7 (4.8): a Area segura desligada (a familia sem area segura na folha) tem cara de desligada, e nao de opcao nao
+   escolhida do par: sem o fundo do trilho, com a borda tracejada e o cursor de proibido. O motivo fica no title. A
+   tinta 2 sobre o fundo da barra passa de 4,5:1 nos dois temas */
+.barra-alinhar .segmentado .botao-vista:disabled { background: transparent; border: 1px dashed var(--borda-campo); color: var(--text2); cursor: not-allowed; }
 /* decisao 222: a largura e a altura do escolhido esticado, na linha do nome (antes de Como editar). Sempre no DOM; vazia,
    so some da vista (visibility), e a linha nunca muda de altura. O nome encolhe primeiro (reticencias) */
 .tamanho-eixos {
@@ -2171,7 +2238,7 @@ img.peca { user-select: none; pointer-events: none; }
    t4) */
 @media (max-width: 1279px) {
   .barra-edicao .botao-alinhar { position: relative; width: 28px; padding: 0; }
-  .barra-edicao .botao-alinhar .rotulo-botao, .campo-tamanho .barra-rotulo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .barra-edicao .botao-alinhar .rotulo-botao, .barra-grupo .bloco-nome { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .barra-grupo { gap: 4px 6px; }
   .barra-grupo .barra-bloco, .barra-grupo .campo-tamanho { gap: 4px; }
   .barra-grupo .botao-vista { padding: 0 4px; }
@@ -2184,6 +2251,13 @@ img.peca { user-select: none; pointer-events: none; }
 .mesa-info .selo::before { display: inline-block; margin-right: 6px; vertical-align: 1px; }
 .mesa-info .selo:empty { display: none; }
 .mesa-info .nome-palco { flex: 0 0 auto; max-width: 50%; }
+/* F7 (4.10): o selo ficou mais longo. A medida so ocupa o espaco que sobra (base 0): ela encolhe inteira antes do selo,
+   e o selo so ganha reticencias quando nem ele cabe (o texto inteiro fica no title). O 1 px a mais a direita e a folga
+   do arredondamento: com a largura exata do texto, o Chromium cortava a ultima letra */
+.mesa-info .medida { flex: 1 1 0; }
+/* F7 (4.10): o tamanho que o nome do arquivo ja diz sai da vista; a porcentagem da exibicao aparece antes do corte */
+.medida-repete { display: none; }
+.mesa-info .selo { padding-right: 9px; }
 /* revisao 2 da fase D: a frase tem altura fixa (o palco nunca pula entre um gesto e outro). Na tela larga, uma linha;
    na estreita, duas, onde a frase do Tamanho quebra. O que passar disso termina em reticencias, e a frase inteira
    fica no title */
@@ -2732,15 +2806,8 @@ button.membro:active { transform: scale(0.98); }
 /* 0.10.0 (decisao 199): na janela baixa e estreita, a faixa "Como fica em cada arquivo" fica embaixo do palco, e o
    "Como editar" abre preso ao alto da janela, com rolagem, para caber inteiro */
 @media (max-height: 800px) and (max-width: 1499px) {
-  .ajuda-painel {
-    position: fixed;
-    top: 56px;
-    bottom: auto;
-    right: 16px;
-    width: min(440px, calc(100vw - 32px));
-    max-height: calc(100vh - 72px);
-    overflow-y: auto;
-  }
+  /* F7 (4.9): o "Como editar" abre acima da barra, como nas outras janelas, sem cobrir o topo do palco nem o proprio
+     botao (antes, preso ao alto da janela); a altura vem da conta da tela (medirAjuda), e Mais dicas rola dentro */
   .membros .selo-copia { -webkit-line-clamp: 2; }
 }
 
@@ -2800,16 +2867,37 @@ button.membro:active { transform: scale(0.98); }
   .mesa-palco.faixa-coluna.escrevendo > .editor-texto { width: 300px; }
 }
 
-/* a barra de edicao estreita (a galeria de versoes ao lado, numa janela comum): os botoes ficam como abaixo de
-   1280 px, so com o desenho nos seis de Alinhar pela e menos folga entre eles. Assim o Apagar e o Na base nao descem
-   sozinhos para uma linha so deles; o nome segue no title e no leitor de tela */
-@container barra (max-width: 980px) {
-  .barra-edicao .botao-alinhar { position: relative; width: 28px; padding: 0; }
-  .barra-edicao .botao-alinhar .rotulo-botao, .campo-tamanho .barra-rotulo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .barra-grupo { gap: 4px 6px; }
-  .barra-grupo .barra-bloco, .barra-grupo .campo-tamanho { gap: 4px; }
-  .barra-grupo .botao-vista { padding: 0 4px; }
+/* a barra de edicao estreita (a galeria de versoes ao lado, numa janela comum). F7 (4.8): cada linha encolhe pela
+   largura que ela pede, medida na maquete (sonda_larguras.py) com o bloco Texto a vista, o caso mais largo, e e a
+   mesma para todo tipo de elemento (nada pula ao trocar a escolha). Diminuir e Aumentar com o sinal abriram a linha 1
+   (839 px com os nomes, antes 921):
+   - linha 1: ate 838 px, 7 px de folga nos botoes (803 px com os nomes); ate 802 px, os nomes Tamanho e Texto vao so
+     ao leitor de tela (696 px); ate 695 px (a galeria aberta na janela de 1280), 5 px de folga, com 6 px entre os
+     botoes e os 12 px entre os blocos (672 px);
+   - linha 2 (Posicao, 889 px com os nomes): ate 888 px, 7 px de folga (841 px); ate 840 px, 6 px e 4 px entre os
+     botoes (815 px); ate 814 px, os seis de alinhar ficam so com o desenho (444 px).
+   Assim o Apagar e o Na base nao descem sozinhos para uma linha so deles; o nome segue no title e no leitor de tela */
+@container barra (max-width: 838px) {
+  .barra-grupo .botao-vista { padding: 0 7px; }
+}
+@container barra (max-width: 802px) {
+  .barra-grupo .bloco-nome { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .barra-grupo .alinhar-texto .botao-vista { width: 24px; padding: 0; }
+}
+@container barra (max-width: 695px) {
+  .barra-grupo .botao-vista { padding: 0 5px; }
+  .barra-grupo .alinhar-texto .botao-vista { width: 24px; padding: 0; }
+}
+@container barra (max-width: 888px) {
+  .barra-alinhar .botao-vista { padding: 0 7px; }
+}
+@container barra (max-width: 840px) {
+  .barra-alinhar .botao-vista { padding: 0 6px; }
+  .barra-alinhar .barra-bloco { gap: 4px; }
+}
+@container barra (max-width: 814px) {
+  .barra-edicao .botao-alinhar { position: relative; width: 28px; padding: 0; }
+  .barra-edicao .botao-alinhar .rotulo-botao { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 
 /* o alto contraste do Windows tira o fundo e a sombra: o escolhido ganha o contorno do sistema e o cartao a borda */

@@ -552,7 +552,8 @@ def test_edicao_da_familia_no_chromium(job_edicao, conteudo):
             assert ('Ficou alinhado' in pg.evaluate('() => document.getElementById("ed-mensagem").textContent')) == \
                 alinhou
             assert pg.evaluate('() => document.activeElement.dataset.elemento') == titulo
-            assert 'proposta, não aprovada' in pg.evaluate('() => document.getElementById("selo-palco").textContent')
+            selo = pg.evaluate('() => document.getElementById("selo-palco").textContent')
+            assert 'ainda sem a sua confirmação' in selo, selo  # F7 (4.10): a forma nova do selo
             # arrastar com o mouse: mais uma edicao, so ao soltar
             caixa = pg.evaluate('i => { const r = document.querySelector(\'#palco .rotulo[data-elemento="\' + i + \'"]\')'
                                 '.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }', titulo)

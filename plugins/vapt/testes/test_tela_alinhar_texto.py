@@ -145,6 +145,12 @@ def test_alinhar_o_texto_na_tela_do_chromium(job, modelo):
             texto = pg.evaluate(apag.JS_TEXTO_DA_MOLDURA)
             assert not apag.IDENTIFICADOR.findall(texto), apag.IDENTIFICADOR.findall(texto)
             assert '—' not in texto and '–' not in texto
+            # F7 (4.8): com o logo escolhido, o bloco Texto sai da vista; o texto escolhido o traz de volta, e a barra
+            # e medida com ele, o caso mais largo
+            assert pg.evaluate('() => document.getElementById("ed-alinhar-texto").getBoundingClientRect().width') == 0
+            x, y = apag.ponto(pg, el)
+            pg.mouse.click(x, y)
+            apag.esperar(pg, '() => document.getElementById("ed-tx-esquerda").disabled ? "" : "1"')
             # a barra cabe nas janelas comuns, sem rolagem de lado
             for w, h in ((1280, 800), (1366, 768)):  # numero-neutro: as janelas comuns
                 pg.set_viewport_size({'width': w, 'height': h})

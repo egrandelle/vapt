@@ -180,25 +180,33 @@
               <p id="elemento-escolhido" class="elemento-escolhido">Clique num elemento do palco para mexer nele.</p>
               <!-- decisao 222: a largura e a altura do escolhido esticado, na linha do nome; sempre no DOM, vazia sem
                    esticar (visibility), para nada mudar de lugar -->
-              <span id="ed-tamanho-eixos" class="tamanho-eixos vazia"><span class="eixos-texto"></span><button type="button" id="ed-proporcao" class="botao-link" hidden disabled>Voltar à proporção</button></span>
-              <button type="button" id="ed-ajuda" class="botao-ajuda" aria-expanded="false" aria-controls="ed-ajuda-painel">Como editar</button>
+              <span id="ed-tamanho-eixos" class="tamanho-eixos vazia"><span class="eixos-texto"></span><button type="button" id="ed-proporcao" class="botao-link" hidden disabled title="Desfaz o achatado ou o esticado. O elemento volta à proporção dele.">Voltar à proporção</button></span>
+              <button type="button" id="ed-ajuda" class="botao-ajuda" aria-expanded="false" aria-controls="ed-ajuda-painel" title="Mostra como editar no palco, a começar pelos gestos que não têm botão. Esc fecha.">Como editar</button>
             </div>
             <div id="ed-ajuda-painel" class="ajuda-painel" role="dialog" aria-labelledby="t-ajuda" hidden>
               <p id="t-ajuda" class="ajuda-titulo">Como editar</p>
+              <!-- F7 (4.9): a vista, so os gestos que nao tem botao; o resto fica recolhido em Mais dicas, na ordem da barra
+                   (Tamanho, Texto, Posicao, o teclado e a familia). Cada botao da barra diz o que faz no title -->
               <ul class="ajuda-lista">
                 <li>Clique num elemento para escolher. Arraste para mover.</li>
-                <li>Puxe um canto para mudar o tamanho. Para um tamanho exato, digite a porcentagem em Tamanho e aperte Enter.</li>
-                <li>Clique duas vezes num texto para escrever nele no palco. Enter quebra a linha. Ctrl+Enter ou um clique fora aplica, e Esc desiste.</li>
-                <li>Para mexer em vários juntos, segure Shift e clique em cada um. O botão Escolher vários faz o mesmo.</li>
-                <li>Você também pode arrastar um retângulo em volta dos elementos. Comece o arraste num espaço livre do palco.</li>
-                <li>Para encostar na margem ou centralizar, use os botões de Alinhar.</li>
-                <li>Para alinhar as linhas de um texto à esquerda, ao centro ou à direita, use os três botões depois de Quebrar linha. A linha mais longa fica no lugar.</li>
-                <li>Pelo teclado, as setas movem, + e - mudam o tamanho, F2 abre o texto escolhido e Delete apaga.</li>
-                <li>Ctrl+Z ou Desfazer volta a última edição. Esc tira a escolha.</li>
-                <li>Você edita este arquivo. Os outros arquivos da família seguem o layout dele.</li>
-                <li>Puxe a barrinha no meio de uma borda para achatar ou esticar imagem, grafismo ou fundo. Texto, marca e ícone de CTA não têm barrinha; o elemento sem função ganha a dele quando você escolhe a função no passo 2. Num elemento pequeno, aproxime o palco.</li>
-                <li>Voltar à proporção, na linha do Escolhido, desfaz o achatado. Na família que recebeu uma cópia de layout, o tamanho copiado é o novo 100%.</li>
+                <li>Para escolher vários, segure Shift e clique em cada um. Ou arraste um retângulo em volta deles, começando num espaço livre do palco.</li>
+                <li>Ctrl+Z desfaz a última edição.</li>
+                <li>Puxe a barrinha no meio de uma borda para achatar ou esticar imagem, grafismo ou fundo.</li>
               </ul>
+              <details class="ajuda-mais">
+                <summary>Mais dicas</summary>
+                <ul class="ajuda-lista">
+                  <li>Puxe um canto para mudar o tamanho. Para um tamanho exato, digite a porcentagem em Tamanho e aperte Enter.</li>
+                  <li>Voltar à proporção, na linha do Escolhido, desfaz o achatado. Na família que recebeu uma cópia de layout, o tamanho copiado é o novo 100%.</li>
+                  <li>Texto, marca e ícone de CTA não têm barrinha. O elemento sem função ganha a dele quando, no passo 2, você escolhe uma função de imagem, grafismo ou fundo. Num elemento pequeno, aproxime o palco.</li>
+                  <li>Clique duas vezes num texto para escrever nele no palco. Enter quebra a linha. Ctrl+Enter ou um clique fora aplica, e Esc desiste.</li>
+                  <li>Para alinhar as linhas de um texto à esquerda, ao centro ou à direita, use os três botões depois de Quebrar linha. A linha mais longa fica no lugar.</li>
+                  <li>Para encostar ou centralizar, use os botões de Posição. Alinhar pela Margem ou pela Área segura muda a linha onde o elemento encosta.</li>
+                  <li>Pelo teclado, as setas movem, + e - mudam o tamanho, F2 abre o texto escolhido e Delete apaga.</li>
+                  <li>O botão Escolher vários faz o mesmo que o Shift+clique. Esc tira a escolha.</li>
+                  <li>Você edita este arquivo. Os outros arquivos da família seguem o layout dele.</li>
+                </ul>
+              </details>
               <button type="button" id="ed-ajuda-fechar" class="botao-vista">Fechar</button>
             </div>
             <!-- melhoria t4: a barra em grade de blocos nomeados. Linha 1, os botoes do elemento em cinco blocos; o
@@ -207,25 +215,26 @@
                  tela (revisao da t4): um grupo de um botao so, ou um grupo dentro de outro com o mesmo nome, repetia o
                  nome ao chegar com Tab -->
             <div class="barra-grupo">
-              <div class="barra-bloco">
-                <button type="button" id="ed-desfazer" class="botao-vista" disabled>Desfazer</button>
+              <div class="barra-bloco bloco-desfazer">
+                <button type="button" id="ed-desfazer" class="botao-vista" disabled title="Não há edição para desfazer nesta família.">Desfazer</button>
               </div>
-              <div class="barra-bloco">
+              <div class="barra-bloco bloco-varios">
                 <button type="button" id="ed-varios" class="botao-vista" aria-pressed="false" title="Com este botão ligado, cada clique põe ou tira um elemento do grupo. Shift+clique faz o mesmo.">Escolher vários</button>
               </div>
-              <div class="barra-bloco" role="group" aria-label="Tamanho">
-                <button type="button" id="ed-diminuir" class="botao-vista" disabled>Diminuir</button>
-                <button type="button" id="ed-aumentar" class="botao-vista" disabled>Aumentar</button>
+              <div class="barra-bloco bloco-tamanho" role="group" aria-label="Tamanho">
+                <label id="t-tamanho" for="ed-tamanho" class="barra-rotulo bloco-nome">Tamanho</label>
+                <button type="button" id="ed-diminuir" class="botao-vista botao-icone botao-sinal" aria-label="Diminuir" disabled><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M3.5 8h9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
+                <button type="button" id="ed-aumentar" class="botao-vista botao-icone botao-sinal" aria-label="Aumentar" disabled><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M3.5 8h9M8 3.5v9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
                 <div class="campo-tamanho">
-                  <label id="t-tamanho" for="ed-tamanho" class="barra-rotulo">Tamanho</label>
                   <span class="tamanho-caixa">
                     <input type="text" id="ed-tamanho" inputmode="decimal" autocomplete="off" spellcheck="false" maxlength="8" aria-describedby="ed-mensagem ed-tamanho-eixos" title="Digite o tamanho em porcentagem e aperte Enter ou Aplicar. 100% é o tamanho antes das suas edições." disabled>
                     <span class="tamanho-unidade" aria-hidden="true">%</span>
                   </span>
-                  <button type="button" id="ed-tamanho-aplicar" class="botao-vista" disabled>Aplicar</button>
+                  <button type="button" id="ed-tamanho-aplicar" class="botao-vista" disabled title="Aplica o tamanho digitado. Enter no campo faz o mesmo.">Aplicar</button>
                 </div>
               </div>
-              <div class="barra-bloco" role="group" aria-label="Texto">
+              <div class="barra-bloco bloco-texto" role="group" aria-label="Texto">
+                <span class="barra-rotulo bloco-nome" aria-hidden="true">Texto</span>
                 <button type="button" id="ed-texto" class="botao-vista" disabled>Editar texto</button>
                 <button type="button" id="ed-quebra" class="botao-vista" aria-pressed="false" aria-controls="editor-quebra" disabled>Quebrar linha</button>
                 <div id="ed-alinhar-texto" class="segmentado alinhar-texto" role="group" aria-label="Alinhamento do texto">
@@ -234,28 +243,30 @@
                   <button type="button" id="ed-tx-direita" class="botao-vista botao-icone" aria-pressed="false" aria-label="Alinhar o texto à direita" title="Alinhar o texto à direita" disabled><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M2.5 4h11M6.5 7h7M2.5 10h11M6.5 13h7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
                 </div>
               </div>
-              <div class="barra-bloco">
+              <div class="barra-bloco bloco-apagar">
                 <button type="button" id="ed-apagar" class="botao-vista botao-apagar" disabled>Apagar</button>
               </div>
             </div>
-            <!-- linha 2: Alinhar pela, sempre numa linha propria, com o rotulo e tres blocos no mesmo eixo da linha 1 -->
+            <!-- linha 2: o bloco Posicao (F7, antes "Alinhar pela"), sempre numa linha propria, com o rotulo e tres blocos no
+                 mesmo eixo da linha 1 -->
             <div id="barra-alinhar" class="barra-alinhar" role="group" aria-labelledby="t-alinhar">
-              <span id="t-alinhar" class="barra-rotulo">Alinhar pela</span>
+              <span id="t-alinhar" class="barra-rotulo bloco-nome">Posição</span>
               <div class="barra-bloco">
+                <span class="barra-pela" aria-hidden="true">pela</span>
                 <div class="segmentado" role="group" aria-label="Por onde alinhar">
-                  <button type="button" id="ed-ref-margem" class="botao-vista" aria-pressed="true" title="A margem de cada arquivo da família.">Margem</button>
+                  <button type="button" id="ed-ref-margem" class="botao-vista" aria-pressed="true" title="Os botões de Posição usam a margem de cada arquivo da família.">Margem</button>
                   <button type="button" id="ed-ref-segura" class="botao-vista" aria-pressed="false" disabled title="Os arquivos desta família não têm área segura na folha.">Área segura</button>
                 </div>
               </div>
               <div class="barra-bloco" role="group" aria-label="Horizontal">
-                <button type="button" id="ed-al-esquerda" class="botao-vista botao-alinhar" disabled title="Encostar à esquerda"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 2v12"/><rect x="5" y="4" width="8" height="3" rx="0.5"/><rect x="5" y="9" width="5" height="3" rx="0.5"/></svg><span class="rotulo-botao">À esquerda</span></button>
-                <button type="button" id="ed-al-centro" class="botao-vista botao-alinhar" disabled title="Pôr no centro da largura"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12"/><rect x="3.5" y="4" width="9" height="3" rx="0.5"/><rect x="5" y="9" width="6" height="3" rx="0.5"/></svg><span class="rotulo-botao">Centro da largura</span></button>
-                <button type="button" id="ed-al-direita" class="botao-vista botao-alinhar" disabled title="Encostar à direita"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 2v12"/><rect x="3" y="4" width="8" height="3" rx="0.5"/><rect x="6" y="9" width="5" height="3" rx="0.5"/></svg><span class="rotulo-botao">À direita</span></button>
+                <button type="button" id="ed-al-esquerda" class="botao-vista botao-alinhar" disabled title="Encosta o escolhido à esquerda, em cada arquivo da família."><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 2v12"/><rect x="5" y="4" width="8" height="3" rx="0.5"/><rect x="5" y="9" width="5" height="3" rx="0.5"/></svg><span class="rotulo-botao">À esquerda</span></button>
+                <button type="button" id="ed-al-centro" class="botao-vista botao-alinhar" disabled title="Põe o escolhido no centro da largura, em cada arquivo da família."><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12"/><rect x="3.5" y="4" width="9" height="3" rx="0.5"/><rect x="5" y="9" width="6" height="3" rx="0.5"/></svg><span class="rotulo-botao">Centro da largura</span></button>
+                <button type="button" id="ed-al-direita" class="botao-vista botao-alinhar" disabled title="Encosta o escolhido à direita, em cada arquivo da família."><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 2v12"/><rect x="3" y="4" width="8" height="3" rx="0.5"/><rect x="6" y="9" width="5" height="3" rx="0.5"/></svg><span class="rotulo-botao">À direita</span></button>
               </div>
               <div class="barra-bloco" role="group" aria-label="Vertical">
-                <button type="button" id="ed-al-topo" class="botao-vista botao-alinhar" disabled title="Encostar no topo"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2.5h12"/><rect x="4" y="5" width="3" height="8" rx="0.5"/><rect x="9" y="5" width="3" height="5" rx="0.5"/></svg><span class="rotulo-botao">No topo</span></button>
-                <button type="button" id="ed-al-meio" class="botao-vista botao-alinhar" disabled title="Pôr no meio da altura"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h12"/><rect x="4" y="3.5" width="3" height="9" rx="0.5"/><rect x="9" y="5" width="3" height="6" rx="0.5"/></svg><span class="rotulo-botao">Meio da altura</span></button>
-                <button type="button" id="ed-al-base" class="botao-vista botao-alinhar" disabled title="Encostar na base"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 13.5h12"/><rect x="4" y="3" width="3" height="8" rx="0.5"/><rect x="9" y="6" width="3" height="5" rx="0.5"/></svg><span class="rotulo-botao">Na base</span></button>
+                <button type="button" id="ed-al-topo" class="botao-vista botao-alinhar" disabled title="Encosta o escolhido no topo, em cada arquivo da família."><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2.5h12"/><rect x="4" y="5" width="3" height="8" rx="0.5"/><rect x="9" y="5" width="3" height="5" rx="0.5"/></svg><span class="rotulo-botao">No topo</span></button>
+                <button type="button" id="ed-al-meio" class="botao-vista botao-alinhar" disabled title="Põe o escolhido no meio da altura, em cada arquivo da família."><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h12"/><rect x="4" y="3.5" width="3" height="9" rx="0.5"/><rect x="9" y="5" width="3" height="6" rx="0.5"/></svg><span class="rotulo-botao">Meio da altura</span></button>
+                <button type="button" id="ed-al-base" class="botao-vista botao-alinhar" disabled title="Encosta o escolhido na base, em cada arquivo da família."><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 13.5h12"/><rect x="4" y="3" width="3" height="8" rx="0.5"/><rect x="9" y="6" width="3" height="5" rx="0.5"/></svg><span class="rotulo-botao">Na base</span></button>
               </div>
             </div>
             <p id="ed-mensagem" class="ed-mensagem" role="status" aria-live="polite"></p>
@@ -298,7 +309,7 @@
             <p id="motivo-galeria" class="motivo-galeria"></p>
             <p id="nota-galeria" class="nota">Escolha uma versão para começar. Nada é gravado nesta versão da tela.</p>
           </div>
-          <div id="variantes" class="variantes" role="tablist" aria-orientation="vertical" aria-labelledby="t-galeria"></div>
+          <div id="variantes" class="variantes" role="tablist" aria-labelledby="t-galeria"></div>
         </aside>
       </div>
     </div>

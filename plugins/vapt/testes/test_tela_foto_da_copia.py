@@ -49,7 +49,7 @@ SAIU = 'A cópia do layout do 1080x1920 saiu. A família voltou a ser como era a
 NOTA_DA_COPIA = nota_da_copia('1080x1920')
 NOTA_DA_GALERIA = 'Escolha uma versão para começar. A escolha fica salva no rascunho.'
 SELO_DA_COPIA = selo_da_copia('1080x1920')
-SELO_EDITADO = 'Com as suas edições: proposta, não aprovada'
+SELO_EDITADO = 'Com as suas edições, ainda sem a sua confirmação'  # F7 (4.10)
 AVISO_TROCADO = ('O arquivo em que você editava esta família, o 1080x1920, saiu dela. As suas edições passam a valer '
                  'no 1080x1350, o maior arquivo que ficou. Confira a família e confirme de novo.')
 AVISO_LAYOUT_MUDOU = ('O layout do 1080x1350 ficou diferente do que você confirmou. Confira os arquivos e confirme a '

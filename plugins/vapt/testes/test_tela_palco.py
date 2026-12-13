@@ -47,7 +47,7 @@ from vapt.tela import estado as te
 from vapt.tela import servidor as ts
 
 SELO_APOIO = 'apoio de desenho, não gravado'
-SELO_PROPOSTA = 'proposta, não aprovada'
+SELO_PROPOSTA = 'ainda sem a sua confirmação'  # F7 (4.10): a forma nova, que vale para os tres selos
 
 
 # ------------------------------------------------------------------ modelo do palco, sem navegador
