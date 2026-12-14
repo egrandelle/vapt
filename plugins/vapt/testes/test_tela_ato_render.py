@@ -254,7 +254,10 @@ def test_formato_que_mudou_depois_do_pedido_nao_vai_para_o_render(srv, job, selo
     codigo, fim = aren.confirmar(srv, biscoito, v['resposta']['pedido'])
     assert codigo == 202 and fim['situacao'] == 'parou' and fim['motivo'] == 'contrato_mudou', fim
     assert fim['feitos'] == ['perto'] and fim['faltam'] == ['mesma']
-    assert fim['resposta']['mudaram'] == ['mesma'] and fim['texto'] == tt.TEXTOS_POR_MOTIVO['contrato_mudou']
+    # 0.37.0 (n 247, R6): a resposta leva o nome do formato que mudou, e a frase diz qual e que o outro saiu
+    assert fim['resposta']['mudaram'] == ['mesma'] and fim['resposta']['nomes'] == {'mesma': '640x320'}
+    assert fim['texto'] == ('O formato 640x320 mudou depois da sua confirmação e ficou sem render. Os outros ficaram '
+                            'renderizados. Peça o render de novo.')
     assert [f for f, _a, _n in renders] == ['perto'] and _rel(job, 'mesma') is None and _rel(job, 'perto')
     for d in selos:
         with pytest.raises(humano.ErroHumano):

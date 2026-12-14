@@ -240,14 +240,16 @@ def test_lote_em_que_todos_caem_diz_que_nada_foi_renderizado(job, modelo, sessao
 def test_lote_que_para_por_outro_motivo_diz_tambem_os_sem_arte():
     t = _tarefa(['a', 'b'])
     t.situacao, t.motivo = 'parou', 'contrato_mudou'
-    t.resposta = {'feitos': [], 'mudaram': ['b'], 'pararam': {}, 'tempos_s': {},
+    t.resposta = {'feitos': [], 'mudaram': ['b'], 'pararam': {}, 'tempos_s': {}, 'nomes': {'b': '728x90'},
                   'sem_familia': [{'id': 'a', 'nome': '300x250'}]}
     texto = t.vista()['texto']
-    # a frase vem antes: a pagina poe o nome dos formatos que mudaram no fim do texto
-    assert texto == '%s %s' % (tt.texto_sem_arte(['300x250']), tt.TEXTOS_POR_MOTIVO['contrato_mudou'])
+    # a frase dos sem arte vem antes. 0.37.0 (n 247): a frase do formato que mudou ja traz o nome dele
+    mudou = 'O formato 728x90 mudou depois da sua confirmação e ficou sem render. Peça o render de novo.'
+    assert tt.texto_do_motivo('contrato_mudou', t.resposta) == mudou
+    assert texto == '%s %s' % (tt.texto_sem_arte(['300x250']), mudou)
     # sem formato fora, o texto da tarefa fica como antes
     t.resposta = dict(t.resposta, sem_familia=[])
-    assert t.vista()['texto'] == tt.TEXTOS_POR_MOTIVO['contrato_mudou']
+    assert t.vista()['texto'] == mudou
 
 
 def test_frase_no_singular_e_no_plural():

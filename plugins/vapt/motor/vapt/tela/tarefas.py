@@ -224,12 +224,45 @@ def texto_da_falha_do_aprovar(com_falha):
     return ' '.join(partes + [NADA_MUDOU])
 
 
+# 0.37.0 (decisoes-v1.md, n 247, R6): o render que parou porque formatos mudaram depois da confirmacao diz quais, no
+# singular ou no plural, e se os outros formatos do lote sairam. A pagina deixa de juntar "Formatos:" no fim
+CONTRATO_MUDOU = 'contrato_mudou'
+MUDOU_UM = 'O formato {formatos} mudou depois da sua confirmação e ficou sem render.'
+MUDARAM_COM_OUTROS = 'Os formatos {formatos} mudaram depois da sua confirmação e ficaram sem render.'
+MUDARAM_SEM_OUTROS = 'Os formatos {formatos} mudaram depois da sua confirmação. Nenhum foi renderizado.'
+OUTROS_RENDERIZADOS = 'Os outros ficaram renderizados.'
+PECA_O_RENDER = 'Peça o render de novo.'
+
+
+def texto_do_contrato_mudou(resposta):
+    """A frase do render que parou com formato que mudou depois da confirmacao, com os nomes ('mudaram' e 'nomes' da
+    resposta do render) e com os outros renderizados quando algum saiu ('feitos'). None sem formato."""
+    r = resposta if isinstance(resposta, dict) else {}
+    mudaram = r.get('mudaram') if isinstance(r.get('mudaram'), list) else []
+    por_nome = r.get('nomes') if isinstance(r.get('nomes'), dict) else {}
+    nomes = [str(por_nome.get(f, f)) for f in mudaram if isinstance(f, str)]
+    if not nomes:
+        return None
+    saiu = bool(r.get('feitos'))
+    if len(nomes) == 1:
+        partes = [MUDOU_UM] + ([OUTROS_RENDERIZADOS] if saiu else [])
+    elif saiu:
+        partes = [MUDARAM_COM_OUTROS, OUTROS_RENDERIZADOS]
+    else:
+        partes = [MUDARAM_SEM_OUTROS]
+    return ' '.join(partes + [PECA_O_RENDER]).format(formatos=_lista_de_nomes(nomes))
+
+
 def texto_do_motivo(motivo, resposta):
     """O texto para o DA da tarefa que parou pelo motivo, com o nome dos formatos quando a resposta os diz (0.9.4), ou
     None sem texto para o motivo."""
     r = resposta if isinstance(resposta, dict) else {}
     if motivo == 'formato_com_falha' and isinstance(r.get('com_falha'), list):
         texto = texto_da_falha_do_aprovar(r['com_falha'])
+        if texto:
+            return texto
+    if motivo == CONTRATO_MUDOU:
+        texto = texto_do_contrato_mudou(r)
         if texto:
             return texto
     par = TEXTOS_POR_MOTIVO_COM_FORMATO.get(motivo)

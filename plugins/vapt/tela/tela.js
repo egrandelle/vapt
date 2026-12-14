@@ -3175,6 +3175,12 @@
       if (pronto) { b.scrollIntoView({ block: 'nearest' }); b.focus(); } else if (destino) irPara(destino);
     };
   }
+  /* o rodape do briefing salvo: o formato sem layout, todos os formatos aprovados (0.37.0, n 247) ou o salvo */
+  function textoDoSalvo() {
+    const semLayout = (estado && estado.briefing && estado.briefing.sem_layout) || [];
+    if (semLayout.length) return avisoSemLayout(semLayout.length);
+    return estado && estado.painel && todosAprovadosNoPainel() ? AVISO_TUDO_APROVADO : AVISO_SALVO;
+  }
   function atualizarSalvarAgoraSemFaixa() {
     const b = document.getElementById('salvar-seguir');
     const dica = document.getElementById('dica-acoes');
@@ -3186,8 +3192,7 @@
     const refazer = layoutsARefazer();
     const semLayout = salvoNaTela ? ((estado && estado.briefing && estado.briefing.sem_layout) || []) : [];
     aviso.hidden = !salvoNaTela && !refazer.length;
-    aviso.textContent = salvoNaTela ? (semLayout.length ? avisoSemLayout(semLayout.length) : AVISO_SALVO) :
-      (refazer.length ? SALVO_SEM_LAYOUT : '');
+    aviso.textContent = salvoNaTela ? textoDoSalvo() : (refazer.length ? SALVO_SEM_LAYOUT : '');
     dica.classList.remove('pronta', 'bloqueia');
     dica.removeAttribute('title');
     irDica.hidden = true;
@@ -8670,7 +8675,7 @@
      como tarefa no servidor: a pagina acompanha a etapa e o formato por /api/tarefa, e Cancelar corta o formato em
      andamento (Q14). Nada vem marcado, e o render nunca parte sozinho. O historico de versoes e so para leitura (Q12).
      Todo texto do job entra por textContent; as caixas vao pelo CSSOM, em % do tamanho do master. */
-  const pn = { escolhido: null, marcados: new Set(), ocupado: false, acompanhando: null };
+  const pn = { escolhido: null, marcados: new Set(), ocupado: false, acompanhando: null, vistaDoRender: null };
   const ESPERA_TAREFA_MS = 400;
   // o nome da tarefa de preparo e as situacoes da tarefa que ainda corre vem da tabela (vapt/tela/tarefas.py)
   const NOME_PREPARO = V.codigos.TAREFA_PREPARO;
@@ -8818,7 +8823,8 @@
     const nome = el('span', null, 'linha-nome');
     nome.appendChild(el('span', f.nome, 'linha-medida'));
     if (f.giro) nome.appendChild(el('span', 'girado ' + f.giro + ' graus', 'linha-giro'));
-    if (f.mudou && f.mudou.itens.length) {
+    // 0.37.0 (n 247, R8): o selo some quando a unica mudanca e a entrada do formato no job; o detalhe segue com o item
+    if (f.mudou && f.mudou.itens.length && !f.mudou.itens.every(function (x) { return x.tipo === 'formato_novo'; })) {
       nome.appendChild(el('span', plural(f.mudou.itens.length, 'mudança', 'mudanças'), 'conta-mudancas'));
     }
     textos.appendChild(nome);
@@ -8875,6 +8881,7 @@
   const PAINEL_SEM_AFETADOS = 'Nenhum formato pede render agora. O formato que espera uma decisão em Famílias ' +
     'aparece aqui depois dela.';
   const PAINEL_MARQUE = 'Marque na lista os formatos que você quer aprovar.';
+  const APROVAR_ESTE_FORMATO = 'Aprovar este formato';
   const PAINEL_NADA_A_APROVAR = 'Nenhum formato está pronto para aprovar. Renderize os formatos primeiro.';
   const PAINEL_FORMATO_SEM_APROVAR = 'Este formato ainda não pode ser aprovado. Veja o motivo ao lado.';
   // 03/12 (n 225): a frase do motor para o formato de familia sem confirmacao, que vem da tabela
@@ -8884,6 +8891,122 @@
   /* F3 da critica de 10/12 (5.3): com os botoes desligados, uma nota a vista diz por que (o title continua) */
   const PAINEL_SALVE_PARA_O_LAYOUT = 'Salve o briefing para montar o layout.';
   const PAINEL_NADA_A_FAZER = 'Nada a renderizar nem a aprovar agora.';
+  /* 0.37.0 (n 247, R7): com todos os formatos aprovados, a faixa verde fecha o trabalho na tela, e o rodape diz o
+     mesmo no lugar da frase do briefing salvo. A faixa "O render terminou." sai, para nao ficarem duas faixas verdes */
+  const PAINEL_TUDO_APROVADO = 'Todos os formatos estão aprovados. O trabalho na tela terminou. Pode fechar esta janela.';
+  const AVISO_TUDO_APROVADO = 'Todos os formatos estão aprovados.';
+  function todosAprovadosNoPainel() {
+    const fs = formatosDoPainel();
+    return fs.length > 0 && fs.every(function (f) { return f.situacao === V.codigos.SITUACAO_APROVADO; });
+  }
+  function mostrarFim(sim) {
+    const fim = document.getElementById('painel-fim');
+    const antes = !fim.hidden;
+    fim.textContent = sim ? PAINEL_TUDO_APROVADO : '';
+    fim.hidden = !sim;
+    const msg = document.getElementById('painel-mensagem');
+    if (sim && msg.dataset.tipo === V.codigos.TAREFA_FEITA) msg.hidden = true;
+    if (sim !== antes && salvoNaTela) document.getElementById('salvo').textContent = textoDoSalvo();
+  }
+  /* 0.37.0 (n 247, R1 e R2): o visor do tamanho real, por cima da janela de aprovar ou do painel. A imagem abre em
+     pixels reais (1 px da peca, 1 px da tela), com rolagem; "Caber na janela" mostra a peca inteira e diz a escala.
+     Voltar e Esc fecham so o visor e devolvem o foco para onde estava; a janela de aprovar segue aberta. Revisao da
+     0.37.0: o botao troca o nome, sem aria-pressed (o leitor de tela diria "Tamanho real, pressionado" no modo caber),
+     e a nota da escala e lida quando muda (role=status, em tela.html) */
+  const VISOR_DICA_RENDER = 'Clique na imagem para ver em tamanho real.';
+  const VISOR_DICA_FINAL = 'Clique num arquivo para ver em tamanho real.';
+  function legendaDoRender(k) { return IMAGEM_RENDER + ', mostrado a ' + k + '% do tamanho real. ' + VISOR_DICA_RENDER; }
+  const VISOR_REAL = 'Tamanho real';
+  const VISOR_CABER = 'Caber na janela';
+  function tornarVisivel(no, abrir, rotulo) {
+    no.classList.add('visivel-grande');
+    no.tabIndex = 0;
+    no.setAttribute('role', 'button');
+    no.setAttribute('aria-label', rotulo);
+    no.title = rotulo;
+    no.addEventListener('click', abrir);
+    no.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); abrir(); }
+    });
+  }
+  function abrirVisor(nome, rota, oQue) {
+    const d = document.getElementById('visor');
+    const area = document.getElementById('visor-area');
+    const nota = document.getElementById('visor-nota');
+    const escala = document.getElementById('visor-escala');
+    const voltar = document.getElementById('visor-voltar');
+    // revisao da 0.37.0: o visor ja aberto (aberto no preparo e coberto depois pela janela de aprovar) fecha antes, sem
+    // devolver o foco, e abre de novo no topo, com um so ouvinte em cada botao
+    const antes = document.activeElement;
+    if (d.fecharVisor) d.fecharVisor(false);
+    document.getElementById('visor-titulo').textContent = nome + ', ' + oQue.charAt(0).toLowerCase() + oQue.slice(1);
+    limpar(area);
+    // nada da peca de antes: a nota vazia e o botao no comeco, desligado ate a imagem chegar
+    nota.textContent = '';
+    escala.textContent = VISOR_CABER;
+    escala.disabled = true;
+    const img = document.createElement('img');
+    img.className = 'visor-imagem';
+    img.alt = oQue + ' do formato ' + nome;
+    area.appendChild(img);
+    let real = true;
+    function dizer() {
+      const w = img.naturalWidth, h = img.naturalHeight;
+      if (!w) { nota.textContent = ''; return; }
+      if (real) {
+        nota.textContent = 'Tamanho real, ' + w + ' x ' + h + ' pixels. Role para ver a peça inteira.';
+      } else {
+        const k = Math.round(100 * img.getBoundingClientRect().width / w);
+        nota.textContent = 'A peça inteira, a ' + k + '% do tamanho real.';
+      }
+      escala.textContent = real ? VISOR_CABER : VISOR_REAL;
+    }
+    function aplicar() {
+      area.classList.toggle('visor-caber', !real);
+      const w = img.naturalWidth, h = img.naturalHeight;
+      if (!w) return;
+      escala.disabled = false;
+      // caber: a conta na caixa do visor, sem passar do tamanho real
+      const pad = 32;
+      const k = real ? 1 : Math.min(1, (area.clientWidth - pad) / w, (area.clientHeight - pad) / h);
+      img.style.width = Math.floor(w * k) + 'px';
+      img.style.height = Math.floor(h * k) + 'px';
+      requestAnimationFrame(dizer);
+    }
+    function aoMudarJanela() { if (d.open) aplicar(); }
+    window.addEventListener('resize', aoMudarJanela);
+    // a peca que cabe inteira ja abre no tamanho real sem rolagem; a maior abre no tamanho real, com rolagem
+    img.addEventListener('load', aplicar, { once: true });
+    // a imagem que nao vem: a nota fica vazia e o botao da escala desligado
+    img.addEventListener('error', function () {
+      img.dataset.falhou = '1';
+      nota.textContent = '';
+      escala.disabled = true;
+    }, { once: true });
+    carregarImagem(img, rota);
+    function trocar() { real = !real; aplicar(); }
+    function fechar(devolver) {
+      escala.removeEventListener('click', trocar);
+      voltar.removeEventListener('click', fechar);
+      d.removeEventListener('cancel', aoCancelar);
+      window.removeEventListener('resize', aoMudarJanela);
+      d.fecharVisor = null;
+      if (d.open) d.close();
+      limpar(area);
+      if (devolver === false) return;
+      // o elemento de antes pode ter saido da pagina (o detalhe refeito no fim de um lote): o foco vai ao quadro do
+      // detalhe de agora
+      const alvo = antes && antes.isConnected ? antes : document.querySelector('#formato-detalhe .ad-quadro.visivel-grande');
+      if (alvo && alvo.focus) alvo.focus();
+    }
+    function aoCancelar(ev) { ev.preventDefault(); fechar(); }
+    d.fecharVisor = fechar;
+    escala.addEventListener('click', trocar);
+    voltar.addEventListener('click', fechar);
+    d.addEventListener('cancel', aoCancelar);
+    d.showModal();
+    document.getElementById('visor-titulo').focus();
+  }
   const PAINEL_TERMINE_E_SALVE = 'Termine o que falta e salve o briefing para montar o layout.';
   function familiaConfirmadaDoFormato(fid) {
     for (const o of ((estado && estado.orientacoes) || [])) {
@@ -8945,8 +9068,19 @@
     const parado = motivoDoPainelParado(fs, afetados);
     const nadaAprova = parado || PAINEL_NADA_A_APROVAR;
     const nota = document.getElementById('painel-motivo');
-    nota.textContent = escrita && !ocupado ? parado : '';
+    // 0.37.0 (n 247, R4 e R7): com formato para aprovar e nada marcado, a nota diz o que falta; com todos aprovados,
+    // a nota sai e a faixa do fim entra
+    const todosAprovados = todosAprovadosNoPainel();
+    const marque = algumAprova && !pn.marcados.size ? PAINEL_MARQUE : '';
+    nota.textContent = escrita && !ocupado && !todosAprovados ? (parado || marque) : '';
     nota.hidden = !nota.textContent;
+    // revisao da 0.37.0: a faixa do fim espera o briefing salvo; com uma mudanca da tela sem "Salvar e seguir", o
+    // trabalho ainda nao terminou
+    mostrarFim(todosAprovados && escrita && !ocupado && salvoNaTela);
+    document.querySelectorAll('#formato-detalhe .detalhe-aprovar').forEach(function (b) {
+      b.disabled = !escrita || ocupado;
+      b.title = b.disabled ? PAINEL_OCUPADO : '';
+    });
     // ligado, o title diz o que "todos" quer dizer: os que pedem render; o renderizado e o aprovado ficam como estao
     r.title = !r.disabled ? 'Renderiza ' + (afetados.length === 1 ? 'o formato que pede' : 'os ' + afetados.length +
       ' formatos que pedem') + ' render. Os já renderizados e os aprovados ficam como estão.' :
@@ -9001,7 +9135,8 @@
     /* F8 (5.5): a legenda ja tem a altura dela na medida (medirPrevia): a origem guarda o lugar, escondida, com a frase
        mais longa, ate a imagem chegar; o tracejado e o continuo entram logo */
     const legenda = el('figcaption', null, 'ad-legenda');
-    const origem = el('span', IMAGEM_PREVIA, 'ad-origem');
+    // 0.37.0 (n 247, R2): com o render em dia, o lugar guardado e o da legenda do render, com a escala
+    const origem = el('span', f.render_em_dia ? legendaDoRender(100) : IMAGEM_PREVIA, 'ad-origem');
     origem.style.visibility = 'hidden';
     legenda.appendChild(origem);
     if (itens.length) {
@@ -9019,9 +9154,19 @@
       });
     });
     function pronto(texto) {
+      if (texto === IMAGEM_RENDER) {
+        // a escala da imagem na caixa de agora; a caixa muda com a janela (reajustarPrevia) e a legenda junto
+        quadro.legendar = function () {
+          origem.textContent = legendaDoRender(Math.round(100 * quadro.getBoundingClientRect().width / W));
+        };
+        tornarVisivel(quadro, function () {
+          abrirVisor(f.nome, '/render/' + encodeURIComponent(f.id), IMAGEM_RENDER);
+        }, 'Ver o último render do formato ' + f.nome + ' em tamanho real');
+      }
       quadro.classList.remove('carregando');
       quadro.appendChild(caixas);
       origem.textContent = texto;
+      if (quadro.legendar) quadro.legendar();
       origem.style.visibility = '';
       quadro.dataset.pronto = '1';
     }
@@ -9102,6 +9247,7 @@
         Math.abs(largura - parseFloat(t.quadro.style.width)) >= 1) {
       caixaMini(t.quadro, t.W, t.H, t.largura, t.altura);
       if (t.quadro.reescalar) t.quadro.reescalar();
+      if (t.quadro.legendar) t.quadro.legendar();
     }
     aside.scrollTop = rolagem;
   }
@@ -9128,6 +9274,15 @@
     const figura = antesEDepois(f, aside);
     aside.appendChild(figura);
     aside.appendChild(el('p', motivoDoFormato(f), 'detalhe-motivo'));
+    // 0.37.0 (n 247, R4): o formato aberto que pode ser aprovado tem o seu botao. Ele abre a mesma janela de aprovar,
+    // so com ele, pelo mesmo pedido do Aprovar
+    if (f.pode_aprovar && escrita) {
+      const ap = botao(APROVAR_ESTE_FORMATO, 'botao botao-primario detalhe-aprovar');
+      ap.disabled = pn.ocupado || tarefaViva(estado && estado.tarefa);
+      if (ap.disabled) ap.title = PAINEL_OCUPADO;
+      ap.addEventListener('click', function () { pedirAtoLongo('aprovar', { formatos: [f.id] }); });
+      aside.appendChild(ap);
+    }
     if (f.avisos_aceitos && f.avisos_aceitos.length) {
       aside.appendChild(el('p', AVISO_ACEITO_PAINEL + ' ' + f.avisos_aceitos.join(' '), 'detalhe-aviso-aceito'));
     }
@@ -9162,6 +9317,9 @@
     aside.appendChild(sec);
     medirPrevia(aside);
     figura.iniciar();
+    // revisao da 0.37.0: o detalhe aberto no meio do render ja nasce com a linha do render, sem esperar a proxima
+    // leitura da tarefa
+    if (pn.vistaDoRender) linhasDoRender(pn.vistaDoRender);
   }
 
   /* ---- tarefas: o preparo do pedido, o render e a aprovacao rodam no servidor; a pagina acompanha */
@@ -9181,8 +9339,68 @@
     barra.style.transform = 'scaleX(' + (parte === null ? 1 : Math.max(0.02, parte)) + ')';
     document.getElementById('tarefa-cancelar').hidden = !tarefaViva(v) || !escrita;
     raiz.dataset.tarefa = v.situacao;
+    pn.vistaDoRender = v.nome === 'render' && tarefaViva(v) ? v : null;
+    if (pn.vistaDoRender) linhasDoRender(v);
+  }
+  /* 0.37.0 (n 247, R5): durante o render, cada linha do lote (e o detalhe aberto) diz se o formato saiu, esta saindo
+     ou espera a vez, pela propria tarefa (o formato em curso e os prontos), ate o estado novo chegar no fim. A imagem
+     do detalhe so troca no fim do lote */
+  const LINHA_RENDERIZADO = 'Renderizado';
+  const LINHA_RENDERIZANDO = 'Renderizando';
+  const LINHA_NA_FILA = 'Na fila';
+  const MOTIVO_RENDERIZADO = 'O render deste formato saiu. Confira quando o lote terminar.';
+  const MOTIVO_RENDERIZANDO = 'O Vapt está renderizando este formato.';
+  const MOTIVO_NA_FILA = 'Espera a vez dele no render.';
+  /* revisao da 0.37.0: o formato que o render ja passou sem renderizar (mudou, parou ou ficou sem arte) nao esta na
+     fila. A linha e o detalhe voltam ao que o servidor mandou: o chip, a acao para o leitor de tela e o motivo */
+  function linhaDoServidor(fid) {
+    const f = formatoDoPainel(fid);
+    if (!f) return;
+    const aside = document.getElementById('formato-detalhe');
+    const lugares = [[document.querySelector('#lista-formatos .linha-formato[data-formato="' + fid + '"]'),
+      '.linha-marcas', '.linha-motivo'], [aside.dataset.formato === fid ? aside : null, '.detalhe-formato-topo',
+      '.detalhe-motivo']];
+    lugares.forEach(function (x) {
+      const caixa = x[0] && x[0].querySelector(x[1]);
+      if (!caixa) return;
+      const c = caixa.querySelector('.chip');
+      if (c) c.replaceWith(chipDoFormato(f));
+      const acao = caixa.querySelector('.visualmente-oculto') ? null : acaoParaLeitor(f);
+      if (acao) caixa.appendChild(acao);
+      const m = x[0].querySelector(x[2]);
+      if (m) m.textContent = motivoDoFormato(f);
+    });
+  }
+  function linhasDoRender(v) {
+    const vez = v.formato ? (v.formatos || []).indexOf(v.formato) : -1;
+    (v.formatos || []).forEach(function (fid, i) {
+      const pronto = v.feitos.indexOf(fid) >= 0;
+      const agora = !pronto && v.formato === fid;
+      if (!pronto && !agora && i < vez) { linhaDoServidor(fid); return; }
+      const rotulo = pronto ? LINHA_RENDERIZADO : (agora ? LINHA_RENDERIZANDO : LINHA_NA_FILA);
+      const classe = 'chip ' + (pronto ? 'chip-renderizado' : (agora ? 'chip-rodando' : 'chip-fila'));
+      const motivo = pronto ? MOTIVO_RENDERIZADO : (agora ? MOTIVO_RENDERIZANDO : MOTIVO_NA_FILA);
+      const linha = document.querySelector('#lista-formatos .linha-formato[data-formato="' + fid + '"]');
+      if (linha) {
+        const c = linha.querySelector('.linha-marcas .chip');
+        if (c) { c.textContent = rotulo; c.className = classe; c.removeAttribute('title'); }
+        // a acao do chip para o leitor de tela ("Pede render") sai junto com o title: o render ja esta nela
+        linha.querySelectorAll('.linha-marcas .visualmente-oculto').forEach(function (n) { n.remove(); });
+        const m = linha.querySelector('.linha-motivo');
+        if (m) m.textContent = motivo;
+      }
+      const aside = document.getElementById('formato-detalhe');
+      if (aside.dataset.formato === fid) {
+        const c = aside.querySelector('.detalhe-formato-topo .chip');
+        if (c) { c.textContent = rotulo; c.className = classe; c.removeAttribute('title'); }
+        aside.querySelectorAll('.detalhe-formato-topo .visualmente-oculto').forEach(function (n) { n.remove(); });
+        const m = aside.querySelector('.detalhe-motivo');
+        if (m) m.textContent = motivo;
+      }
+    });
   }
   function esconderTarefa() {
+    pn.vistaDoRender = null;
     document.getElementById('tarefa-painel').hidden = true;
     raiz.dataset.tarefa = '';
   }
@@ -9218,6 +9436,8 @@
     return lista.map(function (x) { return typeof x === 'string' ? nomeDoFormato(x) : x.nome; });
   }
   function textoDoFim(v) {
+    // 0.37.0 (n 247, R6): a frase do formato que mudou depois da confirmacao ja traz os nomes (tarefas.texto_do_motivo)
+    if (v.motivo === 'contrato_mudou') return v.texto;
     const ns = nomesDaResposta(v.resposta);
     if (!ns.length) return v.texto;
     return v.texto + ' ' + (ns.length === 1 ? 'Formato: ' : 'Formatos: ') + listaDeNomes(ns) + '.';
@@ -9226,10 +9446,16 @@
     const fs = p.formatos || [];
     if (!fs.length) return null;
     if (nome === 'aprovar') {
-      const grade = el('div', null, 'finais');
+      // 0.37.0 (n 247, R1): o arquivo final grande; um formato ocupa a janela, varios ficam lado a lado, e o clique
+      // abre o visor do tamanho real
+      const grade = el('div', null, 'finais ' + (fs.length === 1 ? 'finais-um' : 'finais-varios'));
       fs.forEach(function (f) {
         const fig = el('figure', null, 'final');
         const caixa = el('div', null, 'final-caixa carregando');
+        tornarVisivel(caixa, function () {
+          abrirVisor(f.nome, '/final/' + encodeURIComponent(f.id),
+            'Arquivo final' + (f.extensao ? ', ' + String(f.extensao).toUpperCase() : ''));
+        }, 'Ver o arquivo final do formato ' + f.nome + ' em tamanho real');
         const img = document.createElement('img');
         img.alt = 'Arquivo final do formato ' + f.nome;
         img.addEventListener('load', function () { caixa.classList.remove('carregando'); });
@@ -9242,7 +9468,10 @@
         fig.appendChild(leg);
         grade.appendChild(fig);
       });
-      return grade;
+      const caixaFinais = el('div', null, 'finais-com-dica');
+      caixaFinais.appendChild(grade);
+      caixaFinais.appendChild(el('p', VISOR_DICA_FINAL, 'nota finais-dica'));
+      return caixaFinais;
     }
     const lista = el('ul', null, 'formatos-do-ato');
     fs.forEach(function (f) { lista.appendChild(el('li', f.nome, 'chip chip-neutro')); });
@@ -9334,6 +9563,7 @@
     let seguir = null;
     let emTarefa = false;
     let semGravar = false;
+    let recarregar = false;
     // como no pedirAto: o rascunho em voo, o da fila e o que nao gravou vao antes, e sem gravar o ato longo nao vai
     return gravarAntesDoAto().then(function (gravou) {
       if (gravou === false) { semGravar = true; throw new Error('rascunho'); }
@@ -9365,7 +9595,11 @@
         }).then(function (fim) {
           esconderTarefa();
           mensagemDoPainel(textoDoFim(fim), fim.situacao);
-          if (fim.situacao === V.codigos.TAREFA_FEITA && nome === 'aprovar') pn.marcados.clear();
+          // revisao da 0.37.0: so as marcas dos formatos aprovados saem. O "Aprovar este formato" leva um formato, e
+          // as marcas dos outros ficam
+          if (fim.situacao === V.codigos.TAREFA_FEITA && nome === 'aprovar') {
+            (dados.formatos || []).forEach(function (fid) { pn.marcados.delete(fid); });
+          }
           // o painel redesenhado com o estado novo antes de dizer que o ato acabou
           return recarregarEstado().then(function () {
             raiz.dataset.estadoAto = fim.situacao === V.codigos.TAREFA_FEITA ? 'feito' : fim.situacao;
@@ -9377,11 +9611,14 @@
       raiz.dataset.estadoAto = 'erro';
       mensagemDoPainel(semGravar ? PAINEL_SEM_GRAVAR : (emTarefa ? ERRO_TAREFA : ERRO_PEDIDO), 'parou');
       pn.acompanhando = null;
+      // revisao da 0.37.0: a tarefa perdida no meio deixa as linhas do render presas; o estado do servidor as refaz
+      recarregar = emTarefa;
     }).then(function () {
       pn.ocupado = false;
       atualizarBotoesDoPainel();
       // o lado do giro escolhido: o mesmo pedido de novo, agora com o lado (a confirmacao do DA grava os dois)
       if (seguir) return pedirAtoLongo(nome, seguir);
+      if (recarregar) return recarregarEstado().catch(function () { return null; });
       return null;
     });
   }

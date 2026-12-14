@@ -2231,7 +2231,9 @@ MOTIVOS_DO_PAINEL = {
     'derivado': 'O layout está pronto. Falta o render.',
     'pede_render': 'O render deste formato foi interrompido. Ele pede render de novo.',
     'desatualizado': 'O briefing mudou depois do último render. Este formato pede render de novo.',
-    'renderizado': 'O render está em dia. Confira o arquivo final e aprove.',
+    # 0.37.0 (decisoes-v1.md, n 247, R3): a janela de aprovar mostra o arquivo final grande; o pedido de marcar fica
+    # no topo do painel (a pagina)
+    'renderizado': 'O render está em dia. Ao aprovar, a janela mostra o arquivo final para você conferir.',
     SITUACAO_APROVADO: 'O arquivo final está aprovado.',
     'aprovacao_caida': 'A aprovação deste formato caiu.',
     # 03/12 (n 225): o render pula o formato, e o aprovar e a entrega o recusam. A familia confirmada so chega a

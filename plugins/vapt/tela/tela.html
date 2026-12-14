@@ -342,6 +342,7 @@
         <p id="tarefa-detalhe" class="tarefa-detalhe"></p>
       </div>
       <p id="painel-mensagem" class="painel-mensagem" role="status" aria-live="polite" hidden></p>
+      <p id="painel-fim" class="painel-fim" role="status" hidden></p>
       <div class="lista-formatos-topo" aria-hidden="true">
         <span>Formato</span><span>Situação</span>
       </div>
@@ -380,6 +381,19 @@
     <button type="button" class="botao" data-resposta="nao"></button>
     <button type="button" class="botao botao-primario" data-resposta="sim"></button>
   </div>
+</dialog>
+<dialog id="visor" class="confirmacao visor" aria-labelledby="visor-titulo" aria-describedby="visor-nota">
+  <div class="visor-topo">
+    <div class="visor-textos">
+      <h2 id="visor-titulo" tabindex="-1"></h2>
+      <p id="visor-nota" class="nota" role="status"></p>
+    </div>
+    <div class="visor-botoes">
+      <button type="button" id="visor-escala" class="botao"></button>
+      <button type="button" id="visor-voltar" class="botao botao-primario">Voltar</button>
+    </div>
+  </div>
+  <div id="visor-area" class="visor-area"></div>
 </dialog>
 <dialog id="ver-grande" class="confirmacao ver-grande" aria-labelledby="ver-grande-titulo" aria-describedby="ver-grande-nota">
   <div class="ver-grande-topo">

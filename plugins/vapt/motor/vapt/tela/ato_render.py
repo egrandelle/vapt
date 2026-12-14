@@ -230,10 +230,11 @@ def ato_de_render(pasta):
             # a frase dos formatos sem arte vai no texto da tarefa (tarefas.Tarefa.vista), com o nome de cada um
             nomes = _formatos_do_briefing(pasta)
             resposta['sem_familia'] = [{'id': f, 'nome': nomes.get(f, f)} for f in sem_familia]
-        if pararam:
-            # o nome de cada formato parado, para a tela dizer o motivo por formato (tarefas.Tarefa.vista)
+        if pararam or mudaram:
+            # o nome de cada formato parado, para a tela dizer o motivo por formato (tarefas.Tarefa.vista). 0.37.0
+            # (n 247, R6): tambem o de cada formato que mudou, para a frase do contrato_mudou dizer quais
             nomes = _formatos_do_briefing(pasta)
-            resposta['nomes'] = {f: nomes.get(f, f) for f in pararam}
+            resposta['nomes'] = {f: nomes.get(f, f) for f in list(pararam) + mudaram}
         # o Cancelar que chegou depois do ultimo formato nao esconde o formato que mudou ou parou por um problema
         if not cortou and (mudaram or pararam):
             motivo = next(iter(pararam.values())) if pararam else MOTIVO_MUDOU

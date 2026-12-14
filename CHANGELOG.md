@@ -2,6 +2,56 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.37.0 (13/12/2026): Aprovar vendo a peça
+
+Fatia "Aprovar vendo a peça", aprovada pelo Duda em 13/12 depois da maquete. A página muda, e duas frases do servidor mudam. Nenhuma regra muda: o que falta, o que trava, o que conta como aprovado e quando o job termina ficam iguais. A forma nova fica registrada como nº247.
+
+- Janela de aprovar:
+  - a janela fica mais larga, até 1180 px. Antes tinha 760 px;
+  - o arquivo final aparece grande. Um formato ocupa a janela. Vários ficam lado a lado, na mesma altura;
+  - embaixo dos arquivos, a dica diz "Clique num arquivo para ver em tamanho real.";
+  - o clique, ou Enter no teclado, abre o arquivo por cima da janela, em tamanho real, com rolagem;
+  - o botão "Caber na janela" mostra a peça inteira e diz "A peça inteira, a N% do tamanho real.". O botão "Tamanho real" volta;
+  - "Voltar" e Esc fecham só a vista grande. A janela de aprovar fica aberta, e o foco volta ao arquivo;
+  - nos jobs medidos, a janela cabe na tela sem rolar em 1280 x 720, 1280 x 800, 1440 x 900 e 1920 x 1080.
+- Imagem do render no painel:
+  - a legenda diz "Último render, mostrado a N% do tamanho real. Clique na imagem para ver em tamanho real.";
+  - a porcentagem muda junto quando a janela muda;
+  - o clique na imagem abre a mesma vista grande.
+- Aprovar:
+  - o motivo do formato renderizado passa a "O render está em dia. Ao aprovar, a janela mostra o arquivo final para você conferir.". Antes era "O render está em dia. Confira o arquivo final e aprove.". Esta frase vem do servidor;
+  - sem nada marcado, com formato para aprovar, o topo do painel diz "Marque na lista os formatos que você quer aprovar.". A frase sai quando um formato é marcado;
+  - o formato aberto ganha o botão azul "Aprovar este formato". Ele abre a janela de aprovar só com esse formato.
+- Durante o render:
+  - cada formato do lote diz em que ponto está. "Renderizado", com a frase "O render deste formato saiu. Confira quando o lote terminar.";
+  - "Renderizando", com contorno e um ponto que pisca, e a frase "O Vapt está renderizando este formato.". Com o movimento reduzido no sistema, o ponto fica parado;
+  - "Na fila", em cinza, com a frase "Espera a vez dele no render.";
+  - nesse tempo, a dica do mouse e o texto do leitor de tela com "Pede render" ou "Pode aprovar" saem dessas linhas.
+- Formato que mudou depois da confirmação:
+  - a frase do servidor diz quais formatos mudaram, no singular ou no plural, e se os outros saíram. Antes era uma frase só, "Um formato mudou depois da sua confirmação e ficou sem render. Ele pede render de novo. Os outros formatos seguiram.", e a página juntava "Formatos:" no fim;
+  - um formato: "O formato 300x600 mudou depois da sua confirmação e ficou sem render. Os outros ficaram renderizados. Peça o render de novo.";
+  - vários, com outros renderizados: "Os formatos 300x600 e 1920x1080 mudaram depois da sua confirmação e ficaram sem render. Os outros ficaram renderizados. Peça o render de novo.";
+  - todos: "Os formatos 1080x1920, 300x600 e 1920x1080 mudaram depois da sua confirmação. Nenhum foi renderizado. Peça o render de novo.";
+  - um formato, sem nenhum outro renderizado no lote: "O formato 300x600 mudou depois da sua confirmação e ficou sem render. Peça o render de novo.".
+- Fim:
+  - com todos os formatos aprovados, a faixa verde do topo diz "Todos os formatos estão aprovados. O trabalho na tela terminou. Pode fechar esta janela.";
+  - o rodapé diz "Todos os formatos estão aprovados.";
+  - a faixa "O render terminou." sai nesse caso.
+- Sobras:
+  - o selo "1 mudança" some quando a única mudança é a entrada do formato no job. O detalhe segue com o item;
+  - a caixa de marcar do formato que não pode ser aprovado fica invisível e guarda o lugar. Os nomes da lista começam todos no mesmo ponto.
+- Revisão da fatia:
+  - o "Aprovar este formato" tira só a marca do formato aprovado. As marcas dos outros formatos ficam;
+  - a faixa do fim e o rodapé "Todos os formatos estão aprovados." esperam o briefing salvo. Com uma mudança da tela ainda sem "Salvar e seguir", a faixa não diz que o trabalho terminou;
+  - a vista grande aberta fica sempre por cima, mesmo quando a janela de aprovar abriu depois dela;
+  - ao abrir a vista grande, a nota e o botão da escala da peça de antes saem. O botão liga quando a imagem chega. Se a imagem não vem, a nota fica vazia e o botão fica desligado;
+  - o leitor de tela lê a escala nova depois do clique em "Caber na janela" ou "Tamanho real". O botão não diz mais "pressionado";
+  - ao fechar a vista grande, o foco volta ao quadro do detalhe quando o detalhe foi refeito por baixo dela;
+  - durante o render, o formato que o render já passou sem renderizar volta ao que o servidor diz dele. Ele não fica em "Renderizando" nem em "Na fila";
+  - o formato aberto no meio do render já abre com "Renderizado", "Renderizando" ou "Na fila";
+  - quando a tela perde o andamento do render, a lista volta ao estado do Vapt. Nenhuma linha fica presa em "Renderizando".
+- Fica de fora: a imagem do detalhe, que só troca para o render no fim do lote; a falha do Chromium no meio do render; o item R9 do relatório da captura do passo 5; e os itens da F11.
+
 ## 0.36.0 (13/12/2026): Passo 5 e acabamento
 
 Fatia F8 da crítica da tela, aprovada pelo Duda em 13/12 depois da maquete. Só a página muda. Nenhum texto do servidor muda e nenhuma regra muda. A forma nova revisa a forma da nº245 e as frases de gravação da página, e fica registrada como nº246.
