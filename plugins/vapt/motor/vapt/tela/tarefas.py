@@ -144,12 +144,19 @@ SEM_ARTE_FATO = ('O formato {formatos} fica sem arte porque a família dele não
 SEM_ARTE_PEDIDO = ('Confirme a família, clique em Salvar e seguir e peça o render de novo.',
                    'Confirme as famílias deles, clique em Salvar e seguir e peça o render de novo.')
 SEM_ARTE = tuple('%s %s' % par for par in zip(SEM_ARTE_FATO, SEM_ARTE_PEDIDO))
-# 0.38.0 (n 248 (6)): com formato sem arte, parada e mudanca juntos, o pedido de render sai uma vez so. Quando a frase
-# da parada ja pede o render (PEDE_O_RENDER, o motivo com frase propria), a dos sem arte fica com o que fazer antes
-# dele; no problema geral e no Cancelar, que so dizem quem pede render, a dos sem arte leva o pedido inteiro
+# 0.38.0 (n 248 (6)) e 0.40.0 (n 250 (1) e (2)): a frase dos sem arte sem o pedido de render. E a forma que
+# pedido_uma_vez monta quando outra frase depois dela pede o render, na parada e no Cancelar. Quando ela e o unico
+# pedido da mensagem, fica inteira (SEM_ARTE): no problema geral, que so diz quem pede render, e no Cancelar so com o
+# formato do meio. O motor nao usa esta constante; ela fica como referencia dos testes, que travam que a forma
+# montada e igual a ela
 SEM_ARTE_SEM_RENDER = ('Confirme a família e clique em Salvar e seguir.',
                        'Confirme as famílias deles e clique em Salvar e seguir.')
 PEDE_O_RENDER = 'peça o render de novo'
+# 0.40.0 (decisoes-v1.md, n 250 (2)): o pedido no fim de uma frase que diz o que fazer antes dele ("Volte à família,
+# ajuste o texto e peça o render de novo.", "Confirme a família, clique em Salvar e seguir e peça o render de novo.").
+# Sem o pedido, a frase fica com o que fazer: "Volte à família e ajuste o texto.", "Confirme a família e clique em
+# Salvar e seguir."
+PEDIDO_NO_FIM_DA_FRASE = re.compile(r', ([^,.]+) e %s\.' % PEDE_O_RENDER)
 NADA_RENDERIZADO = 'Nada foi renderizado.'
 # todos os formatos pedidos cairam: o preparo para sem dialogo, com os formatos na resposta
 TEXTOS_POR_MOTIVO_COM_FORMATO[vmot.FAMILIA_SEM_CONFIRMACAO] = tuple('%s %s' % (x, NADA_RENDERIZADO) for x in SEM_ARTE)
@@ -162,6 +169,14 @@ def texto_sem_arte(nomes, partes=SEM_ARTE):
     if not nomes:
         return None
     return partes[0 if len(nomes) == 1 else 1].format(formatos=_lista_de_nomes(nomes))
+
+
+def pedido_uma_vez(texto):
+    """0.40.0 (n 250 (2)): o pedido de render sai uma vez so na mensagem, na ultima frase que o traz. As frases de
+    antes ficam so com o que ajustar (PEDIDO_NO_FIM_DA_FRASE). As que dizem quem "pede render de novo" sao afirmacao
+    e nao mudam."""
+    ultimo = texto.lower().rfind(PEDE_O_RENDER)
+    return PEDIDO_NO_FIM_DA_FRASE.sub(lambda m: m.group(0) if m.end() > ultimo else ' e %s.' % m.group(1), texto)
 
 
 def _nomes_sem_arte(resposta):
@@ -499,30 +514,29 @@ class Tarefa:
             texto = sem_prontos(texto)
         # 0.39.0 (n 249 (4)): depois da frase do Cancelar, o motivo de quem parou antes do corte, como numa parada
         paradas = texto_das_paradas(r, prontos, cancelado=True) if render and self.situacao == 'cancelada' else None
-        if paradas:
-            texto = '%s %s' % (texto, paradas)
         # 0.38.0 (n 248 (6)): o render parado por outro motivo, ou cortado, diz no fim quem tambem mudou. So o render:
         # o aprovar tambem manda 'mudaram', e la a frase do motivo ja diz isso
         tambem = None
         if render and self.situacao in ('parou', 'cancelada') and self.motivo != CONTRATO_MUDOU:
             tambem = texto_tambem_mudou(r)
-        # revisao da 0.38.0: a frase curta dos sem arte so quando a da parada ja traz o pedido de render. 0.39.0 (n 249
-        # (1)): no Cancelar, sempre a forma inteira; la a frase dos sem arte vem por ultimo, e o pedido dela vale para
-        # todos
-        curta = bool(tambem) and self.situacao != 'cancelada' and PEDE_O_RENDER in texto.lower()
-        if tambem:
-            texto = '%s %s' % (texto, tambem)
-        # 03/12: os formatos que o render pulou por familia sem confirmacao, numa frase. Na parada, a frase vem antes
+        # 03/12: os formatos que o render pulou por familia sem confirmacao, numa frase
         nomes = _nomes_sem_arte(self.resposta)
-        if not nomes:
-            return texto
-        if self.situacao == 'feita' and not self.feitos:
+        if nomes and self.situacao == 'feita' and not self.feitos:
             # todos os formatos cairam no lote: o render nao fez nada e diz isso, como o pedido (03/12)
             return '%s %s' % (texto_sem_arte(nomes), NADA_RENDERIZADO)
-        # 0.38.0 (n 248 (6)): com parada e mudanca juntas, o pedido de render sai uma vez so (curta, acima)
-        sem_arte = ' '.join([texto_sem_arte(nomes, SEM_ARTE_FATO), texto_sem_arte(nomes, SEM_ARTE_SEM_RENDER)]) \
-            if curta else texto_sem_arte(nomes)
-        return '%s %s' % ((sem_arte, texto) if self.situacao == 'parou' else (texto, sem_arte))
+        sem_arte = texto_sem_arte(nomes)
+        # na parada, a frase dos sem arte vem antes. 0.40.0 (n 250 (1)): no Cancelar com formato parado antes do corte
+        # tambem, entre a frase do Cancelar e as paradas; sem parada, no fim, como antes
+        if self.situacao == 'parou':
+            partes = [sem_arte, texto, tambem]
+        elif paradas:
+            partes = [texto, sem_arte, paradas, tambem]
+        else:
+            partes = [texto, tambem, sem_arte]
+        texto = ' '.join(p for p in partes if p)
+        # 0.38.0 (n 248 (6)) e 0.40.0 (n 250 (2)): o pedido de render uma vez so, na ultima frase que o traz. A frase
+        # dos sem arte que vem antes de outro pedido fica na forma curta (SEM_ARTE_SEM_RENDER)
+        return pedido_uma_vez(texto) if render else texto
 
 
 class Tarefas:

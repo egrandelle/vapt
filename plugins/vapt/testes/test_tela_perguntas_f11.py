@@ -308,9 +308,10 @@ def test_3_dois_motivos_cada_um_com_a_sua_frase(args, texto):
     (dict(pararam={'perto': C}, feitos=['mesma']), CANCELADO_COM + ' ' + CORTADO_SEM),
     (dict(pararam={'perto': G}), CANCELADO_SEM + ' ' + GERAL_NO_BLOCO),
     (dict(pararam={'perto': C}, mudaram=['mesma']), CANCELADO_SEM + ' ' + CORTADO_SEM + ' ' + TAMBEM_UM),
-    (dict(pararam={'perto': C}, sem_arte=['largo']), CANCELADO_SEM + ' ' + CORTADO_SEM + ' ' + SEM_ARTE_LARGO_INTEIRA),
+    # 0.40.0 (n 250 (1)): com parada antes do corte, os sem arte vem antes dela, na forma curta
+    (dict(pararam={'perto': C}, sem_arte=['largo']), CANCELADO_SEM + ' ' + SEM_ARTE_LARGO_CURTA + ' ' + CORTADO_SEM),
     (dict(pararam={'perto': C}, mudaram=['mesma'], sem_arte=['largo']),
-     CANCELADO_SEM + ' ' + CORTADO_SEM + ' ' + TAMBEM_UM + ' ' + SEM_ARTE_LARGO_INTEIRA),
+     CANCELADO_SEM + ' ' + SEM_ARTE_LARGO_CURTA + ' ' + CORTADO_SEM + ' ' + TAMBEM_UM),
     (dict(pararam={'perto': G, 'largo': C}, feitos=['mesma']), CANCELADO_COM + ' ' + GERAL_BORDA_SEM),
     (dict(pararam={'perto': 'parado'}), CANCELADO_SEM),
 ], ids=['borda-sem-pronto', 'borda-com-pronto', 'geral', 'borda-e-mudou', 'borda-e-sem-arte',
@@ -321,9 +322,11 @@ def test_4_cancelar_depois_de_um_formato_que_parou(args, texto):
     v = _vista('cancelada', None, **args)
     assert v == texto
     assert v.count(PRONTOS) == (1 if args.get('feitos') else 0), v
-    # (1) no Cancelar, a frase dos sem arte e sempre a inteira, e vem por ultimo (revisao da 0.39.0)
+    # 0.40.0 (n 250 (1)): no Cancelar com parada antes do corte, a frase dos sem arte vem antes da parada, na forma
+    # curta, e o pedido de render sai uma vez so, na frase da parada (a revisao da 0.39.0 a punha inteira, no fim)
     if args.get('sem_arte'):
-        assert v.endswith(SEM_ARTE_LARGO_INTEIRA) and SEM_ARTE_LARGO_CURTA not in v, v
+        assert v.index(SEM_ARTE_LARGO_CURTA) < v.index(CORTADO_SEM) and SEM_ARTE_LARGO_INTEIRA not in v, v
+        assert v.count('peça o render de novo') == 1, v
 
 
 @pytest.mark.parametrize('args,texto', [
@@ -402,7 +405,7 @@ def _ato(job, monkeypatch, pedidos, **mexer):
     (['mesma', 'perto', 'largo'], dict(mudam=['mesma'], falha={'perto': C}, cancelar_em='largo'), 'cancelada',
      CANCELADO_SEM + ' ' + CORTADO_SEM + ' ' + TAMBEM_UM),
     (['perto', 'largo', 'mesma'], dict(fora=['largo'], falha={'perto': C}, cancelar_em='mesma'), 'cancelada',
-     CANCELADO_SEM + ' ' + CORTADO_SEM + ' ' + SEM_ARTE_LARGO_INTEIRA),
+     CANCELADO_SEM + ' ' + SEM_ARTE_LARGO_CURTA + ' ' + CORTADO_SEM),  # 0.40.0 (n 250 (1))
 ], ids=['geral-sem-pronto', 'cortado-sem-pronto', 'geral-com-pronto', 'geral-e-borda', 'borda-e-geral',
         'geral-e-borda-com-pronto', 'tres-em-dois', 'dois-motivos-e-mudou', 'cancelar-sem-pronto',
         'cancelar-com-pronto', 'cancelar-e-mudou', 'cancelar-e-sem-arte'])
@@ -443,6 +446,11 @@ GESTOS = {
     'marcar-todos': '() => document.getElementById("aprovar-todos").click()',
     # o botao que abre um formato na lista
     'abrir': '() => document.querySelector("#lista-formatos .linha-abrir").click()',
+    # 0.40.0 (n 250 (4)): o "Ir até lá" da faixa do briefing salvo; devolve o texto do botao a vista, ou null
+    'ir-ate-la': '''() => { const f = document.getElementById("faixa-salvo");
+      const b = document.getElementById("faixa-salvo-ir");
+      const visivel = !f.hidden && !b.hidden && b.getClientRects().length > 0; b.click();
+      return visivel ? b.textContent : null; }''',
 }
 
 
@@ -487,13 +495,13 @@ def _nota_pelo_caminho(job, caminho, gesto):
         depois_do_tempo = pg.evaluate(JS_PAINEL)
         novos_estados = len([u for u in p.urls if u.endswith('/api/estado')]) - estados
         # o gesto no painel
-        pg.evaluate(GESTOS[gesto])
+        botao_do_gesto = pg.evaluate(GESTOS[gesto])
         apag.quadros(pg, 2)
         fim = pg.evaluate(JS_PAINEL)
         if gesto == 'abrir':
             pedidos_depois = len([u for u in p.urls if '/api/ato/pedir' in u])
             assert pedidos_depois == pedidos
-    return antes, salvou, depois_do_tempo, novos_estados, fim
+    return antes, salvou, depois_do_tempo, novos_estados, fim, botao_do_gesto
 
 
 @SO_WINDOWS
@@ -501,10 +509,13 @@ def _nota_pelo_caminho(job, caminho, gesto):
     ('render', 'job_render', 'abrir'),
     ('aprovar', 'copia', 'marca'),
     ('detalhe', 'copia', 'marcar-todos'),
-], ids=['render', 'aprovar', 'aprovar-este-formato'])
+    ('render', 'job_render', 'ir-ate-la'),
+], ids=['render', 'aprovar', 'aprovar-este-formato', 'render-ir-ate-la'])
 def test_5_6_nota_pelo_caminho_ate_o_gesto(request, caminho, fixture, gesto):
     job = request.getfixturevalue(fixture)
-    antes, salvou, depois, novos_estados, fim = _nota_pelo_caminho(job, caminho, gesto)
+    antes, salvou, depois, novos_estados, fim, botao = _nota_pelo_caminho(job, caminho, gesto)
+    # 0.40.0 (n 250 (4)): o "Ir até lá" da faixa estava a vista quando o DA clicou
+    assert gesto != 'ir-ate-la' or botao == 'Ir até lá', botao
     assert antes['texto'] == PAINEL_SEM_GRAVAR and antes['tipo'] == 'parou', antes
     assert salvou == {'texto': PAINEL_SALVOU[caminho], 'tipo': ''}, salvou
     # (6) nem o tempo nem o estado novo tiram a nota
