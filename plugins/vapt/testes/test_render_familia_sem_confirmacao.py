@@ -243,10 +243,13 @@ def test_lote_que_para_por_outro_motivo_diz_tambem_os_sem_arte():
     t.resposta = {'feitos': [], 'mudaram': ['b'], 'pararam': {}, 'tempos_s': {}, 'nomes': {'b': '728x90'},
                   'sem_familia': [{'id': 'a', 'nome': '300x250'}]}
     texto = t.vista()['texto']
-    # a frase dos sem arte vem antes. 0.37.0 (n 247): a frase do formato que mudou ja traz o nome dele
+    # 0.37.0 (n 247): a frase do formato que mudou ja traz o nome dele. 0.38.0 (n 248 (5)): com formato sem arte, os
+    # fatos vem primeiro (quem mudou, quem ficou sem arte, o resultado) e um pedido so, no fim
     mudou = 'O formato 728x90 mudou depois da sua confirmação e ficou sem render. Peça o render de novo.'
     assert tt.texto_do_motivo('contrato_mudou', t.resposta) == mudou
-    assert texto == '%s %s' % (tt.texto_sem_arte(['300x250']), mudou)
+    assert texto == ('O formato 728x90 mudou depois da sua confirmação e ficou sem render. O formato 300x250 fica sem '
+                     'arte porque a família dele não está confirmada. Nada foi renderizado. Confirme a família, clique '
+                     'em Salvar e seguir e peça o render de novo.')
     # sem formato fora, o texto da tarefa fica como antes
     t.resposta = dict(t.resposta, sem_familia=[])
     assert t.vista()['texto'] == mudou

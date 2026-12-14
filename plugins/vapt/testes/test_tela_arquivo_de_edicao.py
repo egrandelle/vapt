@@ -361,10 +361,11 @@ def test_tela_palco_so_do_arquivo_de_edicao_e_ver_grande_so_para_ver(diag):
             assert membros['g640x360r90'][4] == 'girado 90 graus na entrega'
             textos = pg.evaluate('() => document.getElementById("membros").innerText')
             assert not [f for f in VERTICAIS if f in textos], textos
-            # o aviso embaixo do selo aparece inteiro, sem reticencias (revisao da 0.10.0)
+            # o aviso embaixo do selo: 0.38.0 (n 248 (4)) revisa a revisao da 0.10.0. Nos cartoes da faixa, no maximo 2
+            # linhas; o texto inteiro fica no title (e no Ver grande, test_tela_sobras_f11)
             notas = pg.evaluate('''() => Array.from(document.querySelectorAll("#membros-lista .selo-nota")).map(n =>
-                [n.scrollHeight <= n.clientHeight + 1, getComputedStyle(n).webkitLineClamp])''')
-            assert all(ok and clamp in ('none', '') for ok, clamp in notas), notas
+                [n.title === n.textContent, getComputedStyle(n).webkitLineClamp])''')
+            assert all(ok and clamp == '2' for ok, clamp in notas), notas
             # "Trocar arquivo de edicao" aberto nunca passa da borda direita da janela (revisao da 0.10.0)
             pg.evaluate('() => document.querySelector("#cabecalho-familia .trocar-arquivo").open = true')
             lista = pg.evaluate('''() => { const r = document.querySelector(".trocar-lista").getBoundingClientRect();

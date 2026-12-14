@@ -714,6 +714,8 @@
     if ((antes === 'erro') !== (situacao === 'erro') && typeof atualizarBotaoFamilia === 'function' && vista.familia) {
       atualizarBotaoFamilia();
     }
+    // 0.38.0 (n 248 (1)): a caixa do painel que dizia que a escolha nao foi salva acompanha o "Salvo no rascunho"
+    if (situacao === 'salvo') painelDepoisDeSalvar();
   }
   /* F8 (T4): a falha da gravacao mora so no selo do rodape. A frase segue o que aconteceu: a leitura da abertura que
      falhou, a recusa com motivo do servidor (o motivo fica no aviso acima dos botoes, com o que fazer), a janela do
@@ -1215,6 +1217,11 @@
     document.getElementById('confirmacao-texto').textContent = p.texto;
     sim.textContent = p.sim;
     nao.textContent = p.nao;
+    // 0.38.0 (n 248 (7)): o Confirmar desligado e o aviso embaixo dos botoes sao so da janela do arquivo final que nao
+    // abriu (finalNaoAbriu); cada janela nova comeca sem eles
+    const aviso = document.getElementById('confirmacao-aviso');
+    function semAviso() { sim.disabled = false; aviso.textContent = ''; aviso.hidden = true; }
+    semAviso();
     // revisao do 0.9.2: o Confirmar e a acao primaria da janela; o que tira algo do job vai na cor de aviso
     sim.classList.toggle('botao-perigo', !!p.perigo);
     // o que o ato mostra alem do texto (M7b, B5): os formatos do render, o arquivo final de cada formato a aprovar
@@ -1235,6 +1242,7 @@
         if (d.open) d.close();
         limpar(extra);
         extra.hidden = true;
+        semAviso();
         d.classList.remove('confirmacao-larga');
         if (antes && antes.focus) antes.focus();
         resolver(resposta);
@@ -5289,7 +5297,13 @@
   }
   function grupo(g, alvo) {
     // F8 (sobra b): a frase embaixo da barra e da familia de antes; a remontagem da mesma familia a deixa
-    if (vista.familia !== g.id) mensagem('');
+    if (vista.familia !== g.id) {
+      mensagem('');
+      /* revisao da 0.38.0: a previa em voo e da familia de antes. Ela fica de fora, como em abrirAtoDaEstrutura: com o
+         palco da familia nova em falha, ela traria de volta os cartoes e a barra de outra familia */
+      ++ed.pedido;
+      if (raiz.dataset.previa === 'pedindo') raiz.dataset.previa = '';
+    }
     montarCabecalho(g);
     // decisao 199: a familia abre sempre no arquivo de edicao; os outros arquivos ficam na faixa, so para ver
     const fid = arquivoDeEdicao(g);
@@ -5377,6 +5391,8 @@
     // decisao 219: ate a previa de fid chegar, vista.modelo ainda e o do arquivo de antes; o bloco das ofertas some
     vista.modeloDe = null;
     montarOfertas();
+    // revisao da 0.38.0: o "Confirmar família" deixa a familia de antes ja no clique (botaoDaFamilia)
+    if (vista.familia) botaoDaFamilia();
     vista.k = null;
     ed.kDaEdicao = null;
     return previa(fid).then(function (m) {
@@ -5407,12 +5423,26 @@
       descreverVariante(null);
       return desenharPalco(area, m, { usarVista: true }).then(function () { return depoisDoDesenho(fid); });
     }).then(function () {
-      if (vista.formato === fid) { area.dataset.pronto = '1'; area.classList.remove('montando'); clearTimeout(esperaLonga); }
+      if (vista.formato === fid) {
+        area.dataset.pronto = '1';
+        area.classList.remove('montando');
+        clearTimeout(esperaLonga);
+        document.querySelector('#passo-pecas .controles').hidden = false;
+      }
     }).catch(function () {
       if (vista.formato !== fid) return;
       area.dataset.pronto = 'erro';
       clearTimeout(esperaLonga);
       faixaDeEspera(area, fid, 'erro');
+      /* 0.38.0 (n 248 (2)): sem o palco, a barra, os cartoes de "Como fica em cada arquivo" e a galeria podem ser da
+         familia de antes, com botoes que nao fazem nada; eles saem ate o Tentar de novo trazer o palco (a barra volta
+         em depoisDoDesenho, os cartoes em montarMembros e a galeria em montarGaleria) */
+      ['barra-edicao', 'membros', 'galeria'].forEach(function (id) { document.getElementById(id).hidden = true; });
+      /* revisao da 0.38.0: o "Confirmar família" segue a familia aberta e fica desligado sem o palco dela
+         (botaoDaFamilia); a medida e os botoes da vista eram do desenho de antes e saem ate o palco voltar */
+      botaoDaFamilia();
+      document.getElementById('medida-palco').textContent = '';
+      document.querySelector('#passo-pecas .controles').hidden = true;
     });
   }
 
@@ -5718,7 +5748,8 @@
         et.style.transform = 'scale(' + (1 / k) + ') translateY(-100%)';
       });
       separarEtiquetas(etiquetas.map(function (par) { return par[0]; }));
-      if (opcoes.usarVista && medida) {
+      // revisao da 0.38.0: com o palco em erro, o desenho apagado e o de antes; a medida dele nao volta ao topo
+      if (opcoes.usarVista && medida && !(area.id === 'palco' && area.dataset.pronto === 'erro')) {
         /* F7 (4.10): o selo ficou mais longo e a medida encolhe primeiro. O tamanho que o nome do arquivo, logo antes,
            ja diz fica fora da vista (continua no texto e no title), e a porcentagem da exibicao aparece */
         const dim = dimensao(m.largura, m.altura);
@@ -6066,12 +6097,14 @@
      rascunho da familia (M7b, C3) vao sempre junto, a lista vazia quando o DA tirou a ultima: o motor mede o texto
      com elas e refaz os membros, e nunca volta a quebra do briefing de antes */
   /* F8 (sobra c): o title da Area segura. Sem a previa da familia, a tela ainda nao sabe se a folha tem area segura:
-     enquanto ela chega, o title diz isso; depois que ela falha (ed.previaFalhou), fica a frase de sempre */
+     enquanto ela chega, o title diz isso. 0.38.0 (n 248 (2)): depois que ela falha (ed.previaFalhou), sem nenhuma
+     previa, a tela diz que nao sabe; a frase de sempre fica so para a previa que chegou sem area segura */
   const SEGURA_ESPERA_PREVIA = 'Espere a prévia desta família chegar. Depois dela, a tela mostra se há área segura.';
+  const SEGURA_SEM_PREVIA = 'A prévia desta família não veio. Sem ela, a tela não sabe se há área segura.';
   function tituloDaSegura(comSegura) {
     const segura = document.getElementById('ed-ref-segura');
     if (comSegura) segura.title = DICA.seguraLigada;
-    else if (!ed.previa && !ed.previaFalhou) segura.title = SEGURA_ESPERA_PREVIA;
+    else if (!ed.previa) segura.title = ed.previaFalhou ? SEGURA_SEM_PREVIA : SEGURA_ESPERA_PREVIA;
     else segura.title = 'Os arquivos desta família não têm área segura na folha.';
   }
   /* a previa da familia saiu (outra familia, outra versao, a copia desfeita): a Area segura desliga e espera a nova.
@@ -6345,9 +6378,16 @@
     return p;
   }
   /* o que o Vapt avisou neste arquivo, alem do selo (a forma que passa da borda, a forma conferida pela caixa) */
-  function avisosDaCopia(m) {
+  function avisosDaCopia(m) { return listaDeAvisos(m).join(' '); }
+  /* 0.38.0 (n 248 (4)): os avisos do arquivo, cada frase uma vez, sem os que ja estao nos ajustes. O "Ver grande" poe
+     um item por aviso; o cartao da faixa e a janela Conferir juntam as frases */
+  function listaDeAvisos(m) {
     const ja = (m.ajustes || []).map(function (a) { return a.frase; });
-    return frasesUnicas((m.avisos || []).filter(function (a) { return ja.indexOf(a.texto) < 0; }));
+    const lista = [];
+    (m.avisos || []).forEach(function (a) {
+      if (ja.indexOf(a.texto) < 0 && lista.indexOf(a.texto) < 0) lista.push(a.texto);
+    });
+    return lista;
   }
   function ordenarMembros(membros) {
     const ordem = { pede: 0, ajustado: 1, seu: 2, igual: 3 };
@@ -6482,8 +6522,7 @@
     limpar(frases);
     (m.ajustes || []).forEach(function (a) { item(frases, a.frase, 'frase-ajuste'); });
     (m.falhas || []).forEach(function (f) { item(frases, f.texto, 'frase-falha'); });
-    const av = avisosDaCopia(m);
-    if (av) item(frases, av, 'frase-aviso');
+    listaDeAvisos(m).forEach(function (av) { item(frases, av, 'frase-aviso'); });
     if (!frases.children.length) item(frases, 'O Vapt copiou o seu layout sem mudar nada neste arquivo.', 'frase-igual');
     const atos = document.getElementById('ver-grande-atos');
     limpar(atos);
@@ -6687,6 +6726,12 @@
     // decisao 219: o bloco das ofertas segue a familia (edicao, Desfazer, confirmacao, cartao do palco)
     montarOfertas();
     atualizarCartoes(); // F1: o cartao e a nota da galeria seguem a confirmacao
+    botaoDaFamilia();
+  }
+  /* o "Confirmar família" da familia aberta. Revisao da 0.38.0: so com o palco dela. Enquanto ele monta ou depois que
+     falhou, o botao fica desligado (o palco ainda e o de antes, ou nao veio), e os dados ja sao os da familia aberta:
+     o clique nunca confirma a familia que o DA nao esta vendo */
+  function botaoDaFamilia() {
     const b = document.getElementById('confirmar-familia');
     if (!editavel()) { b.disabled = true; return; }
     const conf = familiaConfirmada();
@@ -6708,9 +6753,10 @@
     const semPrevia = esperandoPrevia();
     // o rascunho que nao gravou (revisao 1 da fase D): a familia confirmada seria a gravada antes, sem a ultima escolha
     const semGravar = raiz.dataset.rascunho === 'erro';
+    const semPalco = vista.modeloDe !== vista.formato || document.getElementById('palco').dataset.pronto === 'erro';
     b.textContent = conf ? SELO_CONFIRMADA : 'Confirmar família';
-    b.disabled = conf || semEscolha || semSpec || semBorda || semPrevia || semGravar;
-    b.title = semSpecProprio ? FAMILIA_SEM_SPEC : (semSpecDaMestre ? FAMILIA_SEM_SPEC_DA_MESTRE :
+    b.disabled = conf || semEscolha || semSpec || semBorda || semPrevia || semGravar || semPalco;
+    b.title = semPalco ? '' : semSpecProprio ? FAMILIA_SEM_SPEC : (semSpecDaMestre ? FAMILIA_SEM_SPEC_DA_MESTRE :
       (semEscolha ? 'Escolha uma versão na galeria antes de confirmar a família.' :
         (semPrevia ? FAMILIA_ESPERA_PREVIA : (semGravar ? FAMILIA_SEM_GRAVAR : (naBorda && !conf ? TEXTO_NA_BORDA :
           '')))));
@@ -8180,7 +8226,8 @@
      marcado e a faixa de aviso leva ao formato. Desde a 0.9.6 (aprovacao soberana), "Confirmar familia" fica ligado:
      o texto sai cortado nessa borda, com registro, e o DA confirma assim ou muda as linhas. */
   const FAMILIA_ESPERA_PREVIA = 'Espere a família aparecer com a sua última mudança.';
-  const FAMILIA_SEM_GRAVAR = 'A sua última mudança ainda não foi salva no rascunho. Espere o Vapt salvar.';
+  /* 0.38.0 (n 248 (1)): esperar nao resolve a gravacao que falhou; o selo do rodape diz o que fazer em cada caso */
+  const FAMILIA_SEM_GRAVAR = 'A sua última mudança não foi salva. A frase embaixo, à esquerda, diz o que fazer.';
   /* 0.9.6 (aprovacao soberana): o texto na borda e aviso. O DA confirma assim ou muda as linhas */
   const TEXTO_NA_BORDA = 'O texto que você editou passa da borda de um arquivo desta família. Ele sai cortado nessa borda. Você pode confirmar assim ou mudar as linhas.';
   const MARCA_ACEITA = 'Aprovado por você';
@@ -8698,8 +8745,13 @@
   const SEM_VERSOES = 'Nenhum salvamento ainda.';
   const ERRO_PEDIDO = 'A tela não conseguiu pedir o trabalho. Tente de novo.';
   const ERRO_TAREFA = 'A tela perdeu o andamento do trabalho. Confira os formatos de novo.';
-  // o rascunho que nao gravou antes do render ou da aprovacao: o pedido nao sai, e o rodape diz o motivo
-  const PAINEL_SEM_GRAVAR = 'Salve sua última escolha antes de pedir o trabalho.';
+  // o rascunho que nao gravou antes do render ou da aprovacao: o pedido nao sai, e o rodape diz o motivo. 0.38.0 (n 248
+  // (1), revisa a frase da n 219): o DA nao tem botao de salvar o rascunho; a frase leva ao selo do rodape
+  const PAINEL_SEM_GRAVAR = 'O trabalho não foi pedido porque a sua última escolha não foi salva. A frase embaixo, à ' +
+    'esquerda, diz o que fazer.';
+  // 0.38.0 (n 248 (1)): o Vapt salvou sozinho depois: a caixa vira nota neutra e nomeia o botao do ato pedido
+  const PAINEL_SALVOU = { render: 'A sua última escolha foi salva. Clique em Renderizar todos de novo.',
+    aprovar: 'A sua última escolha foi salva. Clique em Aprovar de novo.' };
   const TEXTO_SENTIDO_UM = 'Este formato vai girado para o veículo. Escolha para que lado ele gira. O lado fica gravado junto com a aprovação.';
   const TEXTO_SENTIDO_VARIOS = 'Estes formatos vão girados para o veículo. Escolha para que lado cada um gira. O lado fica gravado junto com a aprovação.';
   const TOPO_DA_PECA = 'A barra mostra onde fica o topo da peça.';
@@ -8734,6 +8786,19 @@
     no.textContent = texto || '';
     no.dataset.tipo = tipo || '';
     no.hidden = !texto;
+    delete no.dataset.semGravar;
+  }
+  /* 0.38.0 (n 248 (1)): a caixa da gravacao que falhou guarda o ato pedido; quando o rascunho grava depois (o Vapt
+     tenta sozinho, ou a mudanca seguinte), ela vira nota neutra com o botao a clicar de novo */
+  function painelSemGravar(nome) {
+    mensagemDoPainel(PAINEL_SEM_GRAVAR, 'parou');
+    document.getElementById('painel-mensagem').dataset.semGravar = nome;
+  }
+  function painelDepoisDeSalvar() {
+    const no = document.getElementById('painel-mensagem');
+    const nome = no && no.dataset.semGravar;
+    if (!nome || no.textContent !== PAINEL_SEM_GRAVAR) return;
+    mensagemDoPainel(PAINEL_SALVOU[nome] || '', '');
   }
   /* o estado novo do servidor no painel: as marcas so ficam nos formatos que ainda podem ser aprovados */
   function trocarPainel(e) {
@@ -8918,6 +8983,14 @@
   function legendaDoRender(k) { return IMAGEM_RENDER + ', mostrado a ' + k + '% do tamanho real. ' + VISOR_DICA_RENDER; }
   const VISOR_REAL = 'Tamanho real';
   const VISOR_CABER = 'Caber na janela';
+  /* 0.38.0 (n 248 (7)): a imagem que nao abre. O visor diz qual imagem e oferece tentar de novo; na janela de aprovar,
+     a caixa do arquivo final diz o que fazer, e o Confirmar fica desligado enquanto algum arquivo final nao abriu */
+  const VISOR_TENTAR = 'Tentar de novo';
+  const VISOR_FINAL_NAO_ABRIU = 'O arquivo final não abriu. Tente de novo.';
+  const VISOR_RENDER_NAO_ABRIU = 'A imagem do render não abriu. Tente de novo.';
+  const FINAL_NAO_ABRIU = 'O arquivo final não abriu. Cancele e peça a aprovação de novo.';
+  const UM_FINAL_NAO_ABRIU = 'Um arquivo final não abriu. Cancele e peça a aprovação de novo.';
+  const IMAGEM_RENDER_NAO_ABRIU = 'A imagem do render não abriu.';
   function tornarVisivel(no, abrir, rotulo) {
     no.classList.add('visivel-grande');
     no.tabIndex = 0;
@@ -8941,16 +9014,12 @@
     if (d.fecharVisor) d.fecharVisor(false);
     document.getElementById('visor-titulo').textContent = nome + ', ' + oQue.charAt(0).toLowerCase() + oQue.slice(1);
     limpar(area);
-    // nada da peca de antes: a nota vazia e o botao no comeco, desligado ate a imagem chegar
-    nota.textContent = '';
-    escala.textContent = VISOR_CABER;
-    escala.disabled = true;
-    const img = document.createElement('img');
-    img.className = 'visor-imagem';
-    img.alt = oQue + ' do formato ' + nome;
-    area.appendChild(img);
+    let img = null;
     let real = true;
+    let falhou = false;
+    const naoAbriu = rota.indexOf('/final/') === 0 ? VISOR_FINAL_NAO_ABRIU : VISOR_RENDER_NAO_ABRIU;
     function dizer() {
+      if (!img) return;
       const w = img.naturalWidth, h = img.naturalHeight;
       if (!w) { nota.textContent = ''; return; }
       if (real) {
@@ -8963,6 +9032,7 @@
     }
     function aplicar() {
       area.classList.toggle('visor-caber', !real);
+      if (!img) return;
       const w = img.naturalWidth, h = img.naturalHeight;
       if (!w) return;
       escala.disabled = false;
@@ -8975,22 +9045,53 @@
     }
     function aoMudarJanela() { if (d.open) aplicar(); }
     window.addEventListener('resize', aoMudarJanela);
-    // a peca que cabe inteira ja abre no tamanho real sem rolagem; a maior abre no tamanho real, com rolagem
-    img.addEventListener('load', aplicar, { once: true });
-    // a imagem que nao vem: a nota fica vazia e o botao da escala desligado
-    img.addEventListener('error', function () {
-      img.dataset.falhou = '1';
+    /* a imagem numa <img> nova a cada tentativa. Nada da peca de antes: a nota vazia e o botao no comeco, desligado
+       ate a imagem chegar */
+    function carregar() {
+      falhou = false;
       nota.textContent = '';
+      escala.textContent = VISOR_CABER;
       escala.disabled = true;
-    }, { once: true });
-    carregarImagem(img, rota);
-    function trocar() { real = !real; aplicar(); }
+      limpar(area);
+      const esta = document.createElement('img');
+      esta.className = 'visor-imagem';
+      esta.alt = oQue + ' do formato ' + nome;
+      area.appendChild(esta);
+      img = esta;
+      // a peca que cabe inteira ja abre no tamanho real sem rolagem; a maior abre no tamanho real, com rolagem
+      esta.addEventListener('load', function () { if (img === esta) aplicar(); }, { once: true });
+      // 0.38.0 (n 248 (7)): a imagem que nao vem sai, a nota diz qual imagem nao abriu, e o botao da escala vira
+      // "Tentar de novo". O visor fica aberto
+      esta.addEventListener('error', function () {
+        if (img !== esta) return;
+        esta.dataset.falhou = '1';
+        esta.remove();
+        img = null;
+        falhou = true;
+        nota.textContent = naoAbriu;
+        escala.textContent = VISOR_TENTAR;
+        escala.disabled = false;
+      }, { once: true });
+      carregarImagem(esta, rota);
+    }
+    carregar();
+    function trocar() {
+      if (falhou) {
+        // o botao desliga ate a imagem chegar: o foco vai ao titulo, como na abertura
+        document.getElementById('visor-titulo').focus();
+        carregar();
+        return;
+      }
+      real = !real;
+      aplicar();
+    }
     function fechar(devolver) {
       escala.removeEventListener('click', trocar);
       voltar.removeEventListener('click', fechar);
       d.removeEventListener('cancel', aoCancelar);
       window.removeEventListener('resize', aoMudarJanela);
       d.fecharVisor = null;
+      img = null;
       if (d.open) d.close();
       limpar(area);
       if (devolver === false) return;
@@ -9201,7 +9302,8 @@
         img.className = 'ad-imagem';
         img.alt = 'Último render do formato ' + f.nome;
         img.addEventListener('load', function () { pronto(IMAGEM_RENDER); });
-        img.addEventListener('error', function () { img.remove(); comPrevia(); });
+        // 0.38.0 (n 248 (7)): o render em dia que nao abre diz isso, sem fingir que e a previa do layout
+        img.addEventListener('error', function () { img.remove(); pronto(IMAGEM_RENDER_NAO_ABRIU); });
         quadro.appendChild(img);
         carregarImagem(img, '/render/' + encodeURIComponent(f.id));
       } else {
@@ -9436,11 +9538,33 @@
     return lista.map(function (x) { return typeof x === 'string' ? nomeDoFormato(x) : x.nome; });
   }
   function textoDoFim(v) {
-    // 0.37.0 (n 247, R6): a frase do formato que mudou depois da confirmacao ja traz os nomes (tarefas.texto_do_motivo)
-    if (v.motivo === 'contrato_mudou') return v.texto;
+    // 0.37.0 (n 247, R6): a frase do formato que mudou depois da confirmacao ja traz os nomes (tarefas.texto_do_motivo).
+    // 0.38.0 (n 248 (6)): todo fim do render vem pronto do servidor, com quem parou e quem tambem mudou; a pagina
+    // mostra o texto como vem, sem juntar "Formato:" (o preparo e o aprovar seguem com os nomes no fim)
+    if (v.motivo === 'contrato_mudou' || v.nome === 'render') return v.texto;
     const ns = nomesDaResposta(v.resposta);
     if (!ns.length) return v.texto;
     return v.texto + ' ' + (ns.length === 1 ? 'Formato: ' : 'Formatos: ') + listaDeNomes(ns) + '.';
+  }
+  /* 0.38.0 (n 248 (7)): o arquivo final que nao abre na janela de aprovar. A imagem quebrada e o "carregando" saem, a
+     caixa diz o que fazer e deixa de abrir o visor, e o Confirmar da janela fica desligado, com a frase embaixo dos
+     botoes. A janela de agora so: a falha que chega depois de a janela fechar nao toca a seguinte */
+  function finalNaoAbriu(caixa, img) {
+    caixa.dataset.falhou = '1';
+    caixa.classList.remove('carregando', 'visivel-grande');
+    ['role', 'tabindex', 'aria-label', 'title'].forEach(function (a) { caixa.removeAttribute(a); });
+    img.remove();
+    caixa.appendChild(el('p', FINAL_NAO_ABRIU, 'nota final-falhou'));
+    // revisao da 0.38.0: "Clique num arquivo para ver em tamanho real." so enquanto algum arquivo abre o visor
+    const lista = caixa.closest('.finais-com-dica');
+    const dica = lista && lista.querySelector('.finais-dica');
+    if (dica && !lista.querySelector('.final-caixa.visivel-grande')) dica.hidden = true;
+    const d = document.getElementById('confirmacao');
+    if (!d.open || !d.contains(caixa)) return;
+    d.querySelector('[data-resposta=sim]').disabled = true;
+    const aviso = document.getElementById('confirmacao-aviso');
+    aviso.textContent = UM_FINAL_NAO_ABRIU;
+    aviso.hidden = false;
   }
   function extraDoAto(nome, p) {
     const fs = p.formatos || [];
@@ -9453,12 +9577,14 @@
         const fig = el('figure', null, 'final');
         const caixa = el('div', null, 'final-caixa carregando');
         tornarVisivel(caixa, function () {
+          if (caixa.dataset.falhou) return;
           abrirVisor(f.nome, '/final/' + encodeURIComponent(f.id),
             'Arquivo final' + (f.extensao ? ', ' + String(f.extensao).toUpperCase() : ''));
         }, 'Ver o arquivo final do formato ' + f.nome + ' em tamanho real');
         const img = document.createElement('img');
         img.alt = 'Arquivo final do formato ' + f.nome;
         img.addEventListener('load', function () { caixa.classList.remove('carregando'); });
+        img.addEventListener('error', function () { finalNaoAbriu(caixa, img); }, { once: true });
         caixa.appendChild(img);
         carregarImagem(img, '/final/' + encodeURIComponent(f.id));
         fig.appendChild(caixa);
@@ -9609,7 +9735,7 @@
     }).catch(function () {
       esconderTarefa();
       raiz.dataset.estadoAto = 'erro';
-      mensagemDoPainel(semGravar ? PAINEL_SEM_GRAVAR : (emTarefa ? ERRO_TAREFA : ERRO_PEDIDO), 'parou');
+      if (semGravar) painelSemGravar(nome); else mensagemDoPainel(emTarefa ? ERRO_TAREFA : ERRO_PEDIDO, 'parou');
       pn.acompanhando = null;
       // revisao da 0.37.0: a tarefa perdida no meio deixa as linhas do render presas; o estado do servidor as refaz
       recarregar = emTarefa;

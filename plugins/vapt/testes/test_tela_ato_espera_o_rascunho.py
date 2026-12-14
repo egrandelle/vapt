@@ -36,7 +36,9 @@ pytestmark = pytest.mark.skipif(sys.platform != 'win32', reason='o isolador dos 
 MOTIVO_ATO = 'Pedido de teste: a rota do ato respondeu sem rodar nada.'
 MOTIVO_RASCUNHO = 'O PSD foi lido de novo com esta janela aberta.'
 CLIQUE_SEM_GRAVAR = 'O clique não foi registrado porque a sua última escolha não foi salva.'  # tela.js, pedirAto
-PAINEL_SEM_GRAVAR = 'Salve sua última escolha antes de pedir o trabalho.'  # tela.js, PAINEL_SEM_GRAVAR
+# tela.js, PAINEL_SEM_GRAVAR; 0.38.0 (n 248 (1)): diz que o trabalho nao foi pedido e aponta para a frase do rodape
+PAINEL_SEM_GRAVAR = ('O trabalho não foi pedido porque a sua última escolha não foi salva. A frase embaixo, à '
+                     'esquerda, diz o que fazer.')
 ERRO_PEDIDO = 'A tela não conseguiu pedir o trabalho. Tente de novo.'  # tela.js, ERRO_PEDIDO
 ATO = '#ato-de-teste'
 JS_BOTAO_DO_ATO = '''() => { const b = document.createElement("button"); b.type = "button"; b.id = "ato-de-teste";

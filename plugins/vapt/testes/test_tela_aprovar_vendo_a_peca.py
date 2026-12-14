@@ -749,7 +749,11 @@ def test_erro_no_andamento_do_render_devolve_as_linhas_do_servidor(copia):
     rotas = [('**/api/ato/pedir', lambda r: _json(r, {'tarefa': 't-p5'}, 202)),  # numero-neutro: codigo HTTP
              ('**/api/tarefa/t-p5', lambda r: _json(r, preparo)),
              ('**/api/ato/confirmar', lambda r: _json(r, {'tarefa': 't-r5'}, 202)),  # numero-neutro: codigo HTTP
-             ('**/api/tarefa/t-r5', tarefa)]
+             ('**/api/tarefa/t-r5', tarefa),
+             # o preparo e do teste, sem arquivo final: o pedido da imagem fica sem resposta (0.38.0, n 248 (7): o
+             # arquivo final que nao abre desliga o Confirmar)
+             ('**/final/**', lambda r: presos.append(r))]
+    presos = []
     with _pagina(copia, (1440, 900), rotas=rotas) as p:
         pg = p.pg
         _abrir_formato(pg, PERTO)
@@ -765,8 +769,8 @@ def test_erro_no_andamento_do_render_devolve_as_linhas_do_servidor(copia):
 
 @SO_WINDOWS
 def test_visor_novo_nao_leva_a_nota_da_peca_de_antes_e_a_falha_desliga_a_escala(copia):
-    """js6: ao abrir, a nota e o botao da escala voltam ao comeco; a imagem que nao vem deixa a nota vazia e o botao
-    desligado."""
+    """js6: ao abrir, a nota e o botao da escala voltam ao comeco. A imagem que nao vem: 0.38.0 (n 248 (7)) diz qual
+    imagem nao abriu, e o botao vira "Tentar de novo" (test_tela_sobras_f11 traz a imagem de volta)."""
     falhar = {'sim': False}
 
     def final(route):
@@ -799,13 +803,13 @@ def test_visor_novo_nao_leva_a_nota_da_peca_de_antes_e_a_falha_desliga_a_escala(
         assert v['nota'].startswith('Tamanho real,') and v['botao'] == CABER and v['desligado'] is False, v
         pg.keyboard.press('Escape')
         apag.quadros(pg, 3)
-        # a imagem que nao vem: a nota fica vazia e a escala desligada
+        # a imagem que nao vem: a nota diz qual imagem nao abriu, e o botao tenta de novo
         falhar['sim'] = True
         pg.click('#confirmacao .final:nth-child(2) .final-caixa')
-        apag.esperar(pg, '''() => document.querySelector("#visor-area img") &&
-          document.querySelector("#visor-area img").dataset.falhou ? "1" : ""''', teto_s=10)  # numero-neutro: teto
+        apag.esperar(pg, '() => document.getElementById("visor-escala").textContent', 'Tentar de novo',
+                     teto_s=10)  # numero-neutro: teto
         v = pg.evaluate(JS_VISOR)
-        assert v['aberto'] and v['nota'] == '' and v['botao'] == CABER and v['desligado'] is True, v
+        assert v['aberto'] and v['nota'] == 'O arquivo final não abriu. Tente de novo.' and v['desligado'] is False, v
         pg.keyboard.press('Escape')
         apag.quadros(pg, 3)
         apag.redimensionar(pg, 1440, 900)

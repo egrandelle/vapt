@@ -2,6 +2,45 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.38.0 (13/12/2026): Sobras da F8 e perguntas da 0.37.0
+
+As respostas do Duda de 13/12 às perguntas da F11, todas na opção recomendada, registradas como nº248. A página muda, e as frases do fim do render no servidor mudam. Nenhuma regra muda: o que falta, o que trava, o que conta como aprovado e quando o job termina ficam iguais.
+
+- Quando a última mudança não salva:
+  - o "Confirmar família" desligado diz "A sua última mudança não foi salva. A frase embaixo, à esquerda, diz o que fazer.". Antes dizia "A sua última mudança ainda não foi salva no rascunho. Espere o Vapt salvar.";
+  - o painel do passo 5 diz "O trabalho não foi pedido porque a sua última escolha não foi salva. A frase embaixo, à esquerda, diz o que fazer.". Antes dizia "Salve sua última escolha antes de pedir o trabalho.";
+  - quando o Vapt salva depois, a caixa do painel fica neutra e diz "A sua última escolha foi salva. Clique em Renderizar todos de novo.", ou "A sua última escolha foi salva. Clique em Aprovar de novo.".
+- Prévia e palco que não vêm:
+  - sem a prévia da família, a dica da Área segura diz "A prévia desta família não veio. Sem ela, a tela não sabe se há área segura.". A frase "Os arquivos desta família não têm área segura na folha." fica para a prévia que chegou sem área segura;
+  - quando o palco não abre, a barra de edição, os cartões de "Como fica em cada arquivo" e a galeria saem. Eles voltam com o "Tentar de novo";
+  - quando o palco não abre, a medida e os botões da vista do desenho de antes também saem até o palco voltar;
+  - o "Confirmar família" fica desligado enquanto o palco da família aberta monta ou não abre. Antes ele podia ficar ligado com a família de antes, e o clique confirmava uma família que não estava na tela;
+  - a prévia da família de antes que chega depois da troca de família fica de fora. Antes ela trazia de volta os cartões da família de antes embaixo do palco que não abriu.
+- Topo do passo 4 em janela de menos de 1280 px:
+  - o nome do arquivo sai do topo. Ele segue no cabeçalho da família;
+  - o selo aparece inteiro, em até duas linhas. O palco fica com a mesma altura;
+  - de 1280 px para cima, nada muda.
+- Aviso nos cartões de "Como fica em cada arquivo":
+  - o aviso mostra no máximo duas linhas. O texto inteiro fica na dica do mouse e no "Ver grande";
+  - no "Ver grande", cada aviso aparece uma vez, sem repetir o que já está nos ajustes;
+  - na janela Conferir e no "Ver grande", o aviso segue inteiro.
+- Fim do render com formato que mudou e formato sem arte (frase do servidor):
+  - primeiro vêm os fatos, e o pedido vem uma vez só, no fim. Exemplo: "O formato 640x320 mudou depois da sua confirmação e ficou sem render. O formato 2048x720 fica sem arte porque a família dele não está confirmada. Nada foi renderizado. Confirme a família, clique em Salvar e seguir e peça o render de novo.";
+  - com outro formato renderizado, "Nada foi renderizado." dá lugar a "Os outros ficaram renderizados.";
+  - antes, a frase dos sem arte vinha primeiro, com o seu pedido, e "Peça o render de novo." vinha de novo no fim;
+  - sem formato sem arte, as frases da 0.37.0 ficam iguais.
+- Fim do render que parou por outro motivo, ou que o Cancelar cortou (frase do servidor):
+  - quem também mudou aparece no fim. Exemplo: "O render do formato 400x240 parou porque um texto passou da borda dele. Volte à família, ajuste o texto e peça o render de novo. Os formatos prontos ficaram renderizados. O formato 640x320 também pede render de novo, porque mudou depois da sua confirmação.";
+  - no plural: "Os formatos 640x320 e 2048x720 também pedem render de novo, porque mudaram depois da sua confirmação.";
+  - o problema geral diz qual formato parou: "O render do formato 400x240 parou por um problema. Os formatos prontos ficaram renderizados. Os outros pedem render de novo. Se acontecer de novo, chame a Trezion.". Antes dizia "O render parou por um problema.", sem o formato. Quando outro formato tinha mudado, a página juntava "Formato: X." no fim com o nome do formato que mudou. O formato que parou não aparecia;
+  - o Cancelar sem formato pronto diz "O render foi cancelado. O formato que estava no meio pede render de novo.". Antes dizia também "Os formatos prontos ficaram renderizados.";
+  - com formato sem arte, parada (ou Cancelar) e mudança juntos, o pedido de render vem uma vez só. Quando a frase da parada já pede o render (o texto que passou da borda, o texto fora do lugar), a frase dos sem arte fica "O formato 2048x720 fica sem arte porque a família dele não está confirmada. Confirme a família e clique em Salvar e seguir.". No problema geral e no Cancelar, que só dizem quem pede render, a frase dos sem arte fica inteira, com "Confirme a família, clique em Salvar e seguir e peça o render de novo.";
+  - a página mostra a frase do render como vem, sem juntar "Formato:" no fim.
+- Imagem que não abre:
+  - na vista grande, a nota diz "O arquivo final não abriu. Tente de novo." ou "A imagem do render não abriu. Tente de novo.", e o botão vira "Tentar de novo". Antes a nota ficava vazia e o botão desligado;
+  - na janela de aprovar, a caixa diz "O arquivo final não abriu. Cancele e peça a aprovação de novo.". O "Confirmar" fica desligado, e embaixo dos botões aparece "Um arquivo final não abriu. Cancele e peça a aprovação de novo.". Quando nenhum arquivo da janela abre, a dica "Clique num arquivo para ver em tamanho real." sai;
+  - no painel, o render que não abre diz "A imagem do render não abriu.". Antes a tela mostrava a prévia do layout no lugar.
+
 ## 0.37.0 (13/12/2026): Aprovar vendo a peça
 
 Fatia "Aprovar vendo a peça", aprovada pelo Duda em 13/12 depois da maquete. A página muda, e duas frases do servidor mudam. Nenhuma regra muda: o que falta, o que trava, o que conta como aprovado e quando o job termina ficam iguais. A forma nova fica registrada como nº247.

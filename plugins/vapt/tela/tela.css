@@ -2283,6 +2283,10 @@ img.peca { user-select: none; pointer-events: none; }
    inteiro e a exibicao sai (o texto inteiro segue no elemento, e o Ajustar e o 1:1 dizem a vista) */
 @media (max-width: 1279px) {
   #passo-pecas .mesa-info .medida { display: none; }
+  /* 0.38.0 (n 248 (3)): o selo ainda cortava em 1024 e 1100 px. O nome do arquivo sai do topo (o cabecalho logo abaixo
+     diz "Voce edita o ..."), e o selo pode ter duas linhas, dentro da altura da faixa (o palco nao perde altura) */
+  #passo-pecas .mesa-info .nome-palco { display: none; }
+  #passo-pecas .mesa-info .selo { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; height: auto; line-height: 16px; padding: 2px 9px 2px 8px; border-radius: 8px; }
 }
 /* F7 (4.10): o tamanho que o nome do arquivo ja diz sai da vista; a porcentagem da exibicao aparece antes do corte */
 .medida-repete { display: none; }
@@ -2551,8 +2555,11 @@ button.membro:active { transform: scale(0.98); }
 .selo-seu .selo-rotulo { color: var(--link); }
 .selo-ajustado .selo-rotulo { color: var(--badge); }
 .selo-copia .marca-aviso { display: inline; padding: 0 6px; }
-/* revisao da 0.10.0: o aviso do Vapt embaixo do selo aparece inteiro, nunca cortado em reticencias (nada calado) */
+/* revisao da 0.10.0: o aviso do Vapt embaixo do selo aparece inteiro, nunca cortado em reticencias (nada calado).
+   0.38.0 (n 248 (4)): na faixa de "Como fica em cada arquivo", no maximo duas linhas (a nota sem limite apertava o
+   palco); o texto inteiro fica no title e no "Ver grande". A janela Conferir e o "Ver grande" seguem inteiros */
 .selo-nota { font-size: var(--t-12); color: var(--text2); line-height: 1.4; overflow-wrap: anywhere; }
+.membros .selo-nota { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 
 /* o "Ver grande", so leitura: o arquivo a esquerda, o selo, as frases e os atos a direita */
 .confirmacao.ver-grande { width: min(1040px, calc(100vw - 32px)); }
@@ -2814,6 +2821,9 @@ button.membro:active { transform: scale(0.98); }
 .confirmacao-larga .confirmacao-extra:has(.finais-com-dica) { max-height: none; overflow: visible; }
 .finais-com-dica { display: grid; gap: 8px; }
 .finais-dica { margin: 0; }
+/* 0.38.0 (n 248 (7)): o arquivo final que nao abriu, a frase no lugar da imagem; o aviso embaixo dos botoes */
+.final-caixa .final-falhou { margin: 0; padding: 0 16px; text-align: center; max-width: 40ch; }
+.confirmacao-aviso { margin: 12px 0 0 auto; text-align: right; }
 .finais.finais-varios { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); max-height: calc(100vh - 290px); overflow: auto; }
 .finais-varios .final-caixa { height: clamp(200px, calc(100vh - 340px), 520px); }
 .finais.finais-um { grid-template-columns: minmax(0, 1fr); }

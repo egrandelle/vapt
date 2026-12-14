@@ -154,7 +154,9 @@ def test_rascunho_que_nao_gravou_tenta_de_novo_e_segura_a_familia(job_escala, co
             apag.esperar(pg, '() => document.documentElement.dataset.rascunho === "erro" ? "ok" : ""', 'ok')
             # a ultima escolha nao esta gravada: o botao da familia fica desligado e diz por que
             assert pg.evaluate('() => document.getElementById("confirmar-familia").disabled') is True
-            assert 'ainda não foi salva' in pg.evaluate('() => document.getElementById("confirmar-familia").title')
+            # 0.38.0 (nº248 (1)): a frase leva ao selo do rodapé, onde está o que fazer
+            assert pg.evaluate('() => document.getElementById("confirmar-familia").title') == (
+                'A sua última mudança não foi salva. A frase embaixo, à esquerda, diz o que fazer.')
         finally:
             leitor.close()
         # o leitor soltou: a pagina tenta de novo sozinha, grava, e o botao volta

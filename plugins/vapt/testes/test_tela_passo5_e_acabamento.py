@@ -69,6 +69,8 @@ SELO_LEITURA = 'A tela não conseguiu ler o rascunho. Feche esta janela e peça 
 DICA_ESPERA_SALVAR = 'As famílias esperam a sua última escolha ser salva.'
 SEGURA_ESPERA = 'Espere a prévia desta família chegar. Depois dela, a tela mostra se há área segura.'
 SEGURA_SEM = 'Os arquivos desta família não têm área segura na folha.'
+# 0.38.0 (n 248 (2)): sem a previa, a dica diz que ela nao veio
+SEGURA_SEM_PREVIA = 'A prévia desta família não veio. Sem ela, a tela não sabe se há área segura.'
 OFERTA_UM, OFERTA_VARIOS = 'Sai de todos os arquivos desta família.', 'Saem de todos os arquivos desta família.'
 MOTIVO = 'O PSD foi lido de novo com esta janela aberta. Peça ao Claude para abrir a tela de novo.'
 CLIQUE_SEM_GRAVAR = 'O clique não foi registrado porque a sua última escolha não foi salva.'  # tela.js, pedirAto
@@ -972,12 +974,12 @@ def test_area_segura_diz_para_esperar_a_previa(job_f7):
             b = pg.evaluate('() => { const b = document.getElementById("ed-ref-segura"); '
                             'return [b.title, b.disabled]; }')
             assert b == [SEGURA_ESPERA, True], b
-            # a previa que falha volta a frase de sempre
+            # a previa que falha diz que nao veio (0.38.0, n 248 (2)); a frase de sempre fica para a previa sem area
             for r in presos:
                 r.abort()
             presos.clear()
             apag.esperar(pg, '() => document.documentElement.dataset.previa === "erro" ? "1" : ""')
-            assert pg.evaluate('() => document.getElementById("ed-ref-segura").title') == SEGURA_SEM
+            assert pg.evaluate('() => document.getElementById("ed-ref-segura").title') == SEGURA_SEM_PREVIA
             pg.unroute('**/api/familia/previa')
     finally:
         ajob.limpar_rascunho(job_f7['job'])
