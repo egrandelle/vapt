@@ -256,6 +256,15 @@ RENDER_PAROU_COM_FORMATO = (
     'pedem render de novo. Se acontecer de novo, chame a Trezion.')
 # 0.38.0 (n 248 (6)): o Cancelar antes de qualquer formato pronto nao diz que os prontos ficaram
 RENDER_CANCELADO_SEM_PRONTOS = 'O render foi cancelado. O formato que estava no meio pede render de novo.'
+# 0.39.0 (n 249 (2)): sem nenhum formato pronto, a frase sai de toda parada do render, como saiu do Cancelar
+PRONTOS_RENDERIZADOS = 'Os formatos prontos ficaram renderizados.'
+# 0.39.0 (n 249 (3) e (4)): com dois ou mais motivos no lote, ou depois do Cancelar, cada motivo ganha a sua frase. O
+# problema geral diz quem pede render (sem "Os outros", que contaria tambem os formatos dos outros motivos), e os
+# prontos vem uma vez so, no fim do bloco
+PAROU_POR_PROBLEMA = ('O render do formato {formatos} parou por um problema.',
+                      'O render dos formatos {formatos} parou por um problema.')
+PEDE_RENDER_DE_NOVO = ('Ele pede render de novo.', 'Eles pedem render de novo.')
+CHAME_A_TREZION = 'Se acontecer de novo, chame a Trezion.'
 
 
 def _nomes_que_mudaram(r):
@@ -315,7 +324,44 @@ def texto_do_problema_do_render(resposta):
              if m not in TEXTOS_POR_MOTIVO and m not in TEXTOS_POR_MOTIVO_COM_FORMATO]
     if not nomes:
         return None
-    return RENDER_PAROU_COM_FORMATO[0 if len(nomes) == 1 else 1].format(formatos=_lista_de_nomes(nomes))
+    texto = RENDER_PAROU_COM_FORMATO[0 if len(nomes) == 1 else 1].format(formatos=_lista_de_nomes(nomes))
+    return texto if r.get('feitos') else sem_prontos(texto)
+
+
+def sem_prontos(texto):
+    """0.39.0 (n 249 (2)): a frase da parada sem "Os formatos prontos ficaram renderizados.", para o lote sem formato
+    pronto."""
+    return ' '.join(texto.replace(PRONTOS_RENDERIZADOS, ' ').split())
+
+
+def texto_das_paradas(resposta, prontos, cancelado=False):
+    """0.39.0 (n 249 (3) e (4)): os formatos de 'pararam' agrupados por motivo, na ordem em que pararam, cada grupo
+    com a sua frase (o problema geral junta os motivos sem frase propria, como texto_do_problema_do_render), e os
+    prontos uma vez so, no fim. None com menos de dois grupos fora do Cancelar (a frase de um motivo so fica a de
+    antes). cancelado: o bloco que vem depois da frase do Cancelar, sem o formato do corte (MOTIVO_PARADO) e sem os
+    prontos, que ela ja diz."""
+    r = resposta if isinstance(resposta, dict) else {}
+    pararam = r.get('pararam') if isinstance(r.get('pararam'), dict) else {}
+    por_nome = r.get('nomes') if isinstance(r.get('nomes'), dict) else {}
+    grupos = {}
+    for f, m in pararam.items():
+        if cancelado and m == MOTIVO_PARADO:
+            continue
+        chave = m if m in TEXTOS_POR_MOTIVO_COM_FORMATO else None
+        grupos.setdefault(chave, []).append(str(por_nome.get(f, f)))
+    if not grupos or (len(grupos) == 1 and not cancelado):
+        return None
+    partes = []
+    for chave, nomes in grupos.items():
+        i = 0 if len(nomes) == 1 else 1
+        if chave is None:
+            frase = ' '.join([PAROU_POR_PROBLEMA[i], PEDE_RENDER_DE_NOVO[i], CHAME_A_TREZION])
+        else:
+            frase = sem_prontos(TEXTOS_POR_MOTIVO_COM_FORMATO[chave][i])
+        partes.append(frase.format(formatos=_lista_de_nomes(nomes)))
+    if prontos and not cancelado:
+        partes.append(PRONTOS_RENDERIZADOS)
+    return ' '.join(partes)
 
 
 def texto_do_motivo(motivo, resposta):
@@ -339,7 +385,9 @@ def texto_do_motivo(motivo, resposta):
             por_nome = r.get('nomes') if isinstance(r.get('nomes'), dict) else {}
             nomes = [str(por_nome.get(f, f)) for f, m in r['pararam'].items() if m == motivo]
     if nomes:
-        return par[0 if len(nomes) == 1 else 1].format(formatos=_lista_de_nomes(nomes))
+        texto = par[0 if len(nomes) == 1 else 1].format(formatos=_lista_de_nomes(nomes))
+        # 0.39.0 (n 249 (2)): o render parado sem formato pronto nao diz que os prontos ficaram
+        return sem_prontos(texto) if isinstance(r.get('pararam'), dict) and not r.get('feitos') else texto
     return TEXTOS_POR_MOTIVO.get(motivo)
 ETAPAS = {'contrato': 'Preparando o formato', 'pilhas': 'Montando as imagens', 'texto': 'Desenhando os textos',
           'composicao': 'Juntando a peça', 'gravacao': 'Gravando o arquivo',
@@ -436,19 +484,32 @@ class Tarefa:
             texto = texto_do_contrato_mudou_sem_arte(r)
             if texto:
                 return texto
-        texto = texto_do_motivo(self.motivo, self.resposta) if self.situacao == 'parou' else None
+        prontos = bool(self.feitos or r.get('feitos'))
+        # 0.39.0 (n 249 (3)): dois ou mais motivos de parada, cada um com a sua frase e nenhum formato de fora
+        texto = texto_das_paradas(r, prontos) if render and self.situacao == 'parou' else None
+        if not texto and self.situacao == 'parou':
+            texto = texto_do_motivo(self.motivo, self.resposta)
         if render and self.situacao == 'parou' and not texto:
             texto = texto_do_problema_do_render(r)
         if render and self.situacao == 'cancelada' and not self.feitos:
             texto = RENDER_CANCELADO_SEM_PRONTOS
         texto = texto or textos[self.situacao]
+        # 0.39.0 (n 249 (2)): sem formato pronto, nenhuma parada do render diz que os prontos ficaram
+        if render and self.situacao == 'parou' and not prontos:
+            texto = sem_prontos(texto)
+        # 0.39.0 (n 249 (4)): depois da frase do Cancelar, o motivo de quem parou antes do corte, como numa parada
+        paradas = texto_das_paradas(r, prontos, cancelado=True) if render and self.situacao == 'cancelada' else None
+        if paradas:
+            texto = '%s %s' % (texto, paradas)
         # 0.38.0 (n 248 (6)): o render parado por outro motivo, ou cortado, diz no fim quem tambem mudou. So o render:
         # o aprovar tambem manda 'mudaram', e la a frase do motivo ja diz isso
         tambem = None
         if render and self.situacao in ('parou', 'cancelada') and self.motivo != CONTRATO_MUDOU:
             tambem = texto_tambem_mudou(r)
-        # revisao da 0.38.0: a frase curta dos sem arte so quando a da parada ja traz o pedido de render
-        curta = bool(tambem) and PEDE_O_RENDER in texto.lower()
+        # revisao da 0.38.0: a frase curta dos sem arte so quando a da parada ja traz o pedido de render. 0.39.0 (n 249
+        # (1)): no Cancelar, sempre a forma inteira; la a frase dos sem arte vem por ultimo, e o pedido dela vale para
+        # todos
+        curta = bool(tambem) and self.situacao != 'cancelada' and PEDE_O_RENDER in texto.lower()
         if tambem:
             texto = '%s %s' % (texto, tambem)
         # 03/12: os formatos que o render pulou por familia sem confirmacao, numa frase. Na parada, a frase vem antes

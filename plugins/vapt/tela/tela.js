@@ -5434,10 +5434,21 @@
       area.dataset.pronto = 'erro';
       clearTimeout(esperaLonga);
       faixaDeEspera(area, fid, 'erro');
+      /* 0.39.0 (n 249 (8)): o desenho apagado e da familia de antes e sai. Fica o fundo pontilhado com a faixa "A
+         prévia não veio." e o Tentar de novo; o desenho volta com o palco (desenharPalco) */
+      Array.from(area.children).forEach(function (n) { if (n.id !== 'espera-palco') n.remove(); });
       /* 0.38.0 (n 248 (2)): sem o palco, a barra, os cartoes de "Como fica em cada arquivo" e a galeria podem ser da
          familia de antes, com botoes que nao fazem nada; eles saem ate o Tentar de novo trazer o palco (a barra volta
          em depoisDoDesenho, os cartoes em montarMembros e a galeria em montarGaleria) */
       ['barra-edicao', 'membros', 'galeria'].forEach(function (id) { document.getElementById(id).hidden = true; });
+      /* revisao da 0.39.0 (n 249 (8)): a linha da versao acima do palco e a faixa da devolucao tambem eram da familia
+         de antes e saem; voltam com a previa (descreverVariante e o bloco da devolucao, acima) */
+      ['variante-palco', 'devolucao'].forEach(function (id) {
+        const no = document.getElementById(id);
+        limpar(no);
+        no.hidden = true;
+      });
+      document.getElementById('motivo-galeria').textContent = '';
       /* revisao da 0.38.0: o "Confirmar família" segue a familia aberta e fica desligado sem o palco dela
          (botaoDaFamilia); a medida e os botoes da vista eram do desenho de antes e saem ate o palco voltar */
       botaoDaFamilia();
@@ -6753,10 +6764,13 @@
     const semPrevia = esperandoPrevia();
     // o rascunho que nao gravou (revisao 1 da fase D): a familia confirmada seria a gravada antes, sem a ultima escolha
     const semGravar = raiz.dataset.rascunho === 'erro';
-    const semPalco = vista.modeloDe !== vista.formato || document.getElementById('palco').dataset.pronto === 'erro';
+    const palcoErro = document.getElementById('palco').dataset.pronto === 'erro';
+    const semPalco = vista.modeloDe !== vista.formato || palcoErro;
     b.textContent = conf ? SELO_CONFIRMADA : 'Confirmar família';
     b.disabled = conf || semEscolha || semSpec || semBorda || semPrevia || semGravar || semPalco;
-    b.title = semPalco ? '' : semSpecProprio ? FAMILIA_SEM_SPEC : (semSpecDaMestre ? FAMILIA_SEM_SPEC_DA_MESTRE :
+    // 0.39.0 (n 249 (7)): sem o palco, a dica dele vem antes das outras (sem o palco, a tela nao sabe o resto); a
+    // familia ja confirmada fica sem dica, como antes
+    b.title = semPalco ? (conf ? '' : (palcoErro ? FAMILIA_PALCO_ERRO : FAMILIA_PALCO_MONTANDO)) : semSpecProprio ? FAMILIA_SEM_SPEC : (semSpecDaMestre ? FAMILIA_SEM_SPEC_DA_MESTRE :
       (semEscolha ? 'Escolha uma versão na galeria antes de confirmar a família.' :
         (semPrevia ? FAMILIA_ESPERA_PREVIA : (semGravar ? FAMILIA_SEM_GRAVAR : (naBorda && !conf ? TEXTO_NA_BORDA :
           '')))));
@@ -8228,6 +8242,9 @@
   const FAMILIA_ESPERA_PREVIA = 'Espere a família aparecer com a sua última mudança.';
   /* 0.38.0 (n 248 (1)): esperar nao resolve a gravacao que falhou; o selo do rodape diz o que fazer em cada caso */
   const FAMILIA_SEM_GRAVAR = 'A sua última mudança não foi salva. A frase embaixo, à esquerda, diz o que fazer.';
+  /* 0.39.0 (n 249 (7)): o botao desligado sem o palco da familia diz por que, como as outras dicas dele (title) */
+  const FAMILIA_PALCO_MONTANDO = 'Espere o palco desta família abrir.';
+  const FAMILIA_PALCO_ERRO = 'A prévia desta família não veio. Clique em Tentar de novo no palco.';
   /* 0.9.6 (aprovacao soberana): o texto na borda e aviso. O DA confirma assim ou muda as linhas */
   const TEXTO_NA_BORDA = 'O texto que você editou passa da borda de um arquivo desta família. Ele sai cortado nessa borda. Você pode confirmar assim ou mudar as linhas.';
   const MARCA_ACEITA = 'Aprovado por você';
@@ -8750,8 +8767,11 @@
   const PAINEL_SEM_GRAVAR = 'O trabalho não foi pedido porque a sua última escolha não foi salva. A frase embaixo, à ' +
     'esquerda, diz o que fazer.';
   // 0.38.0 (n 248 (1)): o Vapt salvou sozinho depois: a caixa vira nota neutra e nomeia o botao do ato pedido
+  // 0.39.0 (n 249 (5)): o pedido que saiu do "Aprovar este formato" do detalhe nomeia esse botao (o "Aprovar" do
+  // painel fica desligado sem formato marcado)
   const PAINEL_SALVOU = { render: 'A sua última escolha foi salva. Clique em Renderizar todos de novo.',
-    aprovar: 'A sua última escolha foi salva. Clique em Aprovar de novo.' };
+    aprovar: 'A sua última escolha foi salva. Clique em Aprovar de novo.',
+    detalhe: 'A sua última escolha foi salva. Clique em Aprovar este formato de novo.' };
   const TEXTO_SENTIDO_UM = 'Este formato vai girado para o veículo. Escolha para que lado ele gira. O lado fica gravado junto com a aprovação.';
   const TEXTO_SENTIDO_VARIOS = 'Estes formatos vão girados para o veículo. Escolha para que lado cada um gira. O lado fica gravado junto com a aprovação.';
   const TOPO_DA_PECA = 'A barra mostra onde fica o topo da peça.';
@@ -8787,18 +8807,33 @@
     no.dataset.tipo = tipo || '';
     no.hidden = !texto;
     delete no.dataset.semGravar;
+    delete no.dataset.salvou;
   }
   /* 0.38.0 (n 248 (1)): a caixa da gravacao que falhou guarda o ato pedido; quando o rascunho grava depois (o Vapt
-     tenta sozinho, ou a mudanca seguinte), ela vira nota neutra com o botao a clicar de novo */
+     tenta sozinho, ou a mudanca seguinte), ela vira nota neutra com o botao a clicar de novo. 0.39.0 (n 249 (5)): o
+     caminho do pedido (o "Aprovar este formato" do detalhe guarda "detalhe") escolhe o botao da nota */
   function painelSemGravar(nome) {
     mensagemDoPainel(PAINEL_SEM_GRAVAR, 'parou');
     document.getElementById('painel-mensagem').dataset.semGravar = nome;
   }
+  /* revisao da 0.39.0 (n 249, por que): a nota so nomeia um botao ligado. Se o DA desmarcou o formato (ou fechou o
+     detalhe) enquanto a escolha nao gravava, o botao do pedido esta desligado ou fora, e a caixa fica vazia */
+  const BOTAO_DO_PEDIDO = { render: '#renderizar-afetados', aprovar: '#aprovar-marcados',
+    detalhe: '#formato-detalhe .detalhe-aprovar' };
   function painelDepoisDeSalvar() {
     const no = document.getElementById('painel-mensagem');
     const nome = no && no.dataset.semGravar;
     if (!nome || no.textContent !== PAINEL_SEM_GRAVAR) return;
-    mensagemDoPainel(PAINEL_SALVOU[nome] || '', '');
+    const b = BOTAO_DO_PEDIDO[nome] ? document.querySelector(BOTAO_DO_PEDIDO[nome]) : null;
+    const ligado = !!(b && !b.disabled);
+    mensagemDoPainel(ligado ? (PAINEL_SALVOU[nome] || '') : '', '');
+    if (ligado && PAINEL_SALVOU[nome]) no.dataset.salvou = '1';
+  }
+  /* 0.39.0 (n 249 (6)): a nota "A sua última escolha foi salva." fica ate o proximo gesto no painel (um botao dele ou a
+     marca de um formato). Ela nao sai com o tempo nem com o estado novo do servidor */
+  function painelGesto() {
+    const no = document.getElementById('painel-mensagem');
+    if (no && no.dataset.salvou) mensagemDoPainel('');
   }
   /* o estado novo do servidor no painel: as marcas so ficam nos formatos que ainda podem ser aprovados */
   function trocarPainel(e) {
@@ -9382,7 +9417,7 @@
       const ap = botao(APROVAR_ESTE_FORMATO, 'botao botao-primario detalhe-aprovar');
       ap.disabled = pn.ocupado || tarefaViva(estado && estado.tarefa);
       if (ap.disabled) ap.title = PAINEL_OCUPADO;
-      ap.addEventListener('click', function () { pedirAtoLongo('aprovar', { formatos: [f.id] }); });
+      ap.addEventListener('click', function () { pedirAtoLongo('aprovar', { formatos: [f.id] }, 'detalhe'); });
       aside.appendChild(ap);
     }
     if (f.avisos_aceitos && f.avisos_aceitos.length) {
@@ -9679,8 +9714,9 @@
     });
   }
   /* o pedido de um ato longo (render ou aprovar): o preparo roda no servidor e, no fim, a confirmacao na janela; o
-     Confirmar inicia a tarefa, que a pagina acompanha ate o fim, e o estado novo redesenha o painel */
-  function pedirAtoLongo(nome, dados) {
+     Confirmar inicia a tarefa, que a pagina acompanha ate o fim, e o estado novo redesenha o painel. origem: o botao
+     do pedido quando nao e o do painel ('detalhe', o "Aprovar este formato"; 0.39.0, n 249 (5)) */
+  function pedirAtoLongo(nome, dados, origem) {
     if (pn.ocupado) return Promise.resolve(null);
     pn.ocupado = true;
     atualizarBotoesDoPainel();
@@ -9735,7 +9771,7 @@
     }).catch(function () {
       esconderTarefa();
       raiz.dataset.estadoAto = 'erro';
-      if (semGravar) painelSemGravar(nome); else mensagemDoPainel(emTarefa ? ERRO_TAREFA : ERRO_PEDIDO, 'parou');
+      if (semGravar) painelSemGravar(origem || nome); else mensagemDoPainel(emTarefa ? ERRO_TAREFA : ERRO_PEDIDO, 'parou');
       pn.acompanhando = null;
       // revisao da 0.37.0: a tarefa perdida no meio deixa as linhas do render presas; o estado do servidor as refaz
       recarregar = emTarefa;
@@ -9743,12 +9779,21 @@
       pn.ocupado = false;
       atualizarBotoesDoPainel();
       // o lado do giro escolhido: o mesmo pedido de novo, agora com o lado (a confirmacao do DA grava os dois)
-      if (seguir) return pedirAtoLongo(nome, seguir);
+      if (seguir) return pedirAtoLongo(nome, seguir, origem);
       if (recarregar) return recarregarEstado().catch(function () { return null; });
       return null;
     });
   }
   function ligarPainel() {
+    // 0.39.0 (n 249 (6)): o gesto no painel do passo 5 (um botao dele ou a marca de um formato) tira a nota de salvo.
+    // Na captura, antes do botao: o que ele pede escreve a caixa depois
+    const passo5 = document.getElementById('passo-formatos');
+    passo5.addEventListener('click', function (ev) {
+      if (ev.target.closest && ev.target.closest('button')) painelGesto();
+    }, true);
+    passo5.addEventListener('change', function (ev) {
+      if (ev.target.classList && ev.target.classList.contains('linha-marca')) painelGesto();
+    }, true);
     document.getElementById('renderizar-afetados').addEventListener('click', function () {
       const afetados = (estado && estado.painel && estado.painel.afetados) || [];
       if (afetados.length) pedirAtoLongo('render', { formatos: afetados.slice() });

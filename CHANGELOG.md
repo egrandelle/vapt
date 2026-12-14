@@ -2,6 +2,38 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.39.0 (14/12/2026): Perguntas da F11
+
+As respostas do Duda de 14/12 às perguntas deixadas pela 0.38.0, todas na opção recomendada, registradas como nº249. A página muda, e as frases do fim do render no servidor mudam. Nenhuma regra muda: o que falta, o que trava, o que conta como aprovado e quando o job termina ficam iguais.
+
+- Fim do render sem nenhum formato pronto (frase do servidor):
+  - a frase "Os formatos prontos ficaram renderizados." sai de toda parada, como já tinha saído do Cancelar. Exemplo: "O render do formato 400x240 parou por um problema. Os outros pedem render de novo. Se acontecer de novo, chame a Trezion.". Antes dizia "O render do formato 400x240 parou por um problema. Os formatos prontos ficaram renderizados. Os outros pedem render de novo. Se acontecer de novo, chame a Trezion.";
+  - o texto que passou da borda: "O render do formato 400x240 parou porque um texto passou da borda dele. Volte à família, ajuste o texto e peça o render de novo.". Antes terminava com "Os formatos prontos ficaram renderizados.";
+  - o texto fora do lugar: "O render do formato 400x240 parou porque um texto saiu do lugar que a família mostra. Volte à família, confira o texto e peça o render de novo.". Antes também terminava com "Os formatos prontos ficaram renderizados.";
+  - o problema sem resposta do render: "O render parou por um problema. Os outros pedem render de novo. Se acontecer de novo, chame a Trezion.". Antes "O render parou por um problema. Os formatos prontos ficaram renderizados. Os outros pedem render de novo. Se acontecer de novo, chame a Trezion.";
+  - com formato pronto, as frases ficam como antes.
+- Dois motivos de parada no mesmo lote (frase do servidor):
+  - cada motivo ganha a sua frase, na ordem em que os formatos pararam. Nenhum formato parado fica fora. Antes só aparecia o primeiro motivo, e os formatos do outro sumiam;
+  - o problema geral, junto de outro motivo, diz quem pede render: "O render do formato 400x240 parou por um problema. Ele pede render de novo. Se acontecer de novo, chame a Trezion." (no plural, "O render dos formatos 400x240 e 300x250 parou por um problema. Eles pedem render de novo. Se acontecer de novo, chame a Trezion."). "Os outros pedem render de novo." fica para a parada de um motivo só;
+  - "Os formatos prontos ficaram renderizados." aparece uma vez só, no fim das paradas, e só com formato pronto. Exemplo: "O render do formato 400x240 parou por um problema. Ele pede render de novo. Se acontecer de novo, chame a Trezion. O render do formato 2048x720 parou porque um texto passou da borda dele. Volte à família, ajuste o texto e peça o render de novo. Os formatos prontos ficaram renderizados.";
+  - como antes, quem ficou sem arte vem antes das paradas, e quem também mudou vem depois delas. Com formato que mudou, o pedido de render sai uma vez só. Sem formato que mudou, ou com texto na borda e texto fora do lugar no mesmo lote, o pedido ainda sai mais de uma vez. Isso espera o Duda.
+- Cancelar depois de um formato que parou (frase do servidor):
+  - depois da frase do Cancelar vem o motivo de quem parou antes do corte, como numa parada. Exemplo: "O render foi cancelado. Os formatos prontos ficaram renderizados. O formato que estava no meio pede render de novo. O render do formato 400x240 parou porque um texto passou da borda dele. Volte à família, ajuste o texto e peça o render de novo.". Antes o motivo do 400x240 não aparecia;
+  - "Os formatos prontos ficaram renderizados." não se repete;
+  - o problema geral depois do Cancelar: "O render foi cancelado. O formato que estava no meio pede render de novo. O render do formato 400x240 parou por um problema. Ele pede render de novo. Se acontecer de novo, chame a Trezion.";
+  - com um formato sem arte, a frase dele vem no fim e sempre inteira, como manda a nº249: "Confirme a família, clique em Salvar e seguir e peça o render de novo.". Assim o último pedido que o DA lê vale para todos.
+- Sem arte, parada e mudança juntos: as frases da 0.38.0 ficam como estão. Sem formato pronto, a única diferença é que "Os formatos prontos ficaram renderizados." sai.
+- Nota depois de salvar:
+  - quando o pedido saiu do "Aprovar este formato", a nota diz "A sua última escolha foi salva. Clique em Aprovar este formato de novo.". Antes dizia "Clique em Aprovar de novo.", e o "Aprovar" do painel ficava desligado;
+  - pelo painel, segue "A sua última escolha foi salva. Clique em Aprovar de novo." ou "A sua última escolha foi salva. Clique em Renderizar todos de novo.";
+  - a nota fica até o próximo clique num botão do painel do passo 5 ou na marca de um formato. Ela não some com o tempo;
+  - a nota só nomeia um botão ligado. Se o DA desmarcou o formato enquanto a escolha não era salva, a caixa fica vazia quando ela é salva.
+- "Confirmar família" sem o palco:
+  - com o palco montando, a dica do botão desligado diz "Espere o palco desta família abrir.";
+  - com o palco que não abriu, "A prévia desta família não veio. Clique em Tentar de novo no palco.";
+  - antes a dica ficava vazia.
+- Palco que não abre: o desenho apagado da família de antes sai. A linha da versão acima do palco e a faixa da devolução da família de antes também saem. Fica o fundo pontilhado com "A prévia não veio." e o "Tentar de novo". O desenho volta quando o palco abre.
+
 ## 0.38.0 (13/12/2026): Sobras da F8 e perguntas da 0.37.0
 
 As respostas do Duda de 13/12 às perguntas da F11, todas na opção recomendada, registradas como nº248. A página muda, e as frases do fim do render no servidor mudam. Nenhuma regra muda: o que falta, o que trava, o que conta como aprovado e quando o job termina ficam iguais.

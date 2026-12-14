@@ -81,12 +81,16 @@ MUDOU_E_DOIS_SEM_ARTE = ('O formato 640x320 mudou depois da sua confirmação e 
                          'Confirme as famílias deles, clique em Salvar e seguir e peça o render de novo.')
 TAMBEM_UM = 'O formato 640x320 também pede render de novo, porque mudou depois da sua confirmação.'
 TAMBEM_DOIS = 'Os formatos 640x320 e 2048x720 também pedem render de novo, porque mudaram depois da sua confirmação.'
+# 0.39.0 (n 249 (2)): sem formato pronto (os lotes abaixo nao tem 'feitos'), a parada nao diz que os prontos ficaram;
+# com formato pronto, PAROU_GERAL_COM_PRONTO, a frase da 0.38.0
 PAROU_CORTADO = ('O render do formato 400x240 parou porque um texto passou da borda dele. Volte à família, ajuste o '
-                 'texto e peça o render de novo. Os formatos prontos ficaram renderizados.')
-PAROU_GERAL = ('O render do formato 400x240 parou por um problema. Os formatos prontos ficaram renderizados. Os outros '
-               'pedem render de novo. Se acontecer de novo, chame a Trezion.')
-PAROU_GERAL_DOIS = ('O render dos formatos 400x240 e 2048x720 parou por um problema. Os formatos prontos ficaram '
-                    'renderizados. Os outros pedem render de novo. Se acontecer de novo, chame a Trezion.')
+                 'texto e peça o render de novo.')
+PAROU_GERAL = ('O render do formato 400x240 parou por um problema. Os outros pedem render de novo. Se acontecer de '
+               'novo, chame a Trezion.')
+PAROU_GERAL_COM_PRONTO = ('O render do formato 400x240 parou por um problema. Os formatos prontos ficaram '
+                          'renderizados. Os outros pedem render de novo. Se acontecer de novo, chame a Trezion.')
+PAROU_GERAL_DOIS = ('O render dos formatos 400x240 e 2048x720 parou por um problema. Os outros pedem render de novo. '
+                    'Se acontecer de novo, chame a Trezion.')
 CANCELADO = ('O render foi cancelado. Os formatos prontos ficaram renderizados. O formato que estava no meio pede '
              'render de novo.')
 CANCELADO_SEM_PRONTOS = 'O render foi cancelado. O formato que estava no meio pede render de novo.'
@@ -312,7 +316,7 @@ def test_5_a_frase_dos_sem_arte_e_as_duas_partes_juntas():
     ('render', 'parou', 'chromium', dict(mudaram=['mesma', 'largo'], pararam={'perto': 'chromium'}),
      PAROU_GERAL + ' ' + TAMBEM_DOIS),
     ('render', 'parou', 'chromium', dict(pararam={'perto': 'chromium', 'largo': 'pilha_hash'}), PAROU_GERAL_DOIS),
-    ('render', 'parou', 'chromium', dict(feitos=['largo'], pararam={'perto': 'chromium'}), PAROU_GERAL),
+    ('render', 'parou', 'chromium', dict(feitos=['largo'], pararam={'perto': 'chromium'}), PAROU_GERAL_COM_PRONTO),
     ('render', 'cancelada', None, dict(feitos=['largo'], mudaram=['mesma']), CANCELADO + ' ' + TAMBEM_UM),
     ('render', 'cancelada', None, dict(mudaram=['mesma']), CANCELADO_SEM_PRONTOS + ' ' + TAMBEM_UM),
     ('render', 'cancelada', None, dict(), CANCELADO_SEM_PRONTOS),
@@ -749,8 +753,12 @@ def test_2_confirmar_familia_segue_a_familia_aberta_sem_palco(job_f7):
     finally:
         ajob.limpar_rascunho(job_f7['job'])
     assert antes['desligado'] is False and antes['familia'] == ga and antes['controles'], antes
-    assert montando['desligado'] is True and montando['familia'] == gb and montando['titulo'] == '', montando
-    assert no_erro == {'desligado': True, 'familia': gb, 'titulo': '', 'medida': '', 'controles': False}, no_erro
+    # 0.39.0 (n 249 (7)): o botao desligado sem o palco diz por que
+    assert montando['desligado'] is True and montando['familia'] == gb, montando
+    assert montando['titulo'] == 'Espere o palco desta família abrir.', montando
+    assert no_erro == {'desligado': True, 'familia': gb,
+                       'titulo': 'A prévia desta família não veio. Clique em Tentar de novo no palco.', 'medida': '',
+                       'controles': False}, no_erro
     assert de_novo == sempre and de_novo['familia'] == gb and de_novo['controles'] and de_novo['medida'], (
         de_novo, sempre)
 
