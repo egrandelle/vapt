@@ -2,6 +2,13 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.41.0 (14/12/2026): A rede antes do núcleo da geometria e do texto
+
+Primeira entrega do plano do C2 com o C6. Só testes. Nada muda para o DA.
+
+- Uma rede de testes fixa o que o motor faz hoje com a geometria do layout e com o texto, para provar que nada muda quando essas regras forem para um núcleo próprio.
+- As diferenças que já existem entre a medida e o render do texto ficam marcadas, uma por caso. Nenhuma foi consertada.
+
 ## 0.40.0 (14/12/2026): Pedido de render uma vez só
 
 As respostas do Duda de 14/12 às perguntas deixadas pela 0.39.0, todas na opção recomendada, registradas como nº250. Só as frases do fim do render no servidor mudam. A página não muda. Nenhuma regra muda: o que falta, o que trava, o que conta como aprovado e quando o job termina ficam iguais.

@@ -3590,6 +3590,20 @@ Testes da revisão, em `test_tela_familias_confiaveis.py` (cada um falha com a c
 - no teste dos nomes, a etiqueta do mouse com `pointer-events: none`.
 `test_tela_palco.py`: o teste do palco só para ver abre com "Nomes" ligado, e a etiqueta escondida é conferida pela visibilidade.
 
+## 0.41.0: a rede antes do núcleo da geometria e do texto (nº252)
+
+Caso: a entrega 1 do plano `plano-c2-c6-2026-12-14.md`. Só `plugins/vapt/testes` muda. Suíte de base no d15b323 (0.40.0): 4920 passed, 9 skipped, 3 xfailed, sem falha.
+
+- `apoio/foto.py`: a representação com o tipo de cada número (`i5` e `f5.0`) e o sha dela, usada pelas fotos.
+- `test_layout_caracterizacao.py`: quatro KVs (packshot, kv_a, kv_b, diagonal), cada um com um formato de outra orientação para ter galeria. Caso `sem` (versão None) e caso `com` (sete edições: escalar, esticar, duas caixas copiadas com a doc diferente da mestre, mover grupo, alinhar na margem). Seis shas por caso: caixa, transformação, recorte, linhas, `edicao.hash_dos_layouts` e o contrato de `render/derivado.montar`. Teto de 240 s para o arquivo, com qualquer `-k`. Os shas só se regravam com o número de uma decisão do Duda.
+- `test_transformacao_foto.py`: foto dos seis lugares da transformação do elemento (`derivado._caixa`, `estado._mapear` com e sem `_arred`, `proposta._no_formato`, `proposta.caixa_visivel`, `edicao._levar`, `filho.colocar_transformada`), 500 casos de semente fixa, mais o caso de um eixo só. As três cópias da escala da caixa (`galeria._resolver`, `solver.membro_no_formato`, `validacao.membros_no_formato`) divergem de `edicao._eixos_da_caixa` com largura zero: `xfail(strict=True)`.
+- `test_edicao_geometria_foto.py`: foto da geometria pura de `tela/edicao.py` (`aplicar`, `editar`, `caixa_copiada`, `_transformacao`, `conferir_copia`, os passos da escala).
+- `test_colocar_transformada_propriedade.py`: propriedades do render da transformação, sem o processo filho.
+- `test_texto_corpus.py`: corpus sem Chromium (ß, ligaduras, versalete, caracteres invisíveis, quebras de linha, kerning manual, caixa de parágrafo, passada de cor, números inteiros). Fotos da medida, do render, das passadas, da caixa, do palco e dos caracteres que faltam, estes pelo predicado real de cada chamador. As divergências conhecidas entre medida, palco, tela e render ficam como `xfail(strict=True)`, uma por caso, com `raises`.
+- `test_camadas_do_motor.py`: imports por AST, inclusive dentro de função, só aresta direta entre pacotes. As quatro arestas que o C2 tira (derivacao para tela, render para tela, fontes para derivacao, derivacao para render) são `xfail(strict=True)` e têm a lista conhecida fixa; os pares limpos e os pacotes novos `layout/` e `texto/` já valem.
+
+Cada foto foi provada por mutação feita fora do repo: a mudança derruba o teste. Suíte: 5047 passed, 9 skipped, 27 xfailed, sem falha, em 2h06.
+
 ## 0.40.0: Pedido de render uma vez só
 
 As respostas do Duda de 14/12 às quatro perguntas deixadas pela 0.39.0 (as "Pendências levadas ao Duda" da seção 0.39.0, abaixo), todas na opção recomendada, registradas como nº250. Só muda a montagem do texto da tarefa `render` em `tela/tarefas.py`. A página não muda: `tela.js`, `tela.css` e `tela.html` ficam iguais, e o bloco ESPELHO também. Nenhuma regra muda, e nenhum campo novo entra na resposta. `ato_render.py`, `estado.py` e o resto do motor não mudam. Os shas de `test_tela_estado_servido.py` ficam iguais. As constantes das frases de um motivo só (`TEXTOS_POR_MOTIVO_COM_FORMATO`, `SEM_ARTE`, `SEM_ARTE_FATO`, `SEM_ARTE_PEDIDO`, `SEM_ARTE_SEM_RENDER`, `PEDE_RENDER_DE_NOVO`) ficam com o texto de antes. A nº250 completa a nº249, sem mudar regra.
