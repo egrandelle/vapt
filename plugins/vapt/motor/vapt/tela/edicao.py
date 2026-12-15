@@ -86,6 +86,7 @@ import threading
 import time
 
 from vapt import limites
+from vapt.layout import transformacao as transf
 from vapt.vocabulario import funcoes_de_camada as vf
 from vapt.vocabulario import motivos as vmot
 from vapt.vocabulario import origem_do_disparo as vori
@@ -513,23 +514,15 @@ def caixa_copiada(ed, W, H, mestre_caixa=None):
         return c
     if ed.get('esticado'):
         sx, sy = _eixos_da_caixa(c, d)
-        return [c[0] + sx * (m[0] - d[0]), c[1] + sy * (m[1] - d[1]), c[0] + sx * (m[2] - d[0]),
-                c[1] + sy * (m[3] - d[1])]
-    if d[2] > d[0]:
-        s = (c[2] - c[0]) / (d[2] - d[0])
-    else:
-        s = (c[3] - c[1]) / (d[3] - d[1]) if d[3] > d[1] else 1.0
-    return [c[0] + s * (m[0] - d[0]), c[1] + s * (m[1] - d[1]), c[0] + s * (m[2] - d[0]), c[1] + s * (m[3] - d[1])]
+        return transf.levar_caixa(sx, sy, d, c, m)
+    s = transf.escala_da_caixa(c, d)
+    return transf.levar_caixa(s, s, d, c, m)
 
 
 def _eixos_da_caixa(c, m):
     """(sx, sy) da caixa c sobre a caixa m (decisao 222): a largura sobre a largura e a altura sobre a altura. O lado
     zero usa o outro eixo, e sem os dois vale (1, 1)."""
-    sx = (c[2] - c[0]) / (m[2] - m[0]) if m[2] > m[0] else None
-    sy = (c[3] - c[1]) / (m[3] - m[1]) if m[3] > m[1] else None
-    if sx is None and sy is None:
-        return 1.0, 1.0
-    return (sy if sx is None else sx), (sx if sy is None else sy)
+    return transf.eixos_da_caixa(c, m)
 
 
 def caixas_de(edicoes):
@@ -1807,19 +1800,14 @@ def _transformacao(cf, caixas, k, esticado=False):
         ex, ey = _eixos_da_caixa(c, m)
         sx, sy = ex * esm, ey * esm
     else:
-        if m[2] > m[0]:
-            s = (c[2] - c[0]) / (m[2] - m[0])
-        else:
-            s = (c[3] - c[1]) / (m[3] - m[1]) if m[3] > m[1] else 1.0
-        s *= esm
+        s = transf.escala_da_caixa(c, m) * esm
         sx = sy = s
     return sx, sy, [float(v) for v in e['caixa_doc'][:2]], c[:2], [float(v) for v in e['caixa_doc']]
 
 
 def _levar(t, b):
-    sx, sy, o, d = t[0], t[1], t[2], t[3]
-    return [sx * (b[0] - o[0]) + d[0], sy * (b[1] - o[1]) + d[1], sx * (b[2] - o[0]) + d[0],
-            sy * (b[3] - o[1]) + d[1]]
+    """A caixa b do documento levada pela transformacao t de _transformacao: sx, sy, a origem e o destino."""
+    return transf.levar_caixa(t[0], t[1], t[2], t[3], b)
 
 
 def conferir_copia(lay_t, lay_d, tol=TOL_COPIA):

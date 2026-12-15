@@ -7,8 +7,8 @@ direta entre os dois pacotes; o caminho por um terceiro pacote fica fora. Docstr
 
 Tres tipos de guarda:
   - o par limpo: a aresta nao existe e o teste passa (fontes nao importa tela nem render);
-  - o pacote do nucleo (layout/ e texto/): nao importa derivacao, render nem tela, valendo desde que o pacote
-    exista;
+  - o pacote do nucleo (layout/ e texto/): nao importa derivacao, render, tela nem briefing, valendo desde que o
+    pacote exista;
   - a aresta conhecida: um teste de falha esperada estrita, com quem importa no motivo, e outro que passa e fixa a
     lista conhecida (arquivo, modulo importado e quantas vezes). Um import a mais na aresta quebra o segundo. Tirar a
     aresta pede tirar o xfail do primeiro e esvaziar a lista do segundo.
@@ -113,7 +113,7 @@ def test_par_limpo(origem, destino):
 
 
 # ------------------------------------------------------------------ os pacotes do nucleo
-@pytest.mark.parametrize('destino', ['derivacao', 'render', 'tela'])
+@pytest.mark.parametrize('destino', ['derivacao', 'render', 'tela', 'briefing'])
 @pytest.mark.parametrize('origem', ['layout', 'texto'])
 def test_pacote_do_nucleo_nao_importa_quem_depende_dele(origem, destino):
     """Vale desde que o pacote exista. Sem o pacote, a lista e vazia."""
@@ -145,14 +145,14 @@ def test_aresta_conhecida_nao_cresce(origem, destino):
 
 
 @pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='derivacao importa tela: proposta.py:342, 485, 704 e 761 (vapt.tela.edicao, dentro de '
+                   reason='derivacao importa tela: proposta.py:340, 483, 698 e 755 (vapt.tela.edicao, dentro de '
                           'funcao)')
 def test_derivacao_nao_importa_tela():
     assert arestas('derivacao', 'tela') == []
 
 
 @pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='render importa tela: derivado.py:364 (vapt.tela.edicao, caracteres_que_faltam) e '
+                   reason='render importa tela: derivado.py:357 (vapt.tela.edicao, caracteres_que_faltam) e '
                           '__init__.py:97 (vapt.tela.tarefas)')
 def test_render_nao_importa_tela():
     assert arestas('render', 'tela') == []

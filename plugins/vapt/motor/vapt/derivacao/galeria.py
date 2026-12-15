@@ -74,6 +74,7 @@ from vapt.derivacao import nucleo as mod_nucleo
 from vapt.derivacao import silhueta as mod_silhueta
 from vapt.derivacao import solver as mod_solver
 from vapt.derivacao import validacao as mod_validacao
+from vapt.layout import transformacao as transf
 from vapt.vocabulario import funcoes_de_camada as vf
 from vapt.vocabulario import motivos as vmot
 
@@ -2755,10 +2756,8 @@ def _escalas(kv, caixas, esticados=()):
         c, m = caixas[e['id']], e['caixa']
         if e['id'] in est:
             saida[e['id']] = min(_eixos(c, m))
-        elif m[2] > m[0]:
-            saida[e['id']] = (c[2] - c[0]) / (m[2] - m[0])
         else:
-            saida[e['id']] = (c[3] - c[1]) / (m[3] - m[1]) if m[3] > m[1] else 1.0
+            saida[e['id']] = transf.escala_da_caixa(c, m)
     return saida
 
 

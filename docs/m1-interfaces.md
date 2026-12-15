@@ -3590,6 +3590,19 @@ Testes da revisão, em `test_tela_familias_confiaveis.py` (cada um falha com a c
 - no teste dos nomes, a etiqueta do mouse com `pointer-events: none`.
 `test_tela_palco.py`: o teste do palco só para ver abre com "Nomes" ligado, e a etiqueta escondida é conferida pela visibilidade.
 
+## 0.41.1: a conta da posição num núcleo só (nº253)
+
+Caso: a entrega 2 do plano `plano-c2-c6-2026-12-14.md`.
+
+- Pacote novo `vapt/layout/`, que não importa derivacao, render, tela nem briefing. `layout/transformacao.py`: `escalas(tr, numero=None)` (lê `tr.get('sx', tr['s'])` e `sy`; só converte quando quem chama passa o conversor que já usava), `levar`, `levar_caixa`, `ponto`, `caixa`, `escala_da_caixa` (largura sobre largura; com largura zero, altura sobre altura; senão 1.0) e `eixos_da_caixa`. Importado como `transf`.
+- Passam a usar o núcleo, com o mesmo nome e a mesma assinatura: `render/derivado.py` (`_ponto`, `_caixa`, `_caixas_conferem`), `render/filho.py` (`colocar_transformada`, com o núcleo na pré-carga), `tela/estado.py` (`_mapear`), `derivacao/proposta.py` (`_modelo`, `_no_formato`, `caixa_visivel`, `_pisos`), `tela/edicao.py` (`_levar`, `_eixos_da_caixa`, `_transformacao`, `caixa_copiada`), `derivacao/validacao.py` (`eixos_da_caixa`, `membros_no_formato`) e o ramo por igual de `galeria._escalas`.
+- Ficam como estão, porque dão outro resultado com largura zero: `galeria._resolver`, `solver.membro_no_formato`, `validacao.membros_no_formato` sem `por_eixo`, o fundo de `galeria.py` e `silhueta.tinta_no_layout`. A forma só com escala por igual de `derivacao/familia.py` também fica.
+- Sai `render/derivado._sha_texto`, que nada chamava.
+
+Testes: `test_transformacao_no_nucleo.py` (por AST, a leitura de `sx` e `sy` por `get`, subscrito ou `in` só existe em `layout/`, fora `vapt/ds/`; as leituras conhecidas de outro sentido ficam numa lista fixa); `test_transformacao_foto_folgas.py` (fotos da `caixa_asset` de `_modelo` e de X0 a Y1 do filho antes do arredondamento); `test_camadas_do_motor.py` (o núcleo também não importa briefing). Nenhum sha da rede da 0.41.0 mudou.
+
+Suíte inteira: 5045 passed, 9 skipped, 27 xfailed, 2 failed e 12 errors em 2h31, todos em testes da tela no Chromium (net::ERR_NO_BUFFER_SPACE do Windows e o CDP sem confirmar a face). Os três arquivos rodados sozinhos: 75 passed.
+
 ## 0.41.0: a rede antes do núcleo da geometria e do texto (nº252)
 
 Caso: a entrega 1 do plano `plano-c2-c6-2026-12-14.md`. Só `plugins/vapt/testes` muda. Suíte de base no d15b323 (0.40.0): 4920 passed, 9 skipped, 3 xfailed, sem falha.

@@ -96,6 +96,7 @@ def importar_bibliotecas():
     import pypdfium2  # noqa: F401
     import pypdfium2.raw  # noqa: F401
     from vapt import cor, limites  # noqa: F401
+    from vapt.layout import transformacao  # noqa: F401
     from vapt.render import gama, icc  # noqa: F401
     limites.carregar()
 
@@ -274,7 +275,9 @@ def colocar_transformada(canvas, img, caixa_asset, tr):
     LANCZOS do resize ja vai por eixo); sem eles, s nos dois."""
     import numpy as np
     from PIL import Image
-    sx, sy = float(tr.get('sx', tr['s'])), float(tr.get('sy', tr['s']))
+
+    from vapt.layout import transformacao as transf
+    sx, sy = transf.escalas(tr, float)
     ox, oy = (float(v) for v in tr['origem_doc'])
     dx, dy = (float(v) for v in tr['destino'])
     r = tr['recorte_doc']
@@ -297,8 +300,7 @@ def colocar_transformada(canvas, img, caixa_asset, tr):
     if not sangra.get('dir'):
         arr[:, arr.shape[1] - folga:] = 0
     base = Image.fromarray(np.ascontiguousarray(arr), 'RGBA')
-    X0, Y0 = sx * (sx0 - ox) + dx, sy * (sy0 - oy) + dy
-    X1, Y1 = sx * (sx1 - ox) + dx, sy * (sy1 - oy) + dy
+    X0, Y0, X1, Y1 = transf.levar_caixa(sx, sy, (ox, oy), (dx, dy), (sx0, sy0, sx1, sy1))
     cx0, cy0 = max(int(math.floor(X0)), 0), max(int(math.floor(Y0)), 0)
     cx1, cy1 = min(int(math.ceil(X1)), canvas.w), min(int(math.ceil(Y1)), canvas.h)
     if cx1 <= cx0 or cy1 <= cy0:

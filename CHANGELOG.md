@@ -2,6 +2,13 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.41.1 (15/12/2026): A conta da posição num núcleo só
+
+Segunda entrega do plano do C2 com o C6. Nada muda para o DA.
+
+- A conta que leva cada elemento da mestre ao formato estava escrita à mão em vários lugares do motor. Agora todos usam o mesmo núcleo, `vapt/layout/transformacao.py`, com o mesmo resultado de antes.
+- A rede de testes da 0.41.0 não mudou nenhum número.
+
 ## 0.41.0 (14/12/2026): A rede antes do núcleo da geometria e do texto
 
 Primeira entrega do plano do C2 com o C6. Só testes. Nada muda para o DA.

@@ -28,7 +28,6 @@ renderiza a composicao (largura e altura trocadas nos 90 e 270 graus); a entrega
 
 Funcao pura dos arquivos do job.
 """
-import hashlib
 import json
 import math
 from pathlib import Path
@@ -37,6 +36,7 @@ from vapt import arquivos_do_job, contratos, limites, rastro
 from vapt.briefing import modelo as mb
 from vapt.derivacao import impressao as mi
 from vapt.derivacao import nucleo as nd
+from vapt.layout import transformacao as transf
 from vapt.render import contrato as mc
 from vapt.vocabulario import motivos as vmot
 
@@ -72,14 +72,9 @@ def _bloqueio(codigo, **medidas):
     return {'codigo': codigo, 'descricao': DESCRICOES[codigo], 'medidas': medidas}
 
 
-def _sha_texto(dados):
-    return hashlib.sha256(json.dumps(dados, sort_keys=True, ensure_ascii=False).encode('utf-8')).hexdigest()
-
-
 def _ponto(tr, x, y):
     # decisao 222: sx em x e sy em y no elemento esticado; sem eles, s nos dois (o mesmo float)
-    sx, sy = tr.get('sx', tr['s']), tr.get('sy', tr['s'])
-    return sx * (x - tr['origem_doc'][0]) + tr['destino'][0], sy * (y - tr['origem_doc'][1]) + tr['destino'][1]
+    return transf.ponto(tr, x, y)
 
 
 TOL_CAIXA_ESTICADA = 1.0  # numero-neutro: um pixel do formato
@@ -94,7 +89,7 @@ def _caixas_conferem(d):
         tr = e.get('transformacao') or {}
         if 'sx' not in tr and 'sy' not in tr:
             continue
-        sx, sy = float(tr.get('sx', tr['s'])), float(tr.get('sy', tr['s']))
+        sx, sy = transf.escalas(tr, float)
         c, m = [float(v) for v in e['caixa']], [float(v) for v in e['caixa_mestre']]
         cw, ch, mw, mh = c[2] - c[0], c[3] - c[1], m[2] - m[0], m[3] - m[1]
         if mw <= 0 or mh <= 0 or sx <= 0:
@@ -105,9 +100,7 @@ def _caixas_conferem(d):
 
 
 def _caixa(tr, c):
-    x0, y0 = _ponto(tr, c[0], c[1])
-    x1, y1 = _ponto(tr, c[2], c[3])
-    return [x0, y0, x1, y1]
+    return transf.caixa(tr, c)
 
 
 def _regiao(tr, regiao, W, H):

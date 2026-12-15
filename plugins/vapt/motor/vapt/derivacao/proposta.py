@@ -50,6 +50,7 @@ arquivos do job pelo contexto da derivacao: nao abre PSD, fonte nem imagem.
 import copy
 
 from vapt import rastro
+from vapt.layout import transformacao as transf
 from vapt.vocabulario import motivos as vmot
 from vapt.vocabulario import origem_do_disparo as vori
 
@@ -235,10 +236,7 @@ def caixa_visivel(el_cf, geo, tinta_doc):
     caixa de geometria geo, como galeria._escalas e galeria._elementos, e o destino no canto dela). Encolhe e cresce
     com as linhas do DA, em volta da ancora; a escala do texto nao muda. el_cf: o elemento na mestre do membro."""
     m, doc = el_cf['caixa'], el_cf['caixa_doc']
-    if m[2] > m[0]:
-        s = (float(geo[2]) - float(geo[0])) / (float(m[2]) - float(m[0]))
-    else:
-        s = (float(geo[3]) - float(geo[1])) / (float(m[3]) - float(m[1])) if m[3] > m[1] else 1.0
+    s = transf.escala_da_caixa([float(v) for v in geo[:4]], [float(v) for v in m[:4]])
     s *= float(el_cf.get('escala_na_mestre') or 1.0)
     return _no_formato({'s': s, 'origem_doc': [float(doc[0]), float(doc[1])],
                         'destino': [float(geo[0]), float(geo[1])]}, tinta_doc)
@@ -513,11 +511,9 @@ def _modelo(ctx, cf, lay, edicoes, fid):
             partes = mod_silhueta.partes_do_elemento(ctx, e, canvas)
             if len(partes) == 1 and partes[0][1] is not None:
                 # decisao 222: o esticado vai por eixo (sx na largura, sy na altura); sem eles, s nos dois
-                sx, sy = float(tr.get('sx', tr['s'])), float(tr.get('sy', tr['s']))
-                o, d = tr['origem_doc'], tr['destino']
                 a = partes[0][0]
-                item['caixa_asset'] = [sx * (a[0] + canvas[0] - o[0]) + d[0], sy * (a[1] + canvas[1] - o[1]) + d[1],
-                                       sx * (a[2] + canvas[0] - o[0]) + d[0], sy * (a[3] + canvas[1] - o[1]) + d[1]]
+                item['caixa_asset'] = transf.caixa(tr, [a[0] + canvas[0], a[1] + canvas[1], a[2] + canvas[0],
+                                                        a[3] + canvas[1]], float)
                 silhuetas[e['id']] = partes[0][1]
         elementos.append(item)
     referencia = {'id': fid, 'W': cf['W'], 'H': cf['H'], 'quadros': lay['quadros']}
@@ -542,10 +538,8 @@ def _pisos(cf, col, fundo=(), esticados=()):
         g, m = col['geometrias'].get(k) or col['caixas'][k], e['caixa']
         if k in esticados:
             esc = min(mg._eixos(g, m))
-        elif m[2] > m[0]:
-            esc = (g[2] - g[0]) / (m[2] - m[0])
         else:
-            esc = (g[3] - g[1]) / (m[3] - m[1]) if m[3] > m[1] else 1.0
+            esc = transf.escala_da_caixa(g, m)
         if esc > 0:
             saida[k] = piso * r / esc
     return saida
@@ -1168,10 +1162,7 @@ def _alinhamentos_medidos(ctx, elementos, por_el, medidas_ed):
 
 def _no_formato(tr, c):
     # decisao 222: sx na largura e sy na altura; sem eles, s nos dois (hoje so o texto passa por aqui)
-    sx, sy = float(tr.get('sx', tr['s'])), float(tr.get('sy', tr['s']))
-    o, d = tr['origem_doc'], tr['destino']
-    return [sx * (float(c[0]) - o[0]) + d[0], sy * (float(c[1]) - o[1]) + d[1],
-            sx * (float(c[2]) - o[0]) + d[0], sy * (float(c[3]) - o[1]) + d[1]]
+    return transf.caixa(tr, [float(c[0]), float(c[1]), float(c[2]), float(c[3])], float)
 
 
 def lados_fora(caixa, W, H, tol):

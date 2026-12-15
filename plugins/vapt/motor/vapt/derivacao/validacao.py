@@ -26,6 +26,7 @@ from vapt import limites
 from vapt.derivacao import escala as mod_escala
 from vapt.derivacao.solver import (CLASSES_AREA_SEGURA, FONTE_MESTRE, conteudo_da_derivacao, objeto_solto,
                                    par_que_nao_sobrepoe)
+from vapt.layout import transformacao as transf
 
 FONTE_FUNDO = {'tipo': 'decisao', 'ref': 'decisoes-v1.md, n 202: a foto de fundo fica atrás do conteúdo'}
 
@@ -41,11 +42,7 @@ def _inter(a, b):
 def eixos_da_caixa(c, m):
     """(sx, sy) da caixa c sobre a caixa m (decisao 222): a largura sobre a largura e a altura sobre a altura. O lado
     zero usa o outro eixo, e sem os dois vale (1, 1)."""
-    sx = (c[2] - c[0]) / (m[2] - m[0]) if m[2] > m[0] else None
-    sy = (c[3] - c[1]) / (m[3] - m[1]) if m[3] > m[1] else None
-    if sx is None and sy is None:
-        return 1.0, 1.0
-    return (sy if sx is None else sx), (sx if sy is None else sy)
+    return transf.eixos_da_caixa(c, m)
 
 
 def membros_no_formato(e, c, por_eixo=False):
@@ -59,9 +56,7 @@ def membros_no_formato(e, c, por_eixo=False):
             kx, ky = eixos_da_caixa(c, ckv)
         else:
             kx = ky = (c[2] - c[0]) / (ckv[2] - ckv[0]) if ckv[2] > ckv[0] else 1.0
-        mc = m['caixa']
-        saida.append((m['raiz'], m['classe'], [c[0] + kx * (mc[0] - ckv[0]), c[1] + ky * (mc[1] - ckv[1]),
-                                               c[0] + kx * (mc[2] - ckv[0]), c[1] + ky * (mc[3] - ckv[1])]))
+        saida.append((m['raiz'], m['classe'], transf.levar_caixa(kx, ky, ckv, c, m['caixa'])))
     return saida
 
 

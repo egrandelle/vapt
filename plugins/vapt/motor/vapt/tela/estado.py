@@ -48,6 +48,7 @@ from pathlib import Path
 
 from vapt import caminhos_do_job, limites, rastro
 from vapt.derivacao import escala
+from vapt.layout import transformacao as transf
 from vapt.resultado import Codigo
 from vapt.vocabulario import funcoes_de_camada as vf
 from vapt.vocabulario import motivos as vmot
@@ -565,10 +566,7 @@ def _arred(v):
 def _mapear(caixa, tr):
     """Caixa do documento para a composicao: destino + (caixa - origem) * s. Decisao 222: no elemento esticado pelo
     DA, sx na largura e sy na altura (sem eles, s nos dois, o mesmo float de antes)."""
-    (ox, oy), (dx, dy) = tr['origem_doc'], tr['destino']
-    sx, sy = float(tr.get('sx', tr['s'])), float(tr.get('sy', tr['s']))
-    return [_arred(dx + (caixa[0] - ox) * sx), _arred(dy + (caixa[1] - oy) * sy), _arred(dx + (caixa[2] - ox) * sx),
-            _arred(dy + (caixa[3] - oy) * sy)]
+    return [_arred(v) for v in transf.caixa(tr, caixa, float)]
 
 
 def _linhas(texto, face_de, juntar=(), inserir=(), com_just=False):
