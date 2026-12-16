@@ -31,12 +31,13 @@ Criterios de pronto cobertos aqui:
   - o vao do comeco (as linhas vazias antes da primeira palavra) guarda os runs do KV quando a primeira palavra pareia
     (rodada 5), e o Enter posto no comeco de um KV sem linha vazia herda a primeira palavra;
   - o espaco sem tinta numa fonte sem face no job e desenhado na face do vizinho com face, no palco, na medida e no
-    render, no KV sem edicao e no editado (casamento.vizinho_com_face, rodada 5); a quebra sem tinta numa fonte fora
-    do job continua guardando a entrelinha dela; rodada 6: o vizinho tem tinta e vem da mesma linha (o CR de outro
-    corpo nao serve), igual nas tres camadas; o kerning 0.0 do laudo junta o espaco no tspan do vizinho no render, como
-    na medida; a caixa de paragrafo com o espaco sem face quebra no espaco (render.texto.quebras_da_caixa);
+    render, no KV sem edicao e no editado (vapt.texto.regras.vizinho_com_face, rodada 5); a quebra sem tinta numa
+    fonte fora do job continua guardando a entrelinha dela; rodada 6: o vizinho tem tinta e vem da mesma linha (o CR
+    de outro corpo nao serve), igual nas tres camadas; o kerning 0.0 do laudo junta o espaco no tspan do vizinho no
+    render, como na medida; a caixa de paragrafo com o espaco sem face quebra no espaco
+    (texto.desenho.quebras_da_caixa);
   - a caixa de paragrafo: ancora_kv['caixa'] e quanto a primeira linha de base do texto editado desce em relacao a do
-    KV pela ascendente da face da primeira linha (render.texto.origem_das_linhas), so quando nao e zero e quando a
+    KV pela ascendente da face da primeira linha (texto.desenho.origem_das_linhas), so quando nao e zero e quando a
     primeira linha do KV tem as metricas das faces dela;
   - o KV que comeca com uma quebra (a primeira linha do palco sem trecho) nao quebra trocar_texto.
 Tudo sintetico: os runs feitos aqui e o PSD com a fonte de autoteste do motor."""
@@ -51,9 +52,9 @@ from apoio import material as amat
 from apoio import relato as arel
 from vapt.derivacao import quebras as mq
 from vapt.render import derivado as rd
-from vapt.render import texto as rt
 from vapt.tela import edicao
 from vapt.tela import estado as te
+from vapt.texto import desenho as rt
 
 
 PRETO, AZUL = '#000000', '#0000FF'
@@ -213,7 +214,7 @@ def test_cr_do_meio_sem_tinta_de_outro_estilo_nao_vira_trecho_no_palco(texto, fo
 
 # ------------------------------------------------------------------ a entrelinha de cada linha, a do render
 def _entrelinhas_do_render(texto_kv, linhas):
-    # a medida e o render: as linhas da camada do texto editado (render.texto.linhas_da_camada sobre
+    # a medida e o render: as linhas da camada do texto editado (texto.desenho.linhas_da_camada sobre
     # derivacao.quebras.camada_do_editado), vezes a escala da matriz e a do formato, como estado._linhas e
     # estado._peca_no_formato
     m = texto_kv['matriz']
@@ -295,7 +296,7 @@ def _entrelinhas_no_render(texto_kv, texto, quebra=None):
 
 def _cores_do_render(texto_kv, texto, quebra):
     """[[(texto, cor)] de cada linha] como o render desenha: a entrada do contrato com o texto editado (_no_render) e
-    as linhas de render.texto.linhas_da_camada."""
+    as linhas de texto.desenho.linhas_da_camada."""
     novo = _no_render(texto_kv, texto, quebra)
     hex_de = {v: k for k, v in COR_DE.items()}
     saida = []
@@ -770,8 +771,8 @@ def test_texto_igual_ao_do_kv_sai_com_os_runs_do_kv_nas_tres_camadas(kv):
     def com_texto(linhas):
         return [([t for t in ln['trechos'] if t['texto']], ln['entrelinha']) for ln in linhas]
     if any(t['face'] is None for ln in palco_kv['pecas'][0]['linhas'] for t in ln['trechos']):
-        # rodada 5 (casamento.vizinho_com_face): o espaco sem tinta da fonte fora do job vai no trecho do vizinho com
-        # face; o palco do KV sem edicao (a imagem da camada) guarda o trecho sem face
+        # rodada 5 (vapt.texto.regras.vizinho_com_face): o espaco sem tinta da fonte fora do job vai no trecho do
+        # vizinho com face; o palco do KV sem edicao (a imagem da camada) guarda o trecho sem face
         [[a, espaco, b]] = [ln['trechos'] for ln in palco_kv['pecas'][0]['linhas']]
         assert (espaco['texto'], espaco['face'], a['face'], _estilo_do_trecho(a)) == (' ', None, 'fx', _estilo_do_trecho(b))
         assert com_texto(p['linhas']) == [([dict(a, texto=a['texto'] + espaco['texto'] + b['texto'])],
@@ -802,9 +803,9 @@ def _tspans(svg):
 
 @pytest.mark.parametrize('texto', ['HAH HOX', 'HAH HOX novo'])
 def test_espaco_sem_tinta_fora_do_job_sai_igual_no_palco_e_no_render(texto):
-    # rodada 5 (casamento.vizinho_com_face): o espaco sem tinta numa fonte fora do job que continua espaco guarda o run
-    # dele, e o palco, a medida e o render o desenham no run com face antes dele (antes o render pulava o run sem face
-    # e as palavras colavam no PNG)
+    # rodada 5 (vapt.texto.regras.vizinho_com_face): o espaco sem tinta numa fonte fora do job que continua espaco
+    # guarda o run dele, e o palco, a medida e o render o desenham no run com face antes dele (o render que pulava o
+    # run sem face fazia as palavras colarem no PNG)
     kv = _texto_kv([_run(0, 'HAH', PRETO), _run(3, ' ', AZUL, fonte='Z', corpo=80.0), _run(4, 'HOX', PRETO)])
     p = _trocar(copy.deepcopy(kv), texto)
     no_palco = [''.join(t['texto'] for t in ln['trechos']) for ln in p['linhas']]
@@ -976,7 +977,7 @@ def _kv_hello_world(kerning, autokerning=True):
 
 def test_kerning_zero_do_laudo_junta_o_espaco_no_vizinho_no_render_e_na_medida():
     # rodada 6: o kerning 0.0 que o laudo grava e o None da copia do vizinho (sem kerning manual) sao o mesmo estilo
-    # (render.texto._chave_estilo); antes o render separava o espaco num tspan dele e a medida juntava tudo num span
+    # (texto.desenho._chave_estilo); antes o render separava o espaco num tspan dele e a medida juntava tudo num span
     from vapt.fontes import medicao
     kv = _kv_hello_world(0.0)
     svg, spans, cores = rt.montar_svg(_no_render_sem_edicao(kv), FACE_X_DO_RENDER, 'p')
@@ -1027,7 +1028,7 @@ FACE_X_COM_METRICAS = {'X': {'id': 'fx', 'peso_declarado': 400, 'metricas': {'as
 
 def test_caixa_de_paragrafo_quebra_no_espaco_sem_face():
     # rodada 6: a pagina de quebra desenha o espaco sem face no vizinho, e quebras_da_caixa le a linha do mesmo jeito
-    # (render.texto._runs_no_vizinho); antes ela tirava o espaco da linha e caia em 'linha com trecho sem face'
+    # (texto.desenho._runs_no_vizinho); antes ela tirava o espaco da linha e caia em 'linha com trecho sem face'
     entrada = _caixa_com_espaco_sem_face()
     assert rt.largura_da_quebra(entrada) == 40.0
     svg, _s, _c = rt.montar_svg(entrada, FACE_X_COM_METRICAS, 'p')
@@ -1258,7 +1259,7 @@ DESCE = (0.9 * 20.0 - 0.8 * 10.0) * 2.0
 
 @pytest.mark.parametrize('linhas,esperado', [
     (['base'], DESCE),
-    # a primeira linha vazia: vale a primeira linha cheia (render.texto.origem_das_linhas)
+    # a primeira linha vazia: vale a primeira linha cheia (texto.desenho.origem_das_linhas)
     (['', 'base'], DESCE),
     # a palavra nova no comeco da linha herda a da direita ('base')
     (['novo base'], DESCE),
@@ -1435,7 +1436,7 @@ def _camada_de_medida(meio, fonte_do_meio='W'):
 ])
 def test_montar_abre_as_linhas_das_quebras_do_run_sem_face(meio, ids):
     # fontes.medicao.montar: o run sem face nao e desenhado, mas cada quebra dele abre uma linha, como no render
-    # (render.texto.linhas_da_camada); antes 'AB' e 'CD' saiam numa linha so
+    # (texto.desenho.linhas_da_camada); antes 'AB' e 'CD' saiam numa linha so
     from vapt.fontes import medicao
     face = {'id': 'f1', 'peso_declarado': 400, 'cmap': [[32, 126]]}
     pagina, plano = medicao.montar([_camada_de_medida(meio)], {'X': face, 'W': None}, [], 'pp')

@@ -63,7 +63,7 @@ FORMATOS_DUAS = [('mesma', 640, 320), ('perto', 400, 240), ('largo', 2048, 720)]
 
 
 def tinta_duas_no_doc():
-    """A tinta do texto pelas regras do render (render/texto.py): primeira linha de base na origem da matriz, a
+    """A tinta do texto pelas regras do render (texto/desenho.py): primeira linha de base na origem da matriz, a
     segunda uma entrelinha abaixo, tudo na escala da matriz."""
     c = CORPO_DUAS * ESCALA_DUAS
     x, y = ORIGEM_DUAS

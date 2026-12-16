@@ -9,10 +9,10 @@ from vapt.derivacao import medida_quebras
 from vapt.derivacao import proposta
 from vapt.render import derivado as rd
 from vapt.render import execucao
-from vapt.render import texto as rt
 from vapt.tela import ato_render
 from vapt.tela import estado as te
 from vapt.tela import tarefas
+from vapt.texto import desenho as rt
 
 
 def test_render_nunca_quebra_o_texto_editado_na_largura():

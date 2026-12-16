@@ -5,15 +5,12 @@ Conta cada import do pacote de origem que aponta direto para o pacote de destino
 uma funcao, o absoluto (import vapt.tela, from vapt.tela import x, from vapt import tela) e o relativo. So a aresta
 direta entre os dois pacotes; o caminho por um terceiro pacote fica fora. Docstring e texto nao contam.
 
-Tres tipos de guarda:
-  - o par limpo: a aresta nao existe e o teste passa (fontes nao importa tela nem render);
+Dois tipos de guarda:
+  - o par limpo: a aresta nao existe e o teste passa (fontes nao importa tela nem render; derivacao nao importa tela
+    nem render; render nao importa tela);
   - o pacote do nucleo (layout/ e texto/): nao importa derivacao, render, tela nem briefing, valendo desde que o
-    pacote exista;
-  - a aresta conhecida: um teste de falha esperada estrita, com quem importa no motivo, e outro que passa e fixa a
-    lista conhecida (arquivo, modulo importado e quantas vezes). Um import a mais na aresta quebra o segundo. Tirar a
-    aresta pede tirar o xfail do primeiro e esvaziar a lista do segundo.
-A linha de cada import vai no motivo e na mensagem, e fica fora da lista fixa: a linha anda quando o arquivo muda,
-sem import a mais."""
+    pacote exista.
+A linha de cada import vai na mensagem do teste."""
 import ast
 from pathlib import Path
 
@@ -65,11 +62,6 @@ def arestas(origem, destino, raiz=RAIZ):
     return ['%s:%d %s' % a for a in sorted(achados)]
 
 
-def sem_linha(lista):
-    """A lista de arestas sem a linha, em ordem: ['arquivo nome'], com a repeticao."""
-    return sorted('%s %s' % (a.split(':')[0], a.split(' ', 1)[1]) for a in lista)
-
-
 def test_detector_acha_todo_jeito_de_importar(tmp_path):
     """Um pacote plantado com cada forma de import, a docstring e o texto que nao contam."""
     pasta = tmp_path / 'derivacao'
@@ -94,11 +86,6 @@ def test_detector_acha_todo_jeito_de_importar(tmp_path):
         'derivacao/a.py:3 vapt.tela.rascunho', 'derivacao/a.py:4 vapt.tela', 'derivacao/a.py:8 vapt.tela.atos',
         'derivacao/a.py:9 vapt.tela', 'derivacao/sub/b.py:1 vapt.tela.edicao._levar']
     assert arestas('derivacao', 'render', tmp_path) == ['derivacao/a.py:10 vapt.render.texto']
-
-
-def test_lista_sem_linha_guarda_a_repeticao():
-    assert sem_linha(['b.py:9 vapt.x', 'a.py:30 vapt.y', 'a.py:4 vapt.y']) == [
-        'a.py vapt.y', 'a.py vapt.y', 'b.py vapt.x']
 
 
 def test_os_pacotes_existem():
@@ -128,19 +115,7 @@ def test_guarda_do_pacote_novo_acha_o_import(tmp_path):
     assert arestas('texto', 'tela', tmp_path) == []
 
 
-# ------------------------------------------------------------------ as arestas conhecidas
-# A lista conhecida, sem a linha. Um import a mais numa aresta quebra o teste dela.
-CONHECIDAS = {
-    ('derivacao', 'render'): ['derivacao/quebras.py vapt.render.texto'] * 4,
-}
-
-
-@pytest.mark.parametrize('origem, destino', sorted(CONHECIDAS))
-def test_aresta_conhecida_nao_cresce(origem, destino):
-    achadas = arestas(origem, destino)
-    assert sem_linha(achadas) == CONHECIDAS[(origem, destino)], achadas
-
-
+# ------------------------------------------------------------------ os demais pares
 def test_derivacao_nao_importa_tela():
     assert arestas('derivacao', 'tela') == []
 
@@ -153,8 +128,5 @@ def test_fontes_nao_importa_derivacao():
     assert arestas('fontes', 'derivacao') == []
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='derivacao importa render: quebras.py:143, 178, 447 e 635 (vapt.render.texto, dentro de '
-                          'funcao)')
 def test_derivacao_nao_importa_render():
     assert arestas('derivacao', 'render') == []

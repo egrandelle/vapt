@@ -45,7 +45,7 @@ def test_caixa_do_editado_no_texto_de_ponto_soma_uma_entrelinha_por_linha():
 @pytest.mark.parametrize('just,x', [('LEFT', 10.0), ('CENTER', 60.0), ('RIGHT', 110.0)])
 def test_caixa_do_editado_na_caixa_de_paragrafo_ancora_na_caixa(just, x):
     # caixa de paragrafo: a ancora e a borda ou o meio da caixa, e a primeira linha de base fica no topo mais a
-    # ascendente (0,8 x 10 = 8), como o render (render.texto.origem_das_linhas)
+    # ascendente (0,8 x 10 = 8), como o render (texto.desenho.origem_das_linhas)
     c = mq.camada_do_editado(atex.camada(just=just, paragrafo=True, matriz=(1.0, 0.0, 0.0, 1.0, 0.0, 0.0)), ['AB'])
     assert mq.caixa_do_editado(c, TINTA, FACES) == pytest.approx([x + 1.0, 1.0, x + 41.0, 10.0])
 

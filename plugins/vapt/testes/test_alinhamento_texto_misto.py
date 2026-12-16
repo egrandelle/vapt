@@ -33,7 +33,7 @@ LARGA = 3 * amat.H_AVANCO * amat.CORPO_DUAS  # numero-neutro: o avanco de HHH no
 
 
 def _tinta():
-    """A tinta no documento: HH ao centro da ancora, HHH a partir dela (render/texto.py)."""
+    """A tinta no documento: HH ao centro da ancora, HHH a partir dela (texto/desenho.py)."""
     x, y = ORIGEM
     curta = 2 * amat.H_AVANCO * C  # numero-neutro: o avanco de HH no documento
     return [x - curta / 2 + amat.H_ESQ * C, y - amat.H_ALTURA * C, x + (2 * amat.H_AVANCO + amat.H_DIR) * C,  # numero-neutro: o meio e os dois H antes do ultimo

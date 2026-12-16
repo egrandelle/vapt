@@ -25,8 +25,9 @@ from vapt.chromium import navegador, servidor
 from vapt.fontes import conferencia
 from vapt.job import nucleo
 from vapt.render import contrato as mc
-from vapt.render import execucao, gama, icc, linkados, texto
+from vapt.render import execucao, gama, icc, linkados
 from vapt.resultado import Codigo
+from vapt.texto import desenho as texto
 
 pytestmark = pytest.mark.skipif(sys.platform != 'win32', reason='o isolador dos filhos roda no Windows')
 

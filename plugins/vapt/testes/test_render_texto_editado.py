@@ -31,8 +31,8 @@ from vapt.briefing import modelo as mb
 from vapt.derivacao import quebras as mq
 from vapt.render import derivado as rd
 from vapt.render import execucao
-from vapt.render import texto as rt
 from vapt.tela import estado as te
+from vapt.texto import desenho as rt
 
 # os glifos da fonte de autoteste em unidades por em (1000): avanco e tinta de cada um (vapt.render.autoteste)
 AVANCOS = amat.AVANCOS

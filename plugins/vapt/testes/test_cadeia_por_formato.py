@@ -196,7 +196,7 @@ def test_mudar_a_quebra_da_familia_derruba_so_os_formatos_dela(job_aprovado, cop
     """M7b, C2: a quebra de linha que o DA poe na familia de perto muda a derivacao de perto (a caixa medida do texto
     no Chromium, quebras_origem 'da') e derruba so a aprovacao dela, pela impressao do formato."""
     from vapt.render import derivado
-    from vapt.render import texto as rt
+    from vapt.texto import desenho as rt
     job = copia(job_aprovado)
     monkeypatch.setattr(codificar, 'arquivo_final', _encoder_de_teste)
     lid = acad.ids(job)['texto-apoio']

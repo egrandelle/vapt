@@ -183,7 +183,7 @@ def _trechos_do_editado(texto_kv, faces, s, linhas):
     (no comeco do texto, o do primeiro com tinta) e a entrelinha da quebra dela. None sem run com tinta no KV."""
     from vapt.derivacao import quebras as mq
     from vapt.tela import estado
-    from vapt.render import texto as rt
+    from vapt.texto import desenho as rt
     from vapt.fontes import casamento
     runs = mq.runs_do_editado((texto_kv or {}).get('runs') or [], linhas, '\n')
     if runs is None:
@@ -193,7 +193,7 @@ def _trechos_do_editado(texto_kv, faces, s, linhas):
     sy = math.hypot(float(m[2]), float(m[3]))
 
     def entrelinha(rs):
-        # a do render e da medida (render.texto.linhas_da_camada): a maior dos runs da linha, no paragrafo de r0, com
+        # a do render e da medida (texto.desenho.linhas_da_camada): a maior dos runs da linha, no paragrafo de r0, com
         # o arredondamento duplo de estado._linhas e estado._peca_no_formato (o KV de um estilo so da a de antes)
         lead = max((rt._entrelinha(r, par or {}) for r in rs), default=0.0)
         return estado._arred(estado._arred(lead * sy) * s) if lead else None
@@ -257,11 +257,11 @@ def _linhas_do_psd(pb, escala):
 
 def _desvio_da_caixa(pb, linhas, faces, escala):
     """Na caixa de paragrafo, quanto a primeira linha de base do texto editado desce em relacao a do KV no palco (px do
-    formato), pela regra do render (render.texto.origem_das_linhas: topo da caixa mais a ascendente da face da primeira
+    formato), pela regra do render (texto.desenho.origem_das_linhas: topo da caixa mais a ascendente da face da primeira
     linha cheia): a diferenca entre a do texto editado (trechos da regra R3) e a do KV. 0 no texto de ponto, sem as
     faces ou sem a escala."""
     from vapt.derivacao import quebras as mq
-    from vapt.render import texto as rt
+    from vapt.texto import desenho as rt
     from vapt.tela import estado
     t = (pb or {}).get('_texto')
     if not t or not faces or escala is None or not rt.eh_caixa_de_paragrafo(t):

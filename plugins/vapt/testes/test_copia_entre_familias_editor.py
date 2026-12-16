@@ -389,7 +389,7 @@ def test_previa_igual_ao_salvar_com_a_copia(tmp_path):
         assert t['caixa_texto_editado'] == pytest.approx(pe['caixa'], abs=0.5)
     # o contrato do render do destino: as linhas do texto copiado e o titulo numa linha so, sem bloqueio
     from vapt.render import derivado as rd
-    from vapt.render import texto as rt
+    from vapt.texto import desenho as rt
     contrato, bloqueios, _c = rd.montar(j['job'], 'f1080x1350')
     assert bloqueios == [], bloqueios
 

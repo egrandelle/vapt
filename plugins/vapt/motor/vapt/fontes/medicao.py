@@ -103,7 +103,7 @@ def montar(camadas_texto, pares, faces, prefixo):
             face = pares.get(ps)
             if face is None:
                 # o trecho sem face nao e desenhado, mas a quebra dele abre a linha, como no render
-                # (render.texto.linhas_da_camada quebra antes de olhar a face)
+                # (texto.desenho.linhas_da_camada quebra antes de olhar a face)
                 linhas.extend([] for ch in casamento.texto_do_trecho(r) if ch in casamento.CONTROLES_DE_QUEBRA)
                 continue
             corpo = float(r.get('corpo_espaco_texto') or 0) * escala

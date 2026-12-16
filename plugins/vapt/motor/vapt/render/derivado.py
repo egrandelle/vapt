@@ -211,7 +211,7 @@ def alinhar_na_entrada(entrada, camada):
     justificacao nova e a origem da matriz (ja no formato) andando o desvio no eixo x do texto. No texto de ponto a
     ancora de toda linha e a origem da matriz: a linha mais larga fica no lugar, e as outras vao a borda esquerda, ao
     meio ou a borda direita dela (derivacao.quebras.camada_alinhada faz a mesma conta na medida). A pagina do texto
-    (render.texto.montar_svg) nao muda."""
+    (texto.desenho.montar_svg) nao muda."""
     from vapt.derivacao import quebras as mq
     novo = json.loads(json.dumps(entrada))
     t = novo['texto']
@@ -317,13 +317,13 @@ def texto_editado_na_entrada(entrada, texto, item=None):
     R3 (vapt.derivacao.quebras.runs_do_editado, a mesma da previa da tela e da medida), em que cada caractere herda o
     estilo, a cor e a face de um trecho do KV, sem kerning manual; o paragrafo e o do primeiro trecho com tinta. O KV
     de uma cor e um estilo da um trecho so, como antes. Linhas do DA (0.9.4): linhas_do_da, e nunca largura_quebra; o
-    render nao quebra a linha na largura da caixa (vapt.render.texto.largura_da_quebra), nem na caixa de paragrafo. A
+    render nao quebra a linha na largura da caixa (vapt.texto.desenho.largura_da_quebra), nem na caixa de paragrafo. A
     matriz e a da entrada (ja no formato). item: o item da quebra da familia do texto (_item_da_familia), ou None. A R3
     roda sobre as linhas finais, ja com essa quebra (derivacao.quebras.linhas_editadas, como a tela e a medida), e os
     trechos levam o texto sem ela (a troca e de 1 caractere por 1): o render aplica a quebra depois, pelas posicoes de
     quebras_do_texto_editado."""
     from vapt.derivacao import quebras as mq
-    from vapt.render import texto as rt
+    from vapt.texto import desenho as rt
     texto = regras.normalizar_quebras(texto)
     t = entrada['texto']
     r0 = next(r for r in t['runs'] if r.get('tem_tinta'))

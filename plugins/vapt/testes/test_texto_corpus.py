@@ -8,7 +8,7 @@ com as tres justificacoes.
 
 Saidas fixadas por sha, com o tipo de cada numero:
   - medida: o HTML e o plano de fontes.medicao.montar;
-  - render: o SVG, os spans e as cores de render.texto.montar_svg, e as linhas de render.texto.linhas_da_camada;
+  - render: o SVG, os spans e as cores de texto.desenho.montar_svg, e as linhas de texto.desenho.linhas_da_camada;
   - passadas: montar_svg com cada cor da passada e as posicoes dos caracteres, paginas_da_entrada, paginas_de_cor e
     css_faces;
   - caixa: eh_caixa_de_paragrafo, largura_da_quebra, origem_das_linhas, quebras_da_caixa e o SVG com as quebras dela;
@@ -16,7 +16,7 @@ Saidas fixadas por sha, com o tipo de cada numero:
   - tela: tela.edicao.caracteres_que_faltam direto (com e sem caixa alta), casamento.texto_do_trecho e os chamadores
     que decidem a caixa alta pelo font_caps do trecho: render.derivado.caracteres_fora_da_face e a conferencia do
     texto editado no Editor (tela.edicao.Editor._texto, pelos dois caminhos);
-  - caracteres: render.texto._x_dos_caracteres de cada linha do SVG.
+  - caracteres: texto.desenho._x_dos_caracteres de cada linha do SVG.
 As posicoes dos caracteres que o Chromium mediria sao sinteticas: 7 px por unidade UTF-16.
 
 A foto com inteiros roda as mesmas saidas no corpus com cada numero de valor inteiro em int (corpo, tracking,
@@ -39,9 +39,9 @@ from apoio.foto import ou_erro, rep
 from vapt.fontes import casamento
 from vapt.fontes import medicao
 from vapt.render import derivado
-from vapt.render import texto as rt
 from vapt.tela import edicao
 from vapt.tela import estado as te
+from vapt.texto import desenho as rt
 
 PREFIXO = 'vt'
 # a face sem o 'ß' e sem a ligadura; a outra com os dois, outro peso e outra ascendente
@@ -219,7 +219,7 @@ def _caixa(c, inteiras=False):
 
 
 def _caracteres(c, inteiras=False):
-    """[(id da linha, render.texto._x_dos_caracteres da linha)] de cada linha do SVG, com as posicoes sinteticas."""
+    """[(id da linha, texto.desenho._x_dos_caracteres da linha)] de cada linha do SVG, com as posicoes sinteticas."""
     e = _entrada(c)
     pos = posicoes(e, inteiras)
     svg, _spans, _cores = rt.montar_svg(e, PARES, PREFIXO)
@@ -364,9 +364,9 @@ def _xfail(motivo, erro=AssertionError):
     return pytest.mark.xfail(strict=True, raises=erro, reason=motivo)
 
 
-SS_MEDIDA = "ß na caixa alta: a medida mede 'SS' (str.upper) e o render desenha 'ß' (render.texto.caixa_alta " \
+SS_MEDIDA = "ß na caixa alta: a medida mede 'SS' (str.upper) e o render desenha 'ß' (texto.desenho.caixa_alta " \
             "guarda o tamanho do texto)"
-FI_MEDIDA = "ﬁ na caixa alta: a medida mede 'FI' (str.upper) e o render desenha 'ﬁ' (render.texto.caixa_alta " \
+FI_MEDIDA = "ﬁ na caixa alta: a medida mede 'FI' (str.upper) e o render desenha 'ﬁ' (texto.desenho.caixa_alta " \
             "guarda o tamanho do texto)"
 PALCO = 'caixa alta: o palco (tela.estado._linhas) mostra o texto como gravado e o render desenha em maiusculas'
 

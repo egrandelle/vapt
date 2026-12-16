@@ -2,6 +2,15 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.41.4 (16/12/2026): O desenho do texto sai do render
+
+Quinta entrega do plano do C2 com o C6. Nada muda para o DA.
+
+- `render/texto.py`, que desenha o texto em SVG, vira `vapt/texto/desenho.py`, com o corpo igual. A tela, a derivação e o render o importam de lá.
+- A derivação deixa de importar o render. A lista de arestas conhecidas de `test_camadas_do_motor.py` fica vazia e some.
+- `tem_tinta` e `vizinho_com_face` vão para `texto/regras.py`; `fontes/casamento.py` continua oferecendo os dois nomes.
+- A rede de testes da 0.41.0 não mudou nenhum número.
+
 ## 0.41.3 (16/12/2026): As regras do texto num lugar só
 
 Quarta entrega do plano do C2 com o C6. Nada muda para o DA.

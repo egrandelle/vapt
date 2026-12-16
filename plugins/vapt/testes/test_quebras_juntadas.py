@@ -11,7 +11,7 @@ from vapt.briefing import modelo as mb
 from vapt.derivacao import nucleo as nd
 from vapt.derivacao import quebras as mq
 from vapt.render import derivado as mder
-from vapt.render import texto as mtexto
+from vapt.texto import desenho as mtexto
 
 
 Q = chr(13)

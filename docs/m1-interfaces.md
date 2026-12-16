@@ -3590,6 +3590,19 @@ Testes da revisão, em `test_tela_familias_confiaveis.py` (cada um falha com a c
 - no teste dos nomes, a etiqueta do mouse com `pointer-events: none`.
 `test_tela_palco.py`: o teste do palco só para ver abre com "Nomes" ligado, e a etiqueta escondida é conferida pela visibilidade.
 
+## 0.41.4: o desenho do texto sai do render (nº256)
+
+Caso: a entrega 5 do plano `plano-c2-c6-2026-12-14.md`.
+
+- `git mv render/texto.py texto/desenho.py`, com o corpo igual (montar_svg, linhas_da_camada, origem_das_linhas, quebras_da_caixa, largura_da_quebra, paginas_da_entrada). O arquivo segue CRLF. Troca de teste usa o apelido de import que o arquivo já tinha (`from vapt.texto import desenho as rt`), para o monkeypatch por atributo continuar valendo. Os nomes `ANCORA`, `caixa_alta` e `familia_css` seguem acessíveis em `desenho` como o mesmo objeto de `vapt.texto.regras`.
+- `tem_tinta` e `vizinho_com_face` vão para `texto/regras.py`; `fontes/casamento.py` os reexpõe. O `tem_tinta` de `leitor/extrair.py` tem outra regra e fica.
+- A guarda de `texto/` aceita imports de dentro de `vapt.texto`, além da biblioteca padrão, `vapt.limites` e `vapt.vocabulario`; recusa render, tela, derivação, briefing, fontes, import relativo e biblioteca de fora. A varredura de marcas pula só `texto/regras.py`.
+- `derivacao` não importa mais `render`: sai o último xfail de camadas, a constante `CONHECIDAS` e o teste que a vigiava.
+
+Testes: o teste da guarda do texto acusa cópia nova em `desenho.py`. Nenhum sha da rede da 0.41.0 mudou, e os 17 xfail do corpus continuam.
+
+Suíte inteira: 5070 passed, 9 skipped, 23 xfailed, 1 failed em 2h15. A falha foi test_tela_foto_da_copia.py::test_desfazer_da_copia_com_a_janela_do_ato_aberta, um PermissionError do Windows (WinError 13) quando o teste leu rascunho.json no instante em que a tela o regravava; o arquivo inteiro passou 3 vezes sozinho, 9 passed cada.
+
 ## 0.41.3: as regras do texto num lugar só (nº255)
 
 Caso: a entrega 4 do plano `plano-c2-c6-2026-12-14.md`.

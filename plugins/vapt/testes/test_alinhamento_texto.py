@@ -17,10 +17,10 @@ from vapt.derivacao import diferenca
 from vapt.derivacao import quebras as mq
 from vapt.fontes import medicao
 from vapt.render import derivado as rd
-from vapt.render import texto as rt
 from vapt.tela import atos as ta
 from vapt.tela import edicao
 from vapt.tela import rascunho
+from vapt.texto import desenho as rt
 
 EL = 'el1'
 
@@ -68,7 +68,7 @@ def test_alinhamento_do_kv_e_o_das_linhas_e_none_no_texto_misto():
     # o paragrafo sem texto (o ultimo \r) nao conta
     so_o_fim = [{'inicio': 0, 'fim': 6, 'justificacao': 'CENTER'}, {'inicio': 6, 'fim': 7, 'justificacao': 'LEFT'}]
     assert mq.alinhamento_do_kv(_camada(paragrafos=so_o_fim)) == 'centro'
-    # sem paragrafos, como o render e o palco desenham: a esquerda (render.texto.linhas_da_camada, estado.pecas_base)
+    # sem paragrafos, como o render e o palco desenham: a esquerda (texto.desenho.linhas_da_camada, estado.pecas_base)
     assert mq.alinhamento_do_kv(_camada('CENTER', paragrafos=[])) == 'esquerda'
     # no texto editado, o do paragrafo do primeiro trecho com tinta, que o render leva ao texto novo inteiro
     assert mq.alinhamento_do_kv(_camada(paragrafos=copy.deepcopy(MISTA)), editado=True) == 'direita'

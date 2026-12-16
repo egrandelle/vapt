@@ -12,7 +12,7 @@ from vapt import limites
 from vapt.briefing import modelo as mb
 from vapt.derivacao import nucleo as nd
 from vapt.derivacao import validacao as mval
-from vapt.render import texto as mtexto
+from vapt.texto import desenho as mtexto
 
 SG = {'esq': False, 'topo': False, 'dir': False, 'base': False}
 

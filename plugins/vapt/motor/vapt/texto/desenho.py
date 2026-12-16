@@ -22,14 +22,13 @@ entao uma face instalada no sistema com o mesmo nome nunca entra no lugar (arqui
 
 O HTML existe so na memoria do processo principal e do servidor local; nunca vai para disco nem para log.
 
-A caixa alta, a ancora, o espacamento e o @font-face sao as regras de vapt.texto.regras. ANCORA, caixa_alta e
-familia_css seguem acessiveis aqui: o render so reexpoe os nomes e chama regras.familia_css. Para trocar familia_css
-num teste, o alvo e vapt.texto.regras. O nome reexposto e o mesmo objeto e nao muda com a troca.
+A caixa alta, a ancora, o espacamento, o @font-face, as quebras e o vizinho com face sao as regras de
+vapt.texto.regras, que este modulo chama. ANCORA, caixa_alta e familia_css seguem acessiveis aqui como o mesmo objeto
+das regras. Para trocar familia_css num teste, o alvo e vapt.texto.regras: o nome daqui nao muda com a troca.
 """
 import html
 
 from vapt import limites
-from vapt.fontes import casamento
 from vapt.texto import regras
 from vapt.texto.regras import ANCORA, caixa_alta, familia_css  # noqa: F401 - familia_css reexposto
 
@@ -72,10 +71,10 @@ def linhas_da_camada(texto, quebras=(), juntar=()):
         atual = ''
         pos = r['inicio']
         for ch in r['texto']:
-            if pos in juntar and ch in casamento.CONTROLES_DE_QUEBRA:
+            if pos in juntar and ch in regras.CONTROLES_DE_QUEBRA:
                 atual += ' '
                 linhas[-1]['indices'].append(pos)
-            elif ch in casamento.CONTROLES_DE_QUEBRA or pos in quebras:
+            elif ch in regras.CONTROLES_DE_QUEBRA or pos in quebras:
                 if atual:
                     linhas[-1]['pedacos'].append((atual, r))
                 linhas[-1]['runs'].append(r)
@@ -180,12 +179,12 @@ def quebras_da_caixa(entrada, posicoes, faces_por_ps):
 def _runs_no_vizinho(t, faces_por_ps):
     """Decisao 214: {id do run: o run em que ele se desenha} para o trecho sem tinta de uma fonte sem face (o espaco
     de outra fonte), que vai na face e no estilo do vizinho com face, para o espaco nao sumir; a pagina de quebra, a
-    de render, o palco e a medida fazem o mesmo (casamento.vizinho_com_face). A copia nao leva o kerning manual do
+    de render, o palco e a medida fazem o mesmo (regras.vizinho_com_face). A copia nao leva o kerning manual do
     vizinho."""
     rs = [r for r in t.get('runs') or [] if r.get('texto')]
     no_vizinho = {}
     for i, r in enumerate(rs):
-        v = casamento.vizinho_com_face(rs, i, lambda x: faces_por_ps.get(x.get('fonte_ps')) is not None)
+        v = regras.vizinho_com_face(rs, i, lambda x: faces_por_ps.get(x.get('fonte_ps')) is not None)
         if v is not None:
             no_vizinho[id(r)] = dict(v, kerning=None)
     return no_vizinho
@@ -320,7 +319,7 @@ def montar_svg(entrada, faces_por_ps, prefixo, cor_da_passada=None, posicoes=Non
                 dx = ' dx="%.5f"' % regras.milesimos_em_px(r['kerning'], float(r.get('corpo_espaco_texto') or 0))
             sid = 's%d_%d' % (n, len(spans))
             spans.append({'id': sid, 'fonte_ps': r.get('fonte_ps'), 'face_id': face['id'],
-                          'cdp': any(casamento.tem_tinta(ch) for ch in texto_f)})
+                          'cdp': any(regras.tem_tinta(ch) for ch in texto_f)})
             tspans.append('<tspan id="%s" style="%sfill:%s"%s>%s</tspan>' % (
                 sid, estilo, fill, dx, html.escape(texto_f, quote=False)))
         corpo.append('<text id="%s" x="%.5f" y="%.5f" text-anchor="%s" style="white-space:pre">%s</text>' % (

@@ -317,7 +317,7 @@ def test_aplicar_com_a_proposta_do_formato_que_quebra(job, monkeypatch):
 
 # ------------------------------------------------------------------ quebras (sem job)
 def test_alinhamento_do_kv_com_linhas_ilegiveis(rastro_sem_job, monkeypatch):
-    from vapt.render import texto as rt
+    from vapt.texto import desenho as rt
 
     def quebra(*_a, **_k):
         raise ValueError(SENTINELA)

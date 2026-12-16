@@ -54,7 +54,7 @@ def _conteudo(camada):
 
 def posicoes_de_quebra(camada):
     """Posicoes das quebras gravadas do texto, sem as do fim: a quebra seguida so de outras quebras ate o fim nao abre
-    linha (a mesma regra do render, render.texto.linhas_da_camada)."""
+    linha (a mesma regra do render, texto.desenho.linhas_da_camada)."""
     s = _conteudo(camada)
     pos = [k for k, ch in enumerate(s) if ch in casamento.CONTROLES_DE_QUEBRA]
     while pos and all(ch in casamento.CONTROLES_DE_QUEBRA for ch in s[pos[-1] + 1:]):
@@ -135,12 +135,12 @@ def alinhamento_editado(edicoes, elemento):
 
 
 def alinhamento_do_kv(camada, editado=False):
-    """O alinhamento do texto no KV: o das linhas com texto, como o render as desenha (render.texto.linhas_da_camada),
+    """O alinhamento do texto no KV: o das linhas com texto, como o render as desenha (texto.desenho.linhas_da_camada),
     ou None quando os paragrafos do KV tem alinhamentos diferentes (o texto misto: nenhum alinhamento e o do KV, e
     qualquer escolha do DA leva todas as linhas a ela). Sem linha com texto, o do primeiro paragrafo. No texto editado
     pelo DA, o do paragrafo do primeiro trecho com tinta, que o render leva ao texto novo inteiro
     (render.derivado.texto_editado_na_entrada)."""
-    from vapt.render import texto as rt
+    from vapt.texto import desenho as rt
     t = (camada or {}).get('texto') or {}
     if editado:
         _r0, par = _trecho_e_paragrafo(camada)
@@ -174,8 +174,8 @@ def alinhamento_efetivo(edicoes, elemento, camada):
 
 def justificacoes_das_linhas(camada, item):
     """{id da linha na pagina de medida: justificacao} de cada linha medida da camada (fontes.medicao.montar: a linha
-    j da camada k tem o id l{k}_{j}, contada como o render conta, render.texto.linhas_da_camada)."""
-    from vapt.render import texto as rt
+    j da camada k tem o id l{k}_{j}, contada como o render conta, texto.desenho.linhas_da_camada)."""
+    from vapt.texto import desenho as rt
     linhas = rt.linhas_da_camada((camada or {}).get('texto') or {})
     saida = {}
     for ln in item['linhas']:
@@ -444,7 +444,7 @@ def chave_editado(layer_id, linhas, justificacao=None):
 
 
 def _trecho_e_paragrafo(camada):
-    from vapt.render import texto as rt
+    from vapt.texto import desenho as rt
     t = camada.get('texto') or {}
     r0 = next((r for r in t.get('runs') or [] if r.get('tem_tinta')), None)
     if r0 is None:
@@ -629,10 +629,10 @@ def caixa_do_editado(camada_editada, tinta, faces_por_ps):
     """A caixa da tinta do texto editado no espaco do documento (a da camada no KV), com as linhas do DA e o mesmo
     corpo, ou None. tinta: {'esq', 'dir', 'sobe', 'desce'} do bloco medido no Chromium (fontes.medicao.tinta_do_bloco:
     x a partir da ancora da linha, subida da primeira linha e descida da ultima). A ancora e a do render
-    (render.texto.origem_das_linhas): a origem da matriz no texto de ponto, a borda ou o meio da caixa de paragrafo,
+    (texto.desenho.origem_das_linhas): a origem da matriz no texto de ponto, a borda ou o meio da caixa de paragrafo,
     com a primeira linha de base no topo dela mais a ascendente. As linhas de base descem uma entrelinha por linha
-    (render.texto._entrelinha). Os quatro cantos passam pela matriz do texto."""
-    from vapt.render import texto as rt
+    (texto.desenho._entrelinha). Os quatro cantos passam pela matriz do texto."""
+    from vapt.texto import desenho as rt
     t = camada_editada.get('texto') or {}
     if not isinstance(tinta, dict) or not t.get('runs') or not t.get('matriz'):
         return None

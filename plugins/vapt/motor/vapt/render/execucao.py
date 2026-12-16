@@ -6,7 +6,7 @@ Passos (arquitetura-v1.md, 4.11 e 9.5):
   2. pilhas: cada pilha do contrato tem um asset render/assets/<sha256>.png, indexado em render/pilhas.json pelo
      hash da pilha (sha256 do KV e camadas). Se o indice ja tem o asset (cache por hash, ideia do renderizar.py do
      predecessor), o PSD nao e aberto de novo; senao, o filho das pilhas (vapt.render.filho_pilhas) compoe as que faltam;
-  3. texto: cada camada de texto vira uma pagina por cor (vapt.render.texto). O servidor local serve as paginas e
+  3. texto: cada camada de texto vira uma pagina por cor (vapt.texto.desenho). O servidor local serve as paginas e
      as faces do job pela rota propria, com Cache-Control: no-store; o Chromium fixado (escala 1, --disable-lcd-text,
      --disable-gpu, sRGB forcado, perfil temporario curto) carrega cada pagina, o CDP confere em cada trecho que a
      face usada e a do arquivo do job, e o PDF de cada pagina volta em bytes, so na memoria;
@@ -32,7 +32,7 @@ from vapt import __version__, arquivos, arquivos_do_job, caminhos_do_job, contra
 from vapt.chromium import navegador, servidor
 from vapt.fontes import conferencia, faces_do_disco, medicao
 from vapt.render import contrato as mod_contrato
-from vapt.render import texto as mod_texto
+from vapt.texto import desenho as mod_texto
 from vapt.render.filho import CodigoFilho
 from vapt.resultado import Codigo
 from vapt.vocabulario import motivos as vmot

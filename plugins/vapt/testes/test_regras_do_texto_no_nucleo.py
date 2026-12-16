@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 """As regras do texto so existem no nucleo (vapt/texto/), lidas por AST, sem importar nada.
 
-Fora do nucleo, quem precisa de uma regra do texto chama vapt.texto.regras. Uma copia nova quebra o teste. Cada regra
-tem um marcador no codigo:
+Fora do nucleo, quem precisa de uma regra do texto chama vapt.texto.regras. Uma copia nova quebra o teste. A varredura
+ignora so texto/regras.py, o dono das regras: o resto de vapt/texto/ (texto/desenho.py, o __init__) e vigiado como o
+motor, e uma regra copiada ali e acusada. Cada regra tem um marcador no codigo:
   - caixa: o texto 'ALL_CAPS' ou 'SMALL_CAPS', o pedido de caixa alta do trecho (pede_caixa_alta);
   - upper: a chamada .upper() sem argumento, com o que ela recebe; a chamada str.upper(x), com o x; e o upper usado
     como valor (map(str.upper, ...)), com o nome inteiro. A caixa alta do texto e a do nucleo (caixa_alta); as outras
@@ -20,7 +21,9 @@ tem um marcador no codigo:
 Fora do nucleo ficam as copias conhecidas (CONHECIDAS), sem a linha, com a repeticao. Cada uma da outro resultado que
 a regra do nucleo, ou nao e regra do texto. Uma a mais quebra o teste. Docstring nao conta.
 
-O nucleo so importa vapt.limites, vapt.vocabulario e a biblioteca padrao (sys.stdlib_module_names)."""
+O nucleo so importa vapt.limites, vapt.vocabulario, o proprio pacote vapt.texto e a biblioteca padrao
+(sys.stdlib_module_names). Recusa vapt.render, vapt.tela, vapt.derivacao, vapt.briefing, vapt.fontes, o import
+relativo e a biblioteca de fora."""
 import ast
 import re
 import sys
@@ -30,6 +33,7 @@ import vapt
 
 RAIZ = Path(vapt.__file__).resolve().parent
 NUCLEO = 'texto'
+REGRAS = 'texto/regras.py'
 CAIXAS = ('ALL_CAPS', 'SMALL_CAPS')
 LADOS = ('LEFT', 'RIGHT')
 MILESIMO = 0.001
@@ -174,12 +178,12 @@ def marcas(fonte):
 
 
 def fora_do_nucleo(raiz=None):
-    """['arquivo:linha marcador detalhe'] de cada marca fora de vapt/texto/, em ordem de arquivo e linha."""
+    """['arquivo:linha marcador detalhe'] de cada marca fora de vapt/texto/regras.py, em ordem de arquivo e linha."""
     raiz = raiz or RAIZ
     achados = []
     for p in sorted(raiz.rglob('*.py')):
         rel = p.relative_to(raiz)
-        if '__pycache__' in p.parts or rel.parts[0] == NUCLEO:
+        if '__pycache__' in p.parts or rel.as_posix() == REGRAS:
             continue
         achados += ['%s:%d %s %s' % (rel.as_posix(), linha, marcador, detalhe)
                     for linha, marcador, detalhe in marcas(p.read_text(encoding='utf-8'))]
@@ -217,8 +221,8 @@ def _importados(fonte):
 
 
 def imports_fora_da_regra(raiz=None):
-    """['arquivo nome'] de cada import do nucleo fora da regra: o relativo, o do vapt que nao e limites nem
-    vocabulario, e o de fora da biblioteca padrao."""
+    """['arquivo nome'] de cada import do nucleo fora da regra: o relativo, o do vapt que nao e limites, vocabulario
+    nem o proprio vapt.texto, e o de fora da biblioteca padrao."""
     raiz = raiz or RAIZ
     saida = []
     for p in sorted((raiz / NUCLEO).rglob('*.py')):
@@ -227,7 +231,7 @@ def imports_fora_da_regra(raiz=None):
         for nome in _importados(p.read_text(encoding='utf-8')):
             partes = nome.split('.')
             if partes[0] == 'vapt':
-                certo = partes[1:2] in (['limites'], ['vocabulario'])
+                certo = partes[1:2] in (['limites'], ['vocabulario'], [NUCLEO])
             else:
                 certo = nome != '.' and partes[0] in sys.stdlib_module_names
             if not certo:
@@ -235,7 +239,7 @@ def imports_fora_da_regra(raiz=None):
     return saida
 
 
-def test_o_nucleo_so_importa_limites_vocabulario_e_a_biblioteca_padrao():
+def test_o_nucleo_so_importa_limites_vocabulario_o_proprio_pacote_e_a_biblioteca_padrao():
     assert imports_fora_da_regra() == []
 
 
@@ -247,16 +251,22 @@ def test_guarda_dos_imports_acha_cada_import_fora_da_regra(tmp_path):
         'from collections import abc\n'
         'from vapt import limites\n'
         'from vapt.vocabulario import motivos as vmot\n'
+        'from vapt.texto import regras\n'
+        'from vapt.texto.regras import ANCORA\n'
+        'from vapt import texto\n'
+        'import vapt.texto.desenho\n'
         'import numpy\n'
         'from PIL import Image\n'
         'from . import outro\n'
-        'from vapt.render import texto\n'
+        'from vapt.render import execucao\n'
+        'from vapt.fontes import casamento\n'
         'def f():\n'
         '    import fontTools\n'
+        '    from vapt.tela import estado\n'
         '    return fontTools\n', encoding='utf-8')
     assert imports_fora_da_regra(tmp_path) == [
         'texto/regras.py numpy', 'texto/regras.py PIL', 'texto/regras.py .', 'texto/regras.py vapt.render',
-        'texto/regras.py fontTools']
+        'texto/regras.py vapt.fontes', 'texto/regras.py fontTools', 'texto/regras.py vapt.tela']
 
 
 def test_detector_pega_cada_marca_e_deixa_o_resto(tmp_path):
@@ -328,15 +338,38 @@ def test_uma_copia_nova_quebra_a_guarda(tmp_path):
         alvo.parent.mkdir(parents=True, exist_ok=True)
         alvo.write_bytes(p.read_bytes())
     assert sem_linha(fora_do_nucleo(tmp_path)) == CONHECIDAS
-    arquivo = tmp_path / 'render' / 'texto.py'
+    arquivo = tmp_path / 'render' / 'execucao.py'
     original = arquivo.read_bytes()
     for marcador, codigo in COPIAS:
-        arquivo.write_bytes(original + b'\r\n' + codigo.replace('\n', '\r\n').encode('utf-8'))
-        novos = [a for a in sem_linha(fora_do_nucleo(tmp_path)) if a.startswith('render/texto.py ')]
+        arquivo.write_bytes(original + b'\n' + codigo.encode('utf-8'))
+        novos = [a for a in sem_linha(fora_do_nucleo(tmp_path)) if a.startswith('render/execucao.py ')]
         assert novos and {a.split(' ')[1] for a in novos} == {marcador}, (marcador, codigo, novos)
         assert sem_linha(fora_do_nucleo(tmp_path)) != CONHECIDAS, (marcador, codigo)
     arquivo.write_bytes(original)
     assert sem_linha(fora_do_nucleo(tmp_path)) == CONHECIDAS
+
+
+def test_copia_nova_em_desenho_e_acusada_e_em_regras_nao(tmp_path):
+    """A arvore do motor copiada: cada copia de COPIAS, posta no fim de texto/desenho.py, aparece na lista so com o
+    marcador dela. A mesma copia no fim de texto/regras.py, o dono da regra, nao aparece."""
+    for p in sorted(RAIZ.rglob('*.py')):
+        if '__pycache__' in p.parts:
+            continue
+        alvo = tmp_path / p.relative_to(RAIZ)
+        alvo.parent.mkdir(parents=True, exist_ok=True)
+        alvo.write_bytes(p.read_bytes())
+    assert sem_linha(fora_do_nucleo(tmp_path)) == CONHECIDAS
+    desenho = tmp_path / NUCLEO / 'desenho.py'
+    regras = tmp_path / NUCLEO / 'regras.py'
+    do_desenho, das_regras = desenho.read_bytes(), regras.read_bytes()
+    for marcador, codigo in COPIAS:
+        desenho.write_bytes(do_desenho + b'\n' + codigo.encode('utf-8'))
+        novos = [a for a in sem_linha(fora_do_nucleo(tmp_path)) if a.startswith(NUCLEO + '/desenho.py ')]
+        assert novos and {a.split(' ')[1] for a in novos} == {marcador}, (marcador, codigo, novos)
+        desenho.write_bytes(do_desenho)
+        regras.write_bytes(das_regras + b'\n' + codigo.encode('utf-8'))
+        assert sem_linha(fora_do_nucleo(tmp_path)) == CONHECIDAS, (marcador, codigo)
+        regras.write_bytes(das_regras)
 
 
 def test_lista_sem_linha_guarda_a_repeticao():
