@@ -3590,6 +3590,22 @@ Testes da revisão, em `test_tela_familias_confiaveis.py` (cada um falha com a c
 - no teste dos nomes, a etiqueta do mouse com `pointer-events: none`.
 `test_tela_palco.py`: o teste do palco só para ver abre com "Nomes" ligado, e a etiqueta escondida é conferida pela visibilidade.
 
+## 0.42.0: o palco em caixa alta e os invisíveis sem tinta (nº258)
+
+Caso: as respostas 2 e 4 do Duda às seis perguntas do C2 com o C6 (nº257).
+
+- `tela/estado.py` ganha `texto_no_palco(parte, caixa_alta)`: o trecho em caixa alta leva `texto` em maiúsculas (`texto/regras.caixa_alta`, que guarda o tamanho) e, só quando a caixa alta mudou o texto, `texto_gravado` com o texto como o Photoshop o gravou. `_linhas` e `edicao._trechos_do_editado` o usam, e o fallback de `edicao.trocar_texto` o usa por `_em_caixa_alta`. `edicao.juntar` soma texto e gravado ao fundir trechos vizinhos, e `estilo()` ignora `texto_gravado`.
+- `tela/tela.js`: `textoDasLinhas` lê `texto_gravado` quando existe, senão `texto`; o editor de baixo e o campo no palco abrem com o texto gravado. O desenho do trecho e a âncora do KV seguem com o texto desenhado. O estado servido ganha o campo opcional e esparso no palco, que o esquema fixado não descreve; `ESPELHO` não muda.
+- As regras por palavra (`runs_do_editado`, `_donos_por_palavra`, `alinhar_texto`) leem os runs do laudo e o texto do DA, não o palco: 'Hoje' contra 'HOJE' não vira palavra trocada, e o texto salvo não muda de caixa.
+- `hash_dos_layouts` muda só para famílias com minúscula num trecho em caixa alta; a confirmação cai no "Salvar e seguir" pela pendência `layout_diferente_do_confirmado` e a frase que já existia.
+- `leitor/extrair.py` apaga o `tem_tinta` local e importa `vapt.texto.regras.tem_tinta`: U+200B, U+200C, U+200D, U+00AD, U+FEFF e U+2060 deixam de contar como tinta no flag do laudo. Um laudo gravado só muda quando o PSD é relido. Uma camada só de invisíveis, relida, cai no caminho sem tinta de `render/contrato.py` e não é desenhada; nada visível muda.
+- `fontes/medicao.py`: a página da medida tira só o controle solto (categoria Cc que não é espaço); os de formatação ficam, como no render. O render continua desenhando os invisíveis, byte a byte igual ao HEAD anterior (45 casos). O controle solto (U+0007) segue como divergência registrada, com xfail estrito.
+- O Editor segue aceitando texto só de invisíveis; o controle de quebra segue mostrando o texto do laudo; o palco segue sem aplicar `cpsp`, ligadura e autokerning.
+
+Testes novos: `test_palco_em_caixa_alta.py` (24) e `test_tem_tinta_do_leitor.py` (27). `testes/apoio/fontes.py` ganha o parâmetro opcional `caps`. Em `test_texto_corpus.py` saem os xfail do palco e da formatação, e os quatro casos de formatação passam à lista sem divergência. Shas regravados, e só eles: `FOTOS['palco']` 889e628e…3a93, `FOTOS_INTEIROS['palco']` 589b96b1…7339, `FOTOS['medida']` 16b670d2…a89e, `FOTOS_INTEIROS['medida']` 912c037f…f38d. Os xfail do 'ß' e do 'ﬁ' continuam.
+
+Suíte inteira: 5131 passed, 9 skipped, 15 xfailed, nenhuma falha, em 2h22.
+
 ## 0.41.4: o desenho do texto sai do render (nº256)
 
 Caso: a entrega 5 do plano `plano-c2-c6-2026-12-14.md`.

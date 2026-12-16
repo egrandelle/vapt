@@ -12,7 +12,7 @@ Saidas fixadas por sha, com o tipo de cada numero:
   - passadas: montar_svg com cada cor da passada e as posicoes dos caracteres, paginas_da_entrada, paginas_de_cor e
     css_faces;
   - caixa: eh_caixa_de_paragrafo, largura_da_quebra, origem_das_linhas, quebras_da_caixa e o SVG com as quebras dela;
-  - palco: tela.estado._linhas;
+  - palco: tela.estado._linhas, com o texto em maiusculas nos trechos em caixa alta e o gravado em texto_gravado;
   - tela: tela.edicao.caracteres_que_faltam direto (com e sem caixa alta), casamento.texto_do_trecho e os chamadores
     que decidem a caixa alta pelo font_caps do trecho: render.derivado.caracteres_fora_da_face e a conferencia do
     texto editado no Editor (tela.edicao.Editor._texto, pelos dois caminhos);
@@ -24,7 +24,7 @@ kerning, entrelinha, box_bounds, matriz, a largura da quebra do texto editado e 
 de cada linha), como o JSON do laudo e o do Chromium trazem, mais a caixa de paragrafo sem linha desenhada. Um lugar
 que deixe de converter para float muda o sha dela.
 
-As divergencias conhecidas entre a medida, o palco, a tela e o render ficam em testes de falha esperada, um por caso,
+As divergencias conhecidas entre a medida, a tela e o render ficam em testes de falha esperada, um por caso,
 cada um com o motivo. Um conserto que feche uma delas faz o teste dela passar, e o xfail estrito avisa.
 
 Os shas de FOTOS ficam fixos. So se regravam com o numero de uma decisao do Duda, citado no commit que os troca."""
@@ -59,20 +59,20 @@ LARGURA_EDITADA = 40.0  # a largura da quebra do texto editado, fora da caixa de
 
 # As fotos fixas. So se regravam com o numero de uma decisao do Duda.
 FOTOS = {
-    'medida': '9fa75e32794609eae8f6e444e3b25465e8dad6c12b041fe372ed9eee296458cf',
+    'medida': '16b670d206ac0709a936457a08fdc3e9bd12698e7417578ea29bbcb03362a89e',
     'render': 'f27aff88bb6877e04801213ff7d779e2df116b8c1166dbaf8f6976e5c65e7246',
     'passadas': 'a76d9251787bbe571e0eb32eeb95a723915f33568493a9d5e8b24cd62db8af1a',
     'caixa': 'c764c5a76d6cc6933351fdd12f7340a8e2e0df5b829402c709210df8c204b526',
-    'palco': '7bb2062bd08791c6ddbd5ed8af7c7e570a323839c0be4883eb2142333073de6f',
+    'palco': '889e628e01a4eee30cc9bbc30b38f344c30a715d67bb6d849a3a1a7dce633a93',
     'tela': '67f130e3cff4154814b0ed8b565efd6686db336c065bf4ad1a18437ef1e79602',
     'caracteres': '3bf1c6f2d65c16f6b7a0915fa09e904491904c64ce49d8126cd7dec3a2147628',
 }
 FOTOS_INTEIROS = {
-    'medida': '1c5708b1b95a6e66f1ba04fb932d30c42ef95c70a3d2aa9aa2667681d14f6e5c',
+    'medida': '912c037f72855883f08347b8e438cdd7f19845ab7ff7b703ca3a34f5f415f38d',
     'render': 'c4050cc6b1fa980e3d8e4db64914cdf39bea72fb000441fb46bbb9cb47e33d94',
     'passadas': '548bc839fa851c5f82218fe3d128531eaaec48d139a763edc03b1dd924facb93',
     'caixa': '0293b1fc85a8e78b7d10fa4b0630240f9655cc19bf588cfb72f3a450e3fe4073',
-    'palco': '61791480c06e0ba60b8d583c923583181155d9b1cca4856ed9c586a45dec2317',
+    'palco': '589b96b1ad50288cbcdf5c369a5822e95cae0fad53c2f1329df2688341fa7339',
     'tela': '9100bd4b2c0871fb9423af005f12b2c858f4cb6cc609f143dd5e4f14ed569318',
     'caracteres': '67f7e3b8e191558f39288a66fafcc12280be4b46d30af5ae60f724eaa9fb2064',
 }
@@ -348,13 +348,13 @@ def estilos(svg_ou_html, tag):
 
 
 SEM_DIVERGENCIA = ('ss_minuscula', 'ligadura_fi', 'crlf', 'cr', 'paragrafos_mistos', 'kerning_manual',
-                   'espaco_sem_face', 'ss_sem_face', 'ligadura_sem_face', 'caixa_paragrafo')
-FORMATACAO = ('u200b', 'u200c', 'u200d', 'u00ad')
+                   'espaco_sem_face', 'ss_sem_face', 'ligadura_sem_face', 'caixa_paragrafo', 'u200b', 'u200c',
+                   'u200d', 'u00ad')
 
 
 @pytest.mark.parametrize('nome', SEM_DIVERGENCIA)
 def test_medida_palco_e_render_desenham_o_mesmo_texto(nome):
-    """Fora da caixa alta e dos caracteres de formatacao, os tres lados tem as mesmas linhas."""
+    """Fora da caixa alta, os tres lados tem as mesmas linhas, com os caracteres de formatacao incluidos."""
     c = corpus()[nome]
     assert texto_da_medida(c) == texto_do_render(c) == texto_do_palco(c), nome
     assert texto_do_render(c), nome
@@ -368,7 +368,6 @@ SS_MEDIDA = "ß na caixa alta: a medida mede 'SS' (str.upper) e o render desenha
             "guarda o tamanho do texto)"
 FI_MEDIDA = "ﬁ na caixa alta: a medida mede 'FI' (str.upper) e o render desenha 'ﬁ' (texto.desenho.caixa_alta " \
             "guarda o tamanho do texto)"
-PALCO = 'caixa alta: o palco (tela.estado._linhas) mostra o texto como gravado e o render desenha em maiusculas'
 
 
 @pytest.mark.parametrize('nome', [
@@ -385,8 +384,8 @@ def test_caixa_alta_medida_igual_ao_render(nome):
 
 @pytest.mark.parametrize('nome', ['ss_caixa_alta', 'ligadura_fi_caixa_alta', 'small_caps', 'small_caps_misto',
                                   'caixa_paragrafo_mista'])
-@_xfail(PALCO)
 def test_caixa_alta_palco_igual_ao_render(nome):
+    """O palco desenha o texto em maiusculas como o render, com o 'ß' e o 'ﬁ' mantidos (caixa_alta guarda o tamanho)."""
     c = corpus()[nome]
     assert texto_do_palco(c) == texto_do_render(c), nome
 
@@ -404,11 +403,10 @@ def test_ss_caixa_alta_tela_confere_o_que_o_render_desenha(nome):
     assert derivado.caracteres_fora_da_face(_entrada(c), FACES) == faltam_no_render
 
 
-@pytest.mark.parametrize('nome', FORMATACAO)
-@_xfail('caracteres de formatacao (U+200B, U+200C, U+200D, U+00AD): a medida os tira da pagina e o render os desenha')
-def test_formatacao_medida_igual_ao_render(nome):
-    c = corpus()[nome]
-    assert texto_da_medida(c) == texto_do_render(c), nome
+@_xfail('controle solto (U+0007): a medida o tira da pagina e o render o desenha')
+def test_controle_solto_medida_igual_ao_render():
+    c = _camada(40, [_run('AB\x07CD')])
+    assert texto_da_medida(c) == texto_do_render(c)
 
 
 @_xfail('white-space:pre: o estilo do trecho no render leva, o da medida nao (a medida so o tem na classe da linha)')

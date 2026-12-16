@@ -90,10 +90,12 @@ def _pstr(t):
     return b'(' + b + b')'
 
 
-def engine(trechos, fontes, paragrafos=None):
+def engine(trechos, fontes, paragrafos=None, caps=None):
     """trechos: [(texto, indice_da_fonte, corpo, tracking)]; fontes: nomes PostScript do FontSet. paragrafos (0.12.0):
     [(comprimento, justificacao)] de cada paragrafo, com a justificacao do psd-tools (0 a esquerda, 1 a direita, 2 ao
-    centro); sem eles, um paragrafo so, a esquerda."""
+    centro); sem eles, um paragrafo so, a esquerda. caps: o FontCaps do psd-tools de todos os trechos (1 small caps, 2
+    all caps); sem ele, o trecho sai sem a chave."""
+    fonte_caps = b'' if caps is None else b'\n/FontCaps ' + str(int(caps)).encode()
     texto = ''.join(t for t, *_ in trechos) + '\r'
     if paragrafos is None:
         paragrafos = [(len(texto), 0)]
@@ -104,7 +106,7 @@ def engine(trechos, fontes, paragrafos=None):
     for i, (t, fonte_i, corpo, tracking) in enumerate(trechos):
         comprimentos.append(str(len(t) + (1 if i == len(trechos) - 1 else 0)).encode())
         runs += (b'<<\n/StyleSheet\n<<\n/StyleSheetData\n<<\n/Font ' + str(fonte_i).encode() + b'\n/FontSize '
-                 + str(float(corpo)).encode() + b'\n/Tracking ' + str(int(tracking)).encode()
+                 + str(float(corpo)).encode() + b'\n/Tracking ' + str(int(tracking)).encode() + fonte_caps
                  + b'\n/AutoKerning true\n/AutoLeading true\n/FauxBold false\n/FillColor\n<<\n/Type 1\n'
                  b'/Values [ 1.0 0.1 0.2 0.3 ]\n>>\n>>\n>>\n>>\n')
     fontset = b''.join(b'<<\n/Name ' + _pstr(f) + b'\n/Script 0\n/FontType 1\n/Synthetic 0\n>>\n' for f in fontes)
@@ -118,9 +120,9 @@ def engine(trechos, fontes, paragrafos=None):
             b'/TheNormalStyleSheet 0\n>>\n>>\n')
 
 
-def virar_texto(camada, trechos, fontes, largura_caixa, x=10.0, y=30.0):
+def virar_texto(camada, trechos, fontes, largura_caixa, x=10.0, y=30.0, caps=None):
     texto = ''.join(t for t, *_ in trechos)
-    ed = EngineData.frombytes(engine(trechos, fontes))
+    ed = EngineData.frombytes(engine(trechos, fontes, caps=caps))
     bounds = Descriptor(name='', classID=b'bounds', items=[
         (b'Left', Double(0.0)), (b'Top ', Double(-20.0)), (b'Rght', Double(float(largura_caixa))), (b'Btom', Double(5.0))])
     td = DescriptorBlock(name='', classID=b'TxLr', items=[

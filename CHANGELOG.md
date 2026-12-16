@@ -2,6 +2,16 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.42.0 (16/12/2026): O palco mostra a caixa alta como o arquivo final
+
+Muda o que o DA vê, por decisão do Duda (nº257).
+
+- O texto com caixa alta (Tudo em maiúsculas e Versalete do Photoshop) aparece no palco em maiúsculas, como sai no arquivo final. O 'ß' e o 'ﬁ' ficam como estão.
+- O campo onde o DA escreve o texto continua com o texto como o Photoshop gravou. O texto salvo não troca de caixa.
+- A confirmação das famílias com texto em minúscula num trecho em caixa alta cai uma vez, porque o palco mudou. Abra a família, confira os arquivos e confirme de novo. As outras seguem confirmadas.
+- Os caracteres invisíveis (espaço de largura zero, hífen de quebra) deixam de contar como texto com tinta no leitor do PSD, como já eram no render. Um PSD já lido só muda quando é lido de novo. A medida das quebras passa a contá-los como o render. A peça entregue não muda.
+- Dos testes da rede da 0.41.0, só os resultados do palco e da medida foram regravados, e os testes marcados como falha esperada dos dois assuntos passam a passar.
+
 ## 0.41.4 (16/12/2026): O desenho do texto sai do render
 
 Quinta entrega do plano do C2 com o C6. Nada muda para o DA.

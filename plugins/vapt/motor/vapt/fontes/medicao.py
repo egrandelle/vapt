@@ -21,6 +21,7 @@ familia_css segue acessivel aqui: a medicao so reexpoe o nome e chama regras.fam
 teste, o alvo e vapt.texto.regras. O nome reexposto e o mesmo objeto e nao muda com a troca.
 """
 import html
+import unicodedata
 
 from vapt import limites
 from vapt.fontes import casamento
@@ -118,7 +119,9 @@ def montar(camadas_texto, pares, faces, prefixo):
                     atual, atual_cdp = '', None
                     linhas.append([])
                     continue
-                if not casamento.tem_tinta(ch) and ch != ' ' and not ch.isspace():
+                # so o controle solto sai da pagina; os de formatacao (U+200B, U+00AD...) o render desenha
+                # e a medida mede
+                if unicodedata.category(ch) == 'Cc' and not ch.isspace():
                     continue
                 # caractere sem tinta que a face nao cobre fica num span proprio, fora do CDP: o fallback dele
                 # nao deixa marca (pesquisa/corpus-testes.md, 4, item 6)

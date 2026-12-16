@@ -21,6 +21,7 @@ from psd_tools.constants import Resource, Tag
 
 from vapt.laudo import efeitos_1260
 from vapt.leitor import adaptador
+from vapt.texto.regras import tem_tinta  # a regra da tinta e a do render e da medida
 
 JUST_PADRAO_AUTO = 1.2  # numero-neutro: entrelinha automatica padrao do Photoshop (120% do corpo)
 _RE_LARG = re.compile(rb'/Width\s+(\d+)')
@@ -95,11 +96,6 @@ def area(b):
 
 def eh_controle(ch):
     return unicodedata.category(ch) in ('Cc', 'Zl', 'Zp')
-
-
-def tem_tinta(ch):
-    """Caractere que deixa marca: nem controle nem espaco."""
-    return not eh_controle(ch) and not ch.isspace()
 
 
 # ------------------------------------------------------------------ documento

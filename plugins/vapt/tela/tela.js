@@ -7981,10 +7981,11 @@
   const TEXTO_PALCO_DICA = 'Escreva no palco. Enter quebra a linha. Ctrl+Enter ou um clique fora aplica. Esc desiste.';
   const TEXTO_VARIOS = 'Este elemento tem mais de um texto. A tela só escreve no elemento com um texto.';
   const TEXTO_COMO_IMAGEM = 'Texto como imagem: o texto e a quebra não se mexem aqui.';
-  /* o texto da peca nas linhas de agora, separadas por \n */
+  /* o texto da peca nas linhas de agora, separadas por \n, como o Photoshop o gravou: o trecho em caixa alta desenha
+     o texto em maiusculas (texto) e leva o gravado em texto_gravado quando a caixa alta o mudou */
   function textoDasLinhas(p) {
     return p.linhas.map(function (ln) {
-      return ln.trechos.map(function (t) { return t.texto; }).join('');
+      return ln.trechos.map(function (t) { return t.texto_gravado !== undefined ? t.texto_gravado : t.texto; }).join('');
     }).join('\n');
   }
   /* o caminho comum do editor de baixo e do texto no palco: {erro}, {igual: true} (nada a gravar) ou {} (a edicao

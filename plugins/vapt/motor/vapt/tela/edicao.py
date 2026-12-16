@@ -179,8 +179,10 @@ def _trechos_do_editado(texto_kv, faces, s, linhas):
     vapt.derivacao.quebras.runs_do_editado) sobre os runs do KV (texto_kv: o _texto da peca base, nunca as linhas do
     palco, que podem ja ter a quebra da familia com posicoes do texto editado), cada um como estado._linhas o monta
     (texto, fonte_ps, face, cor, corpo, tracking) e com o corpo na escala s do formato, como estado._peca_no_formato.
-    Os vizinhos com o mesmo estilo no palco viram um trecho; a linha vazia leva o estilo do trecho com tinta antes dela
-    (no comeco do texto, o do primeiro com tinta) e a entrelinha da quebra dela. None sem run com tinta no KV."""
+    O trecho em caixa alta leva o texto em maiusculas e, quando elas o mudam, o escrito pelo DA em 'texto_gravado'
+    (estado.texto_no_palco). Os vizinhos com o mesmo estilo no palco viram um trecho; a linha vazia leva o estilo do
+    trecho com tinta antes dela (no comeco do texto, o do primeiro com tinta) e a entrelinha da quebra dela. None sem
+    run com tinta no KV."""
     from vapt.derivacao import quebras as mq
     from vapt.tela import estado
     from vapt.texto import desenho as rt
@@ -201,11 +203,22 @@ def _trechos_do_editado(texto_kv, faces, s, linhas):
     def trecho(r, parte):
         cor = r.get('cor_hex') if isinstance(r.get('cor_hex'), str) and estado.COR.match(r['cor_hex']) else None
         corpo = r.get('corpo_efetivo')
-        return {'texto': parte, 'fonte_ps': r.get('fonte_ps'), 'face': faces.get(r.get('fonte_ps')), 'cor': cor,
-                'corpo': None if corpo is None else estado._arred(corpo * s), 'tracking': r.get('tracking') or 0}
+        return dict(estado.texto_no_palco(parte, regras.pede_caixa_alta(r)), fonte_ps=r.get('fonte_ps'),
+                    face=faces.get(r.get('fonte_ps')), cor=cor,
+                    corpo=None if corpo is None else estado._arred(corpo * s), tracking=r.get('tracking') or 0)
 
     def estilo(t):
-        return {k: v for k, v in t.items() if k != 'texto'}
+        return {k: v for k, v in t.items() if k not in ('texto', 'texto_gravado')}
+
+    def juntar(a, t):
+        # os dois textos seguem juntos; o gravado so fica quando a caixa alta mudou o texto de algum dos dois
+        gravado = a.get('texto_gravado', a['texto']) + t.get('texto_gravado', t['texto'])
+        a['texto'] += t['texto']
+        if gravado != a['texto']:
+            a['texto_gravado'] = gravado
+        else:
+            a.pop('texto_gravado', None)
+
     # decisao 214: o espaco sem tinta de uma fonte sem face vai no estilo do vizinho com face, como na medida e no render
     no_vizinho = {}
     for i, r in enumerate(runs):
@@ -225,7 +238,7 @@ def _trechos_do_editado(texto_kv, faces, s, linhas):
                 continue
             t = trecho(no_vizinho.get(id(r), r), ln[i - a:f - a])
             if trechos and estilo(trechos[-1]) == estilo(t):
-                trechos[-1]['texto'] += t['texto']
+                juntar(trechos[-1], t)
             else:
                 trechos.append(t)
         if not trechos:
@@ -284,6 +297,17 @@ def _desvio_da_caixa(pb, linhas, faces, escala):
     return estado._arred((y_novo - y_kv) * math.hypot(float(m[2]), float(m[3])) * float(escala))
 
 
+def _em_caixa_alta(texto_kv, t0):
+    """True quando o trecho t0 do palco (o primeiro do KV) e de um trecho em caixa alta: o que a caixa alta mudou nele
+    ('texto_gravado'), ou o primeiro trecho com tinta da mesma fonte no texto do KV. Para o texto editado sem o
+    estilo por palavra (sem a escala ou sem trecho com tinta no KV)."""
+    if 'texto_gravado' in t0:
+        return True
+    runs = (texto_kv or {}).get('runs') or []
+    r = next((r for r in runs if r.get('tem_tinta') and r.get('fonte_ps') == t0.get('fonte_ps')), None)
+    return r is not None and regras.pede_caixa_alta(r)
+
+
 def trocar_texto(palco, elemento, texto, quebra=None, base=None, escala=None, faces=None):
     """As pecas de texto do elemento no palco levam o texto novo, linha a linha (as quebras do DA); a pagina desenha so
     as linhas do DA, sem quebra na largura da caixa (Linhas do DA, 0.9.4). quebra: a quebra de linha da familia no
@@ -297,8 +321,11 @@ def trocar_texto(palco, elemento, texto, quebra=None, base=None, escala=None, fa
     confirmada nao muda), menos quando um espaco ou uma quebra sem tinta tinha outro estilo (corpo, fonte, cor,
     tracking ou outro campo): o palco e o render passam a seguir o KV nele (vapt.derivacao.quebras._no_mesmo_papel), e
     quando a quebra da familia toca a linha da tinta do KV (a ancora sai das linhas do PSD). faces: {id: face servida,
-    com as metricas}, para a ancora da caixa de paragrafo (_desvio_da_caixa)."""
+    com as metricas}, para a ancora da caixa de paragrafo (_desvio_da_caixa). O trecho em caixa alta leva o texto em
+    maiusculas, como o render o desenha, e o escrito pelo DA em 'texto_gravado' quando a caixa alta o muda (o editor
+    da tela abre com ele); a ancora do KV leva o texto desenhado."""
     from vapt.derivacao import quebras as mq
+    from vapt.tela import estado
     if quebra is not None:
         linhas = mq.linhas_do_editado(texto, quebra['manter'], quebra['inseridas'])
     else:
@@ -316,7 +343,10 @@ def trocar_texto(palco, elemento, texto, quebra=None, base=None, escala=None, fa
         if novas is None:
             if t0 is None:
                 continue
-            novas = [{'trechos': [dict(t0, texto=ln)], 'entrelinha': ent} for ln in linhas]
+            estilo0 = {k: v for k, v in t0.items() if k not in ('texto', 'texto_gravado')}
+            alta = _em_caixa_alta(pb.get('_texto'), t0)
+            novas = [{'trechos': [dict(estado.texto_no_palco(ln, alta), **estilo0)], 'entrelinha': ent}
+                     for ln in linhas]
         if 'ancora_kv' not in p:
             # revisao 0.9.4: o render ancora o texto editado pela primeira linha de base do KV. A pagina so tem a caixa
             # de tinta do KV (caixa_tinta), cujo topo e o da primeira linha do KV com tinta: leva o texto dessa linha e

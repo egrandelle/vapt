@@ -569,14 +569,27 @@ def _mapear(caixa, tr):
     return [_arred(v) for v in transf.caixa(tr, caixa, float)]
 
 
+def texto_no_palco(parte, caixa_alta):
+    """{'texto': o texto do trecho como o render o desenha, 'texto_gravado': o texto como o Photoshop o gravou}. Num
+    trecho em caixa alta o palco desenha o texto em maiusculas (texto.regras.caixa_alta, que guarda o tamanho do
+    texto), e o editor da tela segue com o gravado: 'texto_gravado' so vem quando a caixa alta mudou o texto."""
+    from vapt.texto import regras
+    if not caixa_alta:
+        return {'texto': parte}
+    alto = regras.caixa_alta(parte)
+    return {'texto': alto} if alto == parte else {'texto': alto, 'texto_gravado': parte}
+
+
 def _linhas(texto, face_de, juntar=(), inserir=(), com_just=False):
     """Linhas do texto do PSD como o render as monta (texto.desenho.linhas_da_camada: quebras gravadas, as juntadas
     pela familia do formato e as inseridas na mestre propria), cada uma com os trechos de estilo dela (texto, face,
     cor, corpo, tracking) e a entrelinha da linha no documento (a distancia da linha de base da anterior, a mesma do
-    render: o fator do paragrafo vezes o corpo na automatica, a do trecho na fixa, vezes a escala da matriz). None
-    quando o laudo nao traz o texto dos trechos. com_just: cada linha leva tambem a justificacao do paragrafo dela
-    ('just', 0.12.0), so para o alinhamento do DA (justificacoes_no_formato); o palco nunca a leva."""
+    render: o fator do paragrafo vezes o corpo na automatica, a do trecho na fixa, vezes a escala da matriz). O texto
+    do trecho em caixa alta sai em maiusculas, como o render o desenha (texto_no_palco). None quando o laudo nao traz
+    o texto dos trechos. com_just: cada linha leva tambem a justificacao do paragrafo dela ('just', 0.12.0), so para
+    o alinhamento do DA (justificacoes_no_formato); o palco nunca a leva."""
     from vapt.texto import desenho as rt
+    from vapt.texto import regras
     texto = texto or {}
     runs = texto.get('runs') or []
     if not runs or any(not isinstance(r.get('texto'), str) or not isinstance(r.get('inicio'), int) for r in runs):
@@ -588,8 +601,9 @@ def _linhas(texto, face_de, juntar=(), inserir=(), com_just=False):
         trechos = []
         for parte, r in ln['pedacos']:
             cor = r.get('cor_hex') if isinstance(r.get('cor_hex'), str) and COR.match(r.get('cor_hex')) else None
-            trechos.append({'texto': parte, 'fonte_ps': r.get('fonte_ps'), 'face': face_de(r.get('fonte_ps')),
-                            'cor': cor, 'corpo': r.get('corpo_efetivo'), 'tracking': r.get('tracking') or 0})
+            trechos.append(dict(texto_no_palco(parte, regras.pede_caixa_alta(r)), fonte_ps=r.get('fonte_ps'),
+                                face=face_de(r.get('fonte_ps')), cor=cor, corpo=r.get('corpo_efetivo'),
+                                tracking=r.get('tracking') or 0))
         linha = {'trechos': trechos, 'entrelinha': _arred(ln['entrelinha'] * sy) if ln['entrelinha'] else None}
         if com_just:
             linha['just'] = ln.get('just') or 'LEFT'
