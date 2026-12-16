@@ -29,11 +29,15 @@ ao render (a caixa validada do texto).
 O controle da quebra no palco (M7b, C4) le o texto de agora com as posicoes que pode quebrar (texto_para_quebrar), e a
 previa desenha o texto editado nas linhas da quebra da familia (linhas_do_editado).
 
-Funcao pura do laudo, do briefing e da medida.
+Funcao pura do laudo, do briefing e da medida. As tabelas do alinhamento, a fracao da justificacao e a normalizacao
+das quebras sao as regras de vapt.texto.regras; os nomes seguem acessiveis aqui.
 """
 from vapt import rastro
 from vapt.briefing import modelo as mb
 from vapt.fontes import casamento
+from vapt.texto import regras
+from vapt.texto.regras import ALINHAMENTO_PARA_JUSTIFICACAO, alinhamento_da_justificacao
+from vapt.texto.regras import FRACAO_DA_JUSTIFICACAO  # noqa: F401 - reexposto
 
 
 def _conteudo(camada):
@@ -93,8 +97,8 @@ def da_familia(briefing, layer_id, formato_id):
 
 def normalizar_editado(texto):
     """O texto editado como o render o desenha (vapt.render.derivado.texto_editado_na_entrada): CR LF e CR viram
-    LF. As posicoes da quebra da familia contam neste texto."""
-    return texto.replace('\r\n', '\n').replace('\r', '\n')
+    LF (vapt.texto.regras.normalizar_quebras). As posicoes da quebra da familia contam neste texto."""
+    return regras.normalizar_quebras(texto)
 
 
 def texto_editado(edicoes, elemento):
@@ -114,20 +118,6 @@ def texto_editado(edicoes, elemento):
 
 
 # ------------------------------------------------------------------ o alinhamento do texto escolhido pelo DA (0.12.0)
-ALINHAMENTO_PARA_JUSTIFICACAO = {'esquerda': 'LEFT', 'centro': 'CENTER', 'direita': 'RIGHT'}
-JUSTIFICACAO_PARA_ALINHAMENTO = {j: a for a, j in ALINHAMENTO_PARA_JUSTIFICACAO.items()}
-# a fracao do avanco da linha que fica a esquerda da ancora: o inicio, o meio e o fim da linha (render.texto.ANCORA;
-# a justificacao JUSTIFY_* o render desenha pelo inicio)
-FRACAO_DA_JUSTIFICACAO = {'LEFT': 0.0, 'CENTER': 0.5, 'RIGHT': 1.0}  # numero-neutro: inicio, meio e fim da linha
-
-
-def alinhamento_da_justificacao(justificacao):
-    """O alinhamento como a tela o diz (esquerda, centro ou direita) da justificacao do paragrafo, pelo mesmo mapa do
-    palco (vapt.tela.estado.ALINHAMENTOS): a justificacao JUSTIFY_* e a que falta ficam a esquerda, como o render
-    as desenha."""
-    return JUSTIFICACAO_PARA_ALINHAMENTO.get(str(justificacao or 'LEFT').upper(), 'esquerda')
-
-
 def alinhamento_editado(edicoes, elemento):
     """O alinhamento das linhas escolhido pelo DA no elemento (0.12.0): o da ultima edicao alinhar_texto; o elemento
     apagado nao tem alinhamento. None sem edicao de alinhamento."""
@@ -200,7 +190,7 @@ def desvio(bloco, justificacao):
     KV (fontes.medicao.bloco_das_linhas). Na esquerda a ancora vai ao inicio dessa linha, no centro ao meio, na direita
     ao fim. Com a justificacao nova igual em todas as linhas, a mais larga e o bloco inteiro: as outras vao a borda
     esquerda, ao meio ou a borda direita dela, tambem no texto misto do KV."""
-    g = FRACAO_DA_JUSTIFICACAO.get(str(justificacao or 'LEFT').upper(), 0.0)
+    g = regras.fracao_da_justificacao(justificacao)
     return float(bloco['esq']) + g * (float(bloco['dir']) - float(bloco['esq']))
 
 
@@ -652,7 +642,7 @@ def caixa_do_editado(camada_editada, tinta, faces_por_ps):
         return None
     ancoras, y0 = rt.origem_das_linhas(t, linhas, faces_por_ps or {})
     just = linhas[cheias[0]]['just']
-    x = ancoras[rt.ANCORA.get(just, 'start')]
+    x = ancoras[regras.ANCORA.get(just, 'start')]
     bases = [y0]
     for ln in linhas[1:]:
         bases.append(bases[-1] + ln['entrelinha'])

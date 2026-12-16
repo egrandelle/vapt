@@ -38,6 +38,7 @@ from vapt.derivacao import impressao as mi
 from vapt.derivacao import nucleo as nd
 from vapt.layout import transformacao as transf
 from vapt.render import contrato as mc
+from vapt.texto import regras
 from vapt.vocabulario import motivos as vmot
 
 # 0.9.6: o texto editado que passa da borda do formato, na familia que o DA confirmou: o render corta na borda
@@ -323,7 +324,7 @@ def texto_editado_na_entrada(entrada, texto, item=None):
     quebras_do_texto_editado."""
     from vapt.derivacao import quebras as mq
     from vapt.render import texto as rt
-    texto = texto.replace('\r\n', '\n').replace('\r', '\n')
+    texto = regras.normalizar_quebras(texto)
     t = entrada['texto']
     r0 = next(r for r in t['runs'] if r.get('tem_tinta'))
     par = rt._paragrafo_de(t.get('paragrafos') or [], r0['inicio'])
@@ -352,15 +353,16 @@ def texto_editado_na_entrada(entrada, texto, item=None):
 
 def caracteres_fora_da_face(entrada, faces_do_job):
     """Os caracteres do texto editado da entrada que a face do job nao cobre (a conferencia da edicao na tela,
-    vapt.tela.edicao.caracteres_que_faltam, pelo cmap lido pelo filho das fontes), em ordem e sem repetir: cada trecho
-    (decisoes-v1.md, 214) conferido contra a sua face e com o seu font_caps. O trecho sem face no job fica de fora."""
-    from vapt.tela import edicao
+    vapt.fontes.casamento.caracteres_que_faltam, pelo cmap lido pelo filho das fontes), em ordem e sem repetir: cada
+    trecho (decisoes-v1.md, 214) conferido contra a sua face e com o seu font_caps. O trecho sem face no job fica de
+    fora."""
+    from vapt.fontes import casamento
     saida = []
     for r in entrada['texto']['runs']:
         face = next((f for f in faces_do_job if f['id'] == entrada['faces'].get(r.get('fonte_ps'))), None)
         if face is None:
             continue
-        for ch in edicao.caracteres_que_faltam(r['texto'], face, r.get('font_caps') in ('ALL_CAPS', 'SMALL_CAPS')):
+        for ch in casamento.caracteres_que_faltam(r['texto'], face, regras.pede_caixa_alta(r)):
             if ch not in saida:
                 saida.append(ch)
     return saida

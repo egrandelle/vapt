@@ -2,6 +2,15 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.41.3 (16/12/2026): As regras do texto num lugar só
+
+Quarta entrega do plano do C2 com o C6. Nada muda para o DA.
+
+- As regras do texto que já davam o mesmo resultado em vários lugares (o pedido de caixa alta, a âncora, as quebras de linha, o espaçamento entre letras, o nome e o `@font-face` da fonte) passam a viver em `vapt/texto/regras.py`.
+- As cópias que dão outro resultado ficam como estão, porque igualar muda o que o DA vê.
+- A conferência dos caracteres que faltam na fonte vai para `fontes/casamento.py`; as frases do que o render fez vão para `render/frases.py`. O render não depende mais da tela, e as fontes não dependem mais da derivação.
+- A rede de testes da 0.41.0 não mudou nenhum número.
+
 ## 0.41.2 (15/12/2026): A geometria da edição no motor
 
 Terceira entrega do plano do C2 com o C6. Nada muda para o DA.

@@ -82,12 +82,14 @@ So previa, em memoria: nada aqui grava arquivo. As edicoes ficam no rascunho que
 e "Confirmar familia" e um ato da janela (vapt.tela.atos).
 A conta da geometria (aplicar, editar, normalizar, firmar, a escala e a conferencia da copia) fica em
 vapt.layout.edicao. Os nomes dela seguem acessiveis aqui. Para trocar a conta num teste, o alvo e vapt.layout.edicao:
-a tela so reexpoe os nomes.
+a tela so reexpoe os nomes. Os caracteres que a face nao cobre (caracteres_que_faltam) ficam em vapt.fontes.casamento,
+e a regra da caixa alta, em vapt.texto.regras; a tela reexpoe caracteres_que_faltam.
 """
 import math
 import threading
 import time
 
+from vapt.fontes.casamento import caracteres_que_faltam
 from vapt.layout.edicao import (ACOES_DO_GRUPO, ALVOS, CLASSES_QUE_ESTICAM, CLASSES_SEM_DESENHO, ESTICAR_ICONE,
                                ESTICAR_MARCA, ESTICAR_OUTRO, ESTICAR_SEM_FUNCAO, ESTICAR_TEXTO, FOLGA_ESCALA,
                                FUNCOES_DA_MARCA, FUNCOES_DO_ICONE, IGUAL, LADO_DO_ALVO, LINHAS, METADE, TOL_COPIA,
@@ -97,6 +99,7 @@ from vapt.layout.edicao import (ACOES_DO_GRUPO, ALVOS, CLASSES_QUE_ESTICAM, CLAS
                                fora_da_peca, fundo_copiado, grupos, ids_conferem, intencoes, limites_da_escala, membros,
                                motivo_do_esticar, no_quadro, normalizar, quadro_da_referencia, sangria_do_da,
                                tolerancia, vistas)
+from vapt.texto import regras
 from vapt.vocabulario import motivos as vmot
 from vapt.vocabulario import origem_do_disparo as vori
 
@@ -164,17 +167,6 @@ def pode_esticar(el):
 
 
 # ------------------------------------------------------------------ texto
-def caracteres_que_faltam(texto, face, caixa_alta=False):
-    """Os caracteres com tinta do texto que a face nao cobre, em ordem e sem repetir."""
-    from vapt.fontes import casamento
-    alvo = texto.upper() if caixa_alta else texto
-    vistos = []
-    for ch in alvo:
-        if casamento.tem_tinta(ch) and not casamento.cobre(face, ord(ch)) and ch not in vistos:
-            vistos.append(ch)
-    return vistos
-
-
 def _texto_da_recusa(faltam):
     lista = ', '.join(faltam)
     if len(faltam) == 1:
@@ -310,7 +302,7 @@ def trocar_texto(palco, elemento, texto, quebra=None, base=None, escala=None, fa
     if quebra is not None:
         linhas = mq.linhas_do_editado(texto, quebra['manter'], quebra['inseridas'])
     else:
-        linhas = texto.replace('\r\n', '\n').replace('\r', '\n').split('\n')
+        linhas = regras.normalizar_quebras(texto).split('\n')
     for p in palco['pecas']:
         if p.get('elemento') != elemento or p.get('tipo') != 'texto' or not p.get('linhas'):
             continue
@@ -616,7 +608,7 @@ class Editor:
             face = self.faces.get(face_id)
             if face is None:
                 return None, sem_fonte
-            faltam = caracteres_que_faltam(texto, face, runs[0].get('font_caps') in ('ALL_CAPS', 'SMALL_CAPS'))
+            faltam = caracteres_que_faltam(texto, face, regras.pede_caixa_alta(runs[0]))
         else:
             faltam = []
             for r in novos:
@@ -625,7 +617,7 @@ class Editor:
                 face = self.faces.get((peca.get('_faces') or {}).get(r.get('fonte_ps')))
                 if face is None:
                     return None, sem_fonte
-                for ch in caracteres_que_faltam(r['texto'], face, r.get('font_caps') in ('ALL_CAPS', 'SMALL_CAPS')):
+                for ch in caracteres_que_faltam(r['texto'], face, regras.pede_caixa_alta(r)):
                     if ch not in faltam:
                         faltam.append(ch)
         if faltam:

@@ -21,21 +21,21 @@ nunca base64 no HTML, nunca local(), nunca CDN. Cada face tem um nome de familia
 entao uma face instalada no sistema com o mesmo nome nunca entra no lugar (arquitetura-v1.md, 4.5 e 4.11).
 
 O HTML existe so na memoria do processo principal e do servidor local; nunca vai para disco nem para log.
+
+A caixa alta, a ancora, o espacamento e o @font-face sao as regras de vapt.texto.regras. ANCORA, caixa_alta e
+familia_css seguem acessiveis aqui: o render so reexpoe os nomes e chama regras.familia_css. Para trocar familia_css
+num teste, o alvo e vapt.texto.regras. O nome reexposto e o mesmo objeto e nao muda com a troca.
 """
 import html
 
 from vapt import limites
 from vapt.fontes import casamento
+from vapt.texto import regras
+from vapt.texto.regras import ANCORA, caixa_alta, familia_css  # noqa: F401 - familia_css reexposto
 
-ANCORA = {'LEFT': 'start', 'RIGHT': 'end', 'CENTER': 'middle'}
 TRANSPARENTE = 'transparent'
 PRETO = '#000000'
-MILESIMOS = 1000.0  # numero-neutro: tracking e kerning do Photoshop em milesimos de em
 ENTRELINHA_AUTOMATICA = 1.2  # numero-neutro: entrelinha automatica padrao do Photoshop (120% do corpo), como no leitor
-
-
-def familia_css(prefixo, face_id):
-    return '%s-%s' % (prefixo, face_id)
 
 
 def multiplo(x, passo):
@@ -109,11 +109,6 @@ def linhas_desenhadas(entrada):
             for ln in linhas_da_camada(entrada['texto'], quebras, entrada.get('quebras_juntadas'))]
 
 
-def caixa_alta(s):
-    """Caixa alta caractere a caractere, sem mudar o tamanho do texto (o mapa de posicoes depende disso)."""
-    return ''.join(c.upper() if len(c.upper()) == 1 else c for c in s)
-
-
 def unidades_utf16(s):
     """Quantas unidades UTF-16 cada caractere ocupa (o Chromium conta posicoes de caractere em UTF-16)."""
     return [2 if ord(c) > 0xFFFF else 1 for c in s]  # numero-neutro: plano basico do Unicode
@@ -166,7 +161,7 @@ def quebras_da_caixa(entrada, posicoes, faces_por_ps):
         if not ln['pedacos']:
             continue
         pedacos = [(s, no_vizinho.get(id(r), r)) for s, r in ln['pedacos']]
-        texto_linha = ''.join(caixa_alta(s) if r.get('font_caps') in ('ALL_CAPS', 'SMALL_CAPS') else s
+        texto_linha = ''.join(caixa_alta(s) if regras.pede_caixa_alta(r) else s
                               for s, r in pedacos if faces_por_ps.get(r.get('fonte_ps')) is not None)
         if len(texto_linha) != len(ln['indices']):
             raise ValueError('linha com trecho sem face')
@@ -204,11 +199,11 @@ def _chave_estilo(r, face):
 
 def _estilo(r, face, prefixo):
     corpo = float(r.get('corpo_espaco_texto') or 0)
-    ls = float(r.get('tracking') or 0) / MILESIMOS * corpo
-    caps = r.get('font_caps') in ('ALL_CAPS', 'SMALL_CAPS')
+    ls = regras.milesimos_em_px(r.get('tracking'), corpo)
+    caps = regras.pede_caixa_alta(r)
     return ("font-family:'%s';font-weight:%d;font-style:normal;font-size:%.5fpx;letter-spacing:%.5fpx;"
             "font-kerning:%s;font-variant-ligatures:%s;font-synthesis:none;white-space:pre;%s" % (
-                familia_css(prefixo, face['id']), int(face.get('peso_declarado') or 400), corpo, ls,  # numero-neutro: peso normal do CSS
+                regras.familia_css(prefixo, face['id']), int(face.get('peso_declarado') or 400), corpo, ls,  # numero-neutro: peso normal do CSS
                 'normal' if r.get('autokerning', True) else 'none',
                 'common-ligatures' if r.get('ligaduras', True) else 'none',
                 "font-feature-settings:'cpsp' 1;" if caps else '')), ls
@@ -277,7 +272,7 @@ def montar_svg(entrada, faces_por_ps, prefixo, cor_da_passada=None, posicoes=Non
         ln = dict(ln, pedacos=[(s, no_vizinho.get(id(r), r)) for s, r in ln['pedacos']])
         ancora = ANCORA.get(ln['just'], 'start')
         ultimo = ln['pedacos'][-1][1]
-        ls_ultimo = float(ultimo.get('tracking') or 0) / MILESIMOS * float(ultimo.get('corpo_espaco_texto') or 0)
+        ls_ultimo = regras.milesimos_em_px(ultimo.get('tracking'), float(ultimo.get('corpo_espaco_texto') or 0))
         xdesl = ancoras_x[ancora] + {'middle': ls_ultimo / 2.0, 'end': ls_ultimo}.get(ancora, 0.0)  # numero-neutro: metade do espaco do ultimo caractere no centro
         fundidos = []
         for s, r in ln['pedacos']:
@@ -295,7 +290,7 @@ def montar_svg(entrada, faces_por_ps, prefixo, cor_da_passada=None, posicoes=Non
         for f in fundidos:
             texto_f = ''
             for s, rr in f['partes']:
-                if rr.get('font_caps') in ('ALL_CAPS', 'SMALL_CAPS'):
+                if regras.pede_caixa_alta(rr):
                     s = caixa_alta(s)
                 texto_f += s
                 cores_chars += [entrada['cores_por_trecho'][str(rr['inicio'])]] * len(s)
@@ -322,7 +317,7 @@ def montar_svg(entrada, faces_por_ps, prefixo, cor_da_passada=None, posicoes=Non
             estilo, _ls = _estilo(r, face, prefixo)
             dx = ''
             if not r.get('autokerning', True) and r.get('kerning'):
-                dx = ' dx="%.5f"' % (float(r['kerning']) / MILESIMOS * float(r.get('corpo_espaco_texto') or 0))
+                dx = ' dx="%.5f"' % regras.milesimos_em_px(r['kerning'], float(r.get('corpo_espaco_texto') or 0))
             sid = 's%d_%d' % (n, len(spans))
             spans.append({'id': sid, 'fonte_ps': r.get('fonte_ps'), 'face_id': face['id'],
                           'cdp': any(casamento.tem_tinta(ch) for ch in texto_f)})
@@ -339,8 +334,7 @@ def montar_svg(entrada, faces_por_ps, prefixo, cor_da_passada=None, posicoes=Non
 
 def css_faces(faces, prefixo):
     """@font-face de cada face pela rota local, com familia propria do job e o peso declarado."""
-    return '\n'.join("@font-face{font-family:'%s';src:url('/fonte/%s');font-weight:%d;font-style:normal;"
-                     "font-display:block}" % (familia_css(prefixo, f['id']), f['id'], int(f.get('peso_declarado') or 400))  # numero-neutro: peso normal do CSS
+    return '\n'.join(regras.css_face(prefixo, f['id'], int(f.get('peso_declarado') or 400))  # numero-neutro: peso normal do CSS
                      for f in faces)
 
 

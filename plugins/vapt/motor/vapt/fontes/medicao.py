@@ -13,17 +13,21 @@ Cada face entra com um nome de familia proprio do job e o peso declarado, entao 
 com o mesmo nome nunca entra no lugar (arquitetura-v1.md, 4.5).
 
 O HTML existe so na memoria do processo principal e do servidor local; nunca vai para disco nem para log.
+
+O pedido de caixa alta, a ancora pela justificacao, o espacamento e o @font-face sao as regras de vapt.texto.regras.
+A troca de letras da medida fica em vapt.fontes.casamento.texto_do_trecho, com str.upper, e diverge da caixa alta do
+render (vapt.texto.regras.caixa_alta).
+familia_css segue acessivel aqui: a medicao so reexpoe o nome e chama regras.familia_css. Para trocar familia_css num
+teste, o alvo e vapt.texto.regras. O nome reexposto e o mesmo objeto e nao muda com a troca.
 """
 import html
 
 from vapt import limites
 from vapt.fontes import casamento
+from vapt.texto import regras
+from vapt.texto.regras import familia_css  # noqa: F401 - reexposto
 
 AMOSTRA_SONDA = 24  # numero-neutro: caracteres da sonda de cada face (so para o Chromium carregar e o CDP responder)
-
-
-def familia_css(prefixo, face_id):
-    return '%s-%s' % (prefixo, face_id)
 
 
 def _css_texto(t):
@@ -65,10 +69,10 @@ def motivo_sem_largura(texto, pares):
 def _estilo(face, prefixo, corpo, ls, run):
     kerning = 'normal' if run.get('autokerning', True) else 'none'
     lig = 'common-ligatures' if run.get('ligaduras', True) else 'none'
-    caps = run.get('font_caps') in ('ALL_CAPS', 'SMALL_CAPS')
+    caps = regras.pede_caixa_alta(run)
     return ("font-family:'%s';font-weight:%d;font-style:normal;font-size:%.4fpx;letter-spacing:%.4fpx;"
             "font-kerning:%s;font-variant-ligatures:%s;font-synthesis:none;%s" % (
-                familia_css(prefixo, face['id']), int(face['peso_declarado'] or 400), corpo, ls, kerning, lig,  # numero-neutro: peso normal do CSS
+                regras.familia_css(prefixo, face['id']), int(face['peso_declarado'] or 400), corpo, ls, kerning, lig,  # numero-neutro: peso normal do CSS
                 "font-feature-settings:'cpsp' 1;" if caps else ''))
 
 
@@ -103,7 +107,7 @@ def montar(camadas_texto, pares, faces, prefixo):
                 linhas.extend([] for ch in casamento.texto_do_trecho(r) if ch in casamento.CONTROLES_DE_QUEBRA)
                 continue
             corpo = float(r.get('corpo_espaco_texto') or 0) * escala
-            ls = float(r.get('tracking') or 0) / 1000.0 * corpo  # numero-neutro: tracking em milesimos de em
+            ls = regras.milesimos_em_px(r.get('tracking'), corpo)
             estilo = _estilo(face, prefixo, corpo, ls, r)
             atual = ''
             atual_cdp = None
@@ -149,15 +153,14 @@ def montar(camadas_texto, pares, faces, prefixo):
     for f in faces:
         if not f.get('servivel', True):
             continue
-        faces_css.append("@font-face{font-family:'%s';src:url('/fonte/%s');font-weight:%d;font-style:normal;"
-                         "font-display:block}" % (familia_css(prefixo, f['id']), f['id'], int(f['peso_declarado'] or 400)))  # numero-neutro: peso normal do CSS
+        faces_css.append(regras.css_face(prefixo, f['id'], int(f['peso_declarado'] or 400)))  # numero-neutro: peso normal do CSS
         amostra = casamento.amostra_da_face(f, AMOSTRA_SONDA)
         if not amostra:
             continue
         pid, did = 'p_%s' % f['id'], 'd_%s' % f['id']
         plano['sondas'][f['id']] = pid
         sondas.append('<div class="p" id="%s" style="font-family:\'%s\';font-weight:%d;font-synthesis:none">%s</div>' % (
-            pid, familia_css(prefixo, f['id']), int(f['peso_declarado'] or 400), html.escape(amostra)))  # numero-neutro: peso normal do CSS
+            pid, regras.familia_css(prefixo, f['id']), int(f['peso_declarado'] or 400), html.escape(amostra)))  # numero-neutro: peso normal do CSS
         if f.get('familia'):
             # diagnostico (arquitetura-v1.md, 4.2): a familia do arquivo pedida pelo nome, sem @font-face, mostra
             # se ha face instalada com o mesmo nome. So registra; nao entra no portao
@@ -212,11 +215,10 @@ def _just_da_linha(justificacao, ln):
 def bloco_das_linhas(item, larguras, justificacao):
     """{'esq', 'dir'} do avanco da linha mais larga no espaco de texto (sem o espacamento do ultimo caractere, como o
     Photoshop), a partir do ponto de ancora de antes, ou None sem medida. A linha fica onde a justificacao dela a poe,
-    como o render a desenha (render.texto.ANCORA: o inicio na esquerda e na JUSTIFY_*, o meio no centro, o fim na
+    como o render a desenha (vapt.texto.regras.ANCORA: o inicio na esquerda e na JUSTIFY_*, o meio no centro, o fim na
     direita). E a linha que fica no lugar com o alinhamento do DA (0.12.0, derivacao.quebras.desvio): com todas as
     linhas na mesma justificacao ela e o bloco inteiro; no texto misto do KV, so ela fica no lugar (a uniao das linhas
     levaria a mais larga junto). Na mesma largura, a primeira."""
-    from vapt.derivacao import quebras as mq
     larga = None
     for ln in item['linhas']:
         w = larguras.get(ln['id'])
@@ -225,7 +227,7 @@ def bloco_das_linhas(item, larguras, justificacao):
         avanco = float(w) - float(ln['ls_ultimo_px'])
         if larga is not None and avanco <= larga[1]:
             continue
-        larga = (-mq.FRACAO_DA_JUSTIFICACAO.get(_just_da_linha(justificacao, ln), 0.0) * avanco, avanco)
+        larga = (-regras.FRACAO_DA_JUSTIFICACAO.get(_just_da_linha(justificacao, ln), 0.0) * avanco, avanco)
     if larga is None:
         return None
     k = item['escala']

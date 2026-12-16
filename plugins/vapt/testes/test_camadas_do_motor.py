@@ -132,8 +132,6 @@ def test_guarda_do_pacote_novo_acha_o_import(tmp_path):
 # A lista conhecida, sem a linha. Um import a mais numa aresta quebra o teste dela.
 CONHECIDAS = {
     ('derivacao', 'render'): ['derivacao/quebras.py vapt.render.texto'] * 4,
-    ('fontes', 'derivacao'): ['fontes/medicao.py vapt.derivacao.quebras'],
-    ('render', 'tela'): ['render/__init__.py vapt.tela.tarefas', 'render/derivado.py vapt.tela.edicao'],
 }
 
 
@@ -147,21 +145,16 @@ def test_derivacao_nao_importa_tela():
     assert arestas('derivacao', 'tela') == []
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='render importa tela: derivado.py:357 (vapt.tela.edicao, caracteres_que_faltam) e '
-                          '__init__.py:97 (vapt.tela.tarefas)')
 def test_render_nao_importa_tela():
     assert arestas('render', 'tela') == []
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='fontes importa derivacao: medicao.py:219 (vapt.derivacao.quebras, em bloco_das_linhas)')
 def test_fontes_nao_importa_derivacao():
     assert arestas('fontes', 'derivacao') == []
 
 
 @pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='derivacao importa render: quebras.py:153, 188, 457 e 645 (vapt.render.texto, dentro de '
+                   reason='derivacao importa render: quebras.py:143, 178, 447 e 635 (vapt.render.texto, dentro de '
                           'funcao)')
 def test_derivacao_nao_importa_render():
     assert arestas('derivacao', 'render') == []

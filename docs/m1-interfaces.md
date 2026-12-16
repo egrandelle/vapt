@@ -3590,6 +3590,21 @@ Testes da revisão, em `test_tela_familias_confiaveis.py` (cada um falha com a c
 - no teste dos nomes, a etiqueta do mouse com `pointer-events: none`.
 `test_tela_palco.py`: o teste do palco só para ver abre com "Nomes" ligado, e a etiqueta escondida é conferida pela visibilidade.
 
+## 0.41.3: as regras do texto num lugar só (nº255)
+
+Caso: a entrega 4 do plano `plano-c2-c6-2026-12-14.md`.
+
+- Pacote novo `vapt/texto/`, que só importa a biblioteca padrão. `texto/regras.py`: `CAIXAS_ALTAS`, `pede_caixa_alta(run)`, `caixa_alta(s)` (guarda o tamanho do texto: 'ß' fica 'ß'), `ANCORA`, `FRACAO_DA_JUSTIFICACAO`, `ALINHAMENTO_PARA_JUSTIFICACAO`, `JUSTIFICACAO_PARA_ALINHAMENTO`, `fracao_da_justificacao`, `alinhamento_da_justificacao`, `CONTROLES_DE_QUEBRA`, `normalizar_quebras`, `MILESIMOS`, `milesimos_em_px(milesimos, corpo)`, `familia_css(prefixo, face_id)` e `css_face(prefixo, face_id, peso)`. Para trocar uma regra num teste, o alvo é `vapt.texto.regras`.
+- Passam a usar o núcleo: `fontes/casamento.py`, `fontes/medicao.py`, `render/texto.py`, `render/derivado.py`, `derivacao/quebras.py` e `tela/edicao.py`. Os nomes de antes ficam reexpostos.
+- Ficam como estão, porque dão outro resultado: a troca de letras por `str.upper` em `casamento.texto_do_trecho` e `caracteres_que_faltam` ('ß' vira 'SS'), a âncora por `startswith` em `quebras.caixa_medida` e `medicao.tinta_do_bloco`, `tela/estado.ALINHAMENTOS`, `tela/estado.SEPARADOR_DE_LINHA`, o tracking de `ds/tokens`, a família e a face de `tela/estatico` e de `doctor/chromium`, e a leitura do peso da face no render e na medida.
+- `caracteres_que_faltam` vai para `fontes/casamento.py`; `tela/edicao.py` reexpõe o nome.
+- `render/frases.py` recebe as frases do render sem arte (`SEM_ARTE*`, `PEDE_O_RENDER`, `PEDIDO_NO_FIM_DA_FRASE`, `NADA_RENDERIZADO`, `texto_sem_arte`, `pedido_uma_vez`, `lista_de_nomes`), com o mesmo texto; `tela/tarefas.py` reexpõe os nomes.
+- Saem de `test_camadas_do_motor.py` as arestas render para tela e fontes para derivação. Fica só derivação para render.
+
+Testes: `test_regras_do_texto_no_nucleo.py` (por AST, as marcas da caixa alta, das quebras, do tracking, da âncora e da face só existem em `texto/`, fora uma lista fixa de cópias que divergem ou têm outro sentido; os imports de `texto/` são só da biblioteca padrão). Nenhum sha da rede da 0.41.0 mudou, e os 17 xfail do corpus do texto continuam.
+
+Suíte inteira: 5071 passed, 9 skipped, 24 xfailed, sem falha, 2h07.
+
 ## 0.41.2: a geometria da edição no motor (nº254)
 
 Caso: a entrega 3 do plano `plano-c2-c6-2026-12-14.md`.

@@ -12,6 +12,8 @@ Nada aqui le arquivo: recebe as leituras do filho (leitura-fonte/1) e o laudo/1.
 import re
 import unicodedata
 
+from vapt.texto import regras
+
 # metodos de casamento, do mais forte ao mais fraco
 METODOS = ('nome_ps', 'id_unico', 'familia_estilo')
 # peso CSS e usWeightClass pelos nomes de estilo da especificacao OpenType (tabela OS/2, usWeightClass)
@@ -21,7 +23,7 @@ PESOS_POR_ESTILO = (  # numero-neutro: valores de usWeightClass e font-weight da
     ('thin', 100), ('light', 300), ('regular', 400), ('normal', 400), ('book', 400), ('roman', 400),  # numero-neutro: idem
     ('medium', 500), ('bold', 700), ('heavy', 900), ('black', 900),  # numero-neutro: idem
 )
-CONTROLES_DE_QUEBRA = ('\r', '\n', '\x03')
+CONTROLES_DE_QUEBRA = regras.CONTROLES_DE_QUEBRA
 
 
 def normalizar(nome):
@@ -215,9 +217,20 @@ def vizinho_com_face(runs, i, tem_face):
 def texto_do_trecho(run):
     """O texto como o Chromium vai desenhar: caixa alta aplicada quando o trecho pede."""
     t = run.get('texto') or ''
-    if run.get('font_caps') in ('ALL_CAPS', 'SMALL_CAPS'):
+    if regras.pede_caixa_alta(run):
         t = t.upper()
     return t
+
+
+def caracteres_que_faltam(texto, face, caixa_alta=False):
+    """Os caracteres com tinta do texto que a face nao cobre, em ordem e sem repetir. caixa_alta: confere o texto
+    em str.upper, como texto_do_trecho."""
+    alvo = texto.upper() if caixa_alta else texto
+    vistos = []
+    for ch in alvo:
+        if tem_tinta(ch) and not cobre(face, ord(ch)) and ch not in vistos:
+            vistos.append(ch)
+    return vistos
 
 
 def glifos_faltando(face, textos):
