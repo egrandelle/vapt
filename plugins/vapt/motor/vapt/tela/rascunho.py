@@ -136,8 +136,8 @@ def origem_gravada(pasta):
 def gravar(pasta, recebido, *, job_id, laudo_atual, origem, familias_da_tela=None, elementos_da_tela=None):
     """Confere o rascunho mandado pela pagina e grava de forma atomica. ErroRascunho quando ele e de outro job, de
     outro laudo, nao segue o esquema, cita um elemento que a mestre da tela nao tem ou um grupo que nao comeca pelo
-    elemento da edicao (vapt.tela.edicao.ids_conferem, 'edicao') ou leva um elemento a um tamanho fora dos limites
-    da escala (vapt.tela.edicao.escala_fora, M7b, D3). Essas duas conferencias valem so para a familia com edicao
+    elemento da edicao (vapt.layout.edicao.ids_conferem, 'edicao') ou leva um elemento a um tamanho fora dos limites
+    da escala (vapt.layout.edicao.escala_fora, M7b, D3). Essas duas conferencias valem so para a familia com edicao
     nova, e o tamanho que o rascunho gravado ja tinha fora dos limites passa enquanto nao for para mais longe deles
     (revisao 1 da fase D): o que ja estava gravado nunca trava o job.
     familias_da_tela: {id: vapt.tela.forma.Familia} das familias que a tela mostra

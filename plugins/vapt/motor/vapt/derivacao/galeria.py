@@ -2865,7 +2865,7 @@ def corte_a_mostra(cf, falhas, cortes):
 
 def fora_da_peca(cf, falhas, ids):
     """As falhas do layout editado no palco com os elementos que o DA levou inteiros para fora da peca (revisao 2 da
-    fase D do M7b; vapt.tela.edicao.fora_da_peca). Cada um ganha a falha fora_do_quadro com a frase que diz o que
+    fase D do M7b; vapt.layout.edicao.fora_da_peca). Cada um ganha a falha fora_do_quadro com a frase que diz o que
     fazer, no lugar da conferencia generica (fora_do_quadro e validacao_reprova do enquadramento so dele); a validacao
     obrigatoria continua devolvendo o formato. As outras falhas ficam na ordem delas."""
     if not ids:

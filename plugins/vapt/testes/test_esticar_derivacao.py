@@ -59,13 +59,15 @@ def _sem_gerado(d):
 
 
 # ------------------------------------------------------------------ o KV do packshot de test_tela_grupo, em memoria
-def _derivar(edicoes, funcoes=None):
-    """A derivacao em memoria da familia confirmada do packshot, com as funcoes trocadas quando funcoes vem."""
-    if funcoes is None:
+def _derivar(edicoes, funcoes=None, regras=None):
+    """A derivacao em memoria da familia confirmada do packshot, com as funcoes trocadas quando funcoes vem e as
+    regras de escala a mais quando regras vem ({funcao: regra})."""
+    if funcoes is None and regras is None:
         return agru.derivar(edicoes)
     b = agru.briefing(edicoes)
-    fun = {**agru.FUN, **funcoes}
+    fun = {**agru.FUN, **(funcoes or {})}
     b['funcoes'] = [{'layer_id': k, 'funcao': ap.decisao(v), 'observacao': None} for k, v in sorted(fun.items())]
+    b['regras_escala'] += [{'funcao': f, 'regra': ap.decisao(r)} for f, r in sorted((regras or {}).items())]
     contratos.validar(b, mb.ESQUEMA)
     return nd.derivar_em_memoria(nd.contexto(agru.laudo(), b), specs={})['formatos']
 
@@ -278,6 +280,17 @@ def test_briefing_forjado_com_esticar_no_logo_da_os_mesmos_elementos():
     sem = _derivar([])
     com = _derivar([alei.esticar(LOGO, 1.5, 1, fx=0, fy=0.5)])
     for fid in FIDS:
+        assert com[fid]['elementos'] == sem[fid]['elementos'], fid
+
+
+def test_briefing_forjado_com_esticar_no_icone_da_os_mesmos_elementos():
+    # o icone de CTA so muda de tamanho por igual, como a marca: o esticar forjado nele sai da familia. O briefing
+    # de apoio nao tem regra de escala para o icone; sem ela, a derivacao devolve o formato
+    funcoes, regras = {amat.CIRCULO: 'icone_de_cta'}, {'icone_de_cta': 'raiz_area'}
+    sem = _derivar([], funcoes, regras)
+    com = _derivar([alei.esticar(CIRCULO, 1.5, 1, fx=0, fy=0.5)], funcoes, regras)
+    for fid in FIDS:
+        assert sem[fid]['situacao'] == 'derivado' and _el(sem[fid], CIRCULO), fid
         assert com[fid]['elementos'] == sem[fid]['elementos'], fid
 
 

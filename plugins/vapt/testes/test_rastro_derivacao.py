@@ -179,7 +179,7 @@ def test_tintas_editadas_com_a_medida_que_quebra(job, monkeypatch):
 
 
 def test_layout_da_familia_com_a_copia_que_quebra(job, monkeypatch):
-    from vapt.tela import edicao
+    from vapt.layout import edicao
 
     def quebra(*_a, **_k):
         raise RuntimeError(SENTINELA)

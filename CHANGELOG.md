@@ -2,6 +2,14 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.41.2 (15/12/2026): A geometria da edição no motor
+
+Terceira entrega do plano do C2 com o C6. Nada muda para o DA.
+
+- A geometria pura da edição (mover, alinhar, escalar, achatar e esticar, copiar entre famílias, a moldura) sai da tela e vai para `vapt/layout/edicao.py`. A tela continua com o editor, as frases ao DA e o texto.
+- A derivação deixa de depender da tela. A regra de quem pode achatar e esticar também foi para o motor; as frases de recusa ficam na tela.
+- A rede de testes da 0.41.0 não mudou nenhum número.
+
 ## 0.41.1 (15/12/2026): A conta da posição num núcleo só
 
 Segunda entrega do plano do C2 com o C6. Nada muda para o DA.

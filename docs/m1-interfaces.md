@@ -3590,6 +3590,19 @@ Testes da revisão, em `test_tela_familias_confiaveis.py` (cada um falha com a c
 - no teste dos nomes, a etiqueta do mouse com `pointer-events: none`.
 `test_tela_palco.py`: o teste do palco só para ver abre com "Nomes" ligado, e a etiqueta escondida é conferida pela visibilidade.
 
+## 0.41.2: a geometria da edição no motor (nº254)
+
+Caso: a entrega 3 do plano `plano-c2-c6-2026-12-14.md`.
+
+- `vapt/layout/edicao.py` recebe a geometria pura de `tela/edicao.py`, com o corpo igual: constantes (`ACOES_DO_GRUPO`, `ALVOS`, `LINHAS`, `METADE`, `IGUAL`, `FOLGA_ESCALA`, `LADO_DO_ALVO`, `TOL_COPIA`) e funções (`membros`, `grupos`, `limites_da_escala`, `escalas`, `escalas_xy`, `esticados`, `escala_fora`, `ids_conferem`, `intencoes`, `vistas`, `firmar`, `caixa_da_linha`, `quadro_da_referencia`, `no_quadro`, `caixa_copiada`, `caixas_de`, `copiados`, `copiados_do_da`, `fundo_copiado`, `aplicar`, `sangria_do_da`, `fora_da_peca`, `normalizar`, `editar`, `conferir_copia` e os privados que a rede chama). Importa só `math`, `limites`, `transf` e `vf`.
+- A regra do achatar e esticar fica no núcleo: `motivo_do_esticar(el)` devolve None ou um motivo (`ESTICAR_MARCA`, `ESTICAR_ICONE`, `ESTICAR_TEXTO`, `ESTICAR_SEM_FUNCAO`, `ESTICAR_OUTRO`), e `estica(el)` diz se pode. `FUNCOES_DO_ICONE`, `FUNCOES_DA_MARCA`, `CLASSES_QUE_ESTICAM` e `CLASSES_SEM_DESENHO` vão junto. Na tela, `recusa_do_esticar` escolhe a frase `TEXTO_ESTICAR_*` de cada motivo, e `pode_esticar` não muda.
+- `tela/edicao.py` reexpõe todos esses nomes. Para trocar a conta num teste, o alvo é `vapt.layout.edicao`.
+- `derivacao/proposta.py` importa `vapt.layout.edicao`; a aresta derivação para tela some de `test_camadas_do_motor.py`.
+
+Testes: `test_esticar_derivacao.py` ganha o caso do ícone de CTA (`_derivar` aceita `regras`); `test_rastro_derivacao.py` troca o alvo de um monkeypatch para o núcleo. Nenhum sha da rede da 0.41.0 mudou.
+
+Suíte inteira: 5061 passed, 9 skipped, 26 xfailed, sem falha, 2h08.
+
 ## 0.41.1: a conta da posição num núcleo só (nº253)
 
 Caso: a entrega 2 do plano `plano-c2-c6-2026-12-14.md`.

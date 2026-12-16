@@ -337,7 +337,7 @@ def layout_do_membro(cf, elementos, edicoes, *, kv_por_id, conteudo, kv_caixas, 
     from vapt import limites
     from vapt.derivacao import elementos as mod_elementos
     from vapt.derivacao import galeria as mg
-    from vapt.tela import edicao
+    from vapt.layout import edicao
     W, H = cf['W'], cf['H']
     quadros = quadros_do_membro(cf)
     caixas = {e['id']: e['caixa'] for e in elementos}
@@ -480,7 +480,7 @@ def _modelo(ctx, cf, lay, edicoes, fid):
     from vapt.derivacao import familia as mod_familia
     from vapt.derivacao import silhueta as mod_silhueta
     from vapt.derivacao import solver as mod_solver
-    from vapt.tela import edicao
+    from vapt.layout import edicao
     kvm = cf['kv']
     canvas = [float(v) for v in (kvm.get('canvas_doc') or [0.0, 0.0, kvm['largura'], kvm['altura']])]
     por = {e['id']: e for e in lay['elementos']}
@@ -692,17 +692,17 @@ def edicoes_efetivas(tirados, edicoes):
 
 def sem_esticar_recusado(kv, edicoes):
     """As edicoes sem o esticar e sem a caixa copiada com esticado (decisao 222) dos elementos do KV que nao podem
-    esticar (vapt.tela.edicao.recusa_do_esticar): texto, marca, icone de CTA e indeterminado. Sem a caixa, o elemento
+    esticar (vapt.layout.edicao.estica): texto, marca, icone de CTA e indeterminado. Sem a caixa, o elemento
     volta a caixa da versao: tirar so a marca esticado deixaria a caixa deformada desenhada por igual. A lista sem
     nada a tirar volta a mesma."""
-    from vapt.tela import edicao
+    from vapt.layout import edicao
     por_id = {e['id']: e for e in kv['elementos']}
 
     def recusada(e):
         if not (e['acao'] == 'esticar' or (e['acao'] == 'caixa' and e.get('esticado'))):
             return False
         el = por_id.get(e['elemento'])
-        return el is not None and edicao.recusa_do_esticar(el) is not None
+        return el is not None and not edicao.estica(el)
     if not any(recusada(e) for e in edicoes):
         return edicoes
     return [e for e in edicoes if not recusada(e)]
@@ -752,7 +752,7 @@ def layout_da_familia(ctx, kv, familia, *, derivados, versoes=None, tintas=None,
     alguma caixa copiada vale)."""
     from vapt.derivacao import galeria as mg
     from vapt.derivacao import solver as mod_solver
-    from vapt.tela import edicao
+    from vapt.layout import edicao
     kw = {'specs': specs, 'arquivo_specs': arquivo_specs, 'params': params}
     cache = {} if cache is None else cache
     por_id = {f['id']: f for f in ctx['briefing']['formatos']}

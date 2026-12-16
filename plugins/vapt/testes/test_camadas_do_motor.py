@@ -132,7 +132,6 @@ def test_guarda_do_pacote_novo_acha_o_import(tmp_path):
 # A lista conhecida, sem a linha. Um import a mais numa aresta quebra o teste dela.
 CONHECIDAS = {
     ('derivacao', 'render'): ['derivacao/quebras.py vapt.render.texto'] * 4,
-    ('derivacao', 'tela'): ['derivacao/proposta.py vapt.tela.edicao'] * 4,
     ('fontes', 'derivacao'): ['fontes/medicao.py vapt.derivacao.quebras'],
     ('render', 'tela'): ['render/__init__.py vapt.tela.tarefas', 'render/derivado.py vapt.tela.edicao'],
 }
@@ -144,9 +143,6 @@ def test_aresta_conhecida_nao_cresce(origem, destino):
     assert sem_linha(achadas) == CONHECIDAS[(origem, destino)], achadas
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError,
-                   reason='derivacao importa tela: proposta.py:340, 483, 698 e 755 (vapt.tela.edicao, dentro de '
-                          'funcao)')
 def test_derivacao_nao_importa_tela():
     assert arestas('derivacao', 'tela') == []
 

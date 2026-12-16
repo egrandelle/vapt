@@ -44,7 +44,7 @@ EIXOS = ('x', 'y')
 INDICES = {'x': (0, 2), 'y': (1, 3)}  # numero-neutro: indices da caixa [x0, y0, x1, y1]
 QUADROS = ('margem', 'area_segura')
 LADOS_DA_ANCORA = ('inicio', 'centro', 'fim')
-# a intencao explicita de alinhar no quadro (185; vapt.tela.edicao.ALVOS) e a ancora do Design system
+# a intencao explicita de alinhar no quadro (185; vapt.layout.edicao.ALVOS) e a ancora do Design system
 ANCORA_DO_ALVO = {'margem_esquerda': 'inicio', 'centro_horizontal': 'centro', 'margem_direita': 'fim',
                   'topo': 'inicio', 'centro_vertical': 'centro', 'base': 'fim'}
 ANCORA_DO_DS = {'esquerda': 'inicio', 'centro': 'centro', 'direita': 'fim', 'topo': 'inicio', 'meio': 'centro',
@@ -469,7 +469,7 @@ def extrair_modelo(referencia, elementos, *, intencoes=(), grupos=(), silhuetas=
     de geometria do texto editado, 196), 'sangra' {lado: bool}, 'ancora' (x, y) do Design system, 'opaco',
     'de_fundo' (opcional: a figura de fundo da versao da galeria, decisoes-v1.md, n 202: vai como fundo, nunca como
     conteudo)}.
-    intencoes: as de vapt.tela.edicao.intencoes; grupos: listas de ids que o DA juntou; silhuetas: {id da base:
+    intencoes: as de vapt.layout.edicao.intencoes; grupos: listas de ids que o DA juntou; silhuetas: {id da base:
     silhueta} (ver _tinta).
     Devolve {'referencia', 'W', 'H', 'quadros', 'ordem', 'elementos', 'blocos', 'fortes', 'bases', 'relacoes',
     'avisos'}, so com listas, numeros e textos."""

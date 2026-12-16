@@ -98,7 +98,7 @@ def normalizar_editado(texto):
 
 
 def texto_editado(edicoes, elemento):
-    """O texto editado pelo DA no elemento, nas edicoes da familia (vapt.tela.edicao.aplicar: vale a ultima edicao
+    """O texto editado pelo DA no elemento, nas edicoes da familia (vapt.layout.edicao.aplicar: vale a ultima edicao
     de texto, e o elemento apagado nao tem texto), normalizado (normalizar_editado); None sem edicao de texto."""
     if elemento is None:
         return None
