@@ -3590,6 +3590,20 @@ Testes da revisão, em `test_tela_familias_confiaveis.py` (cada um falha com a c
 - no teste dos nomes, a etiqueta do mouse com `pointer-events: none`.
 `test_tela_palco.py`: o teste do palco só para ver abre com "Nomes" ligado, e a etiqueta escondida é conferida pela visibilidade.
 
+## 0.43.0: a ordem das camadas do motor vira teste (nº259)
+
+Caso: a entrega 1 do plano `plano-c13-2026-12-17.md`.
+
+- `test_camadas_do_motor.py` ganha `ORDEM` (6 camadas, `CAMADAS` unidade para número), o detector `unidades()` e `importacoes_entre_unidades()` sobre os `alvos()` e `_modulo()` que já existiam, e `CONHECIDAS`: `{(arquivo, unidade de destino): quantidade}`, sem número de linha. Unidade é o pacote (pasta com `__init__.py`) ou o módulo solto; os nomes do `vapt/__init__.py` não são unidade.
+- Falha: unidade sem camada, nome velho na `ORDEM`, import para camada mais alta fora da lista, quantidade a mais e quantidade a menos que a registrada (a lista só encolhe).
+- `CONHECIDAS` tem 11 linhas e 18 nomes importados (17 comandos `import`; `job/nucleo.py` importa dois nomes de `entrega` numa linha). Todos dentro de função ou no processo filho da cor. `briefing` e `derivacao` ficam na mesma camada, e o ciclo entre eles não é vigiado.
+- Limites do detector: só vê import escrito no código (não `importlib.import_module`), e pasta do motor sem `__init__.py` não conta como unidade.
+- Nenhum arquivo do motor mudou.
+
+Testes: 32 em `test_camadas_do_motor.py` (12 novos do detector com árvore plantada e 3 sobre o motor real); provas por mutação: import contrário novo, pacote sem camada, linha tirada da lista, mesmo destino importado duas vezes.
+
+Suíte inteira: 5146 passed, 9 skipped, 15 xfailed, nenhuma falha, em 2h27.
+
 ## 0.42.0: o palco em caixa alta e os invisíveis sem tinta (nº258)
 
 Caso: as respostas 2 e 4 do Duda às seis perguntas do C2 com o C6 (nº257).

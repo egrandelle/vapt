@@ -2,6 +2,14 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.43.0 (17/12/2026): A ordem das camadas do motor vira teste
+
+Só testes. Nada muda para o DA.
+
+- `test_camadas_do_motor.py` declara a ordem de todas as camadas do motor, de baixo para cima: a base (incluindo `texto` e `layout`), o leitor, as fontes, as specs, o laudo, o ds e o job, depois a derivação e o briefing, o render, a entrega, e por último a tela, a sugestão, o doctor, a regressão e a CLI.
+- Um pacote novo sem camada declarada faz o teste falhar. Um import que aponta para uma camada mais alta também.
+- Os 18 imports que já iam na direção contrária ficam numa lista fixa, com o motivo de cada um. A lista só pode encolher: import a mais ou a menos que o registrado falha.
+
 ## 0.42.0 (16/12/2026): O palco mostra a caixa alta como o arquivo final
 
 Muda o que o DA vê, por decisão do Duda (nº257).
