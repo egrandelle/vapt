@@ -27,24 +27,13 @@ Ordem:
 Codigos: 0 lida; 3 recusada; 4 memoria; 5 auditoria; 2 argumentos; 1 bug.
 """
 import argparse
-import enum
 import io
 import json
 import sys
 from pathlib import Path
 
+from vapt.base.protocolo import ESQUEMA_SAIDA, LINHA_LIBERAR, CodigoFilho
 
-class CodigoFilho(enum.IntEnum):
-    OK = 0
-    BUG = 1
-    ARGUMENTOS = 2
-    RECUSADO = 3
-    MEMORIA = 4
-    AUDITORIA = 5
-
-
-LINHA_LIBERAR = b'iniciar\n'
-ESQUEMA_SAIDA = 'filho/1'
 ESQUEMA_LEITURA = 'leitura-folha/1'
 ARQUIVO_LEITURA = 'leitura.json'
 FORMATOS = ('pdf', 'html', 'csv', 'texto')

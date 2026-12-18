@@ -20,7 +20,6 @@ Tudo vai para o disco, em <pasta_saida>, com gravacao atomica. Na saida padrao, 
 (filho/1). Codigos: 0 estrutura gravada; 2 argumentos; 3 recusado; 4 memoria; 5 auditoria; 1 bug.
 """
 import argparse
-import enum
 import json
 import logging
 import os
@@ -29,18 +28,7 @@ import time
 import traceback
 from pathlib import Path
 
-
-class CodigoFilho(enum.IntEnum):
-    OK = 0
-    BUG = 1
-    ARGUMENTOS = 2
-    RECUSADO = 3
-    MEMORIA = 4
-    AUDITORIA = 5
-
-
-LINHA_LIBERAR = b'iniciar\n'
-ESQUEMA_SAIDA = 'filho/1'
+from vapt.base.protocolo import ESQUEMA_SAIDA, LINHA_LIBERAR, CodigoFilho
 
 
 class Recusa(Exception):

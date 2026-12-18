@@ -140,8 +140,8 @@ def test_derivacao_nao_importa_render():
 # de cima. Unidade e o primeiro nome depois de vapt: o pacote (pasta com __init__.py) ou o modulo solto (limites.py).
 ORDEM = [
     # 0: a base, que nao depende de ninguem acima dela
-    ['limites', 'vocabulario', 'plataforma', 'rastro', 'resultado', 'caminhos_do_job', 'arquivos', 'arquivos_do_job',
-     'contratos', 'humano', 'chromium', 'cor', 'texto', 'layout'],
+    ['base', 'limites', 'vocabulario', 'plataforma', 'rastro', 'resultado', 'caminhos_do_job', 'arquivos',
+     'arquivos_do_job', 'contratos', 'humano', 'chromium', 'cor', 'texto', 'layout'],
     # 1: leem o que vem de fora e guardam o estado do job
     ['leitor', 'fontes', 'specs', 'laudo', 'ds', 'job'],
     # 2: o briefing e a derivacao

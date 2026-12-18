@@ -24,7 +24,6 @@ Grava master.png e saida.json (medidas, versoes e tempos). Codigos: 0 ok; 2 argu
 5 auditoria; 1 bug.
 """
 import argparse
-import enum
 import io
 import json
 import math
@@ -33,18 +32,8 @@ import time
 import traceback
 from pathlib import Path
 
+from vapt.base.protocolo import ESQUEMA_SAIDA, LINHA_LIBERAR, CodigoFilho
 
-class CodigoFilho(enum.IntEnum):
-    OK = 0
-    BUG = 1
-    ARGUMENTOS = 2
-    RECUSADO = 3
-    MEMORIA = 4
-    AUDITORIA = 5
-
-
-LINHA_LIBERAR = b'iniciar\n'
-ESQUEMA_SAIDA = 'filho/1'
 ARQUIVO_SAIDA = 'saida.json'
 ARQUIVO_MASTER = 'master.png'
 PONTOS_POR_PX = 0.75  # numero-neutro: 72 pontos do PDF por 96 px do CSS

@@ -21,22 +21,12 @@ Na saida padrao, no maximo uma linha JSON (filho/1). Codigos: 0 convertida (ou p
 arquivo); 4 memoria; 5 auditoria; 2 argumentos; 1 bug.
 """
 import argparse
-import enum
 import json
 import sys
 from pathlib import Path
 
+from vapt.base.protocolo import ESQUEMA_SAIDA, LINHA_LIBERAR, CodigoFilho
 
-class CodigoFilho(enum.IntEnum):
-    OK = 0
-    BUG = 1
-    ARGUMENTOS = 2
-    MEMORIA = 4
-    AUDITORIA = 5
-
-
-LINHA_LIBERAR = b'iniciar\n'
-ESQUEMA_SAIDA = 'filho/1'
 ESQUEMA_CONVERSAO = 'conversao-cor/1'
 ARQUIVO_CONVERSAO = 'conversao.json'
 

@@ -20,22 +20,12 @@ Na saida padrao, no maximo uma linha JSON (filho/1). Codigos: 0 feito (mesmo com
 5 auditoria; 2 argumentos; 1 bug. Nunca abre PSD, smart object nem arquivo linkado.
 """
 import argparse
-import enum
 import json
 import sys
 from pathlib import Path
 
+from vapt.base.protocolo import ESQUEMA_SAIDA, LINHA_LIBERAR, CodigoFilho
 
-class CodigoFilho(enum.IntEnum):
-    OK = 0
-    BUG = 1
-    ARGUMENTOS = 2
-    MEMORIA = 4
-    AUDITORIA = 5
-
-
-LINHA_LIBERAR = b'iniciar\n'
-ESQUEMA_SAIDA = 'filho/1'
 ESQUEMA = 'silhueta/1'
 ARQUIVO_AUDITORIA = 'auditoria.json'
 ASSINATURA_PNG = b'\x89PNG\r\n\x1a\n'

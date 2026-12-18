@@ -3590,6 +3590,19 @@ Testes da revisão, em `test_tela_familias_confiaveis.py` (cada um falha com a c
 - no teste dos nomes, a etiqueta do mouse com `pointer-events: none`.
 `test_tela_palco.py`: o teste do palco só para ver abre com "Nomes" ligado, e a etiqueta escondida é conferida pela visibilidade.
 
+## 0.44.0: a base do motor e o protocolo do filho (nº260)
+
+Caso: a entrega 1 do plano `plano-c10-2026-12-17.md`.
+
+- `vapt/base/__init__.py` (só docstring) e `vapt/base/protocolo.py` (só `enum`): `CodigoFilho` (`IntEnum` 0 a 5: OK, BUG, ARGUMENTOS, RECUSADO, MEMORIA, AUDITORIA), `LINHA_LIBERAR` (`b'iniciar\n'`) e `ESQUEMA_SAIDA` (`'filho/1'`). Nenhuma função.
+- `render/filho.py`, `render/filho_pilhas.py`, `fontes/filho.py`, `cor/filho.py`, `ds/silhueta_filho.py`, `leitor/filho.py` e `specs/filho.py` apagam as cópias e importam `from vapt.base.protocolo import ...` no topo; o nome segue como atributo do módulo e é o mesmo objeto. `plataforma/__init__.py` reexpõe `LINHA_LIBERAR` da base. A cor e a silhueta passam a ter `RECUSADO` no enum, que elas não devolvem.
+- Nenhum import subiu de dentro de função. A base não puxa `contratos` nem `jsonschema`: um processo novo que importa a base carrega só `vapt`, `vapt.base` e `vapt.base.protocolo`.
+- `base` entra na camada 0 de `ORDEM`. `CONHECIDAS` não muda (18).
+
+Testes: `test_base_protocolo.py` (15): os valores exatos, o mesmo objeto nos 7 filhos e na plataforma, guarda AST de cópia fora da base, guarda de que a base importa só a biblioteca padrão e a base, e o processo novo sem `contratos` nem `jsonschema`. Prova por sonda: nos 7 filhos, os módulos carregados até o gancho são os de antes mais `vapt.base` e `vapt.base.protocolo`; stdout e código de saída iguais nos caminhos de recusa e de erro de argumento. Limite da guarda: não vê desempacotamento em tupla nem o enum na forma funcional.
+
+Suíte inteira: 5163 passed, 9 skipped, 15 xfailed, nenhuma falha, em 2h42.
+
 ## 0.43.0: a ordem das camadas do motor vira teste (nº259)
 
 Caso: a entrega 1 do plano `plano-c13-2026-12-17.md`.

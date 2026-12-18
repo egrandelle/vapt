@@ -12,8 +12,9 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from vapt.base.protocolo import LINHA_LIBERAR  # noqa: F401 - reexposto
+
 SITUACOES_FILHO = ('ok', 'memoria', 'tempo', 'queda', 'recusado')
-LINHA_LIBERAR = b'iniciar\n'
 
 
 @dataclass(frozen=True)

@@ -23,25 +23,14 @@ faixas de codigos. Licenca nao e conferida (decisoes-v1.md, n. 19). Na saida pad
 (filho/1). Codigos: 0 lida; 3 recusada; 4 memoria; 5 auditoria; 2 argumentos; 1 bug.
 """
 import argparse
-import enum
 import io
 import json
 import struct
 import sys
 from pathlib import Path
 
+from vapt.base.protocolo import ESQUEMA_SAIDA, LINHA_LIBERAR, CodigoFilho
 
-class CodigoFilho(enum.IntEnum):
-    OK = 0
-    BUG = 1
-    ARGUMENTOS = 2
-    RECUSADO = 3
-    MEMORIA = 4
-    AUDITORIA = 5
-
-
-LINHA_LIBERAR = b'iniciar\n'
-ESQUEMA_SAIDA = 'filho/1'
 ESQUEMA_LEITURA = 'leitura-fonte/1'
 ARQUIVO_LEITURA = 'leitura.json'
 # tabelas que o filho le; o resto do arquivo nunca e decodificado (contornos ficam como bytes, sem uso)

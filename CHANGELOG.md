@@ -2,6 +2,15 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.44.0 (17/12/2026): A base do motor e o protocolo do processo filho
+
+Primeira entrega do plano do C10. Nada muda para o DA.
+
+- Nasce o pacote `vapt/base`, a camada de baixo do motor: só a biblioteca padrão e ele mesmo.
+- O protocolo do processo filho (o código de saída, a linha que libera o filho e o esquema da linha de saída) estava copiado em 7 filhos e na plataforma. Passa a existir uma vez, em `vapt/base/protocolo.py`.
+- Os 7 filhos (render, pilhas, fontes, cor, silhueta, leitor e specs) e a plataforma importam de lá. O que cada filho carrega antes do gancho de auditoria é o mesmo de antes, mais os dois módulos da base.
+- Um teste novo falha se aparecer uma cópia do protocolo fora da base.
+
 ## 0.43.0 (17/12/2026): A ordem das camadas do motor vira teste
 
 Só testes. Nada muda para o DA.

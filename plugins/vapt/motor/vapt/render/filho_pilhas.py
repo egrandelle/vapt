@@ -24,7 +24,6 @@ Na saida padrao, no maximo uma linha JSON (filho/1). Codigos: 0 ok; 2 argumentos
 5 auditoria; 1 bug.
 """
 import argparse
-import enum
 import hashlib
 import io
 import json
@@ -33,18 +32,8 @@ import sys
 import traceback
 from pathlib import Path
 
+from vapt.base.protocolo import ESQUEMA_SAIDA, LINHA_LIBERAR, CodigoFilho
 
-class CodigoFilho(enum.IntEnum):
-    OK = 0
-    BUG = 1
-    ARGUMENTOS = 2
-    RECUSADO = 3
-    MEMORIA = 4
-    AUDITORIA = 5
-
-
-LINHA_LIBERAR = b'iniciar\n'
-ESQUEMA_SAIDA = 'filho/1'
 ARQUIVO_PEDIDO = 'pedido.json'
 ARQUIVO_INDICE = 'pilhas.json'
 PIXELS_POR_FAIXA = 2_000_000  # numero-neutro: tamanho da faixa de composicao; nao muda o resultado
