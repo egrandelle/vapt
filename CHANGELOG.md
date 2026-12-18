@@ -2,6 +2,15 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.44.1 (18/12/2026): A trava e o estado do job saem do job
+
+Segunda entrega do plano do C10. Nada muda para o DA.
+
+- A trava do job, o erro esperado do job e a leitura do estado passam a morar em `vapt/estado_do_job.py`, na camada de baixo do motor. O texto das mensagens é o mesmo.
+- O job continua oferecendo os mesmos nomes, e eles apontam para os mesmos objetos. Quem usa `nucleo.Trava` ou `nucleo.ErroJob` não muda.
+- A tela de DS e a entrega deixam de importar o job. Caem os dois ciclos de import entre o job e elas.
+- Um teste novo falha se o DS ou a entrega voltarem a importar o job.
+
 ## 0.44.0 (17/12/2026): A base do motor e o protocolo do processo filho
 
 Primeira entrega do plano do C10. Nada muda para o DA.

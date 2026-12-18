@@ -127,9 +127,8 @@ def _erro_job(comando, pasta, e):
 
 
 def _aprovar(args):
-    from vapt import humano
+    from vapt import estado_do_job, humano
     from vapt.entrega import nucleo_aprovar
-    from vapt.job import nucleo
     from vapt.render import perguntar
     pasta = Path(args.job).resolve()
     try:
@@ -141,12 +140,12 @@ def _aprovar(args):
     formatos = list(dict.fromkeys(args.formato))
     # o mesmo nucleo do ato de aprovar da tela (M7b, B4): conferir, previa, pergunta sem a trava, confirmar
     try:
-        with nucleo.Trava(pasta):
+        with estado_do_job.Trava(pasta):
             conf = nucleo_aprovar.conferir(pasta, formatos)
             if nucleo_aprovar.com_falha(conf):
                 return _recusado('aprovar', pasta, conf, O_QUE_FAZER_APROVAR_RECUSA)
             previas = nucleo_aprovar.gravar_previas(pasta, conf)
-    except nucleo.ErroJob as e:
+    except estado_do_job.ErroJob as e:
         return _erro_job('aprovar', pasta, e)
     print('Arquivo final de cada formato (abra e confira antes de aprovar):')
     for fid, item in conf['formatos'].items():
@@ -158,14 +157,14 @@ def _aprovar(args):
                          o_que_fazer='O DA não aprovou. Nada foi gravado em briefing/aprovacao.json.',
                          linhas_humanas=['Aprovação cancelada.'])
     try:
-        with nucleo.Trava(pasta):
+        with estado_do_job.Trava(pasta):
             # a pergunta roda sem a trava: confere de novo e so grava se nada mudou desde o que o DA viu
             regs = nucleo_aprovar.confirmar(pasta, formatos, nucleo_aprovar.vista(conf), disparo)
     except nucleo_aprovar.ErroAprovar as e:
         return Resultado(comando='aprovar', codigo=int(Codigo.RECUSADO), situacao='recusado', pasta_job=pasta,
                          o_que_fazer=O_QUE_FAZER_MUDOU, contagens={'recusa_mudou_durante_a_confirmacao': len(e.mudaram)},
                          linhas_humanas=['O job mudou durante a confirmação: %s.' % ', '.join(e.mudaram)])
-    except nucleo.ErroJob as e:
+    except estado_do_job.ErroJob as e:
         return _erro_job('aprovar', pasta, e)
     return Resultado(comando='aprovar', situacao='ok', pasta_job=pasta, contagens={'aprovados': len(regs)},
                      o_que_fazer='A aprovação está em briefing/aprovacao.json, um registro por formato. Mudar o master, '
@@ -185,9 +184,8 @@ def _assinatura(itens):
 
 
 def _entregar(args):
-    from vapt import humano
+    from vapt import arquivos_do_job, estado_do_job, humano
     from vapt.entrega import portao
-    from vapt.job import nucleo
     from vapt.entrega import relatorio, validar
     from vapt.render import perguntar
     pasta = Path(args.job).resolve()
@@ -198,14 +196,15 @@ def _entregar(args):
     if not caminhos_do_job.eh_job(pasta):
         return _sem_job('entregar', pasta)
     try:
-        with nucleo.Trava(pasta):
+        with estado_do_job.Trava(pasta):
             conf = portao.conferir(pasta)
             cont = portao.falhas_por_codigo(conf)
             itens = None if conf['briefing'] is not None or cont else validar.montar(pasta, conf)
-    except nucleo.ErroJob as e:
+    except estado_do_job.ErroJob as e:
         return _erro_job('entregar', pasta, e)
     if itens is None:
-        nucleo.registrar_evento(pasta, 'entrega_recusada', n_formatos=len(conf['formatos']), codigos=sorted(cont))
+        arquivos_do_job.registrar_evento(pasta, 'entrega_recusada', n_formatos=len(conf['formatos']),
+                                         codigos=sorted(cont))
         return _recusado('entregar', pasta, conf, O_QUE_FAZER_RECUSA)
     # o entregar pergunta como os outros comandos humanos: sim digitado, sem resposta padrao (decisoes-v1.md, 142)
     destinos = {i['formato']: validar.destino(i['verificacoes']) for i in itens}
@@ -222,7 +221,7 @@ def _entregar(args):
                          o_que_fazer='O DA não confirmou. Nada foi gravado em entrega/.',
                          linhas_humanas=['Entrega cancelada.'])
     try:
-        with nucleo.Trava(pasta):
+        with estado_do_job.Trava(pasta):
             # a pergunta roda sem a trava: confere de novo e so grava se nada mudou desde o que o DA viu
             nova = portao.conferir(pasta)
             novos = None if nova['briefing'] is not None or portao.falhas_por_codigo(nova) else validar.montar(pasta, nova)
@@ -237,7 +236,7 @@ def _entregar(args):
                                  linhas_humanas=['O job mudou durante a confirmação: %s.' % ', '.join(mudou)])
             job_id, _kv = portao.kv_atual(pasta)
             rel, anterior = validar.gravar(pasta, novos, job_id, disparo=disparo)
-    except nucleo.ErroJob as e:
+    except estado_do_job.ErroJob as e:
         return _erro_job('entregar', pasta, e)
     except validar.ErroEntrega as e:
         return Resultado(comando='entregar', codigo=int(Codigo.ERRO_INTERNO), situacao='erro', pasta_job=pasta,
@@ -246,14 +245,14 @@ def _entregar(args):
                                      'guarde a pasta do job.', linhas_humanas=[str(e)])
     except OSError as e:
         # a troca de pastas (validar._trocar) ja voltou o que tinha feito: no Windows, e um arquivo aberto em entrega/
-        nucleo.registrar_evento(pasta, 'entrega_recusada', n_formatos=len(itens), codigos=['entrega_em_uso'])
+        arquivos_do_job.registrar_evento(pasta, 'entrega_recusada', n_formatos=len(itens), codigos=['entrega_em_uso'])
         return Resultado(comando='entregar', codigo=int(Codigo.RECUSADO), situacao='recusado', pasta_job=pasta,
                          contagens={'recusa_entrega_em_uso': 1},
                          o_que_fazer='Um arquivo de entrega/ está aberto em outro programa. Feche os arquivos de entrega/ '
                                      '(e o manifesto-licenca.json) e confirme a entrega de novo; a entrega anterior '
                                      'ficou como estava.',
                          linhas_humanas=['A entrega não foi trocada: %s.' % type(e).__name__])
-    nucleo.registrar_evento(pasta, 'entrega_gravada', **rel['contagens'])
+    arquivos_do_job.registrar_evento(pasta, 'entrega_gravada', **rel['contagens'])
     regras = {}
     linhas = ['Entrega gravada: %d arquivo(s) em entrega/aprovados e %d em entrega/reprovados.' % (
         rel['contagens']['aprovados'], rel['contagens']['reprovados'])]
@@ -302,9 +301,8 @@ def _texto_do_valor(valor):
 
 
 def _parametros_entrega(args):
-    from vapt import humano
+    from vapt import arquivos_do_job, estado_do_job, humano
     from vapt.entrega import parametros
-    from vapt.job import nucleo
     from vapt.render import perguntar
     pasta = Path(args.job).resolve()
     try:
@@ -324,9 +322,9 @@ def _parametros_entrega(args):
                          linhas_humanas=['Campo pedido e limpo ao mesmo tempo: %s.' % ', '.join(
                              sorted(set(valores) & set(limpar)))])
     try:
-        with nucleo.Trava(pasta):
+        with estado_do_job.Trava(pasta):
             mudancas = parametros.plano(pasta, args.formato, valores, limpar)
-    except nucleo.ErroJob as e:
+    except estado_do_job.ErroJob as e:
         return _erro_job('parametros-entrega', pasta, e)
     except parametros.ErroParametros as e:
         return _recusa_parametros(pasta, e)
@@ -343,7 +341,7 @@ def _parametros_entrega(args):
                          o_que_fazer='O DA não confirmou. Nada foi gravado em parametros/entrega.json.',
                          linhas_humanas=['Gravação cancelada.'])
     try:
-        with nucleo.Trava(pasta):
+        with estado_do_job.Trava(pasta):
             # a pergunta roda sem a trava: confere de novo e so grava se nada mudou desde o que o DA viu
             if parametros.plano(pasta, args.formato, valores, limpar) != mudancas:
                 return Resultado(comando='parametros-entrega', codigo=int(Codigo.RECUSADO), situacao='recusado',
@@ -352,11 +350,11 @@ def _parametros_entrega(args):
                                              'confirme de novo, com o arquivo de agora.',
                                  linhas_humanas=['O arquivo mudou durante a confirmação.'])
             parametros.gravar(pasta, args.formato, valores, limpar, disparo=disparo)
-    except nucleo.ErroJob as e:
+    except estado_do_job.ErroJob as e:
         return _erro_job('parametros-entrega', pasta, e)
     except parametros.ErroParametros as e:
         return _recusa_parametros(pasta, e)
-    nucleo.registrar_evento(pasta, 'parametros_entrega_gravados', campos=sorted(mudancas))
+    arquivos_do_job.registrar_evento(pasta, 'parametros_entrega_gravados', campos=sorted(mudancas))
     return Resultado(comando='parametros-entrega', situacao='ok', pasta_job=pasta,
                      contagens={'campos_mudados': len(mudancas)},
                      o_que_fazer='Os parâmetros estão em parametros/entrega.json. Quando a mudança muda o arquivo '

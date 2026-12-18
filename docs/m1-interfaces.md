@@ -3590,6 +3590,21 @@ Testes da revisão, em `test_tela_familias_confiaveis.py` (cada um falha com a c
 - no teste dos nomes, a etiqueta do mouse com `pointer-events: none`.
 `test_tela_palco.py`: o teste do palco só para ver abre com "Nomes" ligado, e a etiqueta escondida é conferida pela visibilidade.
 
+## 0.44.1: a trava e o estado do job saem do job (nº261)
+
+Caso: a entrega 2 do plano `plano-c10-2026-12-17.md`.
+
+- `vapt/estado_do_job.py` (módulo solto da camada 0, fora de `vapt/base/` porque a guarda da base só aceita a biblioteca padrão): `ErroJob`, `caminho_estado`, `conferir_job`, `ler_estado`, `Trava` e `pid_da_trava`. Importa só `os`, `Path`, `arquivos_do_job`, `caminhos_do_job` e `resultado.Codigo`. Corpos e textos iguais aos de `job/nucleo.py`, menos quatro linhas que leem `caminhos_do_job.ESTADO` e `caminhos_do_job.TRAVA` no lugar dos apelidos `ARQUIVO_*` do núcleo (mesmos valores).
+- `job/nucleo.py` reexporta os seis nomes (mesmos objetos) e segue dono de `gravar_estado`, `agora`, `registrar_evento`, `ARQUIVO_ESTADO`, `ARQUIVO_TRAVA`, `PASTAS_DO_JOB` e `ESQUEMA_ESTADO`.
+- `ds/__init__.py`, `entrega/__init__.py` e `entrega/nucleo_aprovar.py` importam `estado_do_job` (e `registrar_evento` de `arquivos_do_job`, o mesmo objeto) dentro das funções, onde já importavam o job. Nenhum import subiu ao topo. Os outros importadores do job (fontes, specs, briefing, derivação, render, sugestão, tela) não mudam; os ciclos job-fontes e job-specs ficam para o C8.
+- `estado_do_job` entra na camada 0 de `ORDEM`. `CONHECIDAS` não muda (18): o import `job -> entrega` continua até a próxima entrega.
+- Efeito no rastro: o campo `tipo` do rastro de um `ErroJob` passa de `vapt.job.nucleo.ErroJob` para `vapt.estado_do_job.ErroJob`. Nenhum teste fixa isso.
+- `test_humano_textos_da.py` ganha `estado_do_job` na varredura de `o_que_fazer` sem comando de terminal, para a guarda seguir vendo os textos da trava e de `conferir_job`.
+
+Testes: `test_estado_do_job.py` (25): identidade dos seis nomes e `except` cruzado; recusa de pasta sem `estado.json`, trava com pid, segunda trava recusada (`OCUPADO`), saída, `pid_da_trava`; guarda AST de definição única; guarda de ciclo (`ds` e `entrega` não importam `vapt.job`, com teste do detector); camada 0 e processo novo sem nenhum `vapt.job*`. Divergência assumida: importar `estado_do_job` carrega `contratos` e `jsonschema`, porque `ler_estado` usa `arquivos_do_job`; o teste prende o conjunto igual ao de `arquivos_do_job` mais `estado_do_job` e `resultado`. Prova por sonda: os 7 filhos, `vapt.ds` e `vapt.entrega` carregam os mesmos módulos do HEAD; `vapt.job` ganha só `estado_do_job`. Limites das guardas: a de definição única só vê `class` e `def`; a de ciclo não vê `importlib.import_module` nem `__import__`.
+
+Suíte inteira: 5190 passed, 9 skipped, 15 xfailed, nenhuma falha, em 2h23.
+
 ## 0.44.0: a base do motor e o protocolo do filho (nº260)
 
 Caso: a entrega 1 do plano `plano-c10-2026-12-17.md`.

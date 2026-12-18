@@ -141,7 +141,7 @@ def test_derivacao_nao_importa_render():
 ORDEM = [
     # 0: a base, que nao depende de ninguem acima dela
     ['base', 'limites', 'vocabulario', 'plataforma', 'rastro', 'resultado', 'caminhos_do_job', 'arquivos',
-     'arquivos_do_job', 'contratos', 'humano', 'chromium', 'cor', 'texto', 'layout'],
+     'arquivos_do_job', 'estado_do_job', 'contratos', 'humano', 'chromium', 'cor', 'texto', 'layout'],
     # 1: leem o que vem de fora e guardam o estado do job
     ['leitor', 'fontes', 'specs', 'laudo', 'ds', 'job'],
     # 2: o briefing e a derivacao

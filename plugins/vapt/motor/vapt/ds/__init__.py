@@ -413,7 +413,7 @@ def _sim_nao(v):
 
 
 def _parametros_cor(args):
-    from vapt.job import nucleo
+    from vapt import estado_do_job
     pasta = Path(args.pasta_job).resolve() if args.pasta_job else None
     if pasta is None:
         return Resultado(comando='ds parametros-cor', codigo=int(Codigo.USO), situacao='erro',
@@ -421,7 +421,7 @@ def _parametros_cor(args):
     novos = {'intent': args.intent, 'compensacao_ponto_preto': _sim_nao(args.compensacao_ponto_preto),
              'perfil_embutido_na_saida': _sim_nao(args.perfil_embutido)}
     try:
-        with nucleo.Trava(pasta):
+        with estado_do_job.Trava(pasta):
             atual = ler_parametros(pasta) or {}
             dados = {'esquema': ESQUEMA_PARAMETROS}
             for k in ('intent', 'compensacao_ponto_preto', 'perfil_embutido_na_saida'):
@@ -431,8 +431,8 @@ def _parametros_cor(args):
             if any(v is not None for v in novos.values()):
                 (pasta / ARQUIVO_PARAMETROS.parent).mkdir(exist_ok=True)
                 contratos.gravar(pasta / ARQUIVO_PARAMETROS, dados, ESQUEMA_PARAMETROS)
-                nucleo.registrar_evento(pasta, 'parametros_cor_gravados', n=len(dados) - 1)
-    except nucleo.ErroJob as e:
+                arquivos_do_job.registrar_evento(pasta, 'parametros_cor_gravados', n=len(dados) - 1)
+    except estado_do_job.ErroJob as e:
         return Resultado(comando='ds parametros-cor', codigo=int(e.codigo), situacao=e.situacao,
                          o_que_fazer=e.o_que_fazer, linhas_humanas=[str(e)])
     except contratos.ErroContrato as e:

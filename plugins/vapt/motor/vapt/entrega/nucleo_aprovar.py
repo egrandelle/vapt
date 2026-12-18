@@ -96,8 +96,8 @@ def confirmar(pasta, formatos, antes, disparo, *, sentidos=None, antes_de_gravar
     "aprovar". antes: a vista() que o DA confirmou. antes_de_gravar(): o que a tela grava com a mesma confirmacao
     depois da conferencia e antes da aprovacao (o sentido do giro). ErroAprovar(ERRO_MUDOU) quando algo mudou, sem gravar
     nada. Devolve os registros gravados."""
+    from vapt import arquivos_do_job
     from vapt.entrega import aprovacao, portao
-    from vapt.job import nucleo
     pasta = Path(pasta).resolve()
     nova = conferir(pasta, formatos, sentidos=sentidos)
     mud = mudaram(antes, nova)
@@ -109,7 +109,7 @@ def confirmar(pasta, formatos, antes, disparo, *, sentidos=None, antes_de_gravar
     regs = [aprovacao.registro(fid, job_id, item['atual'], item['final'], disparo)
             for fid, item in nova['formatos'].items()]
     aprovacao.gravar(pasta, regs, job_id, disparo=disparo)
-    nucleo.registrar_evento(pasta, 'aprovacao_gravada', n_formatos=len(regs), meio=disparo.meio)
+    arquivos_do_job.registrar_evento(pasta, 'aprovacao_gravada', n_formatos=len(regs), meio=disparo.meio)
     return regs
 
 

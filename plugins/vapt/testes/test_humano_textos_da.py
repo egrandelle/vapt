@@ -10,9 +10,10 @@ Textos alcancaveis pelo DA, nos modulos deste passo:
   - tela.O_QUE_FAZER_ABERTA e cada tela.O_QUE_FAZER_RECUSA;
   - o FIM da esteira, o o_que_fazer de cada fase da ESTEIRA e os textos de calcular_proxima (fase que falhou, fase que
     ainda nao rodou, job concluido);
-  - os o_que_fazer de job/nucleo.py e job/fases.py, lidos do proprio codigo (ast), menos os erros de uso dos
-    comandos que so o Claude e os testes rodam (job criar, trocar-entrada, remover-entrada: opcao --kv, --fontes,
-    caminho da entrada). Esses ficam listados em SO_DO_CLAUDE, com o motivo.
+  - os o_que_fazer de estado_do_job.py (pasta sem estado, trava ocupada), job/nucleo.py e job/fases.py, lidos do
+    proprio codigo (ast), menos os erros de uso dos comandos que so o Claude e os testes rodam (job criar,
+    trocar-entrada, remover-entrada: opcao --kv, --fontes, caminho da entrada). Esses ficam listados em
+    SO_DO_CLAUDE, com o motivo.
 
 M7c, ajuste terminal (resposta do Duda ao ponto 8, 13/11): a varredura do fim deste arquivo cobre todo texto de todo
 modulo do motor e o envelope de cada comando numa pasta que nao e job (docs/m1-interfaces.md, "M7c, ajuste terminal").
@@ -25,7 +26,7 @@ from pathlib import Path
 import pytest
 
 from apoio.job import RAIZ_PLUGIN
-from vapt import humano, tela
+from vapt import estado_do_job, humano, tela
 from vapt.job import fases as mod_fases
 from vapt.job import nucleo
 from vapt.job.nucleo import ErroJob
@@ -163,7 +164,7 @@ def _o_que_fazer_do_codigo(modulo):
     return saida
 
 
-@pytest.mark.parametrize('modulo', [humano, tela, mod_fases, nucleo], ids=lambda m: m.__name__)
+@pytest.mark.parametrize('modulo', [humano, tela, mod_fases, nucleo, estado_do_job], ids=lambda m: m.__name__)
 def test_codigo_sem_o_que_fazer_com_comando_de_terminal(modulo):
     achados = [(r, s, _problemas(s)) for r, s in _o_que_fazer_do_codigo(modulo) if _problemas(s)]
     assert achados == []
@@ -178,6 +179,10 @@ def test_a_varredura_acha_um_comando_de_terminal():
     # a varredura do nucleo ve os textos de fase e o FIM
     vistos = [s for _r, s in _o_que_fazer_do_codigo(nucleo)]
     assert any('falhou' in s for s in vistos)
+    # a varredura do estado do job ve o o_que_fazer da pasta sem estado e o da trava
+    vistos_estado = [s for _r, s in _o_que_fazer_do_codigo(estado_do_job)]
+    assert any(s.startswith('Confira a pasta do job') for s in vistos_estado)
+    assert any(s.startswith('Espere o outro comando terminar') for s in vistos_estado)
 
 
 # ------------------------------------------------------------------ docs
