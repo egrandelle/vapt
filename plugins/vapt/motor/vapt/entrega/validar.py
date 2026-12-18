@@ -30,8 +30,8 @@ entrega/aprovados (destino()). O formato que o encoder recusou por decisao ou fo
 no relatorio em reprovados com a regra e a sugestao, sem arquivo (item_sem_arquivo; sha256 nulo). Dois formatos com o
 mesmo nome de arquivo (casefold) saem com o id do formato, com aviso (nomes_dos_arquivos).
 
-invalidar() tira a entrega atual de cena quando uma entrada do job muda: ela vai inteira para
-entrega/anteriores/<carimbo>-invalidada/, nunca e apagada.
+invalidar() (vapt.arquivos_da_entrega, que o job usa sem importar a entrega) tira a entrega atual de cena quando uma
+entrada do job muda: ela vai inteira para entrega/anteriores/<carimbo>-invalidada/, nunca e apagada.
 
 gravar() monta a entrega inteira numa pasta temporaria dentro de entrega/ (os arquivos e o relatorio-entrega.json),
 confere essa pasta como o conferir-entrega confere (hashes, roteamento e nenhum arquivo de fonte, nº 143) e troca: a
@@ -55,19 +55,16 @@ from datetime import datetime
 from pathlib import Path
 
 from vapt import arquivos, contratos, humano, limites, rastro
+from vapt.arquivos_da_entrega import (  # noqa: F401 - os mesmos objetos, para os chamadores e os testes
+    APROVADOS, ARQUIVO_RELATORIO, CARIMBO, ITENS_DA_ENTREGA, PASTA_ANTERIORES, PASTA_ENTREGA, REPROVADOS,
+    SUFIXO_INVALIDADA, invalidar)
+from vapt.arquivos_da_entrega import pasta_anterior as _pasta_anterior
 from vapt.entrega import codificar
 from vapt.entrega import relatorio as mod_relatorio
 from vapt.vocabulario import tipos_de_arquivo as vtip
 
 ESQUEMA = 'relatorio-entrega/1'
-PASTA_ENTREGA = Path('entrega')
-PASTA_ANTERIORES = 'anteriores'
-ARQUIVO_RELATORIO = 'relatorio-entrega.json'
-APROVADOS, REPROVADOS = 'aprovados', 'reprovados'
-# a entrega velha sai nesta ordem (o relatorio primeiro); a nova entra na ordem inversa (o relatorio por ultimo)
-ITENS_DA_ENTREGA = (ARQUIVO_RELATORIO, APROVADOS, REPROVADOS)
 SUFIXO_VALIDO = re.compile(r'^[A-Za-z0-9._-]*$')
-CARIMBO = re.compile(r'^[0-9]{8}T[0-9]{6}[+-][0-9]{4}$')
 CAMPOS_DE_COR = ('intent', 'compensacao_ponto_preto', 'perfil_embutido_na_saida')
 CAMPOS_DA_CONVERSAO = ('intent', 'compensacao_ponto_preto')
 
@@ -176,7 +173,6 @@ SUGESTOES.update({
 })
 FONTE_ENCODER = {'tipo': 'decisao', 'arquivo': 'decisoes-v1.md',
                  'secao': '04/11/2026: decisões do M6, bloco de parâmetros (transparência, teto e borda)'}
-SUFIXO_INVALIDADA = '-invalidada'
 
 
 class ErroEntrega(Exception):
@@ -673,22 +669,6 @@ def _apagar(caminho):
     caminho.rmdir()
 
 
-def _pasta_anterior(raiz, carimbo_novo, sufixo=''):
-    """entrega/anteriores/<carimbo da entrega que sai><sufixo> (o do relatorio dela; sem relatorio legivel, o desta
-    entrega com o sufixo -sem-relatorio), sem sobrescrever uma pasta que ja existe."""
-    try:
-        velho = arquivos.ler_json(raiz / ARQUIVO_RELATORIO).get('carimbo')
-    except (OSError, ValueError, AttributeError):
-        velho = None
-    nome = (velho if isinstance(velho, str) and CARIMBO.match(velho) else '%s-sem-relatorio' % carimbo_novo) + sufixo
-    base = raiz / PASTA_ANTERIORES / nome
-    destino_, k = base, 1
-    while destino_.exists():
-        k += 1
-        destino_ = base.with_name('%s-%d' % (nome, k))
-    return destino_
-
-
 def _trocar(raiz, nova, carimbo_novo):
     velhos = [n for n in ITENS_DA_ENTREGA if (raiz / n).exists()]
     anterior = _pasta_anterior(raiz, carimbo_novo) if velhos else None
@@ -712,36 +692,6 @@ def _trocar(raiz, nova, carimbo_novo):
                 d.rmdir()
         raise
     return anterior
-
-
-def invalidar(pasta):
-    """Tira a entrega atual de cena sem apagar nada (uma entrada do job mudou: nucleo.invalidar_render). O relatorio
-    (primeiro, entao a entrega deixa de valer antes de sair), aprovados, reprovados e o manifesto-licenca.json da raiz
-    vao para entrega/anteriores/<carimbo>-invalidada/, cada um com os.replace; se um falha (arquivo aberto no Windows),
-    os passos feitos voltam e o OSError sobe. Devolve a pasta, ou None sem entrega."""
-    pasta = Path(pasta)
-    raiz = pasta / PASTA_ENTREGA
-    itens = [(raiz / n, n) for n in ITENS_DA_ENTREGA if (raiz / n).exists()]
-    man = pasta / mod_relatorio.ARQUIVO_MANIFESTO
-    if man.exists():
-        itens.append((man, man.name))
-    if not itens:
-        return None
-    destino_ = _pasta_anterior(raiz, datetime.now().astimezone().strftime('%Y%m%dT%H%M%S%z'), SUFIXO_INVALIDADA)
-    destino_.mkdir(parents=True)
-    movidos = []
-    try:
-        for de, n in itens:
-            os.replace(de, destino_ / n)
-            movidos.append((de, n))
-    except OSError:
-        for de, n in reversed(movidos):
-            os.replace(destino_ / n, de)
-        for d in (destino_, destino_.parent):
-            if not any(d.iterdir()):
-                d.rmdir()
-        raise
-    return destino_
 
 
 def gravar(pasta, itens, job_id, *, disparo):

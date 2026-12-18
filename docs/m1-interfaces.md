@@ -3590,6 +3590,23 @@ Testes da revisão, em `test_tela_familias_confiaveis.py` (cada um falha com a c
 - no teste dos nomes, a etiqueta do mouse com `pointer-events: none`.
 `test_tela_palco.py`: o teste do palco só para ver abre com "Nomes" ligado, e a etiqueta escondida é conferida pela visibilidade.
 
+## 0.44.2: a invalidação da entrega sai do job (nº262)
+
+Caso: a entrega 3 do plano `plano-c10-2026-12-17.md`.
+
+- `vapt/arquivos_da_entrega.py` (módulo solto da camada 0): `pasta_anterior`, `invalidar`, `apagar_previa_e_aprovacao` e as constantes `PASTA_ENTREGA`, `PASTA_ANTERIORES`, `PASTA_PREVIA`, `ARQUIVO_APROVACAO`, `ARQUIVO_RELATORIO`, `APROVADOS`, `REPROVADOS`, `ITENS_DA_ENTREGA`, `SUFIXO_INVALIDADA` e `CARIMBO`. Importa só `os`, `re`, `datetime`, `Path`, `arquivos` e `caminhos_do_job`. É o único lugar dos literais `'anteriores'` e `'aprovacao.json'` (eram dois `'anteriores'`).
+- Corpos iguais aos do HEAD. `invalidar` muda duas linhas: lê `caminhos_do_job.MANIFESTO_LICENCA` no lugar de `mod_relatorio.ARQUIVO_MANIFESTO` (mesmo objeto) e chama `pasta_anterior`. `apagar_previa_e_aprovacao` é o corpo do `try` que estava em `job/nucleo._invalidar_entrega`.
+- `entrega/validar.py` e `entrega/aprovacao.py` importam os nomes do dono e expõem os mesmos objetos (`_pasta_anterior` é apelido de `pasta_anterior`). `_trocar` e o resto de `validar` ficam onde estão. Os testes que trocam `validar.os.replace` seguem agindo no `os` global e chegam ao código novo.
+- `job/nucleo._invalidar_entrega` chama o dono por import dentro da função e guarda o `ErroJob` com o texto e o `o_que_fazer` de antes. Não sobra import de `vapt.entrega` em `vapt/job/`.
+- `arquivos_da_entrega` entra na camada 0 de `ORDEM`. A linha `('job/nucleo.py', 'entrega'): 2` sai de `CONHECIDAS`, que cai de 18 para 16.
+- Módulos carregados: os 7 filhos, `vapt.ds`, `vapt.entrega`, `vapt.job` e `vapt.job.nucleo` carregam os mesmos módulos do HEAD no import. `vapt.entrega.validar` e `vapt.entrega.aprovacao` ganham só `vapt.arquivos_da_entrega`. Chamar `_invalidar_entrega` num processo novo deixa de carregar `entrega`, `humano`, `limites` e `vocabulario`; carrega só o dono.
+
+Testes: `test_invalidacao_da_entrega.py` (52). Parte 1, de caracterização, escrita contra os nomes públicos do HEAD e conferida numa cópia do commit 55b4a3c: sem entrega devolve `None`; ordem dos passos e manifesto; nomes das pastas (`-invalidada`, `-sem-relatorio`, `-2` e `-3`); manifesto sozinho na raiz; desfazer no meio e o `OSError` que sobe; o `ErroJob` com seu texto; prévia e aprovação somente leitura apagadas. Parte 2, de identidade e guarda: os 14 apelidos, definição única e literais por AST, o job não importa a entrega, o dono só usa a biblioteca padrão e a camada 0, e um processo novo que não carrega job, entrega, contratos nem `jsonschema`. Mutações na cópia: 62, e a conferência fechou o único furo médio (manifesto sozinho).
+
+Limites: a guarda de import do job só vê `import` estático, não `importlib.import_module`. Os testes de arquivo somente leitura dependem de o Windows recusar o `unlink`. A falha do próprio desfazer não tem teste. A igualdade exata do conjunto carregado no teste do processo novo quebra se `arquivos` ou `caminhos_do_job` ganharem outro import de camada 0.
+
+Suíte inteira: 5243 passed, 9 skipped, 15 xfailed, nenhuma falha, em 2h16.
+
 ## 0.44.1: a trava e o estado do job saem do job (nº261)
 
 Caso: a entrega 2 do plano `plano-c10-2026-12-17.md`.

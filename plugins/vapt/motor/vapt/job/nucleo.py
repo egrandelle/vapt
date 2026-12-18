@@ -607,36 +607,24 @@ def invalidar_render(pasta):
 
 def _invalidar_entrega(pasta):
     """Sem o master, cai tambem o que veio dele. A entrega atual (o relatorio, aprovados, reprovados e o manifesto da
-    raiz) nao e apagada: vai inteira para entrega/anteriores/<carimbo>-invalidada/ (vapt.entrega.validar.invalidar),
+    raiz) nao e apagada: vai inteira para entrega/anteriores/<carimbo>-invalidada/ (vapt.arquivos_da_entrega.invalidar),
     como o registro do que foi para o veiculo. A previa da aprovacao (entrega/previa/) e a aprovacao
     (briefing/aprovacao.json) sao apagadas. As entregas anteriores ficam.
 
     trocar_entrada e remover_entrada chamam isto antes de mexer na entrada: arquivo da entrega aberto (no Windows, o
     os.replace e o unlink falham) vira ErroJob com a entrada ainda intacta. Depois disso, a chamada de invalidar_render
     nao acha mais nada para mexer."""
-    from vapt.entrega import aprovacao, validar
+    from vapt import arquivos_da_entrega
     erro = ErroJob('Um arquivo de entrega/ está aberto em outro programa: a entrega atual não pôde ser guardada em '
                    'entrega/anteriores/ e nada mudou no job.',
                    o_que_fazer='Feche os arquivos de entrega/ (e o manifesto-licenca.json) e peça ao Claude para tentar '
                                'de novo.')
     try:
-        validar.invalidar(pasta)
+        arquivos_da_entrega.invalidar(pasta)
     except OSError:
         raise erro from None
-    previa = Path(pasta) / aprovacao.PASTA_PREVIA
-    arq = Path(pasta) / aprovacao.ARQUIVO
     try:
-        if previa.is_dir():
-            for q in sorted(previa.rglob('*'), reverse=True):
-                if q.is_dir():
-                    q.rmdir()
-                else:
-                    tornar_gravavel(q)
-                    q.unlink()
-            previa.rmdir()
-        if arq.exists():
-            tornar_gravavel(arq)
-            arq.unlink()
+        arquivos_da_entrega.apagar_previa_e_aprovacao(pasta)
     except OSError:
         raise erro from None
 

@@ -24,15 +24,13 @@ import json
 from pathlib import Path
 
 from vapt import arquivos, contratos, humano
+from vapt.arquivos_da_entrega import ARQUIVO_APROVACAO as ARQUIVO
+from vapt.arquivos_da_entrega import PASTA_ANTERIORES, PASTA_ENTREGA, PASTA_PREVIA  # noqa: F401 - os mesmos objetos
 
 ESQUEMA = 'aprovacao/2'
 # a de antes do M7b (com o sha do briefing inteiro): ler() a aceita, e o portao a conta como aprovacao caida
 # (aprovacao_antiga); gravar() nao a carrega para o arquivo novo
 ESQUEMA_ANTIGO = 'aprovacao/1'
-ARQUIVO = Path('briefing') / 'aprovacao.json'
-PASTA_ENTREGA = Path('entrega')
-PASTA_ANTERIORES = 'anteriores'
-PASTA_PREVIA = PASTA_ENTREGA / 'previa'
 # os hashes que o registro guarda e o portao mede de novo (vapt.entrega.portao, atual de cada formato)
 HASHES = ('impressao_formato', 'master_sha256', 'render_json_sha256', 'contrato_sha256')
 

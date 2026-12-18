@@ -2,6 +2,15 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.44.2 (18/12/2026): A invalidação da entrega sai do job
+
+Terceira entrega do plano do C10. Nada muda para o DA.
+
+- Quando uma entrada do job muda, a entrega atual vai para `entrega/anteriores/` e a prévia e a aprovação são apagadas. Esse trabalho passa a morar em `vapt/arquivos_da_entrega.py`, na camada de baixo do motor. Os textos e a ordem dos passos são os mesmos.
+- A entrega e a aprovação continuam oferecendo os mesmos nomes, e eles apontam para os mesmos objetos.
+- O job deixa de importar a entrega. Cai o último import do job para a entrega.
+- Um teste novo cobre a invalidação inteira, e outro falha se o job voltar a importar a entrega.
+
 ## 0.44.1 (18/12/2026): A trava e o estado do job saem do job
 
 Segunda entrega do plano do C10. Nada muda para o DA.
