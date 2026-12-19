@@ -73,6 +73,17 @@ ARGUMENTOS_JANELA = ARGUMENTOS + ('--no-proxy-server', '--disable-breakpad', '--
 # primeira vez, antes de o DA escolher o tema. So a janela: o headless da medida e do render fica como estava
 OPCOES_JANELA = {'headless': False, 'no_viewport': True, 'accept_downloads': False, 'service_workers': 'block',
                  'color_scheme': 'null'}
+# as opcoes do launch_persistent_context de cada uso do Chromium (lancar). medida: conferir; render: imprimir; aberto:
+# o Chromium aberto da tela (vapt.chromium.aberto), que passa o artifacts_dir a parte porque ele mora no perfil;
+# janela: a janela da tela (Janela). Cada uso tem as suas flags e a sua janela de pagina, e a medida e o render nunca
+# usam as da janela: o binario e as flags mudam o desenho do texto
+LANCAMENTOS = {
+    'medida': {'headless': True, 'args': ARGUMENTOS, 'viewport': JANELA_MEDIDA, 'device_scale_factor': 1},
+    'render': {'headless': True, 'args': ARGUMENTOS_RENDER, 'device_scale_factor': 1},
+    'aberto': {'headless': True, 'args': ARGUMENTOS, 'viewport': JANELA_MEDIDA, 'device_scale_factor': 1,
+               'accept_downloads': False},
+    'janela': {'args': ARGUMENTOS_JANELA, **OPCOES_JANELA},
+}
 PREFIXO_PERFIL_TELA = 'dsd-tela-'
 PREFIXO_NASCIMENTO = 'dsd-nasce-'
 NOME_DONO = 'dsd-dono.json'
@@ -117,6 +128,19 @@ def versao_playwright():
         return None
 
 
+def lancar(pw, perfil, uso, tempo_ms, **extra):
+    """O contexto persistente do Chromium no perfil, com as opcoes do uso (LANCAMENTOS) mais as de extra.
+
+    pw e o Playwright ja iniciado. Quem chama cuida do ciclo do Playwright, do set_default_timeout, do erro e do fecho.
+    args e viewport vao em lista e dicionario novos a cada chamada, e o Playwright nunca recebe as constantes do
+    modulo. Uso desconhecido levanta KeyError sem chamar o Playwright."""
+    opcoes = dict(LANCAMENTOS[uso])
+    opcoes['args'] = list(opcoes['args'])
+    if 'viewport' in opcoes:
+        opcoes['viewport'] = dict(opcoes['viewport'])
+    return pw.chromium.launch_persistent_context(str(perfil), timeout=tempo_ms, **opcoes, **extra)
+
+
 def conferir(url_entrada, perfil, familias, ids_cdp):
     """Abre a pagina, mede e consulta o CDP. Devolve {'chromium', 'playwright', 'status', 'larguras', 'tintas', 'cdp'}.
 
@@ -133,9 +157,7 @@ def conferir(url_entrada, perfil, familias, ids_cdp):
         raise ErroNavegador('O Playwright não está instalado no ambiente do motor.') from None
     try:
         with sync_playwright() as pw:
-            ctx = pw.chromium.launch_persistent_context(str(perfil), headless=True, args=list(ARGUMENTOS),
-                                                        viewport=dict(JANELA_MEDIDA), device_scale_factor=1,
-                                                        timeout=tempo_ms)
+            ctx = lancar(pw, perfil, 'medida', tempo_ms)
             try:
                 ctx.set_default_timeout(tempo_ms)
                 pg = ctx.pages[0] if ctx.pages else ctx.new_page()
@@ -205,8 +227,7 @@ def imprimir(url_entrada, url_pagina, perfil, familias, paginas, depois=None):
     saida = {}
     try:
         with sync_playwright() as pw:
-            ctx = pw.chromium.launch_persistent_context(str(perfil), headless=True, args=list(ARGUMENTOS_RENDER),
-                                                        device_scale_factor=1, timeout=tempo_ms)
+            ctx = lancar(pw, perfil, 'render', tempo_ms)
             try:
                 ctx.set_default_timeout(tempo_ms)
                 pg = ctx.pages[0] if ctx.pages else ctx.new_page()
@@ -440,8 +461,7 @@ class Janela:
             raise ErroNavegador('O Playwright não está instalado no ambiente do motor.') from None
         try:
             self._pw = sync_playwright().start()
-            self.ctx = self._pw.chromium.launch_persistent_context(str(self.perfil), args=list(ARGUMENTOS_JANELA),
-                                                                   timeout=tempo_ms, **OPCOES_JANELA)
+            self.ctx = lancar(self._pw, self.perfil, 'janela', tempo_ms)
             self.ctx.set_default_timeout(tempo_ms)
             produto = self.ctx.new_cdp_session(self.pagina()).send('Browser.getVersion').get('product') or ''
             self.versao = produto.rsplit('/', 1)[-1] or None

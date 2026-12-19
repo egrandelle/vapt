@@ -2,6 +2,14 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.44.4 (19/12/2026): Um lançador só para o Chromium do Playwright
+
+Quinta e última entrega do plano do C10. Nada muda para o DA.
+
+- Os quatro jeitos de abrir o Chromium (a medida, o render, o Chromium aberto da tela e a janela da tela) passam por uma função só, `lancar`, em `vapt/chromium/navegador.py`. Uma tabela guarda as opções de cada uso, com os mesmos valores de antes: as mesmas flags, a mesma janela de página, o mesmo binário. Nenhum pixel nem medida muda.
+- O resto de cada abertura fica onde estava: o ciclo do Playwright, o tempo máximo, o erro, o rastro e o fecho.
+- Um teste novo prova, com um Playwright falso, que cada uso abre com as mesmas opções, na mesma ordem de chamadas, e que o Chromium que não abre dá o mesmo erro e fecha do mesmo jeito.
+
 ## 0.44.3 (18/12/2026): O modo envelope e o detector de segredos descem para a base
 
 Quarta entrega do plano do C10. Nada muda para o DA.

@@ -149,12 +149,8 @@ class _Fio(threading.Thread):
                 self.pw = sync_playwright().start()
                 self.driver = _driver(self.pw)
             self.perfil = navegador.perfil_tela(self.dono.pasta_temp)
-            self.ctx = self.pw.chromium.launch_persistent_context(str(self.perfil), headless=True,
-                                                                  args=list(navegador.ARGUMENTOS),
-                                                                  viewport=dict(navegador.JANELA_MEDIDA),
-                                                                  device_scale_factor=1, timeout=tempo_ms,
-                                                                  accept_downloads=False,
-                                                                  artifacts_dir=str(self.perfil / PASTA_ARTEFATOS))
+            self.ctx = navegador.lancar(self.pw, self.perfil, 'aberto', tempo_ms,
+                                        artifacts_dir=str(self.perfil / PASTA_ARTEFATOS))
             if self.driver is not None:
                 self.chromium = [(p, processos.identidade(p)) for p, _nome in processos.descendentes(self.driver[0])]
             self.ctx.set_default_timeout(tempo_ms)

@@ -3590,6 +3590,22 @@ Testes da revisão, em `test_tela_familias_confiaveis.py` (cada um falha com a c
 - no teste dos nomes, a etiqueta do mouse com `pointer-events: none`.
 `test_tela_palco.py`: o teste do palco só para ver abre com "Nomes" ligado, e a etiqueta escondida é conferida pela visibilidade.
 
+## 0.44.4: um lançador só para o Chromium do Playwright (nº264)
+
+Caso: a entrega 5 do plano `plano-c10-2026-12-17.md`.
+
+- `chromium/navegador.py` ganha `LANCAMENTOS`, a tabela das opções de `launch_persistent_context` de cada uso: `medida` (`conferir`: `headless=True`, `ARGUMENTOS`, viewport `JANELA_MEDIDA`, `device_scale_factor=1`), `render` (`imprimir`: `headless=True`, `ARGUMENTOS_RENDER`, `device_scale_factor=1`, sem viewport), `aberto` (`aberto._Fio._abrir`: as da medida mais `accept_downloads=False`) e `janela` (`Janela._abrir`: `ARGUMENTOS_JANELA` e `OPCOES_JANELA`).
+- `lancar(pw, perfil, uso, tempo_ms, **extra)` recebe o Playwright já iniciado e chama `pw.chromium.launch_persistent_context(str(perfil), timeout=tempo_ms, **opcoes, **extra)`. `args` e `viewport` saem em lista e dicionário novos a cada chamada, e o Playwright nunca recebe as constantes do módulo. Uso desconhecido levanta `KeyError` sem chamar o Playwright. O aberto passa `artifacts_dir` em `extra`, porque ele mora no perfil.
+- Nos quatro chamadores só a linha do launch mudou. Ficam com cada um: o ciclo do Playwright (`with sync_playwright()` ou `.start()`), o import preguiçoso com a mensagem de `ImportError`, o `set_default_timeout` (no aberto, o retrato dos processos do driver fica entre o launch e ele), o `try/except` e o tipo capturado, a mensagem, o rastro, o fecho e a amarra. O módulo não muda de lugar: `ErroNavegador` e os rótulos de rastro seguem os mesmos.
+- Kwargs gravados por um Playwright falso numa cópia do commit b4916e6 e na árvore: iguais em valor, tipo e ausência nos quatro usos (perfil em `str`, timeout `float`, `args` em lista). Só muda a ordem das chaves no dicionário da chamada, que o Playwright não vê. A sequência de chamadas ao contexto também é igual, no caminho feliz e no launch que falha.
+- `test_camadas_do_motor` não muda: `CONHECIDAS` segue 14.
+
+Testes: `test_lancador_do_playwright.py` (21): os kwargs de cada um dos quatro chamadores contra os valores escritos no teste, a sequência de chamadas, listas e dicionários novos a cada chamada (mexer no que uma chamada recebeu não muda a seguinte nem a tabela), o launch que falha (mesmo `ErroNavegador`, mesma mensagem, `from None`, mesmo fecho e, no aberto, o rastro `aberto_nao_abriu` com o erro do próprio Playwright), `KeyError` para uso desconhecido e uma guarda por AST: `launch_persistent_context` aparece uma vez só no motor. A parte dos chamadores passa também contra uma cópia do commit b4916e6. Mutações em cópia: 36, todas derrubam testes. Os testes que abrem o Chromium de verdade passam (`test_render` com o autoteste, `test_medida_quebras_aberto`, `test_tela_janela`, `test_fontes`, `test_doctor`), e a rede de caracterização não foi regravada. Três revisões (comportamento, estrutura e testes) e uma conferência; o furo médio (nada pegava o caminho de erro do launch) ganhou o teste do launch que falha.
+
+Limites: quando o launch falha no aberto, a lista de quadros do rastro ganha o quadro de `lancar`; `onde`, evento e tipo não mudam. `LANCAMENTOS['janela']` copia `OPCOES_JANELA` quando o módulo carrega, e ninguém muda essas constantes em tempo de execução. A guarda por AST vê o nome escrito, não um `getattr` com nome montado. O `browser.new_context` de cada medida do aberto segue com os seus kwargs. Ficam para depois, cada um com o seu sim: o laço de CDP repetido em `medir_na_pagina` e `imprimir`, a guarda do `close` na medida fria e no render, e `accept_downloads` e `artifacts_dir` nesses dois.
+
+Suíte inteira: 5333 passed, 9 skipped, 15 xfailed, nenhuma falha, em 2h13.
+
 ## 0.44.3: o modo envelope e o detector de segredos descem para a base (nº263)
 
 Caso: a entrega 4 do plano `plano-c10-2026-12-17.md`.
