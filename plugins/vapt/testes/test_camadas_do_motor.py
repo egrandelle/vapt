@@ -141,8 +141,8 @@ def test_derivacao_nao_importa_render():
 ORDEM = [
     # 0: a base, que nao depende de ninguem acima dela
     ['base', 'limites', 'vocabulario', 'plataforma', 'rastro', 'resultado', 'caminhos_do_job', 'arquivos',
-     'arquivos_do_job', 'arquivos_da_entrega', 'estado_do_job', 'contratos', 'humano', 'chromium', 'cor', 'texto',
-     'layout'],
+     'arquivos_do_job', 'arquivos_da_entrega', 'estado_do_job', 'modo_envelope', 'segredos', 'contratos', 'humano',
+     'chromium', 'cor', 'texto', 'layout'],
     # 1: leem o que vem de fora e guardam o estado do job
     ['leitor', 'fontes', 'specs', 'laudo', 'ds', 'job'],
     # 2: o briefing e a derivacao
@@ -165,11 +165,9 @@ CONHECIDAS = {
     ('briefing/salvar.py', 'tela'): 6,  # rascunho, estado, funcoes e a previa gravada, lidos ao montar
     ('briefing/salvar.py', 'sugestao'): 1,  # a medicao do acerto, que falha sem parar o salvar
     ('fontes/__init__.py', 'sugestao'): 1,  # o comando que le o laudo e grava o pacote do modelo
-    ('humano.py', 'cli'): 1,  # le o modo de envelope da CLI dentro da funcao
     ('leitor/__init__.py', 'sugestao'): 2,  # grava o pacote do modelo e monta o conteudo do resultado
     ('render/execucao.py', 'entrega'): 1,  # o portao da entrega, dentro da funcao
     ('specs/importar.py', 'sugestao'): 1,  # grava o pacote de specs para o modelo
-    ('specs/modelo.py', 'sugestao'): 1,  # o detector de segredos, carregado na chamada
     # processo filho: importa depois que o isolador de memoria libera
     ('cor/filho.py', 'leitor'): 1,
 }

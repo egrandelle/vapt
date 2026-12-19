@@ -839,7 +839,7 @@ LINHAS_ANTIGAS_COM_TETO = ('"PY" -I -B -m vapt --envelope --teto-modo-dados a jo
 
 
 @pytest.mark.parametrize('com_pasta', [False, True])
-def test_linha_antiga_com_biblioteca_e_recusada_pelo_analisador(tmp_path, monkeypatch, com_pasta):
+def test_linha_antiga_com_biblioteca_e_recusada_pelo_analisador(tmp_path, com_pasta):
     """A compat da 0.19.x saiu na 0.20.1 (nº213, 3; nº223): a linha da skill antiga em cache com --biblioteca, vazia
     ou com a pasta, da erro de uso no analisador do motor."""
     bib = tmp_path / 'bib'
@@ -850,18 +850,16 @@ def test_linha_antiga_com_biblioteca_e_recusada_pelo_analisador(tmp_path, monkey
                    LINHA_ANTIGA_DA_TELA)
     partes = shlex.split(linha, posix=True)
     assert partes[:5] == [sys.executable, '-I', '-B', '-m', 'vapt'], partes
-    # fora do modo envelope (o principal liga o modo na classe), o erro de uso do argparse
-    monkeypatch.setattr(cli._Analisador, 'modo_envelope', False)
+    # fora do modo envelope (o conftest o desliga em cada teste), o erro de uso do argparse
     with pytest.raises(SystemExit):
         cli.montar_analisador().parse_args(partes[5:])
 
 
 @pytest.mark.parametrize('linha', LINHAS_ANTIGAS_COM_TETO)
-def test_linha_antiga_com_teto_ou_modo_e_recusada_pelo_analisador(tmp_path, monkeypatch, linha):
+def test_linha_antiga_com_teto_ou_modo_e_recusada_pelo_analisador(tmp_path, linha):
     """0.23.0 (nº229): a skill antiga em cache, com --teto-modo-dados ou job criar --modo-dados, da erro de uso no
     analisador do motor."""
     partes = shlex.split(_trocar(linha, _valores(tmp_path)), posix=True)
     assert partes[:5] == [sys.executable, '-I', '-B', '-m', 'vapt'], partes
-    monkeypatch.setattr(cli._Analisador, 'modo_envelope', False)
     with pytest.raises(SystemExit):
         cli.montar_analisador().parse_args(partes[5:])

@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
 """Detector de segredos: padroes do registro, normalizacao, achado sem trecho e arquivo do DA."""
 import json
+from pathlib import Path
 
 import pytest
 
-from vapt import contratos, limites
-from vapt.sugestao import segredos
+from vapt import contratos, limites, segredos
 from apoio.sugestao import segredos_falsos, valor_rotulado
 
 NOME_ROTULADO = 'valor rotulado como segredo'
@@ -102,3 +102,126 @@ def test_linhas_para_o_da_nao_mostram_o_trecho():
     linhas = segredos.linhas_para_o_da([achado])
     assert len(linhas) == 1 and 'camada 4' in linhas[0].lower() and segredo not in linhas[0]
     assert chr(0x2014) not in linhas[0] and chr(0x2013) not in linhas[0]
+
+
+# ------------------------------------------------------------------ o comportamento publico, linha a linha
+def test_nomes_e_caminho_do_arquivo_do_da():
+    assert segredos.ID_PADROES == 'segredos.padroes'
+    assert segredos.CONTRATO_BLOQUEIOS == 'segredos-bloqueados/1'
+    assert segredos.ARQUIVO_BLOQUEIOS == Path('sugestoes') / 'segredos-bloqueados.json'
+    assert segredos.ARQUIVO_BLOQUEIOS.as_posix() == 'sugestoes/segredos-bloqueados.json'
+
+
+def test_padroes_do_registro_sao_lidos_uma_vez_por_processo():
+    segredos.padroes_do_registro.cache_clear()
+    primeiro = segredos.padroes_do_registro()
+    assert segredos.padroes_do_registro() is primeiro
+    info = segredos.padroes_do_registro.cache_info()
+    assert (info.misses, info.hits) == (1, 1)
+    assert isinstance(primeiro, tuple) and primeiro
+    assert all(isinstance(p, segredos.Padrao) for p in primeiro)
+    assert segredos.Detector().padroes is primeiro
+    assert segredos.detector_padrao().padroes is primeiro
+
+
+def test_detector_aceita_itens_do_registro_e_padroes_prontos():
+    itens = [{'nome': 'um', 'regex': 'abc+'}, {'nome': 'dois', 'regex': r'x(?P<valor>\d+)'}]
+    do_registro = segredos.Detector(itens)
+    assert [p.nome for p in do_registro.padroes] == ['um', 'dois']
+    prontos = segredos.Detector(segredos.compilar(itens))
+    assert [p.nome for p in prontos.padroes] == ['um', 'dois']
+    assert segredos.Detector([]).padroes == ()
+    assert do_registro.procurar('xx abcc x1234') == [('dois', segredos.entropia_bits('1234')),
+                                                     ('um', segredos.entropia_bits('abcc'))]
+
+
+def test_procurar_so_olha_texto_e_nunca_devolve_o_trecho():
+    det = segredos.Detector([{'nome': 'um', 'regex': 'segredo'}])
+    for nao_texto in (None, '', 12, b'segredo', ['segredo']):
+        assert det.procurar(nao_texto) == []
+        assert det.tem_segredo(nao_texto) is False
+    assert det.procurar('um segredo') == [('um', segredos.entropia_bits('segredo'))]
+    assert det.tem_segredo('um segredo') is True
+
+
+def test_normalizar_tira_largura_zero_e_aplica_nfkc():
+    assert segredos.normalizar('a\u200bb\u00adc\ufeff') == 'abc'
+    assert segredos.normalizar('\uff21\uff22\uff11') == 'AB1'
+    det = segredos.Detector([{'nome': 'um', 'regex': 'AB1'}])
+    assert [n for n, _ in det.procurar('\uff21\uff22\uff11')] == ['um']
+
+
+def test_achado_junta_e_serializa_sem_trecho():
+    a = segredos.Achado(origem='camada', layer_id=2, campos={'nome'}, padroes={'p1'}, entropia_bits=1.23456)
+    a.juntar(segredos.Achado(origem='camada', layer_id=2, campos={'textos'}, padroes={'p2'}, entropia_bits=3.14159))
+    a.juntar(segredos.Achado(origem='camada', layer_id=2, campos={'textos'}, padroes={'p2'}))
+    assert a.para_json() == {'origem': 'camada', 'layer_id': 2, 'campos': ['nome', 'textos'],
+                             'padroes': ['p1', 'p2'], 'entropia_bits': 3.142}
+    sem_medida = segredos.Achado(origem='quadro')
+    assert sem_medida.para_json() == {'origem': 'quadro', 'layer_id': None, 'campos': [], 'padroes': [],
+                                      'entropia_bits': None}
+
+
+def test_achado_em_varre_campos_e_listas_e_devolve_none_sem_achado():
+    det = segredos.Detector([{'nome': 'um', 'regex': 'segredo'}])
+    assert det.achado_em('camada', 1, {'nome': 'limpo', 'textos': ['limpo', 'outro']}) is None
+    achado = det.achado_em('fonte', None, {'nome': 'segredo', 'textos': ['a', 'um segredo'], 'arquivo': ('x',)})
+    assert (achado.origem, achado.layer_id, achado.campos, achado.padroes) == ('fonte', None, {'nome', 'textos'},
+                                                                              {'um'})
+
+
+def test_gravar_bloqueios_sem_pasta_ou_sem_achado_nao_grava(tmp_path):
+    achado = segredos.Achado(origem='camada', layer_id=1, campos={'nome'}, padroes={'p'})
+    assert segredos.gravar_bloqueios(None, [achado]) is None
+    assert segredos.gravar_bloqueios(tmp_path, []) is None
+    assert segredos.gravar_bloqueios(tmp_path, None) is None
+    assert not (tmp_path / 'sugestoes').exists()
+
+
+def test_gravar_bloqueios_grava_no_caminho_do_da_na_ordem_e_junta_o_que_ja_estava(tmp_path):
+    a = segredos.Achado(origem='quadro', layer_id=None, campos={'o_que_fazer'}, padroes={'q'})
+    b = segredos.Achado(origem='camada', layer_id=9, campos={'nome'}, padroes={'p'}, entropia_bits=2.0)
+    c = segredos.Achado(origem='camada', layer_id=3, campos={'textos'}, padroes={'p'}, entropia_bits=1.0)
+    caminho = segredos.gravar_bloqueios(tmp_path, [a, b, c], comando='ler')
+    assert caminho == tmp_path / 'sugestoes' / 'segredos-bloqueados.json'
+    dados = json.loads(caminho.read_text(encoding='utf-8'))
+    assert list(dados) == ['esquema', 'atualizado_em', 'ultimo_comando', 'total', 'bloqueios']
+    assert (dados['esquema'], dados['ultimo_comando'], dados['total']) == ('segredos-bloqueados/1', 'ler', 3)
+    assert [(x['origem'], x['layer_id']) for x in dados['bloqueios']] == [('camada', 3), ('camada', 9),
+                                                                          ('quadro', None)]
+    mais = segredos.Achado(origem='camada', layer_id=3, campos={'nome'}, padroes={'r'}, entropia_bits=5.5)
+    segredos.gravar_bloqueios(tmp_path, [mais], comando='pacote')
+    dados = json.loads(caminho.read_text(encoding='utf-8'))
+    assert (dados['ultimo_comando'], dados['total']) == ('pacote', 3)
+    tres = dados['bloqueios'][0]
+    assert (tres['campos'], tres['padroes'], tres['entropia_bits']) == (['nome', 'textos'], ['p', 'r'], 5.5)
+
+
+def test_gravar_bloqueios_refaz_do_zero_quando_o_arquivo_anterior_nao_se_le(tmp_path):
+    caminho = tmp_path / segredos.ARQUIVO_BLOQUEIOS
+    caminho.parent.mkdir(parents=True)
+    caminho.write_text('{"esquema": "outro/1"}', encoding='utf-8')
+    achado = segredos.Achado(origem='camada', layer_id=4, campos={'nome'}, padroes={'p'})
+    assert segredos.gravar_bloqueios(tmp_path, [achado]) == caminho
+    dados = contratos.ler(caminho, 'segredos-bloqueados/1')
+    assert dados['total'] == 1 and dados['ultimo_comando'] is None
+    assert dados['bloqueios'][0]['layer_id'] == 4
+
+
+def test_gravar_bloqueios_nao_muda_o_achado_de_quem_chamou(tmp_path):
+    achado = segredos.Achado(origem='camada', layer_id=4, campos={'nome'}, padroes={'p'})
+    segredos.gravar_bloqueios(tmp_path, [achado])
+    segredos.gravar_bloqueios(tmp_path, [segredos.Achado(origem='camada', layer_id=4, campos={'textos'},
+                                                         padroes={'q'})])
+    assert (achado.campos, achado.padroes) == ({'nome'}, {'p'})
+
+
+def test_linhas_para_o_da_dizem_onde_e_qual_padrao():
+    a = segredos.Achado(origem='camada', layer_id=4, campos={'textos', 'nome'}, padroes={'chave B', 'chave A'})
+    b = segredos.Achado(origem='quadro', layer_id=None, campos={'o_que_fazer', 'campo_novo'}, padroes={'p'})
+    assert segredos.linhas_para_o_da([a, b]) == [
+        'A camada 4 tem um trecho parecido com chave A, chave B (no nome, no texto). Esse conteúdo não vai para o '
+        'Claude. Confira o PSD e apague o segredo, se for o caso.',
+        'Um item do job tem um trecho parecido com p (campo_novo, na orientação do motor). Esse conteúdo não vai '
+        'para o Claude. Confira o PSD e apague o segredo, se for o caso.']
+    assert segredos.linhas_para_o_da([]) == []

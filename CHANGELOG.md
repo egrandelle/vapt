@@ -2,6 +2,15 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.44.3 (18/12/2026): O modo envelope e o detector de segredos descem para a base
+
+Quarta entrega do plano do C10. Nada muda para o DA.
+
+- O aviso de que o comando veio do Claude (`--envelope`) passa a morar em `vapt/modo_envelope.py`, na camada de baixo do motor. A CLI liga o aviso e o painel humano o lê no mesmo módulo. O painel deixa de importar a CLI. O texto das recusas e o código de saída 3 são os mesmos.
+- O detector de segredos passa de `vapt/sugestao/segredos.py` para `vapt/segredos.py`, sem mudar uma linha dele. A leitura de uma spec deixa de importar a sugestão para checar segredo.
+- Nos testes, uma regra única do `conftest.py` desliga o modo envelope antes e depois de cada teste. Saem onze linhas que faziam isso à mão.
+- Testes novos cobrem o modo envelope (inclusive o portão em processo novo) e o lugar do detector, e a caracterização do detector ganhou treze casos.
+
 ## 0.44.2 (18/12/2026): A invalidação da entrega sai do job
 
 Terceira entrega do plano do C10. Nada muda para o DA.

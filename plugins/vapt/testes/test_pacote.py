@@ -29,7 +29,7 @@ import pytest
 from apoio.job import RAIZ_PLUGIN
 from apoio import sugestao as asug
 from vapt.arquivos import ASSINATURA_PSD, EXTENSOES_FONTE, EXTENSOES_PSD, assinatura_de_fonte
-from vapt.sugestao import segredos
+from vapt import segredos
 
 RAIZ_REPOSITORIO = RAIZ_PLUGIN.parent.parent
 ASSINATURA_ZIP = b'PK\x03\x04'

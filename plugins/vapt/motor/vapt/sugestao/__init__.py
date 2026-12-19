@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """Fronteira com o modelo (arquitetura-v1.md, 4.9): a unica porta por onde conteudo do job chega ao Claude.
 
-  - segredos.py:   detector de segredos (padroes do registro, segredos.padroes) sobre nomes e textos;
+  - vapt/segredos.py: o detector de segredos (padroes do registro, segredos.padroes) sobre nomes e textos. Mora
+                   na camada 0, fora deste pacote, e quem monta saida para o Claude importa de la;
   - envelope.py:   o envelope de saida que o motor imprime com --envelope; o conteudo so sai com job;
   - miniaturas.py: as miniaturas que o Claude pode ver, so de camadas sem texto, copiadas para sugestoes/miniaturas/
                    (M7c, S1);

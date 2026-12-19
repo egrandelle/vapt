@@ -80,7 +80,6 @@ def test_sem_console_recusa_e_nao_grava(job, monkeypatch):
 
 
 def test_com_envelope_recusa_e_nao_grava(job, monkeypatch):
-    monkeypatch.setattr(cli._Analisador, 'modo_envelope', False)
     monkeypatch.setattr(humano, '_console_do_sistema', lambda: (True, None))
     monkeypatch.setattr(humano, 'ler', lambda pergunta: 'sim')
     cod = cli.principal(['--envelope', 'parametros-entrega', '--job', str(job), '--formato', 'giro',

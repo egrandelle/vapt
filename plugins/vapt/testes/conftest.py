@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from vapt import humano, rastro
+from vapt import humano, modo_envelope, rastro
 
 from apoio import aprovar as aapr
 from apoio import ato_render as aren
@@ -73,6 +73,16 @@ def _rastro_isolado():
         mp.setattr(rastro, '_gravadas_por_chave', {})
         mp.setattr(rastro, '_desligado', False)
         yield
+
+
+@pytest.fixture(autouse=True)
+def _modo_envelope_desligado():
+    """O modo envelope e estado do processo: um cli.principal(['--envelope', ...]) liga e nada desliga. O teste
+    comeca com o modo desligado (o padrao do processo) e o deixa desligado, para a chamada de um teste nao recusar
+    o ato humano de outro."""
+    modo_envelope.definir(False)
+    yield
+    modo_envelope.definir(False)
 
 
 @pytest.fixture

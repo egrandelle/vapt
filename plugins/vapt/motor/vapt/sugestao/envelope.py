@@ -30,9 +30,8 @@ import re
 import sys
 from pathlib import Path
 
-from vapt import rastro, resultado as mod_resultado
+from vapt import rastro, resultado as mod_resultado, segredos
 from vapt.resultado import Codigo
-from vapt.sugestao import segredos
 
 CONTRATO = 'envelope/1'
 TIPOS_CAMADA = ('texto', 'forma', 'pixel', 'cor_solida', 'preenchimento', 'ajuste', 'grupo', 'prancheta',

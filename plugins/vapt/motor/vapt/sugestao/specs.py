@@ -12,8 +12,7 @@ numero do trecho; o DA confirma. Por isso:
 """
 from pathlib import Path
 
-from vapt import arquivos_do_job, caminhos_do_job, contratos
-from vapt.sugestao import segredos
+from vapt import arquivos_do_job, caminhos_do_job, contratos, segredos
 
 CONTRATO = 'pacote-specs/1'
 ARQUIVO_PACOTE = caminhos_do_job.PACOTE_SPECS

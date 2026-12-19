@@ -136,11 +136,8 @@ class Disparo:
 
 
 def _modo_envelope():
-    try:
-        from vapt import cli
-        return bool(getattr(cli._Analisador, 'modo_envelope', False))
-    except ImportError:
-        return False
+    from vapt import modo_envelope
+    return modo_envelope.ativo()
 
 
 def _console_do_sistema():

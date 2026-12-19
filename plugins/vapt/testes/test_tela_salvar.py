@@ -721,7 +721,6 @@ def test_briefing_confirmar_do_terminal_usa_o_mesmo_gravador(job, modelo, pessoa
         s.parar()
     perguntas = []
     monkeypatch.setattr(humano, 'ler', lambda p: perguntas.append(p) or 'sim')
-    monkeypatch.setattr(cli._Analisador, 'modo_envelope', False)
     args = cli.montar_analisador().parse_args(['briefing', 'confirmar', '--job', str(job)])
     r = args.executar(args)
     assert r.codigo == 0, (r.situacao, r.linhas_humanas, r.contagens)
@@ -738,7 +737,6 @@ def test_briefing_confirmar_recusa_sem_resposta_sim(job, modelo, pessoa, monkeyp
     from vapt import cli
     antes = (job / mb.ARQUIVO).read_bytes()
     monkeypatch.setattr(humano, 'ler', lambda p: 'nao')
-    monkeypatch.setattr(cli._Analisador, 'modo_envelope', False)
     args = cli.montar_analisador().parse_args(['briefing', 'confirmar', '--job', str(job)])
     r = args.executar(args)
     assert r.codigo != 0

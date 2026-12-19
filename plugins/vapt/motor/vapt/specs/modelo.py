@@ -120,7 +120,7 @@ def slug(texto):
 
 
 def tem_segredo(texto):
-    from vapt.sugestao import segredos
+    from vapt import segredos
     return bool(texto) and segredos.detector_padrao().tem_segredo(texto)
 
 

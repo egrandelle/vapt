@@ -32,8 +32,7 @@ import re
 import shutil
 from pathlib import Path
 
-from vapt import arquivos, arquivos_do_job, caminhos_do_job
-from vapt.sugestao import segredos
+from vapt import arquivos, arquivos_do_job, caminhos_do_job, segredos
 
 PASTA = Path('sugestoes') / 'miniaturas'
 ARQUIVO_INDICE = PASTA / 'indice.json'

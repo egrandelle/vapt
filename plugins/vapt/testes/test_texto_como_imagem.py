@@ -89,8 +89,6 @@ def _briefing(job, base, da=False):
 def _limpar_ambiente(mp):
     for v in humano.VARIAVEIS_DO_CLAUDE + humano.VARIAVEIS_DO_PAINEL + tuple(humano.MARCAS_DO_PAINEL):
         mp.delenv(v, raising=False)
-    from vapt import cli
-    mp.setattr(cli._Analisador, 'modo_envelope', False, raising=False)
 
 
 def _ato(job, dados, teste=True, nome='texto_como_imagem'):

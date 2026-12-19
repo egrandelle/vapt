@@ -13,7 +13,7 @@ Cada agente só edita o que é dele. Para mudar um arquivo compartilhado, o agen
 | fundação (integrador) | `motor/vapt/__init__.py`, `__main__.py`, `cli.py`, `resultado.py`, `arquivos.py`, `limites.py`, `contratos/`, `job/`, `plataforma/__init__.py`; `motor/fontes-de-limites.json`; `motor/pyproject.toml`, `motor/_construcao/`; `motor/requirements.lock`, `motor/requirements-dev.lock`; `motor/schemas/estado-1.json`, `envelope-1.json`, `fontes-de-limites-1.json`, `recusa-1.json`; `testes/conftest.py`, `testes/test_contratos.py`, `testes/test_job.py`, `testes/test_limites.py`, `testes/test_cli.py`, `testes/test_nucleo_plataforma.py`; `.claude-plugin/marketplace.json`, `plugins/vapt/.claude-plugin/plugin.json`; `dev/gerar_lock.py`, `dev/requisitos-*.txt`; `docs/m1-interfaces.md`; `README.md`, `.gitignore` |
 | plataforma | `motor/vapt/plataforma/windows.py`, `motor/vapt/plataforma/mac.py`, `testes/test_plataforma*` |
 | leitor-laudo | `motor/vapt/leitor/`, `motor/vapt/laudo/`, `motor/schemas/estrutura-1.json`, `motor/schemas/laudo-1.json`, `testes/test_leitor*`, `testes/test_laudo*`, `testes/sinteticos/` |
-| saida-regressao | `motor/vapt/sugestao/`, `motor/vapt/regressao/`, `motor/schemas/pacote-modelo-1.json`, `motor/schemas/regressao-1.json`, `motor/schemas/segredos-bloqueados-1.json`, `testes/test_sugestao*` (inclusive `test_sugestao_apoio.py`, material sintético compartilhado pelos testes de sugestão e regressão), `testes/test_regressao*`, `testes/test_pacote*` |
+| saida-regressao | `motor/vapt/sugestao/`, `motor/vapt/segredos.py`, `motor/vapt/regressao/`, `motor/schemas/pacote-modelo-1.json`, `motor/schemas/regressao-1.json`, `motor/schemas/segredos-bloqueados-1.json`, `testes/test_sugestao*` (inclusive `test_sugestao_apoio.py`, material sintético compartilhado pelos testes de sugestão e regressão), `testes/test_regressao*`, `testes/test_pacote*` |
 | plugin | `plugins/vapt/skills/`, `plugins/vapt/hooks/`, `motor/vapt/doctor/`, `motor/schemas/doctor-1.json` (se criar), scripts de preparo do ambiente do plugin, `docs/` (menos este arquivo), `testes/test_doctor*` |
 
 `plugins/vapt/tela/` e `plugins/vapt/biblioteca-specs/` ficam vazios no M1. A biblioteca recebe os perfis da Eletromidia PME e da Globo Ads no M3 (seção "M3: specs em 4 níveis e validador").
@@ -163,8 +163,8 @@ Limites já registrados para o M1:
 | `laudo.miniatura_lado_px`, `laudo.previa_lado_px` | 384, 1600 | a_calibrar | leitor |
 | `laudo.tolerancia_escala_texto` | 1e-6 | a_calibrar | laudo (D7) |
 | `regressao.arquivo_grande_bytes` | 524288000 | a_calibrar | regressao |
-| `segredos.padroes` | lista de expressões regulares (inclui o valor rotulado como segredo) | decidido | sugestao |
-| `segredos.entropia_min_bits` | 3.0 | a_calibrar | sugestao (só registra; o código ainda não lê) |
+| `segredos.padroes` | lista de expressões regulares (inclui o valor rotulado como segredo) | decidido | segredos |
+| `segredos.entropia_min_bits` | 3.0 | a_calibrar | segredos (só registra; o código ainda não lê) |
 | `isolador.bytes_por_px_canvas` | 128 | a_calibrar | leitor (orçamento; efeito avisa) |
 | `laudo.tolerancia_malha_px` | 0.01 | a_calibrar | laudo (D6) |
 | `laudo.tolerancia_nao_afim_px`, `laudo.tolerancia_paralelogramo_px` | 0.01, 0.02 | a_calibrar | laudo (D6) |
@@ -188,7 +188,7 @@ Limites já registrados para o M1:
 | `laudo/bruto/<sha256>/` | saída de cada filho do leitor (seção 8.3) | fase `ler` |
 | `laudo/miniaturas/`, `laudo/contato/`, `laudo/assets/<sha256>.png` | imagens do laudo | fase `ler` |
 | `laudo/.trabalho/` | pasta de trabalho vazia de cada filho; apagada ao fim | fase `ler` |
-| `sugestoes/` | `pacote-modelo.json`, `segredos-bloqueados.json` e `miniaturas/` (só de camadas sem texto) | `vapt.sugestao` |
+| `sugestoes/` | `pacote-modelo.json`, `segredos-bloqueados.json` e `miniaturas/` (só de camadas sem texto) | `vapt.sugestao` e `vapt.segredos` |
 | `log/eventos.jsonl` | eventos e códigos | todos, por `nucleo.registrar_evento` e por `vapt.rastro.registrar` (falha engolida) |
 | `.vapt.trava` | trava do job enquanto um comando roda | `vapt.job` |
 
@@ -2925,7 +2925,7 @@ A coluna "Função" é a função que chama `registrar`. O `onde` da linha é o 
 | `vapt.sugestao.pacote` | `curar_specs` | `cura_das_specs_falhou` | `pasta_job` | sim |
 | `vapt.sugestao.pacote` | `conferir_pacotes` | `pacotes_nao_refeitos` | `pasta_job` |  |
 | `vapt.sugestao.pacote` | `conferir_pacotes` | `pacotes_nao_fechados` | `pasta_job` |  |
-| `vapt.sugestao.segredos` | `gravar_bloqueios` | `bloqueios_anteriores_ilegiveis` | `pasta_job` |  |
+| `vapt.segredos` | `gravar_bloqueios` | `bloqueios_anteriores_ilegiveis` | `pasta_job` |  |
 | `vapt.sugestao` | `_pacote` | `pacotes_nao_refeitos` | `pasta` |  |
 | `vapt.sugestao` | `_referencia_do_acerto` | `briefing_fora_do_contrato_no_acerto` | `pasta` |  |
 | `vapt.tela.cronometro` | `Cronometro._gravadas` | `copia_da_medicao_nao_gravada` | `self.pasta` |  |
@@ -3589,6 +3589,25 @@ Testes da revisão, em `test_tela_familias_confiaveis.py` (cada um falha com a c
 - `test_aproximar_a_partir_do_ajustar_fica_no_meio_da_peca`;
 - no teste dos nomes, a etiqueta do mouse com `pointer-events: none`.
 `test_tela_palco.py`: o teste do palco só para ver abre com "Nomes" ligado, e a etiqueta escondida é conferida pela visibilidade.
+
+## 0.44.3: o modo envelope e o detector de segredos descem para a base (nº263)
+
+Caso: a entrega 4 do plano `plano-c10-2026-12-17.md`.
+
+- `vapt/modo_envelope.py` (módulo solto da camada 0, sem nenhum import): `ativo()` e `definir(valor)`. O estado é uma variável do módulo, falsa até alguém chamar `definir`. `definir` grava `bool(valor)`.
+- `cli.principal` chama `modo_envelope.definir(envelope)` no mesmo ponto de antes, com `True` ou `False`, antes do primeiro `parse_args`. `_Analisador.error` lê `modo_envelope.ativo()`. O atributo de classe `_Analisador.modo_envelope` deixa de existir. `humano._modo_envelope` mantém o nome e lê o módulo por import dentro da função, sem `try` e sem importar a CLI. `console_interativo` e `ambiente_da_tela` seguem devolvendo `(False, 'modo_envelope')`.
+- O portão não falha aberto. Sem CLI no processo (a tela) o modo fica desligado, como no HEAD. Com `python -I -B -m vapt --envelope`, `render`, `aprovar`, `entregar`, `parametros-entrega`, `briefing confirmar` e `spec confirmar` saem com código 3 e `recusa_modo_envelope`, e `limites` sai com 0: saída e código idênticos aos do HEAD em 15 casos. Há um ganho: `python -m vapt.cli --envelope` carregava no HEAD uma segunda cópia de `vapt.cli` com o modo desligado, e o painel lia desligado. Agora o estado é um só. As skills usam `-m vapt`, então o uso real não muda.
+- `vapt/segredos.py` (módulo solto da camada 0) é o `vapt/sugestao/segredos.py` do HEAD, byte a byte. O arquivo antigo foi apagado e não sobrou apelido. Importam o detector, na mesma posição de antes: `sugestao/envelope.py`, `sugestao/miniaturas.py`, `sugestao/pacote.py` e `sugestao/specs.py` (no topo), `specs/modelo.py` e `regressao/executar.py` (dentro de função). O envelope não se move.
+- `test_camadas_do_motor`: `modo_envelope` e `segredos` entram na camada 0 de `ORDEM`. Saem de `CONHECIDAS` `('humano.py', 'cli')` e `('specs/modelo.py', 'sugestao')`, e a soma cai de 16 para 14.
+- `conftest.py` ganha o fixture automático `_modo_envelope_desligado`, que chama `definir(False)` antes e depois de cada teste. Saem os onze `monkeypatch.setattr(cli._Analisador, 'modo_envelope', False...)`. Nenhum foi trocado por `definir(False)`: nenhum teste dependia do modo desligado no meio do teste, depois de um `principal(['--envelope', ...])`.
+- Módulos carregados num processo novo: os 7 filhos, `humano`, `specs`, `specs.modelo`, `regressao.executar`, `ds`, `entrega` e `job` carregam os mesmos módulos do HEAD no import. `vapt.cli` ganha só `vapt.modo_envelope`. `vapt.sugestao.envelope` e `vapt.sugestao.pacote` trocam `vapt.sugestao.segredos` por `vapt.segredos`. Depois de importar `humano` e `specs.modelo` são 27 módulos nos dois lados: `humano._modo_envelope()` deixa de carregar `vapt.cli`, e `tem_segredo` deixa de carregar `vapt.sugestao`.
+- O detector só importa `limites` e `rastro` no topo e `contratos` dentro de função. O cache de `padroes_do_registro` segue um por processo. O teste de rastro `bloqueios_anteriores_ilegiveis` passa a fixar `onde='vapt.segredos:gravar_bloqueios'` e o pacote `vapt/segredos.py`. É o único teste de rastro que muda, e a rede de caracterização não foi regravada.
+
+Testes: `test_modo_envelope.py` (31): estado e `definir`, a CLI que liga e desliga a cada chamada, a ordem (grava antes de montar o analisador), `humano` lendo o módulo, o portão em processo novo, o par que prova o fixture automático e uma sessão interna do pytest que prova o reset depois do teste, para o fixture de escopo módulo. `test_segredos_na_camada_0.py` (25): `vapt.sugestao.segredos` não existe, os 6 importadores usam `vapt.segredos` na posição certa, a definição é única, o dono só usa a biblioteca padrão e a camada 0, e um processo novo que não carrega sugestão, CLI, humano, contratos nem `jsonschema`. `test_sugestao_segredos.py` ganhou 13 casos de caracterização (nomes e caminho do arquivo do DA, cache, `Detector` com itens do registro e com `Padrao` prontos, `normalizar`, `Achado`, `gravar_bloqueios` e o texto de `linhas_para_o_da`); eles passam também contra uma cópia do commit 26ed172. Mutações em cópia: 13, todas derrubam testes. Três revisões (portão, estrutura e testes) e uma conferência; o furo médio (nada pegava a falta do reset depois do teste) ganhou o teste da sessão interna.
+
+Limites: o par de testes que prova o fixture automático depende da ordem do arquivo, e o teste da sessão interna cobre o que a ordem não cobre. As guardas de import veem `import` estático, não `importlib.import_module`. O fixture é por teste: um fixture de escopo módulo que ligue o modo e precise dele desligado em seguida não é coberto, e hoje nenhum faz isso. Os testes do portão em processo novo usam `-m vapt`, que ignora o `PYTHONPATH` com `-I`: para mutar numa cópia é preciso chamar `principal` com `sys.path` na cópia.
+
+Suíte inteira: 5312 passed, 9 skipped, 15 xfailed, nenhuma falha, em 2h16.
 
 ## 0.44.2: a invalidação da entrega sai do job (nº262)
 

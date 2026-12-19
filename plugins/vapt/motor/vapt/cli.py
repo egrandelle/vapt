@@ -18,7 +18,7 @@ import io
 import json
 import sys
 
-from vapt import __version__, caminhos_do_job, rastro
+from vapt import __version__, caminhos_do_job, modo_envelope, rastro
 from vapt.resultado import PEDIDOS, Codigo, Resultado
 
 # modulo -> subcomandos que ele registra (usados so para o aviso de "nao disponivel" se o modulo faltar)
@@ -54,10 +54,9 @@ class _ErroArgumento(Exception):
 
 class _Analisador(argparse.ArgumentParser):
     """No modo envelope, erro de argumento vira excecao (sem imprimir os argumentos no terminal)."""
-    modo_envelope = False
 
     def error(self, message):
-        if _Analisador.modo_envelope:
+        if modo_envelope.ativo():
             raise _ErroArgumento(message)
         super().error(message)
 
@@ -196,7 +195,7 @@ def principal(argv=None):
         if hasattr(fluxo, 'reconfigure'):
             fluxo.reconfigure(encoding='utf-8', errors='backslashreplace')
     envelope = '--envelope' in argv
-    _Analisador.modo_envelope = envelope
+    modo_envelope.definir(envelope)
     if not envelope:
         args = montar_analisador().parse_args(argv)
         resultado = _executar(args)

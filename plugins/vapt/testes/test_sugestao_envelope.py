@@ -8,9 +8,9 @@ import hashlib
 import io
 import json
 
-from vapt import cli, contratos
+from vapt import cli, contratos, segredos
 from vapt.resultado import Codigo, Resultado
-from vapt.sugestao import envelope, pacote, segredos
+from vapt.sugestao import envelope, pacote
 from apoio.sugestao import CAMINHO_CLIENTE, laudo_cheio_de_conteudo
 
 

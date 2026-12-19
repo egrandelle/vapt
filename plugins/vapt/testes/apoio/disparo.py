@@ -58,5 +58,3 @@ def disparo_forjado(comando):
 def ambiente_limpo(monkeypatch):
     for v in humano.VARIAVEIS_DO_CLAUDE + humano.VARIAVEIS_DO_PAINEL + tuple(humano.MARCAS_DO_PAINEL):
         monkeypatch.delenv(v, raising=False)
-    from vapt import cli
-    monkeypatch.setattr(cli._Analisador, 'modo_envelope', False, raising=False)

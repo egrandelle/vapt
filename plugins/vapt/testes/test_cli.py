@@ -273,10 +273,9 @@ def test_limites_pela_cli():
 VALORES_ANTIGOS_DA_BIBLIOTECA = ('C:/agencia/biblioteca-secreta', '', '${user_config.biblioteca_agencia}')
 
 
-def test_biblioteca_e_opcao_desconhecida_no_analisador(capsys, monkeypatch):
+def test_biblioteca_e_opcao_desconhecida_no_analisador(capsys):
     import pytest
-    # fora do modo envelope (o principal liga o modo na classe), o erro de uso do argparse
-    monkeypatch.setattr(cli._Analisador, 'modo_envelope', False)
+    # fora do modo envelope (o conftest o desliga em cada teste), o erro de uso do argparse
     for valor in VALORES_ANTIGOS_DA_BIBLIOTECA:
         with pytest.raises(SystemExit) as erro:
             cli.montar_analisador().parse_args(['--biblioteca', valor, 'doctor'])

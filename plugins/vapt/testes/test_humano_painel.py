@@ -114,7 +114,6 @@ def test_render_aprovar_e_entregar_recusam_o_painel_e_nao_gravam(tmp_path, conso
         console_limpo.setenv(marca, 'claude-desktop' if marca == 'TERM_PROGRAM' else '0.1.0')
     perguntas = []
     console_limpo.setattr(humano, 'ler', lambda p: perguntas.append(p) or 'sim')
-    console_limpo.setattr(cli._Analisador, 'modo_envelope', False)
     (tmp_path / 'estado.json').write_text('{}', encoding='utf-8')
     args = cli.montar_analisador().parse_args([a.replace('{job}', str(tmp_path)) for a in argv])
     r = args.executar(args)

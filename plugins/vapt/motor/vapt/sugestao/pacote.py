@@ -32,9 +32,8 @@ Tambem daqui: conteudo_para_resultado(laudo), que monta o Resultado.conteudo que
 """
 from pathlib import Path
 
-from vapt import arquivos_do_job, caminhos_do_job, contratos, rastro
+from vapt import arquivos_do_job, caminhos_do_job, contratos, rastro, segredos
 from vapt.sugestao import miniaturas as mod_miniaturas
-from vapt.sugestao import segredos
 
 CONTRATO = 'pacote-modelo/2'
 CONTRATO_ANTIGO = 'pacote-modelo/1'

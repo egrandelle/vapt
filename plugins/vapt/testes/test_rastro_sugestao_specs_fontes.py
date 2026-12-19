@@ -271,9 +271,9 @@ def test_conferir_pacotes_com_refazer_e_fechar_que_lancam(tmp_path, monkeypatch)
     assert fechar['causa'] == 'RuntimeError'
 
 
-# ------------------------------------------------------------------ sugestao/segredos.py
+# ------------------------------------------------------------------ segredos.py
 def test_gravar_bloqueios_com_arquivo_anterior_fora_do_contrato(tmp_path):
-    from vapt.sugestao import segredos
+    from vapt import segredos
     job = _pasta_job(tmp_path)
     arq = job / segredos.ARQUIVO_BLOQUEIOS
     arq.parent.mkdir(parents=True)
@@ -282,8 +282,8 @@ def test_gravar_bloqueios_com_arquivo_anterior_fora_do_contrato(tmp_path):
     assert segredos.gravar_bloqueios(job, [achado], comando='ler') == arq
     gravado = contratos.ler(arq, segredos.CONTRATO_BLOQUEIOS)
     assert gravado['total'] == 1 and gravado['bloqueios'][0]['layer_id'] == 1
-    _no_job(job, 'bloqueios_anteriores_ilegiveis', 'vapt.sugestao.segredos:gravar_bloqueios',
-            'vapt.contratos.ErroContrato', 'vapt/sugestao/')
+    _no_job(job, 'bloqueios_anteriores_ilegiveis', 'vapt.segredos:gravar_bloqueios',
+            'vapt.contratos.ErroContrato', 'vapt/segredos.py')
 
 
 # ------------------------------------------------------------------ sugestao/__init__.py

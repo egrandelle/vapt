@@ -46,8 +46,6 @@ PROIBIDOS = ('\u2014', '\u2013', 'vapt job', 'vapt spec', '--job', 'terminal', '
 def _limpar_ambiente(mp):
     for v in humano.VARIAVEIS_DO_CLAUDE + humano.VARIAVEIS_DO_PAINEL + tuple(humano.MARCAS_DO_PAINEL):
         mp.delenv(v, raising=False)
-    from vapt import cli
-    mp.setattr(cli._Analisador, 'modo_envelope', False, raising=False)
 
 
 def _ato(job, dados, teste=True):

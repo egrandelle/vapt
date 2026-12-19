@@ -319,7 +319,7 @@ CODIGOS_DE_FALHA_DA_PROXIMA = (int(Codigo.ERRO_INTERNO), int(Codigo.AUDITORIA))
 def contar_segredos(blocos, detector=None):
     """Achados do detector de segredos, linha por linha. Conta cada padrao achado numa linha, os mesmos que
     achado_em bloqueia; a entropia medida so registra e nao entra na conta."""
-    from vapt.sugestao import segredos
+    from vapt import segredos
     detector = detector or segredos.detector_padrao()
     total = 0
     for bloco in blocos:
