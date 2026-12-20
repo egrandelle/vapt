@@ -3590,6 +3590,21 @@ Testes da revisão, em `test_tela_familias_confiaveis.py` (cada um falha com a c
 - no teste dos nomes, a etiqueta do mouse com `pointer-events: none`.
 `test_tela_palco.py`: o teste do palco só para ver abre com "Nomes" ligado, e a etiqueta escondida é conferida pela visibilidade.
 
+## 0.45.2: o derivado leva os bloqueios da origem (nº267)
+
+Caso: a rede da 0.45.1 achou que `derivado.montar` devolvia `contrato, [], confirmar` quando o contrato da origem existe, e descartava todos os bloqueios de `contrato.montar`. O descarte veio com o M5 (4a3bda8), sem comentário nem decisão; a docstring prometia a mesma saída do contrato da origem.
+
+- `derivado.montar` devolve os bloqueios da origem pela função `_bloqueios_da_origem(bloqueios, elemento_de)`, no fim, no ramo `origem is None` e somados aos bloqueios próprios das três paradas depois do contrato da origem (`texto_esticado`, `texto_editado_fora_da_fonte`, `elemento_partido_no_render`). As paradas de antes (`formato_sem_derivacao`, formato devolvido, `briefing_desatualizado`, `derivacao_desatualizada`, `caixa_fora_da_escala`) seguem com o bloqueio próprio só.
+- Os bloqueios por camada já vêm restritos ao formato: a camada sem elemento nele é `FUNCAO_FORA` no contrato da origem. Os do job inteiro passam iguais, inclusive `composicao_acima_do_orcamento`, `modo_de_cor_fora_da_v1` e `linkados_de_outro_laudo`.
+- Exceção, decidida pelo Duda: no `fonte_bloqueante` de uma camada cujo elemento tem `texto_editado`, saem os motivos de conteúdo do texto do KV (`MOTIVOS_DO_CONTEUDO_DO_KV`: `glifo_faltando`, `fallback`, `face_cdp_divergente`). O bloqueio fica, com a lista sem eles, se sobra motivo de `MOTIVOS_QUE_BLOQUEIAM` ou `face_com_bloqueio`. O texto editado tem a conferência própria (`caracteres_fora_da_face`). A regra usa o elemento de cada camada depois do reagrupamento da camada clipada, o mesmo do desenho.
+- O portão da entrega não muda: o contrato refeito com bloqueio já falha com `contrato_desatualizado` e os códigos nas medidas.
+
+Testes: `test_derivado_leva_os_bloqueios_da_origem.py` (9): linkado nunca confirmado em q160 bloqueia e o render não grava master; digitado e spec de teste chegam ao derivado; o linkado fora do formato não bloqueia e o master sai; só `glifo_faltando` no texto editado não bloqueia e na mesma camada sem edição bloqueia; motivo da face no texto editado bloqueia sem os de conteúdo; `face_com_bloqueio` no texto editado bloqueia; camada com dois itens na conferência; `texto_editado_fora_da_fonte` e `texto_esticado` trazem os bloqueios da origem. Em `test_rede_do_modo_de_teste.py` os dois testes que fixavam o descarte viram o comportamento certo: o texto como imagem de teste bloqueia o render de p800 e a entrega falha com `contrato_desatualizado` trazendo `texto_como_imagem_no_modo_de_teste`. Mutações numa cópia: o retorno antigo derruba 6, a regra do texto editado desligada derruba 5, a soma em `texto_editado_fora_da_fonte` e a em `texto_esticado` derrubam 1 cada, `face_com_bloqueio` fora da regra derruba 1. Três revisões (correção, testes, estilo), uma correção e uma conferência.
+
+Limites: não têm teste próprio a posição do cálculo depois do reagrupamento da camada clipada, a soma na parada por elemento partido (que só aparece com erro do motor) e o ramo `origem is None`. Os motivos de conteúdo nos testes são gravados na conferência à mão, com `conferencia._motivo`; não há caso real de glifo faltando no KV com edição do DA. `linkados_de_outro_laudo` trava também o formato sem linkado e pode não sair, porque o arquivo de confirmações não é apagado; a origem já faz isso. Na tela, o lote de render com um formato bloqueado mostra a frase genérica de formato bloqueado.
+
+Suíte inteira: 5386 passed, 9 skipped, 15 xfailed, nenhuma falha, em 2h52.
+
 ## 0.45.1: rede da regra do modo de teste (nº266)
 
 Caso: a entrega 2 do plano `plano-c8-2026-12-19.md`.

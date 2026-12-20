@@ -16,8 +16,8 @@ esquema os aceita, e e neles que as escritas se afastam.
 As polaridades de proposito ficam escritas: o linkado sem origem conta como teste; o parametro e a aprovacao sem
 origem contam como do DA; o giro no portao olha os quatro campos e nao olha o meio; o painel olha o meio e so o
 sentido do giro; o portao recusa o job inteiro, e o painel derruba so o formato.
-O texto como imagem do modo de teste fica fora do portao: na entrega ele so cai pelo contrato refeito, e o formato
-derivado nao leva os bloqueios do contrato da origem.
+O texto como imagem do modo de teste fica fora do portao: na entrega ele cai pelo contrato refeito, que no formato
+derivado leva os bloqueios do contrato da origem; e o render do formato derivado recusa pelo mesmo bloqueio.
 Tudo sintetico: o job renderizado de apoio.aprovar, o PSD com linkado de apoio.render e o KV A de sinteticos.kv_a_b.
 """
 import copy
@@ -578,27 +578,26 @@ def test_campo_de_parametro_de_teste_recusa_a_entrega_e_sem_origem_nao(job_da, c
 
 
 # ------------------------------------------------------------------ d) o texto como imagem de teste na entrega
-def test_texto_como_imagem_de_teste_cai_na_entrega_pelo_contrato_refeito(job_texto):
+def test_texto_como_imagem_de_teste_cai_na_entrega_pelo_contrato_refeito_com_o_bloqueio(job_texto):
     """O DA declarou e renderizou p800; depois a declaracao ficou com a marca do modo de teste. O portao nao le a
-    declaracao: o formato cai por contrato_desatualizado, porque a conferencia de fontes mudou, e sem os bloqueios
-    do contrato (o formato derivado nao os leva)."""
+    declaracao: o formato cai por contrato_desatualizado, com o bloqueio texto_como_imagem_no_modo_de_teste nas
+    medidas, porque o contrato refeito do formato derivado leva os bloqueios do contrato da origem."""
     _declaracao(job_texto, FIXTURE, MEDICAO)
     assert 'texto_como_imagem_no_modo_de_teste' in _bloqueios(job_texto)
-    # fixa o motor: o contrato do formato derivado nao leva os bloqueios do contrato da origem. Com o conserto do
-    # derivado, esta linha e a falha sem medidas abaixo mudam junto
-    assert execucao.montar_contrato(job_texto, 'p800')[1] == []
+    assert [b['codigo'] for b in execucao.montar_contrato(job_texto, 'p800')[1]] == \
+        ['texto_como_imagem_no_modo_de_teste']
     assert portao.confirmacao_de_teste(job_texto) is None
     conf = portao.conferir(job_texto, ['p800'], final=False)
     assert conf['briefing'] is None
     falhas = conf['formatos']['p800']['falhas']
     assert _codigos(falhas) == [vmot.FAMILIA_SEM_CONFIRMACAO, 'contrato_desatualizado', 'sem_aprovacao']
-    assert 'medidas' not in falhas[1]
+    assert falhas[1]['medidas'] == {'bloqueios': ['texto_como_imagem_no_modo_de_teste']}
 
 
-def test_texto_como_imagem_declarado_no_modo_de_teste_chega_ao_master_derivado(base_kv_a, tmp_path):
-    """Fixa o motor como esta: a declaracao do modo de teste que precede o render bloqueia so o contrato da origem.
-    O formato derivado renderiza, e o portao da entrega so pede a familia e a aprovacao do DA. Com o conserto do
-    derivado, o render de p800 e recusado e este teste muda junto."""
+def test_texto_como_imagem_declarado_no_modo_de_teste_bloqueia_o_render_do_formato_derivado(base_kv_a, tmp_path):
+    """A declaracao do modo de teste que precede o render bloqueia o contrato da origem e o do formato derivado: o
+    render de p800 recusa com texto_como_imagem_no_modo_de_teste e nao grava master, e o portao da entrega pede o
+    master, a familia e a aprovacao do DA."""
     job = ajob.copiar_job(base_kv_a, tmp_path)
     _declarar_pela_tela(job, teste=True)
     assert ci.ler(job)['faces'][0]['origem'] == FIXTURE
@@ -606,12 +605,16 @@ def test_texto_como_imagem_declarado_no_modo_de_teste_chega_ao_master_derivado(b
     assert 'texto_como_imagem_no_modo_de_teste' in _bloqueios(job)
     with pytest.raises(execucao.ErroRender):
         _renderizar_do_da(job, mc.FORMATO_ORIGEM)
-    _renderizar_do_da(job, 'p800')
-    assert (job / 'render' / 'p800' / 'master.png').is_file()
+    with pytest.raises(execucao.ErroRender) as erro:
+        _renderizar_do_da(job, 'p800')
+    assert erro.value.motivo == 'bloqueio'
+    assert [b['codigo'] for b in erro.value.medidas['bloqueios']] == ['texto_como_imagem_no_modo_de_teste']
+    assert not (job / 'render' / 'p800' / 'master.png').exists()
     assert portao.confirmacao_de_teste(job) is None
     conf = portao.conferir(job, ['p800'], final=False)
     assert conf['briefing'] is None
-    assert _codigos(conf['formatos']['p800']['falhas']) == [vmot.FAMILIA_SEM_CONFIRMACAO, 'sem_aprovacao']
+    assert _codigos(conf['formatos']['p800']['falhas']) == \
+        [vmot.FAMILIA_SEM_CONFIRMACAO, 'sem_master', 'sem_aprovacao']
 
 
 # ------------------------------------------------------------------ e) as polaridades de proposito

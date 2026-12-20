@@ -2,6 +2,13 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.45.2 (20/12/2026): O formato derivado respeita os bloqueios da peça original
+
+- O render de um formato derivado para pelos mesmos motivos que param a peça original. Um smart object linkado que ninguém confirmou, uma spec ou um formato digitado no modo de teste, um texto como imagem declarado no modo de teste, uma fonte que não confere: tudo isso para também o derivado, com a mesma mensagem. O master derivado não sai mais com um linkado transparente no lugar.
+- Um formato derivado que já foi renderizado com um desses problemas cai na entrega como contrato desatualizado, com o motivo nas medidas, até o problema ser resolvido.
+- No texto que o DA editou num formato, a falta de um caractere na fonte do texto original não trava mais esse formato. Quem confere o texto editado é a conferência dele, que já recusa o caractere sem fonte. Os problemas da própria fonte continuam travando.
+- Quando o derivado para por um motivo dele (texto editado fora da fonte, texto esticado, elemento partido), a mensagem traz junto os bloqueios da peça original.
+
 ## 0.45.1 (20/12/2026): Uma rede de testes para a regra do modo de teste
 
 Segunda entrega do plano do C8. Nada muda para o DA, nem no motor: a entrega só acrescenta testes.

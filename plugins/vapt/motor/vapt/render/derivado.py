@@ -391,8 +391,36 @@ def _efeitos_partidos(entradas, regs):
     return saida
 
 
+# motivos da conferencia de fontes que falam do conteudo do texto do KV (o caractere sem glifo e a face que o Chromium
+# usou para desenhar aquele texto). No texto que o DA editou no formato o conteudo e outro, e a conferencia propria do
+# texto editado (caracteres_fora_da_face, texto_editado_fora_da_fonte) pega o caractere sem face
+MOTIVOS_DO_CONTEUDO_DO_KV = ('glifo_faltando', 'fallback', 'face_cdp_divergente')
+
+
+def _bloqueios_da_origem(bloqueios, elemento_de):
+    """Os bloqueios do contrato da origem que valem no formato derivado. Os por camada ja vem restritos ao formato (a
+    camada sem elemento nele e fora da peca no contrato da origem) e passam como vieram, como os do job inteiro. A
+    excecao e o fonte_bloqueante do texto que o DA editou no formato: ele perde os motivos de conteudo do texto do KV
+    e so fica se sobra motivo que bloqueia (os da face, ou face_com_bloqueio), como o contrato da origem decide."""
+    saida = []
+    for b in bloqueios:
+        medidas = b.get('medidas') or {}
+        el = elemento_de.get(medidas.get('layer_id'))
+        if b['codigo'] != 'fonte_bloqueante' or el is None or el.get('texto_editado') is None:
+            saida.append(b)
+            continue
+        motivos = [m for m in medidas.get('motivos') or [] if m not in MOTIVOS_DO_CONTEUDO_DO_KV]
+        if set(motivos) & set(mc.MOTIVOS_QUE_BLOQUEIAM) or 'face_com_bloqueio' in motivos:
+            saida.append(dict(b, medidas=dict(medidas, motivos=motivos)))
+    return saida
+
+
 def montar(pasta_job, formato):
-    """(contrato, bloqueios, pede_confirmacao) do formato derivado, como vapt.render.contrato.montar."""
+    """(contrato, bloqueios, pede_confirmacao) do formato derivado, como vapt.render.contrato.montar. Os bloqueios do
+    contrato da origem valem no formato (_bloqueios_da_origem) e vao junto dos bloqueios proprios do derivado, tambem
+    nas paradas depois da montagem do contrato da origem (texto esticado, texto editado fora da fonte e elemento
+    partido): a mensagem do render sai com todos. As paradas de antes dela (sem derivacao, formato devolvido, briefing
+    ou derivacao desatualizados, caixa fora da escala) devolvem so o bloqueio proprio."""
     pasta = Path(pasta_job).resolve()
     d = arquivos_do_job.ler_derivacao(pasta, formato)
     if d is None:
@@ -432,7 +460,7 @@ def montar(pasta_job, formato):
             funcoes[lid] = mb.FUNCAO_FORA
     origem, bloqueios, confirmar = mc.montar(pasta, funcoes=funcoes, formato=formato)
     if origem is None:
-        return None, bloqueios, confirmar
+        return None, _bloqueios_da_origem(bloqueios, elemento_de), confirmar
     # o master e a composicao, como o publico ve (girada nos 90 e 270 graus): o giro para o arquivo e da entrega,
     # sem reamostrar (decisoes-v1.md, 139; vapt.entrega.codificar)
     W, H = (int(v) for v in d['formato']['composicao'])
@@ -450,6 +478,9 @@ def montar(pasta_job, formato):
             registros.append({'codigo': 'camada_clipada_vai_com_o_elemento_da_base', 'layer_id': lid,
                               'medidas': {'elemento': elemento_de[lid]['id'], 'elemento_da_base': elemento_de[base]['id']}})
             elemento_de[lid] = elemento_de[base]
+    # o elemento de cada camada e o do desenho (a camada clipada no da base): a regra do texto editado so tira motivo
+    # do texto que sai com o texto do DA, conferido por caracteres_fora_da_face
+    da_origem = _bloqueios_da_origem(bloqueios, elemento_de)
     entradas, mesclas = [], []
     kv = origem['origem']['kv_sha256']
     faces_do_job, fora_da_fonte, passa = None, {}, []
@@ -482,7 +513,7 @@ def montar(pasta_job, formato):
             if 'sx' in tr or 'sy' in tr:
                 # decisao 222: texto nunca e esticado (o filtro da familia tira o esticar dele); so a derivacao forjada
                 # chega aqui
-                return None, [_bloqueio('texto_esticado', elementos=[el['id']])], []
+                return None, da_origem + [_bloqueio('texto_esticado', elementos=[el['id']])], []
             s = float(tr['s'])
             xx, xy, yx, yy, tx, ty = e['texto']['matriz']
             nx, ny = _ponto(tr, tx, ty)
@@ -550,15 +581,16 @@ def montar(pasta_job, formato):
                 novo['caixa'] = [int(round(v)) for v in _caixa(tr, e['caixa'])]
             entradas.append(novo)
     if fora_da_fonte:
-        return None, [_bloqueio('texto_editado_fora_da_fonte', elementos=sorted(fora_da_fonte),
-                                caracteres=[c for k in sorted(fora_da_fonte) for c in fora_da_fonte[k]])], []
+        caracteres = [c for k in sorted(fora_da_fonte) for c in fora_da_fonte[k]]
+        return None, da_origem + [_bloqueio('texto_editado_fora_da_fonte', elementos=sorted(fora_da_fonte),
+                                            caracteres=caracteres)], []
     if passa:
         # a aprovacao do DA e soberana (0.9.6): o texto que passa da borda sai cortado nela, como o palco mostrou na
         # familia que ele confirmou. O corte fica registrado, a vista no master e no passo 5
         registros.append({'codigo': CORTADO_PELO_DA, 'medidas': {'textos': passa}})
     partidos = _efeitos_partidos(entradas, regs)
     if partidos:
-        return None, [_bloqueio('elemento_partido_no_render', camadas=partidos)], []
+        return None, da_origem + [_bloqueio('elemento_partido_no_render', camadas=partidos)], []
     if mesclas:
         confirmar.append(_bloqueio('mesclagem_sem_o_fundo_de_outro_elemento', camadas=mesclas))
     for lid in d['sem_geometria']:
@@ -572,4 +604,4 @@ def montar(pasta_job, formato):
     contrato['entradas'] = entradas
     contrato['fora_da_peca'] = fora
     contrato['registros'] = registros
-    return contrato, [], confirmar
+    return contrato, da_origem, confirmar
