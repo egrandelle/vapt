@@ -3590,6 +3590,23 @@ Testes da revisão, em `test_tela_familias_confiaveis.py` (cada um falha com a c
 - no teste dos nomes, a etiqueta do mouse com `pointer-events: none`.
 `test_tela_palco.py`: o teste do palco só para ver abre com "Nomes" ligado, e a etiqueta escondida é conferida pela visibilidade.
 
+## 0.45.1: rede da regra do modo de teste (nº266)
+
+Caso: a entrega 2 do plano `plano-c8-2026-12-19.md`.
+
+- Só testes. Motor, tela, esquemas e testes existentes não mudam.
+- `test_rede_do_modo_de_teste.py` (13 casos: 11 testes, um deles com os 3 campos como parâmetro). Tabelas escritas à mão com 72 pares (origem, meio): linkados 9, ações de spec 6, parâmetros 36 (os 4 campos), digitados 4, texto como imagem 4, aprovação 9, família 4. Origem ausente só onde o esquema a deixa opcional (`confirmado_por` dos linkados e dos parâmetros, `aprovado_por`). Um teste lê os 8 esquemas e confere que a tabela tem todo par válido e só ele.
+- As 13 cópias, cada uma pela função pública e com os registros gravados por `contratos.gravar`: `portao.familia_sem_confirmacao` (com `so_do_da` e sem, também pelo conferir da entrega e do aprovar), `portao.confirmacao_de_teste` e `portao.conferir` (linkados, spec, os 4 campos de parâmetros, digitados; o código no briefing e em cada formato), a aprovação de teste do `conferir`, `nucleo_aprovar.situacao` (a aprovação e o sentido do giro, que derruba só o formato), `contrato.montar` (os 4 `*_no_modo_de_teste`), `digitados.na_tela` e `te.montar` (o campo `teste`).
+- Fixa as polaridades de propósito: linkado sem origem é teste no portão e no contrato; parâmetro e aprovação sem origem são do DA; o giro no portão olha os 4 campos e não o meio; o painel olha o meio e só `rotacao_sentido`. `condicao`, `borda_1px` e `cor_de_achatamento` com origem `fixture_de_teste` recusam a entrega com `confirmacao_de_fixture_de_teste`; sem origem, não.
+- O texto como imagem de teste fica fora de `confirmacao_de_teste`. Na entrega ele cai por `contrato_desatualizado`, que vem do sha da conferência de fontes, e não da marca.
+- Nenhum `monkeypatch` de função que a regra usa; só `adis.ambiente_limpo`, do apoio que já existia. `CONHECIDAS` segue 14.
+
+Testes: mutações em cópias do HEAD. Cada uma das 13 cópias invertida, uma por vez, derruba um teste novo, e também as polaridades trocadas, o giro do portão olhando o meio ou só o `rotacao_sentido`, o linkado e a spec contando o meio `medicao`, e o painel sem o meio. Com o desenho da 0.45.3 aplicado inteiro (`vori.de_teste` com o padrão de cada lugar), os 13 passam; com um padrão único para o registro sem origem, caem 6 (`None`) ou 2 (`ORIGEM_DA`). Junto de `test_vocabulario`, `test_tela_ato_aprovar` e `test_render_linkados` nas duas ordens, sem vazamento. Três revisões (cobertura, durabilidade e regras) e uma conferência.
+
+Limites: o formato derivado perde os bloqueios do contrato da origem. `derivado.montar` devolve `contrato, [], confirmar` quando o contrato da origem existe (render/derivado.py:575). Dois testes fixam isso no modo de teste: o texto como imagem de teste grava o master de p800, e a entrega desse formato só pede a família e a aprovação. Uma sonda fora da suíte mostrou o caso fora do modo de teste: um linkado casado e nunca confirmado bloqueia a origem com `linkado_sem_confirmacao`, mas o master derivado é gravado sem a entrada, transparente no lugar dela, e o portão não pede nada a mais. Pela leitura, `linkado_confirmado_mudou`, `linkado_formato_sem_suporte` e `linkados_de_outro_laudo` seguem o mesmo caminho; não foram sondados. O conserto pede o seu sim, e os dois testes mudam junto. Os 4 lugares em que a origem é obrigatória não distinguem `== fixture` de `!= da`; isso é o que a 0.45.3 aproveita. O quantificador (`any`) dos linkados não é provado, porque cada arquivo leva um registro.
+
+Suíte inteira: 5377 passed, 9 skipped, 15 xfailed, nenhuma falha, em 2h16.
+
 ## 0.45.0: rede do ritual das fases e da troca de entrada (nº265)
 
 Caso: a entrega 1 do plano `plano-c8-2026-12-19.md`.

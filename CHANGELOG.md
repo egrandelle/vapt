@@ -2,6 +2,14 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.45.1 (20/12/2026): Uma rede de testes para a regra do modo de teste
+
+Segunda entrega do plano do C8. Nada muda para o DA, nem no motor: a entrega só acrescenta testes.
+
+- Treze lugares do motor perguntam se um registro veio do modo de teste. Um teste novo confere, para cada combinação de origem e meio que o esquema aceita, o que cada um deles decide: o portão da entrega, o contrato do render, o painel de aprovação e a marca "Teste" da tela. Entram também as combinações que o motor nunca grava, porque é nelas que as escritas se afastam.
+- Ficam fixadas as diferenças de propósito: o linkado sem origem conta como teste, e o parâmetro e a aprovação sem origem contam como do DA. A condição, a borda e a cor de achatamento confirmadas no modo de teste recusam a entrega.
+- Os testes acharam um caso, que fica descrito como está e não muda nesta versão: o formato derivado não leva os bloqueios do contrato da origem. Um texto como imagem declarado no modo de teste chega ao master derivado. Fora do modo de teste, um smart object linkado que ninguém confirmou some do master derivado, que sai transparente nesse lugar, e a entrega não pede nada a mais.
+
 ## 0.45.0 (20/12/2026): Uma rede de testes para o ritual das fases e para a troca de entrada
 
 Primeira entrega do plano do C8. Nada muda para o DA, nem no motor: a entrega só acrescenta testes.
