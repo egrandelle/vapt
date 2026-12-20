@@ -3590,6 +3590,29 @@ Testes da revisão, em `test_tela_familias_confiaveis.py` (cada um falha com a c
 - no teste dos nomes, a etiqueta do mouse com `pointer-events: none`.
 `test_tela_palco.py`: o teste do palco só para ver abre com "Nomes" ligado, e a etiqueta escondida é conferida pela visibilidade.
 
+## 0.45.0: rede do ritual das fases e da troca de entrada (nº265)
+
+Caso: a entrega 1 do plano `plano-c8-2026-12-19.md`.
+
+- Só testes. Motor, tela e testes existentes não mudam.
+- `test_rede_do_ritual_das_fases.py` (22). Os atos entram por `/api/ato/confirmar` numa sessão de teste (`spec_valor`, `spec_valores`, `spec_tipos`, `formatos_digitados` e `texto_como_imagem`). A prova sai do que fica gravado: `estado.json`, `nucleo.fases_invalidas`, os eventos do log em ordem e o sha dos arquivos de cada fase. Fixa:
+  - specs em dia fica em dia nos 4 atos de specs, com o registro igual menos `hash_entradas`, `hash_saidas` e `fim`, e o bloqueio mantido; um `fase_renovada` por refação (dois em valor, lote e tipos, um em digitados);
+  - os 5 caminhos em que o ato é recusado depois da refação (confirmar.py:238, :273, :277, :282 e :336) deixam specs em dia, sem ação nova e com o rascunho refeito;
+  - specs desatualizada fica desatualizada nos 4 atos, com o registro igual, o rascunho refeito com o ato e o evento inteiro, sem `fase_renovada`;
+  - digitados grava o evento antes de refazer a fase: com o mapeamento ilegível, a confirmação responde 500 e o evento já está no log;
+  - texto como imagem com as três fases em dia renova as três na ordem da esteira, e só fontes troca o bloqueio (some ao declarar, volta igual ao desfazer). Com fontes desatualizada nada renova. Com só fontes, fontes e ds, ou fontes e laudo-fontes em dia, só as em dia renovam. Com a montagem do ds falhando, renovam fontes e laudo-fontes, e o rastro `ds_nao_renovado` fica no log;
+  - `spec confirmar` no terminal (`confirmar.sessao`) refaz e não renova;
+  - `sugestao.pacote.conferir_pacotes` com o mapeamento sumido e specs em dia renova, mantém o bloqueio e grava `fase_renovada` antes de `specs_refeita_sem_mapeamento`.
+- `test_rede_da_troca_de_entrada.py` (9, 6 só no Windows). `nucleo.trocar_entrada` (folha e KV) e `nucleo.remover_entrada` (fonte) num job em dia, com masters e entrega completa. Fixa a fase direta invalidada com o motivo e sem o bloqueio que tinha; as seguintes caindo pela dependência com o registro intacto; a `proxima`; `master.png` e `render.json` apagados com o resto do render no lugar; prévia e aprovação apagadas; a entrega em `anteriores/<carimbo>-invalidada` com os mesmos bytes; um evento só, com `masters_invalidados`; e a recusa com a entrega aberta sem mudar nenhum byte do job.
+- O único `monkeypatch` é em `vapt.ds.executar_montar`, nome público. Nenhum teste chama `confirmar.*_da_tela`, `digitados.gravar`, `como_imagem.gravar` ou `reaplicar` direto, para a rede valer depois das entregas seguintes.
+- `test_camadas_do_motor` não muda: `CONHECIDAS` segue 14.
+
+Testes: mutações em cópias do HEAD. Na implementação, 39 de 41 caem; as duas que sobram não deixam rastro gravado (um segundo `_invalidar_entrega` que não faz nada e uma ordem interna sem efeito). As que as revisões acharam soltas (a sessão do terminal, o ramo do pacote, a refação com specs desatualizada, o bloqueio de laudo-fontes e ds, o bloqueio da fase invalidada e a remoção com master aberto) ganharam teste e caem. Os testes passam também em cópias com o desenho simulado da 0.45.2 (`_mudar_entrada`), da 0.45.4 (`FasesEmDia` e o auxiliar de confirmar.py) e do corte da 0.45.5. Os arquivos vizinhos (`test_tela_lido`, `test_formatos_digitados`, `test_texto_como_imagem`) rodam junto nas duas ordens sem vazamento. Três revisões (cobertura, durabilidade e regras) e uma conferência.
+
+Limites: três casos de arquivo aberto ficam fixados como o motor os faz, e os testes deles mudam quando forem consertados, cada um com o seu sim. (1) `master.png` aberto em `trocar_entrada`: `OSError` cru depois da cópia da entrada, `estado.json` velho, `conferir_entradas` acusa a folha e a entrega já foi guardada (pergunta 2 do plano; o caso reproduz). (2) `master.png` aberto em `remover_entrada`: o mesmo erro, com a cópia congelada da fonte já apagada e o estado ainda listando a fonte. (3) `briefing/aprovacao.json` aberto: o `ErroJob` diz "nada mudou no job" com a entrega já em `anteriores/` e a prévia já apagada; o teste é pelo `remover_entrada`, e o `trocar_entrada` passa pelo mesmo `_invalidar_entrega`. Os casos de arquivo aberto só rodam no Windows. "Só o ds em dia" não se alcança pelo ato, porque o ds depende de fontes.
+
+Suíte inteira: 5364 passed, 9 skipped, 15 xfailed, nenhuma falha, em 10h43.
+
 ## 0.44.4: um lançador só para o Chromium do Playwright (nº264)
 
 Caso: a entrega 5 do plano `plano-c10-2026-12-17.md`.

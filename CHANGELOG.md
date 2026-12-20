@@ -2,6 +2,17 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.45.0 (20/12/2026): Uma rede de testes para o ritual das fases e para a troca de entrada
+
+Primeira entrega do plano do C8. Nada muda para o DA, nem no motor: a entrega só acrescenta testes.
+
+- Um teste novo confere o que fica gravado quando o DA confirma uma spec, confirma em lote, escolhe o tipo de arquivo, digita formatos ou declara texto como imagem. A fase que estava em dia continua em dia, com o mesmo registro e o mesmo bloqueio. A fase desatualizada continua desatualizada. Os eventos entram no log sempre na mesma ordem.
+- Outro teste confere a troca e a remoção de uma entrada. A fase cuja entrada mudou cai; os masters, a prévia e a aprovação somem; a entrega vai para `entrega/anteriores/`; e o log ganha um evento só.
+- Os testes acharam três casos em que um arquivo aberto em outro programa deixa o job pela metade. Eles ficam descritos como estão e não mudam nesta versão:
+  - um master aberto durante a troca de entrada dá um erro cru, com a entrada nova já copiada e o estado velho;
+  - um master aberto durante a remoção de uma fonte dá o mesmo erro, e a cópia da fonte já foi apagada;
+  - a aprovação aberta durante a troca ou a remoção dá a mensagem "nada mudou no job", mas a entrega já foi guardada e a prévia já foi apagada.
+
 ## 0.44.4 (19/12/2026): Um lançador só para o Chromium do Playwright
 
 Quinta e última entrega do plano do C10. Nada muda para o DA.
