@@ -88,9 +88,6 @@ DESCRICOES_BLOQUEIO = {
 }
 FASES_DO_RENDER = ('ler', 'fontes', 'laudo-fontes', 'ds')
 FORMATOS_LINKADO = ('image/png', 'image/jpeg')
-# a origem do Disparo nas confirmacoes (vapt.humano): so a do DA vale para o render
-ORIGEM_DA = vori.ORIGEM_DA
-ORIGEM_FIXTURE = vori.ORIGEM_FIXTURE
 
 
 class ErroContrato(Exception):
@@ -306,12 +303,12 @@ def montar(pasta_job, *, funcoes=None, formato=FORMATO_ORIGEM):
     except (contratos.ErroContrato, OSError, ValueError) as e:
         rastro.registrar('confirmacoes_de_spec_ilegiveis', e, pasta_job, pular_ausente=True)
         acoes_spec = []
-    if any(a.get('por') == ORIGEM_FIXTURE for a in acoes_spec):
+    if any(vori.de_teste(a, chave='por', sem_origem=vori.ORIGEM_DA) for a in acoes_spec):
         # o valor de spec confirmado no modo de teste da tela nunca chega ao master (revisao do M7a)
         bloqueios.append(_bloqueio('spec_confirmada_no_modo_de_teste'))
     # o formato digitado no modo de teste da tela tambem nunca chega ao master (revisao do 0.9.2)
     from vapt.specs import digitados
-    if any(f.get('origem') != digitados.ORIGEM_DA for f in (digitados.ler(pasta_job) or {}).get('formatos') or []):
+    if any(vori.de_teste(f) for f in (digitados.ler(pasta_job) or {}).get('formatos') or []):
         bloqueios.append(_bloqueio('formato_digitado_no_modo_de_teste'))
     doc_l = laudo['documento']
     if any(r.get('etapa') == 'composicao' for r in laudo.get('recusas') or []):
@@ -347,7 +344,7 @@ def montar(pasta_job, *, funcoes=None, formato=FORMATO_ORIGEM):
     if conf is not None and conf['laudo_sha256'] == arquivos.sha256_arquivo(laudo_arq):
         bloco_ci = conf.get('texto_como_imagem') or {}
         como_imagem = {int(x) for x in bloco_ci.get('camadas') or []} - fora_do_render
-        if como_imagem and bloco_ci.get('origem') != ORIGEM_DA:
+        if como_imagem and vori.de_teste(bloco_ci):
             bloqueios.append(_bloqueio('texto_como_imagem_no_modo_de_teste', camadas=sorted(como_imagem)))
     textos = [r for r in _folhas(regs) if r.get('kind') == 'type' and (r.get('texto') or {}).get('runs')
               and r['layer_id'] not in fora_do_render and r['layer_id'] not in como_imagem]
@@ -445,7 +442,7 @@ def montar(pasta_job, *, funcoes=None, formato=FORMATO_ORIGEM):
             if c is None:
                 bloqueios.append(_bloqueio('linkado_sem_confirmacao', layer_id=lid))
                 continue
-            if (c.get('confirmado_por') or {}).get('origem') != ORIGEM_DA:
+            if vori.de_teste(c.get('confirmado_por') or {}):
                 # so a confirmacao do DA vale; a do modo de teste e a sem origem gravada, nao (revisao do M7a)
                 bloqueios.append(_bloqueio('linkado_confirmado_no_modo_de_teste', layer_id=lid))
                 continue

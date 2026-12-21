@@ -118,18 +118,12 @@ def _motivos(campos):
     return list(dict.fromkeys(textos))
 
 
-def _de_teste(por):
-    """O registro da aprovacao saiu do modo de teste da tela (o mesmo criterio do portao da entrega, aprovacao_de_teste;
-    o registro de antes da origem gravada conta como do DA)."""
-    return vori.disparo_de_teste(por)
-
-
 def sentido_de_teste(params, fid):
     """O sentido do giro do formato em parametros/entrega.json saiu do modo de teste da tela (o mesmo criterio da
-    aprovacao, _de_teste; o portao da entrega recusa o job inteiro com ele, portao.confirmacao_de_teste). params: o de
-    portao.parametros_de_entrega."""
+    aprovacao, vori.disparo_de_teste; o portao da entrega recusa o job inteiro com ele, portao.confirmacao_de_teste).
+    params: o de portao.parametros_de_entrega."""
     c = ((params or {}).get(fid) or {}).get('rotacao_sentido')
-    return isinstance(c, dict) and _de_teste(c.get('confirmado_por') or {})
+    return isinstance(c, dict) and vori.disparo_de_teste(c.get('confirmado_por') or {})
 
 
 def _parametros_do_final(pasta, fid, reg):
@@ -192,8 +186,8 @@ def situacao(pasta, hashes=None, aceita_teste=True):
         por = reg.get('aprovado_por') or {}
         if aprov['esquema'] != aprovacao.ESQUEMA:
             campos = ['aprovacao_antiga']
-        elif not aceita_teste and (_de_teste(por) or sentido_de_teste(params, fid)):
-            campos = (['aprovacao_de_teste'] if _de_teste(por) else []) +                 (['sentido_de_teste'] if sentido_de_teste(params, fid) else [])
+        elif not aceita_teste and (vori.disparo_de_teste(por) or sentido_de_teste(params, fid)):
+            campos = (['aprovacao_de_teste'] if vori.disparo_de_teste(por) else []) +                 (['sentido_de_teste'] if sentido_de_teste(params, fid) else [])
         else:
             atual = (hashes or {}).get(fid) or \
                 portao.hashes_do_formato(pasta, fid, portao.impressao_do_formato(pasta, b, fid))

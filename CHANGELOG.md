@@ -2,6 +2,14 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.45.4 (21/12/2026): Uma regra só para o que veio do modo de teste
+
+Quarta entrega de código do plano do C8. Nada muda para o DA: o que era bloqueado como modo de teste continua bloqueado, e o que passava continua passando.
+
+- A pergunta "este registro veio do modo de teste?" estava escrita à mão em vários lugares do portão da entrega, do contrato do render, dos digitados, da tela e do painel do aprovar. Agora todos perguntam à mesma função, no módulo que já cuida da origem.
+- Cada lugar continua dizendo o que vale quando a origem não foi gravada, como antes.
+- Testes novos fixam a regra, e um deles cobre a declaração de texto como imagem que perdeu a sua linha no briefing: a tela a marca como de teste.
+
 ## 0.45.3 (20/12/2026): A troca e a remoção de entrada fazem o mesmo caminho
 
 Primeira entrega do plano do C8 que mexe no motor. Nada muda para o DA: os mesmos arquivos caem, na mesma ordem, com as mesmas mensagens e os mesmos eventos no log.

@@ -243,6 +243,24 @@ def test_disparo_de_teste_igual_ao_criterio_da_0240(por, de_teste):
     assert vori.disparo_de_teste(por) is de_teste
 
 
+@pytest.mark.parametrize('registro, chave, sem_origem, de_teste', [
+    ({}, 'origem', None, True),
+    ({}, 'origem', 'da', False),
+    ({'origem': 'da'}, 'origem', None, False),
+    ({'origem': 'fixture_de_teste'}, 'origem', None, True),
+    ({'origem': 'fixture_de_teste'}, 'origem', 'da', True),
+    ({'origem': None}, 'origem', 'da', True),
+    ({'meio': 'medicao', 'origem': 'da'}, 'origem', None, False),
+    ({'por': 'fixture_de_teste'}, 'por', 'da', True),
+    ({'por': 'da', 'origem': 'fixture_de_teste'}, 'por', 'da', False),
+    ({'origem': 'fixture_de_teste'}, 'por', 'da', False),
+])
+def test_de_teste_olha_so_a_chave_pedida(registro, chave, sem_origem, de_teste):
+    """de_teste olha so registro[chave], nunca o meio. Sem a chave, vale sem_origem: None conta como teste, 'da' como
+    do DA."""
+    assert vori.de_teste(registro, chave=chave, sem_origem=sem_origem) is de_teste
+
+
 def test_tipos_de_arquivo_iguais_a_foto():
     assert vtip.TIPOS == ('jpg', 'png') == (vtip.JPG, vtip.PNG)
     assert tuple((t, vtip.MIME[t]) for t in vtip.TIPOS) == FOTO_0240['confirmar_tipos_mime']

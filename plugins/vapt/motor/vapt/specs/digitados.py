@@ -42,7 +42,6 @@ ESQUEMA = 'formatos-digitados/1'
 COMANDO = 'formatos digitados'
 ACOES = ('acrescentar', 'remover')
 VEICULADOR = modelo.VEICULADOR_DIGITADO
-ORIGEM_DA = vori.ORIGEM_DA
 # os textos que o DA le na tela, na hora (o espelho da pagina usa estes mesmos, por na_tela). {campo} e trocado pelo
 # valor do erro
 MENSAGENS = {
@@ -319,7 +318,7 @@ def na_tela(pasta):
         medida = (f['largura'], f['altura'])
         itens.append({'largura': f['largura'], 'altura': f['altura'], 'medida': medida_na_tela(*medida),
                       'quando': _quando(f['decidido_por'].get('quando')), 'na_folha': medida in da_folha,
-                      'teste': f['origem'] != ORIGEM_DA})
+                      'teste': vori.de_teste(f)})
     return {'lista': itens, 'lado_min': r['lado_min'], 'lado_max': r['lado_max'], 'max': r['max'],
             'texto_max': r['texto_max'], 'da_folha': sorted([list(m) for m in da_folha]),
             'mensagens': dict(MENSAGENS), 'problema': MENSAGENS['lista_ilegivel'] if problema else ''}

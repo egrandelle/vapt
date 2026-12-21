@@ -1468,7 +1468,7 @@ def textos_como_imagem_na_tela(pasta, laudo):
         lids = [x for x in f.get('camadas') or [] if x in camadas]
         declaradas.append({'fonte_ps': ps, 'camadas': [nomes.get(x, '') for x in lids],
                            'decidido_em': (f.get('decidido_por') or {}).get('quando'),
-                           'teste': f.get('origem') != como_imagem.ORIGEM_DA})
+                           'teste': vori.de_teste(f)})
     caidas = [{'fonte_ps': ps, 'texto': CAIDA % ps} for ps in b.get('caidas') or [] if ps in por_ps]
     return {'declaraveis': como_imagem.declaraveis(pasta), 'declaradas': declaradas, 'caidas': caidas}
 

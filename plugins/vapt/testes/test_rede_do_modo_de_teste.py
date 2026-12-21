@@ -506,6 +506,16 @@ def test_texto_como_imagem_de_teste_bloqueia_o_contrato_da_origem_marca_a_tela_e
     assert divergencias == []
 
 
+def test_declaracao_sem_a_face_no_briefing_fica_marcada_como_de_teste(job_texto):
+    """te.textos_como_imagem_na_tela: a face que vale no bloco de fontes/conferencia.json sem a sua linha em
+    briefing/texto-como-imagem.json nao tem quem a decidiu, e a tela nao a conta como do DA."""
+    laudo = contratos.ler(job_texto / 'laudo' / 'laudo.json', 'laudo/1')
+    _declaracao(job_texto, vori.ORIGEM_DA, vori.MEIO_TELA)
+    assert [x['teste'] for x in te.textos_como_imagem_na_tela(job_texto, laudo)['declaradas']] == [False]
+    _apagar(job_texto, ci.ARQUIVO)
+    assert [x['teste'] for x in te.textos_como_imagem_na_tela(job_texto, laudo)['declaradas']] == [True]
+
+
 def test_aprovacao_de_teste_no_portao_e_no_painel(job_aprovado):
     """O conferir da entrega (aprovacao_de_teste, com o meio e a origem gravados) e nucleo_aprovar.situacao do job
     do DA (aceita_teste falso). A aprovacao do DA passa inteira; no job do modo de teste toda aprovacao vale."""

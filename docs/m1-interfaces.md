@@ -3590,6 +3590,26 @@ Testes da revisão, em `test_tela_familias_confiaveis.py` (cada um falha com a c
 - no teste dos nomes, a etiqueta do mouse com `pointer-events: none`.
 `test_tela_palco.py`: o teste do palco só para ver abre com "Nomes" ligado, e a etiqueta escondida é conferida pela visibilidade.
 
+## 0.45.4: uma regra só para o modo de teste (nº269)
+
+`vori.de_teste(registro, chave='origem', sem_origem=None)` (vocabulario/origem_do_disparo.py) devolve `registro.get(chave, sem_origem) != ORIGEM_DA`. `sem_origem` é o que vale quando a chave falta: `None` conta o registro como de teste, `ORIGEM_DA` como do DA. O meio não entra. `disparo_de_teste(por)` passa a ser `por.get('meio') == MEIO_MEDICAO or de_teste(por, sem_origem=ORIGEM_DA)`, com o mesmo resultado.
+
+Os lugares que tinham a regra escrita à mão, com o padrão de cada um:
+
+- `sem_origem=None` (a falta conta como teste; antes `!= ORIGEM_DA`): `portao.familia_sem_confirmacao` (com o meio olhado à parte, como antes); em `portao.confirmacao_de_teste`, os linkados e os digitados; em `contrato.montar`, os digitados, o bloco de texto como imagem e o linkado; `digitados.na_tela`; `tela/estado.textos_como_imagem_na_tela`.
+- `sem_origem=ORIGEM_DA` (a falta conta como do DA; antes `== ORIGEM_FIXTURE`): as ações de spec (`chave='por'`) em `portao.confirmacao_de_teste` e em `contrato.montar`, e os quatro campos de `parametros/entrega.json` no portão.
+- `disparo_de_teste`: o portão da aprovação, como já era, e `nucleo_aprovar` (`situacao` e `sentido_de_teste`), que chama o dono direto.
+
+Saem `nucleo_aprovar._de_teste`, que só repassava para o dono, e os apelidos `contrato.ORIGEM_DA`, `contrato.ORIGEM_FIXTURE` e `digitados.ORIGEM_DA`, sem uso. Com isso, o texto da 0.25.0 sobre `_de_teste` e o exemplo `specs/digitados.ORIGEM_DA` deixam de valer; `fontes/como_imagem.ORIGEM_DA` e os outros apelidos ficam.
+
+Equivalência: dez trocas dão o mesmo resultado em qualquer entrada. As três que eram `== ORIGEM_FIXTURE` só divergem quando o valor gravado não é `da` nem `fixture_de_teste` (null incluído), e o esquema recusa esses valores antes, em `contratos.ler`. Em `digitados.na_tela` a falta da chave dava `KeyError` e passa a contar como teste; o esquema exige a chave.
+
+Testes: `test_vocabulario.py` ganha `test_de_teste_olha_so_a_chave_pedida` (10 casos), e `test_rede_do_modo_de_teste.py` ganha `test_declaracao_sem_a_face_no_briefing_fica_marcada_como_de_teste`. `test_rastro_render_entrega.py` usa `vori.ORIGEM_FIXTURE`. Mutações numa cópia: das 48, 40 caem na rede. As 8 que sobravam eram a troca do `sem_origem`; 7 são equivalentes em dado válido, porque o esquema exige a chave, e a da tela cai pelo teste novo. Três revisões (equivalência, mutação, estilo), sem achado que bloqueie.
+
+Limites: a linha de `campos` em `nucleo_aprovar.situacao` já era longa, com espaços de uma quebra perdida, e fica como está. O mapeamento do rascunho para o Disparo em `tela/estado` e `briefing/salvar`, as origens do apagado em `derivacao/proposta` e a origem da quebra fazem outra pergunta e ficam.
+
+Suíte inteira: 5399 passed, 9 skipped, 15 xfailed, nenhuma falha, em 2h40.
+
 ## 0.45.3: a cascata única da entrada (nº268)
 
 `trocar_entrada` e `remover_entrada` (job/nucleo.py) tinham duas cópias da cascata, que diferiam só na ação e no nome do evento. As duas validam como antes, dentro da trava, e chamam `_mudar_entrada(pasta, estado, fases, mudar, evento)` com uma função aninhada para a ação: `copiar` grava a entrada nova com `_copiar_congelado`; `apagar` apaga a cópia congelada e tira a entrada do estado.

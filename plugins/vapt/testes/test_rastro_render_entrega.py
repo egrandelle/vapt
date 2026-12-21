@@ -27,6 +27,7 @@ from vapt.render import contrato as mc
 from vapt.render import derivado as rd
 from vapt.render import execucao
 from vapt.specs import digitados, importar
+from vapt.vocabulario import origem_do_disparo as vori
 
 SENTINELA = 'TEXTO-DA-PECA-123'
 FONTE_DO_CLIENTE = 'entrada/fontes/%s.otf' % SENTINELA
@@ -181,7 +182,7 @@ def _montar_ate_as_confirmacoes(pasta, monkeypatch, confirmacoes):
 def test_montar_com_confirmacoes_ilegiveis_segue_sem_acoes_e_deixa_rastro(tmp_path, monkeypatch):
     # controle: a acao do modo de teste bloqueia, e e isso que acoes_spec = [] deixa de fora
     assert _montar_ate_as_confirmacoes(tmp_path / 'controle', monkeypatch,
-                                       lambda _p: {'acoes': [{'por': mc.ORIGEM_FIXTURE}]}) == \
+                                       lambda _p: {'acoes': [{'por': vori.ORIGEM_FIXTURE}]}) == \
         ['spec_confirmada_no_modo_de_teste', 'sem_estrutura']
 
     def falha(_p):

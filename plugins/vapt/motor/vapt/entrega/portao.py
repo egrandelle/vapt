@@ -134,7 +134,7 @@ def familia_sem_confirmacao(briefing, formato, *, so_do_da=True):
         return True
     # para a entrega, so a confirmacao do DA na janela da tela vale (a do modo de teste, fixture_de_teste e medicao,
     # nao)
-    return so_do_da and (conf.get('origem') != vori.ORIGEM_DA or conf.get('meio') != vori.MEIO_TELA)
+    return so_do_da and (vori.de_teste(conf) or conf.get('meio') != vori.MEIO_TELA)
 
 
 def proposta_sem_confirmacao(pasta, formato):
@@ -171,25 +171,25 @@ def confirmacao_de_teste(pasta):
     except contratos.ErroContrato:
         linkados = {}
     # a confirmacao de linkado sem origem gravada (a de antes da revisao do M7a) tambem nao conta como do DA
-    if any((x.get('confirmado_por') or {}).get('origem') != mb.ORIGEM_DA for x in linkados.values()):
+    if any(vori.de_teste(x.get('confirmado_por') or {}) for x in linkados.values()):
         return 'confirmacao_de_fixture_de_teste'
     try:
         acoes = importar.ler_confirmacoes(pasta)['acoes']
     except (contratos.ErroContrato, OSError, ValueError):
         acoes = []
-    if any(a.get('por') == mb.ORIGEM_FIXTURE for a in acoes):
+    if any(vori.de_teste(a, chave='por', sem_origem=vori.ORIGEM_DA) for a in acoes):
         return 'confirmacao_de_fixture_de_teste'
     # o sentido do giro gravado pela janela de aprovar do modo de teste (M7b, B4)
     try:
         params = parametros_de_entrega(pasta)
     except contratos.ErroContrato:
         params = {}
-    if any((c.get('confirmado_por') or {}).get('origem') == mb.ORIGEM_FIXTURE
+    if any(vori.de_teste(c.get('confirmado_por') or {}, sem_origem=vori.ORIGEM_DA)
            for campos in params.values() for c in campos.values()):
         return 'confirmacao_de_fixture_de_teste'
     # o formato digitado no modo de teste da tela (0.9.2, revisao): a medida confirmada pelo Disparo de teste
     from vapt.specs import digitados
-    if any(f.get('origem') != digitados.ORIGEM_DA for f in (digitados.ler(pasta) or {}).get('formatos') or []):
+    if any(vori.de_teste(f) for f in (digitados.ler(pasta) or {}).get('formatos') or []):
         return 'confirmacao_de_fixture_de_teste'
     return None
 
