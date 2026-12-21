@@ -317,7 +317,8 @@ def renovar_fase(pasta, fase_id, fases=ESTEIRA, bloqueio=_MANTER):
     """Grava a fase como concluida com as entradas e as saidas de agora. So para a fase que o motor acabou de rodar no
     proprio processo, a partir de um ato do DA na tela (vapt.specs.confirmar.confirmar_da_tela refaz a fase specs
     com a acao nova): sem isto, a fase ficaria desatualizada e a tela so voltaria depois de um passo no terminal
-    (revisao do M7a). Quem chama segura a trava do job e so renova a fase que estava valida antes do ato.
+    (revisao do M7a). Quem chama segura a trava do job. Os atos do DA passam por FasesEmDia.renovar, que so renova a
+    fase que estava valida antes do ato.
     bloqueio (0.9.1, o ato do texto como imagem refaz a conferencia de fontes): sem o argumento, o bloqueio gravado
     fica como esta; None tira o bloqueio; um dict (job.nucleo._bloqueio_do_envelope) grava o bloqueio de agora."""
     por_id = {f.id: f for f in fases}
@@ -334,6 +335,21 @@ def renovar_fase(pasta, fase_id, fases=ESTEIRA, bloqueio=_MANTER):
     estado['proxima'] = calcular_proxima(estado, avaliacao, fases)
     gravar_estado(pasta, estado)
     registrar_evento(pasta, 'fase_renovada', fase=fase_id)
+
+
+class FasesEmDia(dict):
+    """{fase: estava em dia} para as fases que um ato do DA refaz, medido antes do ato e sob a trava do job.
+    renovar(fase) grava a fase em dia (renovar_fase) so quando ela estava em dia: a fase que ja estava desatualizada
+    por outro motivo fica como estava, e o seguir do job a refaz."""
+
+    def __init__(self, pasta, fase_ids, fases=ESTEIRA):
+        avaliacao, _ = avaliar(pasta, ler_estado(pasta), fases)
+        super().__init__({f: bool(avaliacao.get(f, (False, None))[0]) for f in fase_ids})
+        self.pasta, self.fases = pasta, fases
+
+    def renovar(self, fase_id, bloqueio=_MANTER):
+        if self[fase_id]:
+            renovar_fase(self.pasta, fase_id, self.fases, bloqueio=bloqueio)
 
 
 def fases_invalidas(pasta, fases=ESTEIRA):

@@ -266,6 +266,24 @@ def test_ato_com_specs_desatualizada_nao_renova(job, ato):
     assert len(_acoes(job)) > acoes or ato == 'digitados'
 
 
+def test_fases_em_dia_mede_antes_e_so_renova_a_que_estava_em_dia(job):
+    """job.nucleo.FasesEmDia, sem a tela: a medida sai na criacao, igual a fase_valida de cada fase pedida, e nao
+    muda depois. renovar grava so a fase que estava em dia; a outra fica como esta, sem fase_renovada no log."""
+    fases = ['specs', 'ds']
+    em_dia = nucleo.FasesEmDia(job, fases)
+    assert em_dia == {f: True for f in fases}
+    _specs_desatualizada(job)
+    fora = nucleo.FasesEmDia(job, fases)
+    assert fora == {'specs': False, 'ds': nucleo.fase_valida(job, 'ds')}
+    assert em_dia == {f: True for f in fases}
+    registro = _registro(job, 'specs')
+    marca = len(_linhas(job))
+    fora.renovar('specs')
+    assert _registro(job, 'specs') == registro and _eventos_desde(job, marca) == []
+    em_dia.renovar('specs')
+    assert 'specs' not in nucleo.fases_invalidas(job) and _eventos_desde(job, marca) == [RENOVADA]
+
+
 def test_spec_confirmar_do_terminal_refaz_e_nao_renova(job):
     """A sessao do terminal refaz a fase specs e nao a renova: com uma resposta do DA, a fase em dia sai de dia, o
     registro fica igual e o log ganha so o evento da sessao, com os confirmados do rascunho gravado."""

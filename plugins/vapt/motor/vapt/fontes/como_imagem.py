@@ -263,7 +263,7 @@ def gravar(pasta, nome_ps, acao, *, disparo):
         estado = arquivos_do_job.ler_estado(pasta)
         sha = _laudo_sha(pasta)
         kv_sha = _kv_sha(pasta)
-        em_dia = {f: nucleo.fase_valida(pasta, f) for f in FASES}
+        em_dia = nucleo.FasesEmDia(pasta, FASES)
         atual = ler(pasta)
         if atual is not None and not vale_para(atual, kv_sha):
             # o KV mudou: a declaracao de antes nao vale para este PSD; o historico fica
@@ -294,13 +294,12 @@ def gravar(pasta, nome_ps, acao, *, disparo):
 
 def reaplicar(pasta, em_dia):
     """Refaz, no proprio processo e sem Chromium, a conferencia com a declaracao de agora, a segunda passada do laudo e
-    o design system, e renova as fases que estavam em dia antes do ato (em_dia: {fase: bool}). A fase fontes leva o
-    bloqueio de agora (ou fica sem ele). Quem chama segura a trava do job. Se algo falhar no meio, as fases ficam
+    o design system, e renova as fases que estavam em dia antes do ato (em_dia: job.nucleo.FasesEmDia). A fase fontes
+    leva o bloqueio de agora (ou fica sem ele). Quem chama segura a trava do job. Se algo falhar no meio, as fases ficam
     desatualizadas e o seguir do job refaz tudo pela conferencia inteira, que le a declaracao."""
     from vapt import ds as mod_ds
     from vapt import fontes as mod_fontes
     from vapt.fontes import conferencia
-    from vapt.job import nucleo
     from vapt.laudo import fontes as segunda
     pasta = Path(pasta)
     conf = _conferencia(pasta)
@@ -311,17 +310,17 @@ def reaplicar(pasta, em_dia):
     arq_conf = pasta / conferencia.ARQUIVO
     contratos.gravar(arq_conf, novo, conferencia.ESQUEMA)
     if em_dia.get('fontes'):
-        nucleo.renovar_fase(pasta, 'fontes', bloqueio=mod_fontes.bloqueio_da_conferencia(novo))
+        em_dia.renovar('fontes', bloqueio=mod_fontes.bloqueio_da_conferencia(novo))
     if em_dia.get('laudo-fontes'):
         laudo = arquivos_do_job.ler_laudo(pasta)
         lf = segunda.aplicar_conferencia(laudo, novo, arquivos.sha256_arquivo(arq_conf), sha)
         arquivos_do_job.gravar_laudo_fontes(pasta, lf)
-        nucleo.renovar_fase(pasta, 'laudo-fontes')
+        em_dia.renovar('laudo-fontes')
     if em_dia.get('ds'):
         try:
             mod_ds.executar_montar(pasta)
         except Exception as e:  # noqa: BLE001 - a fase ds fica desatualizada, e o seguir do job a refaz
             rastro.registrar('ds_nao_renovado', e, pasta)
             return novo
-        nucleo.renovar_fase(pasta, 'ds')
+        em_dia.renovar('ds')
     return novo

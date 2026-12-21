@@ -212,6 +212,28 @@ def pendencias_gravadas(pasta):
     return pendencias(doc)
 
 
+def _ato_da_tela(pasta, montar, **evento):
+    """O ato da tela sobre specs/confirmacoes.json, sob a trava do job. A fase specs e refeita (importar) antes e
+    depois de gravar, e fica em dia so se estava antes do ato (job.nucleo.FasesEmDia). montar(rascunho) escolhe as
+    acoes sobre o rascunho refeito, ou devolve None quando o pedido nao vale mais, e entao nada e gravado. evento: os
+    campos proprios do evento specs_confirmadas. Devolve as acoes gravadas, ou None."""
+    from vapt.job import nucleo
+    with nucleo.Trava(pasta):
+        em_dia = nucleo.FasesEmDia(pasta, ['specs'])
+        rascunho, _formatos, _info = importar.importar(pasta)
+        # importar regrava as saidas da fase (com a hora): a fase segue em dia mesmo quando o ato nao grava nada
+        em_dia.renovar('specs')
+        acoes = montar(rascunho)
+        if acoes is None:
+            return None
+        gravar_acoes(pasta, acoes)
+        rascunho, _formatos, _info = importar.importar(pasta)
+        em_dia.renovar('specs')
+        nucleo.registrar_evento(pasta, 'specs_confirmadas', n_acoes=len(acoes), **evento,
+                                n_confirmados=rascunho['resumo']['valores_confirmados'])
+    return acoes
+
+
 def confirmar_lote_da_tela(pasta, valor_ids, *, disparo):
     """0.9.6: o DA confirma de uma vez os valores de spec que marcou no passo 1 (decisoes-v1.md, 31, 159 e 174; a
     proposta de decisao 198). Nada vem marcado na tela, e a janela lista cada valor antes do Confirmar. Um Disparo
@@ -221,31 +243,21 @@ def confirmar_lote_da_tela(pasta, valor_ids, *, disparo):
     pendencia simples (a folha mudou entre o pedido e o Confirmar), nada e gravado e devolve None: o DA confirma de
     novo sobre o que a tela mostra. A fase specs segue a regra de confirmar_da_tela. Devolve as acoes gravadas."""
     from vapt import humano
-    from vapt.job import nucleo
     humano.conferir(disparo, COMANDO, consumir=True)
     pasta = Path(pasta).resolve()
     ids = list(valor_ids or [])
     if not ids or len(set(ids)) != len(ids):
         return None
-    with nucleo.Trava(pasta):
-        em_dia = nucleo.fase_valida(pasta, 'specs')
-        rascunho, _formatos, _info = importar.importar(pasta)
-        if em_dia:
-            nucleo.renovar_fase(pasta, 'specs')
+
+    def montar(rascunho):
         simples = {v['id']: v for _r, _c, v in pendencias(rascunho)
                    if not (v.get('leituras') and v['valor'] is None) and v['valor'] is not None}
         if any(i not in simples for i in ids):
             return None
         em = _agora()
-        acoes = [{'valor_id': i, 'impressao': modelo.impressao(simples[i]), 'por': disparo.origem,
-                  'meio': disparo.meio, 'em': em, 'acao': 'confirmar'} for i in ids]
-        gravar_acoes(pasta, acoes)
-        rascunho, _formatos, _info = importar.importar(pasta)
-        if em_dia:
-            nucleo.renovar_fase(pasta, 'specs')
-        nucleo.registrar_evento(pasta, 'specs_confirmadas', n_acoes=len(acoes), lote=True,
-                                n_confirmados=rascunho['resumo']['valores_confirmados'])
-    return acoes
+        return [{'valor_id': i, 'impressao': modelo.impressao(simples[i]), 'por': disparo.origem,
+                 'meio': disparo.meio, 'em': em, 'acao': 'confirmar'} for i in ids]
+    return _ato_da_tela(pasta, montar, lote=True)
 
 
 def confirmar_da_tela(pasta, valor_id, leitura=None, *, disparo):
@@ -256,18 +268,13 @@ def confirmar_da_tela(pasta, valor_id, leitura=None, *, disparo):
     confere.
 
     A acao e entrada da fase specs, e a fase e refeita aqui mesmo (importar): quando a fase estava em dia antes do ato,
-    ela fica gravada em dia de novo (job.nucleo.renovar_fase), e a tela e a derivacao seguem sem passo no terminal
+    ela fica gravada em dia de novo (job.nucleo.FasesEmDia), e a tela e a derivacao seguem sem passo no terminal
     (revisao do M7a). A fase que ja estava desatualizada por outro motivo (uma folha trocada) fica como estava."""
     from vapt import humano
-    from vapt.job import nucleo
     humano.conferir(disparo, COMANDO, consumir=True)
     pasta = Path(pasta).resolve()
-    with nucleo.Trava(pasta):
-        em_dia = nucleo.fase_valida(pasta, 'specs')
-        rascunho, _formatos, _info = importar.importar(pasta)
-        if em_dia:
-            # importar regrava as saidas da fase (com a hora): a fase segue em dia mesmo quando o ato nao grava nada
-            nucleo.renovar_fase(pasta, 'specs')
+
+    def montar(rascunho):
         alvo = next(((r, c, v) for r, c, v in pendencias(rascunho) if v['id'] == valor_id), None)
         if alvo is None:
             return None
@@ -283,13 +290,9 @@ def confirmar_da_tela(pasta, valor_id, leitura=None, *, disparo):
             acao.update(acao='escolher_leitura', leitura=leitura)
         else:
             acao['acao'] = 'confirmar'
-        gravar_acoes(pasta, [acao])
-        rascunho, _formatos, _info = importar.importar(pasta)
-        if em_dia:
-            nucleo.renovar_fase(pasta, 'specs')
-        nucleo.registrar_evento(pasta, 'specs_confirmadas', n_acoes=1,
-                                n_confirmados=rascunho['resumo']['valores_confirmados'])
-    return acao
+        return [acao]
+    acoes = _ato_da_tela(pasta, montar)
+    return acoes[0] if acoes else None
 
 
 def formatos_sem_tipo(doc):
@@ -317,7 +320,6 @@ def escolher_tipos_da_tela(pasta, chaves, tipos, *, disparo):
     a escolha (a folha mudou e passou a dizer os tipos), nada e gravado e devolve None. A fase specs segue a regra de
     confirmar_da_tela. Devolve as acoes gravadas."""
     from vapt import humano
-    from vapt.job import nucleo
     humano.conferir(disparo, COMANDO, consumir=True)
     pasta = Path(pasta).resolve()
     chaves, tipos = list(chaves or []), list(tipos or [])
@@ -326,21 +328,12 @@ def escolher_tipos_da_tela(pasta, chaves, tipos, *, disparo):
             any(t not in validos for t in tipos):
         return None
     tipos = [t for t in validos if t in tipos]
-    with nucleo.Trava(pasta):
-        em_dia = nucleo.fase_valida(pasta, 'specs')
-        rascunho, _formatos, _info = importar.importar(pasta)
-        if em_dia:
-            nucleo.renovar_fase(pasta, 'specs')
+
+    def montar(rascunho):
         esperam = {x['chave'] for x in formatos_sem_tipo(rascunho)}
         if any(c not in esperam for c in chaves):
             return None
         em = _agora()
-        acoes = [{'acao': 'escolher_tipos', 'formato': c, 'tipos': list(tipos), 'por': disparo.origem,
-                  'meio': disparo.meio, 'em': em} for c in chaves]
-        gravar_acoes(pasta, acoes)
-        rascunho, _formatos, _info = importar.importar(pasta)
-        if em_dia:
-            nucleo.renovar_fase(pasta, 'specs')
-        nucleo.registrar_evento(pasta, 'specs_confirmadas', n_acoes=len(acoes), tipos_de_arquivo=True,
-                                n_confirmados=rascunho['resumo']['valores_confirmados'])
-    return acoes
+        return [{'acao': 'escolher_tipos', 'formato': c, 'tipos': list(tipos), 'por': disparo.origem,
+                 'meio': disparo.meio, 'em': em} for c in chaves]
+    return _ato_da_tela(pasta, montar, tipos_de_arquivo=True)

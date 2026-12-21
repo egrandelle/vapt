@@ -122,7 +122,10 @@ def test_escolha_da_leitura_monta_a_chave_sem_mexer_nas_outras(job):
 
 def test_escolha_da_outra_leitura_da_a_chave_da_medida(job):
     importar.importar(job)
-    assert _escolher(job, '1080 x 1920') is not None
+    vid = _divergente(_rascunho(job))['campos']['dimensao']['id']
+    # o ato devolve a acao gravada: a escolha da leitura pedida, para o valor divergente
+    acao = _escolher(job, '1080 x 1920')
+    assert (acao['acao'], acao['valor_id'], acao['leitura']) == ('escolher_leitura', vid, 0)
     f = _divergente(_rascunho(job))
     assert f['chave'].endswith('|1080x1920') and '#' not in f['chave']
     assert f['chave'] in [x['chave'] for x in mb.formatos_das_specs(job)]

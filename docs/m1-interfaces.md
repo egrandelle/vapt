@@ -3590,6 +3590,26 @@ Testes da revisão, em `test_tela_familias_confiaveis.py` (cada um falha com a c
 - no teste dos nomes, a etiqueta do mouse com `pointer-events: none`.
 `test_tela_palco.py`: o teste do palco só para ver abre com "Nomes" ligado, e a etiqueta escondida é conferida pela visibilidade.
 
+## 0.45.5: a fase em dia depois do ato do DA (nº270)
+
+É a entrega que o plano do C8 (e a entrada da 0.45.0) chama de 0.45.4. Com a função do modo de teste saindo antes, ela vira a 0.45.5, e o corte dos ciclos vira a 0.45.6.
+
+`job.nucleo.FasesEmDia(pasta, fase_ids, fases=ESTEIRA)` é um `dict` `{fase: estava em dia}`, medido na criação com um `avaliar` só, sob a trava do job e antes do ato. `renovar(fase_id, bloqueio=_MANTER)` chama `renovar_fase` só quando a fase estava em dia; a fase já desatualizada por outro motivo fica como estava, sem `fase_renovada` no log, e o seguir do job a refaz. Uma fase que não foi medida dá `KeyError`, por ser erro de programação.
+
+Os cinco atos que tinham a regra escrita à mão:
+
+- `specs/confirmar.py`: `confirmar_lote_da_tela`, `confirmar_da_tela` e `escolher_tipos_da_tela` passam por `_ato_da_tela(pasta, montar, **evento)`. Sob a trava: mede `specs`, refaz a fase (`importar`) e renova, chama `montar(rascunho)`, e quando ele devolve `None` (o pedido não vale mais) sai sem gravar. Senão grava as ações, refaz, renova e registra `specs_confirmadas` com `n_acoes`, os campos próprios do ato (`lote` ou `tipos_de_arquivo`) e `n_confirmados`, na mesma ordem de antes. `humano.conferir` e as recusas de entrada seguem antes da trava, em cada ato. `confirmar_da_tela` devolve a ação gravada (`acoes[0]`).
+- `specs/digitados.gravar`: mede `specs` no mesmo ponto e renova depois do `importar`.
+- `fontes/como_imagem.gravar`: mede `fontes`, `laudo-fontes` e `ds`, e `reaplicar` renova cada uma pelo `FasesEmDia`. `fontes` leva o bloqueio da conferência. `reaplicar` mantém os `if em_dia.get(...)`: eles também poupam o laudo e o design system quando a fase já estava fora, e o teste de rastro chama `reaplicar` com um dict simples.
+
+Ficam de fora de propósito: `sugestao/pacote._refazer_fase_specs` renova a fase mesmo inválida, porque já conferiu que só o mapeamento mudou, e a sessão de `spec confirmar` no terminal não renova. `fase_valida` fica como leitura pública, sem chamador no motor; o teste novo a usa como referência. O comentário de `FASE_SPECS` em `job/fases.py` passa a dizer quem grava `specs/confirmacoes.json` e que a confirmação não é portão da esteira.
+
+Testes: `test_rede_do_ritual_das_fases.py` ganha `test_fases_em_dia_mede_antes_e_so_renova_a_que_estava_em_dia`, e `test_tela_medida_divergente.py` confere a ação que a escolha da leitura devolve. Três revisões (equivalência, mutação, estilo), sem achado que bloqueie. A de equivalência rodou 36 cenários com o motor do HEAD e o desta entrega nos mesmos jobs, sem diferença em retornos, eventos, `estado.json` e arquivos do job. Das 24 mutações, 20 caíram na rede; das 4 vivas, 3 são equivalentes e a do retorno de `confirmar_da_tela` cai pelo teste novo.
+
+Limites: os ciclos de import entre `job` e `specs`/`fontes` ficam para a 0.45.6. Em `digitados.gravar`, a renovação condicional e o bloqueio mantido caem num teste só cada um, os casos `[digitados]` da rede.
+
+Suíte inteira: 5400 passed, 9 skipped, 15 xfailed, nenhuma falha, em 2h38.
+
 ## 0.45.4: uma regra só para o modo de teste (nº269)
 
 `vori.de_teste(registro, chave='origem', sem_origem=None)` (vocabulario/origem_do_disparo.py) devolve `registro.get(chave, sem_origem) != ORIGEM_DA`. `sem_origem` é o que vale quando a chave falta: `None` conta o registro como de teste, `ORIGEM_DA` como do DA. O meio não entra. `disparo_de_teste(por)` passa a ser `por.get('meio') == MEIO_MEDICAO or de_teste(por, sem_origem=ORIGEM_DA)`, com o mesmo resultado.

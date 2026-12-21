@@ -2,6 +2,14 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.45.5 (21/12/2026): Uma regra só para a fase que fica em dia depois do ato
+
+Quinta entrega de código do plano do C8. Nada muda para o DA: os mesmos arquivos são gravados, e os mesmos eventos saem no log, na mesma ordem.
+
+- Quando o DA confirma uma spec, digita um formato ou declara um texto como imagem, o motor refaz a fase e só a deixa em dia se ela já estava em dia antes do ato. Essa regra estava copiada em cinco atos. Agora mora num lugar só, no núcleo do job.
+- Os três atos de confirmar spec pela tela fazem o mesmo caminho por um ajudante só.
+- Um teste novo fixa a regra sozinha, e outro confere o que o ato de escolher a leitura devolve.
+
 ## 0.45.4 (21/12/2026): Uma regra só para o que veio do modo de teste
 
 Quarta entrega de código do plano do C8. Nada muda para o DA: o que era bloqueado como modo de teste continua bloqueado, e o que passava continua passando.

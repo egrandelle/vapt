@@ -132,10 +132,11 @@ def _specs_importar():
 
 
 # M3, specs (arquitetura-v1.md, 4.8): as folhas de entrada/specs/ viram o rascunho em 4 niveis. Nao depende do PSD:
-# trocar a folha invalida so esta fase. As acoes do DA (specs/confirmacoes.json, gravado so pelo "spec confirmar"
-# no terminal) e as propostas de mapeamento do Claude (sugestoes/mapeamento-specs.json) tambem sao entradas: a fase
-# refaz o rascunho e os formatos do job com elas. A confirmacao em si nao e portao da esteira: ela e do DA, no
-# terminal, e quem precisa dos formatos confirmados (derivacao e entrega) confere specs/formatos-do-job.json.
+# trocar a folha invalida so esta fase. As acoes do DA (specs/confirmacoes.json, gravado pelos atos do passo 1 da
+# tela e pelo "spec confirmar" no terminal) e as propostas de mapeamento do Claude (sugestoes/mapeamento-specs.json)
+# tambem sao entradas: a fase refaz o rascunho e os formatos do job com elas. A confirmacao em si nao e portao da
+# esteira: ela e do DA, e quem precisa dos formatos confirmados (derivacao e entrega) confere
+# specs/formatos-do-job.json.
 FASE_SPECS = Fase(
     id='specs', tipo='fase', descricao='Rascunho das specs do veiculador a partir das folhas',
     # 0.9.2: os formatos que o DA digita na tela, sem folha de spec (vapt.specs.digitados), tambem sao entrada. Sem o

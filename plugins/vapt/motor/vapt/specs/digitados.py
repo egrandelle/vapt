@@ -270,7 +270,7 @@ def gravar(pasta, dados, *, disparo):
         if codigo is not None:
             raise ErroDigitado(codigo)
         estado = arquivos_do_job.ler_estado(pasta)
-        em_dia = nucleo.fase_valida(pasta, 'specs')
+        em_dia = nucleo.FasesEmDia(pasta, ['specs'])
         atual = ler(pasta) or {}
         formatos = list(atual.get('formatos') or [])
         historico = list(atual.get('historico') or [])
@@ -294,8 +294,7 @@ def gravar(pasta, dados, *, disparo):
                                 origem=disparo.origem)
         # a lista e entrada da fase specs: a fase e refeita aqui mesmo, e fica em dia se estava (como o ato de spec)
         importar.importar(pasta)
-        if em_dia:
-            nucleo.renovar_fase(pasta, 'specs')
+        em_dia.renovar('specs')
     return novo
 
 
