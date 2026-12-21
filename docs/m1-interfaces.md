@@ -3590,6 +3590,20 @@ Testes da revisão, em `test_tela_familias_confiaveis.py` (cada um falha com a c
 - no teste dos nomes, a etiqueta do mouse com `pointer-events: none`.
 `test_tela_palco.py`: o teste do palco só para ver abre com "Nomes" ligado, e a etiqueta escondida é conferida pela visibilidade.
 
+## 0.45.3: a cascata única da entrada (nº268)
+
+`trocar_entrada` e `remover_entrada` (job/nucleo.py) tinham duas cópias da cascata, que diferiam só na ação e no nome do evento. As duas validam como antes, dentro da trava, e chamam `_mudar_entrada(pasta, estado, fases, mudar, evento)` com uma função aninhada para a ação: `copiar` grava a entrada nova com `_copiar_congelado`; `apagar` apaga a cópia congelada e tira a entrada do estado.
+
+- Ordem, igual à das duas cópias: `_invalidar_entrega` (arquivo da entrega aberto recusa com a entrada intacta), `mudar()`, `invalidar_render`, `avaliar`, `_marcar_invalidadas`, `calcular_proxima`, `gravar_estado` e `registrar_evento` com `invalidadas` e `masters_invalidados`. O retorno continua `(estado, avaliacao)`.
+- `_mudar_entrada` é a única chamada de `invalidar_render` no motor. A outra metade da troca fica na CLI: só o `job trocar-entrada` confere os pacotes do Claude antes e depois (`vapt.cli._conferir_pacotes`), e o pacote do KV velho fecha ali. O `job remover-entrada` só mexe em `entrada/fontes/` e não confere.
+- Os erros de validação, com os `o_que_fazer`, ficam no corpo de `trocar_entrada` e `remover_entrada`. Mensagens, eventos, campos e arquivos gravados não mudam.
+
+Testes: a rede da 0.45.0 (`test_rede_da_troca_de_entrada.py`) ganha `test_com_o_estado_sem_gravar_o_log_nao_ganha_o_evento`, nas duas ações: com `gravar_estado` falhando, o erro sobe e o log fica como estava. Mutações numa cópia: as 16 testadas em `_mudar_entrada`, `copiar` e `apagar` caem na rede; a única que sobrevivia (o evento antes do estado) cai pelo teste novo, nas duas ações. As mutações de ordem com a entrega ou o master abertos só caem no Windows, onde os testes de arquivo aberto rodam. Três revisões (equivalência, mutação, estilo), sem achado que bloqueie.
+
+Limites: no caminho de erro, a lista `quadros` do rastro `erro_interno_do_comando` ganha o quadro de `_mudar_entrada` e, se o erro nasce na ação, o de `copiar` ou `apagar`; o `onde` e a chave do rastro não mudam, e nenhum teste compara os quadros. Os três casos de arquivo aberto da 0.45.0 continuam como estão.
+
+Suíte inteira: 5388 passed, 9 skipped, 15 xfailed, nenhuma falha, em 2h38.
+
 ## 0.45.2: o derivado leva os bloqueios da origem (nº267)
 
 Caso: a rede da 0.45.1 achou que `derivado.montar` devolvia `contrato, [], confirmar` quando o contrato da origem existe, e descartava todos os bloqueios de `contrato.montar`. O descarte veio com o M5 (4a3bda8), sem comentário nem decisão; a docstring prometia a mesma saída do contrato da origem.

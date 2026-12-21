@@ -9,6 +9,7 @@ job com todas as fases em dia, masters de render e uma entrega completa:
   - a previa e a aprovacao somem; o relatorio, aprovados, reprovados e o manifesto vao para
     entrega/anteriores/<carimbo>-invalidada/ com os mesmos bytes; as entregas anteriores ficam;
   - o log ganha um evento so, entrada_trocada ou entrada_removida, com as fases invalidas e os masters que cairam;
+    o evento entra depois que o estado.json foi gravado: com o gravar falhando, o log fica como estava;
   - com um arquivo da entrega aberto em outro programa, a recusa e ErroJob com o texto do motor, e nada mudou: a
     entrada, o estado, o log, os masters, a previa, a aprovacao e a entrega ficam como estavam;
   - com um master aberto em outro programa, o erro do sistema sobe cru depois que a entrada ja foi copiada (na troca)
@@ -282,3 +283,21 @@ def test_remover_entrada_com_a_aprovacao_aberta_recusa_com_a_fonte_intacta(job):
     assert not (job / 'entrega' / 'previa').exists()
     assert (job / 'entrega' / 'anteriores' / ('%s-invalidada' % CARIMBO) / 'relatorio-entrega.json').is_file()
     assert (job / FONTE).is_file() and nucleo.conferir_entradas(job, nucleo.ler_estado(job)) == []
+
+
+# ------------------------------------------------------------------ a ordem entre o estado e o log
+@pytest.mark.parametrize('mudar', ['trocar', 'remover'])
+def test_com_o_estado_sem_gravar_o_log_nao_ganha_o_evento(job, tmp_path, monkeypatch, mudar):
+    """g: o gravar do estado.json falha (disco cheio, arquivo preso) depois que a entrada mudou. O erro sobe e o log
+    fica como estava: o evento so entra no log depois do estado gravado, e o log nunca conta uma troca que o estado
+    nao tem."""
+    def gravar_que_falha(_pasta, _estado):
+        raise OSError('o estado.json nao pode ser gravado')
+    marca = len(_linhas(job))
+    monkeypatch.setattr(nucleo, 'gravar_estado', gravar_que_falha)
+    with pytest.raises(OSError, match='nao pode ser gravado'):
+        if mudar == 'trocar':
+            nucleo.trocar_entrada(job, FOLHA, _folha_nova(tmp_path))
+        else:
+            nucleo.remover_entrada(job, FONTE)
+    assert _linhas(job)[marca:] == []

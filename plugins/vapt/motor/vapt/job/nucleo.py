@@ -511,16 +511,10 @@ def trocar_entrada(pasta, rel, novo, fases=ESTEIRA, acrescentar=False):
                 and (Path(rel).suffix.lower() != novo.suffix.lower() or not tem_assinatura_psd(novo))):
             raise ErroJob('O KV novo tem de ser do mesmo tipo do anterior (%s).' % Path(rel).suffix,
                           o_que_fazer='Salve o KV no mesmo formato ou crie um job novo.')
-        _invalidar_entrega(pasta)  # antes de mexer na entrada: arquivo da entrega aberto recusa com a entrada intacta
-        estado['entradas'][rel] = _copiar_congelado(novo, pasta / rel)
-        n_render = invalidar_render(pasta)
-        avaliacao, diretas = avaliar(pasta, estado, fases)
-        _marcar_invalidadas(estado, diretas)
-        estado['proxima'] = calcular_proxima(estado, avaliacao, fases)
-        gravar_estado(pasta, estado)
-        registrar_evento(pasta, 'entrada_trocada', invalidadas=sorted(k for k, (v, _m) in avaliacao.items() if not v),
-                         masters_invalidados=n_render)
-        return estado, avaliacao
+
+        def copiar():
+            estado['entradas'][rel] = _copiar_congelado(novo, pasta / rel)
+        return _mudar_entrada(pasta, estado, fases, copiar, 'entrada_trocada')
 
 
 PREFIXO_SPECS = caminhos_do_job.PREFIXO_SPECS
@@ -564,20 +558,34 @@ def remover_entrada(pasta, rel, fases=ESTEIRA):
             raise ErroJob('O job não tem esta entrada.', codigo=Codigo.USO,
                           o_que_fazer='Confira o nome do arquivo, com a mesma caixa (maiúsculas e minúsculas) do que '
                                       'foi passado em --fontes.')
-        _invalidar_entrega(pasta)  # antes de mexer na entrada: arquivo da entrega aberto recusa com a entrada intacta
-        arq = pasta / rel
-        if arq.exists():
-            tornar_gravavel(arq)
-            arq.unlink()
-        del estado['entradas'][rel]
-        n_render = invalidar_render(pasta)
-        avaliacao, diretas = avaliar(pasta, estado, fases)
-        _marcar_invalidadas(estado, diretas)
-        estado['proxima'] = calcular_proxima(estado, avaliacao, fases)
-        gravar_estado(pasta, estado)
-        registrar_evento(pasta, 'entrada_removida', invalidadas=sorted(k for k, (v, _m) in avaliacao.items() if not v),
-                         masters_invalidados=n_render)
-        return estado, avaliacao
+
+        def apagar():
+            arq = pasta / rel
+            if arq.exists():
+                tornar_gravavel(arq)
+                arq.unlink()
+            del estado['entradas'][rel]
+        return _mudar_entrada(pasta, estado, fases, apagar, 'entrada_removida')
+
+
+def _mudar_entrada(pasta, estado, fases, mudar, evento):
+    """O que cai quando uma entrada do job muda, dentro da trava de quem chama (trocar_entrada e remover_entrada).
+    A entrega sai antes de mexer na entrada: arquivo da entrega aberto recusa com a entrada intacta. Depois mudar()
+    copia ou apaga a entrada, o render cai, as fases que usam a entrada ficam invalidadas, o estado e gravado e o
+    evento vai para o log com as fases a refazer e quantos formatos perderam o master. Fora daqui, nada no motor
+    chama invalidar_render. So o job trocar-entrada confere os pacotes do Claude antes e depois de rodar
+    (vapt.cli._conferir_pacotes), e o pacote do KV velho fecha ali; o job remover-entrada so mexe em entrada/fontes/ e
+    nao confere."""
+    _invalidar_entrega(pasta)
+    mudar()
+    n_render = invalidar_render(pasta)
+    avaliacao, diretas = avaliar(pasta, estado, fases)
+    _marcar_invalidadas(estado, diretas)
+    estado['proxima'] = calcular_proxima(estado, avaliacao, fases)
+    gravar_estado(pasta, estado)
+    registrar_evento(pasta, evento, invalidadas=sorted(k for k, (v, _m) in avaliacao.items() if not v),
+                     masters_invalidados=n_render)
+    return estado, avaliacao
 
 
 def invalidar_render(pasta):
@@ -611,9 +619,9 @@ def _invalidar_entrega(pasta):
     como o registro do que foi para o veiculo. A previa da aprovacao (entrega/previa/) e a aprovacao
     (briefing/aprovacao.json) sao apagadas. As entregas anteriores ficam.
 
-    trocar_entrada e remover_entrada chamam isto antes de mexer na entrada: arquivo da entrega aberto (no Windows, o
-    os.replace e o unlink falham) vira ErroJob com a entrada ainda intacta. Depois disso, a chamada de invalidar_render
-    nao acha mais nada para mexer."""
+    _mudar_entrada chama isto antes de mexer na entrada: arquivo da entrega aberto (no Windows, o os.replace e o
+    unlink falham) vira ErroJob com a entrada ainda intacta. Depois disso, a chamada de invalidar_render nao acha mais
+    nada para mexer."""
     from vapt import arquivos_da_entrega
     erro = ErroJob('Um arquivo de entrega/ está aberto em outro programa: a entrega atual não pôde ser guardada em '
                    'entrega/anteriores/ e nada mudou no job.',

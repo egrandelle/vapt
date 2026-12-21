@@ -2,6 +2,13 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.45.3 (20/12/2026): A troca e a remoção de entrada fazem o mesmo caminho
+
+Primeira entrega do plano do C8 que mexe no motor. Nada muda para o DA: os mesmos arquivos caem, na mesma ordem, com as mesmas mensagens e os mesmos eventos no log.
+
+- Trocar uma entrada e remover uma fonte faziam os mesmos oito passos, cada uma com a sua cópia. Agora as duas passam por um caminho só, e uma mudança nesse caminho vale para as duas.
+- Um teste novo confere que o evento só entra no log depois que o estado do job foi gravado. Se a gravação falha, o log não conta uma troca que o estado não tem.
+
 ## 0.45.2 (20/12/2026): O formato derivado respeita os bloqueios da peça original
 
 - O render de um formato derivado para pelos mesmos motivos que param a peça original. Um smart object linkado que ninguém confirmou, uma spec ou um formato digitado no modo de teste, um texto como imagem declarado no modo de teste, uma fonte que não confere: tudo isso para também o derivado, com a mesma mensagem. O master derivado não sai mais com um linkado transparente no lugar.
