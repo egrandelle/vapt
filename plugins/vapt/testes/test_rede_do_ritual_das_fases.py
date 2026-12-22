@@ -15,6 +15,7 @@ arquivo, os formatos digitados e o texto como imagem.
     refacao quebra.
 Mais dois caminhos que refazem a fase specs fora da tela: a sessao do terminal (spec confirmar) refaz e nao renova;
 a conferencia dos pacotes, quando so o mapeamento do Claude saiu, refaz, renova e mantem o bloqueio.
+Os cinco atos e a sessao gravam sob a trava do job: com ela tomada, recusam como ocupado e nada muda na pasta.
 Tudo sintetico: as folhas de apoio.specs com o PSD e a fonte de autoteste de apoio.partida, e o KV A de
 sinteticos.kv_a_b com a fonte inventada que falta no job.
 """
@@ -29,13 +30,17 @@ from apoio import lido as alid
 from apoio import partida as apar
 from apoio import servidor as asrv
 from apoio import specs as sap
-from vapt import arquivos, caminhos_do_job, contratos
+from vapt import arquivos, caminhos_do_job, contratos, estado_do_job
+from vapt.fontes import como_imagem
 from vapt.job import fases as mod_fases
 from vapt.job import nucleo
+from vapt.resultado import Codigo
 from vapt.specs import confirmar
+from vapt.specs import digitados
 from vapt.specs import modelo as sm
 from vapt.sugestao import pacote
 from vapt.tela import estado as te
+from vapt.vocabulario import origem_do_disparo as vori
 from sinteticos import kv_a_b as kv
 
 # as folhas de apoio.partida e mais duas fichas: a vertical e as orientacoes, que trazem o peso por tag de duas fontes
@@ -548,3 +553,54 @@ def test_texto_como_imagem_com_o_ds_que_falha_renova_so_fontes_e_laudo_fontes(jo
     assert [e['evento'] for e in _linhas(job)[marca:] if 'quadros' in e] == ['ds_nao_renovado']
     assert nucleo.fases_invalidas(job) == {'ds'}
     assert _registro(job, 'ds') == registro and _sha(job, DS) == sha
+
+
+# ------------------------------------------------------------------ a trava do job
+def _arquivos_do_job(job):
+    """{caminho relativo: sha} de cada arquivo da pasta do job, menos a propria trava."""
+    trava = job / caminhos_do_job.TRAVA
+    return {p.relative_to(job).as_posix(): arquivos.sha256_arquivo(p) for p in sorted(job.rglob('*'))
+            if p.is_file() and p != trava}
+
+
+def _sob_a_trava(job, ato):
+    """O ato chamado direto no motor, com o pedido e o Disparo prontos antes de tomar a trava."""
+    if ato == 'sessao':
+        d = adis.disparo(confirmar.COMANDO)
+        return lambda: confirmar.sessao(job, disparo=d, entrada=lambda _t: 's', saida=lambda *_a: None,
+                                        com_recortes=False)
+    _nome, dados = PEDIDOS[ato](job)
+    if ato == 'digitados':
+        d = adis.disparo(digitados.COMANDO, meio=vori.MEIO_TELA)
+        return lambda: digitados.gravar(job, dados, disparo=d, fases_em_dia=nucleo.FasesEmDia)
+    d = adis.disparo(confirmar.COMANDO, meio=vori.MEIO_TELA)
+    if ato == 'valor':
+        return lambda: confirmar.confirmar_da_tela(job, dados['valor_id'], disparo=d,
+                                                   fases_em_dia=nucleo.FasesEmDia)
+    if ato == 'lote':
+        return lambda: confirmar.confirmar_lote_da_tela(job, dados['valor_ids'], disparo=d,
+                                                        fases_em_dia=nucleo.FasesEmDia)
+    return lambda: confirmar.escolher_tipos_da_tela(job, dados['formatos'], dados['tipos'], disparo=d,
+                                                    fases_em_dia=nucleo.FasesEmDia)
+
+
+def _recusa_como_ocupado(job, chamar):
+    antes = _arquivos_do_job(job)
+    with estado_do_job.Trava(job):
+        with pytest.raises(estado_do_job.ErroJob) as e:
+            chamar()
+    assert e.value.codigo == Codigo.OCUPADO
+    assert _arquivos_do_job(job) == antes
+
+
+@pytest.mark.parametrize('ato', sorted(PEDIDOS) + ['sessao'])
+def test_ato_de_specs_com_a_trava_tomada_recusa_e_nao_grava(job, ato):
+    """Outro processo com a trava do job: o ato de specs (e a sessao do terminal) recusa como ocupado antes de refazer
+    a fase, e cada arquivo da pasta do job fica com os mesmos bytes."""
+    _recusa_como_ocupado(job, _sob_a_trava(job, ato))
+
+
+def test_texto_como_imagem_com_a_trava_tomada_recusa_e_nao_grava(job_kv_a):
+    d = adis.disparo(como_imagem.COMANDO, meio=vori.MEIO_TELA)
+    _recusa_como_ocupado(job_kv_a, lambda: como_imagem.gravar(job_kv_a, PS, 'declarar', disparo=d,
+                                                              fases_em_dia=nucleo.FasesEmDia))

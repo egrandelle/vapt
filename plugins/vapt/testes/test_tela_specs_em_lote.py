@@ -88,12 +88,14 @@ def test_lote_deixa_o_divergente_fora(job_divergente):  # noqa: F811
 
 def test_lote_com_a_folha_mudada_no_meio_nao_grava_nada(job_spec, monkeypatch):  # noqa: F811
     from vapt import humano
+    from vapt.job import nucleo
     from vapt.specs import confirmar, importar
     lote = [x['valor_id'] for x in te.specs_pendentes(job_spec) if x['em_lote']]
     adis.simular_console(monkeypatch)
     d = humano.exigir(confirmar.COMANDO)
     # um id que deixou de ser pendencia (a folha mudou): o lote inteiro e recusado, nada e gravado
-    assert confirmar.confirmar_lote_da_tela(job_spec, lote[:2] + ['sumiu'], disparo=d) is None
+    assert confirmar.confirmar_lote_da_tela(job_spec, lote[:2] + ['sumiu'], disparo=d,
+                                            fases_em_dia=nucleo.FasesEmDia) is None
     assert importar.ler_confirmacoes(job_spec)['acoes'] == []
 
 

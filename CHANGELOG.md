@@ -2,6 +2,14 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.45.6 (21/12/2026): Specs e fontes não importam mais o job
+
+Sexta entrega de código do plano do C8. Nada muda para o DA: os mesmos arquivos são gravados, e os mesmos eventos saem no log, na mesma ordem.
+
+- O job importa specs e fontes, e os dois importavam o job de volta. Esse ciclo saiu. Os atos do DA em specs e fontes recebem da tela a medida das fases e usam a trava e o log direto das unidades de base.
+- A guarda de camadas põe o job numa camada só dele, acima de specs, fontes, leitor, laudo e ds. Um import de volta para o job é acusado.
+- Testes novos provam que cada ato do DA recusa como ocupado quando outro processo está com a trava do job, sem gravar nada.
+
 ## 0.45.5 (21/12/2026): Uma regra só para a fase que fica em dia depois do ato
 
 Quinta entrega de código do plano do C8. Nada muda para o DA: os mesmos arquivos são gravados, e os mesmos eventos saem no log, na mesma ordem.

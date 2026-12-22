@@ -340,7 +340,9 @@ def renovar_fase(pasta, fase_id, fases=ESTEIRA, bloqueio=_MANTER):
 class FasesEmDia(dict):
     """{fase: estava em dia} para as fases que um ato do DA refaz, medido antes do ato e sob a trava do job.
     renovar(fase) grava a fase em dia (renovar_fase) so quando ela estava em dia: a fase que ja estava desatualizada
-    por outro motivo fica como estava, e o seguir do job a refaz."""
+    por outro motivo fica como estava, e o seguir do job a refaz. Os atos do DA em specs e fontes recebem a classe de
+    quem chama (tela/atos.py), porque o job importa specs (a fase specs) e fontes (a conferencia do arquivo de
+    fonte)."""
 
     def __init__(self, pasta, fase_ids, fases=ESTEIRA):
         avaliacao, _ = avaliar(pasta, ler_estado(pasta), fases)

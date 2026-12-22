@@ -143,15 +143,17 @@ ORDEM = [
     ['base', 'limites', 'vocabulario', 'plataforma', 'rastro', 'resultado', 'caminhos_do_job', 'arquivos',
      'arquivos_do_job', 'arquivos_da_entrega', 'estado_do_job', 'modo_envelope', 'segredos', 'contratos', 'humano',
      'chromium', 'cor', 'texto', 'layout'],
-    # 1: leem o que vem de fora e guardam o estado do job
-    ['leitor', 'fontes', 'specs', 'laudo', 'ds', 'job'],
-    # 2: o briefing e a derivacao
+    # 1: leem o que vem de fora
+    ['leitor', 'fontes', 'specs', 'laudo', 'ds'],
+    # 2: o job, que guarda o estado e monta a esteira com as fases das unidades de baixo
+    ['job'],
+    # 3: o briefing e a derivacao
     ['derivacao', 'briefing'],
-    # 3: a peca desenhada em arquivo
+    # 4: a peca desenhada em arquivo
     ['render'],
-    # 4: a entrega do job pronto
+    # 5: a entrega do job pronto
     ['entrega'],
-    # 5: o que o DA toca e os pontos de entrada
+    # 6: o que o DA toca e os pontos de entrada
     ['tela', 'sugestao', 'doctor', 'regressao', 'cli', '__main__'],
 ]
 CAMADAS = {nome: n for n, nomes in enumerate(ORDEM) for nome in nomes}
@@ -259,6 +261,14 @@ def test_nenhum_nome_em_duas_camadas():
 
 def test_nenhum_import_contrario_alem_dos_conhecidos():
     assert problemas_de_imports_contrarios() == []
+
+
+def test_o_job_fica_acima_de_cada_unidade_que_ele_importa():
+    """Na mesma camada, um import de volta para o job passaria pela guarda. Com o job acima de tudo o que ele
+    importa, esse import e acusado como contrario."""
+    destinos = {d for _a, _l, _n, o, d in importacoes_entre_unidades() if o == 'job'}
+    assert destinos, 'o job nao importa nenhuma unidade: confira o detector'
+    assert sorted(d for d in destinos if CAMADAS[d] >= CAMADAS['job']) == []
 
 
 # ------------------------------------------------------------------ o detector das camadas, com arvore plantada

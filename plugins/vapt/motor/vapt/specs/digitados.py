@@ -256,21 +256,22 @@ def erro_do_pedido(pasta, dados):
 
 
 # ------------------------------------------------------------------ gravacao (so o Disparo da tela)
-def gravar(pasta, dados, *, disparo):
+def gravar(pasta, dados, *, disparo, fases_em_dia):
     """Grava o pedido do DA (acrescentar a lista do texto, ou remover uma medida) e refaz a fase specs no proprio
-    processo. disparo: o da tela (humano.exigir_tela(COMANDO, ...)), gasto aqui. ErroDigitado quando o pedido nao
-    vale agora. Devolve o dado gravado."""
+    processo. disparo: o da tela (humano.exigir_tela(COMANDO, ...)), gasto aqui. fases_em_dia: a medida das fases
+    (job.nucleo.FasesEmDia), passada por quem chama, porque o job importa specs para montar a fase e specs nao importa
+    o job. ErroDigitado quando o pedido nao vale agora. Devolve o dado gravado."""
     from vapt import humano
-    from vapt.job import nucleo
+    from vapt.estado_do_job import Trava
     from vapt.specs import importar
     humano.conferir(disparo, COMANDO, consumir=True)
     pasta = Path(pasta).resolve()
-    with nucleo.Trava(pasta):
+    with Trava(pasta):
         codigo = conferir(pasta, dados)
         if codigo is not None:
             raise ErroDigitado(codigo)
         estado = arquivos_do_job.ler_estado(pasta)
-        em_dia = nucleo.FasesEmDia(pasta, ['specs'])
+        em_dia = fases_em_dia(pasta, ['specs'])
         atual = ler(pasta) or {}
         formatos = list(atual.get('formatos') or [])
         historico = list(atual.get('historico') or [])
@@ -290,8 +291,8 @@ def gravar(pasta, dados, *, disparo):
                               'por': dict(por)})
         novo = {'esquema': ESQUEMA, 'job_id': estado['job_id'], 'formatos': formatos, 'historico': historico}
         contratos.gravar(pasta / ARQUIVO, novo, ESQUEMA)
-        nucleo.registrar_evento(pasta, 'formatos_digitados', acao=dados['acao'], formatos=len(formatos),
-                                origem=disparo.origem)
+        arquivos_do_job.registrar_evento(pasta, 'formatos_digitados', acao=dados['acao'], formatos=len(formatos),
+                                         origem=disparo.origem)
         # a lista e entrada da fase specs: a fase e refeita aqui mesmo, e fica em dia se estava (como o ato de spec)
         importar.importar(pasta)
         em_dia.renovar('specs')

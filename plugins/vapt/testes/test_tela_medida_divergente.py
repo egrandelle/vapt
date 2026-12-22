@@ -20,6 +20,7 @@ from apoio import disparo as adis
 from vapt.vocabulario import origem_do_disparo as vori
 from vapt import contratos
 from vapt.briefing import modelo as mb
+from vapt.job import nucleo
 from vapt.specs import confirmar, importar
 from vapt.tela import estado as te
 
@@ -57,7 +58,7 @@ def _escolher(job, indice_de_valor):
     vid = _divergente(_rascunho(job))['campos']['dimensao']['id']
     alvo = next(x for x in te.specs_pendentes(job) if x['valor_id'] == vid)
     i = next(lei['indice'] for lei in alvo['leituras'] if lei['descricao'].startswith(indice_de_valor))
-    return confirmar.confirmar_da_tela(job, vid, i, disparo=_disparo())
+    return confirmar.confirmar_da_tela(job, vid, i, disparo=_disparo(), fases_em_dia=nucleo.FasesEmDia)
 
 
 def test_importacao_deixa_a_medida_divergente_sem_chave(job):

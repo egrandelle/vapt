@@ -130,6 +130,7 @@ def atos_do_job(pasta, conteudo=None):
     """{nome: Ato} do passo 1 para o servidor da tela do job. conteudo: o da tela (vapt.tela.estado.montar); com ele
     entram os atos de confirmar a familia e de salvar (_ato_da_familia e _ato_de_salvar), que leem as familias dele a
     cada pedido."""
+    from vapt.job import nucleo
     from vapt.render import linkados
     from vapt.specs import confirmar
     from vapt.tela import ato_aprovar, ato_render
@@ -157,7 +158,8 @@ def atos_do_job(pasta, conteudo=None):
         return 'No %s, o campo %s passa a valer %s.' % (alvo['na_frase'], alvo['campo'], alvo['descricao'])
 
     def spec_executar(disparo, d):
-        acao = confirmar.confirmar_da_tela(pasta, d['valor_id'], d.get('leitura'), disparo=disparo)
+        acao = confirmar.confirmar_da_tela(pasta, d['valor_id'], d.get('leitura'), disparo=disparo,
+                                           fases_em_dia=nucleo.FasesEmDia)
         return {'spec': acao is not None}
 
     def lote_texto(d):
@@ -168,7 +170,8 @@ def atos_do_job(pasta, conteudo=None):
                 % ('1 valor' if n == 1 else '%d valores' % n, 'está' if n == 1 else 'estão'))
 
     def lote_executar(disparo, d):
-        acoes = confirmar.confirmar_lote_da_tela(pasta, d['valor_ids'], disparo=disparo)
+        acoes = confirmar.confirmar_lote_da_tela(pasta, d['valor_ids'], disparo=disparo,
+                                                 fases_em_dia=nucleo.FasesEmDia)
         return {'spec': acoes is not None, 'confirmados': len(acoes or [])}
 
     def tipos_texto(d):
@@ -194,7 +197,8 @@ def atos_do_job(pasta, conteudo=None):
 
     def tipos_executar(disparo, d):
         alvos, tipos = _tipos_pedidos(pasta, d)
-        acoes = confirmar.escolher_tipos_da_tela(pasta, [a['chave'] for a in alvos], tipos, disparo=disparo)
+        acoes = confirmar.escolher_tipos_da_tela(pasta, [a['chave'] for a in alvos], tipos, disparo=disparo,
+                                                 fases_em_dia=nucleo.FasesEmDia)
         return {'spec': acoes is not None, 'tipos': len(acoes or [])}
 
     atos = {'texto_como_imagem': _ato_texto_como_imagem(pasta),
@@ -233,6 +237,7 @@ def _ato_texto_como_imagem(pasta):
     acao 'declarar' (so a face que falta agora, com os pixels de toda camada atingida) ou 'desfazer' (so a face
     declarada). O dialogo diz quantas camadas mudam e o efeito; a pagina mostra o nome de cada uma so por textContent."""
     from vapt.fontes import como_imagem
+    from vapt.job import nucleo
     from vapt.tela.servidor import Ato
 
     def alvo(d):
@@ -264,7 +269,7 @@ def _ato_texto_como_imagem(pasta):
                 'chegar ou até você decidir de novo.' % d['nome_ps'])
 
     def executar(disparo, d):
-        como_imagem.gravar(pasta, d['nome_ps'], d['acao'], disparo=disparo)
+        como_imagem.gravar(pasta, d['nome_ps'], d['acao'], disparo=disparo, fases_em_dia=nucleo.FasesEmDia)
         return {'texto_como_imagem': d['acao']}
     return Ato(comando=como_imagem.COMANDO, titulo='Texto como imagem', texto=texto, sim=SIM, nao=NAO,
                executar=executar, validar=lambda d: alvo(d) is not None)
@@ -275,6 +280,7 @@ def _ato_formatos_digitados(pasta):
     formato em pixels, um ou varios de uma vez, ou remove um da lista (vapt.specs.digitados). Dados: {'acao':
     'acrescentar', 'texto'} ou {'acao': 'remover', 'largura', 'altura'}. O motor confere no pedido e no Confirmar; o
     dialogo diz as medidas como o motor as leu."""
+    from vapt.job import nucleo
     from vapt.specs import digitados
     from vapt.tela.servidor import Ato
 
@@ -309,7 +315,7 @@ def _ato_formatos_digitados(pasta):
         return servidor.Recusa(servidor.RECUSA_FORMATO_DIGITADO, digitados.mensagem(erro))
 
     def executar(disparo, d):
-        gravado = digitados.gravar(pasta, d, disparo=disparo)
+        gravado = digitados.gravar(pasta, d, disparo=disparo, fases_em_dia=nucleo.FasesEmDia)
         return {'formatos_digitados': d['acao'], 'n': len(gravado['formatos'])}
     return Ato(comando=digitados.COMANDO, titulo='Formatos digitados', texto=texto, sim=SIM, nao=NAO,
                executar=executar, validar=valido)

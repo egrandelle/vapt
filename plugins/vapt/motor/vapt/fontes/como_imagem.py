@@ -249,21 +249,22 @@ def declarada(pasta, nome_ps):
 
 
 # ------------------------------------------------------------------ gravacao (so o Disparo da tela)
-def gravar(pasta, nome_ps, acao, *, disparo):
+def gravar(pasta, nome_ps, acao, *, disparo, fases_em_dia):
     """Grava a declaracao do DA (acao 'declarar') ou a tira ('desfazer'), e reaplica. disparo: o da tela
-    (humano.exigir_tela(COMANDO, ...)), gasto aqui. ErroComoImagem quando a face nao e declaravel agora, ou nao esta
-    declarada no desfazer."""
+    (humano.exigir_tela(COMANDO, ...)), gasto aqui. fases_em_dia: a medida das fases (job.nucleo.FasesEmDia), passada
+    por quem chama, porque o job importa fontes para conferir o arquivo de fonte e fontes nao importa o job.
+    ErroComoImagem quando a face nao e declaravel agora, ou nao esta declarada no desfazer."""
     from vapt import humano
-    from vapt.job import nucleo
+    from vapt.estado_do_job import Trava
     humano.conferir(disparo, COMANDO, consumir=True)
     if acao not in ACOES or not isinstance(nome_ps, str) or not nome_ps:
         raise ErroComoImagem('acao_invalida')
     pasta = Path(pasta).resolve()
-    with nucleo.Trava(pasta):
+    with Trava(pasta):
         estado = arquivos_do_job.ler_estado(pasta)
         sha = _laudo_sha(pasta)
         kv_sha = _kv_sha(pasta)
-        em_dia = nucleo.FasesEmDia(pasta, FASES)
+        em_dia = fases_em_dia(pasta, FASES)
         atual = ler(pasta)
         if atual is not None and not vale_para(atual, kv_sha):
             # o KV mudou: a declaracao de antes nao vale para este PSD; o historico fica
@@ -287,14 +288,15 @@ def gravar(pasta, nome_ps, acao, *, disparo):
         dados = {'esquema': ESQUEMA, 'job_id': estado['job_id'], 'laudo_sha256': sha, 'kv_sha256': kv_sha,
                  'faces': faces, 'historico': historico}
         contratos.gravar(pasta / ARQUIVO, dados, ESQUEMA)
-        nucleo.registrar_evento(pasta, 'texto_como_imagem', acao=acao, faces=len(faces), origem=disparo.origem)
+        arquivos_do_job.registrar_evento(pasta, 'texto_como_imagem', acao=acao, faces=len(faces),
+                                         origem=disparo.origem)
         reaplicar(pasta, em_dia)
     return dados
 
 
 def reaplicar(pasta, em_dia):
     """Refaz, no proprio processo e sem Chromium, a conferencia com a declaracao de agora, a segunda passada do laudo e
-    o design system, e renova as fases que estavam em dia antes do ato (em_dia: job.nucleo.FasesEmDia). A fase fontes
+    o design system, e renova as fases que estavam em dia antes do ato (em_dia: o que fases_em_dia mediu). A fase fontes
     leva o bloqueio de agora (ou fica sem ele). Quem chama segura a trava do job. Se algo falhar no meio, as fases ficam
     desatualizadas e o seguir do job refaz tudo pela conferencia inteira, que le a declaracao."""
     from vapt import ds as mod_ds

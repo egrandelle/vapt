@@ -178,8 +178,8 @@ def test_a_guarda_de_definicoes_acha_a_copia(tmp_path):
                                     'job/nucleo.py:7 def pid_da_trava']
 
 
-# ------------------------------------------------------------------ ds e entrega nao importam o job
-PACOTES_SEM_O_JOB = ('ds', 'entrega')
+# ------------------------------------------------------------------ ds, specs, fontes e entrega nao importam o job
+PACOTES_SEM_O_JOB = ('ds', 'specs', 'fontes', 'entrega')
 
 
 def imports_do_job(raiz, pacotes=PACOTES_SEM_O_JOB):
@@ -212,8 +212,9 @@ def _nomes_importados(no, pacote):
     return [origem + '.' + a.name for a in no.names]
 
 
-def test_ds_e_entrega_nao_importam_o_job():
-    """O job importa ds e entrega; eles nao podem importar o job de volta."""
+def test_pacotes_sem_o_job_nao_importam_o_job():
+    """O job importa ds, specs e fontes; nenhum deles importa o job de volta, nem a entrega. Os atos do DA
+    em specs e fontes recebem de quem chama a medida das fases (job.nucleo.FasesEmDia)."""
     assert imports_do_job(PASTA_PACOTE) == []
 
 

@@ -3590,6 +3590,25 @@ Testes da revisão, em `test_tela_familias_confiaveis.py` (cada um falha com a c
 - no teste dos nomes, a etiqueta do mouse com `pointer-events: none`.
 `test_tela_palco.py`: o teste do palco só para ver abre com "Nomes" ligado, e a etiqueta escondida é conferida pela visibilidade.
 
+## 0.45.6: o corte do ciclo entre o job e specs/fontes (nº271)
+
+É a entrega que o plano do C8 chama de 0.45.5. A numeração andou uma casa, como explica a entrada da 0.45.5.
+
+O job importa `specs` (em `job/fases.py`, para o hash externo da `FASE_SPECS`) e `fontes` (em `job/nucleo.py`, para conferir o arquivo de fonte enviado). Os atos do DA nesses pacotes importavam `vapt.job.nucleo` de volta, dentro da função, para a trava, o log e a medida das fases. O ciclo saiu assim:
+
+- `estado_do_job.Trava` e `arquivos_do_job.registrar_evento` no lugar de `nucleo.Trava` e `nucleo.registrar_evento`, em `specs/confirmar.py` (`sessao` e `_ato_da_tela`), `specs/digitados.gravar` e `fontes/como_imagem.gravar`. São os mesmos objetos: o núcleo do job reexporta os dois.
+- A medida das fases entra por argumento. `_ato_da_tela(pasta, montar, fases_em_dia, **evento)`, e os cinco atos ganham `fases_em_dia`, só por nome e obrigatório: `confirmar_lote_da_tela(pasta, valor_ids, *, disparo, fases_em_dia)`, `confirmar_da_tela(pasta, valor_id, leitura=None, *, disparo, fases_em_dia)`, `escolher_tipos_da_tela(pasta, chaves, tipos, *, disparo, fases_em_dia)`, `digitados.gravar(pasta, dados, *, disparo, fases_em_dia)` e `como_imagem.gravar(pasta, nome_ps, acao, *, disparo, fases_em_dia)`. A tela (`tela/atos.py`) passa `nucleo.FasesEmDia` nas cinco chamadas. Cada ato chama `fases_em_dia(pasta, fases)` sob a trava, no mesmo ponto em que media antes.
+- O plano previa `fases_em_dia=None` e um erro depois de `humano.conferir`. Ficou obrigatório, sem padrão: quem esquece o argumento leva `TypeError` na chamada, antes de gastar o Disparo e de tocar no job, e não sobra um ramo só para dar erro. As três revisões concordaram. O custo são as seis chamadas diretas nos testes, inclusive as de recusa sem Disparo, com o argumento a mais.
+- `test_camadas_do_motor.py`: na `ORDEM`, o job sai da camada 1 e fica numa camada só dele, a 2, acima de `leitor`, `fontes`, `specs`, `laudo` e `ds`. Derivação e briefing vão para a 3, e as de cima sobem uma casa. O teste novo `test_o_job_fica_acima_de_cada_unidade_que_ele_importa` prende o job acima de tudo o que ele importa, porque na mesma camada um import de volta passaria pela guarda.
+- `test_estado_do_job.py`: `PACOTES_SEM_O_JOB` vira `('ds', 'specs', 'fontes', 'entrega')`, e o teste se chama `test_pacotes_sem_o_job_nao_importam_o_job`.
+- Os ciclos indiretos pelo pacote `sugestao` ficam (job, specs, sugestao e job de novo, por exemplo). Os imports de `specs/importar.py`, `fontes/__init__.py` e `leitor/__init__.py` para `sugestao` seguem em `CONHECIDAS`, que continua com 14.
+
+Testes: `test_rede_do_ritual_das_fases.py` ganha `test_ato_de_specs_com_a_trava_tomada_recusa_e_nao_grava` (os quatro atos de specs e a sessão do terminal) e `test_texto_como_imagem_com_a_trava_tomada_recusa_e_nao_grava`. Com a trava do job tomada, o ato recusa com `OCUPADO` e cada arquivo da pasta do job fica com os mesmos bytes; até aqui nenhum teste provava que os atos seguram a trava. Três revisões (equivalência, mutação, estilo), sem achado que bloqueie. A de equivalência rodou 27 cenários com o motor do HEAD e o desta entrega nos mesmos jobs, sem diferença em retornos, eventos, `estado.json` e arquivos do job, e importou cada um dos 17 módulos de `specs` e `fontes` num interpretador novo sem carregar `vapt.job`. Na de mutação, a volta do import do job cai nas duas guardas, e a troca da medida e o repasse errado caem na rede. Viviam cinco mutantes: os quatro atos sem a trava e o job de volta à camada 1. Os testes novos derrubam os cinco.
+
+Limites: `importlib.import_module('vapt.job...')` passa pelas duas guardas, como a docstring de `test_camadas_do_motor.py` já diz. Tirar `specs` ou `fontes` de `PACOTES_SEM_O_JOB` não derruba nada sozinho, porque a guarda das camadas cobre o mesmo caso. Os imports de `Trava` seguem dentro da função, como estavam.
+
+Suíte inteira: 5407 passed, 9 skipped, 15 xfailed, nenhuma falha, em 2h41.
+
 ## 0.45.5: a fase em dia depois do ato do DA (nº270)
 
 É a entrega que o plano do C8 (e a entrada da 0.45.0) chama de 0.45.4. Com a função do modo de teste saindo antes, ela vira a 0.45.5, e o corte dos ciclos vira a 0.45.6.

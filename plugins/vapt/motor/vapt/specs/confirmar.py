@@ -172,11 +172,11 @@ def sessao(pasta, *, disparo, entrada=None, saida=print, filtro_formato=None, fi
     disparo: o que vapt.humano.exigir('spec confirmar') emitiu depois de conferir o console; sem ele, a sessao
     recusa (humano.ErroHumano). As respostas vem do console (humano.ler)."""
     from vapt import humano
-    from vapt.job import nucleo
+    from vapt.estado_do_job import Trava
     humano.conferir(disparo, 'spec confirmar')
     entrada = entrada or humano.ler
     pasta = Path(pasta).resolve()
-    with nucleo.Trava(pasta):
+    with Trava(pasta):
         rascunho, _formatos, _info = importar.importar(pasta, plat=plat)
         s = Sessao(pasta, entrada, saida)
         seguir = True
@@ -194,8 +194,8 @@ def sessao(pasta, *, disparo, entrada=None, saida=print, filtro_formato=None, fi
         if s.novas:
             gravar_acoes(pasta, s.novas)
         rascunho, formatos, info = importar.importar(pasta, plat=plat)
-        nucleo.registrar_evento(pasta, 'specs_confirmadas', n_acoes=len(s.novas),
-                                n_confirmados=rascunho['resumo']['valores_confirmados'])
+        arquivos_do_job.registrar_evento(pasta, 'specs_confirmadas', n_acoes=len(s.novas),
+                                         n_confirmados=rascunho['resumo']['valores_confirmados'])
     return s.novas, rascunho, formatos, info
 
 
@@ -212,14 +212,14 @@ def pendencias_gravadas(pasta):
     return pendencias(doc)
 
 
-def _ato_da_tela(pasta, montar, **evento):
+def _ato_da_tela(pasta, montar, fases_em_dia, **evento):
     """O ato da tela sobre specs/confirmacoes.json, sob a trava do job. A fase specs e refeita (importar) antes e
-    depois de gravar, e fica em dia so se estava antes do ato (job.nucleo.FasesEmDia). montar(rascunho) escolhe as
-    acoes sobre o rascunho refeito, ou devolve None quando o pedido nao vale mais, e entao nada e gravado. evento: os
-    campos proprios do evento specs_confirmadas. Devolve as acoes gravadas, ou None."""
-    from vapt.job import nucleo
-    with nucleo.Trava(pasta):
-        em_dia = nucleo.FasesEmDia(pasta, ['specs'])
+    depois de gravar, e fica em dia so se estava antes do ato (fases_em_dia, a medida que o ato recebe de quem chama).
+    montar(rascunho) escolhe as acoes sobre o rascunho refeito, ou devolve None quando o pedido nao vale mais, e entao
+    nada e gravado. evento: os campos proprios do evento specs_confirmadas. Devolve as acoes gravadas, ou None."""
+    from vapt.estado_do_job import Trava
+    with Trava(pasta):
+        em_dia = fases_em_dia(pasta, ['specs'])
         rascunho, _formatos, _info = importar.importar(pasta)
         # importar regrava as saidas da fase (com a hora): a fase segue em dia mesmo quando o ato nao grava nada
         em_dia.renovar('specs')
@@ -229,19 +229,20 @@ def _ato_da_tela(pasta, montar, **evento):
         gravar_acoes(pasta, acoes)
         rascunho, _formatos, _info = importar.importar(pasta)
         em_dia.renovar('specs')
-        nucleo.registrar_evento(pasta, 'specs_confirmadas', n_acoes=len(acoes), **evento,
-                                n_confirmados=rascunho['resumo']['valores_confirmados'])
+        arquivos_do_job.registrar_evento(pasta, 'specs_confirmadas', n_acoes=len(acoes), **evento,
+                                         n_confirmados=rascunho['resumo']['valores_confirmados'])
     return acoes
 
 
-def confirmar_lote_da_tela(pasta, valor_ids, *, disparo):
+def confirmar_lote_da_tela(pasta, valor_ids, *, disparo, fases_em_dia):
     """0.9.6: o DA confirma de uma vez os valores de spec que marcou no passo 1 (decisoes-v1.md, 31, 159 e 174; a
     proposta de decisao 198). Nada vem marcado na tela, e a janela lista cada valor antes do Confirmar. Um Disparo
     so, gasto aqui. Cada valor vira uma acao 'confirmar' propria em specs/confirmacoes.json, igual a do botao de um
     valor (valor_id, impressao, por, meio, em), com a mesma hora. So valor em rascunho com valor entra: o divergente
     e o formato com duas medidas ficam fora do lote (escolha do DA, um por um). Quando algum valor deixou de ser
     pendencia simples (a folha mudou entre o pedido e o Confirmar), nada e gravado e devolve None: o DA confirma de
-    novo sobre o que a tela mostra. A fase specs segue a regra de confirmar_da_tela. Devolve as acoes gravadas."""
+    novo sobre o que a tela mostra. A fase specs segue a regra de confirmar_da_tela, e fases_em_dia vem como la.
+    Devolve as acoes gravadas."""
     from vapt import humano
     humano.conferir(disparo, COMANDO, consumir=True)
     pasta = Path(pasta).resolve()
@@ -257,10 +258,10 @@ def confirmar_lote_da_tela(pasta, valor_ids, *, disparo):
         em = _agora()
         return [{'valor_id': i, 'impressao': modelo.impressao(simples[i]), 'por': disparo.origem,
                  'meio': disparo.meio, 'em': em, 'acao': 'confirmar'} for i in ids]
-    return _ato_da_tela(pasta, montar, lote=True)
+    return _ato_da_tela(pasta, montar, fases_em_dia, lote=True)
 
 
-def confirmar_da_tela(pasta, valor_id, leitura=None, *, disparo):
+def confirmar_da_tela(pasta, valor_id, leitura=None, *, disparo, fases_em_dia):
     """O botao do passo 1 da tela (decisoes-v1.md, 159): confirma um valor em rascunho (leitura None) ou escolhe uma
     leitura de um campo com fontes divergentes. disparo: o da tela (humano.exigir_tela com o comando da confirmacao de
     spec), gasto aqui. A acao grava o meio do Disparo (tela, ou medicao no modo de teste) e por fixture_de_teste no
@@ -268,8 +269,10 @@ def confirmar_da_tela(pasta, valor_id, leitura=None, *, disparo):
     confere.
 
     A acao e entrada da fase specs, e a fase e refeita aqui mesmo (importar): quando a fase estava em dia antes do ato,
-    ela fica gravada em dia de novo (job.nucleo.FasesEmDia), e a tela e a derivacao seguem sem passo no terminal
-    (revisao do M7a). A fase que ja estava desatualizada por outro motivo (uma folha trocada) fica como estava."""
+    ela fica gravada em dia de novo, e a tela e a derivacao seguem sem passo no terminal (revisao do M7a). A fase que
+    ja estava desatualizada por outro motivo (uma folha trocada) fica como estava. fases_em_dia: a medida das fases
+    (job.nucleo.FasesEmDia), passada por quem chama, porque o job importa specs para montar a fase e specs nao importa
+    o job."""
     from vapt import humano
     humano.conferir(disparo, COMANDO, consumir=True)
     pasta = Path(pasta).resolve()
@@ -291,7 +294,7 @@ def confirmar_da_tela(pasta, valor_id, leitura=None, *, disparo):
         else:
             acao['acao'] = 'confirmar'
         return [acao]
-    acoes = _ato_da_tela(pasta, montar)
+    acoes = _ato_da_tela(pasta, montar, fases_em_dia)
     return acoes[0] if acoes else None
 
 
@@ -313,12 +316,12 @@ def formatos_sem_tipo(doc):
 TIPOS_MIME = tuple((t, vtip.MIME[t]) for t in vtip.TIPOS)
 
 
-def escolher_tipos_da_tela(pasta, chaves, tipos, *, disparo):
+def escolher_tipos_da_tela(pasta, chaves, tipos, *, disparo, fases_em_dia):
     """0.15.0: o DA escolhe na tela o tipo de arquivo (JPEG, PNG ou os dois) dos formatos cuja folha nao diz, um ou
     varios de uma vez. Um Disparo so, gasto aqui. Cada formato vira uma acao 'escolher_tipos' propria em
     specs/confirmacoes.json (formato, tipos, por, meio, em), com a mesma hora. Quando algum formato deixou de esperar
     a escolha (a folha mudou e passou a dizer os tipos), nada e gravado e devolve None. A fase specs segue a regra de
-    confirmar_da_tela. Devolve as acoes gravadas."""
+    confirmar_da_tela, e fases_em_dia vem como la. Devolve as acoes gravadas."""
     from vapt import humano
     humano.conferir(disparo, COMANDO, consumir=True)
     pasta = Path(pasta).resolve()
@@ -336,4 +339,4 @@ def escolher_tipos_da_tela(pasta, chaves, tipos, *, disparo):
         em = _agora()
         return [{'acao': 'escolher_tipos', 'formato': c, 'tipos': list(tipos), 'por': disparo.origem,
                  'meio': disparo.meio, 'em': em} for c in chaves]
-    return _ato_da_tela(pasta, montar, tipos_de_arquivo=True)
+    return _ato_da_tela(pasta, montar, fases_em_dia, tipos_de_arquivo=True)

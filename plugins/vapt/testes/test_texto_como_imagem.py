@@ -260,10 +260,10 @@ def test_declaracao_pela_tela_de_verdade_libera_a_fase_e_grava_quem_e_quando(job
 
 def test_sem_disparo_da_tela_o_motor_recusa(job):
     with pytest.raises(humano.ErroHumano):
-        ci.gravar(job, PS, 'declarar', disparo=None)
+        ci.gravar(job, PS, 'declarar', disparo=None, fases_em_dia=nucleo.FasesEmDia)
     outro = adis.disparo('familia confirmar', meio=vori.MEIO_TELA)
     with pytest.raises(humano.ErroHumano):
-        ci.gravar(job, PS, 'declarar', disparo=outro)
+        ci.gravar(job, PS, 'declarar', disparo=outro, fases_em_dia=nucleo.FasesEmDia)
     assert ci.ler(job) is None
 
 

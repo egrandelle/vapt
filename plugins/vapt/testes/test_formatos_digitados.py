@@ -215,10 +215,10 @@ def test_remover_tira_o_formato_e_guarda_o_historico(sem_folha):
 def test_sem_disparo_da_tela_o_motor_recusa(sem_folha):
     job, _funcoes = sem_folha
     with pytest.raises(humano.ErroHumano):
-        dg.gravar(job, _acrescentar('640x320'), disparo=None)
+        dg.gravar(job, _acrescentar('640x320'), disparo=None, fases_em_dia=nucleo.FasesEmDia)
     outro = adis.disparo('familia confirmar', meio=vori.MEIO_TELA)
     with pytest.raises(humano.ErroHumano):
-        dg.gravar(job, _acrescentar('640x320'), disparo=outro)
+        dg.gravar(job, _acrescentar('640x320'), disparo=outro, fases_em_dia=nucleo.FasesEmDia)
     assert dg.ler(job) is None and not (job / dg.ARQUIVO).exists()
 
 
