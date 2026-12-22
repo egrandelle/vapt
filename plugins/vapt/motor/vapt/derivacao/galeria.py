@@ -2800,7 +2800,7 @@ def conferir_edicao(cf, caixas, sangra, apagados=(), geometria=None, fundo=(), e
     fundo: os ids da figura de fundo da versao de partida neste formato (fundo_da_versao; n 202). esticados (decisao
     222): os ids dos elementos esticados pelo DA, medidos por eixo."""
     return _conferir(sem_elementos(cf, apagados), caixas, sangra, apagados=apagados, com_validacoes=True,
-                     geometria=geometria, fundo=fundo, **({'esticados': esticados} if esticados else {}))
+                     geometria=geometria, fundo=fundo, esticados=esticados)
 
 
 def decisoes_do_da(cf, falhas, do_da, da_partida=()):
@@ -2886,8 +2886,7 @@ def fora_da_peca(cf, falhas, ids):
 def elementos_do_layout(cf, caixas, sangra, apagados=(), esticados=()):
     """Os elementos do layout editado, na forma dos elementos de derivacao/<formato>.json. esticados (decisao 222): os
     ids dos elementos esticados pelo DA, com a transformacao por eixo (sx, sy)."""
-    return _elementos(sem_elementos(cf, apagados), {'caixas': caixas, 'sangra': sangra},
-                      **({'esticados': esticados} if esticados else {}))
+    return _elementos(sem_elementos(cf, apagados), {'caixas': caixas, 'sangra': sangra}, esticados=esticados)
 
 
 def _tinta_da_base(cf, e):
@@ -3017,7 +3016,7 @@ def _conferir(cf, caixas, sangra, apagados=(), com_validacoes=False, geometria=N
             minimo = piso_d * gap * (xy[a['id']][i] + xy[b['id']][i]) / 2.0  # numero-neutro: media das duas escalas
             if sep < minimo - tol:
                 perto.append((a, b, sep, minimo))
-    val = _validacoes(cf, caixas, sangra, esc, apagados, fundo, **({'eixos': eixos} if eixos else {}))
+    val = _validacoes(cf, caixas, sangra, esc, apagados, fundo, eixos=eixos)
     falhas = []
     for e in fora:
         falhas.append(_item('fora_do_quadro', '%s sai do formato.' % _maiuscula(_rotulo(e)), [e['id']]))
@@ -3066,7 +3065,7 @@ def _conferir(cf, caixas, sangra, apagados=(), com_validacoes=False, geometria=N
             continue
         falhas.append(_item('validacao_reprova', 'A conferência do motor reprova esta versão.', v['elementos'],
                              validacao=v['nome']))
-    avisos = _avisos_de_elemento(cf, caixas, sangra, esc, **({'eixos': eixos} if eixos else {}))
+    avisos = _avisos_de_elemento(cf, caixas, sangra, esc, eixos=eixos)
     for b in pela_caixa:
         base = _rotulo(b)
         avisos.append(_item(mod_silhueta.AVISO_CAIXA, 'O Vapt conferiu %s pela caixa, porque não tem o desenho %s.'
@@ -3082,7 +3081,7 @@ def _validacoes(cf, caixas, sangra, esc, apagados=(), fundo=(), eixos=None):
     tem a caixa medida da quebra de linha (elementos_de_origem, vapt.derivacao.nucleo._com_quebras). Assim a previa
     mostra a colisao que o "Salvar e seguir" acha (previa igual ao Salvar, M7b). fundo: os ids da figura de fundo da
     versao (n 202), na validacao do motor. eixos (decisao 222): {id: (sx, sy)} so dos esticados pelo DA, levado a
-    validacao do motor so quando nao esta vazio."""
+    validacao do motor; vazio ou None, nenhum elemento vai por eixo."""
     kv, W, H, areas = cf['kv'], cf['W'], cf['H'], cf['areas']
     els, regra = kv['elementos'], cf['regras']
     aplicados = mod_nucleo._aplicados(kv, [regra[e['id']] for e in els])
@@ -3094,8 +3093,7 @@ def _validacoes(cf, caixas, sangra, esc, apagados=(), fundo=(), eixos=None):
     inteiro = cf.get('kv_inteiro') or kv
     origem = {e['id']: e for e in inteiro.get('elementos_de_origem') or inteiro['elementos']}
     return mod_validacao.validar((W, H), areas, aplicados, [caixas[e['id']] for e in els], [esc[e['id']] for e in els],
-                                 origem, cf['esperado'], apagados=apagados, fundo=fundo,
-                                 **({'eixos': eixos} if eixos else {}))
+                                 origem, cf['esperado'], apagados=apagados, fundo=fundo, eixos=eixos)
 
 
 def validacoes_do_layout(cf, caixas, sangra, apagados=(), geometria=None, fundo=(), esticados=()):
@@ -3107,8 +3105,7 @@ def validacoes_do_layout(cf, caixas, sangra, apagados=(), geometria=None, fundo=
     geo = caixas if geometria is None else geometria
     est = set(esticados)
     eixos = {k: v for k, v in _escalas_xy(cf['kv'], geo, est).items() if k in est} if est else None
-    return _validacoes(cf, caixas, sangra, _escalas(cf['kv'], geo, est), apagados, fundo,
-                       **({'eixos': eixos} if eixos else {}))
+    return _validacoes(cf, caixas, sangra, _escalas(cf['kv'], geo, est), apagados, fundo, eixos=eixos)
 
 
 def _fundo_sem_desenho(cf, e):
@@ -3422,9 +3419,7 @@ def _resolvida(cf, v):
     versao limpa."""
     kv = cf['kv']
     planejada = _escalas(kv, v['caixas'])
-    fundo = _fundo_de(cf, v['p'])
-    # sem figura de fundo, a chamada de antes (quem troca _resolver, como os testes, continua valendo)
-    caixas, falha = _resolver(cf, v['caixas'], v['sangra'], fundo) if fundo else _resolver(cf, v['caixas'], v['sangra'])
+    caixas, falha = _resolver(cf, v['caixas'], v['sangra'], _fundo_de(cf, v['p']))
     esc = _escalas(kv, caixas)
     # os grafismos tirados (n 204) voltam presos a arte, no lugar em que o DA os ve quando os devolve
     caixas = _presos_ao_fundo(cf, caixas)

@@ -2,6 +2,13 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.46.1 (22/12/2026): Uma forma só de chamar a conferência
+
+Segunda entrega do plano do C11. Nada muda para o DA.
+
+- O motor passa a figura de fundo e os elementos esticados à conferência em toda chamada, vazios quando não há nada. Antes havia duas formas de chamar a mesma função, só para os testes.
+- Um teste confere que toda chamada leva os dois.
+
 ## 0.46.0 (22/12/2026): Uma rede de testes para a galeria
 
 Primeira entrega do plano do C11. Só testes: nada muda para o DA.

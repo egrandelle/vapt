@@ -537,8 +537,8 @@ def test_bloco_que_o_solver_esmaga_e_falha(monkeypatch):
     ctx, kv, fs = agal.kv_a_derivado([('w970x250', 970, 250)])
     real = mg._resolver
 
-    def esmaga(cf, caixas, sangra):
-        cx, falha = real(cf, caixas, sangra)
+    def esmaga(cf, caixas, sangra, fundo):
+        cx, falha = real(cf, caixas, sangra, fundo)
         c = cx['el5']
         return dict(cx, el5=[c[0], c[1], c[0] + 2.0, c[1] + 2.0]), falha
     monkeypatch.setattr(mg, '_resolver', esmaga)

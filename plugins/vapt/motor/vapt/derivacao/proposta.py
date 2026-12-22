@@ -420,12 +420,10 @@ def layout_do_membro(cf, elementos, edicoes, *, kv_por_id, conteudo, kv_caixas, 
     # fora da peca tambem fica onde o DA o pos (a previa mostra o que ele fez), e a conferencia pede ajuste
     caixas, no_quadro = edicao.firmar(caixas, intencoes, quadros, W, H, borda, visivel=visivel, editados=editados)
     vis = edicao.vistas(caixas, visivel, editados)
-    # decisao 222: os elementos esticados pelo DA (ou copiados esticados de outra familia) vao por eixo. O argumento
-    # novo so entra na chamada quando tem conteudo (a regra de chamada)
+    # decisao 222: os elementos esticados pelo DA (ou copiados esticados de outra familia) vao por eixo
     esticados = [k for k in edicao.esticados(edicoes) if k in caixas]
-    kw_est = {'esticados': esticados} if esticados else {}
     falhas, avisos, reprovadas = mg.conferir_edicao(cf, vis, sangra, apagados, geometria=caixas, fundo=fundo,
-                                                    **kw_est)
+                                                    esticados=esticados)
     falhas = mg.corte_a_mostra(cf, falhas, cortes)
     falhas = mg.fora_da_peca(cf, falhas, fora_da_peca)
     # o piso que a versao de partida ja furava continua pedindo ajuste (revisao 1 da fase D): o DA so andou ou alinhou o
@@ -437,8 +435,7 @@ def layout_do_membro(cf, elementos, edicoes, *, kv_por_id, conteudo, kv_caixas, 
     if any(f['codigo'] in mg.PISOS_DO_DA and set(f['elementos']) & set(mexidos_d) for f in falhas):
         # decisao 222: na partida, so os copiados com esticado ja partem esticados
         est_p = [k for k in vig if cop[k].get('esticado')]
-        f_partida = mg.conferir_edicao(cf, partida, sangra_partida, apagados, fundo=fundo,
-                                       **({'esticados': est_p} if est_p else {}))[0]
+        f_partida = mg.conferir_edicao(cf, partida, sangra_partida, apagados, fundo=fundo, esticados=est_p)[0]
         da_partida = {(f['codigo'], tuple(sorted(f['elementos']))) for f in f_partida
                       if f['codigo'] in mg.PISOS_DO_DA and not set(f['elementos']) & cop_piso}
     falhas, decisoes = mg.decisoes_do_da(cf, falhas, mexidos_d, da_partida)
@@ -447,12 +444,12 @@ def layout_do_membro(cf, elementos, edicoes, *, kv_por_id, conteudo, kv_caixas, 
             'alinhados': alinhados, 'no_quadro': no_quadro, 'quadros': quadros,
             'sangria_do_da': sangria_do_da,
             'falhas': falhas, 'decisoes_do_da': decisoes, 'avisos': avisos, 'reprovadas': reprovadas,
-            'elementos': mg.elementos_do_layout(cf, caixas, sangra, apagados, **kw_est),
+            'elementos': mg.elementos_do_layout(cf, caixas, sangra, apagados, esticados=esticados),
             'figura_de_fundo': _figura_de_fundo(fundo, apagados),
             'alinhamentos': {k: v for k, v in sorted((alinhamentos or {}).items()) if k in caixas},
             'copiados': sorted(vig), 'copiados_do_da': sorted(k for k in vig if cop[k].get('do_da')),
             # decisao 222: o campo interno do layout (nunca gravado), so quando nao esta vazio
-            **kw_est}
+            **({'esticados': esticados} if esticados else {})}
 
 
 # ------------------------------------------------------------------ a familia segue o arquivo de edicao (199)
@@ -573,10 +570,9 @@ def _copia(ctx, cf, modelo, lay_ref, membro, fundo=(), teto=True):
     col = mod_familia.transferir(modelo, membro, teto=teto)
     de_fundo = [k for k in modelo['ordem'] if k == lay_ref.get('figura_de_fundo')]
     # decisao 222: os esticados do arquivo de edicao continuam esticados na copia (transferir leva a caixa inteira com
-    # uma escala so e preserva o aspecto). O argumento novo so entra na chamada quando tem conteudo
+    # uma escala so e preserva o aspecto)
     esticados = list(lay_ref.get('esticados') or ())
-    kw_est = {'esticados': esticados} if esticados else {}
-    est = mod_familia.ajustar_minimo(modelo, col, pisos=_pisos(cf, col, de_fundo, **kw_est))
+    est = mod_familia.ajustar_minimo(modelo, col, pisos=_pisos(cf, col, de_fundo, esticados=esticados))
     caixas = {k: list(est['geometrias'].get(k) or est['caixas'][k]) for k in est['caixas']}
     vis = {k: list(v) for k, v in est['caixas'].items()}
     sangra = {x['id']: dict(x['transformacao']['sangra']) for x in lay_ref['elementos']}
@@ -585,7 +581,7 @@ def _copia(ctx, cf, modelo, lay_ref, membro, fundo=(), teto=True):
     passa = _base_passa_da_borda(modelo, est, sangra)
     apagados = list(lay_ref['apagados'])
     falhas, avisos, reprovadas = mg.conferir_edicao(cf, vis, sangra, apagados, geometria=caixas, fundo=fundo,
-                                                    **kw_est)
+                                                    esticados=esticados)
     falhas = [f for f in falhas if f['codigo'] != 'relacao_quebrada']
     # decisao 215: o copiado de outra familia que era decisao do DA la continua decisao dele na copia
     do_da = set(lay_ref['mexidos']) | {a['elementos'][0] for a in lay_ref['alinhados']} | set(lay_ref['textos']) | \
@@ -629,7 +625,8 @@ def _copia(ctx, cf, modelo, lay_ref, membro, fundo=(), teto=True):
             'mexidos': [], 'alinhados': [], 'no_quadro': [], 'copiados': [], 'copiados_do_da': [],
             'quadros': quadros_do_membro(cf), 'sangria_do_da': {k: list(v) for k, v in lay_ref['sangria_do_da'].items()},
             'falhas': falhas, 'decisoes_do_da': decisoes, 'avisos': avisos, 'reprovadas': reprovadas,
-            'elementos': mg.elementos_do_layout(cf, caixas, sangra, apagados, **kw_est), 'situacao': situacao,
+            'elementos': mg.elementos_do_layout(cf, caixas, sangra, apagados, esticados=esticados),
+            'situacao': situacao,
             'figura_de_fundo': _figura_de_fundo(fundo, apagados),
             'frases': [a['frase'] for a in est['ajustes']] + [a['texto'] for a in passa] + [f['texto'] for f in falhas],
             'transferencia': _arredondar(registro),
@@ -638,7 +635,7 @@ def _copia(ctx, cf, modelo, lay_ref, membro, fundo=(), teto=True):
             'levado': {k: [round(float(v), 4) for v in col['caixas'][k]] for k in modelo['ordem']  # numero-neutro: casas do px
                        if modelo['elementos'][k]['conteudo'] and k in col['caixas']},
             # decisao 222: o campo interno do layout, so quando nao esta vazio
-            **kw_est}
+            **({'esticados': esticados} if esticados else {})}
 
 
 BORDAS = {'esq': 'a borda esquerda', 'topo': 'a borda de cima', 'dir': 'a borda direita', 'base': 'a borda de baixo'}
@@ -1314,14 +1311,11 @@ def _derivacao(ctx, kv, cf, d, lay, caminho, proposta, origem_apagado, d_ref=Non
         for x in elementos:
             if x['id'] == fx:
                 x['figura_de_fundo'] = True
-    # a conferencia ve a caixa que o DA ve (0.9.6): o texto editado nas linhas dele; a escala sai da geometria
-    # sem a figura de fundo, a chamada de antes (quem troca validacoes_do_layout, como os testes, continua valendo)
-    # decisao 222: os esticados, pela mesma regra de chamada
-    est = lay.get('esticados') or ()
+    # a conferencia ve a caixa que o DA ve: o texto editado nas linhas dele; a escala sai da geometria.
+    # Decisao 222: os esticados vao por eixo
     validacoes = mg.validacoes_do_layout(cf, lay.get('caixas_visiveis') or lay['caixas'], lay['sangra'],
-                                         lay['apagados'], geometria=lay['caixas'],
-                                         **({} if fx is None else {'fundo': (fx,)}),
-                                         **({'esticados': est} if est else {}))
+                                         lay['apagados'], geometria=lay['caixas'], fundo=() if fx is None else (fx,),
+                                         esticados=lay.get('esticados') or ())
     novo.update(elementos=elementos, validacoes=validacoes, caminho=caminho, situacao='derivado', devolucao=None,
                 registros=registros, proposta=dict(proposta),
                 apagados_pelo_da=[{'elemento': k, 'layer_ids': list(kv_por_id[k]['layer_ids']), 'origem': origem_apagado}

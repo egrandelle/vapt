@@ -3590,6 +3590,22 @@ Testes da revisão, em `test_tela_familias_confiaveis.py` (cada um falha com a c
 - no teste dos nomes, a etiqueta do mouse com `pointer-events: none`.
 `test_tela_palco.py`: o teste do palco só para ver abre com "Nomes" ligado, e a etiqueta escondida é conferida pela visibilidade.
 
+## 0.46.1: fundo e esticados em toda chamada (nº273)
+
+Caso: a entrega 2 do plano `plano-c11-2026-12-22.md`. Nada muda para o DA.
+
+- Sai a regra de chamada da 0.20.0, em que todo argumento novo só entrava na chamada quando tinha conteúdo. A produção passa `fundo`, `esticados` e `eixos` sempre, vazios quando não há nada. Os padrões das funções já eram vazios.
+- `galeria.py`: `conferir_edicao` para `_conferir`, `elementos_do_layout` para `_elementos`, `_conferir` para `_validacoes` e `_avisos_de_elemento`, `_validacoes` para `validacao.validar`, `validacoes_do_layout` para `_validacoes` e `_resolvida` para `_resolver`.
+- `proposta.py`: as duas conferências de `layout_do_membro` (a do layout e a da partida), `elementos_do_layout` em `layout_do_membro` e em `_copia`, `_pisos` e `conferir_edicao` em `_copia`, e `validacoes_do_layout` em `_derivacao`.
+- Fica: `lay['esticados']` continua só quando não está vazio (a 0.46.3 cuida do construtor do layout). As chamadas internas da galeria de versões e do motor sem edição (`galeria._conferir` e `_elementos` na versão, `nucleo` para `validar`) nunca levaram esticados e ficam como estão.
+- Quem troca uma dessas funções num teste precisa aceitar a assinatura da produção.
+
+Testes: a seção 15 de `test_esticar_derivacao.py` (pergunta 2 do plano, "Sim, vira") troca as funções por uma que anota o que a chamada passou, sem levantar, porque a derivação da família segura a exceção. A família sem esticar passa os argumentos em toda chamada, vazios, e sem `erro_na_proposta`. A galeria passa o fundo ao solver em toda versão. `test_tela_piso_do_da.py` ganha a conferência da partida. Os testes que trocam `_resolver` e `validacoes_do_layout` aceitam os argumentos. Cada uma das 15 chamadas, voltada sozinha à regra antiga, faz falhar pelo menos um teste novo.
+
+Revisão em três leituras antes do commit (equivalência, testes e regras do projeto). Nada bloqueava. Entraram três ajustes opcionais: o teste da família confere que nenhum formato tem `erro_na_proposta`; o teste da partida aceita mais de duas linhas de chamada; e a linha de comentário mexida perde a marca de versão.
+
+Suíte inteira: 5415 passed, 9 skipped, 15 xfailed, nenhuma falha, em 2h17.
+
 ## 0.46.0: rede da galeria (nº272)
 
 Caso: a entrega 1 do plano `plano-c11-2026-12-22.md`.

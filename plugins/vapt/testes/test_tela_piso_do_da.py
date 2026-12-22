@@ -161,6 +161,24 @@ def test_piso_que_ja_vinha_da_partida_continua_pedindo_ajuste(edicoes):
     assert not [d for d in lay['decisoes_do_da'] if d['codigo'] == 'abaixo_do_piso_da_regra'], lay['decisoes_do_da']
 
 
+def test_conta_da_partida_passa_fundo_e_esticados_a_conferencia(monkeypatch):
+    # a conferencia da partida recebe fundo e esticados como a do layout, vazios quando nao ha nada: a funcao trocada
+    # por um teste precisa aceita-los
+    import sys
+    real, chamadas = mg.conferir_edicao, set()
+
+    def conferir(cf, caixas, sangra, apagados=(), geometria=None, *, fundo, esticados):
+        quem = sys._getframe(1)
+        if quem.f_code.co_name == 'layout_do_membro':
+            chamadas.add((quem.f_lineno, tuple(fundo), tuple(esticados)))
+        return real(cf, caixas, sangra, apagados, geometria=geometria, fundo=fundo, esticados=esticados)
+    monkeypatch.setattr(mg, 'conferir_edicao', conferir)
+    _layout_de(_partida_com_a_assinatura_a(0.3), [{'elemento': apis.A, 'acao': 'mover', 'dx': 1 / 800, 'dy': 0}])
+    # duas linhas de layout_do_membro, pelo menos: a conferencia do layout e a da partida
+    assert len({linha for linha, _f, _e in chamadas}) >= 2, chamadas
+    assert {(f, e) for _l, f, e in chamadas} == {((), ())}, chamadas
+
+
 def test_escala_que_o_da_deu_sobre_a_partida_boa_continua_decisao_dele():
     # a mesma partida, sem a assinatura pequena: o DA a encolhe a 30% e a decisao e dele
     lay = _layout_de(_partida_com_a_assinatura_a(1.0), apis.PEQUENA)
@@ -201,8 +219,8 @@ def test_validacao_obrigatoria_na_familia_confirmada_vira_aviso_aceito_com_decis
     # DA, com o nome e os elementos
     real = mg.validacoes_do_layout
 
-    def reprova(cf, caixas, sangra, apagados=(), geometria=None):
-        vs = real(cf, caixas, sangra, apagados, geometria=geometria)
+    def reprova(cf, caixas, sangra, apagados=(), geometria=None, fundo=(), esticados=()):
+        vs = real(cf, caixas, sangra, apagados, geometria=geometria, fundo=fundo, esticados=esticados)
         return vs + [{'nome': 'colisao_nova_contra_a_origem', 'situacao': 'reprova',
                       'fonte': {'tipo': 'mestre', 'ref': None}, 'elementos': [apis.A]}]
     monkeypatch.setattr(mg, 'validacoes_do_layout', reprova)

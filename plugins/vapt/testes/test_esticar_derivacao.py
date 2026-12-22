@@ -14,11 +14,13 @@ test_esticar_render.py):
   - o modelo da familia leva a caixa do asset por eixo (a tinta, o papel e a relacao no arquivo copiado);
   - os pisos da escada (_pisos) medem o menor eixo; a copia entre familias leva o esticado;
   - sem esticar, cada funcao que muda da a mesma conta de antes, float por float (copias das funcoes antigas);
-  - a regra de chamada: o argumento novo so entra na chamada quando tem conteudo.
+  - a chamada: a producao passa fundo, esticados e eixos sempre, vazios quando nao ha nada.
 Tudo sintetico: os laudos montados a mao de test_tela_grupo e de test_galeria_generalidade."""
 import copy
+import inspect
 import json
 import random
+import sys
 
 import pytest
 
@@ -598,41 +600,58 @@ def test_modelo_sem_sx_e_o_de_antes(monkeypatch):
         assert item['caixa_asset'] == _caixa_asset_proporcional(lay, cf, 'el9', parte['a'])
 
 
-# ------------------------------------------------------------------ 15. a regra de chamada
-def test_familia_sem_esticar_roda_com_as_funcoes_de_assinatura_fixa(monkeypatch):
-    """O argumento novo (esticados, eixos) so entra na chamada quando tem conteudo: com as funcoes trocadas por outras
-    de assinatura fixa (a de antes da 0.20.0, como o reprova de test_tela_piso_do_da), a familia sem esticar deriva
-    sem TypeError."""
-    from vapt.derivacao import galeria
-    reais = {n: getattr(galeria, n) for n in ('conferir_edicao', 'elementos_do_layout', 'validacoes_do_layout')}
-    pisos, validar = proposta._pisos, mv.validar
-    chamadas = []
+# ------------------------------------------------------------------ 15. fundo e esticados em toda chamada
+def _exige(monkeypatch, chamadas, modulo, nome, nomeados, de=None):
+    """Troca modulo.nome por uma que guarda em chamadas[nome] os valores de nomeados que a chamada passou (pelo nome
+    ou na posicao), e em chamadas['faltam'] os que ela nao passou. A troca nao levanta: a derivacao da familia segura
+    a excecao e deixa o formato como o motor o deixou, e o erro sumiria. de: so olha a chamada que vem desta funcao
+    do motor."""
+    real = getattr(modulo, nome)
+    assinatura = inspect.signature(real)
 
-    def conferir_edicao(cf, caixas, sangra, apagados=(), geometria=None, fundo=()):
-        chamadas.append('conferir_edicao')
-        return reais['conferir_edicao'](cf, caixas, sangra, apagados, geometria=geometria, fundo=fundo)
+    def troca(*a, **k):
+        if de is None or sys._getframe(1).f_code.co_name == de:
+            passados = assinatura.bind(*a, **k).arguments
+            faltam = [n for n in nomeados if n not in passados]
+            if faltam:
+                chamadas.setdefault('faltam', []).append((nome, faltam))
+            chamadas.setdefault(nome, []).append({n: passados[n] for n in nomeados if n in passados})
+        return real(*a, **k)
+    monkeypatch.setattr(modulo, nome, troca)
 
-    def elementos_do_layout(cf, caixas, sangra, apagados=()):
-        chamadas.append('elementos_do_layout')
-        return reais['elementos_do_layout'](cf, caixas, sangra, apagados)
 
-    def validacoes_do_layout(cf, caixas, sangra, apagados=(), geometria=None):
-        chamadas.append('validacoes_do_layout')
-        return reais['validacoes_do_layout'](cf, caixas, sangra, apagados, geometria=geometria)
-
-    def _pisos(cf, col, fundo=()):
-        chamadas.append('_pisos')
-        return pisos(cf, col, fundo)
-
-    def validar_fixo(formato, areas, elementos, caixas, escalas, kv_elementos, esperado, apagados=(), fundo=()):
-        chamadas.append('validar')
-        return validar(formato, areas, elementos, caixas, escalas, kv_elementos, esperado, apagados, fundo)
-    monkeypatch.setattr(galeria, 'conferir_edicao', conferir_edicao)
-    monkeypatch.setattr(galeria, 'elementos_do_layout', elementos_do_layout)
-    monkeypatch.setattr(galeria, 'validacoes_do_layout', validacoes_do_layout)
-    monkeypatch.setattr(proposta, '_pisos', _pisos)
-    monkeypatch.setattr(mv, 'validar', validar_fixo)
+def test_familia_sem_esticar_passa_fundo_e_esticados_em_toda_chamada(monkeypatch):
+    """A producao passa fundo, esticados e eixos em toda chamada, vazios quando nao ha nada: a funcao trocada por um
+    teste precisa aceitar os tres. A familia sem esticar chega a cada funcao com eles, e vazios."""
+    chamadas = {}
+    _exige(monkeypatch, chamadas, mg, 'conferir_edicao', ('fundo', 'esticados'))
+    _exige(monkeypatch, chamadas, mg, '_conferir', ('fundo', 'esticados'), de='conferir_edicao')
+    _exige(monkeypatch, chamadas, mg, 'elementos_do_layout', ('esticados',))
+    _exige(monkeypatch, chamadas, mg, '_elementos', ('esticados',), de='elementos_do_layout')
+    _exige(monkeypatch, chamadas, mg, 'validacoes_do_layout', ('fundo', 'esticados'))
+    _exige(monkeypatch, chamadas, mg, '_validacoes', ('fundo', 'eixos'))
+    _exige(monkeypatch, chamadas, mg, '_avisos_de_elemento', ('eixos',))
+    _exige(monkeypatch, chamadas, proposta, '_pisos', ('fundo', 'esticados'))
+    _exige(monkeypatch, chamadas, mv, 'validar', ('fundo', 'eixos'), de='_validacoes')
     eds = [{'elemento': agru.GRUPO[0], 'elementos': agru.GRUPO, 'acao': 'escalar', 'fator': 0.8, 'fx': 0.5, 'fy': 1.0}]
     fs = agru.derivar(eds)
     assert all(fs[f]['situacao'] == 'derivado' for f in FIDS)
-    assert set(chamadas) == {'conferir_edicao', 'elementos_do_layout', 'validacoes_do_layout', '_pisos', 'validar'}
+    # a derivacao segura a excecao e grava erro_na_proposta: sem ele, cada chamada da familia rodou ate o fim
+    assert not [r for f in FIDS for r in fs[f]['registros'] if r['codigo'] == 'erro_na_proposta']
+    assert 'faltam' not in chamadas, chamadas['faltam']
+    assert set(chamadas) == {'conferir_edicao', '_conferir', 'elementos_do_layout', '_elementos',
+                             'validacoes_do_layout', '_validacoes', '_avisos_de_elemento', '_pisos', 'validar'}
+    for nome, lista in chamadas.items():
+        for valores in lista:
+            assert not valores.get('esticados') and not valores.get('eixos'), (nome, valores)
+
+
+def test_galeria_passa_o_fundo_ao_solver_em_toda_versao(monkeypatch):
+    """A galeria passa o fundo da versao ao solver tambem quando ele e vazio: o solver trocado por um teste precisa
+    aceita-lo."""
+    chamadas = {}
+    _exige(monkeypatch, chamadas, mg, '_resolver', ('fundo',))
+    ctx, kv, fs = agal.kv_a_derivado([('w970x250', 970, 250)])
+    assert mg.variantes(ctx, kv, fs['w970x250'])
+    assert 'faltam' not in chamadas, chamadas['faltam']
+    assert chamadas['_resolver'] and all(c['fundo'] == () for c in chamadas['_resolver'])
