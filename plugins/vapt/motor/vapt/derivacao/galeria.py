@@ -1671,10 +1671,7 @@ def _melhor_das_margens(cf, p, forcada, v):
             return pela_linha
     if _divisao(v2) == _divisao(v):
         return v
-    fundo = _fundo_de(cf, p)
-    n1 = nota(cf, v, falhas_previstas(cf, v['caixas'], v['sangra'], fundo))
-    n2 = nota(cf, v2, falhas_previstas(cf, v2['caixas'], v2['sangra'], fundo))
-    return v2 if n2 > n1 + MESMA_NOTA else v
+    return v2 if nota_previa(cf, v2) > nota_previa(cf, v) + MESMA_NOTA else v
 
 
 def _pela_linha(cf, v, v2):
@@ -2414,7 +2411,10 @@ def _gerar(cf, p, s_viz, fator, forcada, quadro=None):
     return {'id': None, 'p': p, 'caixas': caixas, 'sangra': sangra, 'falha_solver': None, 'arte': arte,
             'tipo': tipo, 'part': part, 'an2': an2, 'espelhar': p['espelhar'], 'lado_img': p['arte'], 's': s,
             's_fit': s_fit, 'eixo_quadro': _eixo_longo(q[2] - q[0], q[3] - q[1]), 'q': q, 'fig_caixa': fig_caixa,
-            'faixas': faixas, 'abaixo_do_piso': abaixo, 'base_is': list(base_is)}
+            'faixas': faixas, 'abaixo_do_piso': abaixo, 'base_is': list(base_is),
+            # a figura de fundo da versao (n 202), contada uma vez: a nota, a conferencia, o solver e a galeria leem
+            # este campo (_fundo_da_candidata)
+            'fundo': () if de_fundo is None else (de_fundo,)}
 
 
 def _resolver(cf, caixas, sangra, fundo=()):
@@ -2569,7 +2569,7 @@ def nota(cf, v, falhas):
     ela fica fora da ordem do KV."""
     P = {x['termo']: x['peso'] for x in limites.valor('derivacao.galeria_nota_pesos')}
     kv, caixas = cf['kv'], v['caixas']
-    fundo = _fundo_de(cf, v['p'])
+    fundo = _fundo_da_candidata(cf, v)
     esc = _escalas(kv, caixas)
     fx = cf['_figura']
     satura = limites.valor('derivacao.galeria_nota_satura')
@@ -2637,6 +2637,13 @@ def nota(cf, v, falhas):
     return n - P['falha'] * falhas
 
 
+def nota_previa(cf, v):
+    """A nota da candidata v antes do solver: a nota com as falhas previstas (falhas_previstas), a figura de fundo da
+    versao fora dos pares. Ordena as candidatas que vao ao solver (variantes) e escolhe a margem
+    (_melhor_das_margens)."""
+    return nota(cf, v, falhas_previstas(cf, v['caixas'], v['sangra'], _fundo_da_candidata(cf, v)))
+
+
 # ------------------------------------------------------------------ a frase do DA
 def _rotulos_dos_atomos(an, idx):
     vistos = []
@@ -2702,7 +2709,7 @@ def descrever(cf, v):
         inicio, fim = ('à esquerda', 'à direita') if _eixo_longo(cf['W'], cf['H']) == 'x' else ('em cima', 'embaixo')
         pedacos.append('%s livre %s' % ('a arte' if v['arte'] is not None else 'a imagem',
                                         fim if p['arte'] == 'fim' else inicio))
-    if figura_de_fundo(cf, p) is not None:
+    if _fundo_da_candidata(cf, v):
         # n 202: a foto do KV deitado fica de fundo no formato em pe ou quadrado, e o conteudo vai por cima dela
         pedacos.append('%s fica de fundo, atrás do conteúdo' % _rotulo(fx))
     elif p['arte'] is None and p['fig'] is None:
@@ -3181,7 +3188,7 @@ def conferir(ctx, kv, formato, elementos, *, specs=None, arquivo_specs=None, par
 def _avisos_da_variante(cf, v):
     avisos = []
     # a figura de fundo que passa a sangrar (n 202) nao e a arte da parte livre: o aviso e so da arte
-    arte = sorted(k for k in v['sangra'] if k not in _fundo_de(cf, v['p']))
+    arte = sorted(k for k in v['sangra'] if k not in _fundo_da_candidata(cf, v))
     if arte:
         avisos.append(_item(vmot.SANGRIA_DA_ARTE_MUDOU, 'A arte vira um bloco na parte livre e muda os lados em que sangra.',
                              arte))
@@ -3203,7 +3210,7 @@ def distancia(cf, a, b):
     entre a de fundo e a com a figura numa banda so a foto muda; a de fundo com o texto quase igual ao de outra versao
     e repetida (n 217, 7)."""
     diag = math.hypot(cf['W'], cf['H'])
-    fora = set(_fundo_de(cf, a['p'])) | set(_fundo_de(cf, b['p']))
+    fora = set(_fundo_da_candidata(cf, a)) | set(_fundo_da_candidata(cf, b))
     ds = []
     for e in cf['kv']['elementos']:
         if mod_solver.conteudo_da_derivacao(e) and e['id'] not in fora:
@@ -3216,7 +3223,7 @@ def _repete(cf, v, k, duplicada):
     """True quando a candidata v repete a k (distancia abaixo de duplicada). A versao com a figura numa banda nunca
     repete uma de fundo (n 202; n 217, 7): entre as duas com o texto quase igual, quem sai e a de fundo, seja qual
     for a ordem em que chegam."""
-    return distancia(cf, v, k) < duplicada and not (_fundo_de(cf, k['p']) and not _fundo_de(cf, v['p']))
+    return distancia(cf, v, k) < duplicada and not (_fundo_da_candidata(cf, k) and not _fundo_da_candidata(cf, v))
 
 
 def _distancia_max(cf, a, b):
@@ -3283,7 +3290,7 @@ def _saida(cf, v, ordem):
     tir = [k for k, _m in cf.get('_tirados') or ()]
     elementos = _elementos(dict(cf, kv=cf['kv_inteiro']) if tir else cf, v)
     caixas = {e['id']: [float(x) for x in e['caixa']] for e in elementos}
-    fundo = _fundo_de(cf, v['p'])
+    fundo = _fundo_da_candidata(cf, v)
     falhas, avisos = _conferir(cf, caixas, v['sangra'], apagados=tir, fundo=fundo)
     if tir:
         avisos.append(_item('tirado_pelo_vapt', frase_dos_tirados(cf), tir))
@@ -3412,6 +3419,13 @@ def _fundo_de(cf, p):
     return () if fx is None else (fx,)
 
 
+def _fundo_da_candidata(cf, v):
+    """(id da figura de fundo,) da candidata v, ou (): o campo que _gerar grava, ou a conta pelos parametros quando a
+    candidata vem montada sem ele (os testes montam candidatas a mao)."""
+    fundo = v.get('fundo')
+    return _fundo_de(cf, v['p']) if fundo is None else fundo
+
+
 def _resolvida(cf, v):
     """A candidata depois do solver: as caixas resolvidas, o nome da restricao que nao fecha e os ids dos blocos que o
     solver esmagou (ficaram com menos que o piso da 133 da escala que o fluxo planejou). O bloco esmagado e falha
@@ -3419,7 +3433,7 @@ def _resolvida(cf, v):
     versao limpa."""
     kv = cf['kv']
     planejada = _escalas(kv, v['caixas'])
-    caixas, falha = _resolver(cf, v['caixas'], v['sangra'], _fundo_de(cf, v['p']))
+    caixas, falha = _resolver(cf, v['caixas'], v['sangra'], _fundo_da_candidata(cf, v))
     esc = _escalas(kv, caixas)
     # os grafismos tirados (n 204) voltam presos a arte, no lugar em que o DA os ve quando os devolve
     caixas = _presos_ao_fundo(cf, caixas)
@@ -3456,15 +3470,15 @@ def _finais(cf, prontas, limite, minimo):
     for com_falha, teto in ((False, limite), (True, minimo)):
         da_vez = [x for x in ordem if bool(x[1]['falhas_obrigatorias']) == com_falha]
         # a melhor sem a figura de fundo abre a passada: a partida de quem nao escolheu versao fica como antes
-        primeira = next((x for x in da_vez if not _fundo_de(cf, x[0]['p'])), None)
+        primeira = next((x for x in da_vez if not _fundo_da_candidata(cf, x[0])), None)
         if primeira is not None:
             da_vez = [primeira] + [x for x in da_vez if x is not primeira]
         adiadas = []
         for v, out in da_vez:
-            if not _fundo_de(cf, v['p']):
+            if not _fundo_da_candidata(cf, v):
                 # a de fundo desta passada que so repete esta versao com banda sai, e a com banda entra (n 217, 7;
                 # n 202): a regra da repetida nao depende da ordem
-                gemeas = [x for x in final if _fundo_de(cf, x[0]['p']) and
+                gemeas = [x for x in final if _fundo_da_candidata(cf, x[0]) and
                           bool(x[1]['falhas_obrigatorias']) == com_falha and distancia(cf, v, x[0]) < duplicada]
                 outras = [x for x in final if not any(x is g for g in gemeas)]
                 if gemeas and not repetida(v, out, outras):
@@ -3474,7 +3488,7 @@ def _finais(cf, prontas, limite, minimo):
                 continue
             if repetida(v, out):
                 continue
-            if _fundo_de(cf, v['p']) and sum(1 for k, _o in final if _fundo_de(cf, k['p'])) >= fundo_max:
+            if _fundo_da_candidata(cf, v) and sum(1 for k, _o in final if _fundo_da_candidata(cf, k)) >= fundo_max:
                 adiadas.append((v, out))
                 continue
             final.append((v, out))
@@ -3499,8 +3513,8 @@ def _com_a_de_fundo_de_volta(cf, final, a_mais, limite, prontas, minimo, saida, 
     saida_0, tiradas_0, mudou = saida, tiradas, False
     for _volta in range(len(prontas)):
         na_base = [x for x, _o in base]
-        gemeas = [k for k, ok in tiradas if not _fundo_de(cf, k['p']) and any(
-            _fundo_de(cf, f['p']) and bool(fo['falhas_obrigatorias']) == bool(ok['falhas_obrigatorias']) and
+        gemeas = [k for k, ok in tiradas if not _fundo_da_candidata(cf, k) and any(
+            _fundo_da_candidata(cf, f) and bool(fo['falhas_obrigatorias']) == bool(ok['falhas_obrigatorias']) and
             not any(f is x for x in na_base) and distancia(cf, k, f) < duplicada for f, fo in prontas)]
         if not gemeas:
             break
@@ -3508,7 +3522,7 @@ def _com_a_de_fundo_de_volta(cf, final, a_mais, limite, prontas, minimo, saida, 
         base = _finais(cf, [x for x in prontas if not any(x[0] is g for g in fora)], limite, minimo)
         saida_n, tiradas = _galeria_com(base, a_mais, limite)
         pelo_teto += tiradas
-        if not any(_fundo_de(cf, k['p']) and not any(k is x for x, _o in saida) for k, _o in saida_n):
+        if not any(_fundo_da_candidata(cf, k) and not any(k is x for x, _o in saida) for k, _o in saida_n):
             break
         saida, mudou = saida_n, True
     novas = [o for k, o in saida if not any(k is x for x, _o in final) and k is not a_mais[0]]
@@ -3621,7 +3635,7 @@ def variantes(ctx, kv, formato, limite=None, *, specs=None, arquivo_specs=None, 
             if v is None:
                 continue
             v['id'] = _id(p)
-            v['nota_previa'] = nota(cf, v, falhas_previstas(cf, v['caixas'], v['sangra'], _fundo_de(cf, p)))
+            v['nota_previa'] = nota_previa(cf, v)
             cands.append(v)
     cands.sort(key=lambda v: -v['nota_previa'])
     fila, enviadas, prontas, final = iter(cands), [], [], []
@@ -3635,8 +3649,7 @@ def variantes(ctx, kv, formato, limite=None, *, specs=None, arquivo_specs=None, 
                 v = _melhor_das_margens(cf, v['p'], None, v)
                 if v.get('id') != vid:
                     v['id'] = vid
-                    v['nota_previa'] = nota(cf, v, falhas_previstas(cf, v['caixas'], v['sangra'],
-                                                                     _fundo_de(cf, v['p'])))
+                    v['nota_previa'] = nota_previa(cf, v)
             # a versao com banda que so fica perto de uma de fundo ja enviada vai ao solver: em _finais, a de fundo
             # sai para ela (n 217, 7)
             if any(_repete(cf, v, k, duplicada) for k in enviadas):
@@ -3654,7 +3667,7 @@ def variantes(ctx, kv, formato, limite=None, *, specs=None, arquivo_specs=None, 
         # mais um lote enquanto faltar versao limpa para o minimo: a versao com falha que completa o minimo nao segura
         # a limpa que ainda nao passou pelo solver. A limpa com a figura de fundo (n 202) nao conta: as versoes com a
         # figura numa banda vao ao solver como antes (_finais)
-        if sum(1 for v, out in final if not out['falhas_obrigatorias'] and not _fundo_de(cf, v['p'])) >= minimo \
+        if sum(1 for v, out in final if not out['falhas_obrigatorias'] and not _fundo_da_candidata(cf, v)) >= minimo \
                 or not novas:
             break
     # as candidatas da versao a mais saem das regulares ate derivacao.galeria_variantes_max, tambem com limite menor

@@ -2,6 +2,13 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.46.2 (22/12/2026): O fundo de cada versão contado uma vez
+
+Terceira entrega do plano do C11. Nada muda para o DA.
+
+- Cada versão da galeria guarda se tem a figura de fundo desde que nasce. Antes, o motor refazia essa conta em 21 lugares.
+- A nota que ordena as versões antes do ajuste final fica num lugar só do motor.
+
 ## 0.46.1 (22/12/2026): Uma forma só de chamar a conferência
 
 Segunda entrega do plano do C11. Nada muda para o DA.

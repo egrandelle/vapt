@@ -506,7 +506,7 @@ def test_versao_limpa_fora_do_primeiro_lote_entra(monkeypatch):
     for p in mg._parametros(cf):
         v = mg.gerar(cf, p)
         if v is not None:
-            v['nota_previa'] = mg.nota(cf, v, mg.falhas_previstas(cf, v['caixas'], v['sangra']))
+            v['nota_previa'] = mg.nota_previa(cf, v)
             v['id'] = mg._id(p)
             cands.append(v)
     cands.sort(key=lambda v: -v['nota_previa'])

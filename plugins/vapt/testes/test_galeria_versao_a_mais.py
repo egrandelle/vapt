@@ -1799,8 +1799,7 @@ def test_versao_de_fundo_de_nota_melhor_sai_para_a_gemea_com_banda():
         cf = mg._contexto_da_galeria(ctx, kv, f, **KW)
         fundo, banda = (mg.gerar(cf, mg.parametros_do_id(i)) for i in ('espelhado', 'figura_base__espelhado'))
         assert mg._fundo_de(cf, fundo['p']) and not mg._fundo_de(cf, banda['p']), fid
-        previas = [mg.nota(cf, v, mg.falhas_previstas(cf, v['caixas'], v['sangra'], mg._fundo_de(cf, v['p'])))
-                   for v in (fundo, banda)]
+        previas = [mg.nota_previa(cf, v) for v in (fundo, banda)]
         # o caso: o texto quase igual, e a de fundo com a nota melhor (chega antes ao solver e a galeria)
         assert mg.distancia(cf, fundo, banda) < duplicada and previas[0] > previas[1], (fid, previas)
         ids = [v['id'] for v in mg.variantes(ctx, kv, f, **KW)]
@@ -2879,12 +2878,9 @@ def test_deitado_fica_com_a_margem_de_antes_quando_o_respiro_troca_a_divisao_e_a
     p = mg.parametros_do_id('figura_dir')
     com_respiro = mg._gerar_no_quadro(cf, p, None, cf['quadro_do_fluxo'])
     antes = mg._gerar_no_quadro(cf, p, None, cf['quadro'])
-
-    def nota_previa(v):
-        return mg.nota(cf, v, mg.falhas_previstas(cf, v['caixas'], v['sangra'], ()))
     # o caso: o respiro troca a divisao e a nota cai
     assert mg._divisao(com_respiro) != mg._divisao(antes)
-    assert nota_previa(antes) > nota_previa(com_respiro)
+    assert mg.nota_previa(cf, antes) > mg.nota_previa(cf, com_respiro)
     assert mg.gerar(cf, p)['caixas'] == antes['caixas']
     vs = mg.variantes(ctx, kv, fs['w'], **KW)
     limpas = [v for v in vs if not v['falhas_obrigatorias']]
@@ -2976,10 +2972,6 @@ def _margens_da_versao(cf, p):
     return (mg._gerar_no_quadro(cf, p, None, cf['quadro_do_fluxo']), mg._gerar_no_quadro(cf, p, None, cf['quadro']))
 
 
-def _nota_previa(cf, v):
-    return mg.nota(cf, v, mg.falhas_previstas(cf, v['caixas'], v['sangra'], mg._fundo_de(cf, v['p'])))
-
-
 def _x_do_fluxo(kv, v):
     """(comeco, fim) em x do conteudo do fluxo de uma versao da galeria (depois do solver)."""
     fluxo = [e['caixa'] for e in v['elementos'] if ms.conteudo_da_derivacao(e) and
@@ -3016,7 +3008,7 @@ def test_versao_com_a_chamada_na_base_fica_na_margem_de_antes_quando_a_dela_e_me
     com, antes = _margens_da_versao(cf, base)
     # o caso: o respiro troca a divisao do texto e a nota cai; na margem de antes, a linha segue o centro do titulo
     assert mg._divisao(com) != mg._divisao(antes), (mg._divisao(com), mg._divisao(antes))
-    assert _nota_previa(cf, antes) > _nota_previa(cf, com) + mg.MESMA_NOTA
+    assert mg.nota_previa(cf, antes) > mg.nota_previa(cf, com) + mg.MESMA_NOTA
     desvio, tol = _desvio_da_linha(cf, antes)
     assert desvio <= tol, (desvio, tol)
     assert mg.gerar(cf, base)['caixas'] == antes['caixas']
@@ -3051,7 +3043,7 @@ def test_versao_com_a_chamada_na_base_fica_no_respiro_quando_a_linha_sai_do_alin
     com, antes = _margens_da_versao(cf, base)
     # o caso: a margem de antes tem outra divisao e nota melhor, com a linha fora do centro do titulo
     assert mg._divisao(com) != mg._divisao(antes), (mg._divisao(com), mg._divisao(antes))
-    assert _nota_previa(cf, antes) > _nota_previa(cf, com) + mg.MESMA_NOTA
+    assert mg.nota_previa(cf, antes) > mg.nota_previa(cf, com) + mg.MESMA_NOTA
     desvio, tol = _desvio_da_linha(cf, antes)
     assert desvio > tol, (desvio, tol)
     desvio, tol = _desvio_da_linha(cf, com)
@@ -3132,7 +3124,7 @@ def test_versao_com_a_chamada_na_base_com_a_estrutura_de_outro_membro_fica_no_re
     no_respiro = mg._gerar_no_quadro(cf, p, outra, cf['quadro_do_fluxo'])
     na_de_antes = mg._gerar_no_quadro(cf, p, outra, cf['quadro'])
     assert mg._divisao(no_respiro) == mg._divisao(na_de_antes) == outra
-    assert _nota_previa(cf, no_respiro) > _nota_previa(cf, na_de_antes) + mg.MESMA_NOTA
+    assert mg.nota_previa(cf, no_respiro) > mg.nota_previa(cf, na_de_antes) + mg.MESMA_NOTA
     assert mg.gerar(cf, p, forcada=outra)['caixas'] == no_respiro['caixas']
     # com a estrutura da propria versao livre, sai ela mesma
     assert mg.gerar(cf, p, forcada=mg._divisao(livre))['caixas'] == livre['caixas']
@@ -3238,7 +3230,7 @@ def test_versao_com_a_chamada_na_base_fica_na_unica_margem_com_a_linha_no_alinha
     d_com, tol = _desvio_da_linha(cf, com)
     d_antes, _tol = _desvio_da_linha(cf, antes)
     assert d_antes <= tol < d_com, (d_antes, d_com, tol)
-    assert _nota_previa(cf, com) > _nota_previa(cf, antes) + mg.MESMA_NOTA
+    assert mg.nota_previa(cf, com) > mg.nota_previa(cf, antes) + mg.MESMA_NOTA
     assert mg.gerar(cf, p)['caixas'] == antes['caixas']
 
 
@@ -3291,7 +3283,7 @@ def test_versao_com_a_chamada_na_base_com_a_mesma_divisao_e_a_linha_no_alinhamen
     assert mg._divisao(com) == mg._divisao(antes) and com['caixas'] != antes['caixas']
     d_com, tol = _desvio_da_linha(cf, com)
     assert max(d_com, _desvio_da_linha(cf, antes)[0]) <= tol, (d_com, tol)
-    assert _nota_previa(cf, antes) > _nota_previa(cf, com) + mg.MESMA_NOTA
+    assert mg.nota_previa(cf, antes) > mg.nota_previa(cf, com) + mg.MESMA_NOTA
     assert mg.gerar(cf, p)['caixas'] == com['caixas']
 
 

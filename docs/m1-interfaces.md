@@ -3590,6 +3590,21 @@ Testes da revisão, em `test_tela_familias_confiaveis.py` (cada um falha com a c
 - no teste dos nomes, a etiqueta do mouse com `pointer-events: none`.
 `test_tela_palco.py`: o teste do palco só para ver abre com "Nomes" ligado, e a etiqueta escondida é conferida pela visibilidade.
 
+## 0.46.2: o fundo da candidata e a nota prévia (nº274)
+
+Caso: a entrega 3 do plano `plano-c11-2026-12-22.md`. Nada muda para o DA.
+
+- `galeria._gerar` grava na candidata o campo `fundo`: `(id da figura de fundo,)` ou `()`, pela mesma `figura_de_fundo(cf, p)` que já posicionava a figura.
+- `galeria._fundo_da_candidata(cf, v)` lê o campo e, quando ele falta (candidata montada à mão nos testes), faz a conta por `_fundo_de(cf, v['p'])`. Trocam a leitura: `nota`, `descrever`, `_avisos_da_variante`, `distancia`, `_repete`, `_saida`, `_resolvida`, `_finais`, `_com_a_de_fundo_de_volta` e o laço de `variantes`.
+- `galeria.nota_previa(cf, v)`: a nota antes do solver, `nota(cf, v, falhas_previstas(cf, v['caixas'], v['sangra'], _fundo_da_candidata(cf, v)))`. Chamada por `variantes` (as duas notas prévias) e por `_melhor_das_margens` (as duas margens).
+- Fica: `fundo_da_versao(cf, vid)` segue pelo id. O campo novo não sai em `_saida`, que monta a versão campo a campo, então a galeria e a rede não mudam.
+
+Testes: `test_galeria_figura_de_fundo.py` ganha `test_o_fundo_da_candidata_e_o_da_versao`. `test_derivacao_galeria.py` e `test_galeria_versao_a_mais.py` trocam as cópias da conta da nota prévia por `mg.nota_previa`. Os testes da galeria rodaram com um vigia que comparava o campo com a conta pelos parâmetros em cada leitura, sem nenhuma diferença. Seis mutações: cinco caem. A que tira o fundo só de uma margem em `_melhor_das_margens` fica viva e é equivalente, porque essa escolha só roda no formato deitado, onde a figura nunca fica de fundo.
+
+Revisão em três leituras antes do commit (equivalência, testes e regras do projeto). Nada bloqueava. Entrou um ajuste opcional: `_fundo_da` virou `_fundo_da_candidata`, porque ficava a uma letra de `_fundo_de`. `test_derivacao_galeria.py` contava a nota prévia sem o fundo e passa a ordenar as candidatas como a galeria.
+
+Suíte inteira: 5416 passed, 9 skipped, 15 xfailed, nenhuma falha, em 2h15.
+
 ## 0.46.1: fundo e esticados em toda chamada (nº273)
 
 Caso: a entrega 2 do plano `plano-c11-2026-12-22.md`. Nada muda para o DA.

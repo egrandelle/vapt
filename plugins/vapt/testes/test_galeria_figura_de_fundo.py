@@ -169,6 +169,26 @@ def test_versoes_com_banda_nao_mudam(kv_a, monkeypatch):
         assert agora == antes, fid
 
 
+def test_o_fundo_da_candidata_e_o_da_versao(kv_a):
+    """O fundo que a candidata leva desde a geracao e o que a versao tem pelo id (fundo_da_versao), e a candidata
+    montada sem o campo da o mesmo fundo e a mesma nota previa pela conta dos parametros."""
+    ctx, kv, fs = kv_a['ctx'], kv_a['kv'], kv_a['formatos']
+    vistos = set()
+    for fid in EM_PE + DEITADOS:
+        cf = mg._contexto(ctx, kv, fs[fid])
+        for p in mg._parametros(cf):
+            v = mg.gerar(cf, p)
+            if v is None:
+                continue
+            assert v['fundo'] == mg.fundo_da_versao(cf, mg._id(p)), (fid, mg._id(p))
+            sem = {k: x for k, x in v.items() if k != 'fundo'}
+            assert mg._fundo_da_candidata(cf, sem) == v['fundo'], (fid, mg._id(p))
+            assert mg.nota_previa(cf, sem) == mg.nota_previa(cf, v), (fid, mg._id(p))
+            vistos.add(bool(v['fundo']))
+    # o caso: versoes com e sem a figura de fundo
+    assert vistos == {True, False}
+
+
 def _com_banda(vs):
     return [v['id'] for v in vs if mg.parametros_do_id(v['id'])['fig'] is not None]
 
