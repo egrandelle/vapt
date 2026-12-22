@@ -2,6 +2,14 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.46.0 (22/12/2026): Uma rede de testes para a galeria
+
+Primeira entrega do plano do C11. Só testes: nada muda para o DA.
+
+- A galeria de versões de dez KVs inventados, em nove formatos, fica gravada campo a campo. Os KVs passam pela figura, pela imagem livre, pela faixa de borda e pelo grafismo tirado, que a guarda antiga não cobria.
+- A rede grava também a família de dois formatos, a galeria com menos versões, a cópia entre famílias, a figura de fundo esticada e a quebra de linha da família.
+- Quando a galeria muda, o teste diz o KV, o formato, a versão e o campo.
+
 ## 0.45.6 (21/12/2026): Specs e fontes não importam mais o job
 
 Sexta entrega de código do plano do C8. Nada muda para o DA: os mesmos arquivos são gravados, e os mesmos eventos saem no log, na mesma ordem.

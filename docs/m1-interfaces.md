@@ -3590,6 +3590,34 @@ Testes da revisão, em `test_tela_familias_confiaveis.py` (cada um falha com a c
 - no teste dos nomes, a etiqueta do mouse com `pointer-events: none`.
 `test_tela_palco.py`: o teste do palco só para ver abre com "Nomes" ligado, e a etiqueta escondida é conferida pela visibilidade.
 
+## 0.46.0: rede da galeria (nº272)
+
+Caso: a entrega 1 do plano `plano-c11-2026-12-22.md`.
+
+- Só testes. Motor, tela e testes existentes não mudam.
+- `test_rede_da_galeria.py` (6) mede e compara; `sinteticos/rede-da-galeria.json` guarda a rede, uma chave por linha, com o número da decisão que a gravou. `python test_rede_da_galeria.py --gravar <número>` regrava e recusa um número igual ou menor ao gravado.
+- KVs (10): `kv_a`, `kv_b` e `kv_horizontal` de `apoio.galeria`; `kv_denso` e `kv_c` de `apoio.galeria_densa`; quatro copiados de `test_galeria_versao_a_mais` (a foto na banda da direita, o legal de ponta a ponta na base, o recuo com a imagem livre e a faixa de borda da base); e um feito ali, com o grafismo que sangra em dois lados sob a caixa do conteúdo, que a galeria tira. Formatos (9): 1080x1920, 300x600, 160x600, 1080x1080, 300x250, 1280x720, 1200x628, 970x250 e 728x90.
+- Camada A: `galeria.variantes` de cada KV em cada formato. Os ids na ordem e um sha de cada campo de cada versão (`CAMPOS`, mais o conjunto das chaves).
+- Camada B: para cada versão do primeiro formato de quatro famílias (em pé, quadrada, deitada e a mista 300x250 com 970x250), `variante_para_grupo` nos dois membros, com o tipo do erro gravado como valor, sem o texto, que vem do interpretador; e `proposta.galeria_da_familia` de cada família. A família mista cai no `ValueError` em quatro versões.
+- Camada C: `variantes` com limite 1, 2 e 3 em todos os KVs. O padrão (4) é a camada A.
+- Camada D, o que `test_layout_caracterizacao` não cobre, no `kv_a` em pé:
+  - `proposta.layout_da_familia` (por `apoio.copia_familias.lays`) em três casos: a primeira versão com a figura de fundo, com a foto e um grafismo esticados; a mesma versão sem esticar; e a primeira versão sem a figura de fundo. As outras edições são o título movido e com texto, o logo escalado e um grafismo apagado;
+  - a derivação em memória da família confirmada nos mesmos casos, sem `motor_versao`, `impressao_formato` e `gerado_em`, e com a proposta passada por `impressao.sem_carimbo`;
+  - `copia_entre_familias` e `edicoes_da_copia` com a figura de fundo nos dois lados, de 1080x1920 para 300x600 e de 300x600 para 1080x1350;
+  - a quebra da família em pé do KV de `apoio.quebras`, com a medida injetada de `test_quebras_da_familia_derivacao` e sem medida: a mestre da galeria, as camadas que ela não mediu, a galeria da família, a derivação e a família confirmada na primeira versão.
+  - Dos lays sai o `cf` (o contexto do formato, com os caches que as funções do motor enchem conforme a ordem das chamadas) e saem os campos vazios, que cada caminho de construção do lay põe ou não.
+- Sha: `apoio.foto.sha`, com o tipo de cada número, cortado em 12 algarismos. A medida leva de 150 a 300 s; o teto de 600 s fica num teste próprio, para uma máquina lenta não esconder o que mudou.
+
+Testes: 16 mutações em memória, por `monkeypatch`, sem mudar arquivo. Das 15 que mudam o comportamento, a rede pega 13: a versão a mais tirada, `conferir_edicao` e `validacoes_do_layout` sem o fundo (sempre, ou só sem esticados), `elementos_do_layout` sem os esticados, a descrição e a frase da versão a mais, os parâmetros sem o espelhado, a nota, o fundo nunca elegível, o mínimo de `_finais` e a mestre sem a quebra. A guarda de `GALERIA_VERSAO` pega 4 delas. Escapam duas: `_com_a_de_fundo_de_volta` trocada pela identidade e `proposta.escala_da_copia`, que só a tela usa para filtrar as origens. A décima sexta, `fundo_elegivel` sem gravar o cache, dá o mesmo resultado e não muda a rede.
+
+Uma busca com os limites da galeria trocados (a distância da duplicada, o mínimo de versões e o lote do solver) em 10 KVs, 10 formatos e 3 limites não achou caso que mude três passos da pilha: a gêmea de fundo que sai em `_finais`, a volta da versão de fundo e a regular com falha que sai em `_galeria_com`. Com o mínimo no teto, o KV denso em 160x600 passa pelo terceiro, mas a galeria sai igual. Os três seguem cobertos por `test_versao_de_fundo_de_nota_melhor_sai_para_a_gemea_com_banda`, `test_versao_de_fundo_volta_quando_o_teto_tira_a_gemea_com_banda` e `test_versao_a_mais_tira_a_regular_com_falha_que_so_completava_o_minimo`.
+
+Revisão em três leituras antes do commit (durabilidade, correção do teste e regras do projeto). Entrou: o `cf` fora dos lays; o caso da figura de fundo sem esticar; os KVs da faixa de borda e do grafismo tirado; a camada C em todos os KVs; a proposta sem o carimbo da confirmação; o tipo do erro sem o texto; a mensagem que diz a versão e o campo também na galeria da família e na galeria da quebra, e que não cala quando muda o número de campos; o teto num teste próprio; o comando que recusa um número já gravado e desliga o rastro; e a docstring com o que fica de fora.
+
+Limites: a medida da quebra pelo Chromium fica fora, porque a rede injeta a medida no formato que `medida_quebras` devolve. Se a chave ou a forma da medida mudar, `MEDIDAS_QUEBRA` muda junto. Mudar um KV de `apoio.galeria`, `apoio.galeria_densa` ou `apoio.quebras` pede regravar a rede.
+
+Suíte inteira: 5413 passed, 9 skipped, 15 xfailed, nenhuma falha, em 2h45.
+
 ## 0.45.6: o corte do ciclo entre o job e specs/fontes (nº271)
 
 É a entrega que o plano do C8 chama de 0.45.5. A numeração andou uma casa, como explica a entrada da 0.45.5.
