@@ -2,6 +2,12 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.46.4 (23/12/2026): As versões da galeria descritas em duas tabelas
+
+Quinta entrega do plano do C11. Nada muda para o DA.
+
+- O que define cada versão da galeria (onde fica a figura, a imagem livre, a faixa de borda, a lista girada, a outra estrutura e a ordem espelhada) e cada tipo de versão (a regular, a de fundo, a da chamada na base e a centralizada) fica escrito em duas tabelas do motor. O nome de cada versão, a ordem e a frase que o DA lê saem delas e continuam iguais.
+
 ## 0.46.3 (22/12/2026): O layout de cada formato montado num lugar só
 
 Quarta entrega do plano do C11. Nada muda para o DA.

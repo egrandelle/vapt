@@ -138,8 +138,6 @@ BORDAS_DO_KV = {'esq': 'na borda esquerda', 'topo': 'no topo', 'dir': 'na borda 
 # o lado da figura e o lado oposto, na frase do DA
 LADO_NA_FRASE = {'esq': 'à esquerda', 'dir': 'à direita', 'topo': 'em cima', 'base': 'embaixo'}
 OPOSTO = {'esq': 'dir', 'dir': 'esq', 'topo': 'base', 'base': 'topo'}
-# n 216, 3: o pedaco do id (e o 'a_mais' da saida) da versao a mais, pela chave dela nos parametros
-SUFIXO_A_MAIS = {'base': 'chamada_na_base', 'centro': 'centralizado'}
 
 
 # ------------------------------------------------------------------ apoio
@@ -2676,42 +2674,35 @@ def _plural(rotulo):
 
 def descrever(cf, v):
     """Uma linha curta em portugues para o DA: onde fica a figura, a faixa de borda, como o conteudo se arruma (com a
-    lista girada e a ordem invertida) e a imagem; na versao a mais, a mudanca dela no fim (_frase_a_mais)."""
-    p, an2, part = v['p'], v['an2'], v['part']
+    lista girada e a ordem invertida) e a imagem; na versao a mais, a mudanca dela no fim (_frase_a_mais). Os pedacos
+    de cada eixo saem de EIXOS, na ordem da tabela: os de antes do conteudo (a figura e as faixas), os de dentro da
+    frase do conteudo (o lado oposto da figura, a lista girada e a ordem invertida) e os de depois (a imagem livre). O
+    pedaco da figura de fundo sai de TIPOS. O fundo como no KV (sem banda e sem a imagem livre) fica aqui: ele cruza
+    dois eixos."""
+    part = v['part']
     fx = cf['_figura']
     pedacos = []
-    if p['fig'] is not None:
-        pedacos.append('%s %s' % (_rotulo(fx), LADO_NA_FRASE[p['fig'][1]]))
-    for i, lf in v['faixas']:
-        nome = _juntar(_rotulos_dos_atomos(cf['an'], [i]))
-        ponta = ' de ponta a ponta' if p['faixa'] == 'inteira' and p['fig'] is not None else ''
-        pedacos.append('%s %s%s' % (nome, 'no topo' if lf == 'topo' else 'na base', ponta))
+    for e in EIXOS:
+        if e['antes'] is not None:
+            pedacos += e['antes'](cf, v)
     if part:
+        # 'o resto' quando a figura ou uma faixa ja tomou o comeco da frase
         resto = 'o resto' if pedacos else None
         if len(part) == 1:
             modo = 'em linha' if v['tipo'] == 'linhas' else 'empilhado'
             txt = '%s %s' % (resto or 'tudo', modo)
         else:
             txt = '%s em %d %s' % (resto or 'o conteúdo', len(part), 'colunas' if v['tipo'] == 'colunas' else 'linhas')
-        if p['fig'] is not None:
-            txt += ' ' + LADO_NA_FRASE[OPOSTO[p['fig'][1]]]
-        seri = [a for a in an2['atomos'] if a.get('serie')]
-        if seri:
-            c = seri[0]['caixa']
-            plural = _plural(_rotulo(seri[0]['els'][0]))
-            # a concordancia com o genero do rotulo: as informacoes uma embaixo da outra
-            em_pilha = 'uma embaixo da outra' if plural.startswith('as ') else 'um embaixo do outro'
-            txt += ', com %s %s' % (plural, 'lado a lado' if c[2] - c[0] >= c[3] - c[1] else em_pilha)
-        if v['espelhar']:
-            txt += ', na ordem invertida'
+        for e in EIXOS:
+            if e['no_conteudo'] is not None:
+                txt += e['no_conteudo'](cf, v)
         pedacos.append(txt)
-    if p['arte'] is not None:
-        inicio, fim = ('à esquerda', 'à direita') if _eixo_longo(cf['W'], cf['H']) == 'x' else ('em cima', 'embaixo')
-        pedacos.append('%s livre %s' % ('a arte' if v['arte'] is not None else 'a imagem',
-                                        fim if p['arte'] == 'fim' else inicio))
+    for e in EIXOS:
+        if e['depois'] is not None:
+            pedacos += e['depois'](cf, v)
+    p = v['p']
     if _fundo_da_candidata(cf, v):
-        # n 202: a foto do KV deitado fica de fundo no formato em pe ou quadrado, e o conteudo vai por cima dela
-        pedacos.append('%s fica de fundo, atrás do conteúdo' % _rotulo(fx))
+        pedacos.append(TIPO['de_fundo']['pedaco_da_frase'](cf, v))
     elif p['arte'] is None and p['fig'] is None:
         pedacos.append('%s de fundo' % ('a imagem' if fx is None else _rotulo(fx)))
     if not pedacos:
@@ -2720,19 +2711,88 @@ def descrever(cf, v):
 
 
 def _frase_a_mais(cf, v):
-    """O fim da frase da versao a mais (n 216, 3), ou '': ", com o destaque e a chamada na base" (cada bloco que ficou
-    na linha da base, v['base_is'], pelo rotulo do maior elemento dele, pela area da caixa no KV; o bloco com a cta ou
-    o icone dela sempre nomeia a chamada, que e o que a versao leva para a base, e, ao lado dela, o maior dos outros
-    elementos dele, na ordem do KV) ou ", com o texto e a chamada centralizados" (", com o texto centralizado" quando o
-    KV nao tem chamada fora das faixas de borda)."""
+    """O fim da frase da versao a mais (n 216, 3), pelo tipo dela em TIPOS, ou '' na regular."""
     p = v['p']
-    if p.get('centro'):
-        fora = {i for i, _l in v['faixas']}
-        chamada = any(el['funcao'] in ('cta', 'icone_de_cta') for n, a in enumerate(cf['an']['atomos'])
-                      if n not in fora for el in a['els'])
-        return ', com o texto e a chamada centralizados' if chamada else ', com o texto centralizado'
-    if not p.get('base'):
+    # com as duas chaves (so o id feito a mao junta os dois sufixos, parametros_do_id), a frase e a do centro, e o id e
+    # o 'a_mais' da saida sao os da base
+    for t in reversed(A_MAIS):
+        if p.get(t['chave']):
+            return t['fim_da_frase'](cf, v)
+    return ''
+
+
+def _frase_da_figura(cf, v):
+    """[o rotulo da figura e o lado da banda dela], ou [] sem figura numa banda."""
+    fig = v['p']['fig']
+    return [] if fig is None else ['%s %s' % (_rotulo(cf['_figura']), LADO_NA_FRASE[fig[1]])]
+
+
+def _frase_do_lado_oposto(cf, v):
+    """' a direita' (o lado oposto ao da figura), dentro da frase do conteudo, ou '' sem figura numa banda."""
+    fig = v['p']['fig']
+    return '' if fig is None else ' ' + LADO_NA_FRASE[OPOSTO[fig[1]]]
+
+
+def _frase_das_faixas(cf, v):
+    """Um pedaco por faixa de borda presa (v['faixas'], na ordem de cf['_faixas']): ' de ponta a ponta' so quando a
+    faixa passa por cima da banda da figura (p['faixa'] 'inteira')."""
+    p = v['p']
+    pedacos = []
+    for i, lf in v['faixas']:
+        nome = _juntar(_rotulos_dos_atomos(cf['an'], [i]))
+        ponta = ' de ponta a ponta' if p['faixa'] == 'inteira' and p['fig'] is not None else ''
+        pedacos.append('%s %s%s' % (nome, 'no topo' if lf == 'topo' else 'na base', ponta))
+    return pedacos
+
+
+def _frase_da_serie(cf, v):
+    """', com as informacoes lado a lado' (ou uma embaixo da outra), dentro da frase do conteudo, pela primeira serie
+    que ficou junta no conteudo (v['an2']), ou '': o item da serie que foi para uma faixa ou para a base desfaz a serie
+    (atomos_efetivos), e a frase nao fala dela, mesmo com p['serie']."""
+    seri = [a for a in v['an2']['atomos'] if a.get('serie')]
+    if not seri:
         return ''
+    c = seri[0]['caixa']
+    plural = _plural(_rotulo(seri[0]['els'][0]))
+    # a concordancia com o genero do rotulo: as informacoes uma embaixo da outra
+    em_pilha = 'uma embaixo da outra' if plural.startswith('as ') else 'um embaixo do outro'
+    return ', com %s %s' % (plural, 'lado a lado' if c[2] - c[0] >= c[3] - c[1] else em_pilha)
+
+
+def _frase_do_espelho(cf, v):
+    """', na ordem invertida', dentro da frase do conteudo, ou ''. Le v['espelhar'], e nao p: os testes montam
+    candidatas a mao."""
+    return ', na ordem invertida' if v['espelhar'] else ''
+
+
+def _frase_da_arte(cf, v):
+    """[a arte (ou a imagem) livre de um lado do lado maior do formato], ou [] sem imagem livre."""
+    p = v['p']
+    if p['arte'] is None:
+        return []
+    inicio, fim = ('à esquerda', 'à direita') if _eixo_longo(cf['W'], cf['H']) == 'x' else ('em cima', 'embaixo')
+    return ['%s livre %s' % ('a arte' if v['arte'] is not None else 'a imagem', fim if p['arte'] == 'fim' else inicio)]
+
+
+def _frase_do_fundo(cf, v):
+    """O pedaco da versao de fundo (n 202): a foto do KV deitado fica de fundo no formato em pe ou quadrado, e o
+    conteudo vai por cima dela."""
+    return '%s fica de fundo, atrás do conteúdo' % _rotulo(cf['_figura'])
+
+
+def _frase_do_centro(cf, v):
+    """", com o texto e a chamada centralizados", ou ", com o texto centralizado" quando o KV nao tem chamada fora das
+    faixas de borda."""
+    fora = {i for i, _l in v['faixas']}
+    chamada = any(el['funcao'] in ('cta', 'icone_de_cta') for n, a in enumerate(cf['an']['atomos'])
+                  if n not in fora for el in a['els'])
+    return ', com o texto e a chamada centralizados' if chamada else ', com o texto centralizado'
+
+
+def _frase_da_base(cf, v):
+    """", com o destaque e a chamada na base", ou '': cada bloco que ficou na linha da base, v['base_is'], pelo rotulo
+    do maior elemento dele, pela area da caixa no KV; o bloco com a cta ou o icone dela sempre nomeia a chamada, que e
+    o que a versao leva para a base, e, ao lado dela, o maior dos outros elementos dele, na ordem do KV."""
     rotulos = []
     for i in v['base_is']:
         els = cf['an']['atomos'][i]['els']
@@ -3317,9 +3377,122 @@ def _saida(cf, v, ordem):
                           # se a versao nao tem figura ou se a figura e o fundo
                           'figura_de_fundo': fundo[0] if fundo else None},
             # n 216, 3: a versao a mais ('chamada_na_base' ou 'centralizado'), ou None na regular
-            'a_mais': SUFIXO_A_MAIS['base'] if p.get('base') else SUFIXO_A_MAIS['centro'] if p.get('centro') else None,
+            'a_mais': _a_mais(p),
             'situacao': 'proposta' if not v['falha_solver'] else 'proposta_sem_solver',
             'escala_do_conteudo': round(v['s'], mod_nucleo.CASAS_ESCALA)}
+
+
+# ------------------------------------------------------------------ os eixos e os tipos da galeria
+def _do_prefixo(partes, prefixo, valores):
+    """O valor do primeiro pedaco do id (pela ordem alfabetica, para o id com o eixo repetido dar sempre o mesmo) que
+    comeca por prefixo e cujo resto esta em valores, ou None."""
+    n = len(prefixo)
+    return next((x[n:] for x in sorted(partes) if x.startswith(prefixo) and x[n:] in valores), None)
+
+
+# a figura numa banda: o eixo da banda e o lado, na ordem do produto (_parametros); a volta do id
+# (parametros_do_id) acha o par pelo lado
+FIGURA_NA_BANDA = (('x', 'esq'), ('x', 'dir'), ('y', 'topo'), ('y', 'base'))
+
+
+def _figura_do_id(partes):
+    lado = _do_prefixo(partes, 'figura_', OPOSTO)
+    return next((f for f in FIGURA_NA_BANDA if f[1] == lado), None)
+
+
+# os eixos que geram as candidatas (_parametros), na ordem do produto: no empate da nota previa, a ordenacao estavel
+# (variantes, _finais) fica com a que vem antes, e por isso a ordem dos eixos e a dos valores dentro de cada um decidem
+# a galeria. A mesma ordem e a dos pedacos no id (_id_regular) e a das frases de cada lugar (descrever). Cada eixo:
+#   chave: a chave nos parametros (p);
+#   valores(cf, livre): a condicao e os valores do eixo neste formato, na ordem (livre: so_imagem_livre);
+#   pedaco_do_id(valor): o pedaco do id, ou None no valor que nao entra no id;
+#   do_id(partes): o valor, de volta, pelos pedacos do id (parametros_do_id; o pedaco que nao e da galeria fica fora);
+#   nota: os termos de derivacao.galeria_nota_pesos em que o valor do eixo pesa. A nota le os pesos direto: o campo
+#     so declara, e test_galeria_tabelas confere que as tabelas e os termos sem eixo nem tipo (escala, menor,
+#     figura, vazio e falha) cobrem os pesos;
+#   antes, no_conteudo, depois: a frase do eixo (cf, v) antes da frase do conteudo (lista de pedacos), dentro dela
+#     (texto), ou depois dela (lista de pedacos); None sem frase naquele lugar.
+EIXOS = (
+    # a figura numa banda, de cada lado, ou sem banda (de fundo); a lista so imagem livre e da figura que nao cabe em
+    # banda nenhuma (variantes). Na nota, o lado do KV; o cobre e a ordem leem a figura de fundo (TIPOS)
+    {'chave': 'fig',
+     'valores': lambda cf, livre: [None] if cf['_figura'] is None or livre else list(FIGURA_NA_BANDA) + [None],
+     'pedaco_do_id': lambda x: None if x is None else 'figura_%s' % x[1],
+     'do_id': _figura_do_id,
+     'nota': ('lado',), 'antes': _frase_da_figura, 'no_conteudo': _frase_do_lado_oposto, 'depois': None},
+    # a imagem livre de cada lado do lado maior: so sem figura, ou so ela com a figura que nao cabe em banda nenhuma
+    {'chave': 'arte',
+     'valores': lambda cf, livre: ['inicio', 'fim'] if livre else [None, 'inicio', 'fim'] if cf['_figura'] is None else
+     [None],
+     'pedaco_do_id': lambda x: None if x is None else 'imagem_livre_%s' % x,
+     'do_id': lambda partes: _do_prefixo(partes, 'imagem_livre_', ('inicio', 'fim')),
+     'nota': ('arte',), 'antes': None, 'no_conteudo': None, 'depois': _frase_da_arte},
+    # a faixa de borda presa a borda, de ponta a ponta ou so sobre o conteudo, ou no fluxo (None). Na nota, as faixas
+    # ficam fora da razao entre os blocos
+    {'chave': 'faixa',
+     'valores': lambda cf, livre: [None, 'inteira', 'conteudo'] if cf['_faixas'] else [None],
+     'pedaco_do_id': lambda x: 'faixa_%s' % x if x else None,
+     'do_id': lambda partes: _do_prefixo(partes, 'faixa_', ('inteira', 'conteudo')),
+     'nota': ('razao',), 'antes': _frase_das_faixas, 'no_conteudo': None, 'depois': None},
+    # a lista de itens iguais girada para o outro eixo (bool: o valor entra na chave do cache das particoes)
+    {'chave': 'serie',
+     'valores': lambda cf, livre: [False, True] if series(cf['an']) else [False],
+     'pedaco_do_id': lambda x: 'serie_girada' if x else None,
+     'do_id': lambda partes: 'serie_girada' in partes,
+     'nota': ('serie_partida',), 'antes': None, 'no_conteudo': _frase_da_serie, 'depois': None},
+    # a melhor particao ou a melhor do outro tipo; a frase so ve o efeito, pelo tipo e pelas trilhas
+    {'chave': 'modo',
+     'valores': lambda cf, livre: ['melhor', 'outra'],
+     'pedaco_do_id': lambda x: 'outra_estrutura' if x == 'outra' else None,
+     'do_id': lambda partes: 'outra' if 'outra_estrutura' in partes else 'melhor',
+     'nota': (), 'antes': None, 'no_conteudo': None, 'depois': None},
+    # a ordem do KV ou espelhada
+    {'chave': 'espelhar',
+     'valores': lambda cf, livre: [False, True],
+     'pedaco_do_id': lambda x: 'espelhado' if x else None,
+     'do_id': lambda partes: 'espelhado' in partes,
+     'nota': ('espelho',), 'antes': None, 'no_conteudo': _frase_do_espelho, 'depois': None},
+)
+CHAVES_DOS_EIXOS = tuple(e['chave'] for e in EIXOS)
+# o par de valores que _parametros nao gera: sem figura, a faixa so sobre o conteudo e a faixa de ponta a ponta dao a
+# mesma versao (_gerar arruma as faixas do mesmo jeito nas duas)
+PARES_FORA = ((('fig', None), ('faixa', 'conteudo')),)
+# o id da versao sem pedaco nenhum
+ID_SEM_PEDACO = 'reorganizado'
+
+# os tipos de versao na galeria. A regular e o que sobra: sem chave nos parametros e sem a figura de fundo. A de fundo
+# nao tem chave nem pedaco no id: ela sai do formato e da versao sem banda (figura_de_fundo, chamada pelo nome, que os
+# testes trocam). A versao a mais (n 216, 3) tem a chave nos parametros, o pedaco no fim do id e o valor de 'a_mais'
+# na saida, nesta ordem (a base antes do centro). Cada tipo:
+#   nome; chave: a chave nos parametros, ou None; sufixo: o pedaco do id e o 'a_mais' da saida, ou None;
+#   orientacoes, particao, com_a_linha_da_base: a admissao da versao a mais (_com_a_versao_a_mais), pela orientacao do
+#     formato, pelo tipo da particao da regular de onde ela sai (None: qualquer) e pela linha da base nao vazia. Na
+#     regular e na de fundo, None: a de fundo entra pela regra de figura_de_fundo, e as duas pela ordem de _finais;
+#   nota: os termos de derivacao.galeria_nota_pesos em que o tipo pesa (so declara, como no eixo);
+#   pedaco_da_frase (cf, v): o pedaco da frase do tipo, antes do fim; fim_da_frase (cf, v): o fim da frase; None
+#     sem frase.
+TIPOS = (
+    {'nome': 'regular', 'chave': None, 'sufixo': None, 'orientacoes': None, 'particao': None,
+     'com_a_linha_da_base': None, 'nota': (), 'pedaco_da_frase': None, 'fim_da_frase': None},
+    # n 202: na nota, o conteudo sobre a figura de fundo nao cobre, e ela fica fora da ordem do KV
+    {'nome': 'de_fundo', 'chave': None, 'sufixo': None, 'orientacoes': None, 'particao': None,
+     'com_a_linha_da_base': None, 'nota': ('cobre', 'ordem'), 'pedaco_da_frase': _frase_do_fundo,
+     'fim_da_frase': None},
+    # no formato deitado ou quadrado; na nota, a linha da base com mais de um bloco fica fora da ordem do KV
+    {'nome': 'chamada_na_base', 'chave': 'base', 'sufixo': 'chamada_na_base',
+     'orientacoes': ('horizontal', 'quadrado'), 'particao': None, 'com_a_linha_da_base': True, 'nota': ('ordem',),
+     'pedaco_da_frase': None, 'fim_da_frase': _frase_da_base},
+    # na peca em pe, so de uma regular em colunas: o centro so age nas colunas (colocar), e a gemea de uma regular em
+    # linhas so mexeria no bloco da base
+    {'nome': 'centralizado', 'chave': 'centro', 'sufixo': 'centralizado', 'orientacoes': ('vertical',),
+     'particao': 'colunas', 'com_a_linha_da_base': False, 'nota': (), 'pedaco_da_frase': None,
+     'fim_da_frase': _frase_do_centro},
+)
+TIPO = {t['nome']: t for t in TIPOS}
+A_MAIS = tuple(t for t in TIPOS if t['chave'] is not None)
+# o pedaco do id (e o 'a_mais' da saida) da versao a mais, pela chave dela nos parametros: o motor le A_MAIS, e o
+# dict fica para os testes que tiram dele as chaves da versao a mais
+SUFIXO_A_MAIS = {t['chave']: t['sufixo'] for t in A_MAIS}
 
 
 # ------------------------------------------------------------------ a galeria
@@ -3328,18 +3501,15 @@ def _parametros(cf, so_imagem_livre=False):
     figura: cada um dos quatro lados, ou de fundo como no KV; sem figura, a imagem livre de cada lado do lado maior, ou
     de fundo; a faixa de borda presa a borda (de ponta a ponta ou so sobre o conteudo) ou no fluxo; a lista girada ou
     nao; a melhor particao ou a melhor do outro tipo; a ordem do KV ou espelhada. so_imagem_livre: so a imagem livre
-    com a figura de fundo (para a figura que nao cabe em banda nenhuma, variantes)."""
-    fx = cf['_figura']
-    figs = [None] if fx is None or so_imagem_livre else [('x', 'esq'), ('x', 'dir'), ('y', 'topo'), ('y', 'base'), None]
-    artes = ['inicio', 'fim'] if so_imagem_livre else [None, 'inicio', 'fim'] if fx is None else [None]
-    faixas = [None, 'inteira', 'conteudo'] if cf['_faixas'] else [None]
-    sers = [False, True] if series(cf['an']) else [False]
+    com a figura de fundo (para a figura que nao cabe em banda nenhuma, variantes). Os eixos, os valores e a ordem
+    saem de EIXOS, e o par que nao se gera, de PARES_FORA."""
+    valores = [e['valores'](cf, so_imagem_livre) for e in EIXOS]
     saida = []
-    for fig, arte, faixa, ser, modo, esp in itertools.product(figs, artes, faixas, sers, ('melhor', 'outra'),
-                                                              (False, True)):
-        if fig is None and faixa == 'conteudo':
+    for combinacao in itertools.product(*valores):
+        p = dict(zip(CHAVES_DOS_EIXOS, combinacao))
+        if any(all(p[k] == x for k, x in par) for par in PARES_FORA):
             continue
-        saida.append({'fig': fig, 'arte': arte, 'faixa': faixa, 'serie': ser, 'modo': modo, 'espelhar': esp})
+        saida.append(p)
     return saida
 
 
@@ -3348,41 +3518,30 @@ def _id(p):
     versao a mais (n 216, 3) e o id da regular de onde ela sai com '__chamada_na_base' ou '__centralizado' no fim; os
     ids das regulares nao mudam."""
     vid = _id_regular(p)
-    for chave, sufixo in SUFIXO_A_MAIS.items():
-        if p.get(chave):
-            vid += '__' + sufixo
+    for t in A_MAIS:
+        if p.get(t['chave']):
+            vid += '__' + t['sufixo']
     return vid
 
 
+def _a_mais(p):
+    """O 'a_mais' da saida: o sufixo do primeiro tipo de A_MAIS com a chave em p (a base antes do centro, como no id),
+    ou None na regular. A frase (_frase_a_mais) testa na ordem inversa."""
+    return next((t['sufixo'] for t in A_MAIS if p.get(t['chave'])), None)
+
+
 def _id_regular(p):
-    partes = []
-    if p['fig'] is not None:
-        partes.append('figura_%s' % p['fig'][1])
-    if p['arte'] is not None:
-        partes.append('imagem_livre_%s' % p['arte'])
-    if p['faixa']:
-        partes.append('faixa_%s' % p['faixa'])
-    if p['serie']:
-        partes.append('serie_girada')
-    if p['modo'] == 'outra':
-        partes.append('outra_estrutura')
-    if p['espelhar']:
-        partes.append('espelhado')
-    return '__'.join(partes) or 'reorganizado'
+    partes = [e['pedaco_do_id'](p[e['chave']]) for e in EIXOS]
+    return '__'.join(x for x in partes if x is not None) or ID_SEM_PEDACO
 
 
 def parametros_do_id(vid):
     """O inverso de _id: os parametros da versao (para variante_para_grupo refazer a mesma versao nos membros do
     grupo). O pedaco que nao e desta galeria fica de fora. Os pedacos da versao a mais viram p['base'] e p['centro'],
     falsos quando faltam (n 216, 3)."""
-    partes = set(vid.split('__')) if vid != 'reorganizado' else set()
-    fig = next(((('x' if x[7:] in ('esq', 'dir') else 'y'), x[7:]) for x in sorted(partes)
-                if x.startswith('figura_') and x[7:] in OPOSTO), None)
-    arte = next((x[13:] for x in sorted(partes) if x.startswith('imagem_livre_') and x[13:] in ('inicio', 'fim')), None)
-    faixa = next((x[6:] for x in sorted(partes) if x.startswith('faixa_') and x[6:] in ('inteira', 'conteudo')), None)
-    p = {'fig': fig, 'arte': arte, 'faixa': faixa, 'serie': 'serie_girada' in partes,
-         'modo': 'outra' if 'outra_estrutura' in partes else 'melhor', 'espelhar': 'espelhado' in partes}
-    p.update({chave: sufixo in partes for chave, sufixo in SUFIXO_A_MAIS.items()})
+    partes = set(vid.split('__')) if vid != ID_SEM_PEDACO else set()
+    p = {e['chave']: e['do_id'](partes) for e in EIXOS}
+    p.update({t['chave']: t['sufixo'] in partes for t in A_MAIS})
     return p
 
 
@@ -3555,16 +3714,16 @@ def _com_a_versao_a_mais(cf, final, limite, regulares=None, prontas=None, minimo
     if limite < 2 or not final or final[0][1]['falhas_obrigatorias']:  # numero-neutro: a 1a e a versao a mais
         return final
     regulares = final if regulares is None else regulares
-    chave = 'centro' if mod_escala.orientacao(cf['W'], cf['H']) == 'vertical' else 'base'
+    orientacao = mod_escala.orientacao(cf['W'], cf['H'])
+    a_mais_do_formato = next(t for t in A_MAIS if orientacao in t['orientacoes'])
     duplicada = limites.valor('derivacao.galeria_duplicada_distancia_max')
     a_mais = None
     for v, _out in regulares:
-        if chave == 'centro' and v['tipo'] != 'colunas':
-            # o centro so age nas colunas (colocar): a gemea de uma regular em linhas so mexeria no bloco da base
+        if a_mais_do_formato['particao'] is not None and v['tipo'] != a_mais_do_formato['particao']:
             continue
-        p = dict(v['p'], **{chave: True})
+        p = dict(v['p'], **{a_mais_do_formato['chave']: True})
         nova = gerar(cf, p)
-        if nova is None or (chave == 'base' and not nova['base_is']):
+        if nova is None or (a_mais_do_formato['com_a_linha_da_base'] and not nova['base_is']):
             continue
         nova['id'] = _id(p)
         r = _resolvida(cf, nova)
