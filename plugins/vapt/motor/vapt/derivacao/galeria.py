@@ -3282,8 +3282,9 @@ def distancia(cf, a, b):
 def _repete(cf, v, k, duplicada):
     """True quando a candidata v repete a k (distancia abaixo de duplicada). A versao com a figura numa banda nunca
     repete uma de fundo (n 202; n 217, 7): entre as duas com o texto quase igual, quem sai e a de fundo, seja qual
-    for a ordem em que chegam."""
-    return distancia(cf, v, k) < duplicada and not (_fundo_da_candidata(cf, k) and not _fundo_da_candidata(cf, v))
+    for a ordem em que chegam (cede_a_gemea, TIPOS)."""
+    return distancia(cf, v, k) < duplicada and not (_tipo_da_candidata(cf, k)['cede_a_gemea'] and
+                                                    not _tipo_da_candidata(cf, v)['cede_a_gemea'])
 
 
 def _distancia_max(cf, a, b):
@@ -3461,31 +3462,45 @@ PARES_FORA = ((('fig', None), ('faixa', 'conteudo')),)
 ID_SEM_PEDACO = 'reorganizado'
 
 # os tipos de versao na galeria. A regular e o que sobra: sem chave nos parametros e sem a figura de fundo. A de fundo
-# nao tem chave nem pedaco no id: ela sai do formato e da versao sem banda (figura_de_fundo, chamada pelo nome, que os
-# testes trocam). A versao a mais (n 216, 3) tem a chave nos parametros, o pedaco no fim do id e o valor de 'a_mais'
-# na saida, nesta ordem (a base antes do centro). Cada tipo:
+# nao tem chave nem pedaco no id: e a versao sem banda do KV com a figura (figura_de_fundo, chamada pelo nome, que os
+# testes trocam), no KV e no formato que a linha dela admite. A versao a mais (n 216, 3) tem a chave nos parametros, o
+# pedaco no fim do id e o valor de 'a_mais' na saida, nesta ordem (a base antes do centro). Cada tipo:
 #   nome; chave: a chave nos parametros, ou None; sufixo: o pedaco do id e o 'a_mais' da saida, ou None;
-#   orientacoes, particao, com_a_linha_da_base: a admissao da versao a mais (_com_a_versao_a_mais), pela orientacao do
-#     formato, pelo tipo da particao da regular de onde ela sai (None: qualquer) e pela linha da base nao vazia. Na
-#     regular e na de fundo, None: a de fundo entra pela regra de figura_de_fundo, e as duas pela ordem de _finais;
+#   kv, orientacoes: as orientacoes do KV e do formato em que o tipo existe (None: qualquer). A de fundo le as duas
+#     (fundo_elegivel), e a versao a mais, a do formato (_com_a_versao_a_mais);
+#   particao, com_a_linha_da_base: o resto da admissao da versao a mais, pelo tipo da particao da regular de onde ela
+#     sai (None: qualquer) e pela linha da base nao vazia; None na regular e na de fundo;
+#   abre_a_passada, teto, cede_a_gemea, conta_no_minimo: a admissao da regular e da de fundo entre as regulares da
+#     galeria (_tipo_da_candidata; None na versao a mais, que entra depois delas). abre_a_passada: a melhor do tipo
+#     pode abrir cada passada de _finais; teto: o limite do registro que conta quantas do tipo entram antes das
+#     outras (_finais; None: so o limite da galeria); cede_a_gemea: sai para a do outro tipo com o texto quase igual
+#     (_finais, _repete), e volta quando o teto tira essa gemea (_com_a_de_fundo_de_volta); conta_no_minimo: conta
+#     para o minimo de versoes limpas que para o envio ao solver (_regulares);
 #   nota: os termos de derivacao.galeria_nota_pesos em que o tipo pesa (so declara, como no eixo);
 #   pedaco_da_frase (cf, v): o pedaco da frase do tipo, antes do fim; fim_da_frase (cf, v): o fim da frase; None
 #     sem frase.
 TIPOS = (
-    {'nome': 'regular', 'chave': None, 'sufixo': None, 'orientacoes': None, 'particao': None,
-     'com_a_linha_da_base': None, 'nota': (), 'pedaco_da_frase': None, 'fim_da_frase': None},
-    # n 202: na nota, o conteudo sobre a figura de fundo nao cobre, e ela fica fora da ordem do KV
-    {'nome': 'de_fundo', 'chave': None, 'sufixo': None, 'orientacoes': None, 'particao': None,
-     'com_a_linha_da_base': None, 'nota': ('cobre', 'ordem'), 'pedaco_da_frase': _frase_do_fundo,
+    # a partida de quem nao escolheu versao: a melhor regular abre a galeria
+    {'nome': 'regular', 'chave': None, 'sufixo': None, 'kv': None, 'orientacoes': None, 'particao': None,
+     'com_a_linha_da_base': None, 'abre_a_passada': True, 'teto': None, 'cede_a_gemea': False,
+     'conta_no_minimo': True, 'nota': (), 'pedaco_da_frase': None, 'fim_da_frase': None},
+    # n 202: so no KV deitado e no formato em pe ou quadrado; uma opcao a mais, nunca o lugar das versoes com a figura
+    # numa banda (o teto, a passada e o minimo; n 217, 7 e n 218, 3 na gemea). Na nota, o conteudo sobre a figura de
+    # fundo nao cobre, e ela fica fora da ordem do KV
+    {'nome': 'de_fundo', 'chave': None, 'sufixo': None, 'kv': ('horizontal',), 'orientacoes': ('vertical', 'quadrado'),
+     'particao': None, 'com_a_linha_da_base': None, 'abre_a_passada': False, 'teto': 'derivacao.galeria_fundo_max',
+     'cede_a_gemea': True, 'conta_no_minimo': False, 'nota': ('cobre', 'ordem'), 'pedaco_da_frase': _frase_do_fundo,
      'fim_da_frase': None},
     # no formato deitado ou quadrado; na nota, a linha da base com mais de um bloco fica fora da ordem do KV
-    {'nome': 'chamada_na_base', 'chave': 'base', 'sufixo': 'chamada_na_base',
-     'orientacoes': ('horizontal', 'quadrado'), 'particao': None, 'com_a_linha_da_base': True, 'nota': ('ordem',),
+    {'nome': 'chamada_na_base', 'chave': 'base', 'sufixo': 'chamada_na_base', 'kv': None,
+     'orientacoes': ('horizontal', 'quadrado'), 'particao': None, 'com_a_linha_da_base': True,
+     'abre_a_passada': None, 'teto': None, 'cede_a_gemea': None, 'conta_no_minimo': None, 'nota': ('ordem',),
      'pedaco_da_frase': None, 'fim_da_frase': _frase_da_base},
     # na peca em pe, so de uma regular em colunas: o centro so age nas colunas (colocar), e a gemea de uma regular em
     # linhas so mexeria no bloco da base
-    {'nome': 'centralizado', 'chave': 'centro', 'sufixo': 'centralizado', 'orientacoes': ('vertical',),
-     'particao': 'colunas', 'com_a_linha_da_base': False, 'nota': (), 'pedaco_da_frase': None,
+    {'nome': 'centralizado', 'chave': 'centro', 'sufixo': 'centralizado', 'kv': None, 'orientacoes': ('vertical',),
+     'particao': 'colunas', 'com_a_linha_da_base': False, 'abre_a_passada': None, 'teto': None,
+     'cede_a_gemea': None, 'conta_no_minimo': None, 'nota': (), 'pedaco_da_frase': None,
      'fim_da_frase': _frase_do_centro},
 )
 TIPO = {t['nome']: t for t in TIPOS}
@@ -3547,9 +3562,10 @@ def parametros_do_id(vid):
 
 def figura_de_fundo(cf, p):
     """O id da figura que fica de fundo nesta versao (decisoes-v1.md, n 202, revendo a 96 so neste caso), ou None: o
-    KV deitado com a figura (figura(kv)), o formato em pe ou quadrado e a versao sem a figura numa banda (p['fig']
-    None). Nela, o conteudo pode ficar sobre a foto, e isso nao e falha. A versao com banda, o KV em pe ou quadrado, o
-    formato deitado e o KV sem figura ficam como antes. Os ids das versoes nao mudam."""
+    KV com a figura (figura(kv)), o KV e o formato que a linha de fundo de TIPOS admite (fundo_elegivel) e a versao sem
+    a figura numa banda (p['fig'] None). Nela, o conteudo pode ficar sobre a foto, e isso nao e falha. A versao com
+    banda, o KV e o formato fora da linha de fundo e o KV sem figura nao tem figura de fundo. Os ids das versoes nao
+    mudam."""
     fx = cf.get('_figura')
     if fx is None or p['fig'] is not None:
         return None
@@ -3557,13 +3573,14 @@ def figura_de_fundo(cf, p):
 
 
 def fundo_elegivel(cf):
-    """True quando a figura pode ficar de fundo neste formato (n 202): o KV deitado e o formato em pe ou quadrado. A
-    copia do layout de outra familia (decisao 215) usa a mesma regra para levar a figura de fundo copiada aos outros
-    arquivos da familia."""
+    """True quando a figura pode ficar de fundo neste formato (n 202): o KV e o formato nas orientacoes da linha de
+    fundo de TIPOS (o KV deitado e o formato em pe ou quadrado). A copia do layout de outra familia (decisao 215) usa
+    a mesma regra para levar a figura de fundo copiada aos outros arquivos da familia."""
     if '_fundo_elegivel' not in cf:
         # guardado no contexto do formato: a nota e a distancia das candidatas perguntam muitas vezes
-        cf['_fundo_elegivel'] = mod_escala.orientacao(*cf['bm']) == 'horizontal' and \
-            mod_escala.orientacao(cf['W'], cf['H']) in ('vertical', 'quadrado')
+        de_fundo = TIPO['de_fundo']
+        cf['_fundo_elegivel'] = mod_escala.orientacao(*cf['bm']) in de_fundo['kv'] and \
+            mod_escala.orientacao(cf['W'], cf['H']) in de_fundo['orientacoes']
     return cf['_fundo_elegivel']
 
 
@@ -3583,6 +3600,14 @@ def _fundo_da_candidata(cf, v):
     candidata vem montada sem ele (os testes montam candidatas a mao)."""
     fundo = v.get('fundo')
     return _fundo_de(cf, v['p']) if fundo is None else fundo
+
+
+def _tipo_da_candidata(cf, v):
+    """A linha de TIPOS da candidata regular v: a de fundo quando ela tem a figura de fundo (_fundo_da_candidata),
+    senao a regular. A admissao entre as regulares (_finais, _repete, a volta do fundo e o minimo dos lotes) le dela.
+    A versao a mais nunca tem a figura de fundo (_com_a_versao_a_mais tira a que tem): perguntada na volta do fundo,
+    ela e regular."""
+    return TIPO['de_fundo'] if _fundo_da_candidata(cf, v) else TIPO['regular']
 
 
 def _resolvida(cf, v):
@@ -3610,6 +3635,79 @@ def _falhas_na_nota(r, out):
     return n - 1 + len(r['esmagados']) if r.get('esmagados') else n
 
 
+# ------------------------------------------------------------------ a pilha da galeria
+# A galeria de um formato sai de passos em ordem fixa, todos escritos aqui: variantes roda PILHA, e
+# _com_a_versao_a_mais roda PASSOS_DA_VERSAO_A_MAIS em cada candidata a versao a mais, ate uma entrar. A ordem decide
+# o resultado: a nota da versao a mais (n 217, 2) enfrenta as regulares que a volta do fundo tira, que podem ser outras
+# que as que _galeria_com tira, e a volta refaz as regulares com o limite da galeria. A regra de cada passo fica na
+# funcao dele, e a admissao de cada tipo de versao, em TIPOS. Cada passo:
+#   nome: o nome do passo;
+#   faz(e): o que o passo grava no estado e (dict), lido do que os passos anteriores gravaram.
+# A lambda chama a funcao do passo pelo nome, na hora, com os argumentos na posicao: os testes trocam _finais,
+# _galeria_com, _com_a_de_fundo_de_volta e _com_a_versao_a_mais por monkeypatch (pelo nome e pela posicao), e a troca
+# vale em toda chamada, tambem na de dentro de outro passo (a volta do fundo chama _finais e _galeria_com, e a troca
+# de _com_a_versao_a_mais leva os passos da versao a mais junto).
+PILHA = (
+    # as candidatas de todos os arquetipos, com a nota antes do solver: a ordem dos lotes sai dela
+    {'nome': 'candidatas', 'faz': lambda e: {'candidatas': _candidatas(e['cf'])}},
+    # as regulares ate o limite (_finais, refeita a cada lote que vai ao solver): as limpas primeiro, e a de fundo
+    # como opcao a mais (TIPOS). Vem antes da versao a mais, que sai de uma regular e nunca e a 1a
+    {'nome': 'regulares',
+     'faz': lambda e: _nomeado(('final', 'prontas'), _regulares(e['cf'], e['candidatas'], e['limite'], e['minimo']))},
+    # as regulares ate derivacao.galeria_variantes_max, tambem com limite menor, das mesmas prontas: a candidata a
+    # versao a mais e a regra da repetida saem delas, para o limite tirar a ultima regular e nunca a versao a mais
+    {'nome': 'regulares_ate_o_maximo',
+     'faz': lambda e: {'regulares': _regulares_ate_o_maximo(e['cf'], e['final'], e['prontas'], e['limite'])}},
+    # a versao a mais do formato (n 216, 3), por PASSOS_DA_VERSAO_A_MAIS: depois de todas as regulares, porque o teto
+    # dela tira a ultima regular e a volta do fundo refaz as regulares com as prontas
+    {'nome': 'versao_a_mais',
+     'faz': lambda e: {'final': _com_a_versao_a_mais(e['cf'], e['final'], e['limite'], e['regulares'], e['prontas'],
+                                                     e['minimo'])}},
+    # o lugar de cada versao, so com a galeria inteira
+    {'nome': 'ordem', 'faz': lambda e: {'galeria': _na_ordem(e['final'])}},
+)
+PASSOS_DA_VERSAO_A_MAIS = (
+    # primeiro, porque a volta do fundo parte das regulares que o teto tira: a versao a mais entra no lugar dela e o
+    # limite tira a ultima regular, nunca ela (n 216, 4)
+    {'nome': 'galeria_com',
+     'faz': lambda e: _nomeado(('saida', 'tiradas'), _galeria_com(e['final'], e['a_mais'], e['limite']))},
+    # depois do teto, porque so o teto tira a gemea: a de fundo que saiu para a gemea com banda (_finais) volta
+    # quando a gemea sai, e as regulares que saem sao as da volta (n 218, 3). So com as prontas (variantes)
+    {'nome': 'volta_do_fundo',
+     'faz': lambda e: {} if e['prontas'] is None else _nomeado(('saida', 'tiradas'), _com_a_de_fundo_de_volta(
+         e['cf'], e['final'], e['a_mais'], e['limite'], e['prontas'], e['minimo'], e['saida'], e['tiradas']))},
+    # por ultimo, contra as regulares que saem depois da volta: a de fundo que volta tambem empurra uma regular para
+    # fora. Ela so entra se a nota dela nao for menor que a de cada uma (n 217, 2; nas faixas muito alongadas, a
+    # linha da base come metade da altura e o texto fica pequeno)
+    {'nome': 'nota_contra_as_tiradas', 'faz': lambda e: {'entra': _nota_nao_menor(e['a_mais'], e['tiradas'])}},
+)
+
+
+def _pela_pilha(passos, e):
+    """O estado e depois dos passos (PILHA, PASSOS_DA_VERSAO_A_MAIS), na ordem: cada um grava em e o que faz(e)
+    devolve."""
+    for passo in passos:
+        e.update(passo['faz'](e))
+    return e
+
+
+def _nomeado(nomes, valores):
+    """{nome: valor} do passo que devolve varios valores. A funcao trocada nos testes que devolve outra quantidade
+    falha aqui, no passo dela, e nao num passo seguinte que leia a chave que faltou."""
+    valores = tuple(valores)
+    if len(valores) != len(nomes):
+        raise ValueError('o passo devolve %d valores, e a pilha espera %d (%s)'
+                         % (len(valores), len(nomes), ', '.join(nomes)))
+    return dict(zip(nomes, valores))
+
+
+def _nota_nao_menor(a_mais, tiradas):
+    """n 217, 2: True quando a versao a mais (a_mais: (candidata, saida)) pode entrar, com a nota que nao e menor que
+    a de nenhuma regular que sai da galeria com ela (tiradas: [(candidata, saida)], a do teto e, depois da volta do
+    fundo, a que a de fundo empurra ao voltar). Sem regular que saia, nada a comparar."""
+    return not any(a_mais[0]['nota'] < k['nota'] - MESMA_NOTA for k, _o in tiradas)
+
+
 def _finais(cf, prontas, limite, minimo):
     """As versoes da galeria: as limpas primeiro, da melhor nota para a pior, ate limite; a versao com falha so entra
     para chegar ao minimo. Sai a quase igual a uma escolhida (derivacao.galeria_duplicada_distancia_max) e a de mesma
@@ -3617,43 +3715,48 @@ def _finais(cf, prontas, limite, minimo):
     das versoes com a figura numa banda: em cada passada (as limpas, depois as com falha), a melhor sem a figura de
     fundo vem primeiro, e so derivacao.galeria_fundo_max versoes de fundo entram antes das outras com banda; as outras
     de fundo, so na vaga que sobra. A de fundo com o texto quase igual ao de uma versao com banda da mesma passada sai
-    para ela, tambem quando chegou antes e a passada ja estava cheia (n 217, 7): a com banda entra no fim."""
+    para ela, tambem quando chegou antes e a passada ja estava cheia (n 217, 7): a com banda entra no fim. Quem abre a
+    passada, o teto de cada tipo e quem cede a gemea saem de TIPOS (_tipo_da_candidata)."""
     duplicada = limites.valor('derivacao.galeria_duplicada_distancia_max')
-    fundo_max = int(limites.valor('derivacao.galeria_fundo_max'))
+    # quantas versoes de cada tipo com teto (a de fundo: derivacao.galeria_fundo_max) entram antes das outras
+    teto_do_tipo = {t['nome']: int(limites.valor(t['teto'])) for t in TIPOS if t['teto'] is not None}
     ordem = sorted(prontas, key=lambda x: (bool(x[1]['falhas_obrigatorias']), -x[0]['nota']))
     final = []
 
     def repetida(v, out, entre=None):
         return any(out['descricao'] == o['descricao'] or distancia(cf, v, k) < duplicada
                    for k, o in (final if entre is None else entre))
-    for com_falha, teto in ((False, limite), (True, minimo)):
+    for com_falha, vagas in ((False, limite), (True, minimo)):
         da_vez = [x for x in ordem if bool(x[1]['falhas_obrigatorias']) == com_falha]
-        # a melhor sem a figura de fundo abre a passada: a partida de quem nao escolheu versao fica como antes
-        primeira = next((x for x in da_vez if not _fundo_da_candidata(cf, x[0])), None)
+        # a melhor do tipo que abre a passada (a regular) vem primeiro: a partida de quem nao escolheu versao e
+        # sempre uma regular
+        primeira = next((x for x in da_vez if _tipo_da_candidata(cf, x[0])['abre_a_passada']), None)
         if primeira is not None:
             da_vez = [primeira] + [x for x in da_vez if x is not primeira]
         adiadas = []
         for v, out in da_vez:
-            if not _fundo_da_candidata(cf, v):
+            tipo = _tipo_da_candidata(cf, v)
+            if not tipo['cede_a_gemea']:
                 # a de fundo desta passada que so repete esta versao com banda sai, e a com banda entra (n 217, 7;
                 # n 202): a regra da repetida nao depende da ordem
-                gemeas = [x for x in final if _fundo_da_candidata(cf, x[0]) and
+                gemeas = [x for x in final if _tipo_da_candidata(cf, x[0])['cede_a_gemea'] and
                           bool(x[1]['falhas_obrigatorias']) == com_falha and distancia(cf, v, x[0]) < duplicada]
                 outras = [x for x in final if not any(x is g for g in gemeas)]
                 if gemeas and not repetida(v, out, outras):
                     final[:] = outras
-            if len(final) >= teto:
+            if len(final) >= vagas:
                 # cheia, a passada so segue para a com banda que ainda tira a gemea de fundo
                 continue
             if repetida(v, out):
                 continue
-            if _fundo_da_candidata(cf, v) and sum(1 for k, _o in final if _fundo_da_candidata(cf, k)) >= fundo_max:
+            if tipo['nome'] in teto_do_tipo and \
+                    sum(1 for k, _o in final if _tipo_da_candidata(cf, k) is tipo) >= teto_do_tipo[tipo['nome']]:
                 adiadas.append((v, out))
                 continue
             final.append((v, out))
-        # a de fundo alem de derivacao.galeria_fundo_max so ocupa a vaga que as com banda deixam
+        # a do tipo alem do teto dele so ocupa a vaga que as outras deixam
         for v, out in adiadas:
-            if len(final) >= teto:
+            if len(final) >= vagas:
                 break
             if not repetida(v, out):
                 final.append((v, out))
@@ -3672,8 +3775,11 @@ def _com_a_de_fundo_de_volta(cf, final, a_mais, limite, prontas, minimo, saida, 
     saida_0, tiradas_0, mudou = saida, tiradas, False
     for _volta in range(len(prontas)):
         na_base = [x for x, _o in base]
-        gemeas = [k for k, ok in tiradas if not _fundo_da_candidata(cf, k) and any(
-            _fundo_da_candidata(cf, f) and bool(fo['falhas_obrigatorias']) == bool(ok['falhas_obrigatorias']) and
+        # so a tirada pelo teto que tirou uma de fundo em _finais pode trazer essa de fundo de volta; a de fundo que ja
+        # esta na galeria regular nao saiu por causa dela
+        gemeas = [k for k, ok in tiradas if not _tipo_da_candidata(cf, k)['cede_a_gemea'] and any(
+            _tipo_da_candidata(cf, f)['cede_a_gemea'] and
+            bool(fo['falhas_obrigatorias']) == bool(ok['falhas_obrigatorias']) and
             not any(f is x for x in na_base) and distancia(cf, k, f) < duplicada for f, fo in prontas)]
         if not gemeas:
             break
@@ -3681,7 +3787,9 @@ def _com_a_de_fundo_de_volta(cf, final, a_mais, limite, prontas, minimo, saida, 
         base = _finais(cf, [x for x in prontas if not any(x[0] is g for g in fora)], limite, minimo)
         saida_n, tiradas = _galeria_com(base, a_mais, limite)
         pelo_teto += tiradas
-        if not any(_fundo_da_candidata(cf, k) and not any(k is x for x, _o in saida) for k, _o in saida_n):
+        # sem uma de fundo que volte na galeria refeita, a volta nao muda nada e o laco acaba
+        if not any(_tipo_da_candidata(cf, k)['cede_a_gemea'] and not any(k is x for x, _o in saida)
+                   for k, _o in saida_n):
             break
         saida, mudou = saida_n, True
     novas = [o for k, o in saida if not any(k is x for x, _o in final) and k is not a_mais[0]]
@@ -3700,17 +3808,18 @@ def _com_a_versao_a_mais(cf, final, limite, regulares=None, prontas=None, minimo
     formato (decisoes-v1.md, n 216, 3), quando ha: a 1a regular com uma mudanca so, a chamada (e o destaque ao lado
     dela) na base no formato deitado ou quadrado (p['base']), ou o texto e a chamada centralizados na peca em pe
     (p['centro'], so de uma regular em colunas, em que o centro move o texto). Sem a 1a, depois a 2a, a 3a e a 4a
-    regular: entra a primeira limpa (sem falha obrigatoria e sem a
-    figura de fundo) que nao repete nenhuma regular (_distancia_max) e cuja nota nao e menor que a da regular que ela
-    tira pelo teto (n 217, 2; sem regular que saia, nada a comparar). Nada entra quando a 1a regular tem falha (a versao a mais nunca vira
-    a partida de quem nao escolheu, proposta.versao_de_partida) nem com limite abaixo de dois. Ela fica logo depois da
-    1a, ou depois da 2a quando a 2a e a versao de fundo (n 202), e o limite e o teto total: sai a ultima regular, nunca
-    a versao a mais (n 216, 4). regulares: as regulares ate derivacao.galeria_variantes_max (sem limite, final): as
-    candidatas e a regra da repetida saem delas, e nao so das que cabem no limite, para o limite tirar a ultima regular
-    e nunca a versao a mais que sairia de uma regular depois dele. A regular com falha que so estava ali para chegar ao
-    minimo sai quando as limpas, com a versao a mais, ja chegam a ele. O id e o da regular com o sufixo (_id), e
-    variante_para_grupo a refaz por ele. prontas e minimo (os de _finais em variantes): a versao de fundo que saiu
-    para a gemea com banda volta quando o teto tira a gemea (_com_a_de_fundo_de_volta; n 218, 3)."""
+    regular: entra a primeira limpa (sem falha obrigatoria e sem a figura de fundo) que nao repete nenhuma regular
+    (_distancia_max) e cuja nota nao e menor que a da regular que ela tira pelo teto (n 217, 2; sem regular que saia,
+    nada a comparar). A galeria com ela sai dos passos de PASSOS_DA_VERSAO_A_MAIS, na ordem de la. Nada entra quando a
+    1a regular tem falha (a versao a mais nunca vira a partida de quem nao escolheu, proposta.versao_de_partida) nem
+    com limite abaixo de dois. Ela fica logo depois da 1a, ou depois da 2a quando a 2a e a versao de fundo (n 202), e o
+    limite e o teto total: sai a ultima regular, nunca a versao a mais (n 216, 4). regulares: as regulares ate
+    derivacao.galeria_variantes_max (sem limite, final): as candidatas e a regra da repetida saem delas, e nao so das
+    que cabem no limite, para o limite tirar a ultima regular e nunca a versao a mais que sairia de uma regular depois
+    dele. A regular com falha que so estava ali para chegar ao minimo sai quando as limpas, com a versao a mais, ja
+    chegam a ele. O id e o da regular com o sufixo (_id), e variante_para_grupo a refaz por ele. prontas e minimo
+    (os de _finais em variantes): a versao de fundo que saiu para a gemea com banda volta quando o teto tira a gemea
+    (_com_a_de_fundo_de_volta; n 218, 3)."""
     if limite < 2 or not final or final[0][1]['falhas_obrigatorias']:  # numero-neutro: a 1a e a versao a mais
         return final
     regulares = final if regulares is None else regulares
@@ -3732,16 +3841,13 @@ def _com_a_versao_a_mais(cf, final, limite, regulares=None, prontas=None, minimo
                 any(_distancia_max(cf, out, o) < duplicada for _k, o in regulares):
             continue
         r['nota'] = nota(cf, r, _falhas_na_nota(r, out))
-        saida, tiradas = _galeria_com(final, (r, out), limite)
-        if prontas is not None:
-            saida, tiradas = _com_a_de_fundo_de_volta(cf, final, (r, out), limite, prontas, minimo, saida,
-                                                      tiradas)
-        # n 217, 2: ela so entra se a nota dela nao for menor que a da regular que ela tira pelo teto (nas faixas
-        # muito alongadas, a linha da base come metade da altura e o texto fica pequeno)
-        if any(r['nota'] < k['nota'] - MESMA_NOTA for k, _o in tiradas):
+        # a galeria com ela, pelos passos de PASSOS_DA_VERSAO_A_MAIS; recusada pela nota, tenta a regular seguinte
+        e = _pela_pilha(PASSOS_DA_VERSAO_A_MAIS, {'cf': cf, 'final': final, 'a_mais': (r, out), 'limite': limite,
+                                                  'prontas': prontas, 'minimo': minimo})
+        if not e['entra']:
             continue
         out['nota'] = round(r['nota'], 4)  # numero-neutro: casas da nota
-        a_mais = saida
+        a_mais = e['saida']
         break
     return final if a_mais is None else a_mais
 
@@ -3766,22 +3872,9 @@ def _galeria_com(final, a_mais, limite):
     return saida, tiradas
 
 
-def variantes(ctx, kv, formato, limite=None, *, specs=None, arquivo_specs=None, params=None):
-    """A galeria de um formato: [{'id', 'ordem', 'descricao', 'elementos', 'avisos', 'falhas_obrigatorias',
-    'estrutura', 'a_mais', 'situacao', 'escala_do_conteudo', 'nota'}], de derivacao.galeria_variantes_min a limite
-    (derivacao.galeria_variantes_max) versoes diferentes (a quase igual a uma anterior, a menos de
-    derivacao.galeria_duplicada_distancia_max, sai). As regulares vem com as limpas primeiro e da melhor nota para a
-    pior. Todas as candidatas ganham a nota antes do solver (com as falhas previstas); as
-    derivacao.galeria_candidatas_ao_solver melhores e diferentes vao ao solver e a conferencia, e mais vao enquanto
-    faltar versao limpa para o minimo. Depois, a versao a mais do formato (_com_a_versao_a_mais; n 216, 3), quando ha:
-    em 2o lugar (3o depois da versao de fundo), e o limite continua o teto total (sai a ultima regular). ctx e kv: o
-    contexto da derivacao e a mestre do KV (derivacao.nucleo.contexto e mestre_do_kv); formato: o do briefing. Sem
-    specs, le as do job (ctx['pasta']). So previa: nao grava nada."""
-    limite = int(limites.valor('derivacao.galeria_variantes_max') if limite is None else limite)
-    minimo = min(int(limites.valor('derivacao.galeria_variantes_min')), limite)
-    lote = int(limites.valor('derivacao.galeria_candidatas_ao_solver'))
-    duplicada = limites.valor('derivacao.galeria_duplicada_distancia_max')
-    cf = _contexto_da_galeria(ctx, kv, formato, specs, arquivo_specs, params)
+def _candidatas(cf):
+    """As candidatas de todos os arquetipos (_parametros), com o id e a nota antes do solver (nota_previa), da melhor
+    para a pior."""
     cands = []
     for so_imagem_livre in (False, True):
         # a figura que nao cabe em banda nenhuma (a foto que cobre quase o KV todo, a que sangra dos dois lados de um
@@ -3797,7 +3890,17 @@ def variantes(ctx, kv, formato, limite=None, *, specs=None, arquivo_specs=None, 
             v['nota_previa'] = nota_previa(cf, v)
             cands.append(v)
     cands.sort(key=lambda v: -v['nota_previa'])
-    fila, enviadas, prontas, final = iter(cands), [], [], []
+    return cands
+
+
+def _regulares(cf, candidatas, limite, minimo):
+    """(final, prontas): as regulares da galeria ate limite (_finais) e as candidatas que passaram pelo solver, cada
+    uma (candidata resolvida, saida). As candidatas vao ao solver em lotes de derivacao.galeria_candidatas_ao_solver,
+    da melhor nota previa para a pior, sem a que repete uma ja enviada (_repete), e mais um lote vai enquanto faltar
+    versao limpa para o minimo."""
+    lote = int(limites.valor('derivacao.galeria_candidatas_ao_solver'))
+    duplicada = limites.valor('derivacao.galeria_duplicada_distancia_max')
+    fila, enviadas, prontas, final = iter(candidatas), [], [], []
     while True:
         novas = 0
         for v in fila:
@@ -3824,19 +3927,44 @@ def variantes(ctx, kv, formato, limite=None, *, specs=None, arquivo_specs=None, 
                 break
         final = _finais(cf, prontas, limite, minimo)
         # mais um lote enquanto faltar versao limpa para o minimo: a versao com falha que completa o minimo nao segura
-        # a limpa que ainda nao passou pelo solver. A limpa com a figura de fundo (n 202) nao conta: as versoes com a
-        # figura numa banda vao ao solver como antes (_finais)
-        if sum(1 for v, out in final if not out['falhas_obrigatorias'] and not _fundo_da_candidata(cf, v)) >= minimo \
-                or not novas:
+        # a limpa que ainda nao passou pelo solver. A limpa com a figura de fundo (n 202) nao conta (conta_no_minimo,
+        # TIPOS): as versoes com a figura numa banda continuam indo ao solver (_finais)
+        if sum(1 for v, out in final if not out['falhas_obrigatorias'] and
+               _tipo_da_candidata(cf, v)['conta_no_minimo']) >= minimo or not novas:
             break
-    # as candidatas da versao a mais saem das regulares ate derivacao.galeria_variantes_max, tambem com limite menor
+    return final, prontas
+
+
+def _regulares_ate_o_maximo(cf, final, prontas, limite):
+    """As regulares ate derivacao.galeria_variantes_max: as da galeria quando o limite chega ao maximo, senao as de
+    _finais refeitas com o maximo e as mesmas prontas."""
     maximo = int(limites.valor('derivacao.galeria_variantes_max'))
-    regulares = final[:maximo] if limite >= maximo else \
+    return final[:maximo] if limite >= maximo else \
         _finais(cf, prontas, maximo, min(int(limites.valor('derivacao.galeria_variantes_min')), maximo))
-    final = _com_a_versao_a_mais(cf, final, limite, regulares, prontas, minimo)
+
+
+def _na_ordem(final):
+    """As saidas da galeria, cada uma com o lugar dela ('ordem', de 1 em diante)."""
     for n, (_v, out) in enumerate(final, 1):
         out['ordem'] = n
     return [out for _v, out in final]
+
+
+def variantes(ctx, kv, formato, limite=None, *, specs=None, arquivo_specs=None, params=None):
+    """A galeria de um formato: [{'id', 'ordem', 'descricao', 'elementos', 'avisos', 'falhas_obrigatorias',
+    'estrutura', 'a_mais', 'situacao', 'escala_do_conteudo', 'nota'}], de derivacao.galeria_variantes_min a limite
+    (derivacao.galeria_variantes_max) versoes diferentes (a quase igual a uma anterior, a menos de
+    derivacao.galeria_duplicada_distancia_max, sai). As regulares vem com as limpas primeiro e da melhor nota para a
+    pior. Todas as candidatas ganham a nota antes do solver (com as falhas previstas); as
+    derivacao.galeria_candidatas_ao_solver melhores e diferentes vao ao solver e a conferencia, e mais vao enquanto
+    faltar versao limpa para o minimo. Depois, a versao a mais do formato (_com_a_versao_a_mais; n 216, 3), quando ha:
+    em 2o lugar (3o depois da versao de fundo), e o limite continua o teto total (sai a ultima regular). ctx e kv: o
+    contexto da derivacao e a mestre do KV (derivacao.nucleo.contexto e mestre_do_kv); formato: o do briefing. Sem
+    specs, le as do job (ctx['pasta']). So previa: nao grava nada. Os passos, na ordem: PILHA."""
+    limite = int(limites.valor('derivacao.galeria_variantes_max') if limite is None else limite)
+    minimo = min(int(limites.valor('derivacao.galeria_variantes_min')), limite)
+    cf = _contexto_da_galeria(ctx, kv, formato, specs, arquivo_specs, params)
+    return _pela_pilha(PILHA, {'cf': cf, 'limite': limite, 'minimo': minimo})['galeria']
 
 
 def variante_para_grupo(ctx, kv, formatos, escolha, *, specs=None, arquivo_specs=None, params=None):

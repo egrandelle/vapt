@@ -7,9 +7,10 @@ do conteudo, e o conteudo sobre ela nao e falha. So numeros: o KV A sintetico de
     fica sobre a foto sem falha, e a foto fica com o piso da 133;
   - no s160x600, o titulo no piso da 133 e mais largo que o formato: a versao de fundo continua com falha, mas
     nenhuma falha e da foto (sobreposicao, 135, colisao, quadro);
-  - as versoes com banda ficam como antes e continuam na galeria (a primeira e a de antes; so
-    derivacao.galeria_fundo_max de fundo vem antes das com banda), e o cartaz (KV em pe) nao muda;
-  - o formato deitado do KV A nao ganha a foto de fundo;
+  - as versoes com banda continuam na galeria (a primeira nao e de fundo; so derivacao.galeria_fundo_max de fundo vem
+    antes das com banda) e saem iguais com e sem a regra, na galeria inteira de tres KVs deitados com sujeito;
+  - o formato deitado do KV A e o KV em pe com sujeito (o denso), nos formatos em pe, quadrados e deitados, nunca
+    ganham a foto de fundo, e a guarda de fundo_elegivel e o que segura isso;
   - a copia para outro arquivo da familia mantem a versao limpa, e a derivacao grava o registro e o campo (nunca da
     foto que o DA apagou);
   - a validacao do motor: a foto de fundo sai da colisao, e a foto acima de um texto ou de um objeto solto na pilha
@@ -29,13 +30,6 @@ from vapt.derivacao import nucleo as nd
 from vapt.derivacao import proposta
 from vapt.derivacao import solver as ms
 from vapt.derivacao import validacao as mval
-try:
-    # a geometria do cartaz fica so na maquina do Duda, fora do repositorio (autorizada so para calibrar, 19/11)
-    import calibracao_galeria as cg
-    from sinteticos import kv_cartaz as KC
-except ImportError:
-    cg = KC = None
-SEM_CARTAZ = pytest.mark.skipif(KC is None, reason='testes/sinteticos/kv_cartaz.py fica fora do repositorio')
 
 FOLGA = 1e-6
 FIG = 'el2'  # a pessoa do KV A
@@ -144,29 +138,91 @@ def test_formato_deitado_nao_ganha_foto_de_fundo(kv_a):
             (fid, out['falhas_obrigatorias'])
 
 
-def test_versoes_com_banda_nao_mudam(kv_a, monkeypatch):
-    """A versao com a foto numa banda sai igual com e sem a regra da foto de fundo."""
-    ctx, kv, fs = kv_a['ctx'], kv_a['kv'], kv_a['formatos']
-    for fid in EM_PE:
-        ps = [p for p in mg._parametros(mg._contexto(ctx, kv, fs[fid]))
-              if p['fig'] is not None and p['modo'] == 'melhor' and not p['espelhar']]
-        assert ps, fid
+# o KV A com a foto estreita no meio: nos formatos em pe, a de fundo que saiu para a gemea com banda volta quando o
+# teto tira a gemea (a volta do fundo)
+CAMADAS_A_ESTREITA = [(1, 'pixel', [0, 0, 1920, 1080], None), (2, 'pixel', [760, 400, 1160, 1080], None),
+                      (3, 'texto', [120, 160, 1020, 420], 120), (4, 'texto', [120, 470, 940, 560], 40),
+                      (5, 'pixel', [120, 620, 300, 760], None), (6, 'pixel', [340, 620, 520, 760], None),
+                      (7, 'pixel', [560, 620, 740, 760], None), (8, 'texto', [120, 820, 480, 900], 44),
+                      (9, 'pixel', [120, 940, 420, 1020], None)]
+# o KV deitado com a foto no meio (test_foto_no_meio_do_kv_nao_tem_lado): nele o laco da volta do fundo roda
+CAMADAS_MEIO = [(1, 'pixel', [0, 0, 1920, 1080], None), (2, 'pixel', [760, 200, 1160, 1080], None),
+                (3, 'texto', [120, 160, 1000, 420], 120), (4, 'texto', [120, 470, 900, 560], 40),
+                (5, 'pixel', [120, 900, 420, 1000], None)]
+FUNCOES_MEIO = {1: 'fundo', 2: 'sujeito', 3: 'titulo', 4: 'texto_de_apoio', 5: 'logo_principal'}
+ANCORAS_MEIO = {'fundo': ('centro', 'meio'), 'sujeito': ('centro', 'base'), 'titulo': ('esquerda', 'topo'),
+                'texto_de_apoio': ('esquerda', 'meio'), 'logo_principal': ('esquerda', 'base')}
 
-        def saidas():
-            cf = mg._contexto(ctx, kv, fs[fid])
-            outs = []
-            for p in ps:
-                v = mg.gerar(cf, p)
-                if v is not None:
-                    v['id'] = mg._id(p)
-                    r = mg._resolvida(cf, v)
-                    outs.append((mg._saida(cf, r, 0), mg.nota(cf, r, 0)))
-            return outs
-        agora = saidas()
+
+def _job_do_kv_a(formatos):
+    ctx, r, fs = _kv_a(formatos)
+    return ctx, r['kv'], fs
+
+
+def _job_do_kv_a_foto_estreita(formatos):
+    _laudo, funcoes, ancoras, _f = agal.kv_a()
+    return agd.job(1920, 1080, CAMADAS_A_ESTREITA, funcoes, ancoras, formatos, regras=agal.REGRAS)
+
+
+def _job_da_foto_no_meio(formatos):
+    return agd.job(1920, 1080, CAMADAS_MEIO, FUNCOES_MEIO, ANCORAS_MEIO, formatos)
+
+
+def _job_do_denso(formatos):
+    w, h, cams, fun, anc = agd.kv_denso()
+    return agd.job(w, h, cams, fun, anc, formatos)
+
+
+# os KVs deitados com sujeito, nos formatos em pe e quadrados em que a regra de fundo muda a galeria
+COM_FUNDO = [
+    ('kv_a', _job_do_kv_a, [('v1080x1920', 1080, 1920), ('m300x600', 300, 600), ('s160x600', 160, 600),
+                            ('q1080', 1080, 1080)]),
+    ('kv_a_foto_estreita', _job_do_kv_a_foto_estreita, [('v1080x1920', 1080, 1920), ('m300x600', 300, 600),
+                                                        ('q1080', 1080, 1080)]),
+    ('foto_no_meio', _job_da_foto_no_meio, [('s160x600', 160, 600), ('q1080', 1080, 1080),
+                                            ('v1080x1350', 1080, 1350)]),
+]
+# os casos em que a regra nunca da a de fundo: o KV deitado com sujeito no formato deitado e o KV em pe com sujeito,
+# tambem no formato deitado (o KV em pe em formato deitado: nem o KV nem o formato na linha de fundo de TIPOS)
+SEM_FUNDO = [
+    ('kv_a', _job_do_kv_a, [('w970x250', 970, 250), ('b728x90', 728, 90), ('h1280x720', 1280, 720)]),
+    ('denso', _job_do_denso, [('v1080x1920', 1080, 1920), ('q1080', 1080, 1080), ('m300x600', 300, 600),
+                              ('w970x250', 970, 250), ('h1280x720', 1280, 720)]),
+]
+
+
+def _sem_ordem(v):
+    return {k: x for k, x in v.items() if k != 'ordem'}
+
+
+def _ids_de_fundo(vs):
+    return [v['id'] for v in vs if v['estrutura']['figura_de_fundo']]
+
+
+@pytest.mark.parametrize('nome, job, formatos', COM_FUNDO, ids=[c[0] for c in COM_FUNDO])
+@pytest.mark.parametrize('limite', [2, 3, 4])
+def test_versoes_com_banda_nao_mudam(nome, job, formatos, limite, monkeypatch):
+    """A versao que nao e de fundo sai igual (fora o lugar na galeria) com e sem a regra da n 202, na galeria inteira
+    de um KV deitado com sujeito. A troca e em fundo_elegivel, que desliga a regra inteira (a de fundo, a nota e a
+    distancia): a troca de figura_de_fundo so mexeria na versao sem banda. Em algum formato de cada KV a regra muda a
+    galeria (o caso nao e vazio), e em cada um ha versoes nos dois lados para comparar."""
+    ctx, kv, fs = job(formatos)
+    assert mg.figura(kv) is not None and kv['largura'] > kv['altura'], nome
+    mudou = []
+    for fid, _w, _h in formatos:
+        real = mg.variantes(ctx, kv, fs[fid], limite, **KW)
         with monkeypatch.context() as m:
-            m.setattr(mg, 'figura_de_fundo', lambda _cf, _p: None)
-            antes = saidas()
-        assert agora == antes, fid
+            m.setattr(mg, 'fundo_elegivel', lambda _cf: False)
+            sem = mg.variantes(ctx, kv, fs[fid], limite, **KW)
+        assert not _ids_de_fundo(sem), (nome, fid, limite)
+        mudou.append(real != sem)
+        por_id = {v['id']: _sem_ordem(v) for v in sem}
+        comuns = [v for v in real if not v['estrutura']['figura_de_fundo'] and v['id'] in por_id]
+        assert comuns, (nome, fid, [v['id'] for v in real], list(por_id))
+        for v in comuns:
+            assert _sem_ordem(v) == por_id[v['id']], (nome, fid, limite, v['id'])
+    # o caso: a regra muda a galeria em algum formato
+    assert any(mudou), (nome, limite)
 
 
 def test_o_fundo_da_candidata_e_o_da_versao(kv_a):
@@ -216,19 +272,28 @@ def test_versoes_com_banda_continuam_na_galeria(kv_a, monkeypatch):
         assert len(_de_fundo(agora[:ultima])) <= fundo_max, fid
 
 
-@SEM_CARTAZ
-def test_cartaz_em_pe_nao_muda(monkeypatch):
-    """O cartaz (KV em pe, test_galeria_calibracao) nunca ganha a foto de fundo, nem no quadrado."""
-    ctx, kv, fs = cg.preparar()
-    for fid in KC.METAS:
+@pytest.mark.parametrize('nome, job, formatos', SEM_FUNDO, ids=[c[0] for c in SEM_FUNDO])
+def test_kv_em_pe_e_formato_deitado_nao_ganham_a_foto_de_fundo(nome, job, formatos, monkeypatch):
+    """O KV deitado com sujeito no formato deitado, e o KV em pe com sujeito em qualquer formato (em pe, quadrado e
+    deitado: o KV em pe em formato deitado tambem fica sem a de fundo), nunca ganham a foto de fundo: a galeria sai
+    igual com a figura_de_fundo trocada pelo nome por uma que nunca da fundo, e nenhuma versao e de fundo. A
+    testemunha: com fundo_elegivel forcado, cada formato ganha a versao de fundo (a guarda dele e o que segura a
+    galeria)."""
+    ctx, kv, fs = job(formatos)
+    assert mg.figura(kv) is not None, nome
+    for fid, _w, _h in formatos:
         cf = mg._contexto(ctx, kv, fs[fid])
-        assert cf['_figura'] is not None
-        assert mg.figura_de_fundo(cf, mg.parametros_do_id('reorganizado')) is None, fid
-    agora = {fid: mg.variantes(ctx, kv, fs[fid]) for fid in KC.METAS}
-    monkeypatch.setattr(mg, 'figura_de_fundo', lambda _cf, _p: None)
-    antes = {fid: mg.variantes(ctx, kv, fs[fid]) for fid in KC.METAS}
-    assert agora == antes
-    assert all(v['estrutura']['figura_de_fundo'] is None for vs in agora.values() for v in vs)
+        assert mg.figura_de_fundo(cf, mg.parametros_do_id('reorganizado')) is None, (nome, fid)
+    real = {fid: mg.variantes(ctx, kv, fs[fid], **KW) for fid, _w, _h in formatos}
+    with monkeypatch.context() as m:
+        m.setattr(mg, 'figura_de_fundo', lambda _cf, _p: None)
+        sem = {fid: mg.variantes(ctx, kv, fs[fid], **KW) for fid, _w, _h in formatos}
+    assert real == sem, nome
+    assert not [x for vs in real.values() for x in _ids_de_fundo(vs)], nome
+    with monkeypatch.context() as m:
+        m.setattr(mg, 'fundo_elegivel', lambda _cf: True)
+        forcada = {fid: mg.variantes(ctx, kv, fs[fid], **KW) for fid, _w, _h in formatos}
+    assert all(_ids_de_fundo(vs) for vs in forcada.values()), {f: [v['id'] for v in vs] for f, vs in forcada.items()}
 
 
 # ------------------------------------------------------------------ a familia e o "Salvar e seguir"
