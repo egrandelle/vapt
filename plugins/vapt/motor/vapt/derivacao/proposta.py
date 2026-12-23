@@ -300,6 +300,25 @@ def _figura_de_fundo(fundo, apagados):
     return fundo[0] if fundo and fundo[0] not in apagados else None
 
 
+def _montar_layout(*, caixas, caixas_visiveis, sangra, apagados, textos, mexidos, alinhados, no_quadro, quadros,
+                   sangria_do_da, falhas, decisoes_do_da, avisos, reprovadas, elementos, figura_de_fundo, alinhamentos,
+                   copiados, copiados_do_da, esticados, **extras):
+    """O layout de um membro da familia, na forma unica que layout_do_membro e _copia devolvem. Os campos comuns sao
+    obrigatorios, sem padrao: o campo esquecido e TypeError, nunca uma chave a menos. esticados (decisao 222) vem
+    sempre, a lista vazia quando nada esta esticado, e quem le o layout le o campo direto. extras: os campos so do
+    arquivo copiado (situacao, frases, transferencia, levado), sem conferencia de nome; um nome errado ali entra como
+    chave a mais. O layout fica um dict interno ao motor, nunca gravado inteiro: a tela, a derivacao e os testes leem
+    os campos pelo nome."""
+    lay = {'caixas': caixas, 'caixas_visiveis': caixas_visiveis, 'sangra': sangra, 'apagados': apagados,
+           'textos': textos, 'mexidos': mexidos, 'alinhados': alinhados, 'no_quadro': no_quadro, 'quadros': quadros,
+           'sangria_do_da': sangria_do_da, 'falhas': falhas, 'decisoes_do_da': decisoes_do_da, 'avisos': avisos,
+           'reprovadas': reprovadas, 'elementos': elementos, 'figura_de_fundo': figura_de_fundo,
+           'alinhamentos': alinhamentos, 'copiados': copiados, 'copiados_do_da': copiados_do_da,
+           'esticados': list(esticados)}
+    lay.update(extras)
+    return lay
+
+
 def layout_do_membro(cf, elementos, edicoes, *, kv_por_id, conteudo, kv_caixas, kv_tamanho, tintas=None, fundo=(),
                      alinhamentos=None):
     """O layout de um membro da familia com as edicoes do DA: as edicoes em proporcao ao formato (o alinhamento no
@@ -326,7 +345,7 @@ def layout_do_membro(cf, elementos, edicoes, *, kv_por_id, conteudo, kv_caixas, 
     dela.
     Devolve {'caixas', 'caixas_visiveis', 'sangra', 'apagados', 'textos', 'mexidos', 'alinhados', 'no_quadro',
     'quadros', 'sangria_do_da', 'falhas', 'decisoes_do_da', 'avisos', 'reprovadas', 'elementos',
-    'figura_de_fundo', 'alinhamentos', 'copiados', 'copiados_do_da'}.
+    'figura_de_fundo', 'alinhamentos', 'copiados', 'copiados_do_da', 'esticados'} (_montar_layout).
     A caixa copiada de outra familia (decisao 215; edicao 'caixa') vai a mestre deste membro pela mesma transformacao
     (edicao.caixa_copiada) e e a partida do elemento, com a sangra dela; a sangria do DA da origem volta, e o
     copiado que era decisao do DA na origem (do_da) continua decisao dele (corte a vista e sangria) enquanto o DA nao o
@@ -439,17 +458,15 @@ def layout_do_membro(cf, elementos, edicoes, *, kv_por_id, conteudo, kv_caixas, 
         da_partida = {(f['codigo'], tuple(sorted(f['elementos']))) for f in f_partida
                       if f['codigo'] in mg.PISOS_DO_DA and not set(f['elementos']) & cop_piso}
     falhas, decisoes = mg.decisoes_do_da(cf, falhas, mexidos_d, da_partida)
-    return {'caixas': caixas, 'caixas_visiveis': vis, 'sangra': sangra, 'apagados': apagados, 'textos': textos,
-            'mexidos': mexidos,
-            'alinhados': alinhados, 'no_quadro': no_quadro, 'quadros': quadros,
-            'sangria_do_da': sangria_do_da,
-            'falhas': falhas, 'decisoes_do_da': decisoes, 'avisos': avisos, 'reprovadas': reprovadas,
-            'elementos': mg.elementos_do_layout(cf, caixas, sangra, apagados, esticados=esticados),
-            'figura_de_fundo': _figura_de_fundo(fundo, apagados),
-            'alinhamentos': {k: v for k, v in sorted((alinhamentos or {}).items()) if k in caixas},
-            'copiados': sorted(vig), 'copiados_do_da': sorted(k for k in vig if cop[k].get('do_da')),
-            # decisao 222: o campo interno do layout (nunca gravado), so quando nao esta vazio
-            **({'esticados': esticados} if esticados else {})}
+    return _montar_layout(caixas=caixas, caixas_visiveis=vis, sangra=sangra, apagados=apagados, textos=textos,
+                          mexidos=mexidos, alinhados=alinhados, no_quadro=no_quadro, quadros=quadros,
+                          sangria_do_da=sangria_do_da, falhas=falhas, decisoes_do_da=decisoes, avisos=avisos,
+                          reprovadas=reprovadas,
+                          elementos=mg.elementos_do_layout(cf, caixas, sangra, apagados, esticados=esticados),
+                          figura_de_fundo=_figura_de_fundo(fundo, apagados),
+                          alinhamentos={k: v for k, v in sorted((alinhamentos or {}).items()) if k in caixas},
+                          copiados=sorted(vig), copiados_do_da=sorted(k for k in vig if cop[k].get('do_da')),
+                          esticados=esticados)
 
 
 # ------------------------------------------------------------------ a familia segue o arquivo de edicao (199)
@@ -561,17 +578,17 @@ def _copia(ctx, cf, modelo, lay_ref, membro, fundo=(), teto=True):
     aprovado, e a que se perdeu entra como falha com a frase e o valor. O piso que o elemento mexido pelo DA fura e
     decisao dele, como no arquivo de edicao. fundo: os ids da figura de fundo neste arquivo (n 202), pela regra no
     contexto dele (galeria.fundo_da_versao): o arquivo deitado da familia confere a figura como conteudo. Devolve o
-    layout na forma de layout_do_membro, mais 'situacao' (igual, ajustado ou pede_ajuste), 'frases' e
-    'transferencia' (o registro da copia). O elemento copiado de outra familia que era decisao do DA la (decisao 215,
-    lay_ref['copiados_do_da']) continua decisao dele aqui. teto: o teto de 1 da escala; so a copia entre familias o
-    tira (decisao 242)."""
+    layout na forma de layout_do_membro (_montar_layout), mais 'situacao' (igual, ajustado ou pede_ajuste), 'frases',
+    'transferencia' (o registro da copia) e 'levado'. O elemento copiado de outra familia que era decisao do DA la
+    (decisao 215, lay_ref['copiados_do_da']) continua decisao dele aqui. teto: o teto de 1 da escala; so a copia entre
+    familias o tira (decisao 242)."""
     from vapt.derivacao import familia as mod_familia
     from vapt.derivacao import galeria as mg
     col = mod_familia.transferir(modelo, membro, teto=teto)
     de_fundo = [k for k in modelo['ordem'] if k == lay_ref.get('figura_de_fundo')]
     # decisao 222: os esticados do arquivo de edicao continuam esticados na copia (transferir leva a caixa inteira com
     # uma escala so e preserva o aspecto)
-    esticados = list(lay_ref.get('esticados') or ())
+    esticados = list(lay_ref['esticados'])
     est = mod_familia.ajustar_minimo(modelo, col, pisos=_pisos(cf, col, de_fundo, esticados=esticados))
     caixas = {k: list(est['geometrias'].get(k) or est['caixas'][k]) for k in est['caixas']}
     vis = {k: list(v) for k, v in est['caixas'].items()}
@@ -620,22 +637,22 @@ def _copia(ctx, cf, modelo, lay_ref, membro, fundo=(), teto=True):
                             for eixo in mod_familia.EIXOS for bid, b in sorted(est['blocos'][eixo].items())},
                 'ajustes': [{k: v for k, v in a.items() if k != 'estado'} for a in est['ajustes']],
                 'relacoes_quebradas': [dict(q) for q in est['relacoes_quebradas']]}
-    return {'caixas': caixas, 'caixas_visiveis': vis, 'sangra': sangra, 'apagados': apagados,
-            'textos': dict(lay_ref['textos']), 'alinhamentos': dict(lay_ref.get('alinhamentos') or {}),
-            'mexidos': [], 'alinhados': [], 'no_quadro': [], 'copiados': [], 'copiados_do_da': [],
-            'quadros': quadros_do_membro(cf), 'sangria_do_da': {k: list(v) for k, v in lay_ref['sangria_do_da'].items()},
-            'falhas': falhas, 'decisoes_do_da': decisoes, 'avisos': avisos, 'reprovadas': reprovadas,
-            'elementos': mg.elementos_do_layout(cf, caixas, sangra, apagados, esticados=esticados),
-            'situacao': situacao,
-            'figura_de_fundo': _figura_de_fundo(fundo, apagados),
-            'frases': [a['frase'] for a in est['ajustes']] + [a['texto'] for a in passa] + [f['texto'] for f in falhas],
-            'transferencia': _arredondar(registro),
-            # a caixa de cada conteudo do arquivo de edicao levada a este pela copia, antes da escada (revisao da
-            # 0.10.0): o "Mostrar o seu por cima" da tela desenha o contorno dela; no arquivo igual, cai no elemento
-            'levado': {k: [round(float(v), 4) for v in col['caixas'][k]] for k in modelo['ordem']  # numero-neutro: casas do px
-                       if modelo['elementos'][k]['conteudo'] and k in col['caixas']},
-            # decisao 222: o campo interno do layout, so quando nao esta vazio
-            **({'esticados': esticados} if esticados else {})}
+    return _montar_layout(
+        caixas=caixas, caixas_visiveis=vis, sangra=sangra, apagados=apagados,
+        textos=dict(lay_ref['textos']), alinhamentos=dict(lay_ref.get('alinhamentos') or {}),
+        mexidos=[], alinhados=[], no_quadro=[], copiados=[], copiados_do_da=[],
+        quadros=quadros_do_membro(cf), sangria_do_da={k: list(v) for k, v in lay_ref['sangria_do_da'].items()},
+        falhas=falhas, decisoes_do_da=decisoes, avisos=avisos, reprovadas=reprovadas,
+        elementos=mg.elementos_do_layout(cf, caixas, sangra, apagados, esticados=esticados),
+        situacao=situacao,
+        figura_de_fundo=_figura_de_fundo(fundo, apagados),
+        frases=[a['frase'] for a in est['ajustes']] + [a['texto'] for a in passa] + [f['texto'] for f in falhas],
+        transferencia=_arredondar(registro),
+        # a caixa de cada conteudo do arquivo de edicao levada a este pela copia, antes da escada: o "Mostrar o seu
+        # por cima" da tela desenha o contorno dela; no arquivo igual, cai no elemento
+        levado={k: [round(float(v), 4) for v in col['caixas'][k]] for k in modelo['ordem']  # numero-neutro: casas do px
+                if modelo['elementos'][k]['conteudo'] and k in col['caixas']},
+        esticados=esticados)
 
 
 BORDAS = {'esq': 'a borda esquerda', 'topo': 'a borda de cima', 'dir': 'a borda direita', 'base': 'a borda de baixo'}
@@ -911,7 +928,7 @@ def edicoes_da_copia(lay_t, lay_o, kv):
             ed['piso_do_da'] = True
         if k == lay_t.get('figura_de_fundo'):
             ed['fundo'] = True
-        if k in (lay_t.get('esticados') or ()):
+        if k in lay_t['esticados']:
             # decisao 222: o elemento copiado estava esticado na origem; a escala dele vai por eixo no destino
             ed['esticado'] = True
         saida.append(ed)
@@ -1315,7 +1332,7 @@ def _derivacao(ctx, kv, cf, d, lay, caminho, proposta, origem_apagado, d_ref=Non
     # Decisao 222: os esticados vao por eixo
     validacoes = mg.validacoes_do_layout(cf, lay.get('caixas_visiveis') or lay['caixas'], lay['sangra'],
                                          lay['apagados'], geometria=lay['caixas'], fundo=() if fx is None else (fx,),
-                                         esticados=lay.get('esticados') or ())
+                                         esticados=lay['esticados'])
     novo.update(elementos=elementos, validacoes=validacoes, caminho=caminho, situacao='derivado', devolucao=None,
                 registros=registros, proposta=dict(proposta),
                 apagados_pelo_da=[{'elemento': k, 'layer_ids': list(kv_por_id[k]['layer_ids']), 'origem': origem_apagado}

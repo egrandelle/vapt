@@ -2514,14 +2514,14 @@ Pedido: item 7 dos pedidos de 25/11. O DA achata ou estica um elemento só, por 
 
 Princípio de compatibilidade: nada muda para um elemento que não tem `esticar`. Os campos novos só aparecem no elemento esticado, e quem decide se ele é esticado é a lista de edições (`tela.edicao.esticados`), nunca uma comparação entre `sx` e `sy`.
 
-Regra de chamada: todo argumento novo (`esticados`, `eixos`, `por_eixo`) só entra na chamada quando tem conteúdo (`**({'esticados': est} if est else {})`), como o `fundo` da proposta confirmada. Assim os testes que trocam uma função por outra de assinatura fixa continuam valendo.
+Regra de chamada: todo argumento novo (`esticados`, `eixos`, `por_eixo`) só entra na chamada quando tem conteúdo (`**({'esticados': est} if est else {})`), como o `fundo` da proposta confirmada. Assim os testes que trocam uma função por outra de assinatura fixa continuam valendo. Desde a 0.46.1 (nº273) essa regra saiu: a produção passa os argumentos sempre, vazios quando não há nada.
 
 Contrato:
 - Edição nova `esticar`: `{"elemento", "acao": "esticar", "fator_x", "fator_y", "fx"?, "fy"?}`. `fator_x` e `fator_y` são obrigatórios e maiores que 0 (1 não muda o eixo). `fx` e `fy` são o ponto fixo em fração da caixa, como no `escalar`; sem eles, o meio. O esquema recusa `elementos` e `fator` no `esticar`, e `fator_x`/`fator_y` nas outras ações. Vale no `rascunho-tela/1` (`$defs/edicao`) e no `briefing/1` (`composicoes[].edicoes[]`); os dois esquemas só acrescentam.
 - `caixa` (cópia entre famílias, 215) ganha `"esticado": true`, opcional e só em `caixa`: o elemento copiado estava esticado na família de origem. A `caixa` gravada antes da 0.20.0 não tem o campo e segue a conta de antes.
 - `derivacao/1` e `composicao/1`: `transformacao` ganha `sx` e `sy` (aditivos), só no elemento esticado. `p'x = sx·(px − ox) + dx` e `p'y = sy·(py − oy) + dy`; sem eles, `sx = sy = s`. No esticado, `s = min(sx, sy)` (dos dois já arredondados com `CASAS_ESCALA`), e `escala` do elemento é esse `s`. Quem só lê `s` (resíduo, `escala` do palco, `diferenca`, piso) vê o menor eixo; quem precisa do tamanho real (render, palco, `_modelo`, folga de resolução) lê `sx`/`sy`.
 - `fontes-de-limites.json`: `tela.escala_min` e `tela.escala_max` valem para cada eixo. Só o texto mudou; o valor não.
-- `lay['esticados']`: lista ordenada de ids, interna (nunca gravada), nos layouts de `proposta.layout_do_membro`, `_copia` e `copia_entre_familias`, só quando não está vazia. Quem lê usa `lay.get('esticados') or ()`.
+- `lay['esticados']`: lista ordenada de ids, interna (nunca gravada), nos layouts de `proposta.layout_do_membro`, `_copia` e `copia_entre_familias`. Desde a 0.46.3 (nº275) vem sempre, a lista vazia quando nada está esticado, montada por `proposta._montar_layout`. Os leitores de `proposta.py` leem o campo direto; `layout.edicao.conferir_copia` segue com `lay.get('esticados') or ()`, porque recebe layouts montados à mão nos testes.
 
 Quem pode esticar (`tela.edicao.recusa_do_esticar(el)` → `None` ou a frase; `pode_esticar(el)`):
 - Estica o elemento de classe `base` (fundo, imagem, sujeito, véu de legibilidade, grafismo). A camada de ajuste (`ajuste_global`) e as classes `fora` não contam como membro de bloco: foto ou fundo com ajuste por cima estica.
@@ -2540,7 +2540,7 @@ Conta (`tela/edicao.py`):
 Derivação (`derivacao/`):
 - `validacao.eixos_da_caixa(c, m)` dá `(sx, sy)` por eixo (lado zero usa o outro; sem os dois, `(1, 1)`). `membros_no_formato(e, c, por_eixo=False)`. `validar(..., eixos=None)`: enquadramento com `ex` em `esq`/`dir` e `ey` em `topo`/`base`, membros por eixo, folga de resolução com `max(ex, ey) * escala_na_mestre`; o resíduo e o corpo do legal continuam com `s`.
 - `galeria`: `_eixos`, `_escalas(kv, caixas, esticados=())` (o min no esticado), `_escalas_xy`. `conferir_edicao`, `_conferir`, `validacoes_do_layout` e `elementos_do_layout` ganham `esticados=()` por palavra-chave; `_validacoes` e `_avisos_de_elemento` recebem `eixos` (`{id: (sx, sy)}`), porque só quem tem a geometria calcula o eixo. Piso 133 pelo menor eixo, com `medidas['eixo']` (`largura` ou `altura`; no empate, `largura`) e a frase "… da escala prevista na altura. O mínimo é M%." em `decisoes_do_da`. Distância 135 com a média dos `sx` no eixo x e dos `sy` no y. Grafismo grande demais com `max(sx, sy)`. `_elementos` grava `sx`, `sy` e `s = min` só nos esticados, sem mudar a ordem das chaves.
-- `proposta`: `layout_do_membro` passa `esticados` só com conteúdo (na partida, só os copiados com `esticado`) e devolve `'esticados'`; `_modelo` põe a `caixa_asset` por eixo (tinta da silhueta, papel fundo/base pela cobertura e `_recuo_max` da escada); `_pisos(..., esticados=())` usa o min; `_copia` repassa os `esticados` do layout de referência; `edicoes_da_copia` grava `esticado: True` na `caixa` dos esticados; a proposta confirmada passa `esticados` a `validacoes_do_layout` pela regra de chamada; `_no_formato` lê `sx`/`sy` com o fallback em `s`.
+- `proposta`: `layout_do_membro` passa `esticados` sempre desde a 0.46.1 (na partida, só os copiados com `esticado`) e devolve `'esticados'`; `_modelo` põe a `caixa_asset` por eixo (tinta da silhueta, papel fundo/base pela cobertura e `_recuo_max` da escada); `_pisos(..., esticados=())` usa o min; `_copia` repassa os `esticados` do layout de referência; `edicoes_da_copia` grava `esticado: True` na `caixa` dos esticados; a proposta confirmada passa `esticados` a `validacoes_do_layout`, sempre desde a 0.46.1; `_no_formato` lê `sx`/`sy` com o fallback em `s`.
 - `familia.py`, `solver.py`, `nucleo.py`, `escala.py` e `silhueta.py` não mudam: o motor nunca estica sozinho.
 
 Render:
@@ -3589,6 +3589,21 @@ Testes da revisão, em `test_tela_familias_confiaveis.py` (cada um falha com a c
 - `test_aproximar_a_partir_do_ajustar_fica_no_meio_da_peca`;
 - no teste dos nomes, a etiqueta do mouse com `pointer-events: none`.
 `test_tela_palco.py`: o teste do palco só para ver abre com "Nomes" ligado, e a etiqueta escondida é conferida pela visibilidade.
+
+## 0.46.3: o layout de um construtor só (nº275)
+
+Caso: a entrega 4 do plano `plano-c11-2026-12-22.md`. Nada muda para o DA.
+
+- `proposta._montar_layout(**campos, esticados, **extras)`: o layout de um membro da família, chamado pelos retornos de `layout_do_membro` e `_copia`. Os 20 campos comuns são palavras-chave obrigatórias, sem padrão; o esquecido dá `TypeError`. `extras` leva os campos só do arquivo copiado (`situacao`, `frases`, `transferencia`, `levado`). O layout continua um dict.
+- `esticados` vem sempre, como lista, vazia quando nada está esticado. Leem o campo direto: `_copia` (o layout de referência), `edicoes_da_copia` e `_derivacao`. `layout.edicao.conferir_copia` fica com `.get`, como o plano manda.
+- A ordem das chaves do layout de `_copia` mudou; ninguém lê o layout pela ordem. A ordem de avaliação dos campos é a mesma, então os caches que `elementos_do_layout` enche em `cf` não mudam.
+- Fica: os `.get` de outros campos sempre presentes (`figura_de_fundo`, `alinhamentos`, `copiados_do_da`) e os de `_modelo`, que recebe layouts montados à mão em testes protegidos.
+
+Testes: `test_copia_sem_esticar_nao_ganha_campo_novo` cobrava a ausência do campo e vira `test_o_lay_nasce_sempre_com_esticados`: os dois caminhos passam por `_montar_layout`, e sem esticar o campo é a lista vazia, nos layouts da família e na cópia entre famílias. Seis mutações (o campo só quando cheio, o campo em tupla, cada caminho sem os esticados, `edicoes_da_copia` e `_derivacao` sem ler o campo): todas caem. A rede da galeria tira os campos vazios do resumo do layout e não muda.
+
+Revisão em três leituras antes do commit (equivalência, testes e regras do projeto). A de equivalência rodou o motor do HEAD contra o atual na família do packshot, na cópia entre famílias e na derivação inteira, com e sem esticar: nenhuma diferença além do campo vazio. Nada bloqueava no código; o texto deste arquivo sobre `lay['esticados']` e a regra de chamada foi corrigido. Entraram dois ajustes opcionais: a docstring de `_montar_layout` diz que um nome errado em `extras` entra como chave a mais, e a de `_copia` cita `levado`.
+
+Suíte inteira: 5416 passed, 9 skipped, 15 xfailed, nenhuma falha, em 2h14.
 
 ## 0.46.2: o fundo da candidata e a nota prévia (nº274)
 

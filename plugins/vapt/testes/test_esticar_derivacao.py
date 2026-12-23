@@ -489,10 +489,23 @@ def test_copia_entre_familias_leva_o_esticado(kv_em_pe, de, para):
     assert all('sx' not in e['transformacao'] for e in lay_d['elementos'] if e['id'] != 'el5')
 
 
-def test_copia_sem_esticar_nao_ganha_campo_novo(kv_em_pe):
+def test_o_lay_nasce_sempre_com_esticados(kv_em_pe, monkeypatch):
+    """Os dois caminhos do layout, layout_do_membro (o arquivo de edicao) e _copia (os outros arquivos da familia e a
+    copia entre familias), montam o layout por _montar_layout. Sem esticar, o campo e a lista vazia, e a copia nao
+    marca nenhuma caixa como esticada."""
+    quem, real = [], proposta._montar_layout
+
+    def anota(**campos):
+        quem.append(sys._getframe(1).f_code.co_name)
+        return real(**campos)
+    monkeypatch.setattr(proposta, '_montar_layout', anota)
+    lays = _familia(_kv_packshot(), [])
+    for fid in FIDS:
+        assert type(lays[fid]['esticados']) is list and lays[fid]['esticados'] == [], (fid, lays[fid])
     _o, lay_t, eds, lay_d = acop.copiar(kv_em_pe, 'v1080x1350', 'v1080x1920', acop.EDICOES_O)
-    assert 'esticados' not in lay_t and 'esticados' not in lay_d
+    assert lay_t['esticados'] == [] and lay_d['esticados'] == []
     assert not [e for e in eds if 'esticado' in e]
+    assert set(quem) == {'layout_do_membro', '_copia'}, quem
 
 
 # ------------------------------------------------------------------ 13. igualdade exata sem esticados

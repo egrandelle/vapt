@@ -2,6 +2,12 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.46.3 (22/12/2026): O layout de cada formato montado num lugar só
+
+Quarta entrega do plano do C11. Nada muda para o DA.
+
+- O layout de cada formato da família nasce de uma função só do motor, com a lista dos elementos esticados sempre presente, vazia quando nada está esticado.
+
 ## 0.46.2 (22/12/2026): O fundo de cada versão contado uma vez
 
 Terceira entrega do plano do C11. Nada muda para o DA.
