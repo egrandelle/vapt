@@ -3590,6 +3590,46 @@ Testes da revisão, em `test_tela_familias_confiaveis.py` (cada um falha com a c
 - no teste dos nomes, a etiqueta do mouse com `pointer-events: none`.
 `test_tela_palco.py`: o teste do palco só para ver abre com "Nomes" ligado, e a etiqueta escondida é conferida pela visibilidade.
 
+## 0.46.7: a medida das quebras igual ao render (nº279)
+
+Caso: a entrega 8 do plano `plano-c11-2026-12-22.md`. Muda para o DA a caixa do texto com quebra da família (e a do texto do KV alinhado pelo DA) nos KVs com kerning manual ou com parágrafos de alinhamentos diferentes. O Duda respondeu às perguntas 6 a 8 do plano: a `GALERIA_VERSAO` não sobe, a família afetada só perde a confirmação no "Salvar e seguir", e a guarda de sha antiga (`test_confirmacao_da_galeria`) fica igual. Na revisão do desenho ele respondeu que entram também o texto com kerning manual que o DA realinhou, mesmo sem quebra, e o trecho com AutoKerning e kerning diferente de zero, que no render já é um tspan próprio: a medida fica igual ao render em todo texto.
+
+Motor, `texto/regras.py`: a regra do kerning manual num lugar só, lida pelo render e pela página das quebras.
+- `kerning_manual(run)`: o kerning do trecho no corte (0 e None são o mesmo);
+- `abre_pedaco(run)`: o trecho com kerning manual não se funde com o anterior na linha, com o AutoKerning ligado ou não;
+- `deslocamento_do_kerning(run, corpo)`: o dx em px no corpo dado, ou None (só sem o AutoKerning e com kerning diferente de zero).
+
+Motor, `texto/desenho.py`: `_chave_estilo`, a fusão dos tspans e o `dx` de `montar_svg` chamam as três. O SVG sai igual, byte a byte (`FOTOS['render']` de `test_texto_corpus` não muda). O arquivo segue CRLF.
+
+Motor, `fontes/medicao.py`: `montar(camadas_texto, pares, faces, prefixo, kerning_manual=False)`. Cada pedaço leva `(corte, abre, margem)`. Com o parâmetro, o trecho com kerning abre span próprio, e o primeiro pedaço dele em cada linha (o tspan do render é linha × trecho) leva `margin-left` = `deslocamento_do_kerning(run, corpo × escala)`. Os pedaços cortados pelo cdp ficam sem margem. Sem o parâmetro, e no texto sem kerning manual com ele, a página e o plano saem iguais, byte a byte. O JavaScript da página não muda: no Chromium fixado, a largura pelo Range conta a margem no meio da linha e não no início, como a âncora do SVG conta o `dx`, e `JS_TINTAS` mede a tinta a partir da borda da linha, que já leva a margem. A conferência de fontes (`fontes/conferencia.py`) chama `montar` sem o parâmetro e não muda.
+
+Motor, `derivacao/medida_quebras.py`:
+- `_na_pagina` chama `montar(..., kerning_manual=True)`: é o único ponto, e vale para `medir`, `medir_editados` (sem efeito: os trechos do editado vêm com `kerning=None`) e `medir_alinhados`;
+- `medir` guarda a camada juntada em `ordem` e lê a tinta da mestre e do juntado com `quebras.justificacoes_das_linhas` (as linhas de `desenho.linhas_da_camada`), como `medir_alinhados` já lia. `texto['justificacao']` é só a do primeiro parágrafo (`leitor/extrair.py`);
+- a chave do cache não muda: o cache vive só no processo e não vai ao disco.
+
+Motor, `derivacao/galeria.py`: só o comentário de `GALERIA_VERSAO`, que segue `'0.20.3'`. A regra de subir a versão tem uma exceção, só para as caixas medidas do texto que entram no hash do palco (decisões 258 e 279: a caixa alta do palco e a medida das quebras e do alinhamento pelo Chromium): a mudança que só move essas caixas não sobe a versão. Mudar a regra dos ids, da ordem, da versão de partida ou da cópia do layout aos outros arquivos segue fazendo a versão subir. A cópia que só leva aos outros arquivos as caixas medidas que andaram fica na exceção.
+
+Confirmação: nenhum mecanismo novo. A medida entra no palco (`nucleo.preparar`, `edicao._viva`), `hash_dos_layouts` muda só onde a caixa anda, e o "Salvar e seguir" derruba a família por `layout_diferente_do_confirmado` com a frase que já existe (`layout_mudou`). Antes desse clique, o render do formato afetado com a derivação gravada para em `derivacao_desatualizada` (`render/derivado._derivacao_confere`), que a tela mostra como `derivacao_velha` e pede o "Salvar e seguir": o arquivo final não sai com a caixa nova enquanto a família ainda aparece confirmada. Na faixa (`quebras_por_familia` sem família) não há confirmação por família; caem a impressão e a aprovação dos formatos dela.
+
+Testes:
+- `apoio/fontes.engine`: o quinto campo do trecho é o kerning manual (`/AutoKerning false` e `/Kerning N`); com quatro campos, os bytes de sempre. `apoio/material.psd_duas_linhas(..., trechos=None)`.
+- `apoio/medida_render.py` (novo): os KVs `misto` (HH ao centro, HHH à esquerda), `kerning_meio` (o dx no meio da primeira linha) e `kerning_inicio_left`, `_center` e `_right` (o dx no início da segunda linha), e `medida_pelo_texto_inteiro`, a medida sem o kerning e com a justificação do texto, para comparar. À esquerda, o kerning é negativo: o positivo leva a HHH à direita na mestre e no juntado, e a caixa não muda.
+- `test_medida_igual_ao_render.py` (35): a página das quebras corta e desloca como o render em 8 casos (pedaço a pedaço contra os tspans de `montar_svg`); no caso de dois trechos seguidos com o mesmo kerning, o render dá três tspans, com o dx em V e em A (valor fixo); o corte pelo cdp deixa a margem só no primeiro pedaço; sem o parâmetro a página é a de sempre; o deslocamento na escala da página; `_na_pagina` manda a página com a margem; `medir` lê a tinta por linha (Chromium simulado), também num texto de três parágrafos (à esquerda, à esquerda e à direita) com só a primeira quebra juntada, em que a linha 1 do juntado tem outra justificação que a linha 1 da mestre e que o texto; no Chromium (Windows), a caixa da quebra juntada anda o quanto a tinta do render anda nos 5 KVs, e a medida pelo texto inteiro dá outra caixa; a conferência de fontes monta a página sem o parâmetro (nem pelo nome nem por posição) e sem margem; a confirmação cai nos 5 KVs, com os formatos de hash diferente, e não cai no KV liso.
+- Com o motor do HEAD anterior, o render para em `misto`, `kerning_inicio_center` e `kerning_inicio_right` ("A tinta de um texto passou da caixa que a derivação validou"), e em `kerning_meio` e `kerning_inicio_left` a caixa erra 20 px num lado, no formato de 640 px.
+- 10 mutações: sem o parâmetro em `_na_pagina`, a justificação única em `medir`, a margem em todo pedaço, a fusão sem o corte, o dx com o AutoKerning, a margem só na primeira linha do trecho, a tinta do juntado pelas linhas da mestre, a tinta do juntado pela justificação do texto, `abre_pedaco` sempre falso e a conferência de fontes com o parâmetro por posição. Cada uma faz algum teste novo cair.
+
+Shas: nenhum muda. `FOTOS['medida']` e `FOTOS_INTEIROS['medida']` de `test_texto_corpus` ficam, porque a foto chama `montar` sem o parâmetro. `test_layout_caracterizacao`, `test_confirmacao_da_galeria`, `test_rede_da_galeria` (a medida é injetada), `test_tela_estado_servido`, `test_transformacao_foto*` e `test_edicao_geometria_foto` não passam por `medir` com kerning ou parágrafos mistos. Nenhum xfail estrito passa: os testes alvo deram 12 xfailed, os mesmos do HEAD.
+
+Fica fora, de propósito:
+- a caixa sem tinta medida em `quebras.caixa_medida` segue com a justificação do texto;
+- a entrelinha da caixa é a maior dos trechos, e o render usa a de cada linha;
+- a página funde pedaços que o render corta por `faux_bold` e pelo `font_caps` cru, e corta pelo cdp onde o render não corta;
+- a caixa de parágrafo com alinhamentos misturados;
+- o `margin-left` no início da linha depende de como o Chromium fixado mede o Range e ancora o SVG; os testes no navegador pegam se isso mudar.
+
+Suíte inteira: 5519 passed, 9 skipped, 15 xfailed e 22 erros de ambiente, em 2h33. Os 22 são os testes de test_tela_aprovar_vendo_a_peca: o Chromium não abriu a tempo na montagem do job deles, com a revisão rodando o Chromium ao mesmo tempo; sozinho, o arquivo passa. Depois da revisão entraram dois testes e a guarda por posição, e mudaram comentários; os testes tocados e os vizinhos, com esse arquivo, deram 499 passed e 9 xfailed, sem falha.
+
 ## 0.46.6: a guia do arraste igual ao motor (nº278)
 
 Caso: a entrega 7 do plano `plano-c11-2026-12-22.md`. Muda para o DA só a linha guia durante o arraste. O Duda respondeu às perguntas 4 e 5 do plano: a guia vai pelo encaixe de hoje mais o motor, e fica no C11. Respondeu também às três da revisão: o elemento que a guia e o encaixe leve põem em lugares diferentes pula para a linha ao soltar; o arrastado fora do conteúdo do motor fica com a linha do encaixe leve, e também o eixo em que o motor não encaixa; e, enquanto a prévia é refeita, a guia é a do encaixe leve.

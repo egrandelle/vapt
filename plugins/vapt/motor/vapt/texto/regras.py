@@ -63,6 +63,31 @@ def milesimos_em_px(milesimos, corpo):
     return float(milesimos or 0) / MILESIMOS * float(corpo)
 
 
+# ------------------------------------------------------------------ o kerning manual
+# decisao 279: o render (texto.desenho.montar_svg) e a pagina das quebras (fontes.medicao.montar com kerning_manual)
+# cortam e deslocam o trecho pelo kerning manual com estas tres funcoes, para a caixa medida ser a do desenho
+
+
+def kerning_manual(run):
+    """O kerning manual do trecho (milesimos de em) no corte dos pedacos: 0 e None sao o mesmo (o laudo grava 0 no
+    trecho sem kerning)."""
+    return run.get('kerning') or 0
+
+
+def abre_pedaco(run):
+    """True quando o pedaco do trecho nao se funde com o anterior na linha: o trecho com kerning manual abre o seu
+    (o tspan do render, o span da pagina das quebras), com o AutoKerning ligado ou nao."""
+    return bool(run.get('kerning'))
+
+
+def deslocamento_do_kerning(run, corpo):
+    """O deslocamento do kerning manual no inicio do pedaco do trecho em cada linha, em px no corpo dado (o dx do
+    render), ou None: so com o AutoKerning desligado e o kerning diferente de zero."""
+    if run.get('autokerning', True) or not run.get('kerning'):
+        return None
+    return milesimos_em_px(run['kerning'], corpo)
+
+
 # ------------------------------------------------------------------ a familia e a face
 def familia_css(prefixo, face_id):
     """O nome de familia proprio do job de cada face: uma face instalada com o mesmo nome nunca entra no lugar."""

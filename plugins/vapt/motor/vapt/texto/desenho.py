@@ -192,7 +192,7 @@ def _runs_no_vizinho(t, faces_por_ps):
 
 def _chave_estilo(r, face):
     # kerning manual 0 (o que o laudo grava sem kerning) e None sao o mesmo estilo
-    return (face['id'] if face else None, r.get('corpo_espaco_texto'), r.get('tracking'), r.get('kerning') or 0,
+    return (face['id'] if face else None, r.get('corpo_espaco_texto'), r.get('tracking'), regras.kerning_manual(r),
             r.get('autokerning', True), r.get('font_caps'), r.get('faux_bold'), r.get('ligaduras', True))
 
 
@@ -279,7 +279,7 @@ def montar_svg(entrada, faces_por_ps, prefixo, cor_da_passada=None, posicoes=Non
             if face is None:
                 continue
             k = _chave_estilo(r, face)
-            if fundidos and fundidos[-1]['chave'] == k and not r.get('kerning'):
+            if fundidos and fundidos[-1]['chave'] == k and not regras.abre_pedaco(r):
                 fundidos[-1]['partes'].append((s, r))
             else:
                 fundidos.append({'chave': k, 'face': face, 'run': r, 'partes': [(s, r)]})
@@ -315,8 +315,9 @@ def montar_svg(entrada, faces_por_ps, prefixo, cor_da_passada=None, posicoes=Non
             r, face = f['run'], f['face']
             estilo, _ls = _estilo(r, face, prefixo)
             dx = ''
-            if not r.get('autokerning', True) and r.get('kerning'):
-                dx = ' dx="%.5f"' % regras.milesimos_em_px(r['kerning'], float(r.get('corpo_espaco_texto') or 0))
+            d = regras.deslocamento_do_kerning(r, float(r.get('corpo_espaco_texto') or 0))
+            if d is not None:
+                dx = ' dx="%.5f"' % d
             sid = 's%d_%d' % (n, len(spans))
             spans.append({'id': sid, 'fonte_ps': r.get('fonte_ps'), 'face_id': face['id'],
                           'cdp': any(regras.tem_tinta(ch) for ch in texto_f)})

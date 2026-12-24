@@ -14,6 +14,12 @@ com o mesmo nome nunca entra no lugar (arquitetura-v1.md, 4.5).
 
 O HTML existe so na memoria do processo principal e do servidor local; nunca vai para disco nem para log.
 
+Kerning manual (decisao 279): com kerning_manual, a pagina corta e desloca o trecho pelo kerning manual como o render
+(vapt.texto.regras: kerning_manual, abre_pedaco e deslocamento_do_kerning): o trecho com kerning abre span proprio, e
+o primeiro pedaco dele em cada linha leva o dx do render como margin-left. A largura pelo Range conta a margem no meio
+da linha e nao no inicio, como a ancora do SVG conta o dx, e a tinta parte da borda da linha (chromium.navegador). So a
+pagina das quebras liga (derivacao.medida_quebras); a conferencia de fontes fica com a pagina sem ele.
+
 O pedido de caixa alta, a ancora pela justificacao, o espacamento e o @font-face sao as regras de vapt.texto.regras.
 A troca de letras da medida fica em vapt.fontes.casamento.texto_do_trecho, com str.upper, e diverge da caixa alta do
 render (vapt.texto.regras.caixa_alta).
@@ -77,10 +83,12 @@ def _estilo(face, prefixo, corpo, ls, run):
                 "font-feature-settings:'cpsp' 1;" if caps else ''))
 
 
-def montar(camadas_texto, pares, faces, prefixo):
+def montar(camadas_texto, pares, faces, prefixo, kerning_manual=False):
     """Monta a pagina. Devolve (html, plano).
 
     camadas_texto: camadas do laudo com tipo texto; pares: {fonte_ps: face ou None}; faces: as do job.
+    kerning_manual: o kerning manual de cada trecho como o render o desenha (a pagina das quebras); sem ele, a pagina
+    da conferencia de fontes. No texto sem kerning manual, as duas saem iguais, byte a byte.
     plano: {'camadas': [{layer_id, escala, largura_tysh, motivo_sem_largura, linhas: [{id, ls_ultimo_px}],
     spans: [{id, fonte_ps, cdp}]}], 'sondas': {face_id: id}, 'diagnostico': {face_id: id}}."""
     alvo = float(limites.valor('chromium.corpo_medicao_px'))
@@ -93,7 +101,8 @@ def montar(camadas_texto, pares, faces, prefixo):
         escala = alvo / maior if maior > 0 else 1.0
         item = {'layer_id': c['identidade']['layer_id'], 'escala': escala, 'largura_tysh': largura_tysh(texto),
                 'motivo_sem_largura': motivo_sem_largura(texto, pares), 'linhas': [], 'spans': []}
-        # pedacos por linha: (fonte_ps, estilo, ls_px, texto, cdp)
+        # pedacos por linha: (fonte_ps, estilo, ls_px, texto, cdp, corte, abre, margem). corte: o kerning manual que
+        # separa o pedaco do vizinho; abre: o pedaco nao se funde com o anterior; margem: o dx do render em px ou None
         linhas = [[]]
         for i, r in enumerate(runs):
             # decisao 214: o espaco sem tinta de uma fonte sem face vai na face e no estilo do vizinho, como no render
@@ -110,13 +119,21 @@ def montar(camadas_texto, pares, faces, prefixo):
             corpo = float(r.get('corpo_espaco_texto') or 0) * escala
             ls = regras.milesimos_em_px(r.get('tracking'), corpo)
             estilo = _estilo(face, prefixo, corpo, ls, r)
+            # so o primeiro pedaco do trecho em cada linha (o tspan do render e linha x trecho) abre e leva a margem; os
+            # outros, cortados pelo cdp, ficam com o corte
+            if kerning_manual:
+                kern_inicio = (regras.kerning_manual(r), regras.abre_pedaco(r), regras.deslocamento_do_kerning(r, corpo))
+            else:
+                kern_inicio = (0, False, None)
+            kern_resto = (kern_inicio[0], False, None)
+            kern = kern_inicio
             atual = ''
             atual_cdp = None
             for ch in casamento.texto_do_trecho(r):
                 if ch in casamento.CONTROLES_DE_QUEBRA:
                     if atual:
-                        linhas[-1].append((ps, estilo, ls, atual, atual_cdp))
-                    atual, atual_cdp = '', None
+                        linhas[-1].append((ps, estilo, ls, atual, atual_cdp) + kern)
+                    atual, atual_cdp, kern = '', None, kern_inicio
                     linhas.append([])
                     continue
                 # so o controle solto sai da pagina; os de formatacao (U+200B, U+00AD...) o render desenha
@@ -127,25 +144,28 @@ def montar(camadas_texto, pares, faces, prefixo):
                 # nao deixa marca (pesquisa/corpus-testes.md, 4, item 6)
                 cdp = casamento.tem_tinta(ch) or casamento.cobre(face, ord(ch))
                 if atual and cdp != atual_cdp:
-                    linhas[-1].append((ps, estilo, ls, atual, atual_cdp))
-                    atual = ''
+                    linhas[-1].append((ps, estilo, ls, atual, atual_cdp) + kern)
+                    atual, kern = '', kern_resto
                 atual += ch
                 atual_cdp = cdp
             if atual:
-                linhas[-1].append((ps, estilo, ls, atual, atual_cdp))
+                linhas[-1].append((ps, estilo, ls, atual, atual_cdp) + kern)
         for j, ln in enumerate(linhas):
             if not ln:
                 continue
-            # junta pedacos vizinhos com o mesmo estilo (trechos que so mudam de cor)
+            # junta pedacos vizinhos com o mesmo estilo (trechos que so mudam de cor) e o mesmo corte; o que abre fica
+            # com o seu, como o tspan do render (texto.desenho.montar_svg)
             juntos = []
             for p in ln:
-                if juntos and juntos[-1][1] == p[1] and juntos[-1][4] == p[4]:
-                    juntos[-1] = (p[0], p[1], p[2], juntos[-1][3] + p[3], p[4])
+                if juntos and juntos[-1][1] == p[1] and juntos[-1][4] == p[4] and juntos[-1][5] == p[5] and not p[6]:
+                    juntos[-1] = (p[0], p[1], p[2], juntos[-1][3] + p[3], p[4], p[5], juntos[-1][6], juntos[-1][7])
                 else:
                     juntos.append(p)
             lid = 'l%d_%d' % (k, j)
             spans = []
-            for i, (ps, estilo, ls, t, cdp) in enumerate(juntos):
+            for i, (ps, estilo, ls, t, cdp, _corte, _abre, margem) in enumerate(juntos):
+                if margem is not None:
+                    estilo += 'margin-left:%.4fpx;' % margem
                 sid = 's%d_%d_%d' % (k, j, i)
                 spans.append('<span id="%s" style="%s">%s</span>' % (sid, estilo, html.escape(t)))
                 item['spans'].append({'id': sid, 'fonte_ps': ps, 'cdp': bool(cdp)})

@@ -91,10 +91,11 @@ def _pstr(t):
 
 
 def engine(trechos, fontes, paragrafos=None, caps=None):
-    """trechos: [(texto, indice_da_fonte, corpo, tracking)]; fontes: nomes PostScript do FontSet. paragrafos (0.12.0):
-    [(comprimento, justificacao)] de cada paragrafo, com a justificacao do psd-tools (0 a esquerda, 1 a direita, 2 ao
-    centro); sem eles, um paragrafo so, a esquerda. caps: o FontCaps do psd-tools de todos os trechos (1 small caps, 2
-    all caps); sem ele, o trecho sai sem a chave."""
+    """trechos: [(texto, indice_da_fonte, corpo, tracking)] ou, com o kerning manual, [(texto, indice_da_fonte, corpo,
+    tracking, kerning)]: o trecho com kerning sai com o AutoKerning desligado e o Kerning dado; fontes: nomes
+    PostScript do FontSet. paragrafos: [(comprimento, justificacao)] de cada paragrafo, com a justificacao do psd-tools
+    (0 a esquerda, 1 a direita, 2 ao centro); sem eles, um paragrafo so, a esquerda. caps: o FontCaps do psd-tools de
+    todos os trechos (1 small caps, 2 all caps); sem ele, o trecho sai sem a chave."""
     fonte_caps = b'' if caps is None else b'\n/FontCaps ' + str(int(caps)).encode()
     texto = ''.join(t for t, *_ in trechos) + '\r'
     if paragrafos is None:
@@ -103,11 +104,12 @@ def engine(trechos, fontes, paragrafos=None, caps=None):
                      + str(int(j)).encode() + b'\n>>\n>>\n>>\n' for _n, j in paragrafos)
     comprimentos_par = b' '.join(str(int(n)).encode() for n, _j in paragrafos)
     runs, comprimentos = b'', []
-    for i, (t, fonte_i, corpo, tracking) in enumerate(trechos):
+    for i, (t, fonte_i, corpo, tracking, *resto) in enumerate(trechos):
         comprimentos.append(str(len(t) + (1 if i == len(trechos) - 1 else 0)).encode())
+        kerning = (b'\n/AutoKerning false\n/Kerning ' + str(int(resto[0])).encode()) if resto else b'\n/AutoKerning true'
         runs += (b'<<\n/StyleSheet\n<<\n/StyleSheetData\n<<\n/Font ' + str(fonte_i).encode() + b'\n/FontSize '
                  + str(float(corpo)).encode() + b'\n/Tracking ' + str(int(tracking)).encode() + fonte_caps
-                 + b'\n/AutoKerning true\n/AutoLeading true\n/FauxBold false\n/FillColor\n<<\n/Type 1\n'
+                 + kerning + b'\n/AutoLeading true\n/FauxBold false\n/FillColor\n<<\n/Type 1\n'
                  b'/Values [ 1.0 0.1 0.2 0.3 ]\n>>\n>>\n>>\n>>\n')
     fontset = b''.join(b'<<\n/Name ' + _pstr(f) + b'\n/Script 0\n/FontType 1\n/Synthetic 0\n>>\n' for f in fontes)
     return (b'\n\n<<\n/EngineDict\n<<\n/Editor\n<<\n/Text ' + _pstr(texto) + b'\n>>\n'

@@ -27,8 +27,14 @@ Devolve {chave: {'largura_texto', 'largura_texto_mestre', 'linhas'}} ou, quando 
 O texto editado pelo DA (Linhas do DA, 0.9.4) passa pela mesma pagina e pelo mesmo cache em medir_editados: a tinta
 das linhas do DA, com o mesmo corpo, da a caixa do texto editado (derivacao.quebras.caixa_do_editado).
 
-O alinhamento das linhas escolhido pelo DA (0.12.0) passa pela mesma pagina: a medida nao depende da justificacao, e
-dela saem o desvio da ancora (a linha mais larga fica no lugar; fontes.medicao.bloco_das_linhas e
+A medida igual ao render (decisao 279): a pagina das quebras corta e desloca o trecho pelo kerning manual como o
+render (fontes.medicao.montar com kerning_manual; a conferencia de fontes fica com a pagina sem ele), e a tinta de cada
+linha sai pela justificacao do paragrafo dela (derivacao.quebras.justificacoes_das_linhas, as linhas do render), em
+medir como em medir_alinhados. No texto sem kerning manual e de uma justificacao so, a pagina e a medida saem iguais,
+byte a byte, e o palco da familia nao muda.
+
+O alinhamento das linhas escolhido pelo DA passa pela mesma pagina: a pagina nao depende da justificacao, e dela
+saem o desvio da ancora (a linha mais larga fica no lugar; fontes.medicao.bloco_das_linhas e
 derivacao.quebras.desvio) e a tinta com a justificacao nova. No texto editado, medir_editados recebe a justificacao no
 pedido; no texto do KV, medir_alinhados mede com as quebras que o render aplica. A justificacao entra na chave do
 cache e na chave da saida: a mesma linha em outro alinhamento e outra medida.
@@ -138,12 +144,13 @@ def medir(pasta, laudo, briefing, estado):
             # a mesma medida de antes, sem abrir o Chromium (M7b, C3)
             saida[mq.chave(lid, manter, inseridas)] = guardada
             continue
-        textos.extend([c, mq.com_juntadas(c, manter, inseridas)])
-        ordem.append((lid, manter, inseridas, no_cache))
+        cam = mq.com_juntadas(c, manter, inseridas)
+        textos.extend([c, cam])
+        ordem.append((lid, manter, inseridas, cam, no_cache))
     if not ordem:
         return saida
     pares, plano, larguras, tintas, motivo = _na_pagina(textos, faces, servidos, estado)
-    for k, (lid, manter, inseridas, no_cache) in enumerate(ordem):
+    for k, (lid, manter, inseridas, cam, no_cache) in enumerate(ordem):
         ch = mq.chave(lid, manter, inseridas)
         if motivo:
             saida[ch] = {'erro': motivo}
@@ -159,9 +166,10 @@ def medir(pasta, laudo, briefing, estado):
             continue
         saida[ch] = {'largura_texto_mestre': round(sm, 4), 'largura_texto': round(sj, 4),
                      'linhas': len(juntado['linhas'])}
-        just = (camadas[lid].get('texto') or {}).get('justificacao')
-        tm = medicao.tinta_do_bloco(mestre, larguras, tintas, just)
-        tj = medicao.tinta_do_bloco(juntado, larguras, tintas, just)
+        # decisao 279: cada linha na justificacao do paragrafo dela, a ancora do render (texto.desenho.linhas_da_camada);
+        # a justificacao do texto e so a do primeiro paragrafo
+        tm = medicao.tinta_do_bloco(mestre, larguras, tintas, mq.justificacoes_das_linhas(camadas[lid], mestre))
+        tj = medicao.tinta_do_bloco(juntado, larguras, tintas, mq.justificacoes_das_linhas(cam, juntado))
         if tm is not None and tj is not None:
             # a tinta de cada linha, para a caixa seguir a do render (derivacao.quebras.caixa_medida)
             saida[ch]['tinta_mestre'] = {k: round(v, 4) for k, v in tm.items()}
@@ -195,7 +203,7 @@ def _na_pagina(textos, faces, servidos, estado):
             if ps and ps not in pares:
                 pares[ps] = casamento.casar(ps, faces)[0]
     prefixo = faces_do_disco.prefixo_do_job(estado['job_id'])
-    pagina, plano = medicao.montar(textos, pares, faces, prefixo)
+    pagina, plano = medicao.montar(textos, pares, faces, prefixo, kerning_manual=True)
     larguras, tintas, motivo = {}, {}, None
     if not servidos:
         motivo = 'sem_face_servivel'

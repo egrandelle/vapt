@@ -2,6 +2,16 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.46.7 (24/12/2026): A caixa do texto com quebra bate com o arquivo final
+
+Oitava e última entrega do plano do C11. Muda para o DA a caixa de alguns textos, em dois tipos de KV.
+
+- Nos KVs com kerning manual (o espaço entre duas letras ajustado à mão no Photoshop) ou com parágrafos de alinhamentos diferentes no mesmo texto, a caixa do texto em que a família muda as quebras de linha anda até bater com o arquivo final. Antes, o Vapt media esse texto sem o kerning manual e com o alinhamento do primeiro parágrafo em todas as linhas. A caixa errava de alguns px a dezenas de px, e em vários desses KVs o arquivo final não saía: o Vapt parava dizendo que a tinta do texto passou da caixa. Esses arquivos passam a sair.
+- O mesmo vale para o texto com kerning manual cujo alinhamento o DA mudou, mesmo sem quebra.
+- A confirmação das famílias em que a caixa andou cai uma vez, no "Salvar e seguir". Abra a família, confira os arquivos e confirme de novo. As outras seguem confirmadas. Se o DA pedir o arquivo final de um formato afetado antes desse clique, o Vapt pede o "Salvar e seguir" primeiro.
+- Nos KVs sem kerning manual e com um alinhamento só em cada texto, nada muda. A conferência das fontes também não muda.
+- Um teste novo confere, num navegador de verdade, que a caixa anda junto com o texto desenhado em cinco KVs de teste.
+
 ## 0.46.6 (23/12/2026): A linha guia do arraste mostra onde o Vapt vai deixar o elemento
 
 Sétima entrega do plano do C11. Para o DA, muda só a linha guia que aparece enquanto ele arrasta um elemento no palco.

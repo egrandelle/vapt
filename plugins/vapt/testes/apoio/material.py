@@ -72,10 +72,12 @@ def tinta_duas_no_doc():
             y + ENTRELINHA_DUAS * ESCALA_DUAS * (len(LINHAS_DUAS) - 1)]
 
 
-def psd_duas_linhas(destino, ps, paragrafos=None, origem=ORIGEM_DUAS, tinta=None):
+def psd_duas_linhas(destino, ps, paragrafos=None, origem=ORIGEM_DUAS, tinta=None, trechos=None):
     """PSD 320 x 160: fundo, o texto de duas linhas (camada de pixels do tamanho da tinta dele) e um quadrado.
     paragrafos, origem e tinta (0.12.0): os paragrafos do texto ((comprimento, justificacao do psd-tools), o texto
-    misto), a origem da matriz e a tinta no documento; sem eles, um paragrafo a esquerda em ORIGEM_DUAS."""
+    misto), a origem da matriz e a tinta no documento; sem eles, um paragrafo a esquerda em ORIGEM_DUAS. trechos:
+    os trechos do texto no formato de apoio.fontes.engine (o quinto campo e o kerning manual), que juntos dao
+    o texto de duas linhas; sem eles, um trecho so."""
     from PIL import Image
     from psd_tools import PSDImage
     p = PSDImage.new('RGB', (320, 160), color=(255, 255, 255))
@@ -84,7 +86,9 @@ def psd_duas_linhas(destino, ps, paragrafos=None, origem=ORIGEM_DUAS, tinta=None
     t = p.create_pixel_layer(Image.new('RGBA', (x1 - x0, y1 - y0), (20, 20, 20, 255)), name='duas-linhas',
                              top=y0, left=x0)
     texto = '\r'.join(LINHAS_DUAS)
-    ed = fap.EngineData.frombytes(fap.engine([(texto, 0, CORPO_DUAS, 0)], [ps], paragrafos).replace(
+    trechos = trechos or [(texto, 0, CORPO_DUAS, 0)]
+    assert ''.join(tr[0] for tr in trechos) == texto
+    ed = fap.EngineData.frombytes(fap.engine(trechos, [ps], paragrafos).replace(
         b'/AutoLeading true', b'/AutoLeading false\n/Leading ' + str(ENTRELINHA_DUAS).encode()))
     bounds = fap.Descriptor(name='', classID=b'bounds', items=[
         (b'Left', fap.Double(0.0)), (b'Top ', fap.Double(-20.0)), (b'Rght', fap.Double(60.0)),
