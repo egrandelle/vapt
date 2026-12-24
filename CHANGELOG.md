@@ -2,6 +2,16 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.46.6 (23/12/2026): A linha guia do arraste mostra onde o Vapt vai deixar o elemento
+
+Sétima entrega do plano do C11. Para o DA, muda só a linha guia que aparece enquanto ele arrasta um elemento no palco.
+
+- Antes, a linha guia olhava só os textos e a marca e não sabia das regras do Vapt: o alinhamento que já vinha do KV ganha, o grupo anda inteiro e a linha que ficou para trás não puxa o elemento de volta. Ao soltar, o elemento podia parar numa linha que a guia não tinha mostrado. Agora a linha guia faz a mesma conta que o Vapt faz quando o DA solta.
+- O elemento continua andando como antes durante o arraste, e o que a tela grava é o mesmo. Quando a guia e o elemento discordam, o elemento vai para a linha da guia ao soltar.
+- Um grafismo, uma foto ou o fundo, que o Vapt não encaixa, continuam com a linha guia de antes: ela mostra onde o elemento vai ficar. O mesmo vale para o eixo em que o Vapt não encaixa: um texto arrastado de lado que a tela segura no topo de outro continua mostrando a linha do topo.
+- Enquanto a prévia da família está sendo refeita, a guia volta a ser a de antes.
+- Um teste novo compara a conta da tela com a do Vapt em milhares de casos, e outro arrasta um elemento num navegador de verdade.
+
 ## 0.46.5 (23/12/2026): A ordem dos passos da galeria escrita num lugar só
 
 Sexta entrega do plano do C11. Nada muda para o DA.

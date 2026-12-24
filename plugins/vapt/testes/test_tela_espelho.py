@@ -1,18 +1,23 @@
 # -*- coding: utf-8 -*-
 """As previas da pagina tem paridade com o motor.
 
-A pagina refaz sem esperar o Vapt quatro contas: a heranca das funcoes e o que falta no passo 2 (resolver,
+A pagina refaz sem esperar o Vapt cinco contas: a heranca das funcoes e o que falta no passo 2 (resolver,
 vistasDoDesign e pendenciasP2), a geometria ao vivo do arraste e das setas (tamanhoDe, tamanhoXY, faixaDoEixo,
-faixaDoFator e naFaixa) e o leitor dos formatos digitados (interpretarFormatos). Elas moram no bloco ESPELHO do
+faixaDoFator e naFaixa), o leitor dos formatos digitados (interpretarFormatos) e o encaixe do motor que a linha guia
+do arraste mostra (normalizar, argumentosDoEncaixe e guiaDoArraste). Elas moram no bloco ESPELHO do
 tela.js, entre duas marcas, e recebem tudo por parametro. Aqui o bloco e recortado do tela.js e roda num Chromium com
 a pagina em branco, sem servidor, contra o Python:
   - heranca e pendencias: vapt.tela.funcoes.resolver, pendencias e pendencias_na_tela (a lista que o estado leva em
     passo_2.pendencias), com o indeterminado sem observacao, que fica indeterminado e pede a observacao;
   - geometria: vapt.tela.edicao.escalas, escalas_xy e escala_fora (o que a pagina grava pelas setas, pelos botoes e
     pelo arraste o motor aceita, e a borda da faixa e a borda do motor);
-  - leitor: vapt.specs.digitados.interpretar, com o limite do texto contado em caracteres, como o motor.
+  - leitor: vapt.specs.digitados.interpretar, com o limite do texto contado em caracteres, como o motor;
+  - encaixe: vapt.layout.edicao.normalizar nos casos do gerador da foto (test_edicao_geometria_foto, pela copia em
+    apoio.encaixe presa ao sha dela) e nos de linha igual, os mesmos floats; e as entradas que a previa manda
+    (entradas_do_encaixe) mais o arraste do espelho dao as linhas que editar encaixa quando o DA solta.
 Os casos: os da rede do passo 1 e os gerados com semente fixa. A diferenca achada que fica para depois vai marcada
 como xfail, com o motivo. Tudo sintetico."""
+import inspect
 import json
 import math
 import random
@@ -20,12 +25,15 @@ import re
 
 import pytest
 
+from apoio import encaixe as aenc
 from apoio import foto_da_tela as afot
 from apoio import material as amat
 from apoio import pagina as apag
+from apoio.foto import ou_erro, sha_das_saidas
 from vapt.briefing import modelo as mb
 from vapt.chromium import navegador
 from vapt.derivacao import proposta
+from vapt.layout import edicao as le
 from vapt.specs import digitados as dg
 from vapt.tela import edicao
 from vapt.tela import estatico
@@ -41,6 +49,9 @@ ATALHOS = {'resolver': 'resolver', 'designDe': 'designDe', 'vistasDoDesign': 'vi
            'pendenciasP2': 'pendenciasP2', 'geometria': 'geometria', 'membrosDa': 'membros', 'tamanhoDe': 'tamanhoDe',
            'tamanhoXY': 'tamanhoXY', 'faixaDoEixo': 'faixaDoEixo', 'faixaDoFator': 'faixaDoFator',
            'fracao': 'fracao', 'interpretarFormatos': 'interpretarFormatos', 'observacaoLimpa': 'observacaoLimpa'}
+# o encaixe do motor da linha guia do arraste. A pagina so chama guiaDoArraste, direto (como naFaixa); normalizar
+# e argumentosDoEncaixe saem do bloco para a paridade daqui
+SEM_ATALHO = {'normalizar', 'argumentosDoEncaixe', 'guiaDoArraste', 'guiaComLeve'}
 
 
 def _js():
@@ -73,7 +84,7 @@ def espelho():
             pg.add_script_tag(content="window.ESPELHO = (function () {\n'use strict';\n%s\nreturn ESPELHO;\n})();"
                               % _bloco())
             assert sorted(pg.evaluate('() => Object.keys(window.ESPELHO)')) == sorted(
-                set(ATALHOS.values()) | {'naFaixa', 'DIGITADOS_APARAR'})
+                set(ATALHOS.values()) | {'naFaixa', 'DIGITADOS_APARAR'} | SEM_ATALHO)
             yield pg
         finally:
             nav.close()
@@ -99,6 +110,10 @@ def test_bloco_recebe_tudo_por_parametro_e_a_pagina_so_chama_o_bloco():
     assert not re.search(r'Math\.min\([a-z.]*faixa\[1\], Math\.max\(', fora)
     assert not re.search(r'Math\.min\(f[xy]s\[1\]', fora)
     assert fora.count('ESPELHO.naFaixa(') == 5  # numero-neutro: setas, os dois eixos do esticar, o canto e a barrinha
+    # a linha guia do arraste passa pelo encaixe do motor no bloco, num lugar so da pagina
+    assert fora.count('ESPELHO.guiaDoArraste(') == 1
+    assert fora.count('ESPELHO.guiaComLeve(ESPELHO.guiaDoArraste(') == 1
+    assert fora.count('guiaDoMotor(') == 2  # numero-neutro: a definicao e a chamada no arraste
     for velho in ('const DIGITADOS_BRANCO', 'const DIGITADOS_MEDIDA', 'function chaveDesign('):
         assert velho not in fora, velho
 
@@ -642,3 +657,127 @@ def test_numero_enorme_igual_ao_motor(espelho):
     textos = ['99999999999999999999x600']
     js = espelho.evaluate('([ts, r]) => ts.map(t => window.ESPELHO.interpretarFormatos(t, r))', [textos, r])
     assert js == _leitor_no_python(textos, r)
+
+
+# ------------------------------------------------------------------ o encaixe da linha guia do arraste
+def test_as_entradas_do_encaixe_sao_as_declaradas_no_motor():
+    """Um lugar so declara as entradas (CHAVES_DO_ENCAIXE): o motor as monta, editar as le e o bloco so le estas."""
+    ent = le.entradas_do_encaixe({'a': [0, 0, 1, 1]}, 10, 10)  # numero-neutro: caixa e peca sinteticas
+    assert tuple(ent) == le.CHAVES_DO_ENCAIXE
+    codigo = re.sub(r'/\*.*?\*/|//[^\n]*', '', _bloco(), flags=re.S)
+    assert set(re.findall(r'\bent\.(\w+)', codigo)) == set(le.CHAVES_DO_ENCAIXE)
+    args = le.argumentos_do_encaixe(ent, ['a'])
+    assert set(args) == set(inspect.signature(le.normalizar).parameters)
+    assert ent['tolerancia'] * 10 == le.tolerancia(10, 10)  # numero-neutro: a mesma conta da tolerancia
+
+
+def test_a_copia_do_gerador_e_a_da_foto_protegida():
+    rng = random.Random(aenc.SEMENTE_NORMALIZAR)
+    saidas = [ou_erro(le.normalizar, *aenc.entradas_de_normalizar(rng)) for _ in range(aenc.CASOS)]
+    assert sha_das_saidas(saidas) == aenc.foto_protegida('normalizar')
+
+
+def _normalizar_igual(espelho, casos):
+    js = espelho.evaluate('cs => cs.map(c => window.ESPELHO.normalizar(c))', [aenc.para_js(*a) for a, _s in casos])
+    for i, ((_a, (caixas, alinhados)), j) in enumerate(zip(casos, js)):
+        assert sorted(j['caixas']) == sorted(caixas), i
+        assert all(j['caixas'][k] == v for k, v in caixas.items()), i  # os mesmos floats, sem folga
+        # o valor sai sem as 4 casas no espelho: a linha so desenha
+        assert [dict(a, valor=round(a['valor'], 4)) for a in j['alinhados']] == alinhados, i  # numero-neutro: casas do px
+
+
+def test_normalizar_do_espelho_e_o_do_motor_nos_casos_da_foto(espelho):
+    casos = aenc.casos_de_normalizar()
+    _normalizar_igual(espelho, casos)
+    assert sum(1 for _a, (_c, al) in casos if al) > 300  # numero-neutro: os casos encaixam de fato
+
+
+def test_normalizar_do_espelho_e_o_do_motor_na_linha_igual(espelho):
+    """O par que ja divide uma linha fica, e o mexido na linha do KV com um terceiro nao sai dela: os ramos que o
+    gerador da foto nao alcanca."""
+    _normalizar_igual(espelho, aenc.casos_de_linha_igual())
+
+
+def _editar_inteiro(c):
+    caixas, eds, W, H, quadros, conteudo, kv, kvt, vis = c['partida']
+    return le.editar(caixas, eds + [aenc.mover(c['ids'], c['fx'], c['fy'])], W, H, quadros, (), conteudo, kv, kvt,
+                     vis)
+
+
+def test_a_guia_do_arraste_e_o_encaixe_do_editar(espelho):
+    """As entradas que a previa manda, mais o arraste no espelho, dao as linhas que editar encaixa quando o DA solta:
+    o eixo, a linha, o elemento que anda, o que fica e o valor. Vale com o KV, o grupo, os presos e o texto editado.
+    Com nenhum arrastado no conteudo do motor, o espelho devolve null (a pagina mostra a guia do encaixe leve), e o
+    motor de fato nao encaixa nada."""
+    casos = aenc.cadeias()
+    guias = espelho.evaluate('cs => cs.map(c => window.ESPELHO.guiaDoArraste(c.ent, c.ids, c.fx, c.fy))',
+                             [{'ent': aenc.ent_em_json(c['ent']), 'ids': c['ids'], 'fx': c['fx'], 'fy': c['fy']}
+                              for c in casos])
+    com_encaixe = fora_do_motor = 0
+    for i, (c, g) in enumerate(zip(casos, guias)):
+        alinhados = _editar_inteiro(c)[4]
+        ent = c['ent']
+        fora = not any(k in ent['caixas'] and k in ent['conteudo'] for k in c['ids'])
+        assert (g is None) == fora, i
+        if fora:
+            assert not alinhados, i
+            fora_do_motor += 1
+            continue
+        por_eixo = {a['eixo']: a for a in alinhados}
+        assert len(por_eixo) == len(alinhados), i  # o grupo encaixa uma vez por eixo
+        for eixo in ('x', 'y'):
+            a, j = por_eixo.get(eixo), g[eixo]
+            assert (a is None) == (j is None), (i, eixo)
+            if a is not None:
+                assert (a['elementos'], a['linha'], a['valor']) == (j['elementos'], j['linha'],
+                                                                    round(j['valor'], 4)), i  # numero-neutro: casas do px
+        com_encaixe += bool(alinhados)
+    assert com_encaixe > len(casos) // 2  # numero-neutro: a maior parte dos arrastes encaixa
+    assert fora_do_motor > 0, 'a cadeia tem arrastes fora do conteudo do motor'
+
+
+def test_a_guia_desenhada_e_a_do_motor_e_a_leve_no_eixo_sem_encaixe(espelho):
+    """No eixo em que o motor encaixa, a linha do motor; no eixo em que ele nao encaixa, o no fica onde o encaixe leve
+    o deixou, e a linha e a leve; sem guia do motor (fora do conteudo), so a leve."""
+    m = {'valor': 1.5, 'linha': 'esquerda', 'elementos': ['a', 'b']}
+    lx, ly = {'d': 0.25, 'valor': 9}, {'d': -0.5, 'valor': 7}
+    casos = [(None, {'x': lx, 'y': ly}), (None, {'x': None, 'y': None}),
+             ({'x': m, 'y': None}, {'x': lx, 'y': ly}), ({'x': None, 'y': m}, {'x': lx, 'y': None}),
+             ({'x': None, 'y': None}, {'x': None, 'y': ly}), ({'x': m, 'y': m}, {'x': lx, 'y': ly})]
+    esperado = [{'x': lx, 'y': ly}, {'x': None, 'y': None}, {'x': m, 'y': ly}, {'x': lx, 'y': m},
+                {'x': None, 'y': ly}, {'x': m, 'y': m}]
+    assert espelho.evaluate('cs => cs.map(c => window.ESPELHO.guiaComLeve(c[0], c[1]))', casos) == esperado
+
+
+def test_a_guia_do_motor_so_usa_a_previa_das_edicoes_do_rascunho():
+    """encaixeDaPrevia so devolve as entradas da previa pronta, sem falha, sem a quebra esperando, sem previa devida,
+    da familia e do arquivo do palco. Fora disso a guia e a leve, e nao a de caixas de uma previa velha."""
+    js = _js()
+    m = re.search(r'\n  function encaixeDaPrevia\(\) \{\n(.*?)\n  \}\n', js, flags=re.S)
+    assert m
+    corpo = m.group(1)
+    for termo in ("raiz.dataset.previa !== 'pronta'", 'ed.previaFalhou', 'ed.esperaQuebra', 'ed.previaDevida',
+                  'p.familia === vista.familia', 'p.arquivo_de_edicao === vista.formato', '!p.encaixe'):
+        assert termo in corpo, termo
+
+
+def test_os_presos_nunca_mudam_o_encaixe_do_mover():
+    """O espelho roda o mover sem presos: o mover tira do quadro os eixos em que anda, e no eixo parado o motor nao
+    encaixa (antes). Aqui, com os presos que editar usa e sem eles, o mesmo resultado."""
+    com = 0
+    for c in aenc.cadeias():
+        _caixas, eds, W, H, _q, _c, _kv, _kvt, _vis = c['partida']
+        ed = aenc.mover(c['ids'], c['fx'], c['fy'])
+        presos = {(k, i['eixo']) for i in le.intencoes(eds + [ed]) for k in i['elementos']}
+        ent = c['ent']
+        mex = [k for k in c['ids'] if k in ent['caixas']]
+        mov = dict(ent, caixas=dict(ent['caixas']))
+        for k in mex:
+            b = ent['caixas'][k]
+            mov['caixas'][k] = [b[0] + c['fx'] * W, b[1] + c['fy'] * H, b[2] + c['fx'] * W, b[3] + c['fy'] * H]
+        antes = {k: ent['caixas'][k] for k in mex}
+        g = [mex] if len(mex) > 1 else []
+        assert le.normalizar(**le.argumentos_do_encaixe(mov, mex, g, presos, antes)) == \
+            le.normalizar(**le.argumentos_do_encaixe(mov, mex, g, (), antes))
+        com += any(k in mex for k, _e in presos)
+    assert com > 25  # numero-neutro: os presos aparecem nos arrastes de fato

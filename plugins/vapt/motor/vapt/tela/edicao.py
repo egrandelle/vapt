@@ -804,6 +804,10 @@ class Editor:
                 # decisao 215: a caixa copiada de outra familia que deixou de valer, e os elementos copiados
                 'copia_sem_efeito': (lays.get(ref) or {}).get('copia_sem_efeito'),
                 'copiados': list((lays.get(ref) or {}).get('copiados') or []),
+                # as entradas do encaixe do motor no arquivo de edicao (vapt.layout.edicao.
+                # entradas_do_encaixe): a linha guia do arraste roda o mesmo encaixe sobre elas (tela.js,
+                # ESPELHO.guiaDoArraste). Fora de membros[].palco e do estado servido: os shas dos dois nao mudam
+                'encaixe': _encaixe_em_json(r['encaixe']),
                 'tempo_ms': round((time.perf_counter() - inicio) * POR_MS, CASAS_MS)}
 
     def _layouts(self, dados, origem=vori.ORIGEM_DA, antes=None):
@@ -860,12 +864,16 @@ class Editor:
             tintas = proposta.tintas_editadas(ctx, self.kv, aceitas, ref) \
                 if ref and any(e['acao'] == 'texto' for e in aceitas) else {}
             cache = self._cf.setdefault(('familia', viva['chave'] if viva else None), {})
+            # as entradas do encaixe da proxima edicao no arquivo de edicao, para a linha guia do arraste
+            encaixe = {}
             lays = proposta.layout_da_familia(
                 ctx, self.kv, {'familia': gid, 'formatos': fids, 'versao': versao, 'edicoes': aceitas,
                                'arquivo_de_edicao': ref},
-                derivados=derivados, versoes={ref: brutos.get(ref) or {}}, tintas=tintas, cache=cache, **self.kw)
+                derivados=derivados, versoes={ref: brutos.get(ref) or {}}, tintas=tintas, cache=cache,
+                encaixe=encaixe, **self.kw)
             return {'lays': lays, 'ctx': ctx, 'viva': viva, 'aceitas': aceitas, 'recusas': recusas,
-                    'quebras': quebras, 'tintas': tintas, 'ref': ref, 'derivados': derivados, 'brutos': brutos}
+                    'quebras': quebras, 'tintas': tintas, 'ref': ref, 'derivados': derivados, 'brutos': brutos,
+                    'encaixe': encaixe or None}
 
     # -------------------------------------------------------------- a copia do layout de outra familia (215)
     def escala_da_copia(self, origem, destino):
@@ -1126,6 +1134,14 @@ def previa_gravada(editar, gid, f):
     dados = {'familia': gid, 'versao': f.get('versao'), 'edicoes': list(f.get('edicoes') or []),
              'quebras': list(f.get('quebras') or [])}
     return editar(dados, antes=list(f.get('edicoes') or []))
+
+
+def _encaixe_em_json(ent):
+    """As entradas do encaixe (vapt.layout.edicao.entradas_do_encaixe) como a pagina as le: kv_tamanho em lista. None
+    sem o layout do arquivo de edicao: a pagina fica com o encaixe leve."""
+    if not ent:
+        return None
+    return dict(ent, kv_tamanho=list(ent['kv_tamanho']) if ent['kv_tamanho'] is not None else None)
 
 
 def hash_dos_layouts(previa):

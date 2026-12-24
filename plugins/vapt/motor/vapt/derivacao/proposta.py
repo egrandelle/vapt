@@ -320,7 +320,7 @@ def _montar_layout(*, caixas, caixas_visiveis, sangra, apagados, textos, mexidos
 
 
 def layout_do_membro(cf, elementos, edicoes, *, kv_por_id, conteudo, kv_caixas, kv_tamanho, tintas=None, fundo=(),
-                     alinhamentos=None):
+                     alinhamentos=None, encaixe=None):
     """O layout de um membro da familia com as edicoes do DA: as edicoes em proporcao ao formato (o alinhamento no
     quadro com os quadros do membro, M7b, D2), a intencao de alinhamento entre os elementos de conteudo depois de cada
     edicao, so no que ela mexeu (edicao.editar, decisao 185), o alinhamento no quadro firmado de novo e a conferencia
@@ -352,7 +352,11 @@ def layout_do_membro(cf, elementos, edicoes, *, kv_por_id, conteudo, kv_caixas, 
     mexe; o piso que ja era decisao do DA na origem (piso_do_da) continua decisao mesmo depois que o DA o mexe aqui
     (revisao 2 da 215). copiados: os elementos com a caixa copiada que vale; copiados_do_da: os que eram decisao do DA.
     alinhamentos (0.12.0): {id: alinhamento das linhas do texto} que o DA escolheu (alinhamentos_do_da). Nao mexe em
-    caixa nenhuma; o layout so o leva, sem o elemento apagado."""
+    caixa nenhuma; o layout so o leva, sem o elemento apagado.
+    encaixe: um dict que recebe as entradas do encaixe da proxima edicao (edicao.entradas_do_encaixe), das
+    caixas que editar deixou, antes de firmar (e delas que a proxima edicao parte), com a precisao cheia. So a previa
+    da tela o pede, para a linha guia do arraste; o layout nao o leva (a rede da galeria fotografa o layout chave a
+    chave)."""
     from vapt import limites
     from vapt.derivacao import elementos as mod_elementos
     from vapt.derivacao import galeria as mg
@@ -375,10 +379,15 @@ def layout_do_membro(cf, elementos, edicoes, *, kv_por_id, conteudo, kv_caixas, 
     def visivel(k, geo):
         # a caixa das linhas do DA (0.9.6): so do elemento com a medida da tinta
         return caixa_visivel(do_cf[k], geo, tintas[k]) if k in tintas and k in do_cf else None
+    # o conteudo da conta do alinhamento: o de conteudo_da_derivacao sem a figura de fundo (n 202). O mesmo vai ao
+    # encaixe de cada edicao e as entradas que a previa manda a pagina para a linha guia do arraste
+    da_conta = set(conteudo) - set(fundo)
+    vis_ = visivel if tintas else None
     caixas, apagados, textos, mexidos, alinhados = edicao.editar(
-        caixas, edicoes, W, H, quadros, borda, conteudo=set(conteudo) - set(fundo), kv_caixas=kv_caixas,
-        kv_tamanho=kv_tamanho,
-        visivel=visivel if tintas else None, mestre_caixas={k: e['caixa'] for k, e in do_cf.items()})
+        caixas, edicoes, W, H, quadros, borda, conteudo=da_conta, kv_caixas=kv_caixas, kv_tamanho=kv_tamanho,
+        visivel=vis_, mestre_caixas={k: e['caixa'] for k, e in do_cf.items()})
+    if encaixe is not None:
+        encaixe.update(edicao.entradas_do_encaixe(caixas, W, H, da_conta, kv_caixas, kv_tamanho, vis_, textos))
     # decisao 215: o elemento com a caixa copiada de outra familia parte dela, com a sangra dela (revisao 1 da fase D
     # sobre a copia: o piso que a copia ja furava continua falha). O copiado que era decisao do DA na origem (do_da)
     # continua decisao aqui enquanto o DA nao o mexe (o piso de piso_do_da, mesmo mexido)
@@ -742,7 +751,7 @@ def caixas_que_valem(edicoes, ref, medida):
 
 
 def layout_da_familia(ctx, kv, familia, *, derivados, versoes=None, tintas=None, cache=None, specs, arquivo_specs,
-                      params):
+                      params, encaixe=None):
     """{id do formato: layout} da familia inteira (decisao 199; etapa E4): a conta unica que a previa da tela
     (vapt.tela.edicao.Editor.previa) e o "Salvar e seguir" (aplicar) chamam, para a previa ser o Salvar.
       - o arquivo de edicao (arquivo_de_edicao, com o gravado em familia['arquivo_de_edicao']) sai como hoje: da
@@ -763,7 +772,9 @@ def layout_da_familia(ctx, kv, familia, *, derivados, versoes=None, tintas=None,
     Decisao 215: a caixa copiada de outra familia que nao vale mais (caixas_que_valem) sai, e o arquivo de edicao
     leva 'copia_sem_efeito' ({'arquivo', 'medida'} ou None); com a copia, a figura de fundo e a do layout copiado
     (edicao.fundo_copiado), e o arquivo de edicao leva tambem 'edicoes_efetivas' e 'copiado_de' (o da familia, quando
-    alguma caixa copiada vale)."""
+    alguma caixa copiada vale).
+    encaixe: um dict que recebe as entradas do encaixe da proxima edicao no arquivo de edicao
+    (layout_do_membro); fica vazio sem layout nele. So a previa da tela o pede."""
     from vapt.derivacao import galeria as mg
     from vapt.derivacao import solver as mod_solver
     from vapt.layout import edicao
@@ -818,7 +829,7 @@ def layout_da_familia(ctx, kv, familia, *, derivados, versoes=None, tintas=None,
     # para a previa, a copia e o "Salvar e seguir" verem o mesmo
     fundo_ref = fundo_cop if fundo_cop is not None else mg.fundo_da_versao(cf_ref, vid)
     lay_ref = layout_do_membro(cf_ref, elementos, edicoes, tintas=tintas, fundo=fundo_ref,
-                               alinhamentos=alinhamentos_do_da(ctx, kv, edicoes), **extra)
+                               alinhamentos=alinhamentos_do_da(ctx, kv, edicoes), encaixe=encaixe, **extra)
     lay_ref.update(cf=cf_ref, caminho=caminho, mestre=mestre, arquivo_de_edicao=ref, situacao='arquivo_de_edicao',
                    frases=[], transferencia=None, versao=vid, tirados=[k for k in tir if k in lay_ref['apagados']],
                    copia_sem_efeito=sem_efeito, edicoes_efetivas=edicoes,

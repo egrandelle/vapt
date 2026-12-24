@@ -13,7 +13,9 @@ Criterios de pronto cobertos aqui:
   - a derivacao da familia confirmada e a previa da tela levam o grupo do mesmo jeito: a garrafa, o copo e o circulo
     do packshot sintetico escalam juntos em volta do mesmo ponto em todos os formatos da familia;
   - na tela (Chromium sem janela): Shift+clique, o botao "Escolher vários" e o retangulo de selecao escolhem o grupo;
-    arrastar, as setas, Diminuir e Aumentar e o canto da caixa do grupo gravam uma edicao so, com a lista.
+    arrastar, as setas, Diminuir e Aumentar e o canto da caixa do grupo gravam uma edicao so, com a lista;
+  - a linha guia do arraste e a do motor: a previa leva as entradas do encaixe do arquivo de edicao, e a guia
+    que aparece antes de soltar e a linha em que o motor encaixa depois de soltar.
 Tudo sintetico: laudo montado a mao, PSD sintetico gerado na hora e a fonte de autoteste do motor."""
 import copy
 import itertools
@@ -531,3 +533,97 @@ def test_grupo_misto_confere_o_tamanho_de_cada_um(job_escala, conteudo_escala): 
         apag.parado(pg)
         assert len(alei.edicoes(job, gid)) == 3
         assert 'passaria do limite' in pg.evaluate(apag.MSG)
+
+
+# ------------------------------------------------------------------ a linha guia do arraste e a do motor
+def _par_do_encaixe(ent, grupo):
+    """(o que anda, o que fica): a garrafa e o copo, dois sujeitos. Sao conteudo do motor e ficam fora do encaixe leve
+    da pagina, que so olha texto e marca."""
+    a, o = grupo[:2]
+    assert a in ent['conteudo'] and o in ent['conteudo'], (grupo, ent['conteudo'])
+    return a, o
+
+
+def _ate_a_linha(ent, a, o, eixo='x', linha='esquerda'):
+    """O deslocamento em px do formato que leva a linha de a ate 0,4 tolerancia antes da linha de o, no sentido dela."""
+    from vapt.layout import edicao as le
+    tol = ent['tolerancia'] * max(ent['largura'], ent['altura'])
+    d = le._linha(ent['caixas'][o], eixo, linha) - le._linha(ent['caixas'][a], eixo, linha)
+    return d - (1 if d >= 0 else -1) * 0.4 * tol  # numero-neutro: dentro da tolerancia, sem chegar na linha
+
+
+def test_as_entradas_do_encaixe_da_previa_dao_o_encaixe_do_mover(job_grupo, conteudo_grupo):
+    """A previa leva as entradas do encaixe do arquivo de edicao, fora do palco; elas mais um mover dao os alinhados
+    da previa com esse mover."""
+    from vapt.layout import edicao as le
+    ajob.limpar_rascunho(job_grupo['job'])
+    gid = agru.familia(conteudo_grupo)
+    base = conteudo_grupo['editar']({'familia': gid, 'versao': None, 'edicoes': []})
+    ent, ref = base['encaixe'], base['arquivo_de_edicao']
+    assert tuple(ent) == le.CHAVES_DO_ENCAIXE
+    assert all('encaixe' not in m['palco'] for m in base['membros'])
+    a, o = _par_do_encaixe(ent, job_grupo['grupo'])
+    W, H = ent['largura'], ent['altura']
+    fx = round(_ate_a_linha(ent, a, o) / W, 6)  # numero-neutro: as 6 casas da fracao da pagina
+    r = conteudo_grupo['editar']({'familia': gid, 'versao': None,
+                                  'edicoes': [{'elemento': a, 'acao': 'mover', 'dx': fx, 'dy': 0}]})
+    b = ent['caixas'][a]
+    mov = dict(ent, caixas=dict(ent['caixas'], **{a: [b[0] + fx * W, b[1], b[2] + fx * W, b[3]]}))
+    _caixas, py = le.normalizar(**le.argumentos_do_encaixe(mov, [a], [], (), {a: b}))
+    assert py, 'o arraste ate perto da linha encaixa'
+    assert [x for x in r['alinhados'] if x['formato'] == ref] == [dict(x, formato=ref) for x in py]
+
+
+def test_a_guia_do_arraste_no_chromium_e_a_linha_do_motor(job_grupo, conteudo_grupo):
+    """O DA arrasta a garrafa ate perto da linha esquerda do copo: a guia vertical aparece antes de soltar (o encaixe
+    leve, so de texto e marca, nao a mostrava) e e a linha em que o motor alinha a garrafa depois de soltar."""
+    from playwright.sync_api import sync_playwright
+
+    from vapt.chromium import navegador
+    from vapt.tela import atos as ta
+    from vapt.tela import servidor as ts
+    job = job_grupo['job']
+    ajob.limpar_rascunho(job)
+    estado = conteudo_grupo['estado']
+    gid = agru.familia(conteudo_grupo)
+    base = conteudo_grupo['editar']({'familia': gid, 'versao': None, 'edicoes': []})
+    ent, ref = base['encaixe'], base['arquivo_de_edicao']
+    a, o = _par_do_encaixe(ent, job_grupo['grupo'])
+    d = _ate_a_linha(ent, a, o)
+    navegador.apontar_playwright()
+    with ts.ServidorTela(conteudo_grupo, pasta=job, modo_teste=True,
+                         atos=ta.atos_do_job(job, conteudo=conteudo_grupo)) as srv, sync_playwright() as pw:
+        nav, pg = apag.pagina_da_tela(pw, srv, 2048, 720)  # numero-neutro: a tela do Duda (decisao 157)
+        try:
+            assert apag.abrir(pg, estado, agru.REF) == ref
+            apag.esperar(pg, '() => document.documentElement.dataset.previa === "pronta" ? "1" : ""')
+            k = apag.escala_do_palco(pg)
+            x, y = apag.ponto(pg, a)
+            pg.mouse.move(x, y)
+            pg.mouse.down()
+            pg.mouse.move(x + d * k, y, steps=8)  # numero-neutro: passos do ponteiro
+            # antes de soltar: cada guia no mundo do palco, e o x0 do mundo pelo rotulo do que fica (left = caixa - x0)
+            vista = pg.evaluate('''o => {
+                const fica = document.querySelector('#palco .rotulo[data-elemento="' + o + '"]');
+                return { guias: Array.from(document.querySelectorAll('#palco .guia')).map(g => [
+                    parseFloat(g.style.left), parseFloat(g.style.top), parseFloat(g.style.width),
+                    parseFloat(g.style.height)]), fica: parseFloat(fica.style.left) };
+            }''', o)
+            gravado = alei.rascunho_gravado(job)
+            assert not ((gravado or {}).get('familias') or {}).get(gid, {}).get('edicoes')  # nada gravado antes
+            pg.mouse.up()
+            apag.esperar_salvo(pg)
+            f = alei.rascunho_gravado(job)['familias'][gid]
+            r = conteudo_grupo['editar']({'familia': gid, 'versao': f['versao'], 'edicoes': f['edicoes']})
+        finally:
+            nav.close()
+    palco = next(m for m in base['membros'] if m['formato'] == ref)['palco']
+    x0 = next(e for e in palco['elementos'] if e['id'] == o)['caixa'][0] - vista['fica']
+    # a guia vertical desenha [valor - meio, 0, valor + meio, altura]: o valor e o meio da largura dela
+    verticais = sorted(g[0] + g[2] / 2 + x0 for g in vista['guias'] if g[3] > g[2])
+    do_motor = sorted(x['valor'] for x in r['alinhados'] if x['formato'] == ref and x['eixo'] == 'x')
+    assert do_motor, 'o arraste ate perto da linha encaixa no motor'
+    folga = 1e-3  # numero-neutro: px do formato, as 4 casas do valor e do palco
+    assert len(verticais) == len(do_motor) and all(abs(v - m) <= folga for v, m in zip(verticais, do_motor)), \
+        (verticais, do_motor)
+    ajob.limpar_rascunho(job)

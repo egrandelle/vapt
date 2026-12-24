@@ -3590,6 +3590,38 @@ Testes da revisão, em `test_tela_familias_confiaveis.py` (cada um falha com a c
 - no teste dos nomes, a etiqueta do mouse com `pointer-events: none`.
 `test_tela_palco.py`: o teste do palco só para ver abre com "Nomes" ligado, e a etiqueta escondida é conferida pela visibilidade.
 
+## 0.46.6: a guia do arraste igual ao motor (nº278)
+
+Caso: a entrega 7 do plano `plano-c11-2026-12-22.md`. Muda para o DA só a linha guia durante o arraste. O Duda respondeu às perguntas 4 e 5 do plano: a guia vai pelo encaixe de hoje mais o motor, e fica no C11. Respondeu também às três da revisão: o elemento que a guia e o encaixe leve põem em lugares diferentes pula para a linha ao soltar; o arrastado fora do conteúdo do motor fica com a linha do encaixe leve, e também o eixo em que o motor não encaixa; e, enquanto a prévia é refeita, a guia é a do encaixe leve.
+
+Motor, `layout/edicao.py`:
+- `CHAVES_DO_ENCAIXE = ('largura', 'altura', 'tolerancia', 'conteudo', 'caixas', 'kv_caixas', 'kv_tamanho')`: as entradas do encaixe, num lugar só.
+- `entradas_do_encaixe(caixas, W, H, conteudo=None, kv_caixas=None, kv_tamanho=None, visivel=None, editados=())`: o que o encaixe da próxima edição lê. `caixas` são as vistas (o texto editado nas linhas dele), com a precisão cheia; `conteudo` vem na ordem das caixas; `tolerancia` é a fração de `derivacao.alinhamento_intencao_tolerancia`.
+- `argumentos_do_encaixe(ent, mexidos, grupos_=(), presos=(), antes=None)`: os argumentos de `normalizar` pelo nome. Só o conteúdo entra na conta, e o membro do grupo fora dele vai em `acompanham`.
+- `editar` monta os argumentos de cada `normalizar` por essas duas funções. Os dois ramos de antes ficam (sem vistas, `atual.update`; com vistas, o deslocamento vai à geometria). As fotos `editar` e `normalizar` de `test_edicao_geometria_foto` dão o mesmo sha.
+
+Motor, `derivacao/proposta.py`: `layout_do_membro(..., encaixe=None)` e `layout_da_familia(..., encaixe=None)`. Com um dict, o arquivo de edição o enche com `entradas_do_encaixe` das caixas que `editar` deixou, antes de `firmar` (é delas que a próxima edição parte). O layout não leva as entradas: `test_rede_da_galeria` fotografa o layout chave a chave. `da_conta = set(conteudo) - set(fundo)` vai igual a `editar` e às entradas.
+
+Tela, `tela/edicao.py`: `Editor._layouts` pede as entradas e a resposta de `/api/familia/previa` ganha `'encaixe'` (`_encaixe_em_json`: `kv_tamanho` em lista; `None` sem layout no arquivo de edição). Fica fora de `membros[].palco` (`hash_dos_layouts`, `test_layout_caracterizacao`) e do estado servido (`test_tela_estado_servido`).
+
+Página, `tela/tela.js`:
+- bloco ESPELHO: `normalizar` (porte passo a passo: as duas passadas, `mais_perto_primeiro` com a ordem de tuplas do Python, `a_frente`, `perto_de`, `linha_do_kv`, presos e grupo), `argumentosDoEncaixe` e `guiaDoArraste(ent, ids, fx, fy)`. O valor do alinhado sai sem as 4 casas, porque só desenha;
+- fora do bloco: `encaixeDaPrevia` (null com a prévia pedindo, com falha, com a quebra esperando, com a prévia devida, ou de outra família ou outro arquivo) e `guiaDoMotor`. Em `aoMover`, `guias(a.g, guiaDoMotor(a.ids, dx, dy, a.m, melhor), a.m)`. O nó arrastado continua no encaixe leve (`encaixar`), e `moverPor` grava o mesmo. `guiaDoArraste` devolve null quando nenhum arrastado é conteúdo do motor (grafismo, foto, fundo): o motor não o encaixa, ele fica onde o encaixe leve o deixou, e `guiaDoMotor` mostra a guia do encaixe leve. `guiaComLeve(motor, leve)`, no bloco, junta as duas eixo a eixo: a linha do motor onde ele encaixa, a leve no outro eixo (o nó fica onde o encaixe leve o deixou).
+- Presos e os outros grupos não vão: no mover, `intencoes` tira o eixo que andou, e no eixo parado `a_frente` barra o encaixe. Medido nos arrastes da cadeia.
+
+Testes:
+- `apoio/encaixe.py` (novo): a cópia do gerador de `normalizar` da foto, presa a `FOTOS['normalizar']` lido por AST (um teste não importa outro); os casos de linha igual (o par que já divide a linha e `linha_do_kv`, que o gerador da foto não alcança); e a cadeia (edições de partida e um arraste em fração de 6 casas).
+- `test_tela_espelho.py`: as chaves novas do bloco, a guia num lugar só da página, as chaves declaradas no motor e lidas no bloco, a cópia do gerador com o sha da foto, `normalizar` igual nos 500 casos da foto e nos 500 de linha igual (os mesmos floats), a cadeia de 1500 arrastes contra `editar` inteiro (o null do espelho exatamente nos arrastes fora do conteúdo, em que `editar` não encaixa nada), `guiaComLeve` eixo a eixo e a guarda de `encaixeDaPrevia` lida na fonte (a prévia pronta, sem falha, sem quebra esperando, sem prévia devida, da família e do arquivo do palco) e os presos que não mudam o mover.
+- `test_tela_grupo.py`: as entradas da prévia mais um mover dão os alinhados da prévia; no Chromium, a guia que aparece antes de soltar a garrafa perto do copo (dois sujeitos, fora do encaixe leve) é a linha em que o motor a encaixa. Com o `tela.js` de antes, a prova falha com `([], [726.0])`.
+- 10 mutações no porte: tirar o sentido, a linha que já coincide, o KV primeiro, `linha_do_kv`, o empate pelos ids, a distância na ordem, os presos ou o grupo inteiro faz algum teste cair. A linha que já coincide e `linha_do_kv` só caem nos casos de linha igual. Trocar a ordem da conta do centro não cai (diferença de um bit).
+
+Fica fora, de propósito:
+- O canto (escalar), a barrinha (esticar) e as setas continuam sem a guia do motor durante o gesto.
+- As entradas saem das caixas de antes de `firmar`, que é de onde o motor encaixa. Quando `firmar` leva de volta ao quadro um vizinho alinhado nele (o texto editado de um elemento alinhado na margem, com a tinta centrada), a guia fica na linha de antes de `firmar`, onde o arrastado vai parar, e não na borda que o palco mostra. Isso vem do motor e já acontecia: antes, a guia leve mostrava a borda do palco e o elemento parava fora dela. Firmar dentro de `editar`, antes do encaixe da edição seguinte, muda o layout gravado e fica para uma decisão própria.
+- No texto editado, o motor mede `vistas(geo + dx)` e a página `vistas(geo) + dx`: diferença de um bit, que só vira uma linha empatada nessa ordem.
+
+Suíte inteira: 5508 passed, 9 skipped, 15 xfailed, sem falha, em 2h12. Uma rodada anterior foi parada no meio para entrar a guia leve eixo a eixo; depois dela os testes da guia deram 59 passed e 2 xfailed.
+
 ## 0.46.5: a pilha da galeria (nº277)
 
 Caso: a entrega 6 do plano `plano-c11-2026-12-22.md`. Nada muda para o DA. O Duda respondeu à pergunta 3 do plano: a pilha mantém a regra byte a byte, sem simplificar o laço da volta do fundo.

@@ -221,7 +221,207 @@
       });
       return { medidas: medidas, erros: erros };
     }
-    return { resolver: resolver, geometria: geometria, designDe: designDe, vistasDoDesign: vistasDoDesign,
+    /* o encaixe do motor depois de uma edicao (vapt/layout/edicao.py normalizar), para a linha guia do arraste mostrar
+       a linha em que o Vapt vai encaixar o elemento quando o DA soltar. A conta e a do Python, passo a passo e
+       na mesma ordem das operacoes, para dar os mesmos floats: as duas passadas (o alinhamento do KV primeiro), a
+       linha mais perto primeiro com o empate pelos ids, o par que ja divide uma linha fica, a linha deixada para tras
+       nao puxa (antes), o grupo anda inteiro e o preso no quadro nao anda. p: os argumentos pelo nome, os mesmos de
+       normalizar (argumentosDoEncaixe), mais tolerancia, a fracao do lado maior que o motor le de limites. As caixas
+       sao objetos {id: [x0, y0, x1, y1]}; presos, pares [id, eixo]. O valor de cada alinhado sai sem as 4 casas do
+       motor: a linha so desenha, e o round do Python (o decimal exato, empate para o par) nao tem igual direto no JS */
+    const LINHAS_DO_EIXO = { x: [['esquerda', 0, null], ['centro', 0, 2], ['direita', 2, null]],
+      y: [['topo', 1, null], ['meio', 1, 3], ['base', 3, null]] };
+    const EIXOS_DO_ENCAIXE = ['x', 'y'];
+    // a folga numerica do motor para duas linhas no mesmo valor (vapt/layout/edicao.py IGUAL)
+    const LINHA_IGUAL = 1e-6;
+    function tem(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+    function linhaDe(c, eixo, nome) {
+      const l = LINHAS_DO_EIXO[eixo];
+      for (let i = 0; i < l.length; i++) {
+        // a soma e depois a metade, como o motor: a outra ordem muda o ultimo bit e vira o teste de "<= tol"
+        if (l[i][0] === nome) return l[i][2] === null ? c[l[i][1]] : (c[l[i][1]] + c[l[i][2]]) * 0.5;
+      }
+      throw new Error(nome);
+    }
+    function deslocarNoEixo(c, eixo, d) {
+      return eixo === 'x' ? [c[0] + d, c[1], c[2] + d, c[3]] : [c[0], c[1] + d, c[2], c[3] + d];
+    }
+    /* a ordem das tuplas do Python: numero com numero, texto com texto pelo codigo de cada caractere (o sort e o <
+       do JS, nunca localeCompare), lista com lista item a item */
+    function compararTuplas(a, b) {
+      for (let i = 0; i < Math.min(a.length, b.length); i++) {
+        const x = a[i];
+        const y = b[i];
+        if (Array.isArray(x)) {
+          const c = compararTuplas(x, y);
+          if (c) return c;
+        } else if (x < y) return -1;
+        else if (x > y) return 1;
+      }
+      return a.length - b.length;
+    }
+    function menorTupla(lista) { return lista.slice().sort(compararTuplas)[0]; }
+    // a chave do par (id, eixo) num Set: o id do elemento nunca tem o caractere zero
+    function parDoEixo(k, eixo) { return k + '\u0000' + eixo; }
+    function normalizar(p) {
+      const tol = p.tolerancia * Math.max(p.W, p.H);
+      const tolKv = p.kv_tamanho ? p.tolerancia * Math.max(p.kv_tamanho[0], p.kv_tamanho[1]) : null;
+      const kv = p.kv_caixas || null;
+      const presos = new Set((p.presos || []).map(function (x) { return parDoEixo(x[0], x[1]); }));
+      const antes = p.antes || null;
+      const caixas = new Map();
+      Object.keys(p.caixas).sort().forEach(function (k) { caixas.set(k, p.caixas[k].slice()); });
+      const junto = new Map();
+      Object.keys(p.acompanham || {}).sort().forEach(function (k) {
+        if (!caixas.has(k)) junto.set(k, p.acompanham[k].slice());
+      });
+      const grupoDe = new Map();
+      (p.grupos || []).forEach(function (g) { g.forEach(function (k) { grupoDe.set(k, g.slice()); }); });
+      const meus = function (k) { return grupoDe.get(k) || [k]; };
+      // o que anda nesta edicao: o mexido e o grupo dele; o resto fica (decisao 185)
+      const andam = new Set(p.mexidos);
+      p.mexidos.forEach(function (m) { meus(m).forEach(function (x) { andam.add(x); }); });
+      const feitos = new Set();
+      const alinhados = [];
+      function aFrente(m, o, eixo, n) {
+        if (!antes || !tem(antes, m)) return true;
+        const v0 = linhaDe(antes[m], eixo, n);
+        const andou = linhaDe(caixas.get(m), eixo, n) - v0;
+        const falta = linhaDe(caixas.get(o), eixo, n) - v0;
+        return Math.abs(andou) > LINHA_IGUAL && Math.abs(falta) > LINHA_IGUAL && (andou > 0) === (falta > 0);
+      }
+      function pertoDe(m, o, eixo) {
+        const difs = LINHAS_DO_EIXO[eixo].map(function (l) {
+          return [Math.abs(linhaDe(caixas.get(m), eixo, l[0]) - linhaDe(caixas.get(o), eixo, l[0])), l[0]];
+        });
+        if (difs.some(function (x) { return x[0] <= LINHA_IGUAL; })) return [];
+        return difs.filter(function (x) { return x[0] <= tol && aFrente(m, o, eixo, x[1]); });
+      }
+      function preso(k, eixo) { return meus(k).some(function (x) { return presos.has(parDoEixo(x, eixo)); }); }
+      function encaixarNoMotor(anda, fica, eixo, nome) {
+        if (preso(anda, eixo) || feitos.has(parDoEixo(anda, eixo))) return;
+        const valor = linhaDe(caixas.get(fica), eixo, nome);
+        const d = valor - linhaDe(caixas.get(anda), eixo, nome);
+        meus(anda).forEach(function (k) {
+          [caixas, junto].forEach(function (onde) {
+            if (onde.has(k)) onde.set(k, deslocarNoEixo(onde.get(k), eixo, d));
+          });
+          feitos.add(parDoEixo(k, eixo));
+        });
+        alinhados.push({ elementos: [anda, fica], eixo: eixo, linha: nome, valor: valor });
+      }
+      function doKv(m, o, eixo, perto) {
+        if (!(kv && tolKv !== null && tem(kv, m) && tem(kv, o))) return [];
+        return perto.filter(function (x) {
+          return Math.abs(linhaDe(kv[m], eixo, x[1]) - linhaDe(kv[o], eixo, x[1])) <= tolKv;
+        });
+      }
+      function linhaDoKv(k, eixo, fica) {
+        if (!(kv && tolKv !== null)) return false;
+        const grupo = meus(k);
+        return grupo.some(function (g) {
+          if (!caixas.has(g) || !tem(kv, g)) return false;
+          return Array.from(caixas.keys()).some(function (x) {
+            if (x === fica || grupo.indexOf(x) >= 0 || !tem(kv, x)) return false;
+            return LINHAS_DO_EIXO[eixo].some(function (l) {
+              return Math.abs(linhaDe(caixas.get(g), eixo, l[0]) - linhaDe(caixas.get(x), eixo, l[0])) <= LINHA_IGUAL &&
+                Math.abs(linhaDe(kv[g], eixo, l[0]) - linhaDe(kv[x], eixo, l[0])) <= tolKv;
+            });
+          });
+        });
+      }
+      // o mexido com cada vizinho que nao anda com ele, na ordem do sorted do Python
+      const pares = [];
+      const vizinhos = Array.from(caixas.keys()).sort().filter(function (o) { return !andam.has(o); });
+      Array.from(new Set(p.mexidos)).sort().forEach(function (m) {
+        if (!caixas.has(m)) return;
+        vizinhos.forEach(function (o) { EIXOS_DO_ENCAIXE.forEach(function (eixo) { pares.push([m, o, eixo]); }); });
+      });
+      // a linha mais perto primeiro, e o empate pelos ids: a ordem sai das posicoes atuais, uma vez por passada
+      function maisPertoPrimeiro(lista) {
+        const cands = [];
+        pares.forEach(function (x) {
+          const perto = lista(x[0], x[1], x[2]);
+          if (!perto.length) return;
+          const mn = menorTupla(perto);
+          cands.push([mn[0], x[2], mn[1], [x[0], x[1]].sort(), x[0], x[1]]);
+        });
+        return cands.sort(compararTuplas).map(function (c) { return [c[4], c[5], c[1]]; });
+      }
+      // 1a passada: o alinhamento do KV vence, o mexido volta para a linha do outro
+      maisPertoPrimeiro(function (m, o, eixo) { return doKv(m, o, eixo, pertoDe(m, o, eixo)); }).forEach(function (x) {
+        const noKv = doKv(x[0], x[1], x[2], pertoDe(x[0], x[1], x[2]));
+        if (noKv.length) encaixarNoMotor(x[0], x[1], x[2], menorTupla(noKv)[1]);
+      });
+      // 2a passada: o resto, com as posicoes da primeira
+      maisPertoPrimeiro(function (m, o, eixo) {
+        return doKv(m, o, eixo, pertoDe(m, o, eixo)).length ? [] : pertoDe(m, o, eixo);
+      }).forEach(function (x) {
+        const perto = pertoDe(x[0], x[1], x[2]);
+        if (!perto.length || doKv(x[0], x[1], x[2], perto).length || linhaDoKv(x[0], x[2], x[1])) return;
+        encaixarNoMotor(x[0], x[1], x[2], menorTupla(perto)[1]);
+      });
+      const saida = {};
+      caixas.forEach(function (c, k) { saida[k] = c; });
+      junto.forEach(function (c, k) { saida[k] = c; });
+      return { caixas: saida, alinhados: alinhados };
+    }
+    /* os argumentos de normalizar a partir das entradas do encaixe que a previa manda (vapt/layout/edicao.py
+       entradas_do_encaixe e argumentos_do_encaixe): so as caixas de conteudo entram na conta, e o membro do grupo fora
+       dela anda junto. ent le so as chaves de CHAVES_DO_ENCAIXE */
+    function argumentosDoEncaixe(ent, mexidos, grupos, presos, antes) {
+      const dentro = new Set(ent.conteudo);
+      const so = {};
+      Object.keys(ent.caixas).forEach(function (k) { if (dentro.has(k)) so[k] = ent.caixas[k]; });
+      const junto = {};
+      grupos.forEach(function (g) {
+        g.forEach(function (k) { if (tem(ent.caixas, k) && !tem(so, k)) junto[k] = ent.caixas[k]; });
+      });
+      return { caixas: so, mexidos: mexidos, W: ent.largura, H: ent.altura, tolerancia: ent.tolerancia,
+        kv_caixas: ent.kv_caixas, kv_tamanho: ent.kv_tamanho, grupos: grupos, acompanham: junto, presos: presos,
+        antes: antes };
+    }
+    /* o encaixe que o motor faz no mover do arraste (vapt/layout/edicao.py editar, a ultima edicao): ids andam fx, fy
+       (as fracoes que a pagina grava, ja com o encaixe leve) vezes o W e o H do motor, como aplicar faz, e normalizar
+       roda sobre as entradas. O grupo da edicao e a lista dela. Os presos ficam vazios: o mover tira do quadro os eixos
+       em que anda, e no eixo parado o motor nao encaixa (antes), entao os presos nunca mudam o encaixe do mover */
+    function encaixeDoArraste(ent, ids, fx, fy) {
+      const dx = fx * ent.largura;
+      const dy = fy * ent.altura;
+      const mexidos = ids.filter(function (k) { return tem(ent.caixas, k); });
+      const caixas = {};
+      const antes = {};
+      Object.keys(ent.caixas).forEach(function (k) { caixas[k] = ent.caixas[k]; });
+      mexidos.forEach(function (k) {
+        const c = ent.caixas[k];
+        antes[k] = c;
+        caixas[k] = [c[0] + dx, c[1] + dy, c[2] + dx, c[3] + dy];
+      });
+      const agora = { largura: ent.largura, altura: ent.altura, tolerancia: ent.tolerancia, conteudo: ent.conteudo,
+        caixas: caixas, kv_caixas: ent.kv_caixas, kv_tamanho: ent.kv_tamanho };
+      return normalizar(argumentosDoEncaixe(agora, mexidos, mexidos.length > 1 ? [mexidos] : [], [], antes));
+    }
+    /* a linha guia do arraste: a linha de cada eixo em que o motor vai encaixar o elemento ou o grupo, no formato de
+       guias ({x: {valor}, y: {valor}}, null no eixo sem encaixe). O grupo encaixa uma vez por eixo. null quando
+       nenhum dos ids e conteudo do motor (grafismo, foto, fundo): o motor nao os encaixa, eles ficam onde o encaixe
+       leve da pagina os deixou, e a guia certa e a do encaixe leve */
+    function guiaDoArraste(ent, ids, fx, fy) {
+      if (!ids.some(function (k) { return tem(ent.caixas, k) && ent.conteudo.indexOf(k) >= 0; })) return null;
+      const melhor = { x: null, y: null };
+      encaixeDoArraste(ent, ids, fx, fy).alinhados.forEach(function (a) {
+        melhor[a.eixo] = { valor: a.valor, linha: a.linha, elementos: a.elementos };
+      });
+      return melhor;
+    }
+    /* a guia que a pagina desenha: a do motor em cada eixo em que ele encaixa. No eixo em que o motor nao encaixa, o
+       no fica onde o encaixe leve o deixou, e a guia desse eixo e a do encaixe leve (leve). motor null (nenhum
+       arrastado no conteudo do motor): so a leve */
+    function guiaComLeve(motor, leve) {
+      if (!motor) return leve;
+      return { x: motor.x || leve.x, y: motor.y || leve.y };
+    }
+    return { normalizar: normalizar, argumentosDoEncaixe: argumentosDoEncaixe, guiaDoArraste: guiaDoArraste,
+      guiaComLeve: guiaComLeve, resolver: resolver, geometria: geometria, designDe: designDe, vistasDoDesign: vistasDoDesign,
       pendenciasP2: pendenciasP2, membros: membros, tamanhoDe: tamanhoDe, tamanhoXY: tamanhoXY,
       faixaDoEixo: faixaDoEixo, faixaDoFator: faixaDoFator, naFaixa: naFaixa, fracao: fracao,
       DIGITADOS_APARAR: DIGITADOS_APARAR, interpretarFormatos: interpretarFormatos, observacaoLimpa: observacaoLimpa };
@@ -7633,6 +7833,24 @@
     });
     return melhor;
   }
+  /* as entradas do encaixe do motor da ultima previa (vapt/layout/edicao.py entradas_do_encaixe), so quando
+     ela e a das edicoes que o rascunho tem, da familia e do arquivo do palco. Fora disso (a previa a caminho ou com
+     falha, a quebra de linha esperando a previa, a previa devida), null: a guia fica a do encaixe leve */
+  function encaixeDaPrevia() {
+    const p = ed.previa;
+    if (!p || !p.encaixe || raiz.dataset.previa !== 'pronta' || ed.previaFalhou || ed.esperaQuebra ||
+        ed.previaDevida) return null;
+    return p.familia === vista.familia && p.arquivo_de_edicao === vista.formato ? p.encaixe : null;
+  }
+  /* a linha guia do arraste e a do motor: o encaixe que o Vapt faz quando o DA soltar (decisao 168), com o KV
+     primeiro, o grupo inteiro e o sentido do arraste. dx, dy: o arraste em px do palco, ja com o encaixe leve, nas
+     fracoes que moverPor grava. O no arrastado continua no encaixe leve; so a linha muda. Sem as entradas, com o
+     arrastado fora do conteudo do motor ou no eixo em que o motor nao encaixa, a guia do encaixe leve (melhor) */
+  function guiaDoMotor(ids, dx, dy, m, melhor) {
+    const ent = encaixeDaPrevia();
+    if (!ent) return melhor;
+    return ESPELHO.guiaComLeve(ESPELHO.guiaDoArraste(ent, ids, fracao(dx / m.largura), fracao(dy / m.altura)), melhor);
+  }
   function guias(g, melhor, m) {
     g.mundo.querySelectorAll('.guia').forEach(function (x) { x.remove(); });
     const meio = 0.5 / g.k();
@@ -7786,7 +8004,7 @@
       const melhor = encaixar(a.m, a.ids, [c[0] + dx, c[1] + dy, c[2] + dx, c[3] + dy]);
       if (melhor.x) dx += melhor.x.d;
       if (melhor.y) dy += melhor.y.d;
-      guias(a.g, melhor, a.m);
+      guias(a.g, guiaDoMotor(a.ids, dx, dy, a.m, melhor), a.m);
       a.dx = dx;
       a.dy = dy;
       a.nos.forEach(function (n) { n.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; });

@@ -639,6 +639,42 @@ def normalizar(caixas, mexidos, W, H, kv_caixas=None, kv_tamanho=None, grupos=()
     return caixas, alinhados
 
 
+# as entradas do encaixe que a pagina recebe na previa (vapt.tela.edicao.Editor.previa, chave 'encaixe'). Um lugar so:
+# editar monta os argumentos de normalizar a partir delas (argumentos_do_encaixe), e o espelho da tela (tela.js,
+# ESPELHO.argumentosDoEncaixe) le so estas chaves. Uma chave a mais ou a menos aqui quebra o teste de paridade
+# (test_tela_espelho) antes de chegar ao DA
+CHAVES_DO_ENCAIXE = ('largura', 'altura', 'tolerancia', 'conteudo', 'caixas', 'kv_caixas', 'kv_tamanho')
+
+
+def entradas_do_encaixe(caixas, W, H, conteudo=None, kv_caixas=None, kv_tamanho=None, visivel=None, editados=()):
+    """O que o encaixe da proxima edicao le, depois das edicoes que levaram as caixas ate aqui (CHAVES_DO_ENCAIXE):
+    'largura' e 'altura' (W e H do formato, os do motor), 'tolerancia' (a fracao do lado maior, a de tolerancia),
+    'conteudo' (os ids que entram na conta, na ordem das caixas; None: todos), 'caixas' ({id: caixa como o DA a ve},
+    vistas: o texto editado nas linhas dele), 'kv_caixas' e 'kv_tamanho'. editar le estas mesmas entradas a cada
+    edicao; a previa as manda a pagina, e a linha guia do arraste roda o mesmo encaixe sobre elas. caixas: as do
+    formato W x H, em px, sem os apagados."""
+    vis = vistas(caixas, visivel, editados)
+    return {'largura': W, 'altura': H,
+            'tolerancia': float(limites.valor('derivacao.alinhamento_intencao_tolerancia')),
+            'conteudo': [k for k in caixas if conteudo is None or k in conteudo],
+            'caixas': {k: list(v) for k, v in vis.items()},
+            'kv_caixas': kv_caixas,
+            'kv_tamanho': None if kv_tamanho is None else tuple(kv_tamanho)}
+
+
+def argumentos_do_encaixe(ent, mexidos, grupos_=(), presos=(), antes=None):
+    """Os argumentos de normalizar (pelo nome) a partir das entradas do encaixe (entradas_do_encaixe): so as caixas de
+    conteudo entram na conta, e o membro do grupo fora dela anda junto (acompanham). A tolerancia sai de limites
+    dentro de normalizar, a mesma fracao de ent['tolerancia']."""
+    caixas = ent['caixas']
+    dentro = set(ent['conteudo'])
+    so = {k: v for k, v in caixas.items() if k in dentro}
+    junto = {k: caixas[k] for g in grupos_ for k in g if k in caixas and k not in so}
+    return {'caixas': so, 'mexidos': mexidos, 'W': ent['largura'], 'H': ent['altura'], 'kv_caixas': ent['kv_caixas'],
+            'kv_tamanho': ent['kv_tamanho'], 'grupos': grupos_, 'acompanham': junto, 'presos': presos,
+            'antes': antes}
+
+
 def editar(caixas, edicoes, W, H, quadros=None, borda=(), conteudo=None, kv_caixas=None, kv_tamanho=None,
            visivel=None, mestre_caixas=None):
     """As edicoes do DA no formato W x H, uma a uma, cada uma com a intencao de alinhamento na hora dela (decisao
@@ -679,22 +715,23 @@ def editar(caixas, edicoes, W, H, quadros=None, borda=(), conteudo=None, kv_caix
             continue
         ate_aqui = edicoes[:n + 1]
         gs = grupos(ate_aqui)
-        so = {k: v for k, v in atual.items() if conteudo is None or k in conteudo}
-        junto = {k: atual[k] for g in gs for k in g if k in atual and k not in so}
         presos = {(k, i['eixo']) for i in intencoes(ate_aqui) for k in i['elementos']}
-        if visivel is None or not textos:
-            norm, alinhados = normalizar(so, mx, W, H, kv_caixas, kv_tamanho, grupos=gs, acompanham=junto,
-                                         presos=presos, antes={k: antes[k] for k in mx if k in antes})
+        # as mesmas entradas que a previa manda a pagina (entradas_do_encaixe): a linha guia do arraste e este encaixe
+        # leem o mesmo, e a paridade fica na construcao
+        com_vistas = visivel is not None and bool(textos)
+        ent = entradas_do_encaixe(atual, W, H, conteudo, kv_caixas, kv_tamanho, visivel if com_vistas else None,
+                                  textos)
+        de_antes = {k: antes[k] for k in mx if k in antes}
+        args = argumentos_do_encaixe(ent, mx, gs, presos,
+                                     vistas(de_antes, visivel, textos) if com_vistas else de_antes)
+        norm, alinhados = normalizar(**args)
+        if not com_vistas:
             atual.update(norm)
             continue
         # 0.9.6: o encaixe mede a caixa que o DA ve (o texto editado nas linhas dele); o deslocamento de cada um vai a
         # caixa de geometria dele (normalizar so desloca)
-        so_v, junto_v = vistas(so, visivel, textos), vistas(junto, visivel, textos)
-        antes_v = vistas({k: antes[k] for k in mx if k in antes}, visivel, textos)
-        norm, alinhados = normalizar(so_v, mx, W, H, kv_caixas, kv_tamanho, grupos=gs, acompanham=junto_v,
-                                     presos=presos, antes=antes_v)
         for k, c in norm.items():
-            ref = so_v.get(k) or junto_v.get(k)
+            ref = args['caixas'].get(k) or args['acompanham'].get(k)
             if ref is None or k not in atual:
                 continue
             dx, dy = c[0] - ref[0], c[1] - ref[1]
