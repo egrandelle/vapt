@@ -144,7 +144,7 @@ class PROCESSENTRY32W(ctypes.Structure):
                 ('th32DefaultHeapID', ctypes.c_size_t), ('th32ModuleID', wintypes.DWORD),
                 ('cntThreads', wintypes.DWORD), ('th32ParentProcessID', wintypes.DWORD),
                 ('pcPriClassBase', wintypes.LONG), ('dwFlags', wintypes.DWORD),
-                ('szExeFile', wintypes.WCHAR * 260)]  # numero-neutro: MAX_PATH da API do Windows
+                ('szExeFile', wintypes.WCHAR * 260)]  # MAX_PATH da API do Windows
 
 
 _INVALIDO = wintypes.HANDLE(-1).value  # INVALID_HANDLE_VALUE
@@ -289,7 +289,7 @@ class _Leitor(threading.Thread):
     def run(self):
         try:
             while True:
-                bloco = self.fluxo.read1(1 << 16)  # numero-neutro: tamanho do bloco de leitura do pipe
+                bloco = self.fluxo.read1(1 << 16)
                 if not bloco:
                     break
                 self.total += len(bloco)
@@ -477,7 +477,7 @@ class PlataformaWindows(Plataforma):
             return _recusado(problema, inicio)
         teto_stdout = int(limites.valor('isolador.stdout_max_bytes'))
         fracao_pico = float(limites.valor('isolador.fracao_pico_memoria'))
-        teto_stderr = 8192  # numero-neutro: tamanho do resumo de diagnostico do stderr, nao decide nada
+        teto_stderr = 8192  # tamanho do resumo de diagnostico do stderr, nao decide nada
 
         try:
             final, extra = preparar_comando(comando, str(self.interpretador()))
@@ -566,7 +566,7 @@ def console_do_windows(k32=None):
     k32.GetConsoleMode.argtypes = (wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD))
     k32.GetConsoleWindow.restype = wintypes.HWND
     for nome, ident in (('entrada', STD_INPUT_HANDLE), ('saida', STD_OUTPUT_HANDLE)):
-        h = k32.GetStdHandle(wintypes.DWORD(ident & 0xFFFFFFFF))  # numero-neutro: DWORD do identificador
+        h = k32.GetStdHandle(wintypes.DWORD(ident & 0xFFFFFFFF))  # o identificador negativo vai como DWORD sem sinal
         if not h:
             return False, 'sem_%s_padrao' % nome
         if k32.GetFileType(h) != FILE_TYPE_CHAR:
@@ -642,7 +642,7 @@ def _classificar(codigo, estourou, pico, mensagens, teto, fracao_pico, stdout, s
     return ResultadoFilho(situacao='ok', **base)
 
 
-# ------------------------------------------------------------------ tela (M7a1): dono do perfil e amarra do Chromium
+# ------------------------------------------------------------------ tela: dono do perfil e amarra do Chromium
 class ConstanteTela(enum.IntEnum):
     """Valores de protocolo do Windows usados pela tela (processthreadsapi.h)."""
     STILL_ACTIVE = 259
@@ -651,7 +651,7 @@ class ConstanteTela(enum.IntEnum):
 
 def _kernel32_tela():
     k32 = _kernel32()
-    tempos = [ctypes.POINTER(wintypes.FILETIME)] * 4  # numero-neutro: criacao, saida, nucleo e usuario
+    tempos = [ctypes.POINTER(wintypes.FILETIME)] * 4  # criacao, saida, nucleo e usuario
     extras = {
         'GetExitCodeProcess': (wintypes.BOOL, [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]),
         'GetProcessTimes': (wintypes.BOOL, [wintypes.HANDLE] + tempos),
@@ -676,7 +676,7 @@ def identidade_do_processo(pid):
         codigo = wintypes.DWORD()
         if not k32.GetExitCodeProcess(h, ctypes.byref(codigo)) or codigo.value != ConstanteTela.STILL_ACTIVE:
             return None
-        criado, saida, nucleo, usuario = (wintypes.FILETIME() for _ in range(4))  # numero-neutro: quatro FILETIME
+        criado, saida, nucleo, usuario = (wintypes.FILETIME() for _ in range(4))
         if not k32.GetProcessTimes(h, ctypes.byref(criado), ctypes.byref(saida), ctypes.byref(nucleo),
                                    ctypes.byref(usuario)):
             return None

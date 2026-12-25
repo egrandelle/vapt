@@ -60,11 +60,11 @@ class Achado:
     def para_json(self):
         return {'origem': self.origem, 'layer_id': self.layer_id, 'campos': sorted(self.campos),
                 'padroes': sorted(self.padroes),
-                'entropia_bits': None if self.entropia_bits is None else round(self.entropia_bits, 3)}  # numero-neutro: arredondamento so de exibicao
+                'entropia_bits': None if self.entropia_bits is None else round(self.entropia_bits, 3)}
 
 
 def entropia_bits(texto):
-    """Entropia de Shannon por caractere, em bits. So medida: nao decide nada neste marco."""
+    """Entropia de Shannon por caractere, em bits. So medida: nao decide nada."""
     if not texto:
         return 0.0
     total = len(texto)

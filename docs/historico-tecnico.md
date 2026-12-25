@@ -2,6 +2,38 @@
 
 Este é o diário técnico de cada versão do Vapt, a mais nova em cima. Ele conta o caso, o que mudou no motor e na tela, os testes, as revisões e a suíte de cada entrega. O contrato de hoje, que diz só o que vale hoje, fica em `docs/contrato.md`. O CHANGELOG fala com o DA, em palavras simples. Quando este diário e o contrato divergem, vale o contrato; quando o contrato e o código divergem, vale o código.
 
+## 0.48.1 (25/12/2026): o motor sem história nos comentários (nº282)
+
+Caso: a segunda entrega do plano `plano-c14-2026-12-24.md`. Nada muda para o DA: mudam só comentários, docstrings, documentos e testes. No motor, 788 comentários e docstrings, em 95 arquivos, contavam a versão, o marco, a data ou o pedido em que a regra entrou. Das 557 marcas `numero-neutro`, 346 não eram pedidas por guarda nenhuma ou repetiam a marca da mesma declaração.
+
+Comentários e docstrings (115 arquivos do motor e `scripts/preparar_ambiente.py`):
+- A etiqueta de história sai e o número de decisão fica: "(0.15.0; decisoes-v1.md, 204)" vira "(decisoes-v1.md, 204)".
+- A frase que contava a mudança vira a regra que vale, lida no código. Onde o motor aceita arquivo gravado por versão velha, o comentário diz a forma do arquivo ("o briefing que ainda traz modo_dados perde o campo no próximo salvar"), e não a versão.
+- O cabeçalho de `tela/estado.py` perde os trechos de história e guarda o mapa das partes. O de `derivacao/galeria.py` perde a origem e as datas e guarda as decisões 97, 133, 135, 164, 166, 168, 202, 216 e 217.
+- Citações que apontavam para a decisão errada saem ou são trocadas: `tela/atos.py` cita 159 e 170; `tela/rascunho.py` e `entrega/portao.py` deixam de citar a 159 no modo de teste; `tela/servidor.py` deixa de citar uma proposta com o número de outra decisão. As respostas numeradas de uma conversa viram "n 225 (b)".
+- `humano.py` diz por que `parametros-entrega` existe ao lado da tela, e `texto/desenho.py` diz que `largura_quebra` só chega da derivação antiga em disco.
+- O vocabulário da regressão, que lê as docstrings, perde 104 palavras e ganha duas, os números 197 e 213.
+
+Marcas `numero-neutro` (557 antes, 211 depois):
+- Saem as 333 que estavam fora de declaração conferida e as 13 repetidas. As que guardavam um porquê que o código não mostra viram comentário comum.
+- As que ficam com motivo que só repetia o código ("idem", "índices da caixa") ganham o fato: o formato, a norma ou o teto.
+
+Guardas:
+- `test_comentarios_sem_historia.py` (novo, puro): lê os comentários e as docstrings das áreas de `AREAS_LIMPAS` e falha nas marcas de sete padrões (versão, marco, item de trabalho, data, processo, pessoa e mudança). As palavras que também falam do tempo da tela (hoje, agora, antes, novo, passa a, passo N) não falham: quem revisa lê. São 10 exceções declaradas, cada uma com motivo, arquivo e trecho, e a que não libera mais nada falha.
+- `test_limites.py`: recusa a marca fora de declaração conferida e a segunda da mesma declaração. `violacoes()` fica igual; um teste confere que as duas leem as mesmas declarações em todos os arquivos do pacote.
+- 94 mutações na cópia, no motor e nas próprias guardas, cada uma desfeita depois, e as 94 derrubam o teste certo.
+
+Provas, fora do repositório:
+- `dev/so_comentarios.py`, da cópia do HEAD 93dbf4b para a árvore da entrega: só comentários e docstrings, nenhum arquivo contra. O código muda só nos dois testes esperados.
+- Duas revisões independentes, só de leitura, leram todos os trechos mudados do motor contra o código e acharam 20 pontos, corrigidos antes da suíte.
+
+Fica fora, de propósito:
+- a história nos comentários da página e dos testes, das próximas duas entregas do C14;
+- os textos em string, que são código: "próximo marco do Vapt" em mensagens do motor e "leitura anterior ao M2" em `ds/__init__.py`;
+- as descrições dos esquemas JSON.
+
+Suíte inteira: 5710 passed, 9 skipped e 15 xfailed, em 2h08, em dois processos, sem falha.
+
 ## 0.48.0 (24/12/2026): o contrato sem versão e o histórico técnico (nº281)
 
 Caso: a primeira entrega do plano `plano-c14-2026-12-24.md`. Nada muda para o DA: mudam só documentos, docstrings, comentários e testes. O `docs/m1-interfaces.md` misturava o contrato de hoje com o diário de cada versão (77% das linhas eram diário), e o porquê das decisões só existia no `decisoes-v1.md`, fora do repositório.

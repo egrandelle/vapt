@@ -1,26 +1,26 @@
 # -*- coding: utf-8 -*-
-"""Texto como imagem por decisao do DA (0.9.1): o KV tem texto vivo, mas a agencia nunca recebeu o arquivo da fonte.
+"""Texto como imagem por decisao do DA: o KV tem texto vivo, mas a agencia nunca recebeu o arquivo da fonte.
 
 O DA declara na tela, por face que falta (o nome PostScript do PSD), "Nao tenho esta fonte: usar o texto como imagem"
 (ato texto_como_imagem do passo 1, vapt.tela.atos; comando COMANDO em humano.ATOS_DA_TELA, so pelo Disparo da
 tela). A declaracao fica em briefing/texto-como-imagem.json (texto-como-imagem/1), que so a instrucao das skills
-proibe ao Claude, como todo briefing/** (decisao n 226, 03/12/2026: o gancho PreToolUse saiu; risco declarado).
+proibe ao Claude, como todo briefing/** (decisao n 226: o Vapt nao tem gancho; risco declarado).
 
 Regras:
   - a conferencia de fontes (fontes/conferencia.json) continua a fonte unica: aplicar() rebaixa a aviso, nos pares
     (camada, nome PostScript) sem face e com tinta, os motivos arquivo_faltando, nome_ps_sem_par e face_divergente da
     face declarada, poe o motivo texto_como_imagem e a decisao texto_como_imagem_do_da, e grava o bloco
     texto_como_imagem com as camadas que vao como imagem. Derivacao, render, tela e entrega leem essa lista (camadas);
-  - a face declaravel e a que nao tem arquivo, ou tem um arquivo que nao confere (revisao do 0.9.1: o arquivo de outra
-    versao, com largura divergente ou glifo faltando, deixava o DA sem saida). A declaracao rebaixa todo motivo
+  - a face declaravel e a que nao tem arquivo, ou tem um arquivo que nao confere (o de outra versao, com
+    largura divergente ou glifo faltando): sem isso o DA ficaria sem saida. A declaracao rebaixa todo motivo
     bloqueante dos pares da camada atingida;
   - a camada vai inteira: os outros trechos dela (outras faces) tambem deixam de bloquear, porque o Chromium nao
     desenha mais essa camada. Mas so a face declarada vira decisao do DA na segunda passada do laudo: a outra face
     continua faltando na tela. Os motivos das camadas sem declaracao continuam bloqueando;
-  - a declaracao vale para o KV em que foi feita (kv_sha256, o PSD de entrada/kv/; revisao do 0.9.1: o laudo.json
-    muda a cada leitura, pelos recursos medidos, e nao serve de ancora) e so enquanto a face nao confere: o arquivo que
-    chega e confere faz a face voltar a valer, e o nome vai para caidas (a tela avisa). O arquivo que chega e nao
-    confere deixa a declaracao valendo. O motor nunca reescreve o arquivo do DA; tirar a declaracao e outro clique;
+  - a declaracao vale para o KV em que foi feita (kv_sha256, o PSD de entrada/kv/; o laudo.json muda a cada leitura,
+    pelos recursos medidos, e nao serve de ancora) e so enquanto a face nao confere: o arquivo que chega e confere faz a
+    face voltar a valer, e o nome vai para caidas (a tela avisa). O arquivo que chega e nao confere deixa a declaracao
+    valendo. O motor nunca reescreve o arquivo do DA; tirar a declaracao e outro clique;
   - aplicar() guarda no bloco o que rebaixou (rebaixados), e remover() desfaz exatamente: o ato reaplica sem rodar o
     Chromium de novo (reaplicar), refaz a segunda passada do laudo e o design system e renova as fases que estavam em
     dia, como o ato de spec da tela;

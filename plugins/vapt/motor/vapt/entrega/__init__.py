@@ -1,6 +1,5 @@
 # -*- coding: utf-8 -*-
-"""vapt aprovar, vapt entregar e vapt conferir-entrega (M6, arquitetura-v1.md, 9.7; decisoes-v1.md, 138, 139
-e 142).
+"""vapt aprovar, vapt entregar e vapt conferir-entrega (arquitetura-v1.md, 9.7; decisoes-v1.md, 138, 139 e 142).
 
     vapt aprovar --job <pasta> --formato <id> [--formato <id> ...]
     vapt entregar --job <pasta>
@@ -9,7 +8,7 @@ e 142).
         [--cor-de-achatamento #rrggbb] [--borda-1px sim|nao] [--limpar <campo> ...]
 
 aprovar, entregar e parametros-entrega so partem do DA, num terminal interativo (vapt.humano recusa os tres sem
-console do DA; as skills instruem o Claude a nunca roda-los, decisao n 226, 03/12/2026: o gancho PreToolUse saiu).
+console do DA; as skills instruem o Claude a nunca roda-los, decisao n 226: nenhum gancho os barra).
 conferir-entrega so le e qualquer um roda, o Claude inclusive.
 
 "parametros-entrega" grava as decisoes do DA por formato em parametros/entrega.json (vapt.entrega.parametros): o
@@ -21,7 +20,7 @@ do job e grava. Giro, achatamento e borda entram nos parametros do encoder: muda
 rotacao; a origem do briefing fica para o entregar), gera o arquivo final de cada um (vapt.entrega.codificar), grava
 a previa em entrega/previa/ e pede uma confirmacao so, sem resposta padrao. Com o sim, confere tudo de novo com a trava
 do job e grava um registro por formato em briefing/aprovacao.json (vapt.entrega.aprovacao). O roteiro e o do
-nucleo comum (vapt.entrega.nucleo_aprovar), o mesmo do ato de aprovar da tela (M7b, B4); o comando fica so para a
+nucleo comum (vapt.entrega.nucleo_aprovar), o mesmo do ato de aprovar da tela; o comando fica so para a
 Trezion e para os testes, e o DA aprova na tela.
 
 "entregar" roda o portao inteiro em todos os formatos do briefing (vapt.entrega.portao): briefing de origem 'da' com
@@ -138,7 +137,7 @@ def _aprovar(args):
     if not caminhos_do_job.eh_job(pasta):
         return _sem_job('aprovar', pasta)
     formatos = list(dict.fromkeys(args.formato))
-    # o mesmo nucleo do ato de aprovar da tela (M7b, B4): conferir, previa, pergunta sem a trava, confirmar
+    # o mesmo nucleo do ato de aprovar da tela: conferir, previa, pergunta sem a trava, confirmar
     try:
         with estado_do_job.Trava(pasta):
             conf = nucleo_aprovar.conferir(pasta, formatos)

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Render de um formato (M4: a origem), do contrato ao render/<formato>/master.png e ao render.json.
+"""Render de um formato, do contrato ao render/<formato>/master.png e ao render.json.
 
 Passos (arquitetura-v1.md, 4.11 e 9.5):
   1. monta o contrato (vapt.render.contrato) e grava render/<formato>/contrato.json; com bloqueio, para;
@@ -44,7 +44,7 @@ ARQUIVO_PILHAS = Path('render') / 'pilhas.json'
 PASTA_ASSETS = Path('render') / 'assets'
 PASTA_TRABALHO = Path('render') / '.trabalho'
 PASTA_ENTRADA = caminhos_do_job.PREFIXO_ENTRADA
-# 03/12: o formato de familia sem confirmacao fica sem arte (sem_familia_confirmada)
+# decisao 225: o formato de familia sem confirmacao fica sem arte (sem_familia_confirmada)
 MOTIVO_SEM_FAMILIA = vmot.FAMILIA_SEM_CONFIRMACAO
 CODIGOS_FILHO = {CodigoFilho.ARGUMENTOS: 'argumentos', CodigoFilho.RECUSADO: 'recusado', CodigoFilho.MEMORIA: 'memoria',
                  CodigoFilho.AUDITORIA: 'auditoria', CodigoFilho.BUG: 'bug'}
@@ -341,9 +341,9 @@ def varrer_pdfs_no_job(pasta_job):
 # ------------------------------------------------------------------ render do job
 def motivo_da_tinta_fora(fora_da_caixa, editados):
     """O motivo do render que para pela tinta fora da caixa (derivado.tinta_fora_da_caixa), ou None sem tinta fora.
-    O texto editado pelo DA que foi cortado na borda (Linhas do DA, 0.9.4) tem um motivo proprio, que a tela diz ao DA
+    O texto editado pelo DA que foi cortado na borda tem um motivo proprio, que a tela diz ao DA
     (vapt.tela.tarefas.TEXTOS_POR_MOTIVO), e nunca o problema generico. O excesso sobre a caixa medida sem corte
-    na borda (a medida e o render divergem dentro do formato) fica com tinta_fora_da_caixa_validada (revisao 0.9.4)."""
+    na borda (a medida e o render divergem dentro do formato) fica com tinta_fora_da_caixa_validada."""
     if not fora_da_caixa:
         return None
     if all(x['layer_id'] in editados and x.get('cortada_na_regiao') for x in fora_da_caixa):
@@ -356,7 +356,7 @@ _LER = object()  # sem_familia_confirmada le o arquivo do job
 
 def sem_familia_confirmada(pasta, formato, *, briefing=_LER, derivacao=_LER):
     """True quando o formato derivado nao esta numa familia confirmada no briefing, ou sai de uma proposta da galeria
-    (ou da copia da familia) sem a confirmacao do DA: o render nao faz a arte dele (03/12, decisao do Duda; a mesma
+    (ou da copia da familia) sem a confirmacao do DA: o render nao faz a arte dele (decisao 225; a mesma
     regra da entrega, vapt.derivacao.confirmacao.familia_sem_confirmacao e proposta_sem_confirmacao, com as excecoes do
     render: o modo de teste e o briefing sem as familias da tela). A origem nunca cai aqui. briefing e derivacao: o
     briefing e a derivacao/<formato>.json ja lidos (None quando ilegiveis), para quem le uma vez e pergunta por muitos
@@ -383,7 +383,7 @@ def sem_familia_confirmada(pasta, formato, *, briefing=_LER, derivacao=_LER):
 
 
 def montar_contrato(pasta, formato=mod_contrato.FORMATO_ORIGEM, funcoes=None):
-    """(contrato, bloqueios, pede_confirmacao) do formato: o da origem (M4) ou o de um formato derivado (M5)."""
+    """(contrato, bloqueios, pede_confirmacao) do formato: o da origem ou o de um formato derivado."""
     if formato == mod_contrato.FORMATO_ORIGEM:
         return mod_contrato.montar(pasta, funcoes=funcoes)
     from vapt.render import derivado
@@ -427,16 +427,14 @@ def renderizar(pasta_job, *, disparo, aceites=(), plat=None, funcoes=None, guard
 
 def _renderizar(pasta_job, *, disparo, aceites=(), plat=None, funcoes=None, guardar_coberturas=None,
                 formato=mod_contrato.FORMATO_ORIGEM, progresso=None, parar=None):
-    """Renderiza um formato do job: a origem (M4) ou um formato derivado (M5, de derivacao/<formato>.json). disparo:
-    o Disparo que vapt.humano.exigir('render') emitiu depois de conferir o console, ou o da tela preso a este
-    formato (humano.exigir_tela com alvo; M7b, B2): nada mais vale, o disparo so serve uma vez e o selo de outro
-    formato e recusado; aceites: decisoes do DA confirmadas no terminal ou na janela da tela (codigos de
-    pede_confirmacao). Devolve o
-    render.json gravado. ErroRender quando para; nesse caso nao fica master nem render.json novos, nem
-    render/.trabalho.
+    """Renderiza um formato do job: a origem ou um formato derivado (de derivacao/<formato>.json). disparo: o Disparo
+    que vapt.humano.exigir('render') emitiu depois de conferir o console, ou o da tela preso a este formato
+    (humano.exigir_tela com alvo): nada mais vale, o disparo so serve uma vez e o selo de outro formato e recusado;
+    aceites: decisoes do DA confirmadas no terminal ou na janela da tela (codigos de pede_confirmacao). Devolve o
+    render.json gravado. ErroRender quando para; nesse caso nao fica master nem render.json novos, nem render/.trabalho.
 
     guardar_coberturas: pasta fora do job para as coberturas do texto (so a medicao do corpus usa).
-    progresso(etapa) e parar() -> bool (M7b, B1; a tarefa da tela, vapt.tela.tarefas): antes de cada etapa
+    progresso(etapa) e parar() -> bool (a tarefa da tela, vapt.tela.tarefas): antes de cada etapa
     (ETAPAS), parar() verdadeiro corta o render com o motivo "parado" (o selo ja foi gasto, e nada e gravado alem da
     parada); senao, progresso diz a etapa que comeca. A ultima conferencia e depois da composicao, antes de gravar."""
     from vapt import humano
@@ -445,8 +443,8 @@ def _renderizar(pasta_job, *, disparo, aceites=(), plat=None, funcoes=None, guar
     except humano.ErroHumano:
         raise ErroRender('O render só parte de um ato do DA, um clique dele na tela.', 'disparo_sem_conferencia',
                          o_que_fazer=humano.O_QUE_FAZER) from None
-    # 03/12: a arte so sai da familia confirmada; quem pede o render (a tela e o comando) pula o formato antes, e esta
-    # e a ultima trava
+    # decisao 225: a arte so sai da familia confirmada; quem pede o render (a tela e o comando) pula o formato antes, e
+    # esta e a ultima trava
     if sem_familia_confirmada(pasta_job, formato):
         raise ErroRender('O formato está numa família que o DA não confirmou.', MOTIVO_SEM_FAMILIA,
                          o_que_fazer='Confirme a família na tela, clique em Salvar e seguir e peça o render de novo.')
@@ -531,9 +529,9 @@ def _renderizar(pasta_job, *, disparo, aceites=(), plat=None, funcoes=None, guar
         fora_da_caixa = mod_derivado.tinta_fora_da_caixa(contrato['entradas'], saida.get('entradas') or [],
                                                          contrato['formato']['largura'], contrato['formato']['altura'])
         editados = {e['layer_id'] for e in contrato['entradas'] if e['tipo'] == 'texto' and e.get('texto_editado')}
-        # a aprovacao do DA e soberana (0.9.6): o texto editado pelo DA, na familia que ele confirmou olhando o palco,
-        # nunca para o render. O corte na borda e a tinta que difere da medida ficam registrados no render.json (o DA
-        # confere no master, que e o que ele aprova). A tinta fora da caixa de um texto do KV continua parando: e
+        # a aprovacao do DA e soberana (decisao 198): o texto editado pelo DA, na familia que ele confirmou olhando o
+        # palco, nunca para o render. O corte na borda e a tinta que difere da medida ficam registrados no render.json
+        # (o DA confere no master, que e o que ele aprova). A tinta fora da caixa de um texto do KV continua parando: e
         # defeito de medida do motor
         do_da = [x for x in fora_da_caixa if x['layer_id'] in editados]
         fora_da_caixa = [x for x in fora_da_caixa if x['layer_id'] not in editados]
@@ -592,7 +590,7 @@ def _renderizar(pasta_job, *, disparo, aceites=(), plat=None, funcoes=None, guar
         'textos': {'camadas': sum(1 for e in contrato['entradas'] if e['tipo'] == 'texto'),
                    'sharp_pequeno': sum(1 for e in contrato['entradas'] if e['tipo'] == 'texto' and e['sharp_pequeno']),
                    'paginas_pdf': len(paginas),
-                   # o texto editado pelo DA (M7b, A7): as linhas que o render desenhou, com as quebras da medida
+                   # o texto editado pelo DA: as linhas que o render desenhou, com as quebras da medida
                    'editados': [{'entrada': e['id'], 'layer_id': e['layer_id'], 'elemento': e.get('elemento'),
                                  'linhas': mod_texto.linhas_desenhadas(e)}
                                 for e in contrato['entradas'] if e['tipo'] == 'texto' and e.get('texto_editado')]},
@@ -602,7 +600,7 @@ def _renderizar(pasta_job, *, disparo, aceites=(), plat=None, funcoes=None, guar
     if formato != mod_contrato.FORMATO_ORIGEM:
         arq_d = arquivos_do_job.caminho_derivacao(pasta, formato)
         d = arquivos_do_job.ler_derivacao(pasta, formato, exigir=True)
-        # impressao_formato: a do contrato, que e o que o portao e a aprovacao comparam (M7b, A2); o sha do arquivo e o
+        # impressao_formato: a do contrato, que e o que o portao e a aprovacao comparam; o sha do arquivo e o
         # do briefing ficam como registro
         rel['derivacao'] = {'arquivo': caminhos_do_job.derivacao(formato).as_posix(),
                             'sha256': arquivos.sha256_arquivo(arq_d), 'caminho': d['caminho'],

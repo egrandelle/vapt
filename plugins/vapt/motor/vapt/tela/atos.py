@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Os atos do passo 1 da tela, "O que eu li" (M7a, fatia 2; decisoes-v1.md, 159 e 170; proposta do M7, 163 e 166).
+"""Os atos do passo 1 da tela, "O que eu li" (decisoes-v1.md, 159 e 170).
 
 Cada ato e um botao da tela que pede a confirmacao do DA na propria janela (vapt.tela.servidor.Ato): o servidor
 confere os dados antes do dialogo (validar), monta o texto do dialogo com o que sera gravado (texto) e, so depois do
@@ -8,17 +8,16 @@ confere os dados antes do dialogo (validar), monta o texto do dialogo com o que 
     propos para ele (vapt.render.linkados.confirmar);
   - spec_valor: confirmar um valor de spec em rascunho, ou escolher a leitura de um campo com fontes divergentes, so
     entre as pendencias do rascunho gravado (vapt.specs.confirmar.confirmar_da_tela);
-  - spec_valores (0.9.6): os valores de spec que o DA marcou no passo 1, de uma vez, com uma janela que lista cada
+  - spec_valores: os valores de spec que o DA marcou no passo 1, de uma vez, com uma janela que lista cada
     um; uma acao 'confirmar' por valor, igual a do spec_valor (vapt.specs.confirmar.confirmar_lote_da_tela). O
     divergente e o formato com duas medidas ficam fora do lote;
-  - render: o render dos formatos afetados, com uma confirmacao e um selo por formato (vapt.tela.ato_render; M7b,
-    B2);
+  - render: o render dos formatos afetados, com uma confirmacao e um selo por formato (vapt.tela.ato_render);
   - aprovar: a aprovacao dos formatos marcados, com o arquivo final de cada um na janela e o sentido do giro que falta
-    gravado pela mesma confirmacao (vapt.tela.ato_aprovar; M7b, B4);
+    gravado pela mesma confirmacao (vapt.tela.ato_aprovar);
   - texto_como_imagem: o DA nao tem o arquivo de uma fonte do PSD e decide usar o texto das camadas dela como imagem,
-    ou desfaz a decisao (vapt.fontes.como_imagem; 0.9.1);
+    ou desfaz a decisao (vapt.fontes.como_imagem);
   - formatos_digitados: sem folha de spec, o DA escreve a largura e a altura de cada formato em pixels, ou remove um
-    formato da lista dele (vapt.specs.digitados; 0.9.2).
+    formato da lista dele (vapt.specs.digitados).
 Os textos sao do motor, em portugues para o DA, sem comando nem identificador; o que vem do cliente (nome de camada,
 nome de arquivo, texto da folha) a pagina poe so por textContent.
 """
@@ -81,7 +80,7 @@ LOTE_MAX = 500  # numero-neutro: valores de spec num lote (a folha maior dos tes
 
 
 def _lote_de_spec(pasta, dados):
-    """0.9.6: os valores pedidos no lote do passo 1, na ordem do pedido, ou None. dados: {'valor_ids': [ids]}, sem
+    """Os valores pedidos no lote do passo 1, na ordem do pedido, ou None. dados: {'valor_ids': [ids]}, sem
     repeticao, cada um pendente, simples (sem leituras a escolher) e fora do formato com duas medidas (em_lote)."""
     from vapt.tela import estado
     if not isinstance(dados, dict) or set(dados) != {'valor_ids'}:
@@ -98,7 +97,7 @@ def _lote_de_spec(pasta, dados):
 
 
 def _tipos_pedidos(pasta, dados):
-    """0.15.0: (formatos, tipos) do pedido de tipo de arquivo, ou None. dados: {'formatos': [chaves], 'tipos': ['jpg'
+    """(formatos, tipos) do pedido de tipo de arquivo, ou None. dados: {'formatos': [chaves], 'tipos': ['jpg'
     e/ou 'png']}, sem repeticao, cada formato a espera da escolha (a folha dele nao diz o tipo). formatos: os itens de
     estado.formatos_sem_tipo, na ordem do pedido."""
     from vapt.tela import estado
@@ -115,7 +114,7 @@ def _tipos_pedidos(pasta, dados):
     if any(a is None for a in alvos):
         return None
     tipos = [t for t in estado.TIPOS_NA_TELA if t in ts]
-    # revisao da 0.17.3: o formato que ja esta nesses tipos fica fora do pedido. Gravar a mesma escolha de novo troca a
+    # o formato que ja esta nesses tipos fica fora do pedido. Gravar a mesma escolha de novo troca a
     # hora da confirmacao, que entra na impressao do formato, e derrubaria o render e a aprovacao dele sem nada mudar
     if any(a['tipos'] == tipos for a in alvos):
         return None
@@ -165,7 +164,7 @@ def atos_do_job(pasta, conteudo=None):
     def lote_texto(d):
         alvos = _lote_de_spec(pasta, d)
         n = len(alvos)
-        # os formatos ficam so na lista da janela (revisao adversarial da 0.9.6): a frase nao os repete
+        # os formatos ficam so na lista da janela: a frase nao os repete
         return ('Você confirma %s de spec, como %s nas folhas.'
                 % ('1 valor' if n == 1 else '%d valores' % n, 'está' if n == 1 else 'estão'))
 
@@ -185,7 +184,7 @@ def atos_do_job(pasta, conteudo=None):
             # vapt.entrega.codificar: o PNG sem perda vale enquanto cabe no peso maximo; acima dele, o JPEG
             partes.append('O Vapt entrega PNG e passa a JPEG só quando o PNG fica acima do peso máximo.')
         partes.append('A folha de spec não diz o tipo de arquivo %s, e vale a sua escolha.' % ('dele' if um else 'deles'))
-        # 0.17.3: o lote vale tambem para os formatos que ja tinham outra escolha; a janela diz quais trocam, de que
+        # o lote vale tambem para os formatos que ja tinham outra escolha; a janela diz quais trocam, de que
         # tipo, e que a troca muda a impressao do formato (vapt.derivacao.impressao): o render e a aprovacao caem
         trocam = ['%s (era %s)' % (a['nome'], ' e '.join(estado.TIPOS_NA_TELA[t] for t in a['tipos']))
                   for a in alvos if a['tipos']]
@@ -208,7 +207,7 @@ def atos_do_job(pasta, conteudo=None):
         # monta o passo 3 de novo no mesmo dicionario (vapt.tela.servidor, _atualizar)
         atos['familia'] = _ato_da_familia(pasta, conteudo)
         atos['salvar'] = _ato_de_salvar(pasta, conteudo)
-        # decisao 199 (0.10.0): trocar o arquivo de edicao, separar um arquivo em familia propria e junta-lo de volta
+        # decisao 199: trocar o arquivo de edicao, separar um arquivo em familia propria e junta-lo de volta
         atos.update(_atos_da_estrutura(pasta, conteudo))
     return dict(atos, **{
         'linkado': Ato(comando='linkado confirmar', titulo='Confirmar o arquivo do linkado', texto=linkado_texto,
@@ -216,23 +215,23 @@ def atos_do_job(pasta, conteudo=None):
                        validar=lambda d: _linkado(pasta, d) is not None),
         'spec_valor': Ato(comando=confirmar.COMANDO, titulo='Confirmar o valor da spec', texto=spec_texto, sim=SIM,
                           nao=NAO, executar=spec_executar, validar=lambda d: _spec(pasta, d) is not None),
-        # 0.9.6: os valores de spec marcados pelo DA, de uma vez (uma janela, uma acao por valor)
+        # os valores de spec marcados pelo DA, de uma vez (uma janela, uma acao por valor)
         'spec_valores': Ato(comando=confirmar.COMANDO, titulo='Confirmar os valores de spec', texto=lote_texto,
                             sim=SIM, nao=NAO, executar=lote_executar,
                             validar=lambda d: _lote_de_spec(pasta, d) is not None),
-        # 0.15.0: o tipo de arquivo dos formatos cuja folha nao diz (uma janela, uma acao por formato)
+        # o tipo de arquivo dos formatos cuja folha nao diz (uma janela, uma acao por formato)
         'spec_tipos': Ato(comando=confirmar.COMANDO, titulo='Escolher o tipo de arquivo', texto=tipos_texto,
                           sim=SIM, nao=NAO, executar=tipos_executar,
                           validar=lambda d: _tipos_pedidos(pasta, d) is not None),
-        # o render dos formatos afetados (M7b, B2): ato longo, com preparo e um selo por formato
+        # o render dos formatos afetados: ato longo, com preparo e um selo por formato
         'render': ato_render.ato_de_render(pasta),
-        # a aprovacao dos formatos marcados, com o sentido do giro que falta (M7b, B4): ato longo, com preparo
+        # a aprovacao dos formatos marcados, com o sentido do giro que falta: ato longo, com preparo
         'aprovar': ato_aprovar.ato_de_aprovar(pasta),
     })
 
 
 def _ato_texto_como_imagem(pasta):
-    """O ato "texto_como_imagem" do passo 1 (0.9.1): o DA nao tem o arquivo de uma fonte do PSD e decide usar o texto
+    """O ato "texto_como_imagem" do passo 1: o DA nao tem o arquivo de uma fonte do PSD e decide usar o texto
     das camadas dela como imagem, pelos pixels do PSD (vapt.fontes.como_imagem). Dados: {'nome_ps', 'acao'}, com
     acao 'declarar' (so a face que falta agora, com os pixels de toda camada atingida) ou 'desfazer' (so a face
     declarada). O dialogo diz quantas camadas mudam e o efeito; a pagina mostra o nome de cada uma so por textContent."""
@@ -262,7 +261,7 @@ def _ato_texto_como_imagem(pasta):
                     'aqui mesmo, depois.'
                     % (falta, quantas(n), 'vai' if n == 1 else 'vão', 'escala' if n == 1 else 'escalam'))
         if d['nome_ps'] in ((como_imagem.bloco(pasta) or {}).get('caidas') or []):
-            # revisao do 0.9.1: o arquivo que confere ja chegou, e a declaracao so sai do registro
+            # o arquivo que confere ja chegou, e a declaracao so sai do registro
             return ('O arquivo da fonte %s já chegou e confere, e o texto já é texto vivo. A sua decisão de usar o '
                     'texto como imagem sai do registro do job, e nada muda nas peças.' % d['nome_ps'])
         return ('As camadas com a fonte %s voltam a esperar o arquivo da fonte, e o job fica parado nesse ponto até ele '
@@ -276,7 +275,7 @@ def _ato_texto_como_imagem(pasta):
 
 
 def _ato_formatos_digitados(pasta):
-    """O ato "formatos_digitados" do passo 1 (0.9.2): sem folha de spec, o DA escreve a largura e a altura de cada
+    """O ato "formatos_digitados" do passo 1: sem folha de spec, o DA escreve a largura e a altura de cada
     formato em pixels, um ou varios de uma vez, ou remove um da lista (vapt.specs.digitados). Dados: {'acao':
     'acrescentar', 'texto'} ou {'acao': 'remover', 'largura', 'altura'}. O motor confere no pedido e no Confirmar; o
     dialogo diz as medidas como o motor as leu."""
@@ -304,7 +303,7 @@ def _ato_formatos_digitados(pasta):
                 'confirmação.' % nome)
 
     def valido(d):
-        # C3: o pedido que o DA resolve volta com o motivo dele (a mensagem do erro, com a medida). O pedido fora da
+        # o pedido que o DA resolve volta com o motivo dele (a mensagem do erro, com a medida). O pedido fora da
         # forma (dados_invalidos) e recusa de esquema, sem corpo
         from vapt.tela import servidor
         erro = digitados.erro_do_pedido(pasta, d)
@@ -341,9 +340,9 @@ def _ato_da_familia(pasta, conteudo):
     """O ato "Confirmar familia" (decisoes-v1.md, 167): um clique, com a confirmacao na janela, confirma a familia
     inteira como a tela mostra, com a versao escolhida e as edicoes do rascunho. As familias ({id: {'formatos',
     'versoes'}}) sao as do conteudo da tela agora (vapt.tela.estado.montar). A familia com quebra de linha
-    proposta pelo Vapt e ainda nao aprovada e recusada antes do dialogo (M7b, C4). O pedido leva as quebras de
+    proposta pelo Vapt e ainda nao aprovada e recusada antes do dialogo. O pedido leva as quebras de
     linha que a janela mostra, como leva as edicoes (a quebra e edicao da familia, decisoes-v1.md, 171): sem o campo,
-    a janela nao mostra quebra (revisao do C)."""
+    a janela nao mostra quebra."""
     from vapt.tela import rascunho
     from vapt.tela.servidor import Ato
 
@@ -354,7 +353,6 @@ def _ato_da_familia(pasta, conteudo):
             return False
         if familias[d['familia']].get('por_confirmar'):
             # um formato da familia tem valor de spec a espera do DA, sem galeria: a confirmacao seria as cegas
-            # (revisao da correcao dos becos)
             return False
         versoes = familias[d['familia']]['versoes']
         if d['versao'] is None:
@@ -363,13 +361,13 @@ def _ato_da_familia(pasta, conteudo):
         elif not isinstance(d['versao'], str) or d['versao'] not in versoes:
             return False
         if rascunho.por_aprovar({'quebras': rascunho.quebras_gravadas(pasta, d['familia'])}):
-            # a quebra de linha que o Vapt propos espera o clique "Aprovar quebra" do DA (M7b, C4)
+            # a quebra de linha que o Vapt propos espera o clique "Aprovar quebra" do DA
             return False
         # as edicoes, as quebras de linha e a versao que a janela mostra sao as do rascunho gravado: a versao vale so
-        # depois do clique do DA na galeria, que a grava no rascunho (revisao do M7a); a quebra que a gravacao nao
-        # levou nunca e confirmada as cegas (revisao do C). A versao gravada que a galeria nao tem mais (o rascunho da
-        # tela de antes da previa igual ao Salvar, M7b, ou a regular que saiu com a versao a mais, n 216, 4) conta como
-        # a pagina a recebe (rascunho.versao_na_pagina): a partida (a familia volta a 1a e confirma sem clique na
+        # depois do clique do DA na galeria, que a grava no rascunho; a quebra que a gravacao nao levou nunca e
+        # confirmada as cegas. A versao gravada que a galeria nao tem mais (a de um rascunho gravado com
+        # outra galeria, ou a regular que a versao a mais tirou, n 216, 4) conta como a pagina a recebe
+        # (rascunho.versao_na_pagina): a partida (a familia volta a 1a e confirma sem clique na
         # galeria), ou None sem a partida, e a pagina pede um clique na galeria antes. A confirmacao velha para a tela
         # (a de outras pecas) ja saiu, como na pagina (versao_da_pagina)
         return rascunho.edicoes_gravadas(pasta, d['familia']) == d['edicoes'] and \
@@ -379,7 +377,7 @@ def _ato_da_familia(pasta, conteudo):
 
     def ordem_da_versao(familia, vid):
         familias = conteudo.get('familias') or {}
-        # o numero da versao como a galeria da tela mostra (revisao do M7a: o dialogo diz qual versao fica)
+        # o numero da versao como a galeria da tela mostra: o dialogo diz qual versao fica
         for fid in familias[familia]['formatos']:
             gal = ((conteudo.get('previas') or {}).get(fid) or {}).get('galeria') or {}
             v = next((x for x in gal.get('variantes') or [] if x.get('id') == vid), None)
@@ -391,8 +389,8 @@ def _ato_da_familia(pasta, conteudo):
         # a previa da familia como a janela a mostra (a mesma da pagina) e, n 216 (4), o id da versao de onde ela
         # partiu de fato: os cartoes sao da galeria com as quebras do briefing gravado, e a previa, da galeria com as
         # do rascunho; o cartao que a quebra nova tira dela vira a partida. A janela cita e a confirmacao grava esse
-        # id, o layout que o DA viu (sem isto, a janela citava o cartao clicado, e o rascunho gravava um id que a
-        # galeria da previa nao tem, e o "Salvar e seguir" seguinte recusava)
+        # id, o layout que o DA viu (sem isto, a janela citaria o cartao clicado, e o rascunho gravaria um id que a
+        # galeria da previa nao tem, e o "Salvar e seguir" seguinte recusaria)
         from vapt.tela import edicao
         if not callable(conteudo.get('editar')):
             return None, None
@@ -424,14 +422,14 @@ def _ato_da_familia(pasta, conteudo):
         if copiado is not None:
             # decisao 215: o layout copiado nao e uma versao do Vapt (a versao gravada so e a partida da copia)
             na = ' com o layout copiado do %s' % copiado
-        # F3 da critica de 10/12 (S6, sim do Duda em 11/12): "o layout", e "com as suas edicoes" so com edicao ou
-        # quebra; a confirmacao cai tambem sem o DA mexer nesta familia (o passo 1, o 2 ou o Design system mudam)
+        # a frase diz "o layout", e "com as suas edicoes" so com edicao ou quebra. A confirmacao cai tambem sem o DA
+        # mexer nesta familia (o passo 1, o 2 ou o Design system mudam)
         tem_edicao = bool(d['edicoes'] or d.get('quebras')) and copiado is None
         if n == 1:
             return ('O layout desta família fica confirmado%s, como a tela mostra agora%s. %s'
                     % (na, ', com as suas edições' if tem_edicao else '', CAI_A_CONFIRMACAO))
         # decisao 199 (5): a janela "Conferir os N arquivos" lista os arquivos, os que pedem ajuste primeiro. O
-        # arquivo vai pelo nome para o DA, a medida e o giro (revisao da 0.10.0)
+        # arquivo vai pelo nome para o DA, a medida e o giro
         ref = fam.get('arquivo_de_edicao')
         ref = _nomes(conteudo).get(ref, ref)
         com = ' com as suas edições' if tem_edicao else ''
@@ -441,7 +439,7 @@ def _ato_da_familia(pasta, conteudo):
     def executar(disparo, d):
         from vapt.tela import edicao
         fam = conteudo['familias'][d['familia']]
-        # decisao 199 (5; 0.10.0): a impressao da confirmacao leva o arquivo de edicao e o hash do layout de cada
+        # decisao 199 (5): a impressao da confirmacao leva o arquivo de edicao e o hash do layout de cada
         # arquivo como a janela mostra (a mesma previa da pagina)
         # n 216 (4): a confirmacao grava o id de onde a previa partiu de fato, o mesmo que a janela citou
         r, efetiva = previa_e_efetiva(d)
@@ -461,12 +459,12 @@ def _ato_da_familia(pasta, conteudo):
                executar=executar, validar=valido)
 
 
-# o fim da frase do ato "Confirmar a familia" (F3, S6): a confirmacao cai quando a familia muda, pelo DA ou nao
+# o fim da frase do ato "Confirmar a familia": a confirmacao cai quando a familia muda, pelo DA ou nao
 CAI_A_CONFIRMACAO = 'Se ela mudar de novo, volta a pedir a sua confirmação.'
 
 
 def _nomes(conteudo):
-    """{id: nome do arquivo para o DA} (revisao da 0.10.0): a medida e o giro, como o passo 5; nunca o id interno."""
+    """{id: nome do arquivo para o DA}: a medida e o giro, como o passo 5; nunca o id interno."""
     from vapt.tela import estado
     return estado.nomes_da_tela(conteudo)
 
@@ -488,11 +486,11 @@ FALHAS_NA_JANELA = 3  # numero-neutro: os pontos que pedem ajuste citados na jan
 
 
 def _atos_da_estrutura(pasta, conteudo):
-    """Os atos da janela que mudam a estrutura da familia (decisao 199; 0.10.0), cada um com a confirmacao do DA:
+    """Os atos da janela que mudam a estrutura da familia (decisao 199), cada um com a confirmacao do DA:
       - familia_arquivo: "Trocar arquivo de edicao", so na familia sem edicao nem quebra de linha gravada;
       - familia_separar: "Separar em familia propria", um arquivo que nao e o de edicao, na familia de dois ou mais;
-      - familia_juntar: "Juntar de volta", a familia de um arquivo separado volta para a de onde saiu; desde a
-        decisao 208, tambem a familia que a regra do tamanho separou (separado_por_tamanho), com todos os arquivos;
+      - familia_juntar: "Juntar de volta", a familia de um arquivo separado volta para a de onde saiu, e a familia que a
+        regra do tamanho separou (decisao 208, separado_por_tamanho) volta com todos os arquivos;
       - familia_copiar: "Copiar o layout de outra familia" (decisao 215), de uma das familias da mesma orientacao que
         a tela oferece (copiar_de). Dados: {'familia', 'de', 'vista': {'de': {versao, edicoes, quebras}, 'para':
         {...}}}, a vista das duas familias como a pagina as mostra, que tem de ser a do rascunho gravado. A copia que
@@ -519,14 +517,13 @@ def _atos_da_estrutura(pasta, conteudo):
         fam = familia(d, 'arquivo')
         if fam is None or d['arquivo'] not in fam['formatos'] or d['arquivo'] == fam.get('arquivo_de_edicao'):
             return False
-        # so sem edicao: as edicoes sao fracoes do arquivo de edicao, e nunca mudam de base (resposta 2 do Duda)
+        # so sem edicao: as edicoes sao fracoes do arquivo de edicao, e nunca mudam de base
         return not rascunho.edicoes_gravadas(pasta, d['familia']) and not rascunho.quebras_gravadas(pasta, d['familia'])
 
     def trocar_texto(d):
         nomes = _nomes(conteudo)
         fam = conteudo['familias'][d['familia']]
-        # a versao escolhida na galeria e do arquivo de edicao de agora, e sai com a troca: a janela diz isso (revisao
-        # da 0.10.0; nada calado)
+        # a versao escolhida na galeria e do arquivo de edicao de agora, e sai com a troca: a janela diz isso
         versao = rascunho.versao_gravada(pasta, d['familia'])
         if versao is not None:
             atual = fam.get('arquivo_de_edicao')
@@ -660,8 +657,7 @@ def _atos_da_estrutura(pasta, conteudo):
         partes = ['O %s passa a partir do layout que o %s tem agora: a posição e o tamanho de cada elemento, os '
                   'elementos apagados, o texto editado, as quebras de linha e o alinhamento das linhas.' % (dest, orig)]
         if f.get('edicoes') or f.get('quebras'):
-            # resposta 2 do Duda (26/11): o Desfazer tira a copia inteira e devolve a familia como estava
-            # o Desfazer nao devolve a confirmacao da familia (revisao da 215)
+            # decisao 215: o Desfazer tira a copia inteira e devolve a familia como estava, menos a confirmacao
             partes.append('As edições e as quebras de linha que você fez nesta família saem. Se mudar de ideia, '
                           'Desfazer tira a cópia inteira de uma vez e devolve as suas edições e quebras de linha%s'
                           % (', mas não devolve a confirmação.' if confirmada else '.'))
@@ -669,14 +665,13 @@ def _atos_da_estrutura(pasta, conteudo):
         if s < edicao.S_IGUAL:
             partes.append('Para caber, o conteúdo fica com %d%% do tamanho que tem no %s.' % (int(round(s * 100)), orig))
         elif s > edicao.S_CRESCE:
-            # decisao 242 (frase J1, sim do Duda em 10/12): do arquivo menor para o maior, o conteudo cresce
+            # decisao 242: do arquivo menor para o maior, o conteudo cresce
             partes.append('O conteúdo cresce para %d%% do tamanho que tem no %s, na mesma medida da peça.'
                           % (int(round(s * 100)), orig))
         else:
-            # frase J3 (sim do Duda em 10/12)
             partes.append('O conteúdo fica do mesmo tamanho que tem no %s.' % orig)
-        # resposta 6 do Duda (26/11): as frases da escada ficam na janela e no resumo, nao no palco. Os ajustes para
-        # caber ficam separados dos avisos do encaixe neste arquivo (o corte na borda, por exemplo)
+        # as frases da escada ficam na janela e no resumo, nao no palco. Os ajustes para caber ficam separados dos
+        # avisos do encaixe neste arquivo (o corte na borda, por exemplo)
         if r['ajustes']:
             partes.append('Para caber, o Vapt fez estes ajustes: %s' % ' '.join(r['ajustes']))
         if r['avisos']:
@@ -692,7 +687,7 @@ def _atos_da_estrutura(pasta, conteudo):
             partes.append('Estes pontos pedem ajuste seu no %s: %s%s' % (
                 dest, ' '.join(r['falhas_d'][:FALHAS_NA_JANELA]),
                 (' E mais %d.' % mais) if mais > 0 else ''))
-        # frase J4 (sim do Duda em 10/12): volta tambem do arquivo menor para o maior, quando nada pede ajuste
+        # a frase vale tambem na copia do arquivo menor para o maior, quando nada pede ajuste
         if not r['frases'] and not r['n_piso'] and not r['falhas_d'] and s >= edicao.S_IGUAL:
             partes.append('Tudo ficou como no %s.' % orig)
         if len(conteudo['familias'][d['familia']]['formatos']) > 1:
@@ -731,11 +726,11 @@ def _atos_da_estrutura(pasta, conteudo):
     }
 
 
-# revisao 0.9.3: o motivo da recusa do "Salvar e seguir", em portugues para o DA, na ordem do que ele resolve primeiro
+# o motivo da recusa do "Salvar e seguir", em portugues para o DA, na ordem do que ele resolve primeiro
 MOTIVO_RASCUNHO_GRAVANDO = ('As suas últimas escolhas ainda estão sendo salvas no rascunho. Espere o selo dizer Salvo '
                             'no rascunho e clique de novo em Salvar e seguir.')
 SEM_FAMILIAS = 'As famílias ainda não foram montadas. '
-# decisao 232 (7), 0.25.1: o job sem formato, na dica do rodape e na recusa do "Salvar e seguir", com a mesma frase do
+# decisao 232 (7): o job sem formato, na dica do rodape e na recusa do "Salvar e seguir", com a mesma frase do
 # que fazer (vapt.tela.estado ESCREVA_OS_FORMATOS)
 SEM_FORMATOS_NO_JOB = 'O job ainda não tem formato com medida em pixels. ' + ESCREVA_OS_FORMATOS
 # decisao 232: textos que so a pagina mostra e que vao a ela na tabela de vapt.tela.vocabulario_da_pagina. A
@@ -761,7 +756,7 @@ MOTIVOS_DO_SALVAR = {
                         'edições e confirme a família de novo.'),
     'texto_sem_caractere': ('Um texto editado numa família usa uma letra que a fonte do job não tem. Nas Famílias, '
                             'troque a letra e confirme a família de novo.'),
-    # 0.12.0: o alinhamento das linhas num texto que a tela nao alinha (o texto como imagem, por exemplo)
+    # o alinhamento das linhas num texto que a tela nao alinha (o texto como imagem, por exemplo)
     'alinhamento_recusado': ('Um texto de uma família tem um alinhamento que não vale para ele. Nas Famílias, escolha o '
                              'alinhamento de novo e confirme a família.'),
     # decisao 199 (5): o layout de um arquivo saiu diferente do que o DA viu na confirmacao
@@ -814,7 +809,7 @@ def motivo_do_salvar(pend, detalhes=None):
         if codigo == 'layout_diferente_do_confirmado':
             p = next(x for x in pend if x['codigo'] == codigo)
             if p.get('nomes'):
-                # revisao da 0.10.0: a frase diz o arquivo e a familia, pelo nome para o DA
+                # a frase diz o arquivo e a familia, pelo nome para o DA
                 ns = p['nomes']
                 quais = ('O layout do %s' % ns[0]) if len(ns) == 1 else \
                     ('O layout dos arquivos %s e %s' % (', '.join(ns[:-1]), ns[-1]))
@@ -835,9 +830,9 @@ def _ato_de_salvar(pasta, conteudo):
     from vapt.tela.servidor import Ato
 
     def valido(d):
-        # a pagina manda o rascunho como a janela o mostra; ele tem de ser o gravado (revisao do M7a). Sem familia
-        # (o passo 3 ainda espera o passo 2), nada e salvo. Revisao 0.9.3: a recusa que o DA resolve leva o motivo
-        # em portugues (servidor.Recusa), e a pagina o mostra ao lado do botao
+        # a pagina manda o rascunho como a janela o mostra; ele tem de ser o gravado. Sem familia (o passo 3 ainda
+        # espera o passo 2), nada e salvo. A recusa que o DA resolve leva o motivo em portugues (servidor.Recusa), e a
+        # pagina o mostra ao lado do botao
         from vapt.tela import servidor
         if not _chaves(d, 'rascunho') or not isinstance(d['rascunho'], dict):
             return False
@@ -851,9 +846,9 @@ def _ato_de_salvar(pasta, conteudo):
         pend = salvar.pendencias(pasta, conteudo, detalhes=detalhes)
         quedas = {p['familia']: p.get('formatos') or [] for p in pend if p['codigo'] == 'layout_diferente_do_confirmado'}
         if quedas:
-            # decisao 199 (5; revisao da 0.10.0): a familia cujo layout saiu diferente do confirmado perde a
-            # confirmacao, e a tela volta a mostrar "Confirmar familia", com a frase de quais arquivos mudaram. Sem
-            # isto, o DA ficava com a familia confirmada e o "Salvar e seguir" recusando, sem saida
+            # decisao 199 (5): a familia cujo layout saiu diferente do confirmado perde a confirmacao, e a tela volta a
+            # mostrar "Confirmar familia", com a frase de quais arquivos mudaram. Sem isto, o DA ficaria com a familia
+            # confirmada e o "Salvar e seguir" recusando, sem saida
             rascunho.derrubar_por_layout(pasta, rascunho.laudo_sha256(pasta), quedas)
             nomes = _nomes(conteudo)
             for p in pend:
@@ -875,7 +870,7 @@ def _ato_de_salvar(pasta, conteudo):
 
     def executar(disparo, _d):
         r = salvar.salvar(pasta, conteudo, disparo)
-        # 0.9.6: a tela diz quando a derivacao nao gravou o layout (nunca "salvo" calado) e quais formatos ficaram
+        # a tela diz quando a derivacao nao gravou o layout (nunca "salvo" calado) e quais formatos ficaram
         # sem layout, pela medida
         nomes = {f['id']: '%sx%s' % (f.get('largura'), f.get('altura'))
                  for f in (r.get('briefing') or {}).get('formatos') or []}

@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 """Contrato da composicao (composicao/1): o que o render desenha num formato, montado so de arquivos do job.
 
-No M4 o contrato e o da origem: o KV desenhado em si mesmo, na identidade, montado do laudo (estrutura bruta do
-filho do leitor), da conferencia de fontes e dos linkados confirmados pelo DA. O M5 (derivacao) grava o mesmo
-formato para os outros formatos: muda o canvas, a escala e a caixa de cada entrada, nunca a forma das entradas.
+Aqui o contrato e o da origem: o KV desenhado em si mesmo, na identidade, montado do laudo (estrutura bruta do
+filho do leitor), da conferencia de fontes e dos linkados confirmados pelo DA. O do formato derivado
+(vapt.render.derivado) segue o mesmo esquema: muda o canvas, a escala e a caixa de cada entrada, nunca a forma das
+entradas.
 
 Entradas, de baixo para cima, na ordem de desenho do PSD:
   - pilha: camadas sem texto que ficam entre duas camadas de texto, compostas juntas pelo compositor do psd-tools
@@ -13,7 +14,7 @@ Entradas, de baixo para cima, na ordem de desenho do PSD:
   - linkado: um smart object linkado, desenhado com o arquivo de entrada/campanha/ que o DA confirmou, pela
     caixa de colocacao da camada (arquitetura-v1.md, 7.2).
 Camada com funcao "fora da peca" (funcoes, quando vem da derivacao ou do briefing) nao entra em nenhuma entrada.
-A camada de texto que o DA declarou na tela como imagem (0.9.1, vapt.fontes.como_imagem) entra na pilha como
+A camada de texto que o DA declarou na tela como imagem (vapt.fontes.como_imagem) entra na pilha como
 camada de pixel, com o registro texto_como_imagem_por_decisao_do_da; a declaracao do modo de teste bloqueia.
 
 Bloqueios (o render recusa enquanto houver): composicao do documento acima do orcamento no laudo, modo de cor fora
@@ -276,7 +277,7 @@ def _folhas(regs):
 
 
 def montar(pasta_job, *, funcoes=None, formato=FORMATO_ORIGEM):
-    """Monta o contrato da origem. funcoes: {layer_id: funcao} (da derivacao ou do briefing; no M4, opcional).
+    """Monta o contrato da origem. funcoes: {layer_id: funcao} (da derivacao ou do briefing; opcional).
     Devolve (contrato, bloqueios, pede_confirmacao): bloqueios param o render; pede_confirmacao sao decisoes que o
     DA confirma no terminal (divergencia de largura)."""
     pasta_job = Path(pasta_job).resolve()
@@ -304,9 +305,9 @@ def montar(pasta_job, *, funcoes=None, formato=FORMATO_ORIGEM):
         rastro.registrar('confirmacoes_de_spec_ilegiveis', e, pasta_job, pular_ausente=True)
         acoes_spec = []
     if any(vori.de_teste(a, chave='por', sem_origem=vori.ORIGEM_DA) for a in acoes_spec):
-        # o valor de spec confirmado no modo de teste da tela nunca chega ao master (revisao do M7a)
+        # o valor de spec confirmado no modo de teste da tela nunca chega ao master
         bloqueios.append(_bloqueio('spec_confirmada_no_modo_de_teste'))
-    # o formato digitado no modo de teste da tela tambem nunca chega ao master (revisao do 0.9.2)
+    # o formato digitado no modo de teste da tela tambem nunca chega ao master
     from vapt.specs import digitados
     if any(vori.de_teste(f) for f in (digitados.ler(pasta_job) or {}).get('formatos') or []):
         bloqueios.append(_bloqueio('formato_digitado_no_modo_de_teste'))
@@ -338,7 +339,7 @@ def montar(pasta_job, *, funcoes=None, formato=FORMATO_ORIGEM):
     # so os textos que este render desenha: a camada fora da peca (no formato derivado, a que nao tem elemento, como a
     # de outra tela) nao entra na conferencia das fontes nem na decisao de largura
     fora_do_render = {int(k) for k, v in (funcoes or {}).items() if v == FUNCAO_FORA}
-    # 0.9.1: a camada de texto que o DA declarou na tela como imagem (a face sem arquivo) vai na pilha, pelos pixels do
+    # a camada de texto que o DA declarou na tela como imagem (a face sem arquivo) vai na pilha, pelos pixels do
     # PSD, e sai da conferencia das fontes do render. A lista e a da conferencia deste laudo (fontes.como_imagem)
     como_imagem = set()
     if conf is not None and conf['laudo_sha256'] == arquivos.sha256_arquivo(laudo_arq):
@@ -421,7 +422,7 @@ def montar(pasta_job, *, funcoes=None, formato=FORMATO_ORIGEM):
                 continue
         so = reg.get('smart_object') or {}
         if lid in como_imagem:
-            # a camada inteira pelos pixels dela no PSD, composta na pilha como camada de pixel (0.9.1)
+            # a camada inteira pelos pixels dela no PSD, composta na pilha como camada de pixel
             registros.append(_registro('texto_como_imagem_por_decisao_do_da', lid,
                                        faces=sorted({r.get('fonte_ps') for r in (reg.get('texto') or {}).get('runs') or []
                                                      if r.get('fonte_ps')})))
@@ -443,7 +444,7 @@ def montar(pasta_job, *, funcoes=None, formato=FORMATO_ORIGEM):
                 bloqueios.append(_bloqueio('linkado_sem_confirmacao', layer_id=lid))
                 continue
             if vori.de_teste(c.get('confirmado_por') or {}):
-                # so a confirmacao do DA vale; a do modo de teste e a sem origem gravada, nao (revisao do M7a)
+                # so a confirmacao do DA vale; a do modo de teste e a sem origem gravada, nao
                 bloqueios.append(_bloqueio('linkado_confirmado_no_modo_de_teste', layer_id=lid))
                 continue
             reg_entrada = estado['entradas'].get(c['arquivo'])
@@ -477,7 +478,7 @@ def montar(pasta_job, *, funcoes=None, formato=FORMATO_ORIGEM):
     fechar_pilha()
 
     # pilhas acima de texto sao compostas isoladas e entram por cima em mesclagem normal: o ajuste (que atua no
-    # formato inteiro) e a mesclagem diferente da normal que cruza um texto de baixo nao pegam esse texto. O M4 nao
+    # formato inteiro) e a mesclagem diferente da normal que cruza um texto de baixo nao pegam esse texto. O render nao
     # aplica isso certo: vira decisao do DA, nunca so registro
     regioes_abaixo, efeitos = [], []
     for e in entradas:

@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""vapt render: renderiza a origem do job (M4) ou um formato derivado (M5), arquitetura-v1.md, 4.11, 9.5 e 9.6.
+"""vapt render: renderiza a origem do job ou um formato derivado, arquitetura-v1.md, 4.11, 9.5 e 9.6.
 
     vapt render --job <pasta> [--formato origem|<id do formato derivado>]
     vapt linkado confirmar --job <pasta>
 
-Render protegido (decisoes-v1.md, arquitetura n. 2): o render so parte de uma pessoa, pela tela (clique do DA, no M7)
+Render protegido (decisoes-v1.md, arquitetura n. 2): o render so parte de uma pessoa, pela tela (clique do DA)
 ou pela CLI com confirmacao num terminal interativo. Quem confere e vapt.humano: sem console interativo (modo
 envelope, entrada ou saida redirecionada, NUL, console sem janela, processo aberto pelo Claude), o comando recusa com
 codigo diferente de zero. Nao ha parametro que pule a conferencia: o render e a confirmacao de linkado so gravam com
@@ -93,7 +93,7 @@ def _render(args):
                          o_que_fazer='O render só funciona numa pasta de job do Vapt.',
                          linhas_humanas=['A pasta não é um job do Vapt.'])
     if execucao.sem_familia_confirmada(pasta, args.formato):
-        # 03/12: a arte so sai da familia confirmada (a mesma regra da entrega); o render nao faz nada e diz por que
+        # n 225: a arte so sai da familia confirmada (a mesma regra da entrega); o render nao faz nada e diz por que
         from vapt.render import frases
         frase = '%s %s' % (frases.texto_sem_arte([args.formato]), frases.NADA_RENDERIZADO)
         nucleo.registrar_evento(pasta, 'render_parou', formato=args.formato, motivo=execucao.MOTIVO_SEM_FAMILIA)

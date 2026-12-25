@@ -1,22 +1,22 @@
 # -*- coding: utf-8 -*-
-"""Medida das linhas juntadas das quebras aprovadas por familia (revisao 3 do M5).
+"""Medida das linhas juntadas das quebras aprovadas por familia.
 
 O mesmo caminho da conferencia de fontes (fontes.conferencia e fontes.medicao): a pagina de medida com uma linha por
 quebra que fica, cada trecho com a face do job servida pelo motor (o processo principal so copia os bytes que o filho
 leu; nunca abre a fonte), medida no Chromium fixado. Para cada texto e cada conjunto de quebras aprovado, a pagina leva
 o texto da mestre e o texto juntado; a medida e a linha mais larga dos dois, no espaco de texto, sem o espacamento do
-ultimo caractere (como o Photoshop). A quebra da familia da tela (M7b, C2) tambem insere quebra nos espacos: o texto
+ultimo caractere (como o Photoshop). A quebra da familia da tela tambem insere quebra nos espacos: o texto
 juntado leva as duas. A quebra da familia cujas posicoes nao cabem no texto do KV (a do texto editado pelo DA na
 familia, que o render quebra sem medida) fica sem medir.
 
-Medida ao vivo, com cache (M7b, C3): a medida de cada texto com as suas quebras fica guardada no processo, pela
+Medida ao vivo, com cache: a medida de cada texto com as suas quebras fica guardada no processo, pela
 chave da medida (chave_da_medida: a camada do laudo, as quebras que ficam, as inseridas e as faces servidas, que sao
 tudo o que a pagina de medida le). A segunda medida igual nao abre o Chromium, e so o texto cuja quebra mudou vai a
 pagina. A previa da tela (vapt.tela.edicao) e a derivacao gravada passam por medir, entao usam a mesma medida. A
 medida que falhou (Chromium que nao abriu, face ausente, sem largura) nao fica guardada: o proximo pedido tenta de
 novo. O cache guarda ate CACHE_MAX medidas; a mais antiga sai primeiro.
 
-Chromium aberto da tela (M7b, C3): com a tela aberta, o processo dela liga um vapt.chromium.aberto.NavegadorAberto
+Chromium aberto da tela: com a tela aberta, o processo dela liga um vapt.chromium.aberto.NavegadorAberto
 (usar_aberto), e a medida sem cache vai a ele: o Chromium fica aberto entre as medidas, e cada medida roda num
 contexto sem perfil, com as mesmas linhas de medida do caminho frio. Quando o aberto nao mede (fechado, sem amarra,
 caiu ou passou do teto), o pedido sai pelo caminho frio, o de sempre: o Chromium fixado abre com um perfil novo,
@@ -24,7 +24,7 @@ mede e fecha. Fora da tela (a CLI e a derivacao), nada fica ligado e toda medida
 
 Devolve {chave: {'largura_texto', 'largura_texto_mestre', 'linhas'}} ou, quando nao mede, {chave: {'erro': motivo}}.
 
-O texto editado pelo DA (Linhas do DA, 0.9.4) passa pela mesma pagina e pelo mesmo cache em medir_editados: a tinta
+O texto editado pelo DA (Linhas do DA) passa pela mesma pagina e pelo mesmo cache em medir_editados: a tinta
 das linhas do DA, com o mesmo corpo, da a caixa do texto editado (derivacao.quebras.caixa_do_editado).
 
 A medida igual ao render (decisao 279): a pagina das quebras corta e desloca o trecho pelo kerning manual como o
@@ -77,7 +77,7 @@ def chave_da_medida(camada, manter, inseridas, faces, espaco=None):
     """A chave do cache: o sha256 do texto canonico da camada do laudo, das quebras que ficam, das inseridas e das
     faces servidas [(id, sha256)]. Mudar qualquer um muda a chave. espaco separa as medidas de outra forma: o texto
     editado (medir_editados) guarda a caixa da tinta, e a camada sintetica dele pode ser igual a camada do laudo com
-    todas as quebras juntas; sem o espaco, a medida de uma serviria a outra (revisao 0.9.4)."""
+    todas as quebras juntas; sem o espaco, a medida de uma serviria a outra."""
     dados = {'camada': camada, 'manter': sorted(int(x) for x in manter),
              'inseridas': sorted(int(x) for x in inseridas), 'faces': sorted([str(i), str(s)] for i, s in faces)}
     if espaco is not None:
@@ -141,7 +141,7 @@ def medir(pasta, laudo, briefing, estado):
         no_cache = chave_da_medida(c, manter, inseridas, servidas)
         guardada = _guardada(no_cache)
         if guardada is not None:
-            # a mesma medida de antes, sem abrir o Chromium (M7b, C3)
+            # a mesma medida de antes, sem abrir o Chromium
             saida[mq.chave(lid, manter, inseridas)] = guardada
             continue
         cam = mq.com_juntadas(c, manter, inseridas)
@@ -155,7 +155,7 @@ def medir(pasta, laudo, briefing, estado):
         if motivo:
             saida[ch] = {'erro': motivo}
             continue
-        mestre, juntado = plano['camadas'][2 * k], plano['camadas'][2 * k + 1]  # numero-neutro: duas camadas por pedido
+        mestre, juntado = plano['camadas'][2 * k], plano['camadas'][2 * k + 1]  # duas camadas por pedido
         if any(pares.get(r.get('fonte_ps')) is None for r in camadas[lid]['texto'].get('runs') or [] if r.get('fonte_ps')):
             saida[ch] = {'erro': 'face_ausente'}
             continue
@@ -208,8 +208,8 @@ def _na_pagina(textos, faces, servidos, estado):
     if not servidos:
         motivo = 'sem_face_servivel'
     else:
-        # com o aberto ligado, o servidor da pagina para sem a espera de meio segundo do serve_forever, que era quase
-        # toda a remedicao no aberto; o caminho frio fica com o servidor de antes
+        # com o aberto ligado, o servidor da pagina para sem a espera de meio segundo do serve_forever, que seria quase
+        # toda a remedicao no aberto; o caminho frio fica com o intervalo padrao
         kw = {'intervalo_s': INTERVALO_SERVIDOR_ABERTO_S} if _aberto is not None else {}
         try:
             with servidor.ServidorFontes(pagina, servidos, **kw) as srv:
@@ -223,20 +223,20 @@ def _na_pagina(textos, faces, servidos, estado):
 
 
 def medir_editados(pasta, laudo, estado, pedidos):
-    """A caixa da tinta do texto editado pelo DA com as linhas dele (Linhas do DA, 0.9.4). pedidos: [(layer_id,
+    """A caixa da tinta do texto editado pelo DA com as linhas dele (Linhas do DA). pedidos: [(layer_id,
     linhas)], as linhas como o render as desenha (derivacao.quebras.linhas_editadas). Cada texto vai a pagina de medida
     com os trechos da regra R3, cada caractere com o estilo de um trecho do KV (derivacao.quebras.camada_do_editado e
-    runs_do_editado; o KV de um trecho so da a camada e a chave de antes), e a caixa sai da
-    tinta medida pela ancora do render (derivacao.quebras.caixa_do_editado), no espaco do documento. O mesmo cache da
-    medida das quebras: o mesmo texto nao abre o Chromium de novo.
+    runs_do_editado; o KV de um trecho so da a camada com um trecho so), e a caixa sai da tinta medida pela ancora do
+    render (derivacao.quebras.caixa_do_editado), no espaco do documento. O mesmo cache da medida das quebras: o mesmo
+    texto nao abre o Chromium de novo.
     Devolve {chave_editado: {'caixa_doc': [x0, y0, x1, y1], 'linhas': n}} ou {chave_editado: {'erro': motivo}}."""
     camadas = mb.camadas_do_laudo(laudo)
     saida, ordem, textos = {}, [], []
     faces, servidos, servidas = _servidos(pasta, estado)
     for pedido in pedidos:
         lid, linhas = pedido[0], pedido[1]
-        # 0.12.0: o pedido pode levar a justificacao do alinhamento do DA (LEFT, CENTER ou RIGHT)
-        nova = pedido[2] if len(pedido) > 2 else None  # numero-neutro: o terceiro campo do pedido
+        # o pedido pode levar a justificacao do alinhamento do DA (LEFT, CENTER ou RIGHT)
+        nova = pedido[2] if len(pedido) > 2 else None  # numero-neutro: o pedido sem alinhamento tem dois campos
         ch = mq.chave_editado(lid, linhas, nova)
         if ch in saida or any(o[0] == ch for o in ordem):
             continue
@@ -271,7 +271,7 @@ def medir_editados(pasta, laudo, estado, pedidos):
             tinta = medicao.tinta_do_bloco(item, larguras, tintas, par.get('justificacao'))
             caixa = mq.caixa_do_editado(sint, tinta, por_ps)
         else:
-            # o alinhamento do DA (0.12.0): a mesma pagina (a medida nao depende da justificacao), a ancora anda o
+            # o alinhamento do DA: a mesma pagina (a medida nao depende da justificacao), a ancora anda o
             # desvio para a linha mais larga ficar no lugar, e a tinta sai pela justificacao nova
             bloco = medicao.bloco_das_linhas(item, larguras, par.get('justificacao'))
             d = mq.desvio(bloco, nova) if bloco is not None else None
@@ -280,16 +280,16 @@ def medir_editados(pasta, laudo, estado, pedidos):
         if caixa is None:
             saida[ch] = {'erro': 'sem_medida_do_chromium'}
             continue
-        saida[ch] = {'caixa_doc': [round(v, 4) for v in caixa],  # numero-neutro: casas do px
+        saida[ch] = {'caixa_doc': [round(v, 4) for v in caixa],
                      'linhas': len(item['linhas'])}
         if nova is not None:
-            saida[ch].update(justificacao=nova, desvio=round(d, 4))  # numero-neutro: casas do px
+            saida[ch].update(justificacao=nova, desvio=round(d, 4))
         _guardar(no_cache, saida[ch])
     return saida
 
 
 def medir_alinhados(pasta, laudo, estado, pedidos):
-    """O texto do KV com o alinhamento das linhas escolhido pelo DA (0.12.0). pedidos: [(layer_id, manter, inseridas,
+    """O texto do KV com o alinhamento das linhas escolhido pelo DA. pedidos: [(layer_id, manter, inseridas,
     justificacao)], com as quebras que o render aplica no formato (as da familia ou as da mestre propria; todas as
     gravadas e nenhuma inserida no texto sem quebra). A mesma pagina e o mesmo cache de medir: o texto com as linhas
     como o render as desenha. O desvio (no espaco de texto) e o quanto a ancora anda para a linha mais larga ficar no
@@ -329,7 +329,7 @@ def medir_alinhados(pasta, laudo, estado, pedidos):
         if any(pares.get(r.get('fonte_ps')) is None for r in c['texto'].get('runs') or [] if r.get('fonte_ps')):
             saida[ch] = {'erro': 'face_ausente'}
             continue
-        mestre, juntado = plano['camadas'][2 * k], plano['camadas'][2 * k + 1]  # numero-neutro: duas camadas por pedido
+        mestre, juntado = plano['camadas'][2 * k], plano['camadas'][2 * k + 1]  # duas camadas por pedido
         _cm, sm = medicao.ler_larguras(mestre, larguras)
         _cj, sj = medicao.ler_larguras(juntado, larguras)
         tm = medicao.tinta_do_bloco(mestre, larguras, tintas, mq.justificacoes_das_linhas(c, mestre))
@@ -344,7 +344,7 @@ def medir_alinhados(pasta, laudo, estado, pedidos):
         caixa = mq.caixa_medida(c, c['geometria']['caixa_tinta'], manter,
                                 {'tinta_mestre': tm, 'tinta': tj, 'largura_texto': sj, 'largura_texto_mestre': sm},
                                 inseridas)
-        saida[ch] = {'justificacao': nova, 'desvio': round(d, 4),  # numero-neutro: casas do px
-                     'caixa_doc': [round(float(v), 4) for v in caixa]}  # numero-neutro: casas do px
+        saida[ch] = {'justificacao': nova, 'desvio': round(d, 4),
+                     'caixa_doc': [round(float(v), 4) for v in caixa]}
         _guardar(no_cache, saida[ch])
     return saida

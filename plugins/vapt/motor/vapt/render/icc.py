@@ -55,15 +55,15 @@ def _clip(v):
 
 
 def _curv(corpo):
-    n = struct.unpack('>I', corpo[8:12])[0]  # numero-neutro: layout da tag curv
+    n = struct.unpack('>I', corpo[8:12])[0]  # layout da tag curv: a contagem, e depois os valores
     if n == 0:
         return _clip, {'tipo': 'curv', 'pontos': 0}
     if n == 1:
-        g = struct.unpack('>H', corpo[12:14])[0] / ESCALA_U8F8  # numero-neutro: layout da tag curv
+        g = struct.unpack('>H', corpo[12:14])[0] / ESCALA_U8F8
         if not g > 0:
             raise ErroCurva('curva de gama zero')
         return (lambda v: _clip(v) ** g), {'tipo': 'curv', 'gama': g}
-    tab = np.frombuffer(corpo[12:12 + 2 * n], dtype='>u2').astype(np.float64) / ESCALA_U16  # numero-neutro: idem
+    tab = np.frombuffer(corpo[12:12 + 2 * n], dtype='>u2').astype(np.float64) / ESCALA_U16
     if len(tab) != n:
         raise ErroCurva('tabela da curva truncada')
     xs = np.linspace(0, 1, n)
@@ -71,14 +71,14 @@ def _curv(corpo):
 
 
 def _para(corpo):
-    func = struct.unpack('>H', corpo[8:10])[0]  # numero-neutro: layout da tag para
+    func = struct.unpack('>H', corpo[8:10])[0]  # layout da tag para: a funcao, e os parametros a partir do byte 12
     if func not in PARAMETROS_PARA:
         raise ErroCurva('funcao para desconhecida')
     k = PARAMETROS_PARA[func]
-    if len(corpo) < 12 + 4 * k:  # numero-neutro: layout da tag para
+    if len(corpo) < 12 + 4 * k:
         raise ErroCurva('parametros da curva truncados')
-    ps = [_s15(corpo[12 + 4 * i:16 + 4 * i]) for i in range(k)]  # numero-neutro: layout da tag para
-    g, a, b, c, d, e, f = (ps + [0.0] * 7)[:7]  # numero-neutro: g, a, b, c, d, e, f da ICC.1
+    ps = [_s15(corpo[12 + 4 * i:16 + 4 * i]) for i in range(k)]
+    g, a, b, c, d, e, f = (ps + [0.0] * 7)[:7]  # a ordem e a da ICC.1
     if not g > 0 or (k != PARAMETROS_PARA[0] and a == 0):
         raise ErroCurva('parametros da curva invalidos')
 

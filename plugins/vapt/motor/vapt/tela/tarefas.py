@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Tarefas longas da tela em segundo plano (M7b, passo B1 do plano; decisoes do Duda Q3, Q4 e Q14).
+"""Tarefas longas da tela em segundo plano.
 
-Um ato da tela que demora (o render dos formatos afetados, no B2) nao roda no fio do pedido HTTP: o servidor da tela
+Um ato da tela que demora (o render dos formatos afetados) nao roda no fio do pedido HTTP: o servidor da tela
 (vapt.tela.servidor) confirma o ato, responde 202 com o id da tarefa e a pagina acompanha por /api/tarefa/<id>.
 Regras:
   - um fio de trabalho unico por servidor, daemon, que nunca termina e roda uma tarefa por vez (o mesmo cuidado do fio
-    do HiGHS, decisoes-v1.md, 172: um fio que nasce e morre a cada pedido ja travou a tela);
+    do HiGHS, decisoes-v1.md, 172: um fio que nasce e morre a cada pedido pode travar a tela);
   - a tarefa segura a trava do job (job.nucleo.Trava) do inicio ao fim. A trava e pega no fio do pedido, antes de a
     tarefa existir (job ocupado: o ato e recusado), e solta no fio de trabalho quando a tarefa acaba. Enquanto isso a
     tela mostra o trabalho em andamento com a edicao bloqueada, e nao o aviso de job ocupado;
@@ -15,12 +15,12 @@ Regras:
     identidade do processo, os formatos e os prontos, e sai quando ela acaba com a janela aberta (o DA viu o fim na
     tela). Quando a janela fecha no meio (fechar), o motor pede a parada, espera no maximo tela.parar_max_s, grava
     render/<formato>/parada.json no formato cortado e deixa o marcador como "parada";
-  - a tarefa sem marcador (o preparo de um pedido, M7b, B2: so le o job) nao grava marcador nem parada. So o render
+  - a tarefa sem marcador (o preparo de um pedido: so le o job) nao grava marcador nem parada. So o render
     corta formato (TAREFAS_QUE_CORTAM): a aprovacao cortada pela janela grava o marcador, com o aviso dela, e nenhuma
-    parada de render (revisao do M7b, fase B);
+    parada de render;
   - a tarefa que termina todos os formatos acaba "feita", mesmo com o Cancelar ou o fechar da janela chegando tarde
-    (depois da ultima conferencia de parar): nada ficou pela metade, o marcador sai e a reabertura nao avisa (revisao
-    do M7b, fase B). "cancelada" fica para a tarefa que deixou formato por fazer, ou para o preparo cancelado;
+    (depois da ultima conferencia de parar): nada ficou pela metade, o marcador sai e a reabertura nao avisa.
+    "cancelada" fica para a tarefa que deixou formato por fazer, ou para o preparo cancelado;
   - a situacao final aparece na vista so junto com o fim: quem ve "feita" ja acha a trava do job solta;
   - na abertura seguinte da tela (recuperar, chamado pelo processo de fundo antes de montar o conteudo), o marcador
     vira um aviso na tela e sai. Quando o processo dele morreu com a trava presa, o motor tira a trava, sem pedir ao
@@ -53,7 +53,7 @@ SITUACAO_FEITA = 'feita'
 SITUACOES = SITUACOES_VIVAS + (SITUACAO_FEITA, 'cancelada', 'parou')
 MOTIVO_JANELA_FECHADA = 'janela_fechada'
 MOTIVO_PARADO = 'parado'  # o motivo do ErroRender que o render levanta quando pedem a parada entre etapas
-TAREFA_PREPARO = 'preparo'  # o nome da tarefa do preparo de um pedido (servidor.Ato.preparar; M7b, B2)
+TAREFA_PREPARO = 'preparo'  # o nome da tarefa do preparo de um pedido (servidor.Ato.preparar)
 TAREFAS_QUE_CORTAM = ('render',)  # as tarefas cujo formato cortado ganha a parada do render
 PID_MAX = 2 ** 32  # numero-neutro: o PID do Windows e um DWORD; o marcador mexido com outro numero conta como ilegivel
 TEXTOS = {
@@ -75,7 +75,7 @@ TEXTOS_POR_TAREFA = {
         'parou': 'O render parou por um problema. Os formatos prontos ficaram renderizados. Os outros pedem render de '
                  'novo. Se acontecer de novo, chame a Trezion.',
     },
-    # o ato de aprovar da tela (M7b, B4): a confirmacao confere de novo e grava a aprovacao de cada formato marcado
+    # o ato de aprovar da tela: a confirmacao confere de novo e grava a aprovacao de cada formato marcado
     'aprovar': {
         'na_fila': 'A aprovação vai começar.',
         'rodando': 'O Vapt está conferindo e gravando a sua aprovação.',
@@ -83,7 +83,7 @@ TEXTOS_POR_TAREFA = {
         'cancelada': 'A aprovação foi cancelada. Nada foi gravado.',
         'parou': 'A aprovação parou por um problema. Nada foi gravado. Se acontecer de novo, chame a Trezion.',
     },
-    # o preparo do pedido de um ato longo (M7b, B2): o motor confere os formatos antes de pedir a confirmacao do DA
+    # o preparo do pedido de um ato longo: o motor confere os formatos antes de pedir a confirmacao do DA
     TAREFA_PREPARO: {
         'na_fila': 'O Vapt vai conferir os formatos.',
         'rodando': 'O Vapt está conferindo os formatos antes de pedir a sua confirmação.',
@@ -92,25 +92,25 @@ TEXTOS_POR_TAREFA = {
         'parou': 'A conferência dos formatos parou por um problema. Nada mudou no job.',
     },
 }
-# o texto da tarefa que parou por um motivo que o DA entende (M7b, B2), no lugar do texto da situacao
+# o texto da tarefa que parou por um motivo que o DA entende, no lugar do texto da situacao
 TEXTOS_POR_MOTIVO = {
     'formato_bloqueado': 'Um dos formatos ainda não pode ir para o render. Ele precisa de um ajuste antes. '
                          'Nada mudou no job.',
     'contrato_mudou': 'Um formato mudou depois da sua confirmação e ficou sem render. Ele pede render de novo. '
                       'Os outros formatos seguiram.',
-    # o ato de aprovar (M7b, B4)
+    # o ato de aprovar
     'formato_com_falha': 'Um dos formatos ainda não pode ser aprovado. Ele precisa de um render novo ou de um ajuste '
                          'antes. Nada mudou no job.',
     vmot.FALTA_SENTIDO: 'Um formato vai girado para o veículo. Escolha para que lado ele gira antes de aprovar.',
     'sentido_recusado': 'O lado do giro escolhido não serve para este formato. Nada mudou no job.',
     'mudou_durante_a_confirmacao': 'Um formato mudou depois que a confirmação abriu. Nada foi gravado. Peça a '
                                    'aprovação de novo.',
-    # Linhas do DA (0.9.4): o preparo do render recusa o formato em que o texto editado passa da borda, e o render que
-    # para porque um texto passou da borda diz isso, nunca o problema generico
-    # revisao 0.9.4: a familia salva antes (a derivacao gravada nao e a de agora) pede "Salvar e seguir" de novo
+    # texto_editado_cortado e tinta_fora_da_caixa_validada: o render parou pela tinta de um texto fora da borda ou da
+    # caixa validada (vapt.render.execucao.motivo_da_tinta_fora), e a frase diz isso, nunca o problema generico.
+    # derivacao_velha: a derivacao gravada nao e a de agora, e a familia pede "Salvar e seguir" de novo
     'derivacao_velha': 'A família de um formato precisa ser salva de novo. Clique em Salvar e seguir e peça o render '
                        'de novo. Nada mudou no job.',
-    # 03/12: todos os formatos pedidos estao em familia sem confirmacao; o preparo para sem dialogo
+    # todos os formatos pedidos estao em familia sem confirmacao; o preparo para sem dialogo
     vmot.FAMILIA_SEM_CONFIRMACAO: ('Os formatos pedidos não estão numa família confirmada. Confirme a família, '
                                    'clique em Salvar e seguir e peça o render de novo. Nada foi renderizado.'),
     'texto_editado_cortado': 'O render de um formato parou porque um texto passou da borda dele. Volte à família, '
@@ -119,7 +119,7 @@ TEXTOS_POR_MOTIVO = {
                                     'Volte à família, confira o texto e peça o render de novo. Os formatos prontos '
                                     'ficaram renderizados.',
 }
-# o mesmo texto com o nome do formato (0.9.4): a resposta da tarefa diz quais formatos ('formatos' do preparo, ou
+# o mesmo texto com o nome do formato: a resposta da tarefa diz quais formatos ('formatos' do preparo, ou
 # 'pararam' e 'nomes' do render). {motivo: (um formato, varios formatos)}, com {formatos} no lugar dos nomes
 TEXTOS_POR_MOTIVO_COM_FORMATO = {
     'derivacao_velha': (
@@ -149,7 +149,7 @@ def _nomes_sem_arte(resposta):
     return [x.get('nome') or x.get('id') for x in lista if isinstance(x, dict)]
 
 
-# 0.15.0: o motivo de cada formato que o portao do aprovar recusou, em palavras do DA (o codigo e o de
+# o motivo de cada formato que o portao do aprovar recusou, em palavras do DA (o codigo e o de
 # vapt.entrega.portao e vapt.entrega.codificar). {codigo: (um formato, varios formatos)}, com {formatos} no lugar dos
 # nomes. O codigo sem frase aqui cai na frase geral (FALHA_DO_APROVAR)
 TEXTOS_DA_FALHA_DO_APROVAR = {
@@ -174,9 +174,8 @@ TEXTOS_DA_FALHA_DO_APROVAR = {
         'do fundo para ele.',
         'Os formatos {formatos} têm partes transparentes, e o arquivo final não leva transparência. Falta dizer a cor '
         'do fundo para eles.'),
-    # decisoes-v1.md, n 225 (resposta 6 do Duda, 03/12): a frase do painel (vapt.tela.estado.FALTA_CONFIRMAR_A_FAMILIA),
-    # com os formatos. Ela vem antes das outras do mesmo formato (PRIMEIRA_FALHA_DO_APROVAR): o render novo nao sai
-    # antes da confirmacao
+    # decisoes-v1.md, n 225 (b): a frase do painel (vapt.tela.estado.FALTA_CONFIRMAR_A_FAMILIA), com os formatos. Ela
+    # vem antes das outras do mesmo formato (PRIMEIRA_FALHA_DO_APROVAR): o render novo nao sai antes da confirmacao
     vmot.FAMILIA_SEM_CONFIRMACAO: (
         'Falta confirmar a família do formato {formatos}. Depois, clique em Salvar e seguir.',
         'Falta confirmar a família dos formatos {formatos}. Depois, clique em Salvar e seguir.'),
@@ -189,7 +188,7 @@ NADA_MUDOU = 'Nada mudou no job.'
 
 
 def texto_da_falha_do_aprovar(com_falha):
-    """0.15.0: o texto do aprovar que parou no portao, com os formatos e o motivo de cada grupo (os formatos com o
+    """O texto do aprovar que parou no portao, com os formatos e o motivo de cada grupo (os formatos com o
     mesmo motivo juntos, na ordem do pedido), no singular ou no plural. com_falha: [{'id', 'nome', 'codigos'}]. None
     sem formato."""
     grupos = {}
@@ -210,30 +209,31 @@ def texto_da_falha_do_aprovar(com_falha):
     return ' '.join(partes + [NADA_MUDOU])
 
 
-# 0.37.0 (decisoes-v1.md, n 247, R6): o render que parou porque formatos mudaram depois da confirmacao diz quais, no
-# singular ou no plural, e se os outros formatos do lote sairam. A pagina deixa de juntar "Formatos:" no fim
+# decisoes-v1.md, n 247: o render que parou porque formatos mudaram depois da confirmacao diz quais, no
+# singular ou no plural, e se os outros formatos do lote sairam. A pagina mostra a frase como vem, sem juntar
+# "Formatos:" no fim
 CONTRATO_MUDOU = 'contrato_mudou'
 MUDOU_UM = 'O formato {formatos} mudou depois da sua confirmação e ficou sem render.'
 MUDARAM_COM_OUTROS = 'Os formatos {formatos} mudaram depois da sua confirmação e ficaram sem render.'
 MUDARAM_SEM_OUTROS = 'Os formatos {formatos} mudaram depois da sua confirmação. Nenhum foi renderizado.'
 OUTROS_RENDERIZADOS = 'Os outros ficaram renderizados.'
 PECA_O_RENDER = 'Peça o render de novo.'
-# 0.38.0 (n 248 (6)): o render que parou por outro motivo, ou que o Cancelar cortou, diz no fim quem tambem mudou
+# n 248 (6): o render que parou por outro motivo, ou que o Cancelar cortou, diz no fim quem tambem mudou
 TAMBEM_PEDE_RENDER = (
     'O formato {formatos} também pede render de novo, porque mudou depois da sua confirmação.',
     'Os formatos {formatos} também pedem render de novo, porque mudaram depois da sua confirmação.')
-# 0.38.0 (n 248 (6)): o problema geral do render (o motivo sem frase propria) diz qual formato parou; o resto da
+# n 248 (6): o problema geral do render (o motivo sem frase propria) diz qual formato parou; o resto da
 # frase e o de TEXTOS_POR_TAREFA['render']['parou']
 RENDER_PAROU_COM_FORMATO = (
     'O render do formato {formatos} parou por um problema. Os formatos prontos ficaram renderizados. Os outros pedem '
     'render de novo. Se acontecer de novo, chame a Trezion.',
     'O render dos formatos {formatos} parou por um problema. Os formatos prontos ficaram renderizados. Os outros '
     'pedem render de novo. Se acontecer de novo, chame a Trezion.')
-# 0.38.0 (n 248 (6)): o Cancelar antes de qualquer formato pronto nao diz que os prontos ficaram
+# n 248 (6): o Cancelar antes de qualquer formato pronto nao diz que os prontos ficaram
 RENDER_CANCELADO_SEM_PRONTOS = 'O render foi cancelado. O formato que estava no meio pede render de novo.'
-# 0.39.0 (n 249 (2)): sem nenhum formato pronto, a frase sai de toda parada do render, como saiu do Cancelar
+# n 249 (2): sem nenhum formato pronto, nenhuma parada do render leva esta frase, nem o Cancelar
 PRONTOS_RENDERIZADOS = 'Os formatos prontos ficaram renderizados.'
-# 0.39.0 (n 249 (3) e (4)): com dois ou mais motivos no lote, ou depois do Cancelar, cada motivo ganha a sua frase. O
+# n 249 (3) e (4): com dois ou mais motivos no lote, ou depois do Cancelar, cada motivo ganha a sua frase. O
 # problema geral diz quem pede render (sem "Os outros", que contaria tambem os formatos dos outros motivos), e os
 # prontos vem uma vez so, no fim do bloco
 PAROU_POR_PROBLEMA = ('O render do formato {formatos} parou por um problema.',
@@ -266,7 +266,7 @@ def texto_do_contrato_mudou(resposta):
 
 
 def texto_do_contrato_mudou_sem_arte(resposta):
-    """0.38.0 (n 248 (5)): o render que parou com formato que mudou e formato sem arte. Os fatos primeiro e um pedido
+    """Decisao 248 (5): o render que parou com formato que mudou e formato sem arte. Os fatos primeiro e um pedido
     so, no fim: quem mudou, quem ficou sem arte, o resultado (os outros renderizados, ou nada) e o pedido dos sem arte.
     None sem formato que mudou ou sem formato sem arte."""
     r = resposta if isinstance(resposta, dict) else {}
@@ -281,7 +281,7 @@ def texto_do_contrato_mudou_sem_arte(resposta):
 
 
 def texto_tambem_mudou(resposta):
-    """0.38.0 (n 248 (6)): a frase que o render parado por outro motivo, ou cortado, junta no fim quando formatos
+    """Decisao 248 (6): a frase que o render parado por outro motivo, ou cortado, junta no fim quando formatos
     mudaram depois da confirmacao. None sem formato que mudou."""
     nomes = _nomes_que_mudaram(resposta if isinstance(resposta, dict) else {})
     if not nomes:
@@ -290,7 +290,7 @@ def texto_tambem_mudou(resposta):
 
 
 def texto_do_problema_do_render(resposta):
-    """0.38.0 (n 248 (6)): o render que parou por um problema sem frase propria, com os formatos que pararam assim
+    """Decisao 248 (6): o render que parou por um problema sem frase propria, com os formatos que pararam assim
     ('pararam' e 'nomes' da resposta). None sem formato."""
     r = resposta if isinstance(resposta, dict) else {}
     pararam = r.get('pararam') if isinstance(r.get('pararam'), dict) else {}
@@ -304,17 +304,17 @@ def texto_do_problema_do_render(resposta):
 
 
 def sem_prontos(texto):
-    """0.39.0 (n 249 (2)): a frase da parada sem "Os formatos prontos ficaram renderizados.", para o lote sem formato
+    """Decisao 249 (2): a frase da parada sem "Os formatos prontos ficaram renderizados.", para o lote sem formato
     pronto."""
     return ' '.join(texto.replace(PRONTOS_RENDERIZADOS, ' ').split())
 
 
 def texto_das_paradas(resposta, prontos, cancelado=False):
-    """0.39.0 (n 249 (3) e (4)): os formatos de 'pararam' agrupados por motivo, na ordem em que pararam, cada grupo
+    """Decisao 249 (3) e (4): os formatos de 'pararam' agrupados por motivo, na ordem em que pararam, cada grupo
     com a sua frase (o problema geral junta os motivos sem frase propria, como texto_do_problema_do_render), e os
-    prontos uma vez so, no fim. None com menos de dois grupos fora do Cancelar (a frase de um motivo so fica a de
-    antes). cancelado: o bloco que vem depois da frase do Cancelar, sem o formato do corte (MOTIVO_PARADO) e sem os
-    prontos, que ela ja diz."""
+    prontos uma vez so, no fim. None com menos de dois grupos fora do Cancelar (o motivo unico fica com a frase dele).
+    cancelado: o bloco que vem depois da frase do Cancelar, sem o formato do corte (MOTIVO_PARADO) e sem os prontos, que
+    ela ja diz."""
     r = resposta if isinstance(resposta, dict) else {}
     pararam = r.get('pararam') if isinstance(r.get('pararam'), dict) else {}
     por_nome = r.get('nomes') if isinstance(r.get('nomes'), dict) else {}
@@ -340,7 +340,7 @@ def texto_das_paradas(resposta, prontos, cancelado=False):
 
 
 def texto_do_motivo(motivo, resposta):
-    """O texto para o DA da tarefa que parou pelo motivo, com o nome dos formatos quando a resposta os diz (0.9.4), ou
+    """O texto para o DA da tarefa que parou pelo motivo, com o nome dos formatos quando a resposta os diz, ou
     None sem texto para o motivo."""
     r = resposta if isinstance(resposta, dict) else {}
     if motivo == 'formato_com_falha' and isinstance(r.get('com_falha'), list):
@@ -361,7 +361,7 @@ def texto_do_motivo(motivo, resposta):
             nomes = [str(por_nome.get(f, f)) for f, m in r['pararam'].items() if m == motivo]
     if nomes:
         texto = par[0 if len(nomes) == 1 else 1].format(formatos=_lista_de_nomes(nomes))
-        # 0.39.0 (n 249 (2)): o render parado sem formato pronto nao diz que os prontos ficaram
+        # n 249 (2): o render parado sem formato pronto nao diz que os prontos ficaram
         return sem_prontos(texto) if isinstance(r.get('pararam'), dict) and not r.get('feitos') else texto
     return TEXTOS_POR_MOTIVO.get(motivo)
 ETAPAS = {'contrato': 'Preparando o formato', 'pilhas': 'Montando as imagens', 'texto': 'Desenhando os textos',
@@ -394,7 +394,7 @@ class Tarefa:
     meio, a parada do formato cortado (o preparo de um pedido, que nao grava nada no job, roda sem ele)."""
 
     def __init__(self, nome, formatos, marcador=True):
-        self.id = secrets.token_hex(16)  # numero-neutro: bytes de entropia do id
+        self.id = secrets.token_hex(16)
         self.nome = nome
         self.marcador = bool(marcador)
         self.formatos = [str(f) for f in formatos]
@@ -454,13 +454,13 @@ class Tarefa:
         """O texto da vista, com a trava da tarefa: o da situacao ou o do motivo, e a frase dos formatos sem arte."""
         r = self.resposta if isinstance(self.resposta, dict) else {}
         render = self.nome == 'render'
-        # 0.38.0 (n 248 (5)): o formato que mudou e o sem arte juntos, os fatos primeiro e um pedido so, no fim
+        # n 248 (5): o formato que mudou e o sem arte juntos, os fatos primeiro e um pedido so, no fim
         if render and self.situacao == 'parou' and self.motivo == CONTRATO_MUDOU:
             texto = texto_do_contrato_mudou_sem_arte(r)
             if texto:
                 return texto
         prontos = bool(self.feitos or r.get('feitos'))
-        # 0.39.0 (n 249 (3)): dois ou mais motivos de parada, cada um com a sua frase e nenhum formato de fora
+        # n 249 (3): dois ou mais motivos de parada, cada um com a sua frase e nenhum formato de fora
         texto = texto_das_paradas(r, prontos) if render and self.situacao == 'parou' else None
         if not texto and self.situacao == 'parou':
             texto = texto_do_motivo(self.motivo, self.resposta)
@@ -469,24 +469,24 @@ class Tarefa:
         if render and self.situacao == 'cancelada' and not self.feitos:
             texto = RENDER_CANCELADO_SEM_PRONTOS
         texto = texto or textos[self.situacao]
-        # 0.39.0 (n 249 (2)): sem formato pronto, nenhuma parada do render diz que os prontos ficaram
+        # n 249 (2): sem formato pronto, nenhuma parada do render diz que os prontos ficaram
         if render and self.situacao == 'parou' and not prontos:
             texto = sem_prontos(texto)
-        # 0.39.0 (n 249 (4)): depois da frase do Cancelar, o motivo de quem parou antes do corte, como numa parada
+        # n 249 (4): depois da frase do Cancelar, o motivo de quem parou antes do corte, como numa parada
         paradas = texto_das_paradas(r, prontos, cancelado=True) if render and self.situacao == 'cancelada' else None
-        # 0.38.0 (n 248 (6)): o render parado por outro motivo, ou cortado, diz no fim quem tambem mudou. So o render:
+        # n 248 (6): o render parado por outro motivo, ou cortado, diz no fim quem tambem mudou. So o render:
         # o aprovar tambem manda 'mudaram', e la a frase do motivo ja diz isso
         tambem = None
         if render and self.situacao in ('parou', 'cancelada') and self.motivo != CONTRATO_MUDOU:
             tambem = texto_tambem_mudou(r)
-        # 03/12: os formatos que o render pulou por familia sem confirmacao, numa frase
+        # os formatos que o render pulou por familia sem confirmacao, numa frase
         nomes = _nomes_sem_arte(self.resposta)
         if nomes and self.situacao == 'feita' and not self.feitos:
-            # todos os formatos cairam no lote: o render nao fez nada e diz isso, como o pedido (03/12)
+            # todos os formatos cairam no lote: o render nao fez nada e diz isso, como o pedido
             return '%s %s' % (texto_sem_arte(nomes), NADA_RENDERIZADO)
         sem_arte = texto_sem_arte(nomes)
-        # na parada, a frase dos sem arte vem antes. 0.40.0 (n 250 (1)): no Cancelar com formato parado antes do corte
-        # tambem, entre a frase do Cancelar e as paradas; sem parada, no fim, como antes
+        # na parada, a frase dos sem arte vem antes. n 250 (1): no Cancelar com formato parado antes do corte, ela vem
+        # entre a frase do Cancelar e as paradas; sem parada, no fim
         if self.situacao == 'parou':
             partes = [sem_arte, texto, tambem]
         elif paradas:
@@ -494,8 +494,8 @@ class Tarefa:
         else:
             partes = [texto, tambem, sem_arte]
         texto = ' '.join(p for p in partes if p)
-        # 0.38.0 (n 248 (6)) e 0.40.0 (n 250 (2)): o pedido de render uma vez so, na ultima frase que o traz. A frase
-        # dos sem arte que vem antes de outro pedido fica na forma curta (SEM_ARTE_SEM_RENDER)
+        # n 248 (6) e n 250 (2): o pedido de render uma vez so, na ultima frase que o traz. A frase dos sem arte que vem
+        # antes de outro pedido fica na forma curta (SEM_ARTE_SEM_RENDER)
         return pedido_uma_vez(texto) if render else texto
 
 
@@ -613,14 +613,14 @@ class Tarefas:
                 finally:
                     trava.__exit__(None, None, None)
                     # a situacao final aparece junto com o fim: quem ve "feita" ja acha o job solto e a tela livre
-                    # para o proximo ato (M7b, B2: o Confirmar logo depois do preparo)
+                    # para o proximo ato (o Confirmar logo depois do preparo)
                     with t._trava:
                         t.situacao, t.motivo, t.resposta = fim
                         t._decorrido = time.monotonic() - t._inicio
                         t._fim.set()
 
     def _rodar(self, t, funcao):
-        """(situacao, motivo, resposta) da tarefa. O erro que leva resposta (a lista do que ficou de fora, M7b, B2)
+        """(situacao, motivo, resposta) da tarefa. O erro que leva resposta (a lista do que ficou de fora)
         a entrega a tela junto com o motivo."""
         with t._trava:
             t.situacao = 'rodando'
@@ -629,7 +629,7 @@ class Tarefas:
             resposta = funcao(t)
             # o pedido de parar que chegou depois da ultima conferencia nao desfaz o que a funcao terminou: so a
             # tarefa que deixou formato por fazer (ou o preparo, que nao tem formato e cujo dialogo nao abre) e
-            # cancelada (revisao do M7b, fase B)
+            # cancelada
             if t.parar() and (t.faltam() or not t.formatos):
                 situacao = 'cancelada'
         except Exception as e:  # noqa: BLE001 - o erro vira situacao e codigo na tela, nunca traceback
@@ -685,8 +685,8 @@ def aviso_depois_da_tarefa(aviso, tarefa):
     """O aviso da reabertura (o de recuperar) depois que a tarefa acabou nesta janela: os formatos que a tarefa do mesmo
     tipo terminou saem dele, e sem formato por fazer o aviso sai (None). O aviso sem formatos (o do marcador ilegivel)
     sai com o primeiro formato terminado. A tarefa de outro tipo (o render depois da aprovacao cortada) ou que nao
-    terminou formato nenhum deixa o aviso como esta (segunda revisao do M7b, fase B: a faixa seguia pedindo o que o DA
-    ja tinha refeito). O tipo vem do texto do aviso (AVISOS_INACABADO; outro texto conta como o do render)."""
+    terminou formato nenhum deixa o aviso como esta. Sem isso, a faixa segue pedindo o que ja esta feito. O tipo vem do
+    texto do aviso (AVISOS_INACABADO; outro texto conta como o do render)."""
     if not isinstance(aviso, dict) or tarefa is None or tarefa.ativa:
         return aviso
     tipo = next((k for k, t in AVISOS_INACABADO.items() if t == aviso.get('texto')), 'render')
@@ -704,8 +704,7 @@ def recuperar(pasta):
     (mesmo PID e mesma identidade: o PID reaproveitado conta como morto). Com o processo do marcador ainda rodando a
     tarefa (outra tela aberta no job), nada muda e nao ha aviso. O marcador ilegivel avisa sem formatos e nunca tira a
     trava. O marcador lido sai, com o evento render_inacabado no log do job. O texto e o da tarefa do marcador
-    (AVISOS_INACABADO: o render ou a aprovacao), e o marcador legivel sem formato por fazer nao avisa (revisao do M7b,
-    fase B)."""
+    (AVISOS_INACABADO: o render ou a aprovacao), e o marcador legivel sem formato por fazer nao avisa."""
     from vapt import arquivos
     from vapt.chromium import processos
     from vapt.job import nucleo

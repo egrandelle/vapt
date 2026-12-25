@@ -24,7 +24,7 @@ from http.cookies import SimpleCookie
 
 COOKIE = 'dsd_sessao'
 ROTA_CONTROLE = '/controle'
-CACHE_CONTROLE = 'max-age=3600'  # numero-neutro: cache liberado so no controle positivo (segundos)
+CACHE_CONTROLE = 'max-age=3600'  # cache liberado so no controle positivo (segundos)
 CABECALHOS_FIXOS = (('Cache-Control', 'no-store'), ('Pragma', 'no-cache'), ('X-Content-Type-Options', 'nosniff'),
                     ('Cross-Origin-Resource-Policy', 'same-origin'), ('Referrer-Policy', 'no-referrer'))
 MIME_POR_FORMATO = {'ttf': 'font/ttf', 'otf': 'font/otf', 'ttc': 'font/collection', 'woff': 'font/woff',
@@ -50,7 +50,7 @@ class ServidorFontes:
     def __init__(self, pagina_html, fontes, *, cache_control='no-store', intervalo_s=None):
         # intervalo_s: o intervalo de consulta do serve_forever, que o parar() espera no pior caso (padrao o do
         # socketserver, meio segundo). So o Chromium aberto da tela pede um curto, na pagina de medida da quebra e na do
-        # controle positivo da abertura dele (M7b, C3)
+        # controle positivo da abertura dele.
         # uma pagina (str, servida em /pagina) ou varias ({id: str}, servidas em /pagina/<id>; o render usa uma por
         # camada de texto e cor)
         if isinstance(pagina_html, dict):
@@ -60,10 +60,10 @@ class ServidorFontes:
             self.paginas = {}
             self.pagina = pagina_html.encode('utf-8')
         self.fontes = dict(fontes)
-        self.token = secrets.token_hex(16)  # numero-neutro: bytes de entropia do token
-        self.sessao = secrets.token_hex(16)  # numero-neutro: idem
+        self.token = secrets.token_hex(16)
+        self.sessao = secrets.token_hex(16)
         self.cache_control = cache_control  # so o teste do metodo de varredura troca isto
-        self.marcador_controle = secrets.token_hex(32).encode('ascii')  # numero-neutro: bytes de entropia do marcador
+        self.marcador_controle = secrets.token_hex(32).encode('ascii')
         self.contagem = {'entrar': 0, 'pagina': 0, 'fonte': 0, 'controle': 0, 'nao_encontrado': 0, 'proibido': 0}
         self.intervalo_s = intervalo_s
         self._srv = None
@@ -138,44 +138,44 @@ class ServidorFontes:
 
             def do_GET(self):
                 if not self._origem_ok():
-                    return self._negar(403)  # numero-neutro: codigo HTTP
+                    return self._negar(403)
                 caminho = self.path.split('?', 1)[0]
                 partes = caminho.split('/')
                 if len(partes) == 3 and partes[1] == 'entrar':  # numero-neutro: /entrar/<token>
                     if not _iguais(partes[2], dono.token):
-                        return self._negar(404)  # numero-neutro: codigo HTTP
+                        return self._negar(404)
                     dono.contagem['entrar'] += 1
-                    return self._responder(303, extra=(  # numero-neutro: codigo HTTP
+                    return self._responder(303, extra=(
                         ('Location', dono.primeira_pagina),
                         ('Set-Cookie', '%s=%s; HttpOnly; SameSite=Strict; Path=/' % (COOKIE, dono.sessao))))
                 if (caminho == '/pagina' and dono.pagina is not None) or (
                         len(partes) == 3 and partes[1] == 'pagina' and partes[2] in dono.paginas):  # numero-neutro: /pagina/<id>
                     if not self._cookie_ok():
-                        return self._negar(403)  # numero-neutro: codigo HTTP
+                        return self._negar(403)
                     dono.contagem['pagina'] += 1
                     corpo = dono.pagina if caminho == '/pagina' else dono.paginas[partes[2]]
-                    return self._responder(200, corpo, 'text/html; charset=utf-8', extra=(  # numero-neutro: codigo HTTP
+                    return self._responder(200, corpo, 'text/html; charset=utf-8', extra=(
                         ('Content-Security-Policy', "default-src 'none'; font-src 'self'; style-src 'self' "
                                                     "'unsafe-inline'; script-src 'none'"),))
                 if caminho == ROTA_CONTROLE:
                     if not self._cookie_ok():
-                        return self._negar(403)  # numero-neutro: codigo HTTP
+                        return self._negar(403)
                     dono.contagem['controle'] += 1
                     corpo = b'/* ' + dono.marcador_controle + b' */' + bytes([10])
-                    return self._responder(200, corpo, 'text/css; charset=utf-8', cache=CACHE_CONTROLE)  # numero-neutro: codigo HTTP
+                    return self._responder(200, corpo, 'text/css; charset=utf-8', cache=CACHE_CONTROLE)
                 if len(partes) == 3 and partes[1] == 'fonte' and partes[2] in dono.fontes:  # numero-neutro: /fonte/<id>
                     if not self._cookie_ok():
-                        return self._negar(403)  # numero-neutro: codigo HTTP
+                        return self._negar(403)
                     dados, tipo = dono.fontes[partes[2]]
                     dono.contagem['fonte'] += 1
-                    return self._responder(200, dados, tipo)  # numero-neutro: codigo HTTP
-                return self._negar(404)  # numero-neutro: codigo HTTP
+                    return self._responder(200, dados, tipo)
+                return self._negar(404)
 
             def do_HEAD(self):
-                self._negar(404)  # numero-neutro: codigo HTTP
+                self._negar(404)
 
             def do_POST(self):
-                self._negar(404)  # numero-neutro: codigo HTTP
+                self._negar(404)
 
             do_PUT = do_DELETE = do_OPTIONS = do_PATCH = do_POST
 

@@ -91,10 +91,10 @@ def influencia(camada, canvas, caixa=None):
 def _opacidade_efetiva(camada, camadas):
     """Opacidade x preenchimento da camada x opacidade dos grupos acima, de 0 a 1 (sem o campo, 255)."""
     ap = camada.get('aparencia') or {}
-    v = (float(ap.get('opacidade', 255)) / 255.0) * (float(ap.get('preenchimento', 255)) / 255.0)  # numero-neutro: escala de 8 bits
+    v = (float(ap.get('opacidade', 255)) / 255.0) * (float(ap.get('preenchimento', 255)) / 255.0)  # escala de 8 bits
     for gid in camada.get('caminho_ids') or []:
         g = (camadas.get(gid) or {}).get('aparencia') or {}
-        v *= float(g.get('opacidade', 255)) / 255.0  # numero-neutro: escala de 8 bits
+        v *= float(g.get('opacidade', 255)) / 255.0
     return v
 
 
@@ -205,7 +205,7 @@ def montar(laudo, resolvidas, quadro, ds=None):
             if corpo is not None:
                 el['corpo_px'] = max(el['corpo_px'] or 0.0, corpo)
         elif c.get('texto_como_imagem'):
-            # 0.9.1: texto como imagem por decisao do DA (derivacao.nucleo.vista_como_imagem): escala como raster,
+            # texto como imagem por decisao do DA (derivacao.nucleo.vista_como_imagem): escala como raster,
             # pelos pixels do documento (folga 1: acima de 100% avisa), e o corpo segue para o piso de legibilidade
             el.setdefault('texto_como_imagem', []).append(lid)
             corpo = _corpo(c)
@@ -222,7 +222,7 @@ def montar(laudo, resolvidas, quadro, ds=None):
             el['_caixa'] = _uniao(el['_caixa'], caixa)
             el['_nao_clipado'] = el['_nao_clipado'] or clip is None
             # opaco: alguma camada em mesclagem normal com opacidade efetiva (camada e grupos acima) de pelo menos
-            # derivacao.objeto_solto_opacidade_min (revisao 3, M3: um brilho em NORMAL com opacidade baixa e luz)
+            # derivacao.objeto_solto_opacidade_min (um brilho em NORMAL com opacidade baixa e luz)
             el['_opaco'] = el['_opaco'] or (not reg['mescla'] and _opacidade_efetiva(c, camadas) >= op_min)
             el['_objeto'] = el['_objeto'] or c.get('tipo') not in TIPOS_DE_COR
         else:

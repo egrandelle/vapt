@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
-"""Impressao por formato (M7b, A1): o sha256 de tudo o que alimenta um formato, para a cadeia derivacao, render e
+"""Impressao por formato: o sha256 de tudo o que alimenta um formato, para a cadeia derivacao, render e
 aprovacao cair so no formato que mudou (e nao no job inteiro, como o sha do briefing).
 
 Entra na impressao de um formato:
   - a derivacao/1 dele sem gerado_em, sem briefing_sha256, sem inventario_entre_formatos (o inventario e de todos os
     formatos; a conferencia dele fica com quem le o conjunto), sem a propria impressao_formato e sem quebras_origem
     de cada elemento (quem fez a quebra da familia, o DA ou a proposta aprovada, nao muda o desenho: as quebras, a
-    caixa e origem_geometria ficam; revisao 2 do M7b, fase C);
+    caixa e origem_geometria ficam);
   - as funcoes resolvidas (briefing.modelo.resolver) das camadas no escopo do formato: as dos elementos que estao nele
     e as "fora da peca" (a camada que sai de todo formato); o elemento apagado pelo DA na familia fica fora do escopo;
   - as camadas "fora da peca" de agora (a lista entra em toda derivacao: a camada que sai da peca muda todo formato,
@@ -14,17 +14,16 @@ Entra na impressao de um formato:
   - as regras de escala das funcoes dessas camadas, as do indeterminado e as de bloco delas, e as ancoras de cada
     uma (a do elemento vale sobre a da funcao, como a derivacao le);
   - as quebras aprovadas que valem no formato (derivacao.quebras.aprovadas_para) e a quebra da familia da tela, com as
-    posicoes inseridas, que vale por cima delas (derivacao.quebras.da_familia, M7b, C1);
+    posicoes inseridas, que vale por cima delas (derivacao.quebras.da_familia);
   - o formato do briefing, a composicao da familia dele (versao e edicoes do DA; da confirmacao, a origem e o meio,
     sem o carimbo, aqui e na proposta da derivacao: confirmar de novo o mesmo nao muda o formato, decisoes-v1.md,
     175) e os valores da folha de spec dele (sem a fonte do campo). Da composicao e da proposta ficam fora o id da
-    familia, so um nome (preso aos formatos dela desde a revisao do M7b, fase A, tela.estado.abas; a familia que se
-    divide ou se junta pode levar o formato a outro id sem mudar o que ele recebe), e a lista dos formatos dela, que
-    so alimenta o formato pela derivacao dele (o irmao novo que nao muda a derivacao nao derruba o formato);
+    familia, so um nome (preso aos formatos dela, tela.estado.abas; a familia que se divide ou se junta pode levar o
+    formato a outro id sem mudar o que ele recebe), e a lista dos formatos dela, que so alimenta o formato pela
+    derivacao dele (o irmao novo que nao muda a derivacao nao derruba o formato);
   - a mestre usada: a propria do DA (caixas e quebras), com o formato e a folha dela; a do KV ja esta na derivacao.
-Todo numero com casas sai arredondado como na derivacao (nucleo._q, CASAS_ESCALA): a medicao do A0 deu derivacao
-igual em 60 rodadas (scratchpad/m7/medicoes/determinismo.txt), e o arredondamento e so guarda. Funcao pura: nao le
-arquivo.
+Todo numero com casas sai arredondado como na derivacao (nucleo._q, CASAS_ESCALA): a medicao deu derivacao igual em
+60 rodadas, e o arredondamento e so guarda. Funcao pura: nao le arquivo.
 """
 import hashlib
 import json
@@ -39,7 +38,7 @@ CAMPOS_DA_SPEC_FORA = ('id', 'fonte')
 # (galeria.GALERIA_VERSAO). Nenhum dos dois muda o desenho: o layout ja entra pelas caixas, e a confirmacao que nao
 # vale (outra galeria) ja sai da proposta (proposta.aplicar, confirmada False)
 CARIMBO_DA_CONFIRMACAO = ('em', 'galeria')
-# do elemento da derivacao: so diz quem fez a quebra da familia (M7b, C2), e nao muda o que o formato desenha
+# do elemento da derivacao: so diz quem fez a quebra da familia, e nao muda o que o formato desenha
 FORA_DO_ELEMENTO = ('quebras_origem',)
 ROTULOS_DA_FAMILIA = ('familia', 'formatos')
 
@@ -70,9 +69,9 @@ def _spec(specs, chave):
 
 
 def _quebras(b, lids, formato, W, H):
-    """As quebras que valem no formato, por camada: [layer_id, indices que ficam] da faixa ou da lista de formatos
-    (M5), ou [layer_id, indices que ficam, posicoes inseridas] da familia da tela (M7b, C1), que vale por cima. A
-    origem e a aprovacao nao entram: so o que o formato desenha."""
+    """As quebras que valem no formato, por camada: [layer_id, indices que ficam] da faixa ou da lista de formatos,
+    ou [layer_id, indices que ficam, posicoes inseridas] da familia da tela, que vale por cima. A origem e a aprovacao
+    nao entram: so o que o formato desenha."""
     saida = []
     for x in lids:
         fam = mod_quebras.da_familia(b, x, formato['id'])
@@ -119,7 +118,7 @@ def entradas(derivacao_formato, briefing_resolvido, fid):
 def sem_carimbo(item):
     """A composicao do briefing ou a proposta da derivacao sem o que nao muda o formato: o carimbo da confirmacao
     (CARIMBO_DA_CONFIRMACAO: confirmar a familia de novo, com a mesma versao e as mesmas edicoes, como a mudanca do
-    passo 2 pede de toda familia, decisoes-v1.md, 175, ou como o job gravado antes da 0.19.4 pede, n 218, 7), o id
+    passo 2 pede de toda familia, decisoes-v1.md, 175, ou como a dada noutra galeria pede, n 218, 7), o id
     da familia (so um nome; tela.estado.abas) e a lista dos formatos dela. A origem
     e o meio da confirmacao, a versao e as edicoes ficam. A trava do derivado (render.derivado) compara assim tambem."""
     if not isinstance(item, dict):
@@ -132,8 +131,8 @@ def sem_carimbo(item):
 
 def corpo(derivacao_formato, briefing_resolvido, fid):
     """O que a impressao do formato fid resume, normalizado: {'derivacao' (sem os campos de FORA_DA_IMPRESSAO, os
-    elementos sem FORA_DO_ELEMENTO e a proposta sem_carimbo), 'entradas'}. A diferenca por formato (derivacao.diferenca, A5) compara dois
-    destes."""
+    elementos sem FORA_DO_ELEMENTO e a proposta sem_carimbo), 'entradas'}. A diferenca por formato
+    (derivacao.diferenca) compara dois destes."""
     d = {k: v for k, v in derivacao_formato.items() if k not in FORA_DA_IMPRESSAO}
     if isinstance(d.get('elementos'), list):
         d['elementos'] = [{k: v for k, v in e.items() if k not in FORA_DO_ELEMENTO} if isinstance(e, dict) else e

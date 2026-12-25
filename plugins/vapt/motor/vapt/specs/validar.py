@@ -8,7 +8,7 @@ Confere, com o valor e a fonte de cada regra:
     (specs.peso_avisa_acima_da_leitura_decimal). Peso condicional (hospedado, por tag) vale inteiro so com a
     condicao escolhida em --condicao; sem ela, fica em aviso, porque depende de como a peca vai ser servida;
   - tipo do arquivo pela assinatura (MIME) contra os tipos aceitos; extensao que nao bate com o tipo avisa.
-Area util, faixas, area segura e borda de 1 px pedem o pixel e entram na validacao final da entrega (M6): aqui
+Area util, faixas, area segura e borda de 1 px pedem o pixel e entram na validacao final da entrega: aqui
 ficam como nao verificadas, com o valor da folha ao lado.
 
 Contra o job (--job), so valem os valores que o DA confirmou (specs/formatos-do-job.json). Contra um perfil da
@@ -39,7 +39,7 @@ MARCADORES_SOF = frozenset(range(0xC0, 0xD0)) - {0xC4, 0xC8, 0xCC}  # numero-neu
 MARCADORES_SEM_TAMANHO = frozenset(range(0xD0, 0xDA)) | {0x01}  # numero-neutro: RSTn, SOI, EOI e TEM do JPEG
 MARCADOR_APP1 = 0xE1  # numero-neutro: segmento APP1 (Exif) do JPEG
 TAG_ORIENTACAO = 0x0112  # numero-neutro: tag Orientation do Exif
-ORIENTACAO_NORMAL = 1  # numero-neutro: valor Exif de imagem sem giro
+ORIENTACAO_NORMAL = 1  # valor Exif de imagem sem giro
 
 
 class ErroValidar(Exception):
@@ -50,7 +50,7 @@ def mime_do_arquivo(inicio):
     for assinatura, mime in ASSINATURAS:
         if inicio.startswith(assinatura):
             return mime
-    if inicio[:4] == b'RIFF' and inicio[8:12] == b'WEBP':  # numero-neutro: cabecalho RIFF do WebP
+    if inicio[:4] == b'RIFF' and inicio[8:12] == b'WEBP':
         return 'image/webp'
     return None
 
@@ -62,13 +62,13 @@ def _orientacao_exif(dados):
             return None
         tiff = dados[6:]
         ordem = '<' if tiff[:2] == b'II' else '>'
-        desl = struct.unpack(ordem + 'I', tiff[4:8])[0]  # numero-neutro: cabecalho TIFF
+        desl = struct.unpack(ordem + 'I', tiff[4:8])[0]  # os bytes 4 a 7 do TIFF dizem onde comeca o IFD0
         n = struct.unpack(ordem + 'H', tiff[desl:desl + 2])[0]
         for k in range(n):
-            e = desl + 2 + 12 * k  # numero-neutro: entrada do IFD tem 12 bytes
-            tag, _tipo, _cont = struct.unpack(ordem + 'HHI', tiff[e:e + 8])  # numero-neutro: campos da entrada
+            e = desl + 2 + 12 * k  # cada entrada do IFD tem 12 bytes, depois dos 2 da contagem
+            tag, _tipo, _cont = struct.unpack(ordem + 'HHI', tiff[e:e + 8])
             if tag == TAG_ORIENTACAO:
-                return struct.unpack(ordem + 'H', tiff[e + 8:e + 10])[0]  # numero-neutro: valor SHORT da entrada
+                return struct.unpack(ordem + 'H', tiff[e + 8:e + 10])[0]  # valor SHORT da entrada
     except struct.error:
         return None
     return None
@@ -78,9 +78,9 @@ def _jpeg(f):
     """(largura, altura, orientacao Exif) de um JPEG, andando pelos segmentos e lendo so o cabecalho de cada um
     (o export do Photoshop pode ter mais de 64 KiB de metadados antes do SOF)."""
     orientacao = None
-    f.seek(2)  # numero-neutro: depois do SOI
+    f.seek(2)  # depois do SOI
     while True:
-        cab = f.read(2)  # numero-neutro: marcador
+        cab = f.read(2)
         if len(cab) < 2 or cab[0] != 0xFF:  # numero-neutro: prefixo de marcador do JPEG
             return None, None, orientacao
         marcador = cab[1]
@@ -89,20 +89,20 @@ def _jpeg(f):
             continue
         if marcador in MARCADORES_SEM_TAMANHO:
             continue
-        bruto = f.read(2)  # numero-neutro: tamanho do segmento
-        if len(bruto) < 2:  # numero-neutro: tamanho do segmento
+        bruto = f.read(2)
+        if len(bruto) < 2:  # numero-neutro: o campo do tamanho do segmento tem 2 bytes
             return None, None, orientacao
         tamanho = struct.unpack('>H', bruto)[0]
         if marcador in MARCADORES_SOF:
-            campos = f.read(5)  # numero-neutro: precisao, altura e largura do SOF
-            if len(campos) < 5:  # numero-neutro: precisao, altura e largura do SOF
+            campos = f.read(5)
+            if len(campos) < 5:  # numero-neutro: o SOF comeca com precisao (1 byte), altura (2) e largura (2)
                 return None, None, orientacao
-            altura, largura = struct.unpack('>HH', campos[1:5])  # numero-neutro: campos do SOF
+            altura, largura = struct.unpack('>HH', campos[1:5])
             return largura, altura, orientacao
         if marcador == MARCADOR_APP1 and orientacao is None:
-            orientacao = _orientacao_exif(f.read(tamanho - 2))  # numero-neutro: o tamanho conta os 2 bytes dele
+            orientacao = _orientacao_exif(f.read(tamanho - 2))  # o tamanho conta os 2 bytes dele
             continue
-        f.seek(tamanho - 2, 1)  # numero-neutro: o tamanho conta os 2 bytes dele
+        f.seek(tamanho - 2, 1)  # o tamanho conta os 2 bytes dele
 
 
 def dimensao_do_cabecalho(inicio, mime):
@@ -119,9 +119,9 @@ def _medir(f, mime):
         f.seek(0)
         inicio = f.read(BYTES_CABECALHO)
         if mime == 'image/png':
-            return struct.unpack('>II', inicio[16:24]) + (None,)  # numero-neutro: posicao do IHDR no PNG
+            return struct.unpack('>II', inicio[16:24]) + (None,)  # largura e altura do IHDR do PNG
         if mime == 'image/gif':
-            return struct.unpack('<HH', inicio[6:10]) + (None,)  # numero-neutro: tela logica do GIF
+            return struct.unpack('<HH', inicio[6:10]) + (None,)  # tela logica do GIF
     except (struct.error, OSError, ValueError):
         return None, None, None
     return None, None, None

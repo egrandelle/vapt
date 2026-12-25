@@ -13,7 +13,7 @@ Uso:
     dados = contratos.ler(caminho, 'estado/1')       # le e valida
     contratos.gravar(caminho, dados, 'estado/1')     # valida e grava de forma atomica
 """
-# Referencia entre esquemas (0.25.0, decisao 232): um esquema cita outro com "$ref" pela URN absoluta, por exemplo
+# Referencia entre esquemas (decisao 232): um esquema cita outro com "$ref" pela URN absoluta, por exemplo
 # "urn:vapt:schema:vocabulario:1#/$defs/funcao". citados() fecha as citacoes e _registro() monta o registro so com
 # elas, ja conferindo cada referencia; o validador nunca busca nada fora de motor/schemas.
 import functools

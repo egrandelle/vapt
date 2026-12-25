@@ -167,3 +167,4 @@ Os números 1 a 4 se repetem no `decisoes-v1.md`, porque a numeração recomeça
 - nº279: A medida das quebras mede como o render, com a regra do kerning num lugar só, para a caixa validada ser a que o render desenha.
 - nº280: Nenhuma parte do motor importa uma de cima, para cada camada depender só do que muda menos.
 - nº281: O contrato do motor diz só o que vale hoje, o diário de cada versão vai para o histórico técnico, e o porquê das decisões citadas entra no repositório, porque o documento antigo era quase todo diário e quem só tem o repositório precisa ler a regra de hoje e o porquê dela.
+- nº282: O comentário e a docstring do motor dizem a regra que vale e o porquê dela, sem versão, etapa, data nem nome de quem pediu, porque quem mexe no código precisa da regra e a história já fica no histórico técnico e no git; dois testes seguram isso, o da história e o da marca de número que sobra.

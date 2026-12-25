@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""O ato de render da tela (M7b, passo B2 do plano e a critica dele; decisoes do Duda Q3, Q4 e Q14).
+"""O ato de render da tela.
 
 Um clique do DA pede o render dos formatos que a pagina mostra como afetados, com uma confirmacao so:
   - validar (no fio do pedido, barato): os dados sao {'formatos': [ids]}, uma lista sem repeticao de formatos do
@@ -8,7 +8,7 @@ Um clique do DA pede o render dos formatos que a pagina mostra como afetados, co
     escrita): monta o contrato de cada formato como o render monta (vapt.render.execucao.montar_contrato). Formato
     com bloqueio para o preparo (formato_bloqueado), sem dialogo. Senao, o texto da confirmacao diz os formatos e cada
     decisao que o contrato pede ao DA (pede_confirmacao), em portugues para o DA; a impressao de cada contrato e os
-    aceites ficam so no pedido pendente do servidor. O formato de familia sem confirmacao (03/12, decisao do Duda; a
+    aceites ficam so no pedido pendente do servidor. O formato de familia sem confirmacao (decisao 225; a
     regra da entrega, vapt.derivacao.confirmacao.proposta_sem_confirmacao) fica fora do render, e o texto diz quais
     ficam sem arte e por que; com todos fora, o preparo para sem dialogo (familia_sem_confirmacao);
   - executar (o Confirmar: Ato.longo com selo_por_formato): a confirmacao do DA emite um Disparo por formato, preso a
@@ -17,8 +17,8 @@ Um clique do DA pede o render dos formatos que a pagina mostra como afetados, co
     Os outros vao, um por vez, cada um com o proprio selo (execucao.renderizar, com o progresso e o parar da tarefa).
     Cancelar corta o formato em andamento entre etapas, e os prontos ficam renderizados. O formato que mudou, parou ou
     foi cortado pede render de novo.
-O render nunca parte sozinho depois de uma correcao (Q3): so este ato, com a confirmacao do DA na janela, o dispara.
-O ato usa o comando 'render' de humano.COMANDOS (a critica do plano: nada novo em ATOS_DA_TELA).
+O render nunca parte sozinho depois de uma correcao: so este ato, com a confirmacao do DA na janela, o dispara.
+O ato usa o comando 'render' de humano.COMANDOS, o mesmo do terminal: ATOS_DA_TELA so leva os atos que so a tela tem.
 Os textos sao do motor, sem comando, sem nome de arquivo e sem codigo; o formato aparece pela medida dele.
 """
 import hashlib
@@ -35,13 +35,13 @@ SIM = 'Confirmar'
 NAO = 'Cancelar'
 MOTIVO_BLOQUEADO = 'formato_bloqueado'
 MOTIVO_MUDOU = 'contrato_mudou'
-# 03/12: todos os formatos pedidos estao em familia sem confirmacao (vapt.render.execucao.MOTIVO_SEM_FAMILIA)
+# todos os formatos pedidos estao em familia sem confirmacao (vapt.render.execucao.MOTIVO_SEM_FAMILIA)
 MOTIVO_SEM_FAMILIA = vmot.FAMILIA_SEM_CONFIRMACAO
-# 0.9.6 (aprovacao soberana): o texto editado que passa da borda nao bloqueia mais o contrato; ele sai cortado na
-# borda, com o registro texto_editado_cortado_pelo_da (vapt.render.derivado.montar). O preparo nao tem mais o
-# motivo texto_passa_da_borda
-# revisao 0.9.4: o formato cuja derivacao gravada e de antes (a familia confirmada numa versao anterior, sem a medida
-# do texto editado) pede "Salvar e seguir" de novo; o motivo dito ao DA, com o nome do formato
+# decisao 198: o texto editado que passa da borda nao bloqueia o contrato. Ele sai cortado na borda, com o registro
+# texto_editado_cortado_pelo_da (vapt.render.derivado.montar).
+
+# o formato cuja derivacao gravada, ou cujo briefing, nao acompanha as entradas de agora (vapt.render.derivado)
+# pede "Salvar e seguir" de novo; o motivo dito ao DA, com o nome do formato
 BLOQUEIOS_VELHOS = frozenset({'derivacao_desatualizada', 'briefing_desatualizado'})
 MOTIVO_VELHO = 'derivacao_velha'
 # as decisoes que o contrato pede ao DA (vapt.render.contrato e vapt.render.derivado, pede_confirmacao), ditas
@@ -82,7 +82,7 @@ def _lista(nomes):
 def texto_da_confirmacao(itens, sem_familia=()):
     """O texto do dialogo: os formatos, o tempo e cada decisao pedida, agrupada pelos formatos que a pedem.
     itens: [{'id', 'nome', 'decisoes': [codigos]}], na ordem do pedido. sem_familia: os nomes dos formatos pedidos que
-    ficam fora do render por estarem em familia sem confirmacao (03/12), ditos logo depois dos que vao."""
+    ficam fora do render por estarem em familia sem confirmacao, ditos logo depois dos que vao."""
     nomes = [i['nome'] for i in itens]
     if len(nomes) == 1:
         partes = ['O formato %s vai para o render.' % nomes[0]]
@@ -143,7 +143,7 @@ def ato_de_render(pasta):
             tarefa.progresso('contrato')
             nome = nomes.get(f, f)
             if execucao.sem_familia_confirmada(pasta, f):
-                # 03/12: a arte so sai da familia confirmada; o formato fica fora do render, e a janela diz por que
+                # a arte so sai da familia confirmada; o formato fica fora do render, e a janela diz por que
                 sem_familia.append({'id': f, 'nome': nome})
                 continue
             contrato, bloqueios, confirmar = execucao.montar_contrato(pasta, f)
@@ -188,7 +188,7 @@ def ato_de_render(pasta):
                 cortou = True
                 break
             disparo, esperado = disparos[f], preparado.get(f)
-            # 03/12: o formato que o preparo deixou fora (familia sem confirmacao), ou cuja familia deixou de estar
+            # o formato que o preparo deixou fora (familia sem confirmacao), ou cuja familia deixou de estar
             # confirmada depois do pedido, nao vai ao render; o selo dele e gasto
             if esperado is None or execucao.sem_familia_confirmada(pasta, f):
                 humano.gastar(disparo)
@@ -231,8 +231,8 @@ def ato_de_render(pasta):
             nomes = _formatos_do_briefing(pasta)
             resposta['sem_familia'] = [{'id': f, 'nome': nomes.get(f, f)} for f in sem_familia]
         if pararam or mudaram:
-            # o nome de cada formato parado, para a tela dizer o motivo por formato (tarefas.Tarefa.vista). 0.37.0
-            # (n 247, R6): tambem o de cada formato que mudou, para a frase do contrato_mudou dizer quais
+            # o nome de cada formato parado, para a tela dizer o motivo por formato (tarefas.Tarefa.vista), e (n 247)
+            # o de cada formato que mudou, para a frase do contrato_mudou dizer quais
             nomes = _formatos_do_briefing(pasta)
             resposta['nomes'] = {f: nomes.get(f, f) for f in list(pararam) + mudaram}
         # o Cancelar que chegou depois do ultimo formato nao esconde o formato que mudou ou parou por um problema

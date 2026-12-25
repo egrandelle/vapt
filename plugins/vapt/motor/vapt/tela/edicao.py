@@ -1,43 +1,41 @@
 # -*- coding: utf-8 -*-
-"""Edicao da composicao no palco, por familia (M7a, fatia 4; decisoes-v1.md, 164, 166, 167, 168, 169, 171 e 185).
+"""Edicao da composicao no palco, por familia (decisoes-v1.md, 164, 166, 167, 168, 169, 171 e 185).
 
 A familia (as composicoes de proporcao parecida de uma orientacao, vapt.tela.estado.agrupar_por_proporcao) recebe
-as decisoes do DA de uma vez so, nunca peca a peca. Desde a decisao 199 (etapa E4), o DA edita so o arquivo de edicao
-da familia (Editor.arquivo_de_edicao: o de maior area, em pe); o pedido que diz outro arquivo e recusado (conferir).
+as decisoes do DA de uma vez so, nunca peca a peca. O DA edita so o arquivo de edicao da familia (decisao 199;
+Editor.arquivo_de_edicao: o de maior area, em pe); o pedido que diz outro arquivo e recusado (conferir).
 As regras abaixo valem nele, e os outros arquivos copiam o layout aprovado nele pela mesma conta do "Salvar e seguir"
 (vapt.derivacao.proposta.layout_da_familia), cada um com a situacao (igual, ajustado ou pede_ajuste) e as frases:
   - o ponto de partida de cada membro e a versao da galeria que o DA escolheu (o formato devolvido) ou a proposta da
     derivacao (o formato derivado); sem escolha, a primeira versao sem falha, como a tela mostra;
   - cada edicao (mover, escalar, texto, apagar) e gravada em fracao do lado da peca e vai a cada membro em proporcao
     ao formato dele (aplicar);
-  - o grupo (M7b, D1): mover e escalar podem levar a lista dos elementos escolhidos juntos no palco (elementos, o
+  - o grupo: mover e escalar podem levar a lista dos elementos escolhidos juntos no palco (elementos, o
     elemento da edicao e o primeiro dela). O grupo anda junto, e o escalar usa o ponto fixo em fracao da caixa que
     junta o grupo no formato: cada membro da familia escala o grupo em volta do mesmo ponto dele, e as distancias
     entre os elementos do grupo mudam na razao do tamanho. O grupo que fica (grupos) e o dos elementos que andaram
     juntos na ultima edicao de cada um; a intencao de alinhamento nunca o separa;
-  - alinhar no quadro (M7b, D2): o elemento, ou o grupo, encosta na margem esquerda, na direita, no topo ou na base,
+  - alinhar no quadro: o elemento, ou o grupo, encosta na margem esquerda, na direita, no topo ou na base,
     ou fica no centro da largura ou da altura do quadro de cada membro (a margem dele ou a area segura dele). A
     intencao fica ate o DA mexer naquele eixo (intencoes): o alinhamento entre elementos nao a desfaz, e ela e firmada
     de novo no layout de cada membro (firmar);
-  - a escala por numero (M7b, D3): o tamanho de cada elemento e a conta dos fatores das edicoes de escalar que o
+  - a escala por numero: o tamanho de cada elemento e a conta dos fatores das edicoes de escalar que o
     levam, sozinho ou no grupo (escalas); 100% e o tamanho antes das edicoes do DA, a versao de onde o membro parte. O
     campo Tamanho da pagina grava o escalar que leva do tamanho de agora ao digitado. O tamanho fica entre
     tela.escala_min e tela.escala_max (limites_da_escala): a previa e o rascunho recusam a edicao que passa disso
-    (escala_fora). O tamanho que o rascunho gravado ja tinha fora dos limites (a tela de antes do D3) passa enquanto
-    nao for para mais longe deles: o job nunca trava (revisao 1 da fase D). Em nenhum passo o tamanho sai do teto
-    numerico, nem com o rascunho gravado (revisao 2 da fase D);
-  - a sangria do DA (M7b, D4; pergunta 5 do plano, "So o DA ajusta"): o elemento, ou o grupo, que o DA mexeu ou
-    escalou pode passar da borda do quadro em qualquer lado; o quadro corta o que fica fora (sangria_do_da). O lado
-    vira sangria do elemento naquele membro: nada o puxa de volta e a conferencia nao o marca como defeito. O texto e a marca nunca sangram. O elemento que o DA tira da borda em que o asset dele acaba no KV fica
-    onde o DA o pos, com o tamanho dele, e a conferencia pede ajuste porque o corte aparece (corte_a_mostra, revisao 1
-    da fase D). No alinhamento no quadro, o elemento preso a borda daquele lado fica fora da linha do grupo e anda
-    junto (caixa_da_linha). O elemento levado inteiro para fora da peca nao sangra: pede ajuste (fora_da_peca,
-    revisao 2 da fase D);
-  - o piso diante da intencao do DA (M7b, D5; pergunta 10 do plano): a escala abaixo do piso da 133 ou a distancia
-    menor que a da 135 com um elemento que o DA mexeu ou escalou e decisao dele. A previa a leva em decisoes_do_da, com
-    o valor no texto, e nao em falhas; a tela a mostra como "Decisão do DA", nunca como "Pede ajuste". A validacao
-    do motor continua devolvendo o formato. O piso que
-    a versao de partida ja furava, e a distancia de caixas que se sobrepoem, continuam falha (revisao 1 da fase D);
+    (escala_fora). O tamanho que o rascunho gravado ja tinha fora dos limites passa enquanto nao for para mais longe
+    deles: o job nunca trava. Em nenhum passo o tamanho sai do teto numerico, nem com o rascunho gravado;
+  - a sangria do DA: o elemento, ou o grupo, que o DA mexeu ou escalou pode passar da borda do quadro em qualquer lado;
+    o quadro corta o que fica fora (sangria_do_da). O lado vira sangria do elemento naquele membro: nada o puxa de volta
+    e a conferencia nao o marca como defeito. O texto e a marca nunca sangram. O elemento que o DA tira da borda em que
+    o asset dele acaba no KV fica onde o DA o pos, com o tamanho dele, e a conferencia pede ajuste porque o corte
+    aparece (corte_a_mostra). No alinhamento no quadro, o elemento preso a borda daquele lado fica fora da linha do
+    grupo e anda junto (caixa_da_linha). O elemento levado inteiro para fora da peca nao sangra: pede ajuste
+    (fora_da_peca);
+  - o piso diante da intencao do DA: a escala abaixo do piso da 133 ou a distancia menor que a da 135 com um elemento
+    que o DA mexeu ou escalou e decisao dele. A previa a leva em decisoes_do_da, com o valor no texto, e nao em falhas;
+    a tela a mostra como "Decisão do DA", nunca como "Pede ajuste". A validacao do motor continua devolvendo o formato.
+    O piso que a versao de partida ja furava, e a distancia de caixas que se sobrepoem, continuam falha;
   - depois de cada edicao, a intencao de alinhamento (168, revista pela 185): so o elemento que o DA acabou de mexer
     (ou o grupo dele) anda. A borda ou o centro dele que fica a menos de derivacao.alinhamento_intencao_tolerancia do
     lado maior da peca da linha de um vizinho encaixa nela (normalizar); com o vizinho com quem ja se alinhava no KV,
@@ -47,16 +45,15 @@ As regras abaixo valem nele, e os outros arquivos copiam o layout aprovado nele 
     com o alinhamento na hora dela (editar), cada uma a partir do que a tela mostrou. O vizinho de cuja linha a edicao
     tirou o mexido nao o puxa de volta, e o eixo em que ele nao andou nao encaixa (o alinhar na largura nao muda a
     altura). O mexido que divide agora uma linha que ja dividia no KV com um terceiro fica nela, e a linha mais perto
-    vem primeiro, sem depender da ordem dos cliques (revisao 2 da fase D);
-  - o que o DA nao mexeu fica parado (decisao do Duda em 17/11, 0.9.5; revisa a 185 e o encaixe refeito do M7b):
-    depois de qualquer edicao (mover, escalar, alinhar, texto, apagar), cada elemento fora dela fica com a caixa e o
-    tamanho que a versao de partida, ou a edicao de antes, lhe deu. O motor nao reposiciona nada por conta propria. O
-    layout de cada membro e conferido contra a mestre verdadeira (vapt.derivacao.galeria): quando o resultado
-    sobrepoe elementos, sai do formato, passa da area segura ou fica mais perto do que o KV pede, a previa avisa (falhas
-    ou decisoes_do_da), e o DA decide;
+    vem primeiro, sem depender da ordem dos cliques;
+  - o que o DA nao mexeu fica parado (decisao 197): depois de qualquer edicao (mover, escalar, alinhar, texto, apagar),
+    cada elemento fora dela fica com a caixa e o tamanho que a versao de partida, ou a edicao de antes, lhe deu. O motor
+    nao reposiciona nada por conta propria. O layout de cada membro e conferido contra a mestre verdadeira
+    (vapt.derivacao.galeria): quando o resultado sobrepoe elementos, sai do formato, passa da area segura ou fica mais
+    perto do que o KV pede, a previa avisa (falhas ou decisoes_do_da), e o DA decide;
   - o texto editado precisa de todos os caracteres na face do job que o desenha (a cobertura do cmap lida pelo filho
     das fontes; o processo principal nunca abre a fonte); a previa leva o texto novo com a face real, e as linhas
-    sao as do DA (Linhas do DA, 0.9.4): nada quebra na largura da caixa, e o texto cresce em volta da ancora com o
+    sao as do DA (Linhas do DA, decisao 196): nada quebra na largura da caixa, e o texto cresce em volta da ancora com o
     mesmo corpo. A pagina mede a tinta e avisa quando ela passa da borda do formato. O texto vale so na familia
     editada (171), menos quando o DA copia o layout de outra familia (215): o texto copiado vira edicao desta
     familia. Cada caractere do texto editado fica com o estilo (face, cor, corpo, tracking) de um trecho do KV,
@@ -64,18 +61,18 @@ As regras abaixo valem nele, e os outros arquivos copiam o layout aprovado nele 
     dele;
   - o elemento apagado sai de todos os membros, fica registrado com a origem do rascunho ('da', ou fixture_de_teste no
     modo de teste da tela) e deixa de reprovar o inventario (vapt.derivacao.validacao, apagados);
-  - a quebra de linha da familia (M7b, C3; decisoes-v1.md, 167 e 171): o pedido pode levar as quebras do rascunho da
+  - a quebra de linha da familia (decisoes-v1.md, 167 e 171): o pedido pode levar as quebras do rascunho da
     familia (quebras, o mesmo formato do rascunho); sem o campo, a familia nao tem quebra no rascunho, como a lista
-    vazia (revisao do C). Quando elas diferem das do briefing, a previa mede o texto com a
-    quebra nova (vapt.derivacao.medida_quebras.medir, com o cache: so o texto que mudou vai ao Chromium) e deriva
-    de novo os membros da familia com ela, como a derivacao vai fazer depois de "Salvar e seguir"; a previa e a
-    derivacao gravada usam a mesma medida. A quebra fora de um espaco do texto de agora e recusada (como o rascunho).
-    A previa leva os textos que o DA pode quebrar, com as posicoes (textos_da_quebra, o controle da quebra no palco,
-    M7b, C4), e o texto editado sai no palco nas linhas da quebra da familia;
-  - o alinhamento das linhas do texto (0.12.0, pedido do Duda): alinhar_texto leva o alinhamento (esquerda, centro ou
-    direita) a todas as linhas de um texto, no texto do KV e no editado. A caixa do bloco fica onde estava: a linha
-    mais larga nao anda, e as outras vao a borda esquerda, ao meio ou a borda direita dela. Nenhuma caixa anda (nada
-    vai a mexidos), e o alinhamento vale em toda a familia, como o texto. O alinhamento do KV de novo volta ao KV
+    vazia. Quando elas diferem das do briefing, a previa mede o texto com a quebra nova
+    (vapt.derivacao.medida_quebras.medir, com o cache: so o texto que mudou vai ao Chromium) e deriva de novo os membros
+    da familia com ela, como a derivacao vai fazer depois de "Salvar e seguir"; a previa e a derivacao gravada usam a
+    mesma medida. A quebra fora de um espaco do texto de agora e recusada (como o rascunho).
+    A previa leva os textos que o DA pode quebrar, com as posicoes (textos_da_quebra, o controle da quebra no palco),
+    e o texto editado sai no palco nas linhas da quebra da familia;
+  - o alinhamento das linhas do texto: alinhar_texto leva o alinhamento (esquerda, centro ou direita) a todas as linhas
+    de um texto, no texto do KV e no editado. A caixa do bloco fica onde estava: a linha mais larga nao anda, e as
+    outras vao a borda esquerda, ao meio ou a borda direita dela. Nenhuma caixa anda (nada vai a mexidos), e o
+    alinhamento vale em toda a familia, como o texto. O alinhamento do KV de novo volta ao KV
     (derivacao.quebras.alinhamento_efetivo). So no elemento com um texto de ponto so, com a fonte no job; o texto como
     imagem e o da caixa de texto do Photoshop sao recusados com a frase (Editor._alinhamento).
 So previa, em memoria: nada aqui grava arquivo. As edicoes ficam no rascunho que a pagina grava (vapt.tela.rascunho),
@@ -103,8 +100,8 @@ from vapt.texto import regras
 from vapt.vocabulario import motivos as vmot
 from vapt.vocabulario import origem_do_disparo as vori
 
-# 0.15.0 (decisoes-v1.md, 204): devolver traz de volta o grafismo que a versao da galeria tirou. Ela so vale no
-# layout da familia (vapt.derivacao.proposta.edicoes_efetivas), que a troca pelos apagar dos tirados que ficam fora
+# decisao 204: devolver traz de volta o grafismo que a versao da galeria tirou. Ela so vale no layout da familia
+# (vapt.derivacao.proposta.edicoes_efetivas), que a troca pelos apagar dos tirados que ficam fora
 # decisao 215: caixa e a posicao e o tamanho copiados do layout de outra familia (caixa_copiada). So o servidor a
 # grava (vapt.derivacao.proposta.edicoes_da_copia)
 # decisao 222: esticar achata ou estica um elemento so, em cada eixo (fator_x, fator_y), em volta do ponto fixo fx, fy
@@ -125,8 +122,8 @@ _FRASE_DO_ESTICAR = {ESTICAR_MARCA: TEXTO_ESTICAR_MARCA, ESTICAR_ICONE: TEXTO_ES
                      ESTICAR_OUTRO: TEXTO_ESTICAR_OUTRO}
 REFERENCIAS = ('margem', 'area_segura')  # o quadro de cada membro: a margem dele ou a area segura dele
 CAMPOS =('familia', 'versao', 'edicoes')
-# M7b, C3: as quebras de linha do rascunho da familia. Decisao 199 (etapa E4): o arquivo em cujo palco o DA editou,
-# que tem de ser o arquivo de edicao da familia
+# as quebras de linha do rascunho da familia. Decisao 199: o arquivo em cujo palco o DA editou, que tem de ser o arquivo
+# de edicao da familia
 CAMPOS_OPCIONAIS = ('quebras', 'arquivo')
 # decisao 199: o arquivo que nao tem o que copiar, ou cuja copia quebrou, fica como o motor o deixou, com a frase
 TEXTO_SEM_ARQUIVO_DE_EDICAO = ('O arquivo de edição desta família está sem layout. Este arquivo fica com a proposta do '
@@ -134,24 +131,23 @@ TEXTO_SEM_ARQUIVO_DE_EDICAO = ('O arquivo de edição desta família está sem l
 TEXTO_ERRO_NA_COPIA = ('O Vapt não conseguiu copiar o seu layout para este arquivo. Ele fica como o Vapt o '
                        'deixou. Fale com a Trezion.')
 VIVAS_MAX = 8  # numero-neutro: familias com quebra nova guardadas na previa (a ultima mexida fica)
-POR_MS = 1000.0  # numero-neutro: segundos para milissegundos
-CASAS_MS = 1  # numero-neutro: casas do tempo gasto
-# o membro devolvido porque a quebra de linha da familia ficou sem medida (previa igual ao Salvar, M7b): o DA pode
-# tirar a quebra no palco
-# 0.9.1: a camada de texto que vai como imagem, por decisao do DA, nao se edita nem quebra no palco
+POR_MS = 1000.0  # numero-neutro: o perf_counter conta em segundos, e tempo_ms vai em milissegundos
+CASAS_MS = 1
+# a camada de texto que vai como imagem, por decisao do DA, nao se edita nem quebra no palco
 TEXTO_COMO_IMAGEM = 'Este texto vai como imagem, por decisão sua. O texto não se edita aqui.'
-# 0.12.0: as recusas do alinhamento das linhas do texto
+# as recusas do alinhamento das linhas do texto
 TEXTO_EM_CAIXA = ('Este texto está numa caixa de texto do Photoshop. Por enquanto, o alinhamento muda aqui só no texto '
                   'de ponto.')
 TEXTO_SEM_UM_TEXTO_PARA_ALINHAR = 'Este elemento não tem um texto só para alinhar.'
 TEXTO_ALINHAR_SEM_FONTE = 'A fonte deste texto não está no job, e sem ela a tela não mostra o alinhamento novo.'
+# o membro devolvido porque a quebra de linha da familia ficou sem medida: o DA pode tirar a quebra no palco
 TEXTO_QUEBRA_SEM_MEDIDA = ('A quebra de linha desta família ficou sem medida. Sem a medida, o Vapt não monta as '
                            'versões deste arquivo. Tire a quebra ou fale com a Trezion.')
 # decisao 215: a copia do layout de outra familia
 S_IGUAL = 0.995  # numero-neutro: abaixo disto a escala da copia aparece ao DA (o arredondamento da porcentagem)
 S_CRESCE = 1.005  # numero-neutro: acima disto o crescimento da copia aparece ao DA (decisao 242; o mesmo arredondamento)
-FRASES_MAX = 50  # numero-neutro: as frases guardadas da hora da copia (o tamanho do rascunho)
-FRASE_MAX = 500  # numero-neutro: caracteres de cada frase guardada
+FRASES_MAX = 50  # numero-neutro: o teto do esquema rascunho-tela/1 para as frases guardadas da hora da copia
+FRASE_MAX = 500  # numero-neutro: o teto do esquema rascunho-tela/1, em caracteres de cada frase guardada
 
 
 def recusa_do_esticar(el):
@@ -196,7 +192,8 @@ def _trechos_do_editado(texto_kv, faces, s, linhas):
 
     def entrelinha(rs):
         # a do render e da medida (texto.desenho.linhas_da_camada): a maior dos runs da linha, no paragrafo de r0, com
-        # o arredondamento duplo de estado._linhas e estado._peca_no_formato (o KV de um estilo so da a de antes)
+        # o arredondamento duplo de estado._linhas e estado._peca_no_formato (no KV de um estilo so, e a entrelinha
+        # desse estilo)
         lead = max((rt._entrelinha(r, par or {}) for r in rs), default=0.0)
         return estado._arred(estado._arred(lead * sy) * s) if lead else None
 
@@ -285,7 +282,7 @@ def _desvio_da_caixa(pb, linhas, faces, escala):
         return 0.0
     linhas_kv = rt.linhas_da_camada(t)
     # a ascendente do KV tem de ser conhecida: sem a face ou as metricas de um trecho da primeira linha cheia, o render
-    # conta 0 nele e o desvio sairia de uma ascendente que o palco nao tem (o palco fica como antes)
+    # conta 0 nele e o desvio sairia de uma ascendente que o palco nao tem (o palco fica sem o desvio)
     primeira = next((ln for ln in linhas_kv if ln['pedacos']), None)
     for _s, r in (primeira or {}).get('pedacos') or ():
         m = (fp.get(r.get('fonte_ps')) or {}).get('metricas') or {}
@@ -310,20 +307,19 @@ def _em_caixa_alta(texto_kv, t0):
 
 def trocar_texto(palco, elemento, texto, quebra=None, base=None, escala=None, faces=None):
     """As pecas de texto do elemento no palco levam o texto novo, linha a linha (as quebras do DA); a pagina desenha so
-    as linhas do DA, sem quebra na largura da caixa (Linhas do DA, 0.9.4). quebra: a quebra de linha da familia no
-    texto (o item do rascunho, M7b, C4): as linhas juntadas e as inseridas, como o render desenha
+    as linhas do DA, sem quebra na largura da caixa (Linhas do DA, decisao 196). quebra: a quebra de linha da familia no
+    texto (o item do rascunho): as linhas juntadas e as inseridas, como o render desenha
     (vapt.derivacao.quebras.linhas_do_editado). base e escala: as pecas base do palco ({layer_id: peca},
     vapt.tela.estado.pecas_base) e a escala do elemento no formato (transformacao['s']): cada caractere fica com o
     estilo de um trecho do KV (face, cor, corpo e tracking, o corpo na escala do formato), pela regra por palavra
     (decisao 214, _trechos_do_editado), como a medida e o render. Sem elas, ou sem trecho com tinta no KV, o estilo do
-    primeiro trecho do palco e a entrelinha da primeira linha do KV que a tem, como antes. Cada linha leva a entrelinha
-    do render e da medida (a maior dos runs dela); o KV de um estilo so da o mesmo palco de antes (o hash da familia
-    confirmada nao muda), menos quando um espaco ou uma quebra sem tinta tinha outro estilo (corpo, fonte, cor,
-    tracking ou outro campo): o palco e o render passam a seguir o KV nele (vapt.derivacao.quebras._no_mesmo_papel), e
-    quando a quebra da familia toca a linha da tinta do KV (a ancora sai das linhas do PSD). faces: {id: face servida,
-    com as metricas}, para a ancora da caixa de paragrafo (_desvio_da_caixa). O trecho em caixa alta leva o texto em
-    maiusculas, como o render o desenha, e o escrito pelo DA em 'texto_gravado' quando a caixa alta o muda (o editor
-    da tela abre com ele); a ancora do KV leva o texto desenhado."""
+    primeiro trecho do palco e a entrelinha da primeira linha do KV que a tem. Cada linha leva a entrelinha
+    do render e da medida (a maior dos runs dela). O espaco ou a quebra sem tinta de outro estilo (corpo, fonte, cor,
+    tracking ou outro campo) segue o KV no palco e no render (vapt.derivacao.quebras._no_mesmo_papel). A ancora sai das
+    linhas do PSD, sem a quebra da familia. faces: {id: face servida, com as metricas}, para a ancora da caixa de
+    paragrafo (_desvio_da_caixa). O trecho em caixa alta leva o texto em maiusculas, como o render o desenha, e o
+    escrito pelo DA em 'texto_gravado' quando a caixa alta o muda (o editor da tela abre com ele); a ancora do KV leva o
+    texto desenhado."""
     from vapt.derivacao import quebras as mq
     from vapt.tela import estado
     if quebra is not None:
@@ -348,7 +344,7 @@ def trocar_texto(palco, elemento, texto, quebra=None, base=None, escala=None, fa
             novas = [{'trechos': [dict(estado.texto_no_palco(ln, alta), **estilo0)], 'entrelinha': ent}
                      for ln in linhas]
         if 'ancora_kv' not in p:
-            # revisao 0.9.4: o render ancora o texto editado pela primeira linha de base do KV. A pagina so tem a caixa
+            # o render ancora o texto editado pela primeira linha de base do KV. A pagina so tem a caixa
             # de tinta do KV (caixa_tinta), cujo topo e o da primeira linha do KV com tinta: leva o texto dessa linha e
             # a distancia da primeira linha de base ate a dela (as entrelinhas acima), para medirTexto achar a linha
             # de base do KV e por nela a primeira linha do DA, vazia ou nao
@@ -363,7 +359,7 @@ def trocar_texto(palco, elemento, texto, quebra=None, base=None, escala=None, fa
             if j is not None and all(isinstance(a, (int, float)) and a > 0 for a in acima):
                 p['ancora_kv'] = {'texto': kv[j], 'acima': round(float(sum(acima)), 4)}
                 # o primeiro trecho do texto editado pode nao ter a face e o corpo da linha do KV: a pagina mede a
-                # subida dela nos trechos dela (o KV de um estilo so fica como antes)
+                # subida dela nos trechos dela (o KV de um estilo so nao precisa deles)
                 if len(estilos) > 1:
                     p['ancora_kv']['trechos'] = [{'texto': str(t['texto']), 'face': t.get('face'), 'corpo': t.get('corpo')}
                                                  for t in lk[j]['trechos'] if str(t.get('texto') or '').strip()]
@@ -377,7 +373,7 @@ def trocar_texto(palco, elemento, texto, quebra=None, base=None, escala=None, fa
                 p['ancora_kv'].pop('caixa', None)
         p['linhas'] = novas
         p['texto_editado'] = True
-        # Linhas do DA (0.9.4): o texto cresce ate a linha mais longa, entao o recorte dele vai alem do mundo do palco
+        # Linhas do DA: o texto cresce ate a linha mais longa, entao o recorte dele vai alem do mundo do palco
         # (um formato para cada lado): a pagina mede a tinta inteira e mostra a que passa da borda (o membro fica
         # marcado)
         W, H = float(palco.get('largura') or 0), float(palco.get('altura') or 0)
@@ -388,12 +384,12 @@ def trocar_texto(palco, elemento, texto, quebra=None, base=None, escala=None, fa
 
 
 def alinhar_texto(palco, elemento, alinhamento, justificacoes=None):
-    """As pecas de texto do elemento no palco levam o alinhamento das linhas escolhido pelo DA (0.12.0). A pagina
+    """As pecas de texto do elemento no palco levam o alinhamento das linhas escolhido pelo DA. A pagina
     alinha as linhas pelo novo (alinhamento) e poe a linha mais larga onde o KV a poe, como o render: a ancora do bloco
     no KV pelo alinhamento de antes (alinhamento_kv) e o lugar de cada linha do KV pela justificacao dela
     (alinhamento_kv_linhas, uma por linha do palco, no texto do KV que nao foi editado; o texto de paragrafos com
     alinhamentos diferentes). justificacoes: {layer_id: [justificacao de cada linha]} (estado.justificacoes_no_formato).
-    So o elemento alinhado ganha esses campos: o palco do resto fica o mesmo de antes (o hash da familia confirmada nao
+    So o elemento alinhado ganha esses campos: o palco do resto fica igual (o hash da familia confirmada nao
     muda)."""
     from vapt.derivacao import quebras as mq
     for p in palco['pecas']:
@@ -423,7 +419,7 @@ class Editor:
         from vapt.tela import estado
         self.ctx, self.kv, self.laudo, self.base = ctx, kv, laudo, base
         self.derivados, self.brutos, self.familias = derivados, brutos, familias
-        # decisao 199 (0.10.0): {id: arquivo de edicao} como a tela mostra (o gravado no rascunho ou a regra)
+        # decisao 199: {id: arquivo de edicao} como a tela mostra (o gravado no rascunho ou a regra)
         self.arquivos = dict(arquivos or {})
         self.faces = {f['id']: f for f in faces}
         self.kw = {'specs': specs, 'arquivo_specs': arquivo_specs, 'params': params}
@@ -434,7 +430,7 @@ class Editor:
         self.kv_tamanho = (float(kv['largura']), float(kv['altura']))
         self.nomes = estado._nomes(laudo)
         self._cf = {}
-        # a familia com a quebra de linha do rascunho diferente da do briefing (M7b, C3): {chave: {'chave', 'ctx',
+        # a familia com a quebra de linha do rascunho diferente da do briefing: {chave: {'chave', 'ctx',
         # 'derivados', 'brutos'}}, a mais nova no fim
         self._vivas = {}
         # decisao 215: o servidor da tela atende cada pedido num fio (ThreadingHTTPServer), e a previa e a copia
@@ -480,7 +476,7 @@ class Editor:
         derivados = viva['derivados'] if viva else self.derivados
         chave = (fid, viva['chave'] if viva else None)
         if chave not in self._cf:
-            # a mestre de onde o membro parte, com a quebra de linha da familia (a mesma da derivacao, M7b, C2)
+            # a mestre de onde o membro parte, com a quebra de linha da familia (a mesma da derivacao)
             mestre = proposta.mestre_do_membro(ctx, self.kv, self.por_formato[fid], derivados.get(fid))
             self._cf[chave] = mg.contexto_do_formato(ctx, mestre, self.por_formato[fid], **self.kw)
         return self._cf[chave]
@@ -494,10 +490,10 @@ class Editor:
 
     def conferir(self, dados, antes=None):
         """True quando os dados da pagina seguem o formato da edicao (o mesmo esquema do rascunho), com o tamanho de
-        cada elemento entre os limites da escala (escala_fora, M7b, D3; antes: as edicoes gravadas da familia no
-        rascunho, revisao 1 da fase D). As quebras de linha, quando vem, seguem as regras do rascunho
-        (vapt.tela.rascunho._conferir_quebras). Decisao 215: a caixa copiada de outra familia so o servidor grava; o
-        pedido com caixas diferentes das gravadas (antes) e recusado."""
+        cada elemento entre os limites da escala (escala_fora; antes: as edicoes gravadas da familia no
+        rascunho). As quebras de linha, quando vem, seguem as regras do rascunho (vapt.tela.rascunho._conferir_quebras).
+        Decisao 215: a caixa copiada de outra familia so o servidor grava; o pedido com caixas diferentes das gravadas
+        (antes) e recusado."""
         from vapt import contratos
         from vapt.tela import rascunho
         if not isinstance(dados, dict) or not set(CAMPOS) <= set(dados) <= set(CAMPOS + CAMPOS_OPCIONAIS):
@@ -516,17 +512,17 @@ class Editor:
         familia = {'versao': versao, 'confirmada': False, 'edicoes': edicoes}
         if 'quebras' in dados:
             familia['quebras'] = dados['quebras']
-        prova = {'esquema': rascunho.ESQUEMA, 'job_id': '0' * 32, 'laudo_sha256': '0' * 64,  # numero-neutro: tamanhos dos ids
+        prova = {'esquema': rascunho.ESQUEMA, 'job_id': '0' * 32, 'laudo_sha256': '0' * 64,  # os tamanhos do esquema
                  'origem': 'rascunho', 'atualizado_em': '2026-01-01T00:00:00', 'familias': {gid: familia}}
         try:
             contratos.validar(prova, rascunho.ESQUEMA)
         except contratos.ErroContrato:
             return False
-        # todos os elementos no KV, e o grupo (M7b, D1) com o elemento da edicao primeiro
+        # todos os elementos no KV, e o grupo com o elemento da edicao primeiro
         if not ids_conferem(edicoes, self.kv_por_id):
             return False
-        # o tamanho de cada elemento entre os limites da escala (M7b, D3); o que o rascunho gravado ja tinha fora
-        # deles passa (antes, revisao 1 da fase D)
+        # o tamanho de cada elemento entre os limites da escala; o que o rascunho gravado ja tinha fora
+        # deles passa (antes)
         if escala_fora(edicoes, antes):
             return False
         return self._quebras_conferem(edicoes, dados.get('quebras') or [])
@@ -549,7 +545,7 @@ class Editor:
         return True
 
     def _viva(self, gid, quebras, edicoes, origem):
-        """A familia com as quebras de linha do rascunho (M7b, C3), ou None quando elas sao as do briefing (quebras
+        """A familia com as quebras de linha do rascunho, ou None quando elas sao as do briefing (quebras
         None: as do briefing, sem conferir; a previa manda a lista, vazia sem quebra). O briefing em memoria troca as
         quebras da familia pelas do rascunho e leva as edicoes dela (a derivacao so le delas qual texto foi editado: o
         texto editado nao tem medida); a medida vem de
@@ -655,7 +651,7 @@ class Editor:
         return texto, None
 
     def _alinhamento(self, eid):
-        """A recusa do alinhamento das linhas no elemento (0.12.0), ou None quando ele vale: o elemento com um texto de
+        """A recusa do alinhamento das linhas no elemento, ou None quando ele vale: o elemento com um texto de
         ponto so, que nao vai como imagem, com a fonte no job (a mesma regra da quebra de linha no palco,
         _textos_da_quebra). Na caixa de texto do Photoshop o render alinha nas bordas da caixa e quebra a linha
         sozinho, e a derivacao nao veria as linhas que ele desenha."""
@@ -678,14 +674,14 @@ class Editor:
         'validacoes_reprovadas', 'situacao', 'sangria_do_da': {id: [lados]}, 'quadro': {'margem', 'area_segura'}}],
         'apagados',
         'textos_editados', 'alinhamentos_do_da', 'recusas', 'alinhados', 'no_quadro', 'textos_da_quebra', 'tempo_ms'},
-        ou None quando os
-        dados nao seguem o formato. no_quadro: os alinhamentos no quadro que valem em cada membro, com o valor da linha
-        (M7b, D2). sangria_do_da: os lados em que o DA deixou cada elemento passar da borda do membro (M7b, D4).
+        ou None quando os dados nao seguem o formato. no_quadro: os alinhamentos no quadro que valem em cada membro, com
+        o valor da linha.
+        sangria_do_da: os lados em que o DA deixou cada elemento passar da borda do membro.
         decisoes_do_da: o piso de escala ou de distancia que o elemento mexido pelo DA fura, fora das falhas, com o
-        valor no texto ({'codigo', 'texto', 'elementos', 'medidas'}; M7b, D5). antes: as edicoes gravadas da familia
-        no rascunho (o servidor as le), para o tamanho que ja estava fora dos limites nunca travar a familia (revisao
-        1 da fase D). O membro devolvido sem versao da galeria vem com situacao 'devolvido', o palco do formato
-        devolvido e a falha que diz por que (_devolvido; previa igual ao Salvar, M7b). So previa: nada e gravado.
+        valor no texto ({'codigo', 'texto', 'elementos', 'medidas'}). antes: as edicoes gravadas da familia
+        no rascunho (o servidor as le), para o tamanho que ja estava fora dos limites nunca travar a familia.
+        O membro devolvido sem versao da galeria vem com situacao 'devolvido', o palco do formato
+        devolvido e a falha que diz por que (_devolvido; previa igual ao Salvar). So previa: nada e gravado.
         Decisao 215: copia_sem_efeito ({'arquivo', 'medida'} das caixas copiadas de outra familia que deixaram de
         valer, ou None) e copiados (os elementos com a caixa copiada que vale)."""
         with self._trava:
@@ -700,7 +696,7 @@ class Editor:
         gid, versao = dados['familia'], dados['versao']
         lays, viva, aceitas, recusas, quebras = r['lays'], r['viva'], r['aceitas'], r['recusas'], r['quebras']
         tintas, ref = r['tintas'], r['ref']
-        # o texto editado no palco sai nas linhas da quebra da familia (M7b, C4)
+        # o texto editado no palco sai nas linhas da quebra da familia
         quebras_por_elemento = {q['elemento']: q for q in quebras}
         membros, apagados_fam, textos_fam, alinhados_fam, no_quadro_fam = [], [], {}, [], []
         alinhamentos_fam = {}
@@ -725,20 +721,20 @@ class Editor:
                 tr = next((x.get('transformacao') for x in els if x['id'] == eid), None) or {}
                 trocar_texto(palco, eid, texto, quebras_por_elemento.get(eid), base=self.base, escala=tr.get('s'),
                              faces=self.faces)
-            # 0.12.0: o alinhamento das linhas que o DA escolheu, em todo arquivo da familia
+            # o alinhamento das linhas que o DA escolheu, em todo arquivo da familia
             for eid, valor in sorted((lay.get('alinhamentos') or {}).items()):
                 el = next((x for x in els if x['id'] == eid), {'id': eid})
                 alinhar_texto(palco, eid, valor, {
                     lid: estado.justificacoes_no_formato(self.base[lid], el)
                     for lid in self.kv_por_id[eid]['layer_ids'] if (self.base.get(lid) or {}).get('linhas')})
-            # o rotulo do texto editado (moldura, alcas e etiqueta) fica na caixa das linhas do DA (0.9.6): encolhe
+            # o rotulo do texto editado (moldura, alcas e etiqueta) fica na caixa das linhas do DA: encolhe
             # quando o texto perde linhas
             vis = lay.get('caixas_visiveis') or {}
             for e in palco.get('elementos') or []:
                 if e.get('id') in textos and e['id'] in tintas and e['id'] in vis:
-                    e['caixa'] = [round(float(v), 4) for v in vis[e['id']]]  # numero-neutro: casas do px
+                    e['caixa'] = [round(float(v), 4) for v in vis[e['id']]]
                     e['caixa_das_linhas'] = True
-            # os quadros do membro para alinhar (M7b, D2): a margem dele e a area segura da folha, None sem ela
+            # os quadros do membro para alinhar: a margem dele e a area segura da folha, None sem ela
             seg = ((cf.get('areas') or {}).get('area_segura') or {}).get('caixa')
             copia = fid != ref
             membros.append({'formato': fid, 'palco': palco,
@@ -757,23 +753,23 @@ class Editor:
                                             **({'elementos': list(f['elementos'])}
                                                if copia and f['codigo'] == 'relacao_quebrada' else {}))
                                        for f in falhas],
-                            # o piso que o DA furou com a edicao dele (M7b, D5), com o valor no texto
+                            # o piso que o DA furou com a edicao dele, com o valor no texto
                             'decisoes_do_da': [{'codigo': d['codigo'], 'texto': d['texto'],
                                                 'elementos': list(d['elementos']),
                                                 'medidas': dict(d.get('medidas') or {})}
                                                for d in lay['decisoes_do_da']],
                             'avisos': [{'codigo': a['codigo'], 'texto': a['texto']} for a in avisos],
                             'validacoes_reprovadas': reprovadas,
-                            # nada refaz o encaixe depois da edicao (0.9.5): o arquivo de edicao e sempre a proposta
-                            # com as edicoes do DA, e o que precisa do olhar dele vem nas falhas. Os outros: igual,
-                            # ajustado ou pede_ajuste (199, 3)
+                            # nada refaz o encaixe depois da edicao (decisao 197): o arquivo de edicao e sempre a
+                            # proposta com as edicoes do DA, e o que precisa do olhar dele vem nas falhas. Os outros:
+                            # igual, ajustado ou pede_ajuste (199, 3)
                             'situacao': lay['situacao'] if copia else 'proposta',
-                            # revisao da 0.10.0: o contorno do "Mostrar o seu por cima", pela mesma conta da copia
+                            # o contorno do "Mostrar o seu por cima", pela mesma conta da copia
                             'seu_levado': [{'id': k, 'caixa': c} for k, c in (lay.get('levado') or {}).items()]
                             if copia else [],
                             'sangria_do_da': {k: list(v) for k, v in lay['sangria_do_da'].items()},
-                            'quadro': {'margem': [round(v, 4) for v in lay['quadros']['margem']],  # numero-neutro: casas do px
-                                       'area_segura': [round(float(v), 4) for v in seg] if seg else None}})  # numero-neutro: casas do px
+                            'quadro': {'margem': [round(v, 4) for v in lay['quadros']['margem']],
+                                       'area_segura': [round(float(v), 4) for v in seg] if seg else None}})
             for k in apagados:
                 if k not in apagados_fam:
                     apagados_fam.append(k)
@@ -782,7 +778,7 @@ class Editor:
             alinhados_fam.extend(dict(a, formato=fid) for a in alinhados)
             no_quadro_fam.extend(dict(a, formato=fid) for a in lay['no_quadro'])
         nome = self._nome
-        # 0.15.0 (204): o grafismo que a versao tirou e o DA nao apagou sai com a origem 'vapt', e a tela oferece
+        # decisao 204: o grafismo que a versao tirou e o DA nao apagou sai com a origem 'vapt', e a tela oferece
         # "Devolver"
         do_vapt = set((lays.get(ref) or {}).get('tirados') or ()) - \
             {e['elemento'] for e in aceitas if e['acao'] == 'apagar'}
@@ -796,7 +792,7 @@ class Editor:
                 'apagados': [{'elemento': k, 'nome': nome(k), 'origem': 'vapt' if k in do_vapt else origem}
                              for k in apagados_fam],
                 'textos_editados': [{'elemento': k, 'nome': nome(k)} for k in textos_fam],
-                # 0.12.0: o alinhamento das linhas que muda o texto (o do KV escolhido de novo nao entra)
+                # o alinhamento das linhas que muda o texto (o do KV escolhido de novo nao entra)
                 'alinhamentos_do_da': [{'elemento': k, 'nome': nome(k), 'alinhamento': v}
                                        for k, v in sorted(alinhamentos_fam.items())],
                 'recusas': recusas, 'alinhados': alinhados_fam, 'no_quadro': no_quadro_fam,
@@ -833,7 +829,7 @@ class Editor:
                         continue
                     e = dict(e, texto=texto)
                 elif e['acao'] == 'alinhar_texto':
-                    # 0.12.0: a recusa do alinhamento leva a acao (a do texto fica como era, sem ela)
+                    # a recusa do alinhamento leva a acao (a do texto vai sem ela)
                     recusa = self._alinhamento(e['elemento'])
                     if recusa is not None:
                         recusas.append({'elemento': e['elemento'], 'acao': 'alinhar_texto', 'texto': recusa})
@@ -846,12 +842,12 @@ class Editor:
                         recusas.append({'elemento': e['elemento'], 'acao': 'esticar', 'texto': recusa})
                         continue
                 aceitas.append(e)
-            # a quebra de linha do rascunho diferente da do briefing: os membros partem da derivacao com ela (M7b,
-            # C3). O pedido sem o campo e o rascunho sem quebra na familia: a previa nunca volta a quebra do briefing
-            # de antes, que "Salvar e seguir" tira (revisao do C)
+            # a quebra de linha do rascunho diferente da do briefing: os membros partem da derivacao com ela.
+            # O pedido sem o campo e o rascunho sem quebra na familia: a previa nunca volta a quebra do briefing
+            # de antes, que "Salvar e seguir" tira
             quebras = dados.get('quebras') or []
             viva = self._viva(gid, quebras, aceitas, origem)
-            # a tinta das linhas do DA do texto editado (0.9.6; decisao 196), a mesma medida do "Salvar e seguir": a
+            # a tinta das linhas do DA do texto editado (decisao 196), a mesma medida do "Salvar e seguir": a
             # caixa do texto encolhe e cresce com as linhas dele no palco e na conferencia
             fids = list(self.familias[gid])
             # decisao 199: o arquivo de edicao parte da galeria ou da proposta com as edicoes do DA, e os outros
@@ -888,8 +884,8 @@ class Editor:
 
     def _fora_da_copia(self, gid):
         """True quando a familia nao entra na copia de outra familia (decisao 215), nem como origem nem como destino:
-        sem arquivo de edicao; o arquivo de edicao com a mestre propria (o artboard do DA, resposta 4 do Duda) ou
-        devolvido por uma guarda do motor (fora de proposta.usa_galeria); um formato com valor de spec a espera do DA
+        sem arquivo de edicao; o arquivo de edicao com a mestre propria (o artboard do DA) ou devolvido por uma guarda
+        do motor (fora de proposta.usa_galeria); um formato com valor de spec a espera do DA
         (por_confirmar)."""
         from vapt.derivacao import nucleo as nd
         from vapt.derivacao import proposta
@@ -941,10 +937,11 @@ class Editor:
         partida dele, o copiado_de do rascunho (com a familia de antes, para o Desfazer de um clique), a escala, a
         situacao, as frases da escada (os ajustes para caber e os avisos do encaixe, tambem em separado), quantos
         elementos ficam abaixo do piso da 133 e os textos das outras falhas do destino. Do arquivo menor para o maior,
-        o conteudo cresce (decisao 242, que tira o pede ajuste da resposta 1 do Duda). Ou {'motivo': codigo, ...}:
-        SEM_LAYOUT (o arquivo de edicao da origem
-        sem layout), FONTE (com 'elemento' e 'texto') e ERRO_NA_COPIA (com 'detalhe'). Antes de devolver, o destino e derivado com as edicoes e as quebras novas e
-        conferido contra a copia (a conferencia M4): o que nao bate e ERRO_NA_COPIA. Guardada pela chave dos dados."""
+        o conteudo cresce (decisao 242), e crescer nao pede ajuste. Ou {'motivo': codigo, ...}:
+        SEM_LAYOUT (o arquivo de edicao da origem sem layout), FONTE (com 'elemento' e 'texto') e ERRO_NA_COPIA (com
+        'detalhe'). Antes de devolver, o destino e derivado com as edicoes e as quebras novas e
+        conferido contra a copia (a conferencia final): o que nao bate e ERRO_NA_COPIA. Guardada pela chave dos
+        dados."""
         import json
         with self._trava:
             chave = json.dumps([destino, origem, f_o, f_d, self.arquivos], sort_keys=True)
@@ -970,7 +967,7 @@ class Editor:
         lay_o = (r_o or {}).get('lays', {}).get(ref_o)
         if lay_o is None or 'erro' in lay_o:
             return {'motivo': 'SEM_LAYOUT'}
-        # ii) a copia (a conta da 199, s <= 1)
+        # ii) a copia (a conta da 199, sem o teto de 1 na escala: decisao 242)
         formato_d = self.por_formato[ref_d]
         try:
             lay_t = proposta.copia_entre_familias(r_o['ctx'], self.kv, lay_o, formato_d, **self.kw)
@@ -985,7 +982,7 @@ class Editor:
         qs = proposta.quebras_da_copia(r_o['ctx'], self.kv, lay_o, r_o['quebras'], self.por_formato[ref_o],
                                        r_o['derivados'][ref_o], r_o['aceitas'])
         viva = None
-        for _vez in range(2):  # numero-neutro: a derivacao do destino e refeita uma vez
+        for _vez in range(2):
             viva = self._viva(destino, qs, eds_t, vori.ORIGEM_DA)
             ctx_d = viva['ctx'] if viva else self.ctx
             derivados_d = viva['derivados'] if viva else self.derivados
@@ -1014,7 +1011,7 @@ class Editor:
         lay_d = lays.get(ref_d)
         if lay_d is None or 'erro' in lay_d or any('erro' in (v or {}) for v in lays.values()):
             return {'motivo': 'ERRO_NA_COPIA', 'detalhe': ['destino sem layout']}
-        # ix) a conferencia M4: o destino derivado e a copia
+        # ix) a conferencia final: o destino derivado contra a copia
         detalhe = conferir_copia(lay_t, lay_d)
         if detalhe:
             return {'motivo': 'ERRO_NA_COPIA', 'detalhe': detalhe}
@@ -1029,18 +1026,18 @@ class Editor:
         # os ajustes para caber (transferencia.ajustes) e os avisos do encaixe neste arquivo (as outras frases)
         ajustes = [a['frase'] for a in (lay_t['transferencia'] or {}).get('ajustes') or [] if a.get('frase')]
         avisos = [f for f in escada if f not in ajustes]
-        # decisao 242: do arquivo menor para o maior o conteudo cresce (s > 1), e crescer nao e ajuste. O pede ajuste
-        # que a resposta 1 do Duda (26/11) dava a origem menor sai; a situacao vem so do que a copia mede
+        # decisao 242: do arquivo menor para o maior o conteudo cresce (s > 1), e crescer nao e ajuste. A
+        # situacao vem so do que a copia mede
         if falhas_d or n_piso or lay_t['situacao'] == 'pede_ajuste':
             situacao = 'pede_ajuste'
         elif lay_t['situacao'] == 'ajustado' or (lay_t['transferencia'] or {}).get('ajustes') or s < S_IGUAL:
             situacao = 'ajustado'
         else:
             situacao = 'igual'
-        # xi) o copiado_de, com a familia de antes (resposta 2 do Duda em 26/11: o Desfazer tira a copia inteira). A
-        # versao de antes vai como a pagina a recebe (rascunho.versao_na_pagina; n 216, 4), sem a confirmacao, que o
-        # Desfazer nunca devolve: a versao gravada que saiu da galeria vira a partida (None so sem ela), e o Desfazer
-        # nao devolve a pagina a um id que o "Confirmar familia" recusa
+        # xi) o copiado_de, com a familia de antes (o Desfazer tira a copia inteira). A versao de antes vai como a
+        # pagina a recebe (rascunho.versao_na_pagina; n 216, 4), sem a confirmacao, que o Desfazer nunca devolve: a
+        # versao gravada que saiu da galeria vira a partida (None so sem ela), e o Desfazer nao devolve a pagina a um id
+        # que o "Confirmar familia" recusa
         versao_antes = rascunho.versao_na_pagina(dict(f_d, confirmada=False), versoes_d, self.versao_de_partida(destino))
         antes = {'versao': versao_antes, 'edicoes': mod_copy.deepcopy(list(f_d.get('edicoes') or [])),
                  'quebras': mod_copy.deepcopy(list(f_d.get('quebras') or []))}
@@ -1082,7 +1079,7 @@ class Editor:
 
     def _devolvido(self, fid, viva=None):
         """O membro devolvido sem versao da galeria, como a derivacao da familia confirmada o grava (previa igual ao
-        Salvar, M7b): o palco do formato devolvido, sem layout do Vapt, e a falha que diz por que. A falha e a
+        Salvar): o palco do formato devolvido, sem layout do Vapt, e a falha que diz por que. A falha e a
         quebra de linha sem medida quando ela tirou a galeria do membro (vapt.derivacao.proposta.
         galeria_dos_devolvidos), e a frase da devolucao no resto."""
         from vapt.derivacao import proposta
@@ -1099,7 +1096,7 @@ class Editor:
                 'sangria_do_da': {}, 'quadro': {'margem': [float(v) for v in (0, 0, W, H)], 'area_segura': None}}
 
     def _textos_da_quebra(self, edicoes):
-        """Os textos que o DA pode quebrar na familia (M7b, C4), na ordem do KV: o elemento com um texto de ponto so
+        """Os textos que o DA pode quebrar na familia, na ordem do KV: o elemento com um texto de ponto so
         (a caixa de paragrafo o render refaz na largura dela; o elemento apagado sai), com o texto de agora e as
         posicoes das quebras gravadas e dos espacos (vapt.derivacao.quebras.texto_para_quebrar). A pagina monta
         o controle da quebra com eles; o texto do cliente vai a ela so por textContent."""
@@ -1114,7 +1111,7 @@ class Editor:
                     (camadas[textos[0]].get('texto') or {}).get('tipo_caixa') == 'paragrafo':
                 continue
             editado = mq.texto_editado(edicoes, e['id'])
-            # 0.12.0: o alinhamento do texto no KV, para a pagina marcar o botao dele; None no texto de paragrafos com
+            # o alinhamento do texto no KV, para a pagina marcar o botao dele; None no texto de paragrafos com
             # alinhamentos diferentes (nenhum botao marcado, e toda escolha leva as linhas ao mesmo alinhamento)
             saida.append(dict(mq.texto_para_quebrar(camadas[textos[0]], editado), elemento=e['id'],
                               layer_id=textos[0], editado=editado is not None,
@@ -1145,7 +1142,7 @@ def _encaixe_em_json(ent):
 
 
 def hash_dos_layouts(previa):
-    """{id do formato: sha256 do palco} de cada arquivo da previa da familia (decisao 199, 5; 0.10.0): o layout de
+    """{id do formato: sha256 do palco} de cada arquivo da previa da familia (decisao 199, 5): o layout de
     cada arquivo como a janela mostrou, para a impressao da confirmacao (175). O palco vai em JSON com as chaves em
     ordem; a previa e deterministica, e a mesma familia da o mesmo hash."""
     import hashlib

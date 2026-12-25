@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""Pacote para o modelo (sugestoes/pacote-modelo.json, contrato pacote-modelo/2; M7c, S2).
+"""Pacote para o modelo (sugestoes/pacote-modelo.json, contrato pacote-modelo/2).
 
 arquitetura-v1.md, 4.9 e 7.4; decisao 229. O pacote e o que o Claude pode ler para sugerir funcoes: metadados e
 textos das camadas, depois do detector de segredos, e os caminhos das miniaturas permitidas, copiadas para
-sugestoes/miniaturas/ por vapt.sugestao.miniaturas (so camadas sem texto; decisoes-v1.md, 190, Q7).
+sugestoes/miniaturas/ por vapt.sugestao.miniaturas (so camadas sem texto; decisoes-v1.md, 190).
 
 Camada com segredo fica no pacote so com layer_id, pai_id, tipo, situacao e regras, marcada com
 segredo_bloqueado; nome, textos e miniatura nunca entram. O detalhe vai para sugestoes/segredos-bloqueados.json.
@@ -14,11 +14,11 @@ O pacote e refeito sempre que o PSD muda ou o gravado nao e o do motor:
   - refazer_pacotes: o "sugestao pacote" refaz os dois pacotes (este e o das specs);
   - conferir_pacotes: "tela abrir", "job proxima" e "sugestao pacote" refazem os pacotes se o pacote e do contrato
     antigo, se o KV do job nao e mais o do laudo, se um pacote ou a pasta das miniaturas sumiu, ou se os bytes
-    gravados nao sao os que o motor grava agora (pacote mexido fora do motor, chave repetida e pacote de antes da
-    0.23.0 inclusive). Na falha, fecham tudo o que o Claude le em sugestoes/;
+    gravados nao sao os que o motor grava agora (pacote mexido fora do motor, chave repetida e pacote que
+    ainda traz modo_dados inclusive). Na falha, fecham tudo o que o Claude le em sugestoes/;
   - curar_specs: a tela (montagem e cada pedido do estado) refaz a fase specs que ficou atrasada so porque o
     mapeamento do Claude saiu.
-Os dois pacotes nao contam para a validade das fases do job (vapt.job.fases, campo refeitas; M7c, E1): e a
+Os dois pacotes nao contam para a validade das fases do job (vapt.job.fases, campo refeitas): e a
 conferencia acima que garante que o pacote gravado e o do KV de agora. O mapeamento do Claude e entrada da fase
 specs: quando ele sai e e a unica entrada da fase que mudou, refazer_pacotes refaz a fase no proprio processo e a
 grava em dia (sem passo no terminal).
@@ -26,7 +26,7 @@ grava em dia (sem passo no terminal).
 O registro do que foi exposto ao modelo vai para log/eventos.jsonl (evento pacote_modelo_exposto) so com as
 contagens e, das miniaturas, layer_id e sha256; nunca nome, texto ou caminho.
 
-O pacote-modelo/1 (M1) continua so para leitura de jobs antigos (ler_pacote).
+O pacote-modelo/1 so existe em job antigo, e so se le (ler_pacote).
 """
 from pathlib import Path
 
@@ -217,8 +217,8 @@ def refazer_pacotes(pasta_job):
         _apagar_arquivo(pasta_job / ARQUIVO_PACOTE)
         r['sugestoes_apagadas'] = sum(_apagar_arquivo(pasta_job / rel) for rel in ESCRITOS_DO_CLAUDE[:2])
     # o mapeamento do Claude e entrada da fase specs: quando ele sai com a fase em dia, a fase e refeita aqui mesmo,
-    # sem as propostas dele (revisao da correcao A do M7c, E1). Com o job ocupado, a ErroJob sobe e a conferencia
-    # seguinte refaz (_precisa_refazer, motivo 'specs')
+    # sem as propostas dele. Com o job ocupado, a ErroJob sobe e a conferencia seguinte refaz (_precisa_refazer, motivo
+    # 'specs')
     if _specs_so_pelo_mapeamento(pasta_job):
         _refazer_fase_specs(pasta_job, estado.get('job_id'))
     destino_specs, n_specs = pacote_specs.refazer_pacote(pasta_job, job_id=estado.get('job_id'))
@@ -329,9 +329,8 @@ def _precisa_refazer(pasta_job, estado):
 def _conteudo_mexido(pasta_job, estado):
     """'conteudo' quando um pacote gravado nao tem os bytes que o motor grava agora com o laudo do KV (e o indice das
     miniaturas) ou com o rascunho das specs; senao None. Os pacotes nao contam para a validade das fases
-    (vapt.job.fases, refeitas), e e esta conferencia que pega o pacote mexido fora do motor (revisao da correcao A
-    do M7c, E1) e o pacote gravado antes da 0.23.0, com o campo modo_dados. O pacote sem laudo do KV ou sem rascunho
-    tambem conta como mexido: refazer o apaga."""
+    (vapt.job.fases, refeitas), e e esta conferencia que pega o pacote mexido fora do motor e o que ainda traz o campo
+    modo_dados. O pacote sem laudo do KV ou sem rascunho tambem conta como mexido: refazer o apaga."""
     from vapt import arquivos
     from vapt.specs import pacote as pacote_specs
     detector = segredos.detector_padrao()
@@ -362,7 +361,7 @@ def _conteudo_mexido(pasta_job, estado):
 def _bytes_do_motor(arq, esperado):
     """O arquivo tem exatamente os bytes que o motor grava para `esperado` (contratos.gravar, arquivos.para_json).
     Comparar o JSON lido nao basta: com uma chave repetida, a ultima vence no json.load, e os bytes que o Claude le
-    trazem a primeira (revisao 2 da correcao A do M7c, E1)."""
+    trazem a primeira."""
     from vapt import arquivos
     try:
         return Path(arq).read_bytes() == arquivos.para_json(esperado).encode('utf-8')

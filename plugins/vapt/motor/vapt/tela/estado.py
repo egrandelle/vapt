@@ -1,25 +1,23 @@
 # -*- coding: utf-8 -*-
-"""O que a tela so de leitura mostra (M7a2 e M7a3): os passos, as abas, o palco de cada composicao, as faces e os
-assets do job.
+"""O que a tela mostra: os passos, as abas, o palco de cada composicao, as faces e os assets do job.
 
   - lido (passo 1, "O que eu li"): bloqueios das fases e das camadas, linkados, valores de spec por situacao e
-    fontes (decisoes-v1.md n 161); e, desde a revisao do M7a, os formatos com o giro escolhido pelo DA (e o que
-    a folha diz do giro, como dica) e as pranchetas do PSD com a previa de cada uma, para o DA escolher de qual a peca
-    sai. As duas escolhas ficam no rascunho da tela (vapt.tela.rascunho.CAMPOS_DO_PASSO_1);
+    fontes (decisoes-v1.md n 161), e os formatos com o giro escolhido pelo DA (e o que a folha diz do giro, como dica) e
+    as pranchetas do PSD com a previa de cada uma, para o DA escolher de qual a peca sai. As duas escolhas ficam no
+    rascunho da tela (vapt.tela.rascunho.CAMPOS_DO_PASSO_1);
   - funcoes (passo 2, "Funcoes"): a arvore dos grupos do laudo com a funcao resolvida de cada camada e de onde ela vem
     (da propria camada, herdada do grupo ou pela regra da decisao 10; briefing.modelo.resolver), o resumo das regras e
-    das ancoras por funcao e o palco do KV, no centro; e, desde a fatia 3 do M7a, as decisoes que o DA toma na tela
+    das ancoras por funcao e o palco do KV, no centro, e as decisoes que o DA toma na tela
     (decisoes_do_passo_2: os nos e as opcoes do esquema, sem valor; as escolhas vao ao rascunho da tela);
   - abas: orientacao da composicao (escala.orientacao, banda derivacao.quadrado_ln_max) e, dentro dela, os grupos
-    de composicoes de proporcao parecida (revisao da 163 em 05/11: lado longo sobre lado curto, amplitude ate
-    derivacao.grupo_proporcao_dif_max, por ligacao completa) e de tamanho parecido (decisao 208, revisao da 163 em
-    24/11: a composicao que copiaria o layout da maior com escala abaixo de derivacao.grupo_escala_min vai para um
-    grupo proprio, e a tela diz por que), qualquer que seja a familia da derivacao (a mestre que
-    ela escolheu, ou SEM_FAMILIA para o formato que volta ao DA, fica como dado da composicao). Cada composicao
-    (largura x altura depois do giro) lista os formatos que ela gera, com o giro, e marca a escala pura (o caminho
-    transform da derivacao: mesma proporcao da mestre). O id de cada grupo e o id da familia, preso aos formatos dela
-    (revisao do M7b, fase A): o grupo fica com o id que o job ja conhece e com que divide mais formatos, e a tela avisa
-    o DA quando a familia ganhou ou perdeu formatos desde que ele mexeu nela;
+    de composicoes de proporcao parecida (n 163: lado longo sobre lado curto, amplitude ate
+    derivacao.grupo_proporcao_dif_max, por ligacao completa) e de tamanho parecido (decisoes 163 e 208: a composicao que
+    copiaria o layout da maior com escala abaixo de derivacao.grupo_escala_min vai para um grupo proprio, e a tela diz
+    por que), qualquer que seja a familia da derivacao (a mestre que ela escolheu, ou SEM_FAMILIA para o formato que
+    volta ao DA, fica como dado da composicao). Cada composicao (largura x altura depois do giro) lista os formatos que
+    ela gera, com o giro, e marca a escala pura (o caminho transform da derivacao: mesma proporcao da mestre). O id de
+    cada grupo e o id da familia, preso aos formatos dela: o grupo fica com o id que o job ja conhece e com que divide
+    mais formatos, e a tela avisa o DA quando a familia ganhou ou perdeu formatos desde que ele mexeu nela;
   - previas: o palco de cada formato (palco), montado da derivacao do motor em memoria (derivacao.nucleo.preparar e
     derivar_em_memoria), nada gravado. Cada camada do elemento vira uma peca, na transformacao do elemento
     (destino + (caixa - origem) * s) e no recorte dele: a imagem da camada pelo asset por id, ou o texto com a face do
@@ -27,11 +25,11 @@ assets do job.
   - fantasmas (n 162, opcao A): elemento sem regra, e todo elemento do KV num formato devolvido, aparece hachurado na
     escala pura da mestre (contain, centrado), com o selo "apoio de desenho, nao gravado". O fantasma e so desenho:
     nao tem regra nem ancora inventada e nunca vai a arquivo nenhum;
-  - galeria (n 164 e notas de 05/11): o formato devolvido (troca de orientacao ou proporcao fora da faixa) chega com
-    as variantes da galeria do motor (derivacao.galeria.variantes), cada uma com o palco dela no mesmo modelo das
-    pecas; no grupo de proporcao com mais de um devolvido, cada variante leva a mesma estrutura a todos os membros
+  - galeria (n 164): o formato devolvido (troca de orientacao ou proporcao fora da faixa) chega com as variantes da
+    galeria do motor (derivacao.galeria.variantes), cada uma com o palco dela no mesmo modelo das pecas; no grupo de
+    proporcao com mais de um devolvido, cada variante leva a mesma estrutura a todos os membros
     (variante_para_grupo). So previa: nada gravado, e o que o derivar grava nao muda;
-  - faltam: a lista unica do que falta, cada item com o lugar da tela que leva a ele (so leitura no M7a0);
+  - faltam: a lista unica do que falta, cada item com o lugar da tela que leva a ele;
   - fontes: as faces do job (fontes/bruto/<sha>/leitura.json e entrada/fontes/), com os bytes como a conferencia as
     serve ao Chromium (a face de um .ttc emendada, conferencia.bytes_para_servir). O processo nunca abre a fonte: so
     copia bytes;
@@ -60,23 +58,21 @@ SEM_FAMILIA = 'sem_familia'
 ORIENTACOES = ('horizontal', 'quadrado', 'vertical')
 ROTULOS = {'horizontal': 'Horizontal', 'quadrado': 'Quadrado', 'vertical': 'Vertical', SEM_FAMILIA: 'Sem proposta ainda',
            'kv': 'Mestre do KV'}
-ASSINATURA_PNG = bytes([137, 80, 78, 71, 13, 10, 26, 10])  # numero-neutro: assinatura do PNG
+ASSINATURA_PNG = bytes([137, 80, 78, 71, 13, 10, 26, 10])  # numero-neutro: os 8 bytes do comeco de todo PNG
 COR = re.compile(r'^#[0-9A-Fa-f]{6}$')
 SEPARADOR_DE_LINHA = re.compile('[\r\n\x03]')  # fim de paragrafo (\r) e quebra manual (\x03) do texto do PSD
 ALINHAMENTOS = {'LEFT': 'esquerda', 'CENTER': 'centro', 'RIGHT': 'direita'}
 POR = {'camada': 'camada', 'grupo': 'grupo', 'decisao_10': 'decisao_10'}
 # a regra com que a tela monta a previa da familia, na impressao da confirmacao (impressao_das_pecas; decisao 175):
-# muda quando a previa passa a mostrar outra coisa para a mesma familia, e a confirmacao de antes cai. Esta e a da
-# previa igual ao Salvar (M7b), com o alinhamento so do mexido (decisao 185): a galeria pela regra da derivacao, as
-# falhas da conferencia do motor e a edicao que so move o que o DA acabou de mexer
-# 0.9.6 (decisao 196, proposta da 198): o texto editado vale nas linhas do DA (caixa_visivel) para alinhar, para o
-# Tamanho e para a conferencia. A previa da familia com texto editado muda, e a confirmacao feita antes dela cai
-# 0.10.0 (decisao 199): os outros arquivos da familia copiam o layout aprovado no arquivo de edicao, e a impressao
-# leva o arquivo de edicao. Toda confirmacao feita antes da galeria de agora ja cai pela regra da galeria
-# (decisoes-v1.md, n 218, 7; rascunho.confirmada_para), com o item de sempre e sem frase propria
+# muda quando a previa passa a mostrar outra coisa para a mesma familia, e a confirmacao de antes cai. Esta regra mostra
+# a previa igual ao Salvar, com a galeria pela regra da derivacao e as falhas da conferencia do motor; a edicao que so
+# move o que o DA acabou de mexer (decisao 185); o texto editado nas linhas do DA (caixa_visivel) para alinhar, para o
+# Tamanho e para a conferencia (decisao 196, proposta da 198); e os outros arquivos da familia com a copia do layout
+# aprovado no arquivo de edicao, que entra na impressao (decisao 199). A confirmacao feita noutra versao da galeria cai
+# pela regra da galeria (decisoes-v1.md, n 218, 7; rascunho.confirmada_para), com o item de sempre e sem frase propria
 REGRA_DA_PREVIA = 'arquivo_de_edicao'
 # O que a tela diz do formato que a derivacao devolve, em lugar do o_que_fazer do motor: o DA nunca e chamado a
-# desenhar uma mestre por orientacao (n 164 e comentarios de 05/11), e o texto da tela nao leva identificador do motor.
+# desenhar uma mestre por orientacao (n 164), e o texto da tela nao leva identificador do motor.
 PROPOSTA_DEPOIS = 'A proposta do Vapt para este arquivo chega com a galeria de variantes, na próxima versão.'
 SEM_VERSOES = 'O Vapt não conseguiu montar versões para este arquivo.'
 SELO_VARIANTE = 'variante'
@@ -86,19 +82,19 @@ MOTIVOS_TELA = {
     'fora_da_faixa_de_familia': 'A proporção fica longe da proporção do KV.',
 }
 MOTIVO_GERAL = 'O Vapt ainda não chegou a uma proposta para este formato.'
-# o formato com um valor de spec que espera a confirmacao do DA (revisao dos becos, A1): a previa e a lista do que
-# falta levam ao passo 1, sem galeria (o Vapt so monta a peca com os valores confirmados), e a familia dele so e
-# confirmada depois (o DA nunca confirma uma familia sem ver a galeria de cada formato)
+# o formato com um valor de spec que espera a confirmacao do DA: a previa e a lista do que falta levam ao passo 1, sem
+# galeria (o Vapt so monta a peca com os valores confirmados), e a familia dele so e confirmada depois (o DA nunca
+# confirma uma familia sem ver a galeria de cada formato)
 SPEC_POR_CONFIRMAR = ('Um valor de spec deste formato ainda espera a sua confirmação. Confirme os valores dele em '
                       'Valores de spec, no passo 1, e o Vapt monta a peça com os valores confirmados.')
 SPEC_POR_CONFIRMAR_FALTA = 'Confirme os valores deste formato em Valores de spec, no passo 1.'
-# o formato que deriva da mestre propria do DA cujo formato espera um valor de spec (revisao dos becos, D3): espera
-# com ela, como o formato da mestre, sem galeria e com a familia sem confirmacao
+# o formato que deriva da mestre propria do DA cujo formato espera um valor de spec: espera com ela, como o formato da
+# mestre, sem galeria e com a familia sem confirmacao
 MESTRE_POR_CONFIRMAR = ('O formato da mestre desta família ainda espera a confirmação de um valor de spec. Confirme os '
                         'valores dele em Valores de spec, no passo 1, e o Vapt monta as peças da família com os '
                         'valores confirmados.')
-# o formato da folha com duas medidas, sem a escolha do DA (revisao dos becos, D2): sem medida nao ha chave nem peca, e
-# ele aparece pelo que a folha diz, nunca pelo identificador interno
+# o formato da folha com duas medidas, sem a escolha do DA: sem medida nao ha chave nem peca, e ele aparece pelo que a
+# folha diz, nunca pelo identificador interno
 ONDE_SEM_MEDIDA = 'Formato da folha com duas medidas: %s'
 # o mesmo formato na frase da janela de confirmacao ("No formato da folha com duas medidas (...), o campo ...")
 FRASE_SEM_MEDIDA = 'formato da folha com duas medidas (%s)'
@@ -146,17 +142,17 @@ def _rotulo_familia(fam, mestre):
 
 
 def proporcao(largura, altura):
-    """Lado longo sobre lado curto: a mesma medida nas duas orientacoes (decisoes-v1.md, revisao da 163 em 05/11)."""
+    """Lado longo sobre lado curto: a mesma medida nas duas orientacoes (decisoes-v1.md, n 163)."""
     return max(largura, altura) / float(min(largura, altura))
 
 
 def agrupar_por_proporcao(composicoes):
-    """Grupos de composicoes de proporcao parecida, dentro de uma orientacao (revisao da 163 em 05/11): ligacao
-    completa, a diferenca entre a maior e a menor proporcao do grupo ate derivacao.grupo_proporcao_dif_max. Em uma
-    dimensao a ligacao completa so junta vizinhos: as composicoes vao em ordem de proporcao (e de id, no empate) e, a
-    cada passo, junta-se o par vizinho de menor amplitude (o primeiro, no empate) enquanto ela couber no limite. A
-    cadeia nao passa: 2,0 e 2,2 juntam, 2,2 e 2,4 tambem cabem, mas os tres nao. Devolve listas na ordem da entrada
-    ordenada; a amplitude vai nas casas do estado da tela (_arred), para o empate nao depender do float."""
+    """Grupos de composicoes de proporcao parecida, dentro de uma orientacao (n 163): ligacao completa, a diferenca
+    entre a maior e a menor proporcao do grupo ate derivacao.grupo_proporcao_dif_max. Em uma dimensao a ligacao completa
+    so junta vizinhos: as composicoes vao em ordem de proporcao (e de id, no empate) e, a cada passo, junta-se o par
+    vizinho de menor amplitude (o primeiro, no empate) enquanto ela couber no limite. A cadeia nao passa: 2,0 e 2,2
+    juntam, 2,2 e 2,4 tambem cabem, mas os tres nao. Devolve listas na ordem da entrada ordenada; a amplitude vai nas
+    casas do estado da tela (_arred), para o empate nao depender do float."""
     limite = float(limites.valor('derivacao.grupo_proporcao_dif_max'))
     itens = sorted(composicoes, key=lambda c: (proporcao(c['largura'], c['altura']), c['id']))
     grupos = [[c] for c in itens]
@@ -179,15 +175,15 @@ def escala_entre(c, ref):
 
 
 def agrupar_por_tamanho(membros, presas=None):
-    """A segunda chave do agrupamento da tela, dentro de um grupo de proporcao (decisao 208, revisao da 163 em 24/11):
-    o tamanho. As composicoes vao em ordem de area em pe (e de id, no empate); a referencia e a maior, e fica com ela
-    cada membro cuja escala_entre a referencia chega a derivacao.grupo_escala_min. As que sobram passam pela mesma
-    regra de novo, com a referencia no maior delas, ate acabarem. Devolve [{'composicoes': [...], 'referencia': id da
-    composicao de referencia, 'separado_por_tamanho': None ou {'de': 'LxA' da referencia de onde a parte saiu,
-    'escala': a escala da referencia desta parte contra ela, 'escala_menor': a menor escala entre os membros desta
-    parte contra ela}, 'de': indice da parte de onde saiu, ou None}]. Por que: a copia do layout do arquivo de edicao
-    (vapt.derivacao.familia.transferir) usa uma escala so, e com 1280x720 e 300x150 no mesmo grupo o texto de 40 px
-    virava 9 px.
+    """A segunda chave do agrupamento da tela, dentro de um grupo de proporcao (decisoes 163 e 208): o tamanho. As
+    composicoes vao em ordem de area em pe (e de id, no empate); a referencia e a maior, e fica com ela cada membro cuja
+    escala_entre a referencia chega a derivacao.grupo_escala_min. As que sobram passam pela mesma regra de novo, com a
+    referencia no maior delas, ate acabarem. Devolve [{'composicoes': [...], 'referencia': id da composicao de
+    referencia, 'separado_por_tamanho': None ou {'de': 'LxA' da referencia de onde a parte saiu, 'escala': a escala da
+    referencia desta parte contra ela, 'escala_menor': a menor escala entre os membros desta parte contra ela}, 'de':
+    indice da parte de onde saiu, ou None}]. Por que: a copia do layout do arquivo de edicao
+    (vapt.derivacao.familia.transferir) usa uma escala so, e com 1280x720 e 300x150 no mesmo grupo o texto de 40 px vira
+    9 px.
     presas: {id da composicao: conjunto de formatos} das composicoes com formato que o DA juntou de volta pelo ato da
     janela (juntados), cada uma com os irmaos dela (os formatos da familia que a juntou). A presa entra na conta como
     qualquer outra, e e a referencia quando e a maior; so nunca sai da parte que tem um irmao dela (decisao 208: o
@@ -240,12 +236,11 @@ def _presas(membros, juntados, conhecidas):
 
 
 def familias_conhecidas(pasta, rascunho=None):
-    """{id da familia: [formatos] ou None} das familias que o job ja conhece (revisao do M7b, fase A): as do rascunho
-    da tela, com os formatos que a tela mostrava quando o DA mexeu nelas (ou, no rascunho de antes desta revisao, os
-    da confirmacao), e as composicoes do briefing gravado, mesmo de outra versao dos arquivos do job (o id e os
-    formatos dele continuam dizendo de onde as edicoes vieram). O rascunho vale sobre o briefing; None e o id do
-    rascunho velho sem formato nenhum (abas o deixa com o grupo da mesma posicao, como antes). rascunho: o par ja
-    lido nesta conta (vapt.tela.rascunho.par_lido)."""
+    """{id da familia: [formatos] ou None} das familias que o job ja conhece: as do rascunho da tela, com os formatos
+    que a tela mostrava quando o DA mexeu nelas (ou, no rascunho sem essa lista, os da confirmacao), e as composicoes do
+    briefing gravado, mesmo de outra versao dos arquivos do job (o id e os formatos dele continuam dizendo de onde as
+    edicoes vieram). O rascunho vale sobre o briefing; None e o id do rascunho sem formato nenhum (abas o deixa com o
+    grupo da mesma posicao). rascunho: o par ja lido nesta conta (vapt.tela.rascunho.par_lido)."""
     from vapt import contratos
     from vapt.briefing import modelo as mb
     from vapt.tela import rascunho as mod_rascunho
@@ -269,11 +264,11 @@ def familias_conhecidas(pasta, rascunho=None):
 
 
 def marcas_das_familias(pasta, rascunho=None):
-    """(editadas, cedidos) das familias que o job ja conhece, para a frase da tela (revisao do M7b, fase A).
-    editadas: os ids com edicao no palco ou quebra de linha (o rascunho vale sobre o briefing gravado), e so delas a
-    frase diz que as edicoes ficam guardadas; cedidos: {id: [formatos]} que outra familia levou depois que o DA mexeu
-    nesta (vapt.tela.rascunho._ceder): o formato que volta para ela entrou de novo, mesmo estando na lista velha.
-    rascunho: o par ja lido nesta conta (vapt.tela.rascunho.par_lido)."""
+    """(editadas, cedidos) das familias que o job ja conhece, para a frase da tela. editadas: os ids com edicao no palco
+    ou quebra de linha (o rascunho vale sobre o briefing gravado), e so delas a frase diz que as edicoes ficam
+    guardadas; cedidos: {id: [formatos]} que outra familia levou depois que o DA mexeu nesta
+    (vapt.tela.rascunho._ceder): o formato que volta para ela entrou de novo, mesmo estando na lista velha. rascunho: o
+    par ja lido nesta conta (vapt.tela.rascunho.par_lido)."""
     from vapt import contratos
     from vapt.briefing import modelo as mb
     from vapt.tela import rascunho as mod_rascunho
@@ -281,7 +276,7 @@ def marcas_das_familias(pasta, rascunho=None):
         gravado = mb.ler(pasta)
     except contratos.ErroContrato:
         gravado = None
-    # a quebra de linha da familia tambem e edicao dela (M7b, C4; decisoes-v1.md, 171)
+    # a quebra de linha da familia tambem e edicao dela (decisoes-v1.md, 171)
     com_quebra = {q['familia'] for q in (gravado or {}).get('quebras_por_familia') or [] if q.get('familia')}
     editadas = {c['familia'] for c in (gravado or {}).get('composicoes') or []
                 if c.get('edicoes') or c['familia'] in com_quebra}
@@ -313,7 +308,7 @@ def _serve_para(gid, ori):
 
 
 def _lista(fids, nomes=None):
-    # revisao da 0.10.0: a frase diz o nome do arquivo para o DA (nomes_dos_arquivos), e nunca o id interno
+    # a frase diz o nome do arquivo para o DA (nomes_dos_arquivos), e nunca o id interno
     nomes = nomes or {}
     fids = [nomes.get(f, f) for f in sorted(fids)]
     return fids[0] if len(fids) == 1 else '%s e %s' % (', '.join(fids[:-1]), fids[-1])
@@ -324,9 +319,9 @@ def _frase_dos_formatos(fids, um, varios, nomes=None):
 
 
 def aviso_da_familia(entraram, sairam, de_outra, nomes=None):
-    """A frase da tela para a familia que mudou de formatos desde que o DA mexeu nela (revisao do M7b, fase A).
-    entraram e sairam: os formatos que entraram e sairam da familia de mesmo id; de_outra: os que entraram vindos de
-    outra familia conhecida com edicao (as edicoes de la ficam guardadas no rascunho e nao valem aqui)."""
+    """A frase da tela para a familia que mudou de formatos desde que o DA mexeu nela. entraram e sairam: os formatos
+    que entraram e sairam da familia de mesmo id; de_outra: os que entraram vindos de outra familia conhecida com edicao
+    (as edicoes de la ficam guardadas no rascunho e nao valem aqui)."""
     partes = []
     if entraram:
         partes.append(_frase_dos_formatos(entraram, 'entrou o formato %s', 'entraram os formatos %s', nomes))
@@ -364,8 +359,8 @@ def _aviso(gid, fids, conhecidas, editadas, cedidos, nomes=None):
 
 def avisos_das_familias(pasta, familias, nomes=None, rascunho=None):
     """{id: frase} das familias que a tela mostra (familias: {id: [formatos]}, os ids ja dados por abas), contra o
-    que o job conhece agora: depois de um ato (a familia confirmada) a frase muda sem os ids mudarem. O id conhecido
-    sem formatos (o rascunho velho) vale com os formatos do grupo de mesmo id. rascunho: o par ja lido nesta conta
+    que o job conhece agora: depois de um ato (a familia confirmada) a frase muda sem os ids mudarem. O id conhecido sem
+    formatos (o rascunho que nao os traz) vale com os formatos do grupo de mesmo id. rascunho: o par ja lido nesta conta
     (vapt.tela.rascunho.par_lido)."""
     from vapt.tela import rascunho as mod_rascunho
     rascunho = mod_rascunho.par_lido(pasta, rascunho)
@@ -376,14 +371,14 @@ def avisos_das_familias(pasta, familias, nomes=None, rascunho=None):
 
 
 def _ids_das_familias(grupos, conhecidas, editadas=(), cedidos=None, nomes=None):
-    """Os ids dos grupos da tela, na ordem de grupos ([(orientacao, {formatos})], na ordem das abas), e o aviso de
-    cada um (revisao do M7b, fase A). Cada grupo fica com o id conhecido (conhecidas: {id: [formatos] ou None}) com
-    que divide mais formatos; no empate, o de menos diferenca, depois o grupo que vem antes nas abas e o id menor.
-    Cada id vai a um grupo so, e o grupo sem formato em comum com id nenhum ganha o menor '<orientacao>-<n>' que
-    nenhum id conhecido usa (o id que sumiu da tela fica reservado: as edicoes dele nunca passam para outros
-    formatos). Sem id conhecido, a numeracao e a posicao do grupo na orientacao, como antes desta revisao. O id
-    conhecido sem formatos (None, o rascunho velho) fica com os formatos do grupo da mesma posicao. editadas e
-    cedidos: marcas_das_familias (a frase de cada grupo, _aviso)."""
+    """Os ids dos grupos da tela, na ordem de grupos ([(orientacao, {formatos})], na ordem das abas), e o aviso de cada
+    um (n 178). Cada grupo fica com o id conhecido (conhecidas: {id: [formatos] ou None}) com que divide mais formatos;
+    no empate, o de menos diferenca, depois o grupo que vem antes nas abas e o id menor. Cada id vai a um grupo so, e o
+    grupo sem formato em comum com id nenhum ganha o menor '<orientacao>-<n>' que nenhum id conhecido usa (o id que
+    sumiu da tela fica reservado: as edicoes dele nunca passam para outros formatos). Sem id conhecido, a numeracao e a
+    posicao do grupo na orientacao. O id conhecido sem formatos (None, do rascunho que nao os traz) fica
+    com os formatos do grupo da mesma posicao. editadas e cedidos: marcas_das_familias (a frase de cada grupo,
+    _aviso)."""
     posicao, contagem = [], {}
     for ori, _fids in grupos:
         contagem[ori] = contagem.get(ori, 0) + 1
@@ -445,24 +440,23 @@ def abas(laudo, briefing, formatos, variantes=None, conhecidas=None, editadas=()
     """[{'id', 'rotulo', 'grupos': [{'id', 'proporcao': [menor, maior], 'escala_pura', 'aviso', 'composicoes': [{'id',
     'largura', 'altura', 'proporcao', 'escala_pura', 'familia', 'rotulo_familia', 'formatos': [...]}]}]}] na ordem
     horizontal, quadrado, vertical. Dentro da orientacao, as composicoes de proporcao parecida formam um grupo (uma aba
-    da tela; agrupar_por_proporcao), qualquer que seja a familia da derivacao: a faixa de familia deixa de separar o
-    que a tela agrupa (n 163). Dentro do grupo de proporcao, o tamanho e a segunda chave (decisao 208, revisao da 163
-    em 24/11; agrupar_por_tamanho): a composicao pequena demais para copiar o layout da maior (escala abaixo de
+    da tela; agrupar_por_proporcao), qualquer que seja a familia da derivacao: a faixa de familia nao separa o que a
+    tela agrupa (n 163). Dentro do grupo de proporcao, o tamanho e a segunda chave (decisoes 163 e 208;
+    agrupar_por_tamanho): a composicao pequena demais para copiar o layout da maior (escala abaixo de
     derivacao.grupo_escala_min) forma um grupo proprio, que leva 'separado_por_tamanho' ({'de': 'LxA' da referencia,
     'arquivo': o id do arquivo da referencia como o DA o ve, pela regra do arquivo de edicao, 'escala', 'escala_menor'})
-    para a tela dizer por que, e 'separado_de' (o id do grupo de onde saiu), para o ato "Juntar de volta".
-    juntados ({id: [formatos]}, vapt.tela.rascunho.estrutura): os formatos que o DA juntou de volta por esse ato ficam
-    com a familia que os juntou, e a regra do tamanho nao os tira de la (_presas, agrupar_por_tamanho).
-    formatos: {id: derivacao/1}; variantes: {id: quantas variantes a galeria montou}.
-    O id do grupo e o id da familia (o rascunho, os atos e o briefing gravam por ele): desde a revisao do M7b, fase A,
-    ele fica preso aos formatos, e nao a posicao do grupo na aba. conhecidas: {id: [formatos] ou None} das familias
-    que o job ja conhece (familias_conhecidas); a ordem das abas continua pela proporcao (_ids_das_familias). aviso: a
-    frase da tela quando a familia mudou de formatos desde que o DA mexeu nela, ou ''. editadas e cedidos:
-    marcas_das_familias (a frase so fala das edicoes que existem, e o formato que volta de outra familia entra).
-    arquivos e separados (decisao 199; 0.10.0; vapt.tela.rascunho.estrutura): {id: arquivo de edicao gravado} e
-    {id: [arquivos separados dela]}. Cada grupo leva 'arquivo_de_edicao' (o gravado, enquanto estiver no grupo, senao
-    a regra), 'separados' (os que o DA separou dele) e, no grupo de um arquivo separado, 'separado_de' (o id de onde
-    ele saiu)."""
+    para a tela dizer por que, e 'separado_de' (o id do grupo de onde saiu), para o ato "Juntar de volta". juntados
+    ({id: [formatos]}, vapt.tela.rascunho.estrutura): os formatos que o DA juntou de volta por esse ato ficam com a
+    familia que os juntou, e a regra do tamanho nao os tira de la (_presas, agrupar_por_tamanho). formatos: {id:
+    derivacao/1}; variantes: {id: quantas variantes a galeria montou}.
+    O id do grupo e o id da familia (o rascunho, os atos e o briefing gravam por ele) e fica preso aos formatos, e nao a
+    posicao do grupo na aba (n 178). conhecidas: {id: [formatos] ou None} das familias que o job ja conhece
+    (familias_conhecidas); a ordem das abas continua pela proporcao (_ids_das_familias). aviso: a frase da tela quando a
+    familia mudou de formatos desde que o DA mexeu nela, ou ''. editadas e cedidos: marcas_das_familias (a frase so fala
+    das edicoes que existem, e o formato que volta de outra familia entra). arquivos e separados (decisao 199;
+    vapt.tela.rascunho.estrutura): {id: arquivo de edicao gravado} e {id: [arquivos separados dela]}. Cada grupo leva
+    'arquivo_de_edicao' (o gravado, enquanto estiver no grupo, senao a regra), 'separados' (os que o DA separou dele) e,
+    no grupo de um arquivo separado, 'separado_de' (o id de onde ele saiu)."""
     variantes = variantes or {}
     arquivos = arquivos or {}
     separados = {g: list(v) for g, v in (separados or {}).items()}
@@ -526,7 +520,7 @@ def abas(laudo, briefing, formatos, variantes=None, conhecidas=None, editadas=()
     for _ori, g in todos:
         for c in g['composicoes']:
             for x in c['formatos']:
-                # o nome do arquivo para o DA (revisao da 0.10.0): a medida e o giro, como no passo 5
+                # o nome do arquivo para o DA: a medida e o giro, como no passo 5
                 x['nome'] = nomes.get(x['id'], x['id'])
     ids, avisos = _ids_das_familias([(ori, {x['id'] for c in g['composicoes'] for x in c['formatos']})
                                      for ori, g in todos], conhecidas, editadas, cedidos, nomes)
@@ -545,8 +539,8 @@ def abas(laudo, briefing, formatos, variantes=None, conhecidas=None, editadas=()
         # mesma regra da previa e da derivacao (o de maior area na composicao; no empate, o sem giro, depois o
         # primeiro da lista). separados: os arquivos que o DA separou em familia propria (decisao 199, 3)
         fids = [x['id'] for c in g['composicoes'] for x in c['formatos']]
-        # revisao da 0.10.0 (a migracao): sem escolha gravada, a regra vale entre os formatos que a familia ja tinha
-        # (conhecidas); o irmao maior que entrou depois nunca toma o lugar do arquivo ja aprovado
+        # sem escolha gravada, a regra vale entre os formatos que a familia ja tinha (conhecidas); o irmao maior que
+        # entrou depois nunca toma o lugar do arquivo ja aprovado
         g['arquivo_de_edicao'] = proposta.arquivo_de_edicao([dict(formatos[f]['formato'], id=f) for f in fids],
                                                             arquivos.get(gid), (conhecidas or {}).get(gid))
         g['separados'] = [f for f in separados.get(gid) or () if f not in fids]
@@ -560,12 +554,12 @@ def abas(laudo, briefing, formatos, variantes=None, conhecidas=None, editadas=()
 
 # ------------------------------------------------------------------ pecas do palco
 def _arred(v):
-    return round(float(v), 4)  # numero-neutro: casas decimais do pixel no estado da tela
+    return round(float(v), 4)
 
 
 def _mapear(caixa, tr):
     """Caixa do documento para a composicao: destino + (caixa - origem) * s. Decisao 222: no elemento esticado pelo
-    DA, sx na largura e sy na altura (sem eles, s nos dois, o mesmo float de antes)."""
+    DA, sx na largura e sy na altura (sem eles, s nos dois)."""
     return [_arred(v) for v in transf.caixa(tr, caixa, float)]
 
 
@@ -586,7 +580,7 @@ def _linhas(texto, face_de, juntar=(), inserir=(), com_just=False):
     cor, corpo, tracking) e a entrelinha da linha no documento (a distancia da linha de base da anterior, a mesma do
     render: o fator do paragrafo vezes o corpo na automatica, a do trecho na fixa, vezes a escala da matriz). O texto
     do trecho em caixa alta sai em maiusculas, como o render o desenha (texto_no_palco). None quando o laudo nao traz
-    o texto dos trechos. com_just: cada linha leva tambem a justificacao do paragrafo dela ('just', 0.12.0), so para
+    o texto dos trechos. com_just: cada linha leva tambem a justificacao do paragrafo dela ('just'), so para
     o alinhamento do DA (justificacoes_no_formato); o palco nunca a leva."""
     from vapt.texto import desenho as rt
     from vapt.texto import regras
@@ -632,7 +626,7 @@ def pecas_base(laudo, asset_por_camada, face_de):
         ap = c.get('aparencia') or {}
         opacidade = ap.get('opacidade')
         peca = {'camada': lid, 'nome': c.get('nome') or '', 'ordem': ordem, 'caixa': [float(x) for x in caixa],
-                'opacidade': None if opacidade is None else _arred(opacidade / 255.0),  # numero-neutro: opacidade de 8 bits
+                'opacidade': None if opacidade is None else _arred(opacidade / 255.0),  # o PSD grava 8 bits
                 'asset': asset_por_camada.get(lid), 'faltando': []}
         linhas = _linhas(c.get('texto'), face_de) if c.get('tipo') == 'texto' else None
         if linhas is not None:
@@ -650,7 +644,7 @@ def pecas_base(laudo, asset_por_camada, face_de):
         else:
             peca['tipo'] = 'imagem' if peca['asset'] else 'sem_imagem'
             if c.get('texto_como_imagem'):
-                # 0.9.1: texto como imagem por decisao do DA (o laudo da derivacao, nd.vista_como_imagem): sem linhas,
+                # texto como imagem por decisao do DA (o laudo da derivacao, nd.vista_como_imagem): sem linhas,
                 # o palco nao edita o texto nem quebra a linha, e a pagina poe o selo
                 peca['como_imagem'] = True
         base[lid] = peca
@@ -659,7 +653,7 @@ def pecas_base(laudo, asset_por_camada, face_de):
 
 def _linhas_no_formato(peca, el, com_just=False):
     """As linhas da peca de texto com as quebras do elemento no formato, como o render as desenha: a quebra da familia
-    da tela (juntadas e inseridas, M7b, C2), a da mestre propria (inseridas) ou as do KV."""
+    da tela (juntadas e inseridas), a da mestre propria (inseridas) ou as do KV."""
     from vapt.derivacao import quebras as mq
     lid = peca['camada']
     q = el.get('quebras')
@@ -668,7 +662,7 @@ def _linhas_no_formato(peca, el, com_just=False):
         return peca['_faces'].get(ps)
     fam = next((x for x in (q.get('familia') or []) if x['layer_id'] == lid), None) if isinstance(q, dict) else None
     if fam is not None:
-        # a quebra da familia da tela tambem insere (M7b, C2), como o render
+        # a quebra da familia da tela tambem insere, como o render
         return _linhas(peca['_texto'], face_de, juntar=mq.juntadas({'texto': peca['_texto']}, fam['aprovadas']),
                        inserir=fam.get('inseridas') or (), com_just=com_just)
     if isinstance(q, list) and el.get('quebras_camada') == lid:
@@ -677,7 +671,7 @@ def _linhas_no_formato(peca, el, com_just=False):
 
 
 def justificacoes_no_formato(peca, el):
-    """[justificacao de cada linha] da peca de texto no formato (0.12.0), na ordem das linhas do palco
+    """[justificacao de cada linha] da peca de texto no formato, na ordem das linhas do palco
     (_peca_no_formato): a pagina poe a linha mais larga onde o KV a poe e alinha as outras nela, como o render
     (render.derivado.alinhar_na_entrada)."""
     return [ln['just'] for ln in _linhas_no_formato(peca, el, com_just=True) or []]
@@ -715,7 +709,7 @@ def escala_pura(kv, W, H):
     x0, y0, x1, y1 = kv['canvas_doc']
     Wm, Hm = x1 - x0, y1 - y0
     s = min(W / Wm, H / Hm)
-    return {'s': s, 'origem_doc': [x0, y0], 'destino': [(W - Wm * s) / 2.0, (H - Hm * s) / 2.0],  # numero-neutro: centro
+    return {'s': s, 'origem_doc': [x0, y0], 'destino': [(W - Wm * s) / 2.0, (H - Hm * s) / 2.0],
             'recorte_doc': [x0, y0, x1, y1]}
 
 
@@ -805,8 +799,8 @@ def palco_kv(kv, laudo, base):
 # ------------------------------------------------------------------ galeria (so previa)
 def palco_da_variante(formato, W, H, v, laudo, base):
     """O palco de uma variante da galeria: os elementos dela (na forma dos elementos da derivacao) no mesmo modelo de
-    pecas do palco, sem fantasma (a variante posiciona todo elemento do KV). Os grafismos que a versao tirou (0.15.0;
-    decisoes-v1.md, 204) ficam fora do palco."""
+    pecas do palco, sem fantasma (a variante posiciona todo elemento do KV). Os grafismos que a versao tirou
+    (decisoes-v1.md, 204) ficam fora do palco."""
     fora = set(v.get('tirados') or ())
     itens = [(el, el['transformacao'], el['caixa'], False) for el in v['elementos'] if el['id'] not in fora]
     return _montar_palco(formato, W, H, itens, base, SELO_VARIANTE, None, 'variante', None, _nomes(laudo))
@@ -826,13 +820,13 @@ def _variante_da_tela(v, ordem, palco_):
 def galerias(ctx, kv, laudo, base, derivados, orientacoes, *, specs, arquivo_specs, params, brutos=None):
     """{id do formato devolvido: {'grupo': [ids], 'variantes': [...]}} para cada grupo de proporcao da tela
     (orientacoes, de abas) com formato devolvido que parte da galeria (vapt.derivacao.proposta.
-    galeria_dos_devolvidos, a mesma regra da derivacao da familia confirmada: previa igual ao Salvar, M7b). Desde a
-    decisao 199, so o arquivo de edicao do grupo tem galeria: os outros arquivos copiam o layout aprovado nele. As
-    variantes vem da galeria do motor no primeiro devolvido do grupo (derivacao.galeria.variantes); com mais de um devolvido no grupo, cada variante vai a todos pela estrutura que
-    deixa o pior membro melhor (variante_para_grupo). Quando nenhuma estrutura serve ao grupo, cada membro fica com a
-    variante em todo o grupo. O membro sem nenhuma variante ganha a galeria dele sozinho. So previa, em memoria.
-    brutos: {id do formato: {id da variante: variante do motor}} preenchido aqui, para a edicao no palco partir da
-    variante escolhida (vapt.tela.edicao)."""
+    galeria_dos_devolvidos, a mesma regra da derivacao da familia confirmada: previa igual ao Salvar). So o arquivo de
+    edicao do grupo tem galeria (decisao 199): os outros arquivos copiam o layout aprovado nele. As variantes vem da
+    galeria do motor no primeiro devolvido do grupo (derivacao.galeria.variantes); com mais de um devolvido no grupo,
+    cada variante vai a todos pela estrutura que deixa o pior membro melhor (variante_para_grupo). Quando nenhuma
+    estrutura serve ao grupo, cada membro fica com a variante em todo o grupo. O membro sem nenhuma variante ganha a
+    galeria dele sozinho. So previa, em memoria. brutos: {id do formato: {id da variante: variante do motor}} preenchido
+    aqui, para a edicao no palco partir da variante escolhida (vapt.tela.edicao)."""
     from vapt.derivacao import proposta
     por_id = {f['id']: f for f in ctx['briefing']['formatos']}
     kw = {'specs': specs, 'arquivo_specs': arquivo_specs, 'params': params}
@@ -1000,9 +994,8 @@ def descricao_do_valor(v):
 
 
 def formatos_sem_medida(pasta):
-    """Os formatos do rascunho das specs com a medida divergente, sem a escolha do DA e por isso sem chave (revisao
-    dos becos, D2): [{'valor_id', 'leituras': [texto de cada medida], 'texto'}], na ordem da folha. Vazio sem rascunho
-    legivel."""
+    """Os formatos do rascunho das specs com a medida divergente, sem a escolha do DA e por isso sem chave:
+    [{'valor_id', 'leituras': [texto de cada medida], 'texto'}], na ordem da folha. Vazio sem rascunho legivel."""
     from vapt import arquivos_do_job
     doc = _ler(Path(pasta) / caminhos_do_job.RASCUNHO_SPECS, arquivos_do_job.ESQUEMA_RASCUNHO_SPECS)
     saida = []
@@ -1021,7 +1014,7 @@ FALTA_TIPO_DE_ARQUIVO = ('A folha de spec não diz o tipo de arquivo deste forma
 
 
 def formatos_sem_tipo(pasta):
-    """0.15.0: os formatos do job cuja folha nao diz o tipo de arquivo (vapt.specs.confirmar.formatos_sem_tipo), com o
+    """Os formatos do job cuja folha nao diz o tipo de arquivo (vapt.specs.confirmar.formatos_sem_tipo), com o
     nome para o DA (a medida) e o que ele ja escolheu: [{'chave', 'nome', 'tipos', 'texto'}], na ordem da folha. Sem
     o tipo, o arquivo final nao sai e o formato nao pode ser aprovado. Vazio sem rascunho legivel."""
     from vapt import arquivos_do_job
@@ -1057,7 +1050,7 @@ def specs_pendentes(pasta):
         else:
             onde = r.get('chave') or r['id']
             na_frase = 'formato %s' % onde
-        # 0.9.6: o cartao do lote, por formato (a medida da chave) ou "Valores gerais da folha"; o divergente e o
+        # o cartao do lote, por formato (a medida da chave) ou "Valores gerais da folha"; o divergente e o
         # formato com duas medidas ficam fora do lote (em_lote False), com a escolha um por um
         if r.get('chave'):
             grupo, grupo_nome = 'f:%s' % r['chave'], medida_da_chave(r['chave'])
@@ -1077,11 +1070,11 @@ GRUPO_GERAL = 'Valores gerais da folha'
 
 
 def medida_da_chave(chave):
-    """O nome legivel de uma chave de formato da folha para o cartao do lote (0.9.6): a medida primeiro, com espacos
+    """O nome legivel de uma chave de formato da folha para o cartao do lote: a medida primeiro, com espacos
     ('1080x1920' vira '1080 x 1920'), e o circuito da folha entre parenteses, sem hifens ('pme|sao-paulo|1080x1920'
-    vira '1080 x 1920 (sao paulo)'). A chave sem medida fica como esta. O id interno da folha nunca chega ao DA
-    (revisao adversarial da 0.9.6): a folha sem circuito ('f9c478bf8|geral|1080x1920', ou o circuito com o id da
-    folha na frente, 'f9c478bf8|f9c478bf8-geral|...') fica so com a medida."""
+    vira '1080 x 1920 (sao paulo)'). A chave sem medida fica como esta. O id interno da folha nunca chega ao DA: a folha
+    sem circuito ('f9c478bf8|geral|1080x1920', ou o circuito com o id da folha na frente,
+    'f9c478bf8|f9c478bf8-geral|...') fica so com a medida."""
     medida, onde = partes_da_chave(chave)
     return '%s (%s)' % (medida, onde) if onde else medida
 
@@ -1114,7 +1107,7 @@ def partes_da_chave(chave):
 
 
 # a forma do id da folha que a importacao gera (vapt.specs.importar.id_da_folha): 'f' e o comeco do sha256
-FORMA_DO_ID_DA_FOLHA = re.compile(r'f[0-9a-f]{8}')  # numero-neutro: oito hexadecimais, como id_da_folha
+FORMA_DO_ID_DA_FOLHA = re.compile(r'f[0-9a-f]{8}')
 
 
 # o circuito que a folha sem circuito recebe (vapt.specs.modelo.Montagem.circuito): nao vai ao nome do cartao
@@ -1127,7 +1120,7 @@ ORIGEM_TESTE = 'formato de teste'
 ORIGEM_DUAS_MEDIDAS = 'da folha, com duas medidas'
 # as pendencias de uma linha, na ordem em que a tabela as diz ("Falta: medida, spec, tipo, giro")
 FALTA_MEDIDA, FALTA_SPEC, FALTA_TIPO, FALTA_GIRO = 'medida', 'spec', 'tipo', 'giro'
-# o item do que falta para o tipo de arquivo (decisao 205; antes so o passo 5 e a recusa do Aprovar diziam)
+# o item do que falta para o tipo de arquivo (decisao 205): sem o tipo, o formato nao pode ser aprovado
 TIPO_SEM_ESCOLHA = 'Escolha o tipo de arquivo de cada formato.'
 
 
@@ -1180,16 +1173,15 @@ def confirmados_por_grupo(doc, sem_medida_ids=()):
 
 
 def linhas_de_specs(formatos, lista, sem_medida, sem_tipo, tipos_folha=None, confirmados=None):
-    """Decisao 209: as linhas da tabela "Formatos do job" do passo 1, uma por formato, que juntam o que antes ficava
-    em tres blocos (os valores de spec da decisao 198, item 3; o tipo de arquivo da decisao 205; o giro da revisao do
-    M7a). Nada do que cada coluna grava muda: a spec e o tipo passam pelo ato e pela janela, o giro vai ao rascunho.
-    formatos: specs['formatos'] (os formatos do briefing, com chave); lista: specs_pendentes; sem_medida:
-    formatos_sem_medida; sem_tipo: formatos_sem_tipo; tipos_folha: tipos_da_folha; confirmados: confirmados_por_grupo.
-    Cada linha: {'grupo', 'chave', 'id', 'nome', 'origem', 'largura', 'altura', 'digitado', 'sem_folha',
-    'sem_medida', 'rotacao', 'giro_da_folha', 'spec': {'lote', 'avulsos', 'a_confirmar', 'confirmados'}, 'tipo'
-    ({'escolhe', 'tipos', 'texto', 'da_folha'}, ou None onde o tipo nao se aplica), 'faltam': [medida, spec, tipo,
-    giro], 'pronto'}. O formato da folha vem primeiro, na ordem do briefing; depois o formato com duas medidas (so a
-    medida e a spec, com o tipo e o giro desligados), o formato da folha fora do briefing e, por ultimo, os valores
+    """Decisao 209: as linhas da tabela "Formatos do job" do passo 1, uma por formato, que juntam os valores de spec
+    (decisao 198, item 3), o tipo de arquivo (decisao 205) e o giro. A spec e o tipo passam pelo ato e pela janela, o
+    giro vai ao rascunho. formatos: specs['formatos'] (os formatos do briefing, com chave); lista: specs_pendentes;
+    sem_medida: formatos_sem_medida; sem_tipo: formatos_sem_tipo; tipos_folha: tipos_da_folha; confirmados:
+    confirmados_por_grupo. Cada linha: {'grupo', 'chave', 'id', 'nome', 'origem', 'largura', 'altura', 'digitado',
+    'sem_folha', 'sem_medida', 'rotacao', 'giro_da_folha', 'spec': {'lote', 'avulsos', 'a_confirmar', 'confirmados'},
+    'tipo' ({'escolhe', 'tipos', 'texto', 'da_folha'}, ou None onde o tipo nao se aplica), 'faltam': [medida, spec,
+    tipo, giro], 'pronto'}. O formato da folha vem primeiro, na ordem do briefing; depois o formato com duas medidas (so
+    a medida e a spec, com o tipo e o giro desligados), o formato da folha fora do briefing e, por ultimo, os valores
     gerais da folha. O id interno nunca vai ao nome (medida_da_chave)."""
     tipos_folha = tipos_folha or {}
     confirmados = confirmados or {}
@@ -1242,8 +1234,7 @@ def linhas_de_specs(formatos, lista, sem_medida, sem_tipo, tipos_folha=None, con
                             largura=f['largura'], altura=f['altura'], digitado=bool(f.get('digitado')),
                             sem_folha=bool(f.get('sem_folha')), rotacao=f.get('rotacao'),
                             giro_da_folha=f.get('giro_da_folha')))
-    # o formato da folha com duas medidas (revisao dos becos, D2): a medida e a escolha do DA, e sem ela nao ha
-    # chave, tipo nem giro
+    # o formato da folha com duas medidas: a medida e a escolha do DA, e sem ela nao ha chave, tipo nem giro
     for x in sem_medida or []:
         grupo = 'm:%s' % x['formato']
         vistos.add(grupo)
@@ -1322,17 +1313,16 @@ def paradas(pasta, laudo):
     return [por_tipo[t] for t in ('largura', 'mesclagem', 'isolador') if t in por_tipo]
 
 
-# revisao do 0.9.2: o texto do bloqueio segue o botao da pagina (Resolver aqui, nas specs e no laudo das fontes) e a
-# frase de baixo (o bloqueio sem botao se resolve com o Claude); nunca diz que a tela ainda nao traz o caminho
+# o texto do bloqueio segue o botao da pagina (Resolver aqui, nas specs e no laudo das fontes) e a frase de baixo (o
+# bloqueio sem botao se resolve com o Claude); nunca diz que a tela ainda nao traz o caminho
 BLOQUEIO_DE_FASE = ('O Vapt parou nesta etapa, e ela não se resolve nesta tela. Conte ao Claude, no chat, o que '
                     'aparece aqui.')
 BLOQUEIO_DAS_SPECS = 'O Vapt parou nas specs. Em Valores de spec, no passo 1, veja o que falta.'
 BLOQUEIO_DO_LAUDO_DAS_FONTES = 'O Vapt parou na conferência das fontes. Em Fontes do job, veja o que falta.'
-# 0.9.1: o bloqueio das fontes leva ao que o DA faz na propria tela (o arquivo da fonte, ou o texto como imagem)
+# o bloqueio das fontes leva ao que o DA faz na propria tela (o arquivo da fonte, ou o texto como imagem)
 BLOQUEIO_DAS_FONTES = ('O Vapt parou nas fontes. Em Fontes do job, veja o que falta: mande o arquivo da fonte ao '
                        'Claude ou, sem ele, use o texto como imagem.')
-# revisao do 0.9.1: sem face que o DA possa declarar (nenhum botao na tela), o bloqueio nao manda usar o texto como
-# imagem
+# sem face que o DA possa declarar (nenhum botao na tela), o bloqueio nao manda usar o texto como imagem
 BLOQUEIO_DAS_FONTES_SEM_BOTAO = ('O Vapt parou nas fontes. Em Fontes do job, veja o que falta e mande ao Claude o '
                                  'arquivo da fonte que confere com o PSD.')
 
@@ -1363,9 +1353,9 @@ def giro_da_folha(doc, chave):
 
 
 def quadros_na_tela(laudo, briefing):
-    """As pranchetas do PSD para o passo 1 (decisao 1; revisao do M7a): [{'id', 'nome', 'largura', 'altura',
-    'visivel', 'escolhido'}], na ordem do laudo, sem nada escolhido antes do DA. O PSD sem prancheta da lista vazia. A
-    previa de cada uma (palco) entra em montar."""
+    """As pranchetas do PSD para o passo 1 (decisao 1): [{'id', 'nome', 'largura', 'altura', 'visivel', 'escolhido'}],
+    na ordem do laudo, sem nada escolhido antes do DA. O PSD sem prancheta da lista vazia. A previa de cada uma (palco)
+    entra em montar."""
     from vapt.briefing import modelo as mb
     d = briefing.get('quadro')
     escolhido = d['valor'] if mb._decisao_valida(d) else None
@@ -1415,19 +1405,19 @@ def lido(pasta, estado_job, laudo, briefing, formatos, faces_servidas):
     specs['recortes'] = sum(len(f.get('recortes') or []) for f in (doc or {}).get('folhas') or [])
     specs['folhas'] = len((doc or {}).get('folhas') or [])
     specs['sem_medida'] = formatos_sem_medida(pasta) if doc is not None else []
-    # o giro de cada formato e escolha do DA (revisao do M7a): o que a folha diz do giro vai como dica, nunca marcado
-    # 0.9.2: o formato que o DA digitou na tela, sem folha de spec (vapt.specs.digitados), e o bloco dele
+    # o giro de cada formato e escolha do DA: o que a folha diz do giro vai como dica, nunca marcado.
+    # O formato que o DA digitou na tela, sem folha de spec (vapt.specs.digitados), e o bloco dele
     specs['formatos'] = [{'id': f['id'], 'chave': f.get('chave'), 'sem_folha': bool(f.get('sem_folha')),
                           'digitado': (f.get('chave') or '').startswith(mod_digitados.VEICULADOR + '|'),
                           'tem_spec': bool(((formatos.get(f['id']) or {}).get('formato') or {}).get('tem_spec')),
                           'largura': f['largura'], 'altura': f['altura'], 'rotacao': f.get('rotacao'),
                           'giro_da_folha': giro_da_folha(doc, f.get('chave'))}
                          for f in briefing['formatos']]
-    # sem formato em pixels: o que o DA faz, no lugar da lista (revisao do M7a)
+    # sem formato em pixels: o que o DA faz, no lugar da lista
     specs['sem_formatos'] = '' if specs['formatos'] else \
         (SEM_MEDIDA_EM_PIXELS if specs['folhas'] else SEM_FOLHA_DE_SPEC)
     specs['digitados'] = mod_digitados.na_tela(pasta)
-    # 0.15.0: os formatos cuja folha nao diz o tipo de arquivo, com a escolha do DA (vazia quando falta)
+    # os formatos cuja folha nao diz o tipo de arquivo, com a escolha do DA (vazia quando falta)
     specs['sem_tipo'] = formatos_sem_tipo(pasta)
     # decisao 209: a tabela "Formatos do job", uma linha por formato, com o estado de cada uma calculado aqui
     specs['linhas'] = linhas_de_specs(
@@ -1445,7 +1435,7 @@ def lido(pasta, estado_job, laudo, briefing, formatos, faces_servidas):
                                    'camadas_nomes': [nomes.get(x, '') for x in u['camadas']],
                                    'declaravel': u['fonte_ps'] in declaraveis}
                                   for u in usadas if u.get('situacao') in ('ausente', 'divergente')],
-            # 0.9.1: o texto como imagem por decisao do DA (vapt.fontes.como_imagem)
+            # o texto como imagem por decisao do DA (vapt.fontes.como_imagem)
             'textos_como_imagem': como['declaradas'], 'declaracoes_caidas': como['caidas']}
 
 
@@ -1453,7 +1443,7 @@ CAIDA = 'Chegou o arquivo da fonte %s. O texto volta a ser texto vivo, e a sua d
 
 
 def textos_como_imagem_na_tela(pasta, laudo):
-    """{'declaraveis', 'declaradas', 'caidas'} do passo 1 (0.9.1): as faces sem arquivo que o DA pode declarar (com o
+    """{'declaraveis', 'declaradas', 'caidas'} do passo 1: as faces sem arquivo que o DA pode declarar (com o
     nome de cada camada atingida, que a pagina poe so por textContent), as declaradas que valem agora (fontes/
     conferencia.json, bloco texto_como_imagem) e as declaradas que um arquivo enviado derrubou, com o aviso."""
     from vapt.fontes import como_imagem
@@ -1478,8 +1468,8 @@ FAMILIA_SEM_CONFIRMACAO = 'Confirme a família quando ela estiver como você que
 
 def por_confirmar(formatos):
     """Os ids dos formatos devolvidos com um valor de spec a espera do DA, na derivacao em memoria ({id: derivacao}):
-    o do proprio formato (spec_por_confirmar) e o do formato da mestre propria de que ele deriva (mestre_por_confirmar;
-    revisao dos becos, D3)."""
+    o do proprio formato (spec_por_confirmar) e o do formato da mestre propria de que ele deriva
+    (mestre_por_confirmar)."""
     from vapt.derivacao import nucleo as nd
     return {fid for fid, d in (formatos or {}).items()
             if (d.get('devolucao') or {}).get('motivo') in nd.MOTIVOS_POR_CONFIRMAR}
@@ -1500,19 +1490,18 @@ def familias_confirmadas(pasta, familias, pendentes=(), pecas=None, rascunho=Non
 
 
 def impressao_das_pecas(fids, formatos, versoes, arquivo=None):
-    """A impressao do que a tela mostra da familia (revisao 3 da regra spec_por_confirmar): de cada formato, a
-    composicao, a situacao, o motivo da devolucao e as areas que vem da spec (a area util, as faixas e a area segura),
-    e se a familia tem galeria. A folha trocada (outra area segura) ou a galeria que aparece depois da confirmacao
-    mudam a impressao, e a confirmacao de antes deixa de valer (vapt.tela.rascunho.confirmada_para). Da galeria
-    conta so a presenca (0.11.0): as versoes dela dependem da medida do conteudo, e a quebra de linha que o DA aprovou
-    troca a lista depois do "Salvar e seguir" (a familia perdia a confirmacao ao reabrir o job). O layout que muda de
-    verdade derruba a confirmacao na conferencia dos layouts do Salvar (vapt.tela.rascunho.derrubar_por_layout).
-    A impressao leva
-    tambem a regra da previa (REGRA_DA_PREVIA): a confirmacao feita numa tela que mostrava a familia por outra regra
-    (sem as falhas que o "Salvar e seguir" acha, por exemplo) cai, e o DA confirma de novo o que a tela mostra agora.
-    formatos: {id: derivacao}. arquivo: o arquivo de edicao da familia (decisao 199, 5; 0.10.0): trocar o arquivo de
-    edicao muda a impressao. O corpo do hash nao muda sem decisao: toda familia confirmada cairia uma vez (o teste
-    test_impressao_das_pecas_fica_igual guarda o sha)."""
+    """A impressao do que a tela mostra da familia (decisao 175): de cada formato, a composicao, a situacao, o motivo da
+    devolucao e as areas que vem da spec (a area util, as faixas e a area segura), e se a familia tem galeria. A folha
+    trocada (outra area segura) ou a galeria que aparece depois da confirmacao mudam a impressao, e a confirmacao de
+    antes deixa de valer (vapt.tela.rascunho.confirmada_para). Da galeria conta so a presenca: as versoes dela dependem
+    da medida do conteudo, e a quebra de linha que o DA aprovou troca a lista depois do "Salvar e seguir" (a confirmacao
+    nao pode cair por isso ao reabrir o job). O layout que muda de verdade derruba a confirmacao na conferencia dos
+    layouts do Salvar (vapt.tela.rascunho.derrubar_por_layout). A impressao leva tambem a regra da previa
+    (REGRA_DA_PREVIA): a confirmacao feita numa tela que mostrava a familia por outra regra (sem as falhas que o "Salvar
+    e seguir" acha, por exemplo) cai, e o DA confirma de novo o que a tela mostra agora. formatos: {id: derivacao}.
+    arquivo: o arquivo de edicao da familia (decisao 199, 5): trocar o arquivo de edicao muda a impressao. O corpo do
+    hash nao muda sem decisao: toda familia confirmada cairia uma vez (o teste test_impressao_das_pecas_fica_igual
+    guarda o sha)."""
     import hashlib
     import json
     itens = []
@@ -1531,7 +1520,7 @@ def impressao_das_pecas(fids, formatos, versoes, arquivo=None):
     return hashlib.sha256(texto.encode('utf-8')).hexdigest()
 
 
-# C3: o bloco do passo 1 onde um item do "Faltam" se resolve, pelo que o item diz; o "Ir" do item rola ate ele. A
+# o bloco do passo 1 onde um item do "Faltam" se resolve, pelo que o item diz; o "Ir" do item rola ate ele. A
 # primeira palavra da lista que aparece no texto decide. O servidor e o dono da regra, e a pagina so segue o alvo
 PALAVRAS_DO_LIDO = (('fonte', 'fontes'), ('prancheta', 'bloco-quadros'), ('giro', 'lido-formatos'),
                     ('tipo de arquivo', 'lido-formatos'), ('linkad', 'lido-linkados'), ('spec', 'bloco-specs'),
@@ -1556,14 +1545,14 @@ def ir_no_lido(texto, detalhe, specs):
 
 
 def _contado(n, um, varios):
-    """O numero do detalhe do Faltam com o que ele conta ('6 valores'), nunca solto (F2 da critica de 10/12)."""
+    """O numero do detalhe do Faltam com o que ele conta ('6 valores'), nunca solto."""
     return '%d %s' % (n, um if n == 1 else varios)
 
 
 def formato_no_lido(f):
-    """O formato no detalhe do Faltam do passo 1 (F2 da critica de 10/12): a medida e a origem, como a tabela
-    "Formatos do job" mostra (linhas_de_specs), nunca o id do Vapt. f: um item de specs['formatos'] ou o formato de
-    um devolvido; o escrito na tela e o de teste sem folha ficam so com a medida."""
+    """O formato no detalhe do Faltam do passo 1: a medida e a origem, como a tabela "Formatos do job" mostra
+    (linhas_de_specs), nunca o id do Vapt. f: um item de specs['formatos'] ou o formato de um devolvido; o escrito na
+    tela e o de teste sem folha ficam so com a medida."""
     from vapt.specs import digitados as mod_digitados
     chave = f.get('chave') or ''
     sem_chave = not chave or chave.startswith(mod_digitados.VEICULADOR + '|')
@@ -1592,8 +1581,7 @@ def faltam(lido_, formatos, variantes=None, familias=None, confirmadas=(), arqui
     itens = []
     for b in lido_['bloqueios']:
         if b['fase'] == 'fontes' and lido_['fontes_que_faltam']:
-            # revisao do 0.9.1: o bloqueio das fontes e a fonte que falta sao o mesmo pendente; fica o item da fonte,
-            # com o nome dela
+            # o bloqueio das fontes e a fonte que falta sao o mesmo pendente; fica o item da fonte, com o nome dela
             continue
         itens.append({'texto': b['texto'], 'detalhe': b['descricao'], 'ir': {'passo': 'lido'}})
     for p in lido_['paradas']:
@@ -1610,20 +1598,20 @@ def faltam(lido_, formatos, variantes=None, familias=None, confirmadas=(), arqui
     if lido_['specs']['pendentes']:
         itens.append({'texto': 'Há valores de spec que esperam a sua confirmação.',
                       'detalhe': _contado(lido_['specs']['pendentes'], 'valor', 'valores'), 'ir': {'passo': 'lido'}})
-    # o formato da folha com duas medidas espera a escolha do DA, e nunca some do job em silencio (revisao dos becos, D2)
+    # o formato da folha com duas medidas espera a escolha do DA, e nunca some do job em silencio
     for x in lido_['specs'].get('sem_medida') or []:
         itens.append({'texto': MEDIDA_A_ESCOLHER_FALTA, 'detalhe': x['texto'], 'ir': {'passo': 'lido'}})
-    # o passo 1 da revisao do M7a: specs sem formato em pixels, a prancheta e o giro de cada formato
+    # o que ainda falta no passo 1: specs sem formato em pixels, a prancheta e o giro de cada formato
     if not lido_['specs']['formatos']:
         itens.append({'texto': SEM_FORMATOS_FALTA, 'ir': {'passo': 'lido'},
                       'detalhe': SEM_MEDIDA_EM_PIXELS if lido_['specs'].get('folhas') else SEM_FOLHA_DE_SPEC})
     if lido_.get('quadros') and not any(q['escolhido'] for q in lido_['quadros']):
         itens.append({'texto': QUADRO_SEM_ESCOLHA, 'detalhe': '', 'ir': {'passo': 'lido'}})
-    # o formato aparece pela medida, sem o id do motor (revisao do 0.9.2; F2 da critica de 10/12: tambem o da folha)
+    # o formato aparece pela medida, sem o id do motor, tambem o da folha
     sem_giro = [formato_no_lido(f) for f in lido_['specs']['formatos'] if f.get('rotacao') is None]
     if sem_giro:
         itens.append({'texto': GIRO_SEM_ESCOLHA, 'detalhe': ', '.join(sem_giro), 'ir': {'passo': 'lido'}})
-    # decisao 205 (revisao 209): o formato cuja folha nao diz o tipo de arquivo, sem a escolha do DA, nao sai como
+    # decisoes 205 e 209: o formato cuja folha nao diz o tipo de arquivo, sem a escolha do DA, nao sai como
     # arquivo final; o item leva a tabela do passo 1, e nao so ao passo 5
     sem_tipo = [x['nome'] for x in lido_['specs'].get('sem_tipo') or [] if not x.get('tipos')]
     if sem_tipo:
@@ -1632,11 +1620,11 @@ def faltam(lido_, formatos, variantes=None, familias=None, confirmadas=(), arqui
         itens.append({'texto': 'Uma fonte do PSD falta ou não confere com o arquivo enviado.', 'detalhe': f['fonte_ps'],
                       'ir': {'passo': 'lido'}})
     pendentes = por_confirmar(formatos)
-    # revisao da F2: o formato do passo 1 sai do briefing (lido), que sabe se e de teste ou escrito na tela; o da
+    # o formato do passo 1 sai do briefing (lido), que sabe se e de teste ou escrito na tela; o da
     # derivacao nao traz essas marcas
     do_briefing = {x['id']: x for x in lido_['specs']['formatos']}
-    # F2 da critica de 10/12: o detalhe do passo 4 diz a medida, como a aba da familia e o passo 5; o id do Vapt so
-    # volta entre parenteses quando duas medidas sao iguais (_nomes_dos_formatos)
+    # o detalhe do passo 4 diz a medida, como a aba da familia e o passo 5; o id do Vapt so aparece entre parenteses
+    # quando duas medidas sao iguais (_nomes_dos_formatos)
     nomes = _nomes_dos_formatos([dict(d['formato'], id=f) for f, d in formatos.items() if d.get('formato')])
     # decisao 199: o arquivo devolvido que copia o layout do arquivo de edicao da familia (o de edicao com proposta ou
     # com versoes) nao pede escolha propria: segue o arquivo de edicao, e a confirmacao da familia o cobre
@@ -1665,7 +1653,7 @@ def faltam(lido_, formatos, variantes=None, familias=None, confirmadas=(), arqui
                               'ir': {'passo': 'lido'}})
                 continue
             if fid in pendentes:
-                # a medida da chave da folha, como o cartao de Valores de spec mostra o formato (F2 de 10/12)
+                # a medida da chave da folha, como o cartao de Valores de spec mostra o formato
                 itens.append({'texto': SPEC_POR_CONFIRMAR_FALTA, 'detalhe': _no_lido(fid, d, do_briefing),
                               'ir': {'passo': 'lido'}})
                 continue
@@ -1746,8 +1734,8 @@ def assets_das_camadas(pasta, laudo):
             if dados is None:
                 continue
             if par[1] is not None:
-                # revisao do 0.9.2 (A7): o asset guarda so os pixels proprios; com mascara (ou com o alfa que o PSD
-                # guarda na mascara), a tela mostra a camada com o alfa visivel, sem o quadrado opaco em volta
+                # o asset guarda so os pixels proprios; com mascara (ou com o alfa que o PSD guarda na mascara), a tela
+                # mostra a camada com o alfa visivel, sem o quadrado opaco em volta
                 dados = _com_alfa_visivel(dados, _ler(par[1])) or dados
             ident = 'a%03d' % (len(por_sha) + 1)
             por_sha[par] = ident
@@ -1780,7 +1768,7 @@ def _com_alfa_visivel(dados, dados_alfa):
 # ------------------------------------------------------------------ montagem
 def com_o_passo_2_do_rascunho(pasta, ctx, rascunho=None):
     """O contexto da derivacao com as funcoes, as cobertas e o Design system do rascunho da tela por cima do briefing
-    gravado, ou do de partida no job novo (revisao do M7a): as familias do passo 3 partem do que "Salvar e seguir" vai
+    gravado, ou do de partida no job novo: as familias do passo 3 partem do que "Salvar e seguir" vai
     gravar (vapt.tela.salvar.montar). Sem passo 2 no rascunho, ou com ele ainda incompleto (a conferencia do
     motor acha problema), fica o contexto de antes. O passo 2 mudado com a tela aberta vale no proximo GET do estado
     (montar, atualizar); as confirmacoes das familias caem na gravacao (vapt.tela.rascunho.gravar). rascunho: o par
@@ -1817,8 +1805,8 @@ def _marca_do_passo_2(pasta, rascunho):
 
 def conferencia_do_passo_2(pasta, ctx, rascunho=None):
     """(briefing com o passo 2 e o Design system do rascunho por cima, erros da conferencia do motor), ou None sem
-    passo 2 no rascunho. Os erros dizem tambem o motivo da espera das Familias (revisao do 0.9.2). rascunho: o par ja
-    lido nesta conta (vapt.tela.rascunho.par_lido)."""
+    passo 2 no rascunho. Os erros dizem tambem o motivo da espera das Familias. rascunho: o par ja lido nesta conta
+    (vapt.tela.rascunho.par_lido)."""
     import copy
 
     from vapt.briefing import modelo as mb
@@ -1849,11 +1837,11 @@ AGUARDA_PASSO_2 = ('As famílias aparecem aqui quando todas as camadas tiverem f
                    'regra de escala e âncora, no Design system.')
 AGUARDA_CONFERENCIA = ('As funções e o Design system estão preenchidos, mas o Vapt ainda não consegue montar as '
                        'famílias com essas escolhas. Confira as funções das camadas no passo 2.')
-# revisao do 0.9.2: com a lista toda feita e a conferencia do motor recusando, a espera diz o motivo concreto e o botao
+# com a lista toda feita e a conferencia do motor recusando, a espera diz o motivo concreto e o botao
 # leva ao passo dele (motivo_da_conferencia). {camadas}: o nome das camadas
 AGUARDA_CONFERENCIA_COM_MOTIVO = ('As funções e o Design system estão preenchidos, mas o Vapt ainda não consegue '
                                   'montar as famílias. %s')
-# revisao 0.9.3: todo codigo da conferencia do motor (vapt.briefing.modelo.conferir) tem a frase para o DA, o passo
+# todo codigo da conferencia do motor (vapt.briefing.modelo.conferir) tem a frase para o DA, o passo
 # onde ele se resolve (DESTINO_DO_MOTIVO: 'lido', 'funcoes', 'design' ou 'pecas'; None quando a tela nao tem o
 # controle e a frase manda pedir ajuda ao Claude) e o nome curto da lista da espera
 # (CURTO_DO_MOTIVO). {camadas}: o nome das camadas; {funcoes}: o nome das funcoes delas
@@ -1888,8 +1876,8 @@ MOTIVOS_DA_CONFERENCIA = {
                             'Funções, dê a função certa às camadas que aparecem na peça.'),
     'bloco_com_regras_diferentes': ('As camadas {camadas} andam juntas num bloco, e as funções delas ({funcoes}) têm '
                                     'regras de escala diferentes. No Design system, dê a mesma regra a essas funções.'),
-    # revisao 0.9.3 (corretude D2): a regra de bloco (regras_bloco) vem de um briefing salvo fora da tela, e a tela
-    # nao tem controle dela; o motivo nao manda a um passo (DESTINO_DO_MOTIVO None) e diz que o Claude resolve
+    # a regra de bloco (regras_bloco) vem de um briefing salvo fora da tela, e a tela nao tem controle dela; o motivo
+    # nao manda a um passo (DESTINO_DO_MOTIVO None) e diz que o Claude resolve
     'regra_de_bloco_conflitante': ('As camadas {camadas} andam juntas num bloco, e o briefing salvo dá a elas regras '
                                    'de bloco que não combinam. Essa regra não se muda na tela. Peça ajuda ao Claude '
                                    'para deixar uma regra só nesse bloco.'),
@@ -1933,7 +1921,7 @@ DESTINO_DO_MOTIVO = {
     'quebra_fora_da_familia': 'pecas', 'quebra_proposta_sem_aprovacao': 'pecas',
     'composicao_com_formato_inexistente': 'pecas', 'formato_em_duas_composicoes': 'pecas', 'formato_id_reservado': 'lido',
 }
-# revisao 0.9.3 (UX 6): o curto aparece ao lado de "Salvar e seguir" e diz o que fazer, em ate 60 letras
+# o curto aparece ao lado de "Salvar e seguir" e diz o que fazer, em ate 60 letras
 CURTO_DO_MOTIVO = {
     'pendente_obrigatorio': 'Resolva o primeiro item da lista Faltam',
     'indeterminado_sem_observacao': 'Escreva a observação do indeterminado',
@@ -1972,7 +1960,7 @@ NOMES_DAS_FUNCOES = dict(vf.ROTULO)
 MOTIVO_SEM_FORMATOS = 'sem_formatos'
 MOTIVO_PASSO_2_INCOMPLETO = 'passo_2_incompleto'
 CURTO_PASSO_2 = 'Escolha o que falta em Funções ou no Design system'
-# decisao 232 (7), 0.25.1: o job sem formato com medida em pixels diz o que fazer numa frase so, com dono aqui. Ela
+# decisao 232 (7): o job sem formato com medida em pixels diz o que fazer numa frase so, com dono aqui. Ela
 # vai no aviso curto do passo 3, na recusa do "Salvar e seguir", na dica do rodape (vapt.tela.atos) e na lista das
 # Familias do tela.js (pela tabela de vapt.tela.vocabulario_da_pagina)
 ESCREVA_OS_FORMATOS = 'Escreva os formatos no passo 1, em Valores de spec.'
@@ -1980,11 +1968,11 @@ ESCREVA_OS_FORMATOS = 'Escreva os formatos no passo 1, em Valores de spec.'
 CURTO_SEM_FORMATOS = ESCREVA_OS_FORMATOS[:-1]
 CURTO_CONFERENCIA = 'Confira as funções das camadas em Funções'
 AGUARDA_QUADRO = 'O PSD tem pranchetas. Escolha no passo 1 de qual prancheta a peça sai, e as famílias aparecem aqui.'
-# specs sem nenhum formato em pixels (revisao do M7a): o passo 3 e a lista do que falta dizem o que falta e o que fazer
+# specs sem nenhum formato em pixels: o passo 3 e a lista do que falta dizem o que falta e o que fazer
 SEM_FORMATOS = ('As famílias saem dos formatos das specs, e o job ainda não tem nenhum formato com medida em pixels. '
                 'Veja no passo 1 o que falta.')
 SEM_FORMATOS_FALTA = 'As specs do job ainda não têm nenhum formato com medida em pixels.'
-# 0.9.2: sem folha, o DA escreve os formatos na tela (vapt.specs.digitados)
+# sem folha, o DA escreve os formatos na tela (vapt.specs.digitados)
 SEM_FOLHA_DE_SPEC = ('O job ainda não tem folha de spec. Escreva a largura e a altura de cada formato no passo 1, em '
                      'Valores de spec, ou consiga com o veículo a folha com as medidas em pixels e peça para incluí-la '
                      'no job.')
@@ -1992,11 +1980,11 @@ SEM_MEDIDA_EM_PIXELS = ('As folhas de spec do job não trazem uma medida em pixe
                         'folhas trazem medidas diferentes para o mesmo formato, escolha a certa em Valores de spec. Se a '
                         'medida está em outra unidade, consiga com o veículo a folha em pixels e peça para incluí-la no '
                         'job.')
-# as escolhas do passo 1 que ainda faltam (revisao do M7a)
+# as escolhas do passo 1 que ainda faltam
 QUADRO_SEM_ESCOLHA = 'Escolha de qual prancheta do PSD a peça sai.'
 GIRO_SEM_ESCOLHA = 'Escolha o giro de cada formato.'
 # o briefing salvo de outra versao dos arquivos do job: a tela parte do briefing de partida e do rascunho
-# (vapt.briefing.modelo.retomada) e diz o que mudou e o que pede a confirmacao de novo (revisao do M7a)
+# (vapt.briefing.modelo.retomada) e diz o que mudou e o que pede a confirmacao de novo
 AVISO_PSD_MUDOU = ('O PSD foi lido de novo depois que o briefing foi salvo. A prancheta, as funções, o design system e '
                    'as famílias precisam ser escolhidos e confirmados de novo. O giro de cada formato continua como '
                    'estava.')
@@ -2031,7 +2019,7 @@ def _avisos_do_job(pasta):
         retomada = avisos_de_retomada(pasta, mb.ler(pasta))
     except contratos.ErroContrato:
         retomada = []
-    # o indice do historico mexido fora do Vapt (M7b, A4): so a adulteracao ingenua, risco 177 continua
+    # o indice do historico mexido fora do Vapt: so a adulteracao ingenua, e o risco da n 177 continua
     return retomada + historico.avisos(pasta)
 
 
@@ -2090,7 +2078,7 @@ def espera_do_passo_3(pasta, ctx):
 
 
 def espera_e_motivo(pasta, ctx, rascunho=None, pendencias=None):
-    """(aviso do passo 3 que espera ou None, motivo ou None). O motivo (revisao 0.9.3) e o que a pagina usa para nunca
+    """(aviso do passo 3 que espera ou None, motivo ou None). O motivo e o que a pagina usa para nunca
     contradizer o servidor: {'codigo', 'texto', 'curto', 'passo', 'camadas', 'funcoes'}, com o passo onde a espera se
     resolve ('lido', 'funcoes', 'design', 'pecas' ou None), o nome das camadas e as funcoes envolvidas (a pagina marca os
     cartoes do Design system delas). O motivo de uma camada so ou de um cartao do Design system leva tambem 'ir', o
@@ -2146,7 +2134,7 @@ SEM_NOME = 'sem nome'
 
 
 def lista_pt(itens):
-    """Os itens numa frase para o DA (revisao 0.9.3, UX 5): 'a', 'a e b' ou 'a, b e c'; '' sem item."""
+    """Os itens numa frase para o DA: 'a', 'a e b' ou 'a, b e c'; '' sem item."""
     itens = [str(i) for i in itens]
     if not itens:
         return ''
@@ -2158,8 +2146,8 @@ def motivo_da_conferencia(erros, laudo, resolvidas=None):
     """O motivo do primeiro erro da conferencia do briefing ({'codigo', 'texto', 'curto', 'passo', 'camadas',
     'funcoes'}), com o nome das camadas e das funcoes delas, ou None quando nenhum erro tem motivo. passo: o lugar da
     tela onde o DA resolve ('lido', 'funcoes', 'design' ou 'pecas'), para onde o botao da espera leva, ou None (o
-    Claude resolve; a espera fica sem botao). resolvidas:
-    {layer_id: {'funcao', ...}} do briefing conferido, para dizer as funcoes das camadas (revisao 0.9.3)."""
+    Claude resolve; a espera fica sem botao). resolvidas: {layer_id: {'funcao', ...}} do briefing conferido, para dizer
+    as funcoes das camadas."""
     nomes = _nomes(laudo)
     resolvidas = resolvidas or {}
     for e in erros:
@@ -2168,7 +2156,7 @@ def motivo_da_conferencia(erros, laudo, resolvidas=None):
             continue
         m = e.get('medidas') or {}
         ids = m.get('camadas') or ([m['layer_id']] if m.get('layer_id') is not None else [])
-        # revisao 0.9.3 (regressao 4): a camada sem nome nunca mostra o id do motor ao DA
+        # a camada sem nome nunca mostra o id do motor ao DA
         camadas = [nomes.get(i) or SEM_NOME for i in ids]
         funcoes = []
         for f in ([m['funcao']] if m.get('funcao') else []) + [(resolvidas.get(i) or {}).get('funcao') for i in ids]:
@@ -2220,7 +2208,7 @@ def palco_do_documento(laudo, base, resolvidas, quadro):
                          _nomes(laudo))
 
 
-# ------------------------------------------------------------------ painel de situacao por formato (M7b, B5)
+# ------------------------------------------------------------------ painel de situacao por formato
 # as situacoes que a pagina compara (decisao 232: vao a ela na tabela de vapt.tela.vocabulario_da_pagina)
 SITUACAO_SEM_DERIVACAO = 'sem_derivacao'
 SITUACAO_APROVADO = 'aprovado'
@@ -2233,8 +2221,8 @@ ROTULOS_DA_SITUACAO = {
     'renderizado': 'Renderizado',
     SITUACAO_APROVADO: 'Aprovado',
     'aprovacao_caida': 'Aprovação caiu',
-    # decisoes-v1.md, n 225 (resposta 7 do Duda, 03/12): o formato de familia sem confirmacao tem rotulo proprio, no
-    # lugar de "Layout pronto", "Render desatualizado", "Renderizado" ou "Aprovado"
+    # decisoes-v1.md, n 225 (b): o formato de familia sem confirmacao tem rotulo proprio, no lugar de "Layout pronto",
+    # "Render desatualizado", "Renderizado" ou "Aprovado"
     vmot.FAMILIA_SEM_CONFIRMACAO: 'Falta confirmar a família',
 }
 # o motivo de cada situacao numa frase simples para o DA
@@ -2243,16 +2231,16 @@ MOTIVOS_DO_PAINEL = {
     'derivado': 'O layout está pronto. Falta o render.',
     'pede_render': 'O render deste formato foi interrompido. Ele pede render de novo.',
     'desatualizado': 'O briefing mudou depois do último render. Este formato pede render de novo.',
-    # 0.37.0 (decisoes-v1.md, n 247, R3): a janela de aprovar mostra o arquivo final grande; o pedido de marcar fica
+    # decisoes-v1.md, n 247: a janela de aprovar mostra o arquivo final grande; o pedido de marcar fica
     # no topo do painel (a pagina)
     'renderizado': 'O render está em dia. Ao aprovar, a janela mostra o arquivo final para você conferir.',
     SITUACAO_APROVADO: 'O arquivo final está aprovado.',
     'aprovacao_caida': 'A aprovação deste formato caiu.',
-    # 03/12 (n 225): o render pula o formato, e o aprovar e a entrega o recusam. A familia confirmada so chega a
+    # n 225: o render pula o formato, e o aprovar e a entrega o recusam. A familia confirmada so chega a
     # derivacao no "Salvar e seguir"
     vmot.FAMILIA_SEM_CONFIRMACAO: 'Falta confirmar a família. Depois, clique em Salvar e seguir.',
 }
-# 0.9.6: o formato sem layout cuja familia o DA ja confirmou, com o motivo real
+# o formato sem layout cuja familia o DA ja confirmou, com o motivo real
 SEM_LAYOUT_GRAVADO = ('A família deste formato está confirmada, mas o layout dele não foi gravado. Clique em Salvar e '
                       'seguir de novo. Se continuar, fale com a Trezion.')
 SEM_LAYOUT_ERRO = ('A família deste formato está confirmada, mas o Vapt teve um erro ao montar o layout dele. '
@@ -2261,12 +2249,12 @@ SEM_LAYOUT_QUEBRA = ('A família deste formato está confirmada, mas a quebra de
                      'quebra em Famílias ou fale com a Trezion.')
 SEM_LAYOUT_MOTIVO_DO_MOTOR = ('A família deste formato está confirmada, mas o Vapt não monta o layout dele. Fale '
                               'com a Trezion.')
-# F3 da critica de 10/12 (S4, sim do Duda em 11/12): o formato sem layout cuja familia o DA confirmou no rascunho
-# depois do ultimo "Salvar e seguir". A situacao continua sem_derivacao (o layout so sai ao salvar); mudam so a
-# etiqueta e a frase, que antes mandavam o DA a Familias
+# o formato sem layout cuja familia o DA confirmou no rascunho depois do ultimo "Salvar e seguir". A situacao continua
+# sem_derivacao (o layout so sai ao salvar); mudam so a etiqueta e a frase, que mandam salvar em vez de decidir em
+# Familias
 ROTULO_CONFIRMADA_SEM_SALVAR = 'Família confirmada'
 CONFIRMADA_SEM_SALVAR = 'Família confirmada. O layout sai quando você salvar o briefing.'
-# 0.9.6: o aviso que o DA aceitou ao confirmar a familia (aprovacao soberana)
+# o aviso que o DA aceitou ao confirmar a familia (aprovacao soberana)
 AVISO_ACEITO = 'Aviso aceito por você'
 AVISO_VALIDACAO_ACEITA = 'A conferência do motor pediu ajuste nesta versão.'
 # a falha da conferencia que so diz "a conferencia do motor reprova" (vapt.derivacao.galeria): no aviso aceito, a
@@ -2292,8 +2280,7 @@ FRASES_DA_VALIDACAO = {
 }
 AVISO_TEXTO_CORTADO = 'O texto que você editou sai cortado na borda do formato.'
 PEDE_RENDER_DEPOIS_DA_QUEDA = 'Ele pede render antes de uma nova aprovação.'
-# 03/12 (decisao do Duda): o formato de familia sem confirmacao, que o render pula, nao pede render no painel nem
-# pode ser aprovado (n 225, resposta 6)
+# o formato de familia sem confirmacao, que o render pula, nao pede render no painel nem pode ser aprovado (n 225, b)
 FALTA_CONFIRMAR_A_FAMILIA = MOTIVOS_DO_PAINEL[vmot.FAMILIA_SEM_CONFIRMACAO]
 APROVE_DE_NOVO = 'Confira o arquivo final e aprove de novo.'
 RENDER_PAROU_POR_PROBLEMA = 'O último render deste formato parou por um problema. Ele pede render de novo.'
@@ -2302,7 +2289,7 @@ NENHUM_AFETADO = 'Nenhum formato mudou.'
 # de onde veio cada versao do briefing (o cabecalho: origem e meio)
 ORIGENS_DA_VERSAO = {'tela': 'Salva por você na tela', 'fora': 'Salva fora da tela', 'teste': 'Versão de teste',
                      'sem_registro': 'Sem registro de origem'}
-PARADAS_CORTADAS = ('parado', 'janela_fechada')  # o DA cancelou ou a janela fechou no meio (Q14)
+PARADAS_CORTADAS = ('parado', 'janela_fechada')  # o DA cancelou ou a janela fechou no meio
 PEDEM_RENDER = ('derivado', 'pede_render', 'desatualizado')
 FORMATO_DA_DATA = '%d/%m/%Y, %H:%M'
 
@@ -2340,14 +2327,14 @@ def _nomes_dos_formatos(fs):
 
 
 def nomes_dos_arquivos(fs):
-    """{id: nome do arquivo para o DA} nas frases da familia (revisao da 0.10.0): a medida, como o passo 5 a mostra
+    """{id: nome do arquivo para o DA} nas frases da familia: a medida, como o passo 5 a mostra
     (_nomes_dos_formatos), e o giro do formato que vai girado ("1920x1080 girado 270 graus"). O id interno (a chave
     da folha) nunca aparece numa frase, so quando duas medidas sao iguais. fs: os formatos do briefing ou da derivacao
     ({'id', 'largura', 'altura', 'rotacao'})."""
     nomes = _nomes_dos_formatos(fs)
     saida = {}
     for f in fs:
-        g = int(((f.get('rotacao') or {}).get('graus')) or 0) % 360  # numero-neutro: graus de uma volta
+        g = int(((f.get('rotacao') or {}).get('graus')) or 0) % 360
         saida[f['id']] = nomes[f['id']] + (' girado %d graus' % g if g else '')
     return saida
 
@@ -2359,8 +2346,8 @@ def nomes_dos_formatos_da_derivacao(formatos, ordem=None):
 
 
 def arquivo_trocado(familia, grupo):
-    """{'de', 'para'} quando o arquivo de edicao gravado da familia editada saiu dela (revisao da 0.10.0): o gravado
-    pelo servidor (rascunho._com_a_estrutura) ou, antes da proxima gravacao, o que a tela vai gravar. None no resto.
+    """{'de', 'para'} quando o arquivo de edicao gravado da familia editada saiu dela: o gravado pelo servidor
+    (rascunho._com_a_estrutura) ou, antes da proxima gravacao, o que a tela vai gravar. None no resto.
     familia: a do rascunho gravado; grupo: o da tela (abas). Decisao 215: a familia com o layout copiado de outra
     familia (as caixas e o copiado_de) leva tambem 'copia', o copiado_de: as caixas ficam sem efeito no arquivo novo."""
     from vapt.tela import edicao
@@ -2443,7 +2430,7 @@ def _mudancas_por_formato(pasta, entradas):
 
 
 def _historico_na_tela(entradas, nomes):
-    """As versoes do briefing, da mais nova para a mais antiga, so para leitura (Q12): numero, data, origem e os
+    """As versoes do briefing, da mais nova para a mais antiga, so para leitura: numero, data, origem e os
     formatos afetados pela medida (None quando a gravacao nao os calculou)."""
     saida = []
     for e in reversed(entradas):
@@ -2489,8 +2476,8 @@ def _render_do_formato(pasta, fid, job_id, impressao, atual):
 
 
 def motivo_sem_layout(d, confirmada, no_rascunho=False):
-    """0.9.6: a frase do formato sem layout no passo 5, com o motivo real. d: a derivacao gravada (None sem arquivo);
-    confirmada: a familia do formato esta confirmada no briefing; no_rascunho (F3, S4): ela esta confirmada no
+    """A frase do formato sem layout no passo 5, com o motivo real. d: a derivacao gravada (None sem arquivo);
+    confirmada: a familia do formato esta confirmada no briefing; no_rascunho: ela esta confirmada no
     rascunho da tela, ainda sem "Salvar e seguir". Nunca diz "espera uma decisao sua em Familias" do formato cuja
     familia o DA ja confirmou."""
     from vapt.derivacao import nucleo as nd
@@ -2503,8 +2490,8 @@ def motivo_sem_layout(d, confirmada, no_rascunho=False):
         return SEM_LAYOUT_GRAVADO
     from vapt import __version__
     if d.get('motor_versao') != __version__:
-        # a derivacao gravada por uma versao de antes (a devolucao da familia confirmada antes da aprovacao soberana):
-        # o "Salvar e seguir" volta ligado (tela.salvar.situacao_na_tela) e monta o layout de novo
+        # a derivacao gravada por outra versao do motor, que pode trazer uma devolucao que esta versao nao da: o "Salvar
+        # e seguir" volta ligado (tela.salvar.situacao_na_tela) e monta o layout de novo
         return SEM_LAYOUT_GRAVADO
     codigos = {r.get('codigo') for r in d.get('registros') or []}
     # decisao 199: o arquivo que nao copiou o layout porque o arquivo de edicao ficou sem ele diz o motivo de la
@@ -2519,7 +2506,7 @@ def motivo_sem_layout(d, confirmada, no_rascunho=False):
 
 def frase_da_validacao(v, funcoes=None):
     """A frase concreta de uma validacao do motor que reprova ({'nome', 'elementos', 'medidas'}), para o aviso que o
-    DA aceitou (0.9.6): o que acontece, com o elemento e o lado quando a validacao os traz. funcoes: {id do elemento:
+    DA aceitou: o que acontece, com o elemento e o lado quando a validacao os traz. funcoes: {id do elemento:
     funcao}. A validacao sem frase propria fica com AVISO_VALIDACAO_ACEITA."""
     from vapt.derivacao import galeria as mg
     modelo = FRASES_DA_VALIDACAO.get(v.get('nome'))
@@ -2537,7 +2524,7 @@ def frase_da_validacao(v, funcoes=None):
 
 
 def avisos_aceitos(d):
-    """0.9.6: as frases dos avisos que o DA aceitou ao confirmar a familia (o registro aprovado_pelo_da_com_aviso da
+    """As frases dos avisos que o DA aceitou ao confirmar a familia (o registro aprovado_pelo_da_com_aviso da
     derivacao), sem repetir, na ordem. Vazio sem o registro. A falha generica da conferencia ("a conferencia do motor
     reprova") sai pela frase concreta de cada validacao (frase_da_validacao): o DA le o que aceitou."""
     from vapt.derivacao import galeria as mg
@@ -2566,14 +2553,14 @@ def avisos_aceitos(d):
 def _situacao_do_formato(derivado, aprov, em_dia, tem_render, parada, sem_layout=None, sem_familia=False):
     """(situacao, pede_render, motivo) de um formato (a ordem da decisao: sem layout, aprovacao, render). sem_layout:
     a frase do formato sem layout (motivo_sem_layout); sem ela, a de sempre. sem_familia: o formato esta numa familia
-    sem confirmacao (vapt.render.execucao.sem_familia_confirmada); o render o pula, o aprovar e a entrega o recusam
-    (03/12), e o formato com layout fica em familia_sem_confirmacao, que nao pede render nem deixa aprovar."""
+    sem confirmacao (vapt.render.execucao.sem_familia_confirmada); o render o pula, o aprovar e a entrega o recusam (n
+    225), e o formato com layout fica em familia_sem_confirmacao, que nao pede render nem deixa aprovar."""
     if not derivado:
         return SITUACAO_SEM_DERIVACAO, False, sem_layout or MOTIVOS_DO_PAINEL[SITUACAO_SEM_DERIVACAO]
     if sem_familia:
-        # n 225 (respostas 6 e 7 do Duda, 03/12): o painel segue a regra do render, antes da aprovacao e do render
-        # em dia. A aprovacao gravada fica suspensa (o registro nao sai) e so vale de novo com a familia confirmada;
-        # a que caiu diz a queda antes da frase
+        # n 225 (b): o painel segue a regra do render, antes da aprovacao e do render em dia. A aprovacao gravada fica
+        # suspensa (o registro nao sai) e so vale de novo com a familia confirmada; a que caiu diz a queda antes da
+        # frase
         if aprov.get('situacao') == 'caiu':
             motivos = ' '.join(aprov.get('motivos') or [MOTIVOS_DO_PAINEL['aprovacao_caida']])
             return vmot.FAMILIA_SEM_CONFIRMACAO, False, '%s %s' % (motivos, FALTA_CONFIRMAR_A_FAMILIA)
@@ -2594,12 +2581,12 @@ def _situacao_do_formato(derivado, aprov, em_dia, tem_render, parada, sem_layout
     return 'derivado', True, MOTIVOS_DO_PAINEL['derivado']
 
 
-TAMANHO_DA_MARCA = 16  # numero-neutro: caracteres hexadecimais da marca do layout salvo
+TAMANHO_DA_MARCA = 16  # numero-neutro: 64 bits do sha256 em hexadecimal, de sobra para ver que o layout mudou
 
 
 def _marca_do_layout(d):
     """Uma marca curta da derivacao gravada do formato (None sem ela): muda quando o layout salvo muda, e a pagina pede a
-    previa do layout salvo de novo (revisao do M7b, fase B)."""
+    previa do layout salvo de novo."""
     if d is None:
         return None
     import hashlib
@@ -2609,11 +2596,11 @@ def _marca_do_layout(d):
 
 
 def _com_o_texto_do_da(palco_, d, base, faces=None):
-    """O palco do layout gravado com o texto editado e o alinhamento das linhas do DA (F9, relato do Duda em 10/12):
-    a derivacao gravada leva texto_editado e alinhamento_do_da no elemento, e o palco montado so das pecas base
-    mostrava as linhas do PSD. Os dois saem pelas mesmas funcoes do palco do passo 4 (edicao.trocar_texto e
-    edicao.alinhar_texto), com a quebra da familia do elemento sobre o texto editado, como o render
-    (render.derivado.texto_editado_na_entrada). O elemento sem edicao fica como antes."""
+    """O palco do layout gravado com o texto editado e o alinhamento das linhas do DA: a derivacao gravada leva
+    texto_editado e alinhamento_do_da no elemento, e o palco montado so das pecas base leva as linhas do PSD. Os
+    dois saem pelas mesmas funcoes do palco do passo 4 (edicao.trocar_texto e edicao.alinhar_texto), com a quebra da
+    familia do elemento sobre o texto editado, como o render (render.derivado.texto_editado_na_entrada). O elemento sem
+    edicao fica como palco o montou."""
     from vapt.derivacao import quebras as mq
     from vapt.tela import edicao
     for el in d.get('elementos') or []:
@@ -2638,9 +2625,9 @@ def _com_o_texto_do_da(palco_, d, base, faces=None):
 
 def palcos_salvos(derivacoes, kv, laudo, base, pasta=None, faces=None):
     """{formato: palco do layout gravado em derivacao/<formato>.json, ou None}: a previa do passo 5 para o formato sem
-    render em dia (revisao do M7b, fase B). A previa da abertura (palco) parte da proposta do motor com o rascunho por
-    cima e serve ao passo 3; depois de salvar, o layout do formato e o gravado, com o texto editado e o alinhamento do
-    DA (_com_o_texto_do_da). faces: {id: face servida}, para a ancora do texto editado na caixa de paragrafo."""
+    render em dia. A previa da abertura (palco) parte da proposta do motor com o rascunho por cima e serve ao passo 3;
+    depois de salvar, o layout do formato e o gravado, com o texto editado e o alinhamento do DA (_com_o_texto_do_da).
+    faces: {id: face servida}, para a ancora do texto editado na caixa de paragrafo."""
     saida = {}
     for fid, d in derivacoes.items():
         try:
@@ -2655,9 +2642,9 @@ def palcos_salvos(derivacoes, kv, laudo, base, pasta=None, faces=None):
 def _painel_e_aprovacoes(pasta, lidas=None, no_rascunho=frozenset()):
     """(painel, aprovacoes): o painel de painel_dos_formatos e a situacao da aprovacao de cada formato
     (entrega.nucleo_aprovar.situacao), medidos com os mesmos hashes (o master e lido uma vez). No job com decisao do DA
-    (o que o modo de teste da tela recusa), a aprovacao do modo de teste conta como caida (revisao do M7b, fase B).
+    (o que o modo de teste da tela recusa), a aprovacao do modo de teste conta como caida.
     lidas: um dict que recebe {formato: derivacao gravada ou None}, para a previa do layout salvo (montar).
-    no_rascunho (F3, S4): os formatos das familias confirmadas no rascunho da tela agora; o sem layout delas diz que
+    no_rascunho: os formatos das familias confirmadas no rascunho da tela agora; o sem layout delas diz que
     falta salvar. A situacao, o render e a aprovacao seguem so o briefing salvo."""
     from vapt import arquivos_do_job, contratos
     from vapt.briefing import modelo as mb
@@ -2703,7 +2690,7 @@ def _painel_e_aprovacoes(pasta, lidas=None, no_rascunho=frozenset()):
     # a familia confirmada noutra versao da galeria (decisoes-v1.md, n 218, 7) conta como nao confirmada
     confirmados = {x for c in b.get('composicoes') or [] if mg.confirmada_na_galeria_de_agora(c)
                    for x in c.get('formatos') or []}
-    # 0.15.0: o formato cuja folha nao diz o tipo de arquivo, sem a escolha do DA, nao tem arquivo final (o portao
+    # o formato cuja folha nao diz o tipo de arquivo, sem a escolha do DA, nao tem arquivo final (o portao
     # recusa com sem_tipos_aceitos_confirmados): o painel diz antes do clique em Aprovar
     sem_tipo = {x['chave'] for x in formatos_sem_tipo(pasta) if not x['tipos']}
     for f in fs:
@@ -2711,7 +2698,7 @@ def _painel_e_aprovacoes(pasta, lidas=None, no_rascunho=frozenset()):
         aprov = aprovacoes.get(fid) or {}
         em_dia, tem_render, parada = _render_do_formato(pasta, fid, job_id, atual['impressao_formato'], atual)
         derivado = d is not None and d.get('situacao') == 'derivado'
-        # 03/12: a regra do render, com o briefing e a derivacao ja lidos nesta montagem (nada e lido de novo)
+        # a regra do render, com o briefing e a derivacao ja lidos nesta montagem (nada e lido de novo)
         sem_familia = derivado and execucao.sem_familia_confirmada(pasta, fid, briefing=b, derivacao=d)
         situacao, pede, motivo = _situacao_do_formato(derivado, aprov, em_dia, tem_render, parada,
                                                       sem_layout=motivo_sem_layout(d, fid in confirmados,
@@ -2742,7 +2729,7 @@ def _painel_e_aprovacoes(pasta, lidas=None, no_rascunho=frozenset()):
                        ROTULOS_DA_SITUACAO[situacao], 'motivo': motivo, 'pede_render': pede,
                        'pode_aprovar': pode and not falta_tipo, 'falta_tipo': falta_tipo,
                        'render_em_dia': em_dia, 'mudou': mudou, 'layout': _marca_do_layout(d),
-                       # 0.9.6: os avisos que o DA aceitou ao confirmar a familia (aviso discreto no passo 5)
+                       # os avisos que o DA aceitou ao confirmar a familia (aviso discreto no passo 5)
                        'avisos_aceitos': avisos_aceitos(d) if derivado else []})
     painel = {'formatos': linhas, 'historico': _historico_na_tela(entradas, nomes),
               'afetados': [x['id'] for x in linhas if x['pede_render']]}
@@ -2750,7 +2737,7 @@ def _painel_e_aprovacoes(pasta, lidas=None, no_rascunho=frozenset()):
 
 
 def painel_dos_formatos(pasta):
-    """O painel de situacao por formato da tela (M7b, B5): {'formatos', 'historico', 'afetados'}.
+    """O painel de situacao por formato da tela: {'formatos', 'historico', 'afetados'}.
 
     formatos: uma linha por formato do briefing confirmado, na ordem dele: id, nome (a medida), largura, altura,
     composicao (o tamanho do master, antes do giro), giro e sentido gravado, situacao (sem_derivacao, derivado,
@@ -2758,12 +2745,12 @@ def painel_dos_formatos(pasta):
     motivo para o DA, pede_render, pode_aprovar, render_em_dia (o master em /render/<id> e o desta versao) e mudou (a
     lista "o que mudou" da versao mais nova do historico que mexeu no formato, com as caixas de antes e de depois; None
     quando o formato foi aprovado depois dela). A situacao sai dos hashes de agora, sem refazer contrato nem arquivo final: o portao confere tudo de
-    novo quando o DA aprova. historico: as versoes do briefing, so para leitura (Q12). afetados: os formatos que pedem
-    render (o botao "Renderizar todos", antes "Renderizar os afetados"; o render nunca parte sozinho, Q3). O formato de
-    familia sem confirmacao (vapt.render.execucao.sem_familia_confirmada, 03/12) nao pede render nem entra nos
-    afetados: o render o pula, e o motivo manda confirmar a familia (FALTA_CONFIRMAR_A_FAMILIA). Com render em dia
-    ou ja aprovado, ele tambem nao pode ser aprovado: a situacao e familia_sem_confirmacao, com rotulo proprio, e a
-    aprovacao gravada fica suspensa ate a confirmacao (n 225, respostas 6 e 7). Sem briefing confirmado, tudo vazio."""
+    novo quando o DA aprova. historico: as versoes do briefing, so para leitura. afetados: os formatos que pedem
+    render (o botao "Renderizar todos"; o render nunca parte sozinho). O formato de familia sem confirmacao
+    (vapt.render.execucao.sem_familia_confirmada) nao pede render nem entra nos afetados: o render o pula, e o motivo
+    manda confirmar a familia (FALTA_CONFIRMAR_A_FAMILIA). Com render em dia ou ja aprovado, ele tambem nao pode ser
+    aprovado: a situacao e familia_sem_confirmacao, com rotulo proprio, e a aprovacao gravada fica suspensa ate a
+    confirmacao (n 225, b). Sem briefing confirmado, tudo vazio."""
     return _painel_e_aprovacoes(pasta)[0]
 
 
@@ -2798,7 +2785,7 @@ def montar(pasta):
     from vapt.sugestao import pacote as sugestao_pacote
     pasta = Path(pasta).resolve()
     # a fase specs atrasada so pelo mapeamento do Claude e refeita aqui, antes de a tela recusar por fase
-    # desatualizada: o DA nunca precisa do terminal (revisao 2 da correcao A do M7c, E1)
+    # desatualizada: o DA nunca precisa do terminal
     sugestao_pacote.curar_specs(pasta)
     base = _base(pasta)
     return _conteudo(base, _estado(base, base.rascunho, base.estado_job))
@@ -2867,7 +2854,7 @@ def _base(pasta):
     # os ids das familias que o job ja conhece: cada id fica com os formatos dele, e nao com a posicao do grupo
     conhecidas = familias_conhecidas(pasta, rascunho_lido)
     editadas, cedidos = marcas_das_familias(pasta, rascunho_lido)
-    # decisao 199 (0.10.0): o arquivo de edicao gravado de cada familia e os arquivos separados em familia propria;
+    # decisao 199: o arquivo de edicao gravado de cada familia e os arquivos separados em familia propria;
     # decisao 208: os que o DA juntou de volta depois que a regra do tamanho os separou
     arquivos_gravados, separados, juntados = mod_rascunho.estrutura(pasta, rascunho_lido)
     if espera is None:
@@ -2892,8 +2879,7 @@ def _base(pasta):
     # decisao 199: o arquivo de edicao de cada familia como a tela mostra (o gravado ou a regra)
     arquivos = {gid: g['arquivo_de_edicao'] for gid, g in grupos_da_tela.items()}
 
-    # M7c, S4: a leitura das sugestoes do KV de agora (a rota /api/sugestoes e o salvar); a situacao do briefing usa a
-    # mesma (0.18.0)
+    # a leitura das sugestoes do KV de agora (a rota /api/sugestoes e o salvar); a situacao do briefing usa a mesma
     def ler_sugestoes():
         return funcoes_da_tela.sugestoes_na_tela(pasta)
     if espera is not None:
@@ -2933,7 +2919,7 @@ def _base(pasta):
             'funcoes': {'arvore': arvore(laudo, b, ctx['resolvidas'], quadro),
                         'resumo': resumo_das_funcoes(b, ctx['resolvidas']), 'palco_kv': kv_palco,
                         'decisoes': decisoes_do_passo_2(laudo, quadro)},
-            # a tolerancia da intencao de alinhamento e os limites do tamanho no palco (M7b, D3)
+            # a tolerancia da intencao de alinhamento e os limites do tamanho no palco
             'edicao': {'tolerancia_alinhamento': limites.valor('derivacao.alinhamento_intencao_tolerancia'),
                        # a folga, em px da peca, do elemento que chega a borda: a mesma da derivacao e do render
                        'tolerancia_borda_px': limites.valor('derivacao.enquadramento_tolerancia_px'),
@@ -2959,7 +2945,7 @@ def _base(pasta):
         # a familia de onde cada uma saiu, como a tela mostra e o "Salvar e seguir" grava (com a da regra do tamanho,
         # decisao 208): a situacao do briefing compara com o mesmo
         separado_de={gid: g.get('separado_de') for gid, g in grupos_da_tela.items()},
-        # o nome de cada arquivo para o DA nas frases (revisao da 0.10.0)
+        # o nome de cada arquivo para o DA nas frases
         nomes=nomes_dos_formatos_da_derivacao(r['formatos'], [f['id'] for f in b['formatos']]),
         pendentes=pendentes, impressoes={gid: f['pecas'] for gid, f in registros.items()}, registros=registros,
         editor=editor, ler_sugestoes=ler_sugestoes, fixo=fixo)
@@ -2978,11 +2964,11 @@ def _estado(base, rascunho, estado_job=None):
         estado_job = nucleo.ler_estado(pasta)
     lido_ = _com_previas_dos_quadros(base, lido(pasta, estado_job, base.laudo, base.briefing, base.formatos,
                                                 base.lista_fontes))
-    # a aprovacao de cada formato do briefing (M7b, B4): aprovado, caiu (com o campo e o motivo para o DA) ou sem
-    # aprovacao, e o painel de situacao por formato (M7b, B5), medidos a cada montagem e depois de cada ato
+    # a aprovacao de cada formato do briefing: aprovado, caiu (com o campo e o motivo para o DA) ou sem
+    # aprovacao, e o painel de situacao por formato, medidos a cada montagem e depois de cada ato
     lidas = {}
     confirmadas = familias_confirmadas(pasta, base.familias, base.pendentes, base.impressoes, rascunho)
-    # F3 (S4): o passo 5 diz que a familia confirmada no rascunho espera o "Salvar e seguir"
+    # o passo 5 diz que a familia confirmada no rascunho espera o "Salvar e seguir"
     painel, aprovacoes = _painel_e_aprovacoes(pasta, lidas, {x for g in confirmadas for x in base.familias.get(g, ())})
     _com_os_layouts_salvos(base, lidas)
     # a frase de cada familia segue o rascunho de agora (a familia confirmada deixa de dizer que mudou); os ids e os
@@ -3029,9 +3015,9 @@ def _com_previas_dos_quadros(base, lido_):
 
 
 def _com_os_layouts_salvos(base, lidas):
-    # a previa do layout salvo de cada formato (o passo 5; revisao do M7b, fase B) vai no mesmo dict que o servidor
-    # serve em /api/previa/<id>, na chave 'salvo'. A chave existe desde a montagem e so o valor troca depois de cada
-    # ato: a leitura da rota nunca ve o dict mudar de tamanho
+    # a previa do layout salvo de cada formato (o passo 5) vai no mesmo dict que o servidor serve em /api/previa/<id>,
+    # na chave 'salvo'. A chave existe desde a montagem e so o valor troca depois de cada ato: a leitura da rota nunca
+    # ve o dict mudar de tamanho
     salvos = palcos_salvos({fid: lidas.get(fid) for fid in base.previas}, base.kv, base.laudo, base.pecas_do_kv,
                            pasta=base.pasta, faces=getattr(base.editor, 'faces', None)) if base.kv is not None else {}
     for fid, p in base.previas.items():
@@ -3039,9 +3025,8 @@ def _com_os_layouts_salvos(base, lidas):
 
 
 def _com_a_reconfirmacao(base, orientacoes, rascunho):
-    # revisao da 0.10.0 (decisao 199, 5): o arquivo de edicao que saiu da familia editada pede a confirmacao de novo,
-    # e a tela diz por que (reconfirmar), com os nomes dos dois arquivos, ate o DA confirmar de novo. rascunho: o par
-    # que a conta ja leu
+    # decisao 199, 5: o arquivo de edicao que saiu da familia editada pede a confirmacao de novo, e a tela diz por que
+    # (reconfirmar), com os nomes dos dois arquivos, ate o DA confirmar de novo. rascunho: o par que a conta ja leu
     dados_r, _de_outro = rascunho
     fams_r = (dados_r or {}).get('familias') or {}
 
@@ -3119,7 +3104,7 @@ def _conteudo(base, estado):
     conteudo = {'estado': estado, 'previas': base.previas, 'assets': base.assets, 'fontes': base.fontes,
                 'recarregar': recarregar,
                 'editar': editor.previa if editor is not None else _sem_previa,
-                # os elementos da mestre que a tela mostra, para o rascunho conferir a quebra de linha (revisao 2 do C)
+                # os elementos da mestre que a tela mostra, para o rascunho conferir a quebra de linha
                 'elementos': ({e['id']: list(e['layer_ids']) for e in base.kv['elementos']}
                               if editor is not None else None),
                 # {id: vapt.tela.forma.Familia}
@@ -3127,7 +3112,7 @@ def _conteudo(base, estado):
                 # decisao 215: a copia do layout de outra familia, com o rascunho gravado das duas (Editor.copia_entre_
                 # familias, guardada no Editor); None na espera
                 'copiar': copiar if editor is not None else None,
-                # M7c, S4: a rota leve /api/sugestoes le de novo, a cada pedido, o arquivo validado do KV de agora,
+                # a rota leve /api/sugestoes le de novo, a cada pedido, o arquivo validado do KV de agora,
                 # sem gravar nada (vapt.tela.funcoes.sugestoes_na_tela)
                 'sugestoes': base.ler_sugestoes}
     conteudo['atualizar'] = _atualizador(base, base.assinatura, conteudo)

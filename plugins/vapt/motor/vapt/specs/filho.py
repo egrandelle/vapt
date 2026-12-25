@@ -136,9 +136,9 @@ def ler_pdf(dados, pasta, escala):
                 texto = tp.get_text_bounded(x0, y0, x1, y1)
                 if texto and texto.strip():
                     pedacos.append(_trecho(i + 1, texto.replace('\r', ' ').replace('\n', ' '),
-                                           caixa=[round(x0, 2), round(y0, 2), round(x1, 2), round(y1, 2)]))  # numero-neutro: casas de exibicao
+                                           caixa=[round(x0, 2), round(y0, 2), round(x1, 2), round(y1, 2)]))
             tp.close()
-            registro = {'numero': i + 1, 'largura_pt': round(largura, 2), 'altura_pt': round(altura, 2),  # numero-neutro: casas de exibicao
+            registro = {'numero': i + 1, 'largura_pt': round(largura, 2), 'altura_pt': round(altura, 2),
                         'tem_texto': bool(pedacos), 'recorte': None, 'recorte_sha256': None}
             if not pedacos:
                 imagem = pag.render(scale=escala).to_pil()

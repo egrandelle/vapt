@@ -1,25 +1,24 @@
 # -*- coding: utf-8 -*-
-"""Formatos digitados pelo DA na tela, sem folha de spec (0.9.2).
+"""Formatos digitados pelo DA na tela, sem folha de spec.
 
 Sem folha de spec, o job nao tem formato, e o passo 4 da tela (Familias) nunca monta familia. O DA escreve a largura e
 a altura de cada formato em pixels no passo 1, em "Valores de spec" (ato formatos_digitados de vapt.tela.atos;
 comando COMANDO em humano.ATOS_DA_TELA, so pelo Disparo da tela, com a confirmacao na propria janela). A lista fica em
 briefing/formatos-digitados.json (formatos-digitados/1), que so a instrucao das skills proibe ao Claude, como todo
-briefing/** (decisao n 226, 03/12/2026: o gancho PreToolUse saiu; risco declarado).
+briefing/** (decisao n 226: o Vapt nao tem gancho; risco declarado).
 
 Regras:
   - o arquivo e entrada da fase specs: a importacao (vapt.specs.importar.montar) poe cada formato no rascunho
     das specs como o formato digitado-<L>x<A> do veiculador digitado, circuito digitado:tela, com a dimensao ja
     confirmada pelo DA (origem digitado_pelo_da_na_tela, vapt.specs.modelo.valor_digitado_na_tela). O briefing de
-    partida, as familias, a derivacao e os formatos do job leem o rascunho como sempre: nenhum leitor novo;
+    partida, as familias, a derivacao e os formatos do job leem o rascunho, sem leitor so para o digitado;
   - so a medida (largura e altura em px). Peso, area segura e faixas ficam sem regra do veiculo;
   - a folha vale quando a medida dela esta confirmada: digitar a medida que a folha ja traz confirmada e recusado na
-    hora; a folha que chega depois com a mesma medida esconde o digitado no rascunho so depois de confirmada (revisao
-    do 0.9.2: a folha em rascunho nao tira do job a medida que o DA ja confirmou). O arquivo do DA fica intacto, a
-    tela marca o item, e o digitado volta se a folha sair. O motor nunca apaga a decisao do DA; tirar da lista e outro
-    clique;
+    hora; a folha que chega depois com a mesma medida esconde o digitado no rascunho so depois de confirmada (a folha em
+    rascunho nao tira do job a medida que o DA ja confirmou). O arquivo do DA fica intacto, a tela marca o item, e o
+    digitado volta se a folha sair. O motor nunca apaga a decisao do DA; tirar da lista e outro clique;
   - o arquivo vale so para o job dele (job_id) e dentro do contrato. O arquivo de outro job ou ilegivel nao entra no
-    job, e o ato recusa (lista_ilegivel) em vez de gravar por cima e perder o historico (revisao do 0.9.2);
+    job, e o ato recusa (lista_ilegivel) em vez de gravar por cima e perder o historico;
   - o formato digitado no modo de teste da tela (origem fixture_de_teste) nunca chega ao master nem a entrega
     (vapt.entrega.portao.confirmacao_de_teste e o bloqueio formato_digitado_no_modo_de_teste do contrato do
     render);
@@ -68,7 +67,7 @@ MENSAGENS = {
 SEPARADOR = re.compile(r'[,;\r\n]+')
 BRANCO = '[ \\t\\u00a0]'
 APARAR = re.compile(r'^%s+|%s+$' % (BRANCO, BRANCO))
-# o numero aceita o milhar com ponto, como o DA escreve no Brasil ("1.080 x 1.920"; revisao do 0.9.2)
+# o numero aceita o milhar com ponto, como o DA escreve no Brasil ("1.080 x 1.920")
 NUMERO = r'([0-9]{1,3}(?:[.][0-9]{3})+|[0-9]+)'
 MEDIDA = re.compile(r'^{b}*{n}{b}*(?:px)?{b}*[xX×*]{b}*{n}{b}*(?:px)?{b}*$'.format(b=BRANCO, n=NUMERO),
                     re.IGNORECASE)
@@ -159,7 +158,7 @@ def _job_id(pasta):
 
 def ler_com_problema(pasta):
     """(lista gravada ou None, problema): problema None (lista valida ou sem arquivo), 'ilegivel' (fora do contrato)
-    ou 'outro_job' (job_id de outro job, uma copia; revisao do 0.9.2)."""
+    ou 'outro_job' (job_id de outro job, uma copia)."""
     arq = Path(pasta) / ARQUIVO
     if not arq.is_file():
         return None, None
@@ -223,11 +222,11 @@ def conferir(pasta, dados):
 
 def erro_do_pedido(pasta, dados):
     """None quando o pedido vale agora; senao o erro inteiro ({'codigo', 'trecho', 'largura', 'altura'}), com a medida
-    que a recusa cita. mensagem(erro) e o texto dele para o DA (C3: a tela mostra a recusa do servidor com o motivo)."""
+    que a recusa cita. mensagem(erro) e o texto dele para o DA (a tela mostra a recusa do servidor com o motivo)."""
     if not isinstance(dados, dict) or dados.get('acao') not in ACOES:
         return _erro('dados_invalidos')
     if ler_com_problema(pasta)[1] is not None:
-        # o arquivo de outro job ou ilegivel: nada e gravado por cima dele, e o historico fica (revisao do 0.9.2)
+        # o arquivo de outro job ou ilegivel: nada e gravado por cima dele, e o historico fica
         return _erro('lista_ilegivel')
     atual = lista(pasta)
     if dados['acao'] == 'remover':

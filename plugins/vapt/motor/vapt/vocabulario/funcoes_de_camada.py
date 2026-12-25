@@ -2,7 +2,7 @@
 # Dono das funções de camada (decisão 232): id, classe e os nomes que o DA lê.
 #
 # Importe com o apelido fixo: from vapt.vocabulario import funcoes_de_camada as vf.
-# A ordem de FUNCOES é a dos botões do passo 2 (ordem B).
+# A ordem de FUNCOES é a dos botões do passo 2.
 from typing import NamedTuple, Optional
 
 
@@ -57,7 +57,7 @@ ROTULO = {f.id: f.rotulo for f in FUNCOES}
 COM_ARTIGO = {f.id: f.com_artigo for f in FUNCOES}
 CURTO = {f.id: f.curto for f in FUNCOES if f.curto is not None}
 # o que cada funcao faz, em palavras de designer: a linha que a tela mostra em cima da grade do passo 2, ao passar o
-# mouse e com o foco (F5 da critica da tela, S10), como o TEXTO das regras de escala
+# mouse e com o foco, como o TEXTO das regras de escala
 TEXTO = {
     'fundo': 'Para a cor ou a foto que preenche a peça atrás de tudo. Onde encosta na borda no KV, continua passando '
              'dela nos outros formatos.',

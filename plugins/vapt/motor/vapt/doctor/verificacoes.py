@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Verificacoes do doctor minimo do M1 (arquitetura-v1.md, 4.15 e 9.2).
+"""Verificacoes do doctor sobre o Python, os pacotes e o isolador (arquitetura-v1.md, 4.15 e 9.2).
 
 Cada verificacao devolve uma Verificacao com situacao ok, falha, aviso ou pulado, um detalhe (fatos do ambiente:
 versoes, caminhos da instalacao, nunca conteudo de job) e o O QUE FAZER, que e texto fixo e nunca leva caminho.
@@ -251,7 +251,7 @@ def verificar_psd_tools(caminho_lock=None):
 
 
 def verificar_highs():
-    """O HiGHS do scipy, que resolve o layout da derivacao (M5): importa e resolve um programa linear pequeno."""
+    """O HiGHS do scipy, que resolve o layout da derivacao: importa e resolve um programa linear pequeno."""
     v = Verificacao('scipy_highs', 'Solver da derivação (HiGHS do scipy)')
     try:
         from scipy.optimize import linprog
@@ -280,7 +280,7 @@ def recursos_do_pillow():
 
 
 def verificar_encoder(recursos=None):
-    """O encoder da entrega (M6, arquitetura-v1.md, 9.7): falha so sem JPEG ou com o libimagequant (GPLv3, PNG
+    """O encoder da entrega (arquitetura-v1.md, 9.7): falha so sem JPEG ou com o libimagequant (GPLv3, PNG
     quantizado fora da v1); outra build (versao do Pillow, do libjpeg-turbo ou do zlib) so avisa, porque os bytes da
     entrega podem mudar."""
     from vapt.entrega import codificar

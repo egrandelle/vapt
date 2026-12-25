@@ -7,8 +7,8 @@ dicionarios. Quem le e grava os arquivos e vapt.ds.
   - cor: cada descritor (preenchimento, overlay, traco, traco de forma, cor de texto) passa pelo conversor de
     vapt.cor. Um token por cor distinta no espaco do documento, com a lista de usos (camada, descritor);
   - tipografia: um token por trecho com tinta. Familia, peso e metricas vem do arquivo de fonte (conferencia);
-    corpo, entrelinha e tracking vem do PSD. O corpo efetivo usa a escala VERTICAL da matriz da camada (o
-    predecessor usava a horizontal, arquitetura-v1.md 4.7);
+    corpo, entrelinha e tracking vem do PSD. O corpo efetivo usa a escala VERTICAL da matriz da camada, a da
+    altura da letra (arquitetura-v1.md 4.7);
   - medidas: caixa de tinta, rotacao, folga por lado ate a area de referencia (canvas ou prancheta), folga pela
     mascara e folga de resolucao do smart object embutido.
 Nenhum nome de camada nem texto de peca entra nos tokens: a camada e citada pelo layer_id.
@@ -91,7 +91,7 @@ def _escala_vertical(texto):
     """Escala vertical da matriz da camada de texto: det / |coluna x| (a mesma decomposicao do leitor)."""
     m = texto.get('matriz')
     if m and len(m) >= 4:  # numero-neutro: a, b, c, d da matriz afim
-        a, b, c, d = (float(x) for x in m[:4])  # numero-neutro: idem
+        a, b, c, d = (float(x) for x in m[:4])
         sx = math.hypot(a, b)
         if sx:
             return abs((a * d - b * c) / sx), math.degrees(math.atan2(b, a))

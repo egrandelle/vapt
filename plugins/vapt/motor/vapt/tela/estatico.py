@@ -1,15 +1,14 @@
 # -*- coding: utf-8 -*-
-"""Pagina, script e folha de estilo da tela de briefing (M7a3, so de leitura), lidos de plugins/vapt/tela/ e
-servidos da memoria pelo servidor da tela (vapt.tela.servidor). Nada vem de fora: sem CDN e sem pedido a outro
-endereco (CSP default-src 'none' e so 'self').
+"""Pagina, script e folha de estilo da tela de briefing, lidos de plugins/vapt/tela/ e servidos da memoria pelo servidor
+da tela (vapt.tela.servidor). Nada vem de fora: sem CDN e sem pedido a outro endereco (CSP default-src 'none' e so
+'self').
 
 Regras dos arquivos da pasta tela/ (testes em testes/test_fonte_da_tela.py):
-  - todo texto que vem do job entra so por textContent, nunca como HTML (proposta do M7, secao 3, linha Texto do
-    cliente na pagina);
+  - todo texto que vem do job entra so por textContent, nunca como HTML;
   - nada inline: o script e a folha vem de rotas proprias (CSP script-src 'self', style-src 'self'); posicao e tamanho
     das pecas vao pelo CSSOM (element.style), que a CSP permite;
-  - @font-face com uma familia por face, font-weight e font-style normal, font-display block e sem local()
-    (proposta do M7, secao 3, linha @font-face): folha_das_fontes, servida em /fontes.css.
+  - @font-face com uma familia por face, font-weight e font-style normal, font-display block e sem local():
+    folha_das_fontes, servida em /fontes.css.
 """
 from vapt import PASTA_PLUGIN
 

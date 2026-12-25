@@ -128,7 +128,7 @@ def slug_seguro(texto):
     """Slug para id (circuito, veiculador): texto com segredo nunca vira id, que sai no pacote do Claude; no lugar
     entra um id neutro, o comeco do sha256 do texto."""
     if tem_segredo(texto):
-        return 'oculto-' + hashlib.sha256(texto.encode('utf-8')).hexdigest()[:8]  # numero-neutro: id curto
+        return 'oculto-' + hashlib.sha256(texto.encode('utf-8')).hexdigest()[:8]
     return slug(texto)
 
 
@@ -217,7 +217,7 @@ def valor_digitado(ident, campo, texto, folha_id, recorte):
     return v
 
 
-# 0.9.2: o formato que o DA digita na tela, sem folha de spec (vapt.specs.digitados): um veiculador e um circuito
+# o formato que o DA digita na tela, sem folha de spec (vapt.specs.digitados): um veiculador e um circuito
 # so dele, a entrada "tela" no lugar da folha (os ids de folha sao f<8 hex>, sem colisao) e a origem do valor
 VEICULADOR_DIGITADO = 'digitado'
 # a folha de um veiculador cuja pasta ou arquivo se chama "digitado" fica com este id (vapt.specs.importar)
@@ -240,13 +240,13 @@ def valor_digitado_na_tela(ident, largura, altura, confirmacao):
             'texto_digitado': texto}
 
 
-# 0.15.0: o tipo de arquivo que o DA escolhe na tela quando a folha nao diz (acao escolher_tipos): o nome na acao e o
+# o tipo de arquivo que o DA escolhe na tela quando a folha nao diz (acao escolher_tipos): o nome na acao e o
 # texto que o extrator da folha le (o mesmo caminho do valor da folha)
 TIPOS_DA_TELA = dict(vtip.NA_FOLHA)
 
 
 def valor_tipos_escolhido_na_tela(ident, tipos, confirmacao):
-    """Os tipos de arquivo aceitos que o DA escolheu na tela para o formato cuja folha nao diz (0.15.0): o texto e o
+    """Os tipos de arquivo aceitos que o DA escolheu na tela para o formato cuja folha nao diz: o texto e o
     nome de cada tipo (TIPOS_DA_TELA), e o valor sai dele pelo mesmo extrator da folha. Nasce confirmado, com quem e
     quando (confirmacao: {'por', 'meio', 'em', 'leitura'})."""
     texto = ', '.join(TIPOS_DA_TELA[t] for t in tipos)
@@ -260,7 +260,7 @@ def valor_tipos_escolhido_na_tela(ident, tipos, confirmacao):
 
 def sem_tipos_da_folha(doc, fmt):
     """O formato cuja folha (nem o circuito nem o veiculador dele) nao diz os tipos de arquivo aceitos, nem em
-    leituras divergentes: so ele recebe a escolha do DA na tela (0.15.0). O valor que o proprio DA escolheu antes
+    leituras divergentes: so ele recebe a escolha do DA na tela. O valor que o proprio DA escolheu antes
     tambem conta, para ele trocar a escolha."""
     v = fmt['campos'].get('tipos_aceitos')
     if v is not None and v.get('origem') == ORIGEM_DIGITADO_NA_TELA:
@@ -286,7 +286,7 @@ def medida_em_px(fmt):
 def medidas_confirmadas_da_folha(formatos):
     """{(largura, altura)} dos formatos da folha de spec (nao digitados na tela) com chave e dimensao em px
     confirmada: so eles cobrem o formato digitado. A folha em rascunho nao cobre, porque formatos_do_job so leva a
-    dimensao confirmada, e a medida que o DA ja confirmou na tela sumiria do job (revisao do 0.9.2)."""
+    dimensao confirmada, e a medida que o DA ja confirmou na tela sumiria do job."""
     saida = {medida_em_px(f) for f in formatos
              if f.get('chave') and not eh_digitado_na_tela(f)
              and ((f.get('campos') or {}).get('dimensao') or {}).get('situacao') == 'confirmado'}
@@ -296,7 +296,7 @@ def medidas_confirmadas_da_folha(formatos):
 
 def tirar_digitados_cobertos(doc):
     """Tira do documento o formato digitado na tela cuja medida um formato da folha com chave e dimensao confirmada
-    tambem tem: vale a folha (0.9.2). Roda depois das acoes do DA, quando a confirmacao da folha ja vale, e cobre o caso
+    tambem tem: vale a folha. Roda depois das acoes do DA, quando a confirmacao da folha ja vale, e cobre o caso
     da medida divergente que o DA escolheu depois (a chave so nasce em chaves_depois_das_escolhas). O veiculador e o
     circuito digitado saem quando ficam sem formato (e o veiculador, sem folha). Devolve quantos formatos tirou."""
     da_folha = medidas_confirmadas_da_folha(doc['formatos'])
@@ -900,13 +900,13 @@ class Montagem:
             v.setdefault('tetos_por_tamanho', [])
 
     def adicionar_digitados(self, formatos):
-        """Os formatos que o DA digitou na tela, sem folha de spec (0.9.2, vapt.specs.digitados): cada um vira o
+        """Os formatos que o DA digitou na tela, sem folha de spec (vapt.specs.digitados): cada um vira o
         formato digitado-<L>x<A> do veiculador digitado, circuito digitado:tela, com a dimensao confirmada. Vem depois
         das folhas, das propostas e dos digitados do recorte (nenhuma proposta alcanca o formato digitado) e antes das
         chaves. Todos entram aqui: a folha cobre o digitado so com a dimensao confirmada, e a confirmacao do DA vale
-        depois, em aplicar_acoes; quem tira o coberto e tirar_digitados_cobertos (revisao do 0.9.2: a folha ou a
-        proposta em rascunho nao esconde a medida que o DA ja confirmou). formatos: [{'largura', 'altura',
-        'confirmacao'}], na ordem da lista do DA. Devolve quantos entraram."""
+        depois, em aplicar_acoes; quem tira o coberto e tirar_digitados_cobertos (a folha ou a proposta em rascunho nao
+        esconde a medida que o DA ja confirmou). formatos: [{'largura', 'altura', 'confirmacao'}], na ordem da lista do
+        DA. Devolve quantos entraram."""
         ja = set()
         n = 0
         for ordem, f in enumerate(formatos, 1):
@@ -928,11 +928,11 @@ class Montagem:
 
 # ------------------------------------------------------------------ acoes do DA
 def chaves_depois_das_escolhas(doc):
-    """A chave do formato que so ganha medida pela acao do DA (revisao dos becos, D2): a medida divergente (duas
-    leituras, valor nulo) deixa o formato sem chave em fechar_chaves, e a escolha da leitura (aplicar_acoes) vem
-    depois. Aqui a chave e montada da medida escolhida. As chaves que ja existiam nunca mudam: a nova que repete uma
-    delas leva o sufixo do id do formato (como chave_repetida em fechar_chaves), so ela. A repeticao conta tambem a
-    chave que fechar_chaves ja sufixou (K#<id> repete K). Devolve quantas montou."""
+    """A chave do formato que so ganha medida pela acao do DA: a medida divergente (duas leituras, valor nulo) deixa o
+    formato sem chave em fechar_chaves, e a escolha da leitura (aplicar_acoes) vem depois. Aqui a chave e montada da
+    medida escolhida. As chaves que ja existiam nunca mudam: a nova que repete uma delas leva o sufixo do id do formato
+    (como chave_repetida em fechar_chaves), so ela. A repeticao conta tambem a chave que fechar_chaves ja sufixou
+    (K#<id> repete K). Devolve quantas montou."""
     existentes = set()
     for f in doc['formatos']:
         if f.get('chave'):
@@ -1007,7 +1007,7 @@ def aplicar_acoes(doc, acoes):
     passo 1 da tela):
       - confirmar: o valor com a mesma impressao vira confirmado;
       - escolher_leitura: num campo com fontes divergentes, a leitura escolhida vira o valor confirmado;
-      - escolher_tipos (0.15.0): no formato (pela chave) cuja folha nao diz os tipos de arquivo aceitos, os tipos que
+      - escolher_tipos: no formato (pela chave) cuja folha nao diz os tipos de arquivo aceitos, os tipos que
         o DA escolheu viram o valor confirmado. A escolha seguinte do mesmo formato troca a anterior.
     Acao que nao bate mais (a folha mudou e a impressao e outra, ou a folha passou a dizer os tipos) fica de fora e
     conta como ignorada."""
@@ -1144,7 +1144,7 @@ def resumo(doc):
             'com_alerta': sum(1 for _r, _c, v in valores if v['alertas']),
             'divergencias': sum(1 for _r, _c, v in valores if 'fontes_divergentes' in v['alertas'] and v['valor'] is None),
             'digitados': sum(1 for _r, _c, v in valores if v['origem'] == 'digitado_pelo_da_a_partir_do_recorte'),
-            # 0.9.2: os formatos que o DA digitou na tela, sem folha de spec
+            # os formatos que o DA digitou na tela, sem folha de spec
             'formatos_digitados': sum(1 for f in doc['formatos'] if eh_digitado_na_tela(f))}
 
 

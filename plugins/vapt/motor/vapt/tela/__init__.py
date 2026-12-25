@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""vapt tela abrir: abre a tela de briefing do job (M7a0, fatia a2; M7a, fatia 1, com o rascunho e os atos).
+"""vapt tela abrir: abre a tela de briefing do job, com o rascunho e os atos.
 
     vapt tela abrir --job <pasta>
     vapt briefing confirmar --job <pasta>
@@ -21,7 +21,7 @@ saem sem pede, e a skill segue pelo o_que_fazer.
 O token da entrada e a sessao do cookie nunca passam por aqui: nascem no processo de fundo e vao so ao Chromium que ele
 abre. A saida, o envelope e os eventos levam so fatos sem segredo (tela aberta, o job, o motivo da recusa).
 
-O fundo nasce com ambiente por lista de permissao (ambiente_do_fundo, revisao do M7a0): o ambiente de quem chama e do
+O fundo nasce com ambiente por lista de permissao (ambiente_do_fundo): o ambiente de quem chama e do
 Claude, e o driver do Playwright copia o ambiente do processo inteiro. DEBUG e DEBUG_FILE gravariam a URL de entrada e
 os cabecalhos do protocolo num arquivo, NODE_OPTIONS rodaria codigo no driver que segura o Chromium; nada disso passa.
 No ambiente do plugin, a pasta dos navegadores e sempre a da pasta de dados do plugin, nunca a da variavel de quem
@@ -54,7 +54,7 @@ O_QUE_FAZER_CONFIRMADO = ('O briefing confirmado está em briefing/briefing-conf
                           'briefing/historico/ e a derivação em derivacao/.')
 O_QUE_FAZER_PENDENTE = ('O briefing não foi gravado: falta confirmar alguma coisa na tela (as famílias, as funções '
                         'ou o design system).')
-# o que o DA le quando a tela nao abre (M7c, K5): nada de comando de terminal; o DA pede ao Claude, que segue o job,
+# o que o DA le quando a tela nao abre: nada de comando de terminal; o DA pede ao Claude, que segue o job,
 # abre a tela de novo ou confere a instalacao pela skill doctor
 _SEGUIR_E_REABRIR = 'Peça ao Claude para seguir o job e abrir a tela de novo.'
 _DOCTOR = 'Peça ao Claude para conferir a instalação do Vapt (doctor)'
@@ -66,7 +66,7 @@ O_QUE_FAZER_RECUSA = {
     'briefing_desatualizado': ('O briefing é de outra versão do laudo, das specs, do design system ou das fontes. '
                                + _SEGUIR_E_REABRIR),
     'briefing_com_problema': 'O briefing tem decisão pendente ou incompleta. ' + _SEGUIR_E_REABRIR,
-    # nº223 (0.20.1): o job salvo por uma versao antiga (origem padrao_marca da 0.18) cai aqui; o DA precisa da saida
+    # n 223: o briefing que ainda traz a origem padrao_marca nao segue o esquema e cai aqui; o DA precisa da saida
     'briefing_invalido': ('O briefing deste job está num formato que esta versão do Vapt não lê mais (por exemplo, um '
                           'job salvo numa versão antiga) ou está danificado, e a tela não o abre. Peça ao Claude para '
                           'começar um job novo com o mesmo PSD.'),

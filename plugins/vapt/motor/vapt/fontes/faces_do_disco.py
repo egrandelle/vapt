@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""As faces do job montadas pelas leituras que a fase fontes gravou em fontes/bruto/<sha256>/leitura.json (0.24.0, C7).
+"""As faces do job montadas pelas leituras que a fase fontes gravou em fontes/bruto/<sha256>/leitura.json.
 
-A medida das quebras, o contrato do render e a tela montavam as faces com o mesmo laco, e os ids (f01, f02...)
-precisam bater entre eles. O laco mora aqui. O processo principal nao abre o arquivo de fonte.
+A medida das quebras, o contrato do render e a tela montam as faces por este laco so, porque os ids (f01, f02...)
+precisam bater entre eles. O processo principal nao abre o arquivo de fonte.
 
 Quem passa as entradas decide o rigor: a medida e o render passam estado['entradas'], a tela passa
 estado_job.get('entradas') or {}. A conferencia (vapt.fontes.conferencia) produz os ids e monta as faces pelo retorno
@@ -35,4 +35,4 @@ def faces_gravadas(pasta, entradas):
 
 def prefixo_do_job(job_id):
     """O prefixo das familias CSS do job."""
-    return 'dsd-%s' % job_id[:8]  # numero-neutro: prefixo curto do job no nome da familia
+    return 'dsd-%s' % job_id[:8]

@@ -44,10 +44,10 @@ EVENTOS_REDE = ('socket.connect', 'socket.bind', 'socket.sendto', 'socket.sendms
                 'socket.gethostbyname', 'socket.gethostbyaddr', 'socket.getnameinfo', 'urllib.Request')
 EVENTOS_LINK = ('os.link', 'os.symlink', '_winapi.CreateJunction', '_winapi.CreateNamedPipe', 'ctypes.dlopen')
 # evento -> quantos dos primeiros argumentos sao caminhos que tem de ficar dentro da pasta de saida
-EVENTOS_ARQUIVO_SAIDA = {'os.rename': 2, 'os.remove': 1, 'os.rmdir': 1, 'os.mkdir': 1, 'os.chmod': 1,  # numero-neutro: aridade do evento
-                         'os.truncate': 1, 'os.utime': 1, 'shutil.rmtree': 1, 'shutil.move': 2,  # numero-neutro: aridade do evento
-                         'shutil.copyfile': 2, 'shutil.copymode': 2, 'shutil.copystat': 2,  # numero-neutro: aridade do evento
-                         '_winapi.CopyFile2': 2}  # numero-neutro: aridade do evento
+EVENTOS_ARQUIVO_SAIDA = {'os.rename': 2, 'os.remove': 1, 'os.rmdir': 1, 'os.mkdir': 1, 'os.chmod': 1,
+                         'os.truncate': 1, 'os.utime': 1, 'shutil.rmtree': 1, 'shutil.move': 2,
+                         'shutil.copyfile': 2, 'shutil.copymode': 2, 'shutil.copystat': 2,
+                         '_winapi.CopyFile2': 2}  # numero-neutro: vem da assinatura de cada funcao do Python
 EVENTOS_LISTAGEM = ('os.listdir', 'os.scandir')
 # _winapi.CreateFile: so leitura (GENERIC_READ) de arquivo que ja existe (OPEN_EXISTING) passa por caminho permitido
 GENERIC_READ = 0x80000000  # numero-neutro: constante da API do Windows
@@ -113,7 +113,7 @@ class Gancho:
 
     def __call__(self, evento, args):
         if evento == 'open':
-            caminho, modo, flags = (list(args) + [None, None, None])[:3]  # numero-neutro: o evento open tem 3 argumentos
+            caminho, modo, flags = (list(args) + [None, None, None])[:3]  # o evento open tem 3 argumentos
             if caminho is None or isinstance(caminho, int):
                 return
             escrita = (isinstance(modo, str) and any(c in modo for c in 'wax+')) or (
@@ -121,7 +121,7 @@ class Gancho:
                                                          | os.O_TRUNC)))
             self._abrir(caminho, escrita, 'open')
         elif evento == '_winapi.CreateFile':
-            caminho, acesso, _comp, disposicao = (list(args) + [None] * 4)[:4]  # numero-neutro: argumentos do evento
+            caminho, acesso, _comp, disposicao = (list(args) + [None] * 4)[:4]
             so_leitura = isinstance(acesso, int) and acesso & ~GENERIC_READ == 0 and disposicao == OPEN_EXISTING
             self._abrir(caminho, not so_leitura, evento)
         elif evento in EVENTOS_ARQUIVO_SAIDA:

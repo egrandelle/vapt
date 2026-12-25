@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Contrato da composicao (composicao/1) de um formato derivado (M5), a partir de derivacao/<formato>.json.
+"""Contrato da composicao (composicao/1) de um formato derivado, a partir de derivacao/<formato>.json.
 
 O contrato da origem (vapt.render.contrato) da as entradas de baixo para cima; aqui cada entrada recebe a
 transformacao do elemento a que a camada pertence (escala por eixo, sx e sy, e deslocamento; s nos dois eixos sem
@@ -9,14 +9,14 @@ eles, arquitetura-v1.md, 4.10; decisao 222):
     canvas da mestre e acaba na borda dele);
   - texto: a matriz da camada recebe a escala e o deslocamento do elemento (as quebras e o tracking ficam os da
     mestre, so o tamanho muda); a regiao da pagina e a da origem transformada, com a margem do render;
-  - texto editado pelo DA no palco (decisoes-v1.md, 169, 171 e 214; M7b, A7): o texto novo nos trechos da regra R3
+  - texto editado pelo DA no palco (decisoes-v1.md, 169, 171 e 214): o texto novo nos trechos da regra R3
     (cada caractere com o estilo e a cor de um trecho do KV; o KV de um estilo so da um trecho so), no paragrafo do
-    primeiro trecho com tinta e so nas linhas do DA (Linhas do DA, 0.9.4: nunca quebra na largura da caixa); a caixa
+    primeiro trecho com tinta e so nas linhas do DA (decisao 196: nunca quebra na largura da caixa); a caixa
     validada e a tinta medida na derivacao (caixa_texto_editado). O texto que passa da borda do formato sai cortado
-    na borda, como o palco mostrou ao DA que confirmou a familia (0.9.6, aprovacao soberana), com o registro
+    na borda, como o palco mostrou ao DA que confirmou a familia (decisao 198, aprovacao soberana), com o registro
     texto_editado_cortado_pelo_da (nunca calado). Sem a medida, a pagina cobre o formato inteiro. O cmap da face
     do job de cada trecho e conferido como na edicao, e a tinta e conferida depois de compor;
-  - quebra de linha da familia da tela (M7b, C2): junta as quebras gravadas e insere quebra nos espacos (a mesma
+  - quebra de linha da familia da tela: junta as quebras gravadas e insere quebra nos espacos (a mesma
     insercao por posicao da mestre propria), no texto do KV ou no texto editado pelo DA na familia;
   - linkado: o quadrilatero de colocacao e a caixa recebem a transformacao.
 Camada "fora da peca" nao entra em entrada nenhuma. Camada sem elemento (estrutura, fora do quadro ou fora do
@@ -41,7 +41,7 @@ from vapt.render import contrato as mc
 from vapt.texto import regras
 from vapt.vocabulario import motivos as vmot
 
-# 0.9.6: o texto editado que passa da borda do formato, na familia que o DA confirmou: o render corta na borda
+# o texto editado que passa da borda do formato, na familia que o DA confirmou: o render corta na borda
 CORTADO_PELO_DA = 'texto_editado_cortado_pelo_da'
 DESCRICOES = {
     'formato_sem_derivacao': 'O formato não tem derivacao/<formato>.json. O "Salvar e seguir" do DA, na tela, '
@@ -78,7 +78,7 @@ def _ponto(tr, x, y):
     return transf.ponto(tr, x, y)
 
 
-TOL_CAIXA_ESTICADA = 1.0  # numero-neutro: um pixel do formato
+TOL_CAIXA_ESTICADA = 1.0  # um pixel do formato
 
 
 def _caixas_conferem(d):
@@ -114,8 +114,8 @@ def _regiao(tr, regiao, W, H):
 
 def _sem_carimbo(d):
     # o sha do briefing e so registro de quando o formato foi derivado: a impressao_formato (comparada aqui) e que diz
-    # se o que alimenta o formato mudou (M7b, A2). Da proposta sai o que a impressao tambem deixa fora (o carimbo da
-    # confirmacao e o id da familia): o salvar seletivo (A6) guarda o arquivo do formato que so ganhou um destes
+    # se o que alimenta o formato mudou. Da proposta sai o que a impressao tambem deixa fora (o carimbo da
+    # confirmacao e o id da familia): o salvar seletivo guarda o arquivo do formato que so ganhou um destes
     d = {k: v for k, v in d.items() if k not in ('gerado_em', 'inventario_entre_formatos', 'briefing_sha256')}
     if 'proposta' in d:
         d['proposta'] = mi.sem_carimbo(d['proposta'])
@@ -164,16 +164,15 @@ def _juntar_e_inserir(texto, item):
     from vapt.derivacao import quebras as mq
     saida = {'quebras_juntadas': mq.juntadas({'texto': texto}, item['aprovadas'])}
     if item.get('inseridas'):
-        # a quebra da familia da tela (M7b, C2): os espacos que viram quebra, como na mestre propria
+        # a quebra da familia da tela: os espacos que viram quebra, como na mestre propria
         saida['quebras_inseridas'] = list(item['inseridas'])
     return saida
 
 
 def quebras_da_entrada(el, entrada):
-    """Quebras aprovadas que o render aplica no texto da entrada (revisao 3, A3 e M5): as da familia (indices das
-    quebras que ficam; o render calcula as posicoes que viram espaco, e a quebra da familia da tela, M7b, C2, tambem
-    as posicoes de espaco que viram quebra) e a lista de posicoes da mestre propria (espacos que viram quebra). Cada
-    texto do elemento com a sua."""
+    """Quebras aprovadas que o render aplica no texto da entrada: as da familia (indices das quebras que ficam; o render
+    calcula as posicoes que viram espaco, e a quebra da familia da tela tambem as posicoes de espaco que viram quebra) e
+    a lista de posicoes da mestre propria (espacos que viram quebra). Cada texto do elemento com a sua."""
     item = _item_da_familia(el, entrada['layer_id'])
     if item is not None:
         return _juntar_e_inserir(entrada['texto'], item)
@@ -184,7 +183,7 @@ def quebras_da_entrada(el, entrada):
 
 
 def quebras_do_texto_editado(el, layer_id):
-    """A quebra da familia da tela sobre o texto editado pelo DA (M7b, C2): as quebras do texto novo que viram espaco
+    """A quebra da familia da tela sobre o texto editado pelo DA: as quebras do texto novo que viram espaco
     e os espacos dele que viram quebra, contados no texto como o render o desenha (CR LF e CR viram LF,
     texto_editado_na_entrada). {} sem quebra da familia: o texto leva so as quebras dele."""
     from vapt.derivacao import quebras as mq
@@ -201,13 +200,13 @@ def _tolerancia_tinta(caixa):
 
 
 def _camada_alinhada(el, layer_id):
-    """A camada do alinhamento do DA (0.12.0) do texto layer_id no elemento da derivacao, ou None."""
+    """A camada do alinhamento do DA do texto layer_id no elemento da derivacao, ou None."""
     return next((c for c in (el.get('alinhamento_do_da') or {}).get('camadas') or [] if c.get('layer_id') == layer_id),
                 None)
 
 
 def alinhar_na_entrada(entrada, camada):
-    """A entrada de texto do contrato com o alinhamento das linhas escolhido pelo DA (0.12.0): todos os paragrafos na
+    """A entrada de texto do contrato com o alinhamento das linhas escolhido pelo DA: todos os paragrafos na
     justificacao nova e a origem da matriz (ja no formato) andando o desvio no eixo x do texto. No texto de ponto a
     ancora de toda linha e a origem da matriz: a linha mais larga fica no lugar, e as outras vao a borda esquerda, ao
     meio ou a borda direita dela (derivacao.quebras.camada_alinhada faz a mesma conta na medida). A pagina do texto
@@ -222,15 +221,15 @@ def alinhar_na_entrada(entrada, camada):
     else:
         t['paragrafos'] = [{'inicio': 0, 'fim': len(mq._conteudo({'texto': t})) + 1, 'justificacao': j}]
     m = [float(v) for v in t['matriz']]
-    m[4] += m[0] * d  # numero-neutro: tx anda xx vezes o desvio
-    m[5] += m[1] * d  # numero-neutro: ty anda xy vezes o desvio
+    m[4] += m[0] * d  # tx anda xx vezes o desvio
+    m[5] += m[1] * d  # ty anda xy vezes o desvio
     t['matriz'] = m
     novo['alinhamento_do_da'] = {'justificacao': j, 'desvio': d}
     return novo
 
 
 def _com_alinhamento(entrada, el, layer_id, registros):
-    """A entrada com o alinhamento do DA do elemento (0.12.0), com o registro; sem o desvio medido, a entrada fica
+    """A entrada com o alinhamento do DA do elemento, com o registro; sem o desvio medido, a entrada fica
     como o KV a desenha, e o registro diz que o alinhamento ficou sem medida."""
     alinhado = el.get('alinhamento_do_da') or {}
     camada = _camada_alinhada(el, layer_id)
@@ -248,11 +247,11 @@ def _com_alinhamento(entrada, el, layer_id, registros):
 def caixa_validada_do_texto(el, layer_id, caixa_doc):
     """A caixa que a derivacao validou para o texto layer_id do elemento, no formato: a medida da quebra por familia,
     a caixa do DA na mestre propria (elemento de um texto so), ou caixa_doc (a tinta da camada no KV) transformada. A
-    quebra da familia da tela no texto editado (M7b, C2) nao tem caixa medida: fica a tinta da camada."""
+    quebra da familia da tela no texto editado nao tem caixa medida: fica a tinta da camada."""
     tr = el['transformacao']
     alinhada = _camada_alinhada(el, layer_id)
     if alinhada is not None and alinhada.get('caixa_doc') is not None:
-        # 0.12.0: o texto do KV com o alinhamento do DA: a tinta medida com a justificacao nova
+        # o texto do KV com o alinhamento do DA: a tinta medida com a justificacao nova
         return _caixa(tr, alinhada['caixa_doc'])
     fam = _item_da_familia(el, layer_id)
     if fam is not None and fam.get('caixa_doc') is not None:
@@ -278,7 +277,7 @@ def regiao_da_pagina_de_texto(tr, regiao, cv, W, H):
 
 def tinta_fora_da_caixa(entradas, estatisticas, W, H):
     """Textos cuja tinta real (medida no filho) passa da caixa validada pela derivacao alem da tolerancia, ou encosta
-    na borda da regiao da pagina (cortada) sem que a caixa validada chegue ali (revisao 3, C1 e A1)."""
+    na borda da regiao da pagina (cortada) sem que a caixa validada chegue ali."""
     por_id = {s['id']: s for s in estatisticas if s.get('tipo') == 'texto'}
     saida = []
     for e in entradas:
@@ -295,8 +294,8 @@ def tinta_fora_da_caixa(entradas, estatisticas, W, H):
                            'dir': reg[2] >= W and cv[2] >= W - tol, 'base': reg[3] >= H and cv[3] >= H - tol}[lado])]
         if e.get('texto_editado'):
             # o texto editado nunca sangra: tinta na borda da pagina (o formato, ou a caixa medida com folga) e corte.
-            # O excesso sobre a caixa medida (caixa_texto_editado, 0.9.4) e conferido como nos outros textos.
-            # Revisao 0.9.4: com a caixa medida, a regra da borda e a da derivacao, do preparo e da tela
+            # O excesso sobre a caixa medida (caixa_texto_editado) e conferido como nos outros textos.
+            # Com a caixa medida, a regra da borda e a da derivacao, do preparo e da tela
             # (proposta.lados_fora com derivacao.enquadramento_tolerancia_px): a caixa que chega a borda do formato
             # dentro dessa tolerancia passou, e a tinta na ultima linha ou coluna de pixel ali nao para o render. Sem a
             # medida (a caixa e o formato inteiro), toda tinta na borda e corte
@@ -313,11 +312,11 @@ def tinta_fora_da_caixa(entradas, estatisticas, W, H):
 
 
 def texto_editado_na_entrada(entrada, texto, item=None):
-    """A entrada de texto do contrato com o texto editado pelo DA (M7b, A7; decisoes-v1.md, 214): os trechos da regra
+    """A entrada de texto do contrato com o texto editado pelo DA (decisoes-v1.md, 214): os trechos da regra
     R3 (vapt.derivacao.quebras.runs_do_editado, a mesma da previa da tela e da medida), em que cada caractere herda o
     estilo, a cor e a face de um trecho do KV, sem kerning manual; o paragrafo e o do primeiro trecho com tinta. O KV
-    de uma cor e um estilo da um trecho so, como antes. Linhas do DA (0.9.4): linhas_do_da, e nunca largura_quebra; o
-    render nao quebra a linha na largura da caixa (vapt.texto.desenho.largura_da_quebra), nem na caixa de paragrafo. A
+    de uma cor e um estilo da um trecho so. As linhas sao as do DA (decisao 196): linhas_do_da, e nunca largura_quebra;
+    o render nao quebra a linha na largura da caixa (vapt.texto.desenho.largura_da_quebra), nem na caixa de paragrafo. A
     matriz e a da entrada (ja no formato). item: o item da quebra da familia do texto (_item_da_familia), ou None. A R3
     roda sobre as linhas finais, ja com essa quebra (derivacao.quebras.linhas_editadas, como a tela e a medida), e os
     trechos levam o texto sem ela (a troca e de 1 caractere por 1): o render aplica a quebra depois, pelas posicoes de
@@ -432,7 +431,7 @@ def montar(pasta_job, formato):
     if briefing is None or mb.desatualizado(pasta, briefing):
         bloqueios.append(_bloqueio('briefing_desatualizado'))
     elif d.get('impressao_formato') is None or nd.impressao_de_agora(pasta, d, briefing) != d['impressao_formato']:
-        # a impressao do formato (M7b, A2): a mudanca do briefing que nao alimenta este formato nao trava o render dele
+        # a impressao do formato: a mudanca do briefing que nao alimenta este formato nao trava o render dele
         bloqueios.append(_bloqueio('derivacao_desatualizada'))
     if not bloqueios and not _derivacao_confere(pasta, formato, d):
         bloqueios.append(_bloqueio('derivacao_desatualizada'))
@@ -532,9 +531,9 @@ def montar(pasta_job, formato):
                         fora_da_fonte[el['id']].append(ch)
                 medida = el.get('caixa_texto_editado')
                 if medida is not None:
-                    # Linhas do DA (0.9.4): a caixa validada e a tinta medida das linhas do DA, com o mesmo corpo. O
-                    # texto que passa da borda do formato sai cortado nessa borda, com o registro (0.9.6: a aprovacao
-                    # do DA e soberana; nada recusa o formato por isso)
+                    # decisao 196: a caixa validada e a tinta medida das linhas do DA, com o mesmo corpo. O
+                    # texto que passa da borda do formato sai cortado nessa borda, com o registro (decisao 198: a
+                    # aprovacao do DA e soberana; nada recusa o formato por isso)
                     cv = [float(v) for v in medida]
                     from vapt.derivacao import proposta as mp
                     lados = mp.lados_fora(cv, W, H, float(limites.valor('derivacao.enquadramento_tolerancia_px')))
@@ -575,7 +574,7 @@ def montar(pasta_job, formato):
             novo = dict(e, id=nova_id(), elemento=el['id'], transformacao=tr)
             if e.get('colocacao'):
                 q = e['colocacao']
-                pts = [_ponto(tr, q[k], q[k + 1]) for k in range(0, len(q), 2)]  # numero-neutro: pares x, y
+                pts = [_ponto(tr, q[k], q[k + 1]) for k in range(0, len(q), 2)]
                 novo['colocacao'] = [v for p in pts for v in p]
             if e.get('caixa'):
                 novo['caixa'] = [int(round(v)) for v in _caixa(tr, e['caixa'])]
@@ -585,8 +584,8 @@ def montar(pasta_job, formato):
         return None, da_origem + [_bloqueio('texto_editado_fora_da_fonte', elementos=sorted(fora_da_fonte),
                                             caracteres=caracteres)], []
     if passa:
-        # a aprovacao do DA e soberana (0.9.6): o texto que passa da borda sai cortado nela, como o palco mostrou na
-        # familia que ele confirmou. O corte fica registrado, a vista no master e no passo 5
+        # a aprovacao do DA e soberana (decisao 198): o texto que passa da borda sai cortado nela, como o palco mostrou
+        # na familia que ele confirmou. O corte fica registrado, a vista no master e no passo 5
         registros.append({'codigo': CORTADO_PELO_DA, 'medidas': {'textos': passa}})
     partidos = _efeitos_partidos(entradas, regs)
     if partidos:

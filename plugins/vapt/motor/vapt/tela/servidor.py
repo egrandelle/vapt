@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Servidor local da tela de briefing (M7a2 so de leitura; M7a, fatia 1, com o caminho de escrita; proposta do M7,
-secao 3 e fatias a2 e a4; arquitetura-v1.md, 3.4).
+"""Servidor local da tela de briefing: so de leitura ou, com a pasta do job, com o caminho de escrita
+(arquitetura-v1.md, 3.4).
 
 Regras (cada uma com teste em testes/test_tela_servidor.py e testes/test_tela_escrita.py):
   - escuta so em ('127.0.0.1', 0), nunca ::1 nem 0.0.0.0; sem allow_reuse_address e, no Windows, com
@@ -11,63 +11,61 @@ Regras (cada uma com teste em testes/test_tela_servidor.py e testes/test_tela_es
     cabecalho X-Vapt-CSRF com o token da sessao (entregue so na pagina, na meta dsd-csrf; um formulario comum nao
     manda cabecalho), Content-Length presente e ate tela.corpo_max_bytes (sem Transfer-Encoding; acima do teto, a
     recusa sai sem ler o corpo), JSON em UTF-8 e o esquema da rota conferido antes da gravacao atomica. Toda recusa e
-    403 ou 404, sem corpo e sem dizer o motivo. A excecao (revisao 0.9.3, Recusa): a escrita que passou por todas
-    essas conferencias e que o DA resolve na tela (o "Salvar e seguir" que ainda nao pode salvar, o rascunho de uma
-    pagina aberta antes de o PSD ser lido de novo) e recusada com 403 e {'codigo', 'motivo'}: o codigo da recusa
-    (CODIGOS_DA_RECUSA), pelo qual a pagina decide, e o texto em portugues para o DA, sem caminho nem detalhe tecnico.
+    403 ou 404, sem corpo e sem dizer o motivo. A excecao (Recusa): a escrita que passou por todas essas conferencias e
+    que o DA resolve na tela (o "Salvar e seguir" que ainda nao pode salvar, o rascunho de uma pagina aberta antes de o
+    PSD ser lido de novo) e recusada com 403 e {'codigo', 'motivo'}: o codigo da recusa (CODIGOS_DA_RECUSA), pelo qual a
+    pagina decide, e o texto em portugues para o DA, sem caminho nem detalhe tecnico.
     O ato ou a previa pedidos com uma tarefa em andamento tambem levam o codigo e o motivo,
     so quando o corpo tem a forma da rota (forma_da_rota); fora dela, a recusa e a de esquema, sem corpo;
   - rascunho (POST e GET /api/rascunho): briefing/rascunho.json (vapt.tela.rascunho), com a chave do hash do
     laudo; o rascunho de outro laudo e recusado na gravacao e nunca volta calado na leitura. A resposta do POST leva
     os campos que so o servidor grava de cada familia (rascunho.campos_do_servidor), lidos como o GET os le;
-  - cronometro da mestre (POST /api/medicao; M7b, C5): o sinal de clique ou tecla da pagina, com a familia aberta e as
+  - cronometro da mestre (POST /api/medicao): o sinal de clique ou tecla da pagina, com a familia aberta e as
     edicoes e as quebras feitas, vai ao cronometro da janela (vapt.tela.cronometro), que grava so
     medicoes/tela.json; o ato "Confirmar familia" feito para o cronometro da familia. Se a familia esta confirmada, o
     cronometro pergunta ao servidor, que le o rascunho sob a trava de escrita e com a regra da confirmacao velha da
     tela (_confirmada_na_tela). A resposta e 204, sem corpo;
-  - atos humanos (/api/ato/pedir, /api/ato/confirmar, /api/ato/cancelar; decisoes-v1.md, 159; proposta do M7, 159b):
-    o clique do DA pede um ato da tabela do servidor (Ato); o servidor devolve um pedido de uso unico e o texto do
-    dialogo, que a janela mostra sem opcao marcada. So o confirmar com o pedido vivo e a resposta "confirmar" emite o
-    Disparo da tela (humano.exigir_tela, meio tela), e o pedido morre nele; cancelar, um pedido novo ou o pedido
-    errado nao executam nada. No modo de teste (proposta do M7, 159c) o Disparo sai com meio medicao e origem
-    fixture_de_teste, e o rascunho com origem fixture_de_teste; o modo de teste recusa o job com briefing ou rascunho
-    do DA, e nenhum comando da CLI o abre;
-  - ato longo (Ato.longo; M7b, B1): o Confirmar emite o Disparo, pega a trava do job e responde 202 com o id da tarefa
+  - atos humanos (/api/ato/pedir, /api/ato/confirmar, /api/ato/cancelar; decisoes-v1.md, 159): o clique do DA pede um
+    ato da tabela do servidor (Ato); o servidor devolve um pedido de uso unico e o texto do dialogo, que a janela mostra
+    sem opcao marcada. So o confirmar com o pedido vivo e a resposta "confirmar" emite o Disparo da tela
+    (humano.exigir_tela, meio tela), e o pedido morre nele; cancelar, um pedido novo ou o pedido errado nao executam
+    nada. No modo de teste o Disparo sai com meio medicao e origem fixture_de_teste, e o rascunho com origem
+    fixture_de_teste; o modo de teste recusa o job com briefing ou rascunho do DA, e nenhum comando da CLI o abre;
+  - ato longo (Ato.longo): o Confirmar emite o Disparo, pega a trava do job e responde 202 com o id da tarefa
     (vapt.tela.tarefas), que roda no fio de trabalho unico do servidor. A pagina acompanha por GET
     /api/tarefa/<id> (etapa, formato, prontos, texto do motor) e cancela por POST /api/tarefa/cancelar, com as
     mesmas conferencias da escrita. Enquanto a tarefa roda, /api/estado e o rascunho respondem sem montar a tela de
     novo (o estado leva a tarefa e edicao_bloqueada), e a previa da edicao e os atos sao recusados (403,
     tarefa_em_andamento). Na saida, parar() pede a parada da tarefa e espera no maximo tela.parar_max_s;
-  - ato com preparo (Ato.preparar; M7b, B2): o pedir responde 202 com a tarefa do preparo, que confere o que o ato vai
+  - ato com preparo (Ato.preparar): o pedir responde 202 com a tarefa do preparo, que confere o que o ato vai
     fazer fora da trava de escrita; o pedido de uso unico e o texto do dialogo saem na resposta da tarefa. Com
     Ato.selo_por_formato, a confirmacao do DA emite um Disparo por formato, preso a ele (o render da tela). O aprovar da
-    tela (M7b, B4) usa o preparo para gerar o arquivo final de cada formato, que o servidor mostra por /final antes do
-    dialogo, e Ato.outros_comandos para gravar o sentido do giro com a mesma confirmacao (um Disparo do
-    parametros-entrega ao lado do Disparo do aprovar);
+    tela usa o preparo para gerar o arquivo final de cada formato, que o servidor mostra por /final antes do dialogo, e
+    Ato.outros_comandos para gravar o sentido do giro com a mesma confirmacao (um Disparo do parametros-entrega ao lado
+    do Disparo do aprovar);
   - antes do roteamento, 404 para o caminho cru e o decodificado que citam .ttf .otf .ttc .woff .woff2 .psd .psb, sem
-    diferenca de maiuscula, com ponto e espaco no fim e ::$DATA normalizados (decisoes-v1.md, proposta 167);
+    diferenca de maiuscula, com ponto e espaco no fim e ::$DATA normalizados;
   - depois, Host igual a 127.0.0.1:<porta>, cliente 127.0.0.1, Origin ausente ou a propria, Sec-Fetch-Site ausente ou
     da mesma origem (contra pagina de outro site e DNS rebinding): fora disso, 403;
   - rotas explicitas (tabela em _rota): /entrar/<token>, /, /tela.js, /tela.css, /fontes.css, /controle,
-    /api/estado, /api/saude, /api/sugestoes (M7c, S4: a leitura leve das sugestoes validadas, com o sha256 do
+    /api/estado, /api/saude, /api/sugestoes (a leitura leve das sugestoes validadas, com o sha256 do
     arquivo), /api/previa/<id>, /api/tarefa/<id> (so no servidor que grava, so JSON), /asset/<id>,
     /fonte/<id ou sha256> e, so no servidor que grava, /render/<formato> e /final/<formato>. Caminho fora da tabela,
     com query, com % ou com barra a mais da 404;
-  - rotas de imagem (M7b, B3): o id segue ID_PREVIA e e formato do briefing confirmado, e tudo e lido do disco so
+  - rotas de imagem: o id segue ID_PREVIA e e formato do briefing confirmado, e tudo e lido do disco so
     depois do cookie. /render/<formato> serve render/<formato>/master.png quando o sha256 dos bytes lidos e o do
     render.json do formato e do job; /final/<formato> serve entrega/previa/<formato>.<png ou jpg> quando o sha256 e o do
     arquivo final que o portao gerou nesta janela (mostrar_final). So image/png e image/jpeg, conferidos pelos primeiros
     bytes, e o caminho real nao pode sair do lugar dele no job (juncao ou link): fora disso, 404. Nunca servem
     .trabalho, PDF, fonte nem pagina de texto;
   - /entrar/<token> vale uma vez so: vira o cookie HttpOnly SameSite=Strict e depois da 404. A resposta e 204, sem
-    pagina: a navegacao nao se completa e a URL com o token nao entra no historico do perfil (proposta do M7, secao 3,
-    linha Entrada); quem abre segue para / (vapt.tela.processo). Toda outra rota, saude inclusive, exige o cookie,
-    e sem ele da 404 (nao diz se a rota existe);
+    pagina: a navegacao nao se completa e a URL com o token nao entra no historico do perfil; quem abre segue para /
+    (vapt.tela.processo). Toda outra rota, saude inclusive, exige o cookie, e sem ele da 404 (nao diz se a rota existe);
   - a fonte vai por id (f01) ou pelo sha256 dos bytes servidos, da memoria, com no-store e sem CORS; a folha
     /fontes.css so cita /fonte/<id>, sem local() nem nome de arquivo;
   - toda resposta: no-store (menos o controle positivo /controle, como na conferencia de fontes), nosniff,
     Cross-Origin-Resource-Policy same-origin, Referrer-Policy no-referrer, a CSP estrita e X-Frame-Options DENY;
-  - tema da tela (0.13.0; vapt.tela.preferencias): com o arquivo de preferencias (parametro preferencias, na pasta
+  - tema da tela (vapt.tela.preferencias): com o arquivo de preferencias (parametro preferencias, na pasta
     de dados do plugin, fora do job), a pagina servida em / leva data-theme="light" ou "dark" no <html>, tirado de
     preferencias.ATRIBUTO e nunca do texto do arquivo; sem tema guardado, o <html> vai sem data-theme e a tela segue o
     tema do Windows. POST /preferencias, so no servidor que grava e com as mesmas conferencias da escrita (corpo ate
@@ -79,9 +77,8 @@ Regras (cada uma com teste em testes/test_tela_servidor.py e testes/test_tela_es
     as respostas por rota (contagem).
 Risco residual declarado (o mesmo da vapt.humano): o token, a sessao e os bytes das fontes ficam em claro na
 memoria do processo de fundo, que roda na conta do DA enquanto a janela esta aberta. Um despejo de memoria desse
-processo (ferramentas do proprio Windows, sem elevacao) os tira dali; contra o despejo pelo terminal do Claude, nada
-no Vapt segura; fica so o pedido de permissao do Claude Code ao usuario (decisao n 226, 03/12/2026: o gancho
-PreToolUse, que negava os despejos conhecidos, saiu; risco declarado).
+processo (ferramentas do proprio Windows, sem elevacao) os tira dali; contra o despejo pelo terminal do Claude, nada no
+Vapt segura: fica so o pedido de permissao do Claude Code ao usuario (decisao n 226: o Vapt nao tem gancho).
 """
 import hashlib
 import http.server
@@ -107,9 +104,9 @@ METODOS = ('GET', 'POST')
 # rotas de escrita: caminho exato -> chave da contagem (so POST, so com a pasta do job)
 # /api/familia/previa nao grava: e a previa da edicao por familia (vapt.tela.edicao), que passa pelas mesmas
 # conferencias da escrita porque leva as edicoes do DA no corpo
-# /api/medicao nao decide nada: e o sinal do cronometro da mestre (vapt.tela.cronometro; M7b, C5), que grava so
+# /api/medicao nao decide nada: e o sinal do cronometro da mestre (vapt.tela.cronometro), que grava so
 # medicoes/tela.json, fora do briefing, e passa pelas mesmas conferencias da escrita
-# /preferencias nao e decisao do job: e o tema claro ou escuro da tela (vapt.tela.preferencias; 0.13.0), gravado
+# /preferencias nao e decisao do job: e o tema claro ou escuro da tela (vapt.tela.preferencias), gravado
 # na pasta de dados do plugin, fora do job, e passa pelas mesmas conferencias da escrita, com um teto de corpo menor
 ESCRITAS = {'/api/rascunho': 'rascunho', '/api/ato/pedir': 'ato_pedir', '/api/ato/confirmar': 'ato_confirmar',
             '/api/ato/cancelar': 'ato_cancelar', '/api/familia/previa': 'familia_previa',
@@ -117,7 +114,7 @@ ESCRITAS = {'/api/rascunho': 'rascunho', '/api/ato/pedir': 'ato_pedir', '/api/at
 # o corpo do POST /preferencias e so {"tema": "light"} ou {"tema": "dark"}: o teto dele fica bem abaixo do das outras
 # escritas (tela.corpo_max_bytes)
 CORPO_MAX_PREFERENCIAS = 64  # numero-neutro: bytes, folga sobre os 17 de {"tema": "light"}
-# escritas recusadas enquanto uma tarefa longa roda (a edicao fica bloqueada; M7b, B1): a previa disputaria o fio do
+# escritas recusadas enquanto uma tarefa longa roda (a edicao fica bloqueada): a previa disputaria o fio do
 # HiGHS com o render (decisoes-v1.md, 172), e todo ato pega a trava do job, que fica com a tarefa
 BLOQUEADAS_NA_TAREFA = ('familia_previa', 'ato_pedir', 'ato_confirmar')
 CABECALHO_CSRF = 'X-Vapt-CSRF'
@@ -130,7 +127,7 @@ RESPOSTA_CONFIRMAR = 'confirmar'
 # as chaves do dialogo de confirmacao, que so o servidor poe (o preparo de um ato nao as troca)
 CHAVES_DO_DIALOGO = ('pedido', 'titulo', 'texto', 'sim', 'nao')
 # a tela que nao conseguiu se montar de novo (_atualizar) avisa o DA no estado, e o aviso sai na proxima atualizacao
-# que der certo (revisao do M7a): nunca segue calada com o que tinha
+# que der certo: nunca segue calada com o que tinha
 AVISO_JOB_OCUPADO = ('O job está ocupado com outra tarefa agora, e a tela ainda mostra o que tinha antes da sua última '
                      'escolha. Ela tenta de novo sozinha na próxima vez que você mexer em alguma coisa.')
 AVISO_SEM_ATUALIZAR = ('A tela não conseguiu se atualizar com a sua última escolha, e o que aparece aqui pode estar '
@@ -147,17 +144,18 @@ ID_FONTE = re.compile(r'^(?:f\d{2}|[0-9a-f]{64})$')
 ID_ASSET = re.compile(r'^a\d{3,4}$')
 ID_PREVIA = re.compile(r'^[a-z0-9][a-z0-9_-]*$')  # o id do formato do briefing (briefing-1.json, formatos.id)
 _TOKEN = re.compile(r'^[0-9a-f]+$')
-# a primeira tag <html ...> da pagina, onde entra o data-theme do tema guardado (0.13.0)
+# a primeira tag <html ...> da pagina, onde entra o data-theme do tema guardado
 _TAG_HTML = re.compile(rb'<html(\s[^>]*)?>', re.IGNORECASE)
 # a meta do tela.html que diz ao Chromium os dois esquemas; com tema guardado, ela passa a dizer so o dele
 META_ESQUEMA = b'<meta name="color-scheme" content="light dark">'
-# o arquivo da escolha do modo de dados, gravado antes da 0.23.0: o modo de teste ainda recusa o job em que o DA escolheu
+# o arquivo com a escolha do modo de dados do DA. O motor nao le o modo (decisoes-v1.md, 229), mas o job que ainda tem
+# este arquivo tem decisao do DA, e o modo de teste o recusa
 ARQUIVO_MODO_ANTIGO = Path('briefing') / 'modo-dados.json'
-# as rotas de imagem do servidor que grava (M7b, B3): /render/<formato> (o master) e /final/<formato> (o arquivo final
+# as rotas de imagem do servidor que grava: /render/<formato> (o master) e /final/<formato> (o arquivo final
 # que o portao gerou para a aprovacao). So estes dois tipos saem, e o conteudo e conferido pelos primeiros bytes
 ROTAS_DE_IMAGEM = ('render', 'final')
 MIME_IMAGEM = {t: vtip.MIME[t] for t in (vtip.PNG, vtip.JPG)}
-ASSINATURAS_IMAGEM = {'png': b'\x89PNG\r\n\x1a\n', 'jpg': b'\xff\xd8\xff'}  # numero-neutro: assinaturas dos formatos
+ASSINATURAS_IMAGEM = {'png': b'\x89PNG\r\n\x1a\n', 'jpg': b'\xff\xd8\xff'}
 # contagem por rota servida; as recusas tem contagem propria
 ROTAS = ('entrar', 'pagina', 'estatico', 'controle', 'estado', 'saude', 'previa', 'asset', 'fonte', 'rascunho_lido',
          'tarefa', 'sugestoes') + ROTAS_DE_IMAGEM + tuple(ESCRITAS.values())
@@ -198,7 +196,7 @@ class _ServidorExclusivo(http.server.ThreadingHTTPServer):
         """Nada e impresso: um erro numa requisicao so fecha a conexao dela."""
 
 
-# os codigos da Recusa (C3). Este modulo e o dono deles: so a tela os usa, e a pagina os le na meta vapt-vocabulario
+# os codigos da Recusa. Este modulo e o dono deles: so a tela os usa, e a pagina os le na meta vapt-vocabulario
 # (vapt.tela.vocabulario_da_pagina), como os outros codigos. A pagina decide pelo codigo, nunca pelo texto do motivo
 RECUSA_PSD_RELIDO = 'psd_relido'
 RECUSA_COPIA_MUDOU = 'copia_mudou'
@@ -217,10 +215,10 @@ CODIGOS_DA_RECUSA = (RECUSA_PSD_RELIDO, RECUSA_COPIA_MUDOU, RECUSA_TAREFA_EM_AND
 
 @dataclass(frozen=True)
 class Recusa:
-    """A recusa de uma escrita que passou por todas as conferencias de seguranca e que o DA resolve na tela (revisao
-    0.9.3): a resposta e 403 com {'codigo', 'motivo'}. O codigo e um de CODIGOS_DA_RECUSA, e o motivo e o texto em
-    portugues para o DA, sem caminho nem detalhe tecnico. As recusas de seguranca (cookie, origem, CSRF, corpo,
-    esquema) continuam 403 ou 404 sem corpo."""
+    """A recusa de uma escrita que passou por todas as conferencias de seguranca e que o DA resolve na tela: a resposta
+    e 403 com {'codigo', 'motivo'}. O codigo e um de CODIGOS_DA_RECUSA, e o motivo e o texto em portugues para o DA, sem
+    caminho nem detalhe tecnico. As recusas de seguranca (cookie, origem, CSRF, corpo, esquema) continuam 403 ou 404 sem
+    corpo."""
     codigo: str
     motivo: str
 
@@ -233,7 +231,7 @@ class Recusa:
         return json.dumps({'codigo': self.codigo, 'motivo': self.motivo}, ensure_ascii=False).encode('utf-8')
 
 
-# o rascunho de uma pagina aberta antes de o PSD ser lido de novo: gravar outra vez nao resolve (revisao 0.9.3)
+# o rascunho de uma pagina aberta antes de o PSD ser lido de novo: gravar outra vez nao resolve
 MOTIVO_PSD_RELIDO = ('O PSD foi lido de novo com esta janela aberta, e ela ainda mostra a leitura antiga. Feche esta '
                      'janela e peça ao Claude para abrir a tela de novo.')
 # decisao 215: o rascunho da pagina com a familia de antes da copia do layout de outra familia, ou com as caixas
@@ -253,16 +251,16 @@ class Ato:
     Confirmar). texto pode ser uma funcao dos dados ja validados (texto(dados) -> str), para o dialogo dizer o que sera
     gravado. longo: o ato roda como tarefa em segundo plano
     (vapt.tela.tarefas), com executar(disparo, dados, tarefa); formatos(dados) -> [ids] diz os formatos dela.
-    preparar(dados, tarefa) -> {'texto', 'vista', 'guardado'} (M7b, B2): o pedido nao monta o texto no fio do pedido
+    preparar(dados, tarefa) -> {'texto', 'vista', 'guardado'}: o pedido nao monta o texto no fio do pedido
     HTTP; ele vira uma tarefa (fio de trabalho, com a trava do job e fora da trava de escrita) que confere o que o ato
     vai fazer e devolve o texto do dialogo, o que mais a pagina mostra nele (vista) e o que o servidor guarda no pedido
     pendente (guardado, nunca enviado a pagina). O executar recebe preparado=<guardado> no Confirmar.
     selo_por_formato: o Confirmar emite um Disparo por formato (humano.exigir_tela com alvo), e executar recebe
-    {formato: Disparo} no lugar do Disparo unico. O preparo pode devolver tambem 'finais' ({formato: ArquivoFinal}, M7b,
-    B4): o servidor os mostra na janela (/final/<formato>, mostrar_final) antes de abrir o dialogo.
-    outros_comandos(dados) -> [comandos] (M7b, B4; so em ato longo): a mesma confirmacao do DA emite tambem um Disparo
-    da tela de cada um desses comandos (o aprovar da tela grava o sentido do giro com o do parametros-entrega), e
-    executar recebe outros={comando: Disparo}; todos sao gastos quando a tarefa acaba."""
+    {formato: Disparo} no lugar do Disparo unico. O preparo pode devolver tambem 'finais' ({formato: ArquivoFinal}): o
+    servidor os mostra na janela (/final/<formato>, mostrar_final) antes de abrir o dialogo. outros_comandos(dados) ->
+    [comandos] (so em ato longo): a mesma confirmacao do DA emite tambem um Disparo da tela de cada um desses
+    comandos (o aprovar da tela grava o sentido do giro com o do parametros-entrega), e executar recebe outros={comando:
+    Disparo}; todos sao gastos quando a tarefa acaba."""
     comando: str
     titulo: object  # o texto, ou titulo(dados) -> str (decisao 199)
     texto: str
@@ -279,9 +277,9 @@ class Ato:
 
 def _job_do_da(pasta):
     """O job tem decisao do DA (ou arquivo de decisao que nao se le): o modo de teste recusa. Conta o briefing
-    confirmado que nao e de teste, o rascunho do DA e, desde a revisao do M7a, o linkado confirmado sem a origem de
-    teste (o de antes da origem gravada conta como do DA), a acao de spec do DA e o arquivo do modo de dados que o
-    DA escolheu antes da 0.23.0 (decisoes-v1.md, 229: o motor nao le mais o modo, mas o arquivo segue sendo do DA)."""
+    confirmado que nao e de teste, o rascunho do DA, o linkado confirmado sem a origem de teste (o que nao diz a origem
+    conta como do DA), a acao de spec do DA e o arquivo com a escolha do modo de dados (decisoes-v1.md, 229: o motor nao
+    le o modo, mas a escolha e do DA)."""
     from vapt import arquivos
     from vapt.briefing import modelo
     from vapt.render import contrato as mod_contrato
@@ -311,13 +309,13 @@ def _job_do_da(pasta):
         return True
     if md and md.get('origem') != modelo.ORIGEM_FIXTURE:
         return True
-    # 0.9.1: a declaracao de texto como imagem feita pelo DA (ou ilegivel) tambem conta
+    # a declaracao de texto como imagem feita pelo DA (ou ilegivel) tambem conta
     from vapt.fontes import como_imagem
     ci = ler(como_imagem.ARQUIVO)
     if ci is None or any(not isinstance(x, dict) or x.get('origem') != modelo.ORIGEM_FIXTURE
                          for x in (ci.get('faces') or []) + (ci.get('historico') or [])):
         return True
-    # 0.9.2: os formatos digitados pelo DA na tela (ou o arquivo ilegivel) tambem contam
+    # os formatos digitados pelo DA na tela (ou o arquivo ilegivel) tambem contam
     from vapt.specs import digitados
     fd = ler(digitados.ARQUIVO)
     if fd is None or any(not isinstance(x, dict) or x.get('origem') != modelo.ORIGEM_FIXTURE
@@ -335,7 +333,7 @@ class ServidorTela:
                'estaticos': {caminho: (bytes, mime)} (opcional; padrao: vapt.tela.estatico)}.
     pasta: a pasta do job; sem ela o servidor e so de leitura (sem POST). Com ela, a sessao humana da tela abre aqui
     (humano.abrir_sessao_tela), e o job precisa ter laudo.
-    modo_teste: o modo de teste da tela (proposta do M7, 159c), so para os testes com job sintetico.
+    modo_teste: o modo de teste da tela, so para os testes com job sintetico.
     atos: {nome: Ato} dos botoes que pedem confirmacao na janela.
     relogio: o relogio do cronometro da mestre (vapt.tela.cronometro; padrao time.time, o falso nos testes).
     preferencias: o caminho do arquivo de preferencias do DA (vapt.tela.preferencias.arquivo(), na pasta de dados
@@ -353,7 +351,7 @@ class ServidorTela:
         self.recarregar = conteudo.get('recarregar')
         # editar(dados, origem) -> previa da edicao por familia, ou None quando os dados nao seguem o formato
         self.editar = conteudo.get('editar')
-        # {id do elemento: [layer_ids]} da mestre da tela: a quebra de linha do rascunho cita um deles (revisao 2 do C)
+        # {id do elemento: [layer_ids]} da mestre da tela: a quebra de linha do rascunho cita um deles
         self.elementos_da_tela = conteudo.get('elementos')
         self.previas = dict(conteudo.get('previas') or {})
         self.assets = dict(conteudo.get('assets') or {})
@@ -396,9 +394,9 @@ class ServidorTela:
         self.render_inacabado = conteudo.get('render_inacabado')
         self._tarefas_do_aviso = set()  # as tarefas que ja mexeram no aviso (_aviso_depois_da_tarefa)
         self._recarregar_depois = False
-        # {formato: (sha256, extensao)} dos arquivos finais que o portao gerou nesta janela (mostrar_final; M7b, B3)
+        # {formato: (sha256, extensao)} dos arquivos finais que o portao gerou nesta janela (mostrar_final)
         self._finais = {}
-        # o cronometro da mestre desta janela (M7b, C5), so no servidor que grava
+        # o cronometro da mestre desta janela, so no servidor que grava
         self.cronometro = None
         if self.pasta is not None:
             self.laudo_sha256 = rascunho.laudo_sha256(self.pasta)
@@ -407,7 +405,7 @@ class ServidorTela:
                 raise ValueError('a escrita da tela pede o laudo e o job')
             if self.modo_teste and _job_do_da(self.pasta):
                 raise ValueError('o modo de teste da tela so roda em job sintetico')
-            self.csrf = secrets.token_hex(16)  # numero-neutro: bytes de entropia do token CSRF
+            self.csrf = secrets.token_hex(16)
             self._sessao_humana = humano.abrir_sessao_tela(teste=self.modo_teste)
             from vapt.tela import cronometro, tarefas
             self.tarefas = tarefas.Tarefas(self.pasta)
@@ -425,16 +423,16 @@ class ServidorTela:
             # por rota, que o evento tela_fechada grava, fica igual
             voc_vazia = (META_VOCABULARIO % '').encode('ascii')
             self.estaticos['/'] = (pagina.replace(voc_vazia, vocabulario_da_pagina.meta(), 1), tipo)
-        self.token = secrets.token_hex(16)  # numero-neutro: bytes de entropia do token
-        self.sessao = secrets.token_hex(16)  # numero-neutro: idem
-        self.marcador_controle = secrets.token_hex(32).encode('ascii')  # numero-neutro: bytes de entropia do marcador
+        self.token = secrets.token_hex(16)
+        self.sessao = secrets.token_hex(16)
+        self.marcador_controle = secrets.token_hex(32).encode('ascii')
         self.contagem = {k: 0 for k in ROTAS + RECUSAS}
         self._entrada_usada = False
         self._pendente = None  # (pedido, nome do ato, dados, preparado) do unico ato a confirmar
         self._trava = threading.Lock()
         self._trava_escrita = threading.Lock()
         self._trava_previa = threading.Lock()
-        # o tema da tela (0.13.0): o arquivo de preferencias do DA, fora do job, e o tema desta janela ('claro',
+        # o tema da tela: o arquivo de preferencias do DA, fora do job, e o tema desta janela ('claro',
         # 'escuro' ou None). A trava propria: o temporario da gravacao atomica tem o nome do pid, e dois POST
         # seguidos, em fios diferentes deste processo, abririam o mesmo temporario
         from vapt.tela import preferencias as mod_preferencias
@@ -523,7 +521,7 @@ class ServidorTela:
             return nome, lambda: self._imagem(nome, ident)  # o briefing e os bytes, so depois do cookie
         return None
 
-    # -------------------------------------------------------------- imagens (M7b, B3)
+    # -------------------------------------------------------------- imagens
     def mostrar_final(self, formato, final):
         """O portao gerou o arquivo final do formato (vapt.entrega.codificar.ArquivoFinal) e o gravou na previa
         (entrega/previa/<formato>.<extensao>) para o DA conferir antes de aprovar: /final/<formato> passa a servir esse
@@ -616,9 +614,8 @@ class ServidorTela:
         return chave in BLOQUEADAS_NA_TAREFA and self.tarefas is not None and self.tarefas.ocupada
 
     def forma_da_rota(self, chave, dados):
-        """O corpo tem a forma minima da rota (revisao 0.9.3, regressao 2): so o pedido com essa forma recebe o motivo
-        da tarefa em andamento; fora dela, a recusa e a de esquema, sem corpo. A conferencia inteira continua em
-        _escrever, depois da tarefa."""
+        """O corpo tem a forma minima da rota: so o pedido com essa forma recebe o motivo da tarefa em andamento; fora
+        dela, a recusa e a de esquema, sem corpo. A conferencia inteira continua em _escrever, depois da tarefa."""
         from vapt.tela import edicao
         if not isinstance(dados, dict):
             return False
@@ -651,7 +648,7 @@ class ServidorTela:
         return pagina, tipo
 
     def _escolher_tema(self, dados):
-        """POST /preferencias (0.13.0): so {"tema": "light"} ou {"tema": "dark"}. O tema vale na hora para esta janela
+        """POST /preferencias: so {"tema": "light"} ou {"tema": "dark"}. O tema vale na hora para esta janela
         e, com o arquivo de preferencias, e gravado atomico sob a trava do tema (a ultima gravacao vence entre janelas).
         Erro do disco nao chega ao DA: o tema fica so na memoria da janela. Fora da trava de escrita, sem Disparo e sem
         evento no job: nao e decisao do job."""
@@ -669,7 +666,7 @@ class ServidorTela:
                     preferencias.gravar(self._arq_preferencias, tema)
                 except (OSError, contratos.ErroContrato):
                     pass  # o tema nunca atrapalha o DA: vale nesta janela e a proxima segue o ultimo gravado
-        return 204, None  # numero-neutro: codigo HTTP
+        return 204, None
 
     def _estado_servido(self):
         if self.escreve:
@@ -696,8 +693,7 @@ class ServidorTela:
 
     def _aviso_depois_da_tarefa(self):
         """O aviso da reabertura (render_inacabado) perde os formatos que as tarefas acabadas desde o ultimo pedido
-        refizeram nesta janela, uma vez por tarefa e na ordem delas (tarefas.aviso_depois_da_tarefa; segunda revisao do
-        M7b, fase B)."""
+        refizeram nesta janela, uma vez por tarefa e na ordem delas (tarefas.aviso_depois_da_tarefa)."""
         from vapt.tela import tarefas
         for t in self.tarefas.acabadas():
             if t.id in self._tarefas_do_aviso:
@@ -722,7 +718,7 @@ class ServidorTela:
         """O passo 2 do rascunho mudou desde a montagem (conteudo atualizar): o conteudo e montado de novo e entra no
         lugar do velho (estado, previas, familias, previa da edicao e o recarregar). Assets e fontes sao do laudo e do
         job, e ficam. Qualquer erro deixa o conteudo de antes, com o aviso no estado (aviso_atualizacao, texto fixo em
-        portugues para o DA): a pagina mostra que o que ela tem pode estar velho (revisao do M7a)."""
+        portugues para o DA): a pagina mostra que o que ela tem pode estar velho."""
         atualizar = self._conteudo.get('atualizar')
         if not callable(atualizar):
             return
@@ -773,7 +769,7 @@ class ServidorTela:
         return json.dumps(corpo, ensure_ascii=False).encode('utf-8'), MIME_JSON
 
     def _sugestoes_lidas(self):
-        """GET /api/sugestoes (M7c, S4): o sha256 do arquivo validado e as sugestoes que a tela mostra
+        """GET /api/sugestoes: o sha256 do arquivo validado e as sugestoes que a tela mostra
         (vapt.tela.funcoes.sugestoes_na_tela), lidos de novo a cada pedido. Leitura leve: nao pega a trava de
         escrita nem monta a tela, e nao grava estado do job. A falha engolida so deixa uma linha de rastro no log do job
         (vapt.rastro). A pagina consulta a cada poucos segundos com o passo 2 aberto."""
@@ -809,12 +805,11 @@ class ServidorTela:
         if not callable(self.editar):
             return None
         origem = modelo.ORIGEM_FIXTURE if self.modo_teste else vori.ORIGEM_DA
-        # as edicoes que o rascunho ja tem da familia: o tamanho gravado fora dos limites (a tela de antes do D3) nunca
-        # trava a previa (revisao 1 da fase D)
+        # as edicoes que o rascunho ja tem da familia: o tamanho gravado fora dos limites nunca trava a previa
         antes = self._edicoes_gravadas(dados.get('familia') if isinstance(dados, dict) else None)
         with self._trava_previa:
             r = self.editar(dados, origem=origem, **({'antes': antes} if antes else {}))
-        return None if r is None else (200, r)  # numero-neutro: codigo HTTP
+        return None if r is None else (200, r)
 
     def _edicoes_gravadas(self, familia):
         """As edicoes da familia no rascunho gravado, lidas sob a trava de escrita (como _rascunho_lido); [] sem
@@ -830,19 +825,19 @@ class ServidorTela:
         return list((((dados or {}).get('familias') or {}).get(familia) or {}).get('edicoes') or [])
 
     def _sinal_do_cronometro(self, dados):
-        """O clique ou a tecla da pagina para o cronometro da mestre (M7b, C5): a familia tem de ser uma das que a
+        """O clique ou a tecla da pagina para o cronometro da mestre: a familia tem de ser uma das que a
         tela mostra agora (ou nenhuma, fora do passo 3). Fora da trava de escrita: o cronometro tem a dele. So o sinal
         sem edicao de uma familia le o rascunho, e essa leitura espera a trava (_confirmada_na_tela)."""
         from vapt.tela import cronometro
         sinal = cronometro.conferir_sinal(dados, set(self.familias))
         if sinal is None:
             return None
-        # M7c, S4: o passo 2 aberto e a sugestao do Claude a vista, quando a pagina os manda
+        # o passo 2 aberto e a sugestao do Claude a vista, quando a pagina os manda
         self.cronometro.sinal(*sinal, **cronometro.passo_do_sinal(dados))
-        return 204, None  # numero-neutro: codigo HTTP
+        return 204, None
 
     def _confirmada_na_tela(self, familia):
-        """A familia esta confirmada como a tela a mostra agora, para o cronometro (revisao do C5): o rascunho e lido
+        """A familia esta confirmada como a tela a mostra agora, para o cronometro: o rascunho e lido
         sob a trava de escrita, como _rascunho_lido (no Windows, o arquivo aberto para leitura faz a troca atomica do
         autosave falhar), e a confirmacao velha sai pela mesma regra da pagina (rascunho.sem_confirmacao_velha: a
         familia que ganhou ou perdeu formatos, que mudou de pecas ou que tem formato com spec por confirmar pede a
@@ -874,10 +869,10 @@ class ServidorTela:
         laudo_agora = rascunho.laudo_sha256(self.pasta)
         if laudo_agora != self.laudo_sha256:
             # o PSD foi relido com a tela aberta: o rascunho desta pagina e de outro laudo, e o DA precisa saber que
-            # gravar de novo nao resolve (revisao 0.9.3)
+            # gravar de novo nao resolve
             return Recusa(RECUSA_PSD_RELIDO, MOTIVO_PSD_RELIDO)
         try:
-            # cada familia mexida guarda os formatos que a tela mostra para ela agora (revisao do M7b, fase A)
+            # cada familia mexida guarda os formatos que a tela mostra para ela agora
             gravado = rascunho.gravar(self.pasta, dados, job_id=self.job_id, laudo_atual=laudo_agora,
                                       origem=self.origem_rascunho, familias_da_tela=self.familias,
                                       elementos_da_tela=self.elementos_da_tela)
@@ -885,14 +880,14 @@ class ServidorTela:
             # decisao 215: a pagina que mandou a familia de antes da copia (ou mexeu nas caixas copiadas) le o rascunho
             # de novo; gravar de novo sozinho nao resolve
             return Recusa(RECUSA_COPIA_MUDOU, MOTIVO_COPIA_MUDOU) if e.motivo == 'copia' else None
-        # revisao 2 da 215: o Desfazer da copia devolve o aviso de arquivo trocado de antes dela, e o estado so monta
+        # decisao 215: o Desfazer da copia devolve o aviso de arquivo trocado de antes dela, e o estado so monta
         # essa frase no recarregar: o proximo pedido do estado recarrega, como depois de um ato (a pagina o pede)
         if any(isinstance(f, dict) and f.get('copia_desfeita') for f in (dados.get('familias') or {}).values()):
             self._recarregar_depois = True
         # a pagina nunca manda os campos que so o servidor grava. A resposta os leva de cada familia, com a mesma
         # regra da confirmacao do GET (_rascunho_lido), e a pagina os poe no lugar dos dela
         lido = rascunho.sem_confirmacao_velha(gravado, self.familias) if self.familias else gravado
-        return 200, {'atualizado_em': gravado['atualizado_em'],  # numero-neutro: codigo HTTP
+        return 200, {'atualizado_em': gravado['atualizado_em'],
                      'familias': rascunho.campos_do_servidor(lido)}
 
     def _pedido_vivo(self, recebido):
@@ -906,25 +901,25 @@ class ServidorTela:
         if ato is None:
             return None
         # o rascunho gravado (o giro, a prancheta, o passo 2) ou um ato de spec mudam as familias: o ato e conferido
-        # contra a tela montada com eles, mesmo antes de a pagina pedir o estado de novo (revisao do M7a)
+        # contra a tela montada com eles, mesmo antes de a pagina pedir o estado de novo
         self._atualizar()
         valido = ato.validar(dados['dados']) if ato.validar is not None else dados['dados'] == {}
         if isinstance(valido, Recusa):
-            return valido  # o motivo para o DA (o "Salvar e seguir" que ainda nao pode salvar, revisao 0.9.3)
+            return valido  # o motivo para o DA (o "Salvar e seguir" que ainda nao pode salvar)
         if valido is not True:
             return None
         if ato.preparar is not None:
             return self._preparar_ato(dados['ato'], ato, dados['dados'])
-        pedido = secrets.token_hex(16)  # numero-neutro: bytes de entropia do pedido
+        pedido = secrets.token_hex(16)
         self._pendente = (pedido, dados['ato'], dados['dados'], None)  # um pedido novo derruba o anterior
         texto = ato.texto(dados['dados']) if callable(ato.texto) else ato.texto
         # o titulo tambem pode ser funcao dos dados (decisao 199: "Conferir os N arquivos" da familia)
         titulo = ato.titulo(dados['dados']) if callable(ato.titulo) else ato.titulo
-        return 200, {'pedido': pedido, 'titulo': titulo, 'texto': texto, 'sim': ato.sim,  # numero-neutro: codigo HTTP
+        return 200, {'pedido': pedido, 'titulo': titulo, 'texto': texto, 'sim': ato.sim,
                      'nao': ato.nao}
 
     def _preparar_ato(self, nome, ato, dados):
-        """O pedido do ato com preparo (M7b, B2): o preparo roda como tarefa sem marcador (vapt.tela.tarefas), com a
+        """O pedido do ato com preparo: o preparo roda como tarefa sem marcador (vapt.tela.tarefas), com a
         trava do job e fora da trava de escrita, e a resposta e 202 com o id dela. No fim, a tarefa leva na resposta o
         pedido de uso unico e o texto do dialogo, como o pedido comum; o que o preparo guardou fica so no pedido
         pendente. Job ocupado ou outra tarefa: recusa."""
@@ -936,10 +931,10 @@ class ServidorTela:
             preparo = ato.preparar(dados, tarefa)
             if tarefa.parar():
                 return None
-            # o arquivo final de cada formato que o preparo gerou (o aprovar, M7b, B4): a janela o mostra por /final
+            # o arquivo final de cada formato que o preparo gerou (o aprovar): a janela o mostra por /final
             for fid, final in (preparo.get('finais') or {}).items():
                 self.mostrar_final(fid, final)
-            pedido = secrets.token_hex(16)  # numero-neutro: bytes de entropia do pedido
+            pedido = secrets.token_hex(16)
             with self._trava_escrita:
                 self._pendente = (pedido, nome, dados, preparo['guardado'])
             vista = {k: v for k, v in (preparo.get('vista') or {}).items() if k not in CHAVES_DO_DIALOGO}
@@ -948,26 +943,26 @@ class ServidorTela:
             t = self.tarefas.iniciar(tarefas.TAREFA_PREPARO, rodar, marcador=False)
         except (tarefas.ErroTarefa, nucleo.ErroJob):
             return None
-        return 202, {'tarefa': t.id}  # numero-neutro: codigo HTTP
+        return 202, {'tarefa': t.id}
 
     def _cancelar_ato(self, dados):
         if not isinstance(dados, dict) or set(dados) != {'pedido'} or not self._pedido_vivo(dados['pedido']):
             return None
         self._pendente = None
-        return 204, None  # numero-neutro: codigo HTTP
+        return 204, None
 
     def _cancelar_tarefa(self, dados):
         """O DA cancelou a tarefa longa: a parada vale entre formatos e entre as etapas do render (o formato cortado
         pede render de novo, os prontos ficam)."""
         if not isinstance(dados, dict) or set(dados) != {'tarefa'} or not isinstance(dados['tarefa'], str):
             return None
-        return (204, None) if self.tarefas.cancelar(dados['tarefa']) else None  # numero-neutro: codigo HTTP
+        return (204, None) if self.tarefas.cancelar(dados['tarefa']) else None
 
     def _iniciar_tarefa(self, nome, ato, dados, preparado=None):
         """O ato longo confirmado: o Disparo e a trava do job vao para a tarefa, e a resposta e 202 com o id dela. Job
-        ocupado (outro comando do Vapt ou outra tarefa): recusa, com o Disparo gasto. Com selo_por_formato (M7b,
-        B2), a confirmacao do DA emite um Disparo por formato, preso a ele (humano.exigir_tela com alvo), e todos sao
-        gastos quando a tarefa acaba, usados ou nao."""
+        ocupado (outro comando do Vapt ou outra tarefa): recusa, com o Disparo gasto. Com selo_por_formato, a
+        confirmacao do DA emite um Disparo por formato, preso a ele (humano.exigir_tela com alvo), e todos sao gastos
+        quando a tarefa acaba, usados ou nao."""
         from vapt import humano
         from vapt.job import nucleo
         from vapt.tela import tarefas
@@ -984,7 +979,7 @@ class ServidorTela:
             else:
                 selos.append(humano.exigir_tela(ato.comando, self._sessao_humana, confirmado=True))
                 disparo = selos[0]
-            # a mesma confirmacao do DA vale para os outros comandos do ato (M7b, B4: o sentido do giro no aprovar)
+            # a mesma confirmacao do DA vale para os outros comandos do ato (o sentido do giro no aprovar)
             for c in dict.fromkeys(outros_comandos):
                 outros[c] = humano.exigir_tela(c, self._sessao_humana, confirmado=True)
                 selos.append(outros[c])
@@ -1009,11 +1004,11 @@ class ServidorTela:
                 humano.gastar(d)
             return None
         self._recarregar_depois = True
-        return 202, {'tarefa': t.id}  # numero-neutro: codigo HTTP
+        return 202, {'tarefa': t.id}
 
     def _recusa_do_pedido_derrubado(self, pendente):
-        """C3: o pedido que a tela montada de novo derrubou nunca executa. Quando os dados dele ja nao valem na tela
-        de agora e o DA resolve isso (Recusa), ele le o motivo; senao, a recusa sai sem corpo, como antes."""
+        """O pedido que a tela montada de novo derrubou nunca executa. Quando os dados dele ja nao valem na tela
+        de agora e o DA resolve isso (Recusa), ele le o motivo; senao, a recusa sai sem corpo."""
         _pedido, nome, dados_ato, _preparado = pendente
         ato = self.atos[nome]
         valido = ato.validar(dados_ato) if ato.validar is not None else None
@@ -1039,7 +1034,7 @@ class ServidorTela:
         if ato.validar is not None:
             valido = ato.validar(dados_ato)
             if isinstance(valido, Recusa):
-                return valido  # C3: a recusa que o DA resolve leva o codigo e o motivo tambem no Confirmar
+                return valido  # a recusa que o DA resolve leva o codigo e o motivo tambem no Confirmar
             if valido is not True:
                 return None
         if ato.longo:
@@ -1052,7 +1047,7 @@ class ServidorTela:
         self._cronometro_depois_do_ato(ato, resposta)
         if callable(self.recarregar):
             self.estado = self.recarregar()
-        return 200, resposta if isinstance(resposta, dict) else {}  # numero-neutro: codigo HTTP
+        return 200, resposta if isinstance(resposta, dict) else {}
 
     def iniciar(self):
         dono = self
@@ -1130,48 +1125,47 @@ class ServidorTela:
                 chave = ESCRITAS[alvo]
                 # o cookie primeiro: sem ele, a rota nao se revela
                 if not self._cookie_ok():
-                    return self._negar(404, 'sem_cookie')  # numero-neutro: codigo HTTP
+                    return self._negar(404, 'sem_cookie')
                 if self._um('Origin') != dono.origem or self._um('Sec-Fetch-Site') != 'same-origin':
-                    return self._negar(403, 'proibido')  # numero-neutro: codigo HTTP
+                    return self._negar(403, 'proibido')
                 tipo = (self._um('Content-Type') or '').replace(' ', '').lower()
                 if tipo not in TIPOS_JSON:
-                    return self._negar(403, 'tipo_recusado')  # numero-neutro: codigo HTTP
+                    return self._negar(403, 'tipo_recusado')
                 csrf = self._um(CABECALHO_CSRF)
                 if csrf is None or not _iguais(csrf, dono.csrf):
-                    return self._negar(403, 'csrf_recusado')  # numero-neutro: codigo HTTP
+                    return self._negar(403, 'csrf_recusado')
                 tamanho = self._tamanho()
                 teto = CORPO_MAX_PREFERENCIAS if chave == 'preferencias' else dono.corpo_max
                 if tamanho is None or tamanho < 1 or tamanho > teto:
-                    return self._negar(403, 'corpo_recusado')  # numero-neutro: codigo HTTP
+                    return self._negar(403, 'corpo_recusado')
                 corpo = self.rfile.read(tamanho)
                 if len(corpo) != tamanho:
-                    return self._negar(403, 'corpo_recusado')  # numero-neutro: codigo HTTP
+                    return self._negar(403, 'corpo_recusado')
                 try:
                     dados = json.loads(corpo.decode('utf-8'))
                 except (UnicodeDecodeError, ValueError):
-                    return self._negar(403, 'dado_recusado')  # numero-neutro: codigo HTTP
+                    return self._negar(403, 'dado_recusado')
                 if dono.bloqueada(chave):
-                    # revisao 0.9.3: o pedido passou pelas conferencias de seguranca, e o DA precisa saber por que
-                    # o clique nao foi aceito agora; o corpo fora da forma da rota sai como recusa de esquema, sem
-                    # corpo (regressao 2 da revisao adversarial)
+                    # o pedido passou pelas conferencias de seguranca, e o DA precisa saber por que o clique nao foi
+                    # aceito agora; o corpo fora da forma da rota sai como recusa de esquema, sem corpo
                     if not dono.forma_da_rota(chave, dados):
-                        return self._negar(403, 'dado_recusado')  # numero-neutro: codigo HTTP
+                        return self._negar(403, 'dado_recusado')
                     dono._contar('tarefa_em_andamento')
                     self.close_connection = True
                     corpo = Recusa(RECUSA_TAREFA_EM_ANDAMENTO, MOTIVO_TAREFA_EM_ANDAMENTO).corpo()
-                    return self._responder(403, corpo, MIME_JSON)  # numero-neutro: codigo HTTP
+                    return self._responder(403, corpo, MIME_JSON)
                 try:
                     feito = dono._escrever(chave, dados)
                 except Exception as e:  # noqa: BLE001 - erro do ato: 500 sem detalhe, nada impresso
                     rastro.registrar('ato_quebrou', e, dono.pasta)
-                    return self._negar(500, 'erro_do_ato')  # numero-neutro: codigo HTTP
+                    return self._negar(500, 'erro_do_ato')
                 if feito is None:
-                    return self._negar(403, 'dado_recusado')  # numero-neutro: codigo HTTP
+                    return self._negar(403, 'dado_recusado')
                 if isinstance(feito, Recusa):
-                    # revisao 0.9.3: a recusa que o DA resolve leva o motivo dele, em portugues, e o codigo (C3)
+                    # a recusa que o DA resolve leva o motivo dele, em portugues, e o codigo
                     dono._contar('dado_recusado')
                     self.close_connection = True
-                    return self._responder(403, feito.corpo(), MIME_JSON)  # numero-neutro: codigo HTTP
+                    return self._responder(403, feito.corpo(), MIME_JSON)
                 codigo, resposta = feito
                 dono._contar(chave)
                 if resposta is None:
@@ -1185,44 +1179,44 @@ class ServidorTela:
                 alvo = partes_linha[1] if len(partes_linha) == 3 else self.path  # numero-neutro: metodo, alvo e versao
                 # 1. extensao de fonte ou de PSD em qualquer forma: 404 antes de tudo
                 if extensao_recusada(alvo):
-                    return self._negar(404, 'extensao_recusada')  # numero-neutro: codigo HTTP
+                    return self._negar(404, 'extensao_recusada')
                 # 2. so GET, e POST so nas rotas de escrita do servidor com a pasta do job
                 if self.command not in METODOS:
-                    return self._negar(404, 'metodo_recusado')  # numero-neutro: codigo HTTP
+                    return self._negar(404, 'metodo_recusado')
                 escrita = self.command == 'POST'
                 if escrita and (not dono.escreve or alvo not in ESCRITAS):
-                    return self._negar(404, 'metodo_recusado')  # numero-neutro: codigo HTTP
+                    return self._negar(404, 'metodo_recusado')
                 # 3. de onde vem o pedido
                 if not self._origem_ok():
-                    return self._negar(403, 'proibido')  # numero-neutro: codigo HTTP
+                    return self._negar(403, 'proibido')
                 if escrita:
                     return self._tratar_escrita(alvo)
                 # 4. a tabela: caminho exato, sem query nem %-codificacao
                 if not alvo.startswith('/') or '?' in alvo or '%' in alvo or '#' in alvo:
-                    return self._negar(404, 'nao_encontrado')  # numero-neutro: codigo HTTP
+                    return self._negar(404, 'nao_encontrado')
                 partes = alvo.split('/')
                 if len(partes) == 3 and partes[1] == 'entrar' and partes[2]:  # numero-neutro: /entrar/<token>
                     if not _TOKEN.match(partes[2]) or not dono._gastar_entrada(partes[2]):
-                        return self._negar(404, 'nao_encontrado')  # numero-neutro: codigo HTTP
+                        return self._negar(404, 'nao_encontrado')
                     dono._contar('entrar')
                     # 204: a navegacao nao se completa, e a URL com o token nao entra no historico do perfil; o cookie
                     # de sessao (sem Max-Age, nunca gravado no disco) vale mesmo assim
-                    return self._responder(204, extra=(  # numero-neutro: codigo HTTP
+                    return self._responder(204, extra=(
                         ('Set-Cookie', '%s=%s; HttpOnly; SameSite=Strict; Path=/' % (COOKIE, dono.sessao)),))
                 achado = dono._rota(alvo) or dono._previa(alvo) or dono._tarefa(alvo)
                 if achado is None:
-                    return self._negar(404, 'nao_encontrado')  # numero-neutro: codigo HTTP
+                    return self._negar(404, 'nao_encontrado')
                 # 5. o cookie da sessao: sem ele, 404 (a rota nao se revela)
                 if not self._cookie_ok():
-                    return self._negar(404, 'sem_cookie')  # numero-neutro: codigo HTTP
+                    return self._negar(404, 'sem_cookie')
                 chave, servido = achado
                 servido = servido() if callable(servido) else servido
-                if servido is None:  # a rota de imagem sem arquivo que confira (M7b, B3)
-                    return self._negar(404, 'nao_encontrado')  # numero-neutro: codigo HTTP
+                if servido is None:  # a rota de imagem sem arquivo que confira
+                    return self._negar(404, 'nao_encontrado')
                 corpo, tipo = servido
                 dono._contar(chave)
                 cache = CACHE_CONTROLE if chave == 'controle' else 'no-store'
-                return self._responder(200, corpo, tipo, cache=cache)  # numero-neutro: codigo HTTP
+                return self._responder(200, corpo, tipo, cache=cache)
 
             def do_GET(self):
                 self._tratar()
@@ -1236,8 +1230,8 @@ class ServidorTela:
 
     def parar(self):
         """Para o servidor com espera limitada (tela.parar_max_s): o shutdown() do socketserver espera sem teto o
-        serve_forever, e um serve_forever preso (um Thread.start que nao volta) virava um processo parado para
-        sempre; aqui vira erro."""
+        serve_forever, e um serve_forever preso (um Thread.start que nao volta) deixa um processo parado para sempre;
+        aqui vira erro."""
         from vapt import humano, limites
         preso = False
         if self.tarefas is not None:

@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""Leitores e gravadores dos arquivos do job com esquema (0.24.0, C7). Os caminhos vem de vapt.caminhos_do_job.
+"""Leitores e gravadores dos arquivos do job com esquema. Os caminhos vem de vapt.caminhos_do_job.
 
 Regras:
-  - o leitor so le e levanta o erro de hoje (ErroContrato, OSError). O try, o rastro e o valor padrao ficam no
+  - o leitor so le e deixa subir o erro (ErroContrato, OSError). O try, o rastro e o valor padrao ficam no
     chamador, e por isso o 'onde' do rastro continua no chamador;
   - contratos.ler e contratos.gravar sao chamados pelo atributo do modulo e com os argumentos posicionais, porque os
     testes trocam contratos.ler (alguns por lambda arq, esq);

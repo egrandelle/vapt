@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Passo 2 da tela, "Funcoes", e o passo "Design system" (M7a, fatia 3; decisoes-v1.md, 10, rotular por grupo de
-29/10, 161 e 162; proposta do M7, secao 4, fatia a6a).
+"""Passo 2 da tela, "Funcoes", e o passo "Design system" (decisoes-v1.md, 10, rotular por grupo de
+29/10, 161 e 162).
 
 O DA da a funcao a um grupo do PSD (ela passa para as camadas de dentro) ou a uma camada (vale sobre a do grupo), aceita
 ou inverte a sugestao da regra da decisao 10 nas camadas cobertas e, no Design system, escolhe a regra de escala e a
@@ -52,10 +52,10 @@ def opcoes():
                         for f in vf.IDS],
             'regras': list(vreg.IDS),
             'ancora_x': valores(ancora['x']), 'ancora_y': valores(ancora['y']),
-            # 0.15.0 (decisoes-v1.md, 206): a ancora sugerida pelo KV segue a regra da familia (vapt.derivacao.familia.
+            # decisoes-v1.md, 206: a ancora sugerida pelo KV segue a regra da familia (vapt.derivacao.familia.
             # _ancora): a borda mais perto, ou o centro quando as duas margens empatam ate esta fracao do lado maior
             'ancora_empate': limites.valor('derivacao.alinhamento_intencao_tolerancia'),
-            # F4 (0.32.0): o desenho de cada regra no Design system acha o elemento que sangra como o motor
+            # o desenho de cada regra no Design system acha o elemento que sangra como o motor
             # (vapt.derivacao.elementos: o lado que encosta na borda do KV, ate esta folga)
             'sangria_tolerancia': limites.valor('derivacao.enquadramento_tolerancia_px'),
             # e o conteudo (texto, marca, sujeito, indeterminado) fica com pelo menos esta fracao da regra (forte no
@@ -133,8 +133,8 @@ def resolver(laudo, dados, quadro=None):
 # o codigo do erro da heranca (vapt.briefing.modelo.resolver) de cada tipo de pendencia por camada
 TIPO_DO_ERRO = {'camada_sem_funcao': 'funcao', 'coberta_sem_decisao': 'coberta',
                 'indeterminado_sem_observacao': 'observacao'}
-# o texto de cada item na lista do que falta, o mesmo na pagina (vapt.tela.vocabulario_da_pagina) e no estado
-# (F5 da critica da tela, S9: o texto da camada coberta diz o que ela e e o que fazer)
+# o texto de cada item na lista do que falta, o mesmo na pagina (vapt.tela.vocabulario_da_pagina) e no estado.
+# O texto da camada coberta diz o que ela e e o que fazer
 TEXTOS_DAS_PENDENCIAS = {'funcao': 'Escolha a função da camada.',
                          'coberta': 'Esta camada fica escondida atrás de outras no KV. Escolha o que fazer com ela.',
                          'observacao': 'Escreva a observação.', 'regra': 'Escolha a regra de escala.',
@@ -265,10 +265,9 @@ def decisoes_minimas(laudo, alvo, quadro=None):
     return escolhas
 
 
-# F5 da critica da tela (S7, 0.33.0): a frase vem com o botao "Copiar o pedido", que copia "quero sugestões", a frase
-# que a skill sugerir-funcoes conhece
+# a frase vem com o botao "Copiar o pedido", que copia "quero sugestões", a frase que a skill sugerir-funcoes conhece
 FRASE_PEDIR_SUGESTOES = 'Quer sugestões de função? Copie o pedido e cole no chat do Claude.'
-# decisoes-v1.md, 190 (Q7) e 192, mantidas pela 229 (2): o risco da miniatura que a tela avisa ao DA (texto da F5, S8)
+# decisoes-v1.md, 190 e 192, mantidas pela 229 (2): o risco da miniatura que a tela avisa ao DA
 AVISO_MINIATURA = ('O Claude recebe uma miniatura do KV sem as camadas de texto. Uma letra desenhada, em imagem ou em '
                    'forma, pode ir junto, porque o Vapt não a reconhece como texto.')
 
@@ -277,7 +276,7 @@ def _sem_sugestao():
     return {'sha256': None, 'sugestoes': []}
 
 
-# revisao do S4: o laudo nao muda com a tela aberta, e a rota leve e consultada a cada poucos segundos. O que ela usa do
+# o laudo nao muda com a tela aberta, e a rota leve e consultada a cada poucos segundos. O que ela usa do
 # laudo (o sha256 do KV e os layer_id) fica guardado por arquivo e so e lido e validado de novo quando o arquivo muda
 # (data de modificacao ou tamanho).
 _LAUDO_DAS_SUGESTOES = {}
@@ -302,13 +301,13 @@ def _laudo_das_sugestoes(pasta):
 
 
 def sugestoes_na_tela(pasta):
-    """M7c, S4 (decisoes-v1.md, 162 e 190, Q4): o que a tela mostra ao lado de cada funcao, lido de
+    """O que a tela mostra ao lado de cada funcao (decisoes-v1.md, 162 e 190), lido de
     sugestoes/sugestoes-validadas.json (o arquivo que o motor gravou depois de conferir o do Claude;
     vapt.sugestao.importar). {'sha256': o do arquivo mostrado ou None, 'sugestoes': [{'layer_id', 'funcao',
     'alternativa'}] pela ordem do layer_id}. Nada aparece quando o arquivo e de outro job ou de outro KV, ou quando
-    nao se le; o alvo que o laudo nao tem mais sai. O modo_dados do arquivo de antes da 0.23.0 e ignorado. So ids e o
-    enum de funcoes: nenhum nome nem texto. Le e nunca grava: a sugestao so vira valor com o clique do DA. O arquivo
-    validado acima de LIMITE_BYTES da importacao nao se le, e o laudo so e lido de novo quando muda
+    nao se le; o alvo que o laudo nao tem mais sai. O arquivo que ainda traz modo_dados vale, e o campo e ignorado. So
+    ids e o enum de funcoes: nenhum nome nem texto. Le e nunca grava: a sugestao so vira valor com o clique do DA. O
+    arquivo validado acima de LIMITE_BYTES da importacao nao se le, e o laudo so e lido de novo quando muda
     (_laudo_das_sugestoes)."""
     import hashlib
     import json

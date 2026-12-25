@@ -1,19 +1,19 @@
 # -*- coding: utf-8 -*-
-"""Indice encadeado do historico do briefing (M7b, A4): briefing/historico/indice.json, esquema historico-indice/1.
+"""Indice encadeado do historico do briefing: briefing/historico/indice.json, esquema historico-indice/1.
 
 Cada gravacao do briefing confirmado (briefing.modelo.gravar_com_historico) deixa uma entrada: o numero em sequencia,
 o sha do briefing antes e depois, o carimbo, a origem e o meio do cabecalho, os formatos afetados (None quando quem
-grava nao os calculou; o salvar seletivo do A6 os passa) e o sha256 da entrada anterior (a cadeia). A versao anterior
-continua em briefing/historico/<sha>.json, como antes do indice.
+grava nao os calculou; o salvar da tela os passa) e o sha256 da entrada anterior (a cadeia). A versao anterior fica
+em briefing/historico/<sha>.json.
 
 A leitura confere a sequencia, a cadeia, o elo entre o sha novo de uma entrada e o anterior da seguinte e o briefing
 gravado contra a ultima entrada; o que nao fecha vira aviso na tela (tela.estado._avisos_do_job). A gravacao nunca
 para por causa de um indice mexido: ela encadeia na ultima entrada que ha (o indice ilegivel fica guardado ao lado e
 o novo comeca com reiniciado_de), e o aviso continua.
 
-O que a cadeia nao resolve (risco 177, revisao do M7a): ela mostra a ordem e pega a adulteracao ingenua (entrada
+O que a cadeia nao resolve (risco 177): ela mostra a ordem e pega a adulteracao ingenua (entrada
 apagada, trocada ou fora de ordem). Ela nao prova quem gravou: o indice nao tem segredo, e quem reescreve o indice
-inteiro com a cadeia refeita passa. Job gravado antes do indice nao tem o que conferir ate a proxima gravacao.
+inteiro com a cadeia refeita passa. O job sem indice nao tem o que conferir ate a proxima gravacao.
 """
 import hashlib
 import json

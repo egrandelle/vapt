@@ -14,7 +14,7 @@ Uma Fase e um passo que o motor roda sozinho (tipo "fase") ou um portao humano (
     continua no job estado e em todo job proxima seguinte ate a fase rodar de novo sem bloqueio (o DA troca ou
     remove a entrada, ou libera pela entrada propria). Enquanto houver bloqueio, o job nao fica concluido.
 
-As cadeias de entradas, saidas e refeitas vem de vapt.caminhos_do_job (0.24.0). O texto delas e chave do hash gravado
+As cadeias de entradas, saidas e refeitas vem de vapt.caminhos_do_job. O texto delas e chave do hash gravado
 no estado.json, e por isso um teste prende a lista literal (test_arquivos_do_job.py).
 """
 import sys
@@ -41,10 +41,10 @@ class Fase:
     # que devolve o sha256). Entram no hash da fase como as outras entradas
     externas: tuple = ()
     # arquivos que a fase grava, mas que o motor refaz fora dela quando o PSD muda ou quando o pacote no disco nao e
-    # o que o motor montaria agora (os pacotes do Claude, refeitos por vapt.sugestao.pacote.refazer_pacotes; M7c,
-    # S2). Nao contam para a validade da fase nem entram no hash das fases que dependem dela: quem garante que batem
-    # com o KV de agora e vapt.sugestao.pacote.conferir_pacotes, que refaz ou fecha. Contar com eles desatualizava a
-    # esteira inteira a cada refacao dos pacotes (M7c, E1)
+    # o que o motor montaria agora (os pacotes do Claude, refeitos por vapt.sugestao.pacote.refazer_pacotes).
+    # Nao contam para a validade da fase nem entram no hash das fases que dependem dela: quem garante que batem
+    # com o KV de agora e vapt.sugestao.pacote.conferir_pacotes, que refaz ou fecha. Contar com eles desatualizaria a
+    # esteira inteira a cada refacao dos pacotes
     refeitas: tuple = ()
 
     def __post_init__(self):
@@ -66,7 +66,7 @@ def comando_motor(*argumentos):
     return montar
 
 
-# o que o DA le quando uma fase falha (M7c, K5): o Claude segue o job de novo; a falha que volta leva ao doctor, e o
+# o que o DA le quando uma fase falha: o Claude segue o job de novo; a falha que volta leva ao doctor, e o
 # doctor diz quando avisar a Trezion (skill continuar). Nada de comando de terminal
 SE_A_FASE_FALHA = ('Peça ao Claude para seguir o job; se a falha voltar, peça a ele para conferir a instalação do '
                    'Vapt (doctor).')
@@ -88,27 +88,27 @@ def _silhueta():
 
 
 def _fase_ds(anteriores):
-    """Fase ds (M2): design system da peca e limites do job. Vem depois de ler e, quando a esteira tem, da
+    """Fase ds: design system da peca e limites do job. Vem depois de ler e, quando a esteira tem, da
     conferencia de fontes; sem fontes/conferencia.json, sai com a pendencia "fontes nao conferidas"."""
     return Fase(id='ds', tipo='fase', descricao='Design system da peça e limites do job',
                 entradas=(caminhos_do_job.LAUDO.as_posix(), caminhos_do_job.PADRAO_ESTRUTURAS,
                           caminhos_do_job.CONFERENCIA_FONTES.as_posix(), caminhos_do_job.PARAMETROS_COR.as_posix()),
                 depende_de=tuple(f.id for f in anteriores if f.id in ('ler', 'fontes')),
                 saidas=(caminhos_do_job.DS.as_posix(), caminhos_do_job.LIMITES_DS.as_posix()),
-                # o preparo das silhuetas (0.10.0, decisao 199): o job de antes nunca as gravou, e a fase so roda de
-                # novo quando o hash dela muda (vapt.ds.silhueta.hash_do_preparo)
+                # o preparo das silhuetas (decisao 199): com ele no hash, a fase roda de novo quando a grade muda e no
+                # job gravado sem esta entrada, que nao tem ds/silhuetas (vapt.ds.silhueta.hash_do_preparo)
                 externas=(('externa:preparo-silhueta', lambda: _silhueta().hash_do_preparo()),),
                 comando=comando_motor('ds', 'montar'),
                 o_que_fazer='A montagem do design system falhou. ' + SE_A_FASE_FALHA)
 
 
-# M2, fontes (arquitetura-v1.md, 4.4 e 4.5): a conferencia contra o arquivo enviado em entrada/fontes/ e a
+# fontes (arquitetura-v1.md, 4.4 e 4.5): a conferencia contra o arquivo enviado em entrada/fontes/ e a
 # segunda passada do laudo. A troca de um arquivo de fonte invalida so estas duas
 # fases (e as que dependem delas); a leitura do PSD fica como esta.
 FASE_FONTES = Fase(
     id='fontes', tipo='fase', descricao='Conferência das fontes contra os arquivos enviados',
-    # a declaracao do DA de texto como imagem (0.9.1) tambem e entrada: a conferencia a aplica. Sem o arquivo, o hash e
-    # None nos dois lados, e o job de antes nao fica desatualizado
+    # a declaracao do DA de texto como imagem tambem e entrada: a conferencia a aplica. Sem o arquivo, o hash e
+    # None nos dois lados, e o job gravado sem esta entrada nao fica desatualizado
     entradas=(caminhos_do_job.ENTRADA_FONTES, caminhos_do_job.TEXTO_COMO_IMAGEM.as_posix()), depende_de=('ler',),
     saidas=(caminhos_do_job.CONFERENCIA_FONTES.as_posix(),),
     comando=comando_motor('fontes', 'conferir'),
@@ -131,7 +131,7 @@ def _specs_importar():
     return importar
 
 
-# M3, specs (arquitetura-v1.md, 4.8): as folhas de entrada/specs/ viram o rascunho em 4 niveis. Nao depende do PSD:
+# specs (arquitetura-v1.md, 4.8): as folhas de entrada/specs/ viram o rascunho em 4 niveis. Nao depende do PSD:
 # trocar a folha invalida so esta fase. As acoes do DA (specs/confirmacoes.json, gravado pelos atos do passo 1 da
 # tela e pelo "spec confirmar" no terminal) e as propostas de mapeamento do Claude (sugestoes/mapeamento-specs.json)
 # tambem sao entradas: a fase refaz o rascunho e os formatos do job com elas. A confirmacao em si nao e portao da
@@ -139,8 +139,8 @@ def _specs_importar():
 # specs/formatos-do-job.json.
 FASE_SPECS = Fase(
     id='specs', tipo='fase', descricao='Rascunho das specs do veiculador a partir das folhas',
-    # 0.9.2: os formatos que o DA digita na tela, sem folha de spec (vapt.specs.digitados), tambem sao entrada. Sem o
-    # arquivo, o hash e None nos dois lados, e o job de antes nao fica desatualizado
+    # os formatos que o DA digita na tela, sem folha de spec (vapt.specs.digitados), tambem sao entrada. Sem o
+    # arquivo, o hash e None nos dois lados, e o job gravado sem esta entrada nao fica desatualizado
     entradas=(caminhos_do_job.ENTRADA_SPECS, caminhos_do_job.CONFIRMACOES_SPECS.as_posix(),
               caminhos_do_job.MAPEAMENTO_SPECS.as_posix(), caminhos_do_job.FORMATOS_DIGITADOS.as_posix()),
     saidas=(caminhos_do_job.RASCUNHO_SPECS.as_posix(), caminhos_do_job.FORMATOS_DO_JOB.as_posix()),
@@ -153,8 +153,8 @@ FASES_M3 = FASES_M2 + (FASE_SPECS,)
 # a esteira que job criar e job proxima usam
 ESTEIRA = FASES_M3
 
-# o que o DA le quando a esteira termina (M7c, K5; decisoes-v1.md, 159): o resto do job e clique do DA na tela, nunca
-# comando de terminal. Os FIM dos marcos M1 a M6 citavam comandos e sairam
+# o que o DA le quando a esteira termina (decisoes-v1.md, 159): o resto do job e clique do DA na tela, nunca
+# comando de terminal
 FIM = ('O laudo, a conferência de fontes, o design system e o rascunho das specs estão prontos. O resto do job é '
        'clique seu na tela do Vapt, cada um com a confirmação na própria janela: os valores de spec, o briefing, o '
        'render e a aprovação de cada formato. Peça ao Claude para abrir a tela do job. A entrega '

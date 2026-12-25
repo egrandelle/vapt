@@ -8,7 +8,7 @@ Por arquivo:
     entra se nada piorar; arquitetura-v1.md, 9.2, criterio de pronto);
   - tempo: registrado, nao decide nada.
 Por camada, pela chave layer_id: situacao, tipo, caixa, visibilidade efetiva, texto e trechos de texto. Cada
-diferenca sai ligada a uma causa registrada em CAUSAS, ou a "sem_causa", para o Duda aprovar. Camada que fica
+diferenca sai ligada a uma causa registrada em CAUSAS, ou a "sem_causa", para uma pessoa aprovar. Camada que fica
 mais grave (lida para degradada ou bloqueante, degradada para bloqueante) sem causa especifica e piora, e camada
 que existe na linha de base e sumiu agora e piora com qualquer causa.
 
@@ -140,7 +140,7 @@ def _medidas_comparaveis(pb, pa):
     tolerancia = limites.valor('regressao.tolerancia_prova_pixel_pct')
     if (isinstance(pb.get('px_acima'), int) and isinstance(pa.get('px_acima'), int) and pb.get('px_total')
             and pb.get('px_total') == pa.get('px_total')):
-        return pb['px_acima'], pa['px_acima'], tolerancia * pb['px_total'] / 100  # numero-neutro: pontos percentuais para pixels
+        return pb['px_acima'], pa['px_acima'], tolerancia * pb['px_total'] / 100  # pontos percentuais para pixels
     casas = None if isinstance(pb.get('px_acima'), int) else CASAS_PCT_DA_SONDA
     agora = round(pa['pct'], casas) if casas is not None else pa['pct']
     return pb['pct'], agora, tolerancia
@@ -201,7 +201,7 @@ def comparar_arquivo(base, agora):
 
 def _soma(valores):
     vals = [v for v in valores if isinstance(v, (int, float))]
-    return round(sum(vals), 2) if vals else None  # numero-neutro: arredondamento so de exibicao
+    return round(sum(vals), 2) if vals else None
 
 
 def totais_verificacoes(arquivos):
@@ -232,7 +232,7 @@ def totais_verificacoes(arquivos):
 def falhas_de_seguranca(verif):
     """Achado na saida padrao, alarme do gancho ou linkado usado: cada um conta como piora. No caminho do job,
     segredo ou trecho da fonte achado tambem conta. O job que falhou (veja executar.verificar_job) ou que nao
-    rodou conta, porque nada foi varrido. As chaves job_modo_c_* de um relatorio antes da 0.23.0 ficam de fora."""
+    rodou conta, porque nada foi varrido. As chaves job_modo_c_* que um relatorio antigo traz ficam de fora."""
     return (verif['saida_padrao_achados'] + verif['saida_padrao_com_conteudo'] + verif['auditoria_bloqueios']
             + verif['auditoria_recusas'] + verif['linkados_usados'] + verif.get('job_segredos', 0)
             + verif.get('job_fonte', 0) + verif.get('job_falhas', 0) + verif.get('job_nao_rodou', 0))

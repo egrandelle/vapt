@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Cronometro da mestre na tela (M7b, C5; arquitetura-v1.md, 9.8, Editor de mestre: o tempo para desenhar uma mestre
-e medido e registrado; plano do M7b, pergunta 9).
+"""Cronometro da mestre na tela (arquitetura-v1.md, 9.8, Editor de mestre: o tempo para desenhar uma mestre
+e medido e registrado).
 
 O que mede, por familia: do primeiro clique ou tecla com a familia aberta no passo 3 ate o ato "Confirmar familia" da
 janela. O tempo ativo tira as pausas acima de tela.mestre_pausa_max_s sem clique nem tecla; o tempo total vai da
@@ -15,20 +15,20 @@ do DA (a aprovacao da quebra proposta nao e mudanca). Regras:
     trocar de familia, sair do passo 3 ou confirmar nunca contam o mesmo tempo duas vezes;
   - a familia confirmada para: olhar a familia depois nao conta. Ela volta a contar quando o DA mexe nela (o sinal com
     edicao ou quebra) ou quando a confirmacao caiu (o passo 2 mudou, ou a confirmacao ficou velha porque a familia
-    ganhou um formato ou tem formato com spec por confirmar: a mesma regra da tela, revisao do C5); o total segue da
+    ganhou um formato ou tem formato com spec por confirmar: a mesma regra da tela); o total segue da
     abertura;
   - uma sessao por janela aberta (um servidor da tela), gravada so no primeiro sinal, com o id dela; familias soma as
     sessoes. Cada gravacao le o arquivo de agora e troca so a sessao da propria janela (pelo id), no lugar dela: duas
-    janelas abertas no mesmo job nunca apagam o que a outra mediu (revisao 2 do C). Cada janela grava a sessao dela
+    janelas abertas no mesmo job nunca apagam o que a outra mediu. Cada janela grava a sessao dela
     inteira, do comeco: a gravacao que outro processo cobriu no mesmo instante volta no proximo sinal;
   - medicoes/tela.json (esquema medicoes-tela/1), gravado so por este modulo, de forma atomica: fica fora do briefing e
     fora da impressao de cada formato (vapt.derivacao.impressao le so a derivacao e o briefing), e nenhuma fase o
     le. O arquivo que nao se le fica ao lado (ARQUIVO_ILEGIVEL) e a medicao recomeca;
   - a medicao nunca atrapalha o DA: a falha ao gravar fica so na memoria, e o sinal e o ato seguem;
-  - o passo 2, "Funcoes" (M7c, S4; plano do M7c, secao 4, rotulagem cronometrada), no mesmo molde: com o passo
-    aberto, o sinal leva passo_2 e sugestao (havia sugestao do Claude a vista). O tempo desde um sinal do passo 2 e
-    dele, ate a pausa maxima; o total vai do primeiro clique no passo ate o ultimo instante contado. A sessao guarda
-    o tempo ativo, o total, o tempo ativo com sugestao a vista e se a sugestao apareceu; passo_2 soma as sessoes.
+  - o passo 2, "Funcoes" (a rotulagem cronometrada), no mesmo molde: com o passo aberto, o sinal leva passo_2 e sugestao
+    (havia sugestao do Claude a vista). O tempo desde um sinal do passo 2 e dele, ate a pausa maxima; o total vai do
+    primeiro clique no passo ate o ultimo instante contado. A sessao guarda o tempo ativo, o total, o tempo ativo com
+    sugestao a vista e se a sugestao apareceu; passo_2 soma as sessoes.
 """
 import secrets
 import threading
@@ -43,13 +43,13 @@ ARQUIVO = Path('medicoes') / 'tela.json'
 ARQUIVO_ILEGIVEL = Path('medicoes') / 'tela-ilegivel.json'
 # o que a pagina manda em cada sinal (tela/tela.js, sinalizar)
 CAMPOS_DO_SINAL = ('familia', 'edicoes', 'quebras', 'atraso_ms')
-# M7c, S4: o sinal com o passo 2 ("Funcoes") aberto leva tambem estes dois, os dois booleanos (sugestao: havia
+# o sinal com o passo 2 ("Funcoes") aberto leva tambem estes dois, os dois booleanos (sugestao: havia
 # sugestao do Claude a vista na tela); fora do passo 2, a pagina manda so os campos de cima
 CAMPOS_DO_PASSO_2 = ('passo_2', 'sugestao')
 CONTAGEM_MAX = 2 ** 31 - 1  # numero-neutro: o maior inteiro de 32 bits, teto de sanidade de uma contagem da pagina
 CASAS = 3  # numero-neutro: milissegundos nos tempos gravados
 MS = 1000  # numero-neutro: milissegundos num segundo
-ID_BYTES = 8  # numero-neutro: bytes de entropia do id da sessao
+ID_BYTES = 8  # numero-neutro: 64 bits, que so separam as sessoes do mesmo medicoes/tela.json
 # as janelas do mesmo processo gravam uma de cada vez: ler o arquivo, trocar a sessao e gravar, sem outra no meio
 _TRAVA_DO_ARQUIVO = threading.Lock()
 
@@ -127,7 +127,7 @@ class Cronometro:
         self._ultimo = None   # o instante do ultimo sinal da sessao
         self._corrente = None  # a familia do ultimo sinal, quando o cronometro dela corre
         self._familias = {}    # {familia: {'inicio', 'ultimo', 'confirmada', 'ativo', 'edicoes', 'quebras'}}
-        # M7c, S4: o passo 2 desta janela ({'inicio', 'ultimo', 'ativo', 'ativo_com', 'sugestao'}) e, quando o ultimo
+        # o passo 2 desta janela ({'inicio', 'ultimo', 'ativo', 'ativo_com', 'sugestao'}) e, quando o ultimo
         # sinal foi do passo 2, se havia sugestao a vista nele (None fora do passo 2)
         self._p2 = None
         self._p2_corrente = None
@@ -137,10 +137,10 @@ class Cronometro:
     def sinal(self, familia, edicoes=0, quebras=0, atraso_s=0.0, passo_2=False, sugestao=False):
         """Um clique ou tecla na pagina, com a familia aberta (None fora do passo 3) e o que o DA fez desde o sinal
         anterior. atraso_s: ha quanto tempo foi o ultimo clique que este sinal leva. passo_2: o passo "Funcoes"
-        esta aberto (M7c, S4; so com familia None); sugestao: havia sugestao do Claude a vista na tela."""
+        esta aberto (so com familia None); sugestao: havia sugestao do Claude a vista na tela."""
         chegou = self.relogio()
         # o sinal sem edicao pergunta se a familia esta confirmada antes da trava do cronometro: quem responde pode
-        # esperar a trava de escrita do servidor (revisao do C5), e o ato que confirma chama confirmar com ela
+        # esperar a trava de escrita do servidor, e o ato que confirma chama confirmar com ela
         confirmada = familia is not None and not (edicoes or quebras) and self.confirmada(familia)
         with self._trava:
             agora = self.relogio()
@@ -200,7 +200,7 @@ class Cronometro:
 
     def _passar(self, t):
         """O tempo desde o ultimo sinal vai a familia dele, quando o cronometro dela corre e a pausa nao passou do
-        teto. O mesmo vale para o passo 2 (M7c, S4): o tempo desde o ultimo sinal do passo 2 e dele, e conta tambem
+        teto. O mesmo vale para o passo 2: o tempo desde o ultimo sinal do passo 2 e dele, e conta tambem
         como tempo com sugestao quando ela estava a vista naquele sinal; o total do passo vai ate esse instante."""
         if self._ultimo is None:
             return
@@ -283,7 +283,7 @@ class Cronometro:
 
 
 def _somar_passo_2(sessoes):
-    """O passo 2 somado sobre as sessoes que o mediram (M7c, S4), ou None quando nenhuma mediu."""
+    """O passo 2 somado sobre as sessoes que o mediram, ou None quando nenhuma mediu."""
     com = [s['passo_2'] for s in sessoes if s.get('passo_2')]
     if not com:
         return None

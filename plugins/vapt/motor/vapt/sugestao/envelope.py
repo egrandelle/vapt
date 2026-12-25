@@ -5,16 +5,15 @@ arquitetura-v1.md, 5.10 e 7.4; docs/contrato.md, secao 9.
 
 O envelope leva o comando, a fase, a situacao, o codigo, o "o que fazer", as contagens, os ids e os numeros
 do proprio motor, e o numero de segredos bloqueados (decisao 229). Quando o Resultado traz pede
-(vapt.resultado.PEDIDOS), a chave vem depois de segredos_bloqueados; sem pede, a chave nao existe e a linha sai igual a
-de antes da 0.24.0.
+(vapt.resultado.PEDIDOS), a chave vem depois de segredos_bloqueados; sem pede, a chave nao existe.
 
 O dono do contrato e o esquema envelope-1.json. Este modulo e o unico montador e validador; cli.envelope_minimo e a
 reserva para quando ele falta.
 
-O campo conteudo existe sempre que o comando tem job (resultado.pasta_job), mesmo vazio, como no modo (a) de antes
-da 0.23.0. Ele leva as camadas (layer_id, nome, tipo, situacao, textos) e as miniaturas: so caminhos em
-sugestoes/miniaturas/, so de camadas sem texto e so os que estao no indice.json que o motor gravou ao copiar (M7c,
-S2). Sem job (o ler avulso, por exemplo), o campo nao existe e nenhum nome de camada, texto ou caminho de cliente sai.
+O campo conteudo existe sempre que o comando tem job (resultado.pasta_job), mesmo vazio. Ele leva as camadas (layer_id,
+nome, tipo, situacao, textos) e as miniaturas: so caminhos em sugestoes/miniaturas/, so de camadas sem texto e so os que
+estao no indice.json que o motor gravou ao copiar.
+Sem job (o ler avulso, por exemplo), o campo nao existe e nenhum nome de camada, texto ou caminho de cliente sai.
 
 Todo nome e texto passa pelo detector de segredos, com ou sem conteudo. Camada com achado sai inteira (nome e
 textos) e conta em segredos_bloqueados. O detalhe vai para sugestoes/segredos-bloqueados.json do job, que so o
@@ -157,7 +156,7 @@ def _miniaturas(itens):
 
 
 def miniaturas_do_indice(pasta_job):
-    """Os caminhos das miniaturas que o motor copiou para sugestoes/miniaturas/ do job (M7c, S1), pelo indice.json:
+    """Os caminhos das miniaturas que o motor copiou para sugestoes/miniaturas/ do job, pelo indice.json:
     so arquivo comum dentro da pasta, sem atalho, com o sha256 do indice. Sem job, sem indice ou com indice estranho,
     nenhum (lista vazia)."""
     from vapt import arquivos
@@ -190,7 +189,7 @@ def filtrar_conteudo(conteudo, detector, indice=None, *, com_conteudo=True):
     """Passa o conteudo pelo detector. Devolve (conteudo do envelope ou None, achados).
 
     O detector roda sobre as camadas mesmo sem conteudo, para que o DA saiba do segredo quando nada sai.
-    indice: os caminhos de miniaturas_do_indice; so eles podem sair (M7c, S2). Quando o conteudo nao traz a lista de
+    indice: os caminhos de miniaturas_do_indice; so eles podem sair. Quando o conteudo nao traz a lista de
     miniaturas, o envelope usa a do indice. com_conteudo=False devolve (None, achados).
     """
     conteudo = conteudo if isinstance(conteudo, dict) else {}

@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-"""Importador das sugestoes de funcao do Claude (contrato sugestoes/1; M7c, S3).
+"""Importador das sugestoes de funcao do Claude (contrato sugestoes/1).
 
 O Claude le sugestoes/pacote-modelo.json (e as miniaturas) e escreve sugestoes/sugestoes.json. O motor
-confere o arquivo e grava sugestoes/sugestoes-validadas.json so com o que passou. A tela (S4) mostra as validadas ao
+confere o arquivo e grava sugestoes/sugestoes-validadas.json so com o que passou. A tela mostra as validadas ao
 lado de cada funcao, sem gravar: sugestao so vira valor com o clique do DA (decisoes-v1.md, 162).
 
 Recusa do arquivo inteiro (nada e gravado; codigo em importar()['recusa']):
@@ -11,7 +11,7 @@ Recusa do arquivo inteiro (nada e gravado; codigo em importar()['recusa']):
   json_invalido  nao e JSON, tem NaN ou Infinity, tem chave repetida ou e tao aninhado que o decodificador desiste;
   esquema        nao e objeto, o esquema nao e sugestoes/1, falta campo, o sha256 nao e hexadecimal ou a lista nao e lista;
   campo_extra    campo fora de esquema, pacote_sha256 e sugestoes (inclusive job_id e arquivo_sha256, que so o motor
-                 escreve, e modo_dados, campo de antes da 0.23.0);
+                 escreve, e modo_dados, que o contrato nao tem);
   numero         campo extra com numero (geometria, escala, confianca);
   sem_pacote     sugestoes/pacote-modelo.json ou o laudo nao existe;
   pacote_velho   o sha256 citado nao e o do pacote de agora, ou o pacote e de outro KV ou do contrato antigo.
@@ -74,7 +74,7 @@ def _constante_ruim(_nome):
 
 
 def _ler_json(bruto):
-    # revisao do S3: JSON pequeno e muito aninhado estoura a recursao do decodificador; e recusa, nunca erro interno
+    # JSON pequeno e muito aninhado estoura a recursao do decodificador; e recusa, nunca erro interno
     try:
         return json.loads(bruto.decode('utf-8'), object_pairs_hook=_sem_repetida, parse_constant=_constante_ruim)
     except (_JsonRuim, ValueError, UnicodeDecodeError, RecursionError):
@@ -86,7 +86,7 @@ def _e_inteiro(v):
 
 
 def _tem_numero(valor):
-    """True se ha numero (fora bool) em qualquer nivel do valor; sem recursao (revisao do S3: valor muito aninhado)."""
+    """True se ha numero (fora bool) em qualquer nivel do valor; sem recursao, por causa do valor muito aninhado."""
     pilha = [valor]
     while pilha:
         v = pilha.pop()

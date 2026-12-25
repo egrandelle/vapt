@@ -37,9 +37,9 @@ from vapt.base.protocolo import ESQUEMA_SAIDA, LINHA_LIBERAR, CodigoFilho
 ARQUIVO_PEDIDO = 'pedido.json'
 ARQUIVO_INDICE = 'pilhas.json'
 PIXELS_POR_FAIXA = 2_000_000  # numero-neutro: tamanho da faixa de composicao; nao muda o resultado
-LINHAS_MIN_FAIXA = 32  # numero-neutro: idem
+LINHAS_MIN_FAIXA = 32  # numero-neutro: o piso da faixa no documento muito largo; nao muda o resultado
 ALFA_CHEIO = 255  # numero-neutro: alfa de 8 bits
-COMPRESSAO_PNG = 1  # numero-neutro: nivel de compressao do PNG; nao muda os pixels
+COMPRESSAO_PNG = 1  # o nivel de compressao nao muda os pixels
 
 
 class Recusa(Exception):
@@ -143,7 +143,7 @@ def compor_pilha(psd, camadas, indices):
 
     n_alvo = max(1, int(math.ceil(W * H / PIXELS_POR_FAIXA)))
     passo = max(LINHAS_MIN_FAIXA, int(math.ceil(H / n_alvo)))
-    rgba = np.zeros((H, W, 4), np.uint8)  # numero-neutro: canais RGBA
+    rgba = np.zeros((H, W, 4), np.uint8)
     for y0 in range(0, H, passo):
         y1 = min(H, y0 + passo)
         if psd.color_mode in (ColorMode.RGB, ColorMode.GRAYSCALE):
@@ -161,17 +161,17 @@ def _faixa_rgb_ou_cinza(psd, viewport, filtro):
 
     O composite_pil da 1.26.0 trunca o alfa float32 com astype(uint8): sobre fundo opaco, b + s - b*s da
     0.99999994 e a pilha sai com alfa 254 (composite.py:466-468 e :486). Aqui o alfa e arredondado; a cor
-    passa pela mesma conta do composite_pil (clip(255 * cor).astype(uint8)), byte a byte igual a de antes.
+    passa pela mesma conta do composite_pil (clip(255 * cor).astype(uint8)), byte a byte igual a dele.
     Mesmos argumentos que psd.composite passa: fundo branco transparente, sem forcar vetor, sem ICC.
     """
     import numpy as np
     from psd_tools.composite import composite as compor_float
     from psd_tools.constants import ColorMode
     cor, _, alfa = compor_float(psd, color=1.0, alpha=0.0, viewport=viewport, layer_filter=filtro, force=False)
-    canais = 1 if psd.color_mode == ColorMode.GRAYSCALE else 3  # numero-neutro: canais do modo de cor
-    bytes_cor = np.clip(255 * cor[:, :, :canais], 0, 255).astype(np.uint8)  # numero-neutro: escala de 8 bits
+    canais = 1 if psd.color_mode == ColorMode.GRAYSCALE else 3
+    bytes_cor = np.clip(255 * cor[:, :, :canais], 0, 255).astype(np.uint8)
     if canais == 1:
-        bytes_cor = np.repeat(bytes_cor, 3, axis=2)  # numero-neutro: cinza vira RGB como no convert('RGBA')
+        bytes_cor = np.repeat(bytes_cor, 3, axis=2)  # cinza vira RGB como no convert('RGBA')
     bytes_alfa = np.rint(np.clip(alfa[:, :, :1], 0, 1) * ALFA_CHEIO).astype(np.uint8)
     return np.concatenate((bytes_cor, bytes_alfa), 2)
 
@@ -185,7 +185,7 @@ def executar(a, gancho):
     pedido = json.loads((pasta / ARQUIVO_PEDIDO).read_text(encoding='utf-8'))
     with open(a.arquivo, 'rb') as f:
         h = hashlib.sha256()
-        while bloco := f.read(1 << 20):  # numero-neutro: bloco de leitura do hash
+        while bloco := f.read(1 << 20):
             h.update(bloco)
         if h.hexdigest() != pedido['kv_sha256']:
             raise Recusa('kv_mudou', 'O KV não é o mesmo do laudo.', CodigoFilho.RECUSADO)

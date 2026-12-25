@@ -161,7 +161,7 @@ def cor_do_descritor(classe, valores):
         h, s_, b = n('H'), n('Strt'), n('Brgh')
         if None in (h, s_, b):
             return {'modelo': 'desconhecido', 'valores': None}
-        r, g, b2 = colorsys.hsv_to_rgb((h % 360.0) / 360.0, s_ / 100.0, b / 100.0)  # numero-neutro: graus e porcentagem do descritor
+        r, g, b2 = colorsys.hsv_to_rgb((h % 360.0) / 360.0, s_ / 100.0, b / 100.0)  # graus e porcentagem do descritor
         return {'modelo': 'rgb', 'valores': [r * ESCALA_8_BITS, g * ESCALA_8_BITS, b2 * ESCALA_8_BITS],
                 'convertido_de': 'hsb'}
     if classe == 'LbCl':
@@ -187,7 +187,8 @@ def cor_do_texto(cor_valores):
 
 
 def em_8_bits(valores):
-    return [max(0, min(int(ESCALA_8_BITS), int(math.floor(float(x) + 0.5)))) for x in valores]  # numero-neutro: arredondamento
+    # o meio sobe, e o round do Python iria ao par
+    return [max(0, min(int(ESCALA_8_BITS), int(math.floor(float(x) + 0.5)))) for x in valores]
 
 
 def hex_de(rgb):
@@ -199,7 +200,7 @@ class Conversor:
     """Converte cores do espaco do documento para sRGB pelo perfil do documento.
 
     icc: bytes do perfil do documento, ou None quando o documento nao tem perfil (usa a curva sRGB);
-    indisponivel: o documento tem perfil, mas os bytes nao chegaram (laudo gravado antes do M2). Nesse caso o
+    indisponivel: o documento tem perfil, mas os bytes nao chegaram (a leitura nao gravou o arquivo dele). Nesse caso o
     conversor nao inventa: todo token sai "nao_convertido" com o motivo."""
 
     def __init__(self, icc, parametros, *, indisponivel=False, otimizar=False):
@@ -433,8 +434,8 @@ def tratamento_do_asset(perfil_documento, perfil_asset):
 
 # ------------------------------------------------------------------ medida de diferenca (registro)
 _SRGB_PARA_XYZ = ((0.4124564, 0.3575761, 0.1804375),  # numero-neutro: matriz da norma sRGB (IEC 61966-2-1), D65
-                  (0.2126729, 0.7151522, 0.0721750),  # numero-neutro: idem
-                  (0.0193339, 0.1191920, 0.9503041))  # numero-neutro: idem
+                  (0.2126729, 0.7151522, 0.0721750),
+                  (0.0193339, 0.1191920, 0.9503041))
 _BRANCO_D65 = (0.95047, 1.0, 1.08883)  # numero-neutro: branco de referencia D65
 
 
@@ -444,7 +445,8 @@ def _linear(c):
 
 
 def _f_lab(t):
-    return t ** (1.0 / 3.0) if t > (6.0 / 29.0) ** 3 else t / (3 * (6.0 / 29.0) ** 2) + 4.0 / 29.0  # numero-neutro: CIE Lab
+    # curva da norma CIE Lab
+    return t ** (1.0 / 3.0) if t > (6.0 / 29.0) ** 3 else t / (3 * (6.0 / 29.0) ** 2) + 4.0 / 29.0
 
 
 def srgb_para_lab(rgb):
@@ -452,7 +454,7 @@ def srgb_para_lab(rgb):
     lin = [_linear(float(c)) for c in rgb]
     xyz = [sum(m * c for m, c in zip(linha, lin)) for linha in _SRGB_PARA_XYZ]
     fx, fy, fz = (_f_lab(x / w) for x, w in zip(xyz, _BRANCO_D65))
-    return (116.0 * fy - 16.0, 500.0 * (fx - fy), 200.0 * (fy - fz))  # numero-neutro: CIE Lab
+    return (116.0 * fy - 16.0, 500.0 * (fx - fy), 200.0 * (fy - fz))
 
 
 def delta_e76(rgb1, rgb2):

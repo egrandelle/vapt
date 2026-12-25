@@ -9,7 +9,7 @@ conferir() devolve, por formato do briefing, as falhas que impedem entregar (ou 
   - master e render: render/<formato>/master.png, render.json e contrato.json do mesmo formato e do mesmo job; o sha256
     do master e o do render.json, o do contrato e o do render.json;
   - KV e impressao: o contrato e do KV que esta em entrada/ agora e o render.json leva a impressao do formato de agora
-    (impressao_do_formato; M7b, A2): a mudanca do briefing que nao alimenta o formato nao derruba o render dele;
+    (impressao_do_formato): a mudanca do briefing que nao alimenta o formato nao derruba o render dele;
   - contrato refeito (nº 86): o contrato do formato e montado de novo, como o render faz (no derivado, a derivacao
     tambem e refeita), e tem de sair sem bloqueio, igual ao gravado e com as mesmas decisoes que o DA aceitou;
   - familia e proposta (so o entregar; decisoes-v1.md, 167): no briefing com as familias da tela (composicoes), o
@@ -19,7 +19,7 @@ conferir() devolve, por formato do briefing, as falhas que impedem entregar (ou 
     codigo familia_sem_confirmacao;
   - aprovacao (so o entregar, nº 138): o registro do formato em briefing/aprovacao.json, com os hashes de agora e o
     arquivo final que o encoder da agora. A aprovacao do modo de teste da tela (meio medicao ou origem
-    fixture_de_teste; M7b, B4) e recusada (aprovacao_de_teste), com o meio e a origem gravados nas medidas; o sentido
+    fixture_de_teste) e recusada (aprovacao_de_teste), com o meio e a origem gravados nas medidas; o sentido
     do giro do modo de teste conta como confirmacao de teste (confirmacao_de_teste).
 
 Funcao pura dos arquivos do job: nao grava nada.
@@ -109,7 +109,7 @@ def conferir_familia(pasta, briefing, formato):
     """Falhas da familia do formato (decisoes-v1.md, 167): o formato tem de estar numa familia confirmada, e a proposta
     da galeria gravada tem de ser de familia confirmada. O gravador do briefing (vapt.tela.salvar, da tela e do
     terminal) sempre grava as composicoes: briefing sem elas nao passou pela confirmacao das familias e o formato
-    falha (revisao do M7a). As duas regras sao as da derivacao (vapt.derivacao.confirmacao), que o render tambem usa."""
+    falha. As duas regras sao as da derivacao (vapt.derivacao.confirmacao), que o render tambem usa."""
     from vapt.derivacao import confirmacao as mconf
     falhas = []
     if mconf.familia_sem_confirmacao(briefing, formato):
@@ -121,15 +121,15 @@ def conferir_familia(pasta, briefing, formato):
 
 def confirmacao_de_teste(pasta):
     """'confirmacao_de_fixture_de_teste' quando o job tem confirmacao de linkado ou de spec do modo de teste da tela
-    (origem fixture_de_teste, proposta do M7, 159c), ou None. O modo de teste roda tambem em job com briefing de
-    fixture, e a confirmacao dele nunca chega a entrega (revisao do M7a)."""
+    (origem fixture_de_teste), ou None. O modo de teste roda tambem em job com briefing de fixture, e a confirmacao dele
+    nunca chega a entrega."""
     from vapt.render import contrato as mod_contrato
     from vapt.specs import importar
     try:
         linkados = mod_contrato.linkados_confirmados(pasta)
     except contratos.ErroContrato:
         linkados = {}
-    # a confirmacao de linkado sem origem gravada (a de antes da revisao do M7a) tambem nao conta como do DA
+    # a confirmacao de linkado sem origem gravada tambem nao conta como do DA
     if any(vori.de_teste(x.get('confirmado_por') or {}) for x in linkados.values()):
         return 'confirmacao_de_fixture_de_teste'
     try:
@@ -138,7 +138,7 @@ def confirmacao_de_teste(pasta):
         acoes = []
     if any(vori.de_teste(a, chave='por', sem_origem=vori.ORIGEM_DA) for a in acoes):
         return 'confirmacao_de_fixture_de_teste'
-    # o sentido do giro gravado pela janela de aprovar do modo de teste (M7b, B4)
+    # o sentido do giro gravado pela janela de aprovar do modo de teste
     try:
         params = parametros_de_entrega(pasta)
     except contratos.ErroContrato:
@@ -146,7 +146,7 @@ def confirmacao_de_teste(pasta):
     if any(vori.de_teste(c.get('confirmado_por') or {}, sem_origem=vori.ORIGEM_DA)
            for campos in params.values() for c in campos.values()):
         return 'confirmacao_de_fixture_de_teste'
-    # o formato digitado no modo de teste da tela (0.9.2, revisao): a medida confirmada pelo Disparo de teste
+    # o formato digitado no modo de teste da tela: a medida confirmada pelo Disparo de teste
     from vapt.specs import digitados
     if any(vori.de_teste(f) for f in (digitados.ler(pasta) or {}).get('formatos') or []):
         return 'confirmacao_de_fixture_de_teste'
@@ -159,7 +159,7 @@ def kv_atual(pasta):
 
 
 def impressao_do_formato(pasta, briefing, formato):
-    """A impressao do formato agora (M7b, A2): a de derivacao/<formato>.json com o briefing, o laudo e as folhas de
+    """A impressao do formato agora: a de derivacao/<formato>.json com o briefing, o laudo e as folhas de
     spec de agora (vapt.derivacao.nucleo.impressao_de_agora). None sem derivacao legivel. A derivacao mexida ou a
     entrada do formato mudada dao outra impressao; a mudanca do briefing fora do formato, nao."""
     from vapt.derivacao import nucleo as nd
@@ -173,7 +173,7 @@ def impressao_do_formato(pasta, briefing, formato):
 def hashes_do_formato(pasta, formato, impressao):
     """Os HASHES da aprovacao medidos agora (vapt.entrega.aprovacao), sem refazer contrato nem arquivo final: a
     impressao dada e o sha256 do master, do render.json e do contrato (None quando falta). A tela mede com eles a
-    aprovacao que caiu (vapt.entrega.nucleo_aprovar.situacao; M7b, B4)."""
+    aprovacao que caiu (vapt.entrega.nucleo_aprovar.situacao)."""
     base = Path(pasta) / caminhos_do_job.render_do_formato(formato)
     arq_master = base / caminhos_do_job.NOME_MASTER
     arq_rel, arq_contrato = base / caminhos_do_job.NOME_RENDER, base / caminhos_do_job.NOME_CONTRATO_RENDER
@@ -229,7 +229,7 @@ def conferir(pasta, formatos=None, *, origem=True, aprovacao=True, final=True, s
     """Confere os formatos do job para a entrega (origem e aprovacao: o entregar) ou para a aprovacao (origem=False,
     aprovacao=False: o aprovar). formatos: ids a conferir (None: todos os formatos do briefing). final: gera o arquivo
     final dos formatos sem falha (vapt.entrega.codificar). sentidos: {formato: sentido do giro} que o DA escolheu
-    na janela de aprovar da tela e que ainda nao esta gravado (M7b, B4): vale para a rotacao e para o arquivo final
+    na janela de aprovar da tela e que ainda nao esta gravado: vale para a rotacao e para o arquivo final
     deste conferir, sem gravar nada; quem chama confere o pedido (parametros.conferir) antes.
 
     Devolve {'briefing': motivo ou None, 'formatos': {id: {'falhas': [...], 'atual': {...}, 'final': ArquivoFinal ou
@@ -282,8 +282,8 @@ def conferir(pasta, formatos=None, *, origem=True, aprovacao=True, final=True, s
         if origem:
             falhas += conferir_familia(pasta, b, fid)
         elif execucao.sem_familia_confirmada(pasta, fid, briefing=b):
-            # decisoes-v1.md, n 225 (resposta 6 do Duda, 03/12): o aprovar segue a regra do render (com as excecoes
-            # dele) e recusa o formato de familia sem confirmacao, como o painel diz antes do clique
+            # decisoes-v1.md, n 225: o aprovar segue a regra do render (com as excecoes dele) e recusa o formato de
+            # familia sem confirmacao, como o painel diz antes do clique
             falhas.append(_falha(vmot.FAMILIA_SEM_CONFIRMACAO))
         atual, _rel, f_render = _render_do_formato(pasta, fid, job_id, kv, impressao_do_formato(pasta, b, fid))
         falhas += f_render
@@ -313,8 +313,8 @@ def _conferir_aprovacao(aprov, erro, formato, job_id, atual, final):
     if aprov['esquema'] != mod_aprovacao.ESQUEMA:
         return [_falha('aprovacao_antiga', esquema=aprov['esquema'])]
     reg = aprov['formatos'][formato]
-    # a aprovacao do modo de teste da tela nunca vale para a entrega (M7b, B4; a critica do plano): o meio e a origem
-    # gravados vao nas medidas. O registro de antes da origem gravada (o do terminal) conta como do DA
+    # a aprovacao do modo de teste da tela nunca vale para a entrega: o meio e a origem gravados vao nas medidas. O
+    # registro sem a origem gravada conta como do DA, se o meio nao e o de teste
     por = reg.get('aprovado_por') or {}
     if vori.disparo_de_teste(por):
         return [_falha('aprovacao_de_teste', meio=por.get('meio'), origem=por.get('origem'))]

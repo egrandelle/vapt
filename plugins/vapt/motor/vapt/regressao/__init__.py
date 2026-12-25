@@ -129,7 +129,7 @@ def executar_regressao(corpus, linha_de_base, saida, *, paralelo=1, filtros=(), 
         'modo': 'sem_rodar' if sem_rodar else 'rodou',
         'paralelo': int(paralelo),
         'filtros': list(filtros),
-        'duracao_s': round(time.monotonic() - inicio, 2),  # numero-neutro: exibicao
+        'duracao_s': round(time.monotonic() - inicio, 2),
         'base_execucao': execucao_da_base(linha_de_base),
         'limites': [limites.obter('regressao.arquivo_grande_bytes').citacao(),
                     limites.obter('prova_pixel.limiar_diferenca').citacao(),

@@ -7,7 +7,7 @@ Diferencas para a sonda:
     documento e aberto sem os blocos lnk*; do linkado so nome, tamanho e data, nunca o caminho;
   - medidas para falso positivo (largura do traco vetorial, desvio da malha de deformacao, residuo do
     paralelogramo, warp de texto sem efeito) ficam em medidas_regras;
-  - a regra D9 foi aposentada: as opcoes de mesclagem clbl/infx e os efeitos legados lrFX viram alertas.
+  - o laudo nao tem a regra D9: as opcoes de mesclagem clbl/infx e os efeitos legados lrFX viram alertas.
 """
 import collections
 import io
@@ -186,17 +186,18 @@ def info_dpi(psd):
     ri = psd.image_resources.get_data(Resource.RESOLUTION_INFO)
     if not ri:
         return None
-    un = {1: 'ppi', 2: 'ppcm'}  # numero-neutro: codigos de unidade do recurso de resolucao
-    return {'horizontal': round(ri.horizontal / 65536.0, 4), 'vertical': round(ri.vertical / 65536.0, 4),  # numero-neutro: ponto fixo 16.16
+    un = {1: 'ppi', 2: 'ppcm'}  # codigos de unidade do recurso de resolucao
+    # o recurso grava a resolucao em ponto fixo 16.16
+    return {'horizontal': round(ri.horizontal / 65536.0, 4), 'vertical': round(ri.vertical / 65536.0, 4),
             'unidade_h': un.get(ri.horizontal_unit, ri.horizontal_unit),
             'unidade_v': un.get(ri.vertical_unit, ri.vertical_unit)}
 
 
 def dpi_em_ppi(dpi):
     if not dpi:
-        return 72.0  # numero-neutro: resolucao padrao do formato quando o recurso falta
+        return 72.0  # resolucao padrao do formato quando o recurso falta
     h = dpi['horizontal']
-    return h * 2.54 if dpi['unidade_h'] == 'ppcm' else h  # numero-neutro: cm por polegada
+    return h * 2.54 if dpi['unidade_h'] == 'ppcm' else h
 
 
 def info_layer_comps(psd, camadas):
@@ -380,7 +381,7 @@ def info_texto(L):
         cor_hex = None
         if fc and len(fc) == 4:  # numero-neutro: cor ARGB tem 4 componentes
             _a, r_, g_, b_ = fc
-            cor_hex = '#%02X%02X%02X' % tuple(max(0, min(255, int(round(x * 255)))) for x in (r_, g_, b_))  # numero-neutro: escala de cor de 8 bits
+            cor_hex = '#%02X%02X%02X' % tuple(max(0, min(255, int(round(x * 255)))) for x in (r_, g_, b_))
         corpo = stl.font_size
         autolead = stl.auto_leading
         lead = stl.leading
@@ -407,7 +408,7 @@ def info_texto(L):
         if len(ch) >= 1:
             ck = ch[0]['Cookie']['Photoshop']
             st_ = int(plain(ck.get('ShapeType')))
-            tipo_caixa = {0: 'ponto', 1: 'paragrafo'}.get(st_, str(st_))  # numero-neutro: codigos de ShapeType
+            tipo_caixa = {0: 'ponto', 1: 'paragrafo'}.get(st_, str(st_))  # codigos de ShapeType
             bb = ck.get('BoxBounds')
             box = [num(x, 4) for x in plain(bb)] if bb is not None else None
             pb = ck.get('PointBase')
@@ -428,7 +429,7 @@ def info_texto(L):
     for r in runs:
         r['antialiasing'] = aa if isinstance(aa, str) else None
     ornt = plain(desc_get(td, b'Ornt'))
-    nao_unif = abs(dec['sx'] / dec['sy'] - 1.0) * 100.0 if dec['sy'] else None  # numero-neutro: porcentagem
+    nao_unif = abs(dec['sx'] / dec['sy'] - 1.0) * 100.0 if dec['sy'] else None
     caixa_tysh = None
     try:
         dt = adaptador.dados_texto(L)
@@ -480,7 +481,7 @@ def desvio_malha(warp):
         b = warp['bounds']
         top = b.get('Top ', b.get('Top'))
         left, btm, rght = b['Left'], b['Btom'], b['Rght']
-        nu, nv = int(warp.get('uOrder', 4)), int(warp.get('vOrder', 4))  # numero-neutro: grade padrao 4 x 4 do Photoshop
+        nu, nv = int(warp.get('uOrder', 4)), int(warp.get('vOrder', 4))  # grade padrao 4 x 4 do Photoshop
         hz = np.array(hz, float).reshape(nv, nu)
         vt = np.array(vt, float).reshape(nv, nu)
         gx = left + (rght - left) * np.arange(nu) / (nu - 1)
@@ -494,7 +495,7 @@ def desvio_malha(warp):
 
 def varrer_pdf(f, inicio, tamanho):
     """Varredura dos bytes de um PDF embutido: MediaBox e dimensoes das imagens raster (/Subtype /Image).
-    Medida aproximada, sem interpretar o PDF (o pypdfium2 entra no M3)."""
+    Medida aproximada, sem interpretar o PDF."""
     imagens, media, vistos = [], None, set()
     pos, fim = inicio, inicio + tamanho
     anterior = b''
@@ -626,7 +627,7 @@ def info_so(L, ppi_doc, indice_por_uid, f):
     out['resolucao_colocada'] = num(plain(desc_get(cfg, b'Rslt')), 4) if cfg is not None else None
     dm = out.get('dims') or {}
     if q and dm.get('largura') and dm.get('altura'):
-        fator = (ppi_doc / 72.0) if dm.get('unidade') == 'pt' else 1.0  # numero-neutro: pontos por polegada
+        fator = (ppi_doc / 72.0) if dm.get('unidade') == 'pt' else 1.0
         out['escala_sobre_original'] = {'sx': round(q['largura'] / (float(dm['largura']) * fator), 6),
                                         'sy': round(q['altura'] / (float(dm['altura']) * fator), 6)}
     warp = plain(desc_get(cfg, b'warp')) if cfg is not None else None

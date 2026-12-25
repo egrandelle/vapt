@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""A familia segue o arquivo de edicao (decisao 199, 18/11; etapas E1 e E2 do desenho final).
+"""A familia segue o arquivo de edicao (decisao 199).
 
 Cada familia tem um arquivo de edicao (arquivo_de_edicao): o de maior area na composicao, medida em pe; no empate, o
 sem giro e depois o primeiro da lista. A escolha gravada no rascunho fica (como o id da nº178). So ele aceita edicao
@@ -18,8 +18,8 @@ uma conta fechada (transferir), nunca da partida propria nem por deltas (199, 2)
   - a base que sangra cresce (g >= 1) so o necessario para continuar sangrando, em volta do ponto da borda de dentro
     dela mais perto do conteudo que se relaciona com ela (o hospede). O ponto anda com o hospede, entao a diagonal
     fica no mesmo angulo e no mesmo lugar em relacao a ele. A forma que precisa crescer alem de
-    derivacao.familia_crescimento_max deixa o arquivo pedindo ajuste (resposta do Duda em 18/11). O fundo puro
-    (derivacao.bloco_fundo_fracao) cresce em volta do centro, levado em proporcao, como galeria._fundo, sem limite;
+    derivacao.familia_crescimento_max deixa o arquivo pedindo ajuste. O fundo puro (derivacao.bloco_fundo_fracao) cresce
+    em volta do centro, levado em proporcao, como galeria._fundo, sem limite;
   - protecao de fundo: o conteudo nunca muda de fundo. Quando a ancora leva um conteudo do branco para a forma, ou o
     tira de dentro dela, o bloco volta a posicao rigida em relacao aquela forma (ancora_desfeita_pelo_fundo).
 As relacoes do aprovado (relacoes, cada uma com id estavel) sao conferidas pela tinta da forma: a silhueta (poligono
@@ -28,10 +28,10 @@ perde passa pela escada do menor ajuste (ajustar_minimo, 199, 3): F1 anda o bloc
 na normal da borda, sem perder a sangria e sem tirar conteudo de dentro dela; F3 diminui o bloco em volta da ancora
 ate derivacao.familia_ajuste_escala_min, nunca abaixo do piso da 133 (pisos). A magnitude de cada uma e a menor que
 devolve a folga do aprovado x s, por bissecao com passos fixos. Vence o menor custo (o maior deslocamento visivel em
-px sobre o lado menor do arquivo); no empate, F1, F2, F3 (resposta 1 do Duda em 18/11). O ajuste nunca cria relacao
-quebrada nova. O que nada resolve fica "Pede ajuste" com o valor. Todo ajuste e toda relacao quebrada levam frase.
-Tudo na composicao em pe (o giro fica na entrega, 139 e 180). Funcoes puras: nada aqui le ou grava arquivo, e a
-mesma entrada da a mesma saida, sem depender da ordem dos membros nem do hash do processo.
+px sobre o lado menor do arquivo); no empate, F1, F2, F3. O ajuste nunca cria relacao quebrada nova. O que nada resolve
+fica "Pede ajuste" com o valor. Todo ajuste e toda relacao quebrada levam frase. Tudo na composicao em pe (o giro fica
+na entrega, 139 e 180). Funcoes puras: nada aqui le ou grava arquivo, e a mesma entrada da a mesma saida, sem depender
+da ordem dos membros nem do hash do processo.
 """
 import copy
 import itertools
@@ -53,11 +53,11 @@ PAPEIS = ('movel', 'base', 'fundo')
 TIPOS = ('livre_da_tinta', 'dentro_da_tinta', 'sem_sobreposicao', 'distancia', 'no_quadro', 'na_area_segura',
          'alinhados')
 TIPOS_DE_FUNDO = ('livre_da_tinta', 'dentro_da_tinta')
-AJUSTES = ('F1', 'F2', 'F3')  # a ordem do empate (resposta 1 do Duda em 18/11)
+AJUSTES = ('F1', 'F2', 'F3')  # a ordem do empate
 CLASSES_AREA_SEGURA = ('texto', 'marca')
 SITUACOES = ('igual', 'ajustado', 'pede_ajuste')
 TINTA = '1#'  # o caractere da celula com tinta na grade da silhueta
-METADE = 0.5  # numero-neutro: o meio
+METADE = 0.5  # numero-neutro: a metade exata: o centro de duas bordas, o meio lado, a bissecao e a area do poligono
 QUARTO = 0.25  # numero-neutro: o encolhimento da caixa na conferencia de dentro nunca passa do meio dela
 IGUAL = 1e-9  # numero-neutro: folga numerica de duas medidas iguais, em px
 AREA_IGUAL = 1e-6  # numero-neutro: folga relativa da area coberta (arredondamento do recorte do poligono)
@@ -189,7 +189,7 @@ def _par_caixas(t, c):
 
 def _recortar(pts, c):
     """O poligono pts recortado pela caixa c (Sutherland-Hodgman)."""
-    lados = ((0, c[0], True), (0, c[2], False), (1, c[1], True), (1, c[3], False))  # numero-neutro: eixos
+    lados = ((0, c[0], True), (0, c[2], False), (1, c[1], True), (1, c[3], False))
     for eixo, lim, de_baixo in lados:
         if not pts:
             break
@@ -222,7 +222,7 @@ def _area_poligono(pts):
 def _no_contorno(a, b, W, H):
     """O segmento fica todo sobre a borda do canvas W x H (a borda do canvas nao e borda de dentro da forma)."""
     tol = IGUAL * max(W, H, 1.0)
-    for i, lim in ((0, 0.0), (0, W), (1, 0.0), (1, H)):  # numero-neutro: eixos
+    for i, lim in ((0, 0.0), (0, W), (1, 0.0), (1, H)):
         if abs(a[i] - lim) <= tol and abs(b[i] - lim) <= tol:
             return True
     return False
@@ -234,7 +234,7 @@ def _tinta(caixa_asset, silhueta, W, H, recorte=None):
     a silhueta vem em fracao da caixa do asset: {'poligono': [[u, v], ...]}, {'poligonos': [...]} ou {'grade':
     {'colunas', 'linhas', 'celulas': [texto por linha, de cima para baixo; '1' ou '#' e tinta]}}. Sem silhueta, a
     caixa do asset. A borda de dentro e o contorno da tinta dentro do canvas, sem o que fica sobre a borda dele.
-    recorte (etapa E4): a caixa em que o render corta a pilha (o elemento acaba na borda do canvas da mestre,
+    recorte: a caixa em que o render corta a pilha (o elemento acaba na borda do canvas da mestre,
     vapt.derivacao.elementos): a tinta que passa dela nunca aparece, e sai daqui."""
     if recorte is not None:
         tinta, borda, sem = _tinta(caixa_asset, silhueta, W, H)
@@ -484,8 +484,8 @@ def extrair_modelo(referencia, elementos, *, intencoes=(), grupos=(), silhuetas=
     canvas = [0.0, 0.0, W, H]
     els, ordem, avisos = {}, [], []
     originais = {}
-    # o elemento que o DA juntou num grupo com outros (M7b, D1) anda com o grupo, mesmo a base que sangra (o circulo do
-    # packshot): o grupo do DA nunca se separa na copia (etapa E4)
+    # o elemento que o DA juntou num grupo com outros anda com o grupo, mesmo a base que sangra (o circulo do
+    # packshot): o grupo do DA nunca se separa na copia
     agrupados = {k for g in grupos if len(g) > 1 for k in g}
     for z, e in enumerate(elementos):
         k = e['id']
@@ -501,11 +501,10 @@ def extrair_modelo(referencia, elementos, *, intencoes=(), grupos=(), silhuetas=
         if e.get('geometria') is not None:
             x['geometria'] = _f(e['geometria'])
         if e.get('recorte') is not None:
-            # a caixa em que o render corta a pilha (etapa E4): a tinta e a sangria contam so dentro dela
+            # a caixa em que o render corta a pilha: a tinta e a sangria contam so dentro dela
             x['recorte'] = _f(e['recorte'])
         if x['conteudo'] or not any(sangra.values()) or k in agrupados:
-            # a cena que nao sangra (objeto solto, grafismo) anda como conteudo (desenho 4, 2.5); a do grupo do DA
-            # tambem
+            # a cena que nao sangra (objeto solto, grafismo) anda como conteudo; a do grupo do DA tambem
             x['papel'] = 'movel'
         else:
             # o fundo puro e a tinta que cobre quase o canvas inteiro (95), medida pela silhueta: a caixa da forma com
@@ -513,7 +512,7 @@ def extrair_modelo(referencia, elementos, *, intencoes=(), grupos=(), silhuetas=
             x['tinta'], x['borda'], sem = _tinta(x['caixa_asset'], silhuetas.get(k), W, H, x.get('recorte'))
             coberta = _area_coberta(canvas, _recortada(x['tinta'], W, H))
             x['papel'] = 'fundo' if de_fundo or coberta >= fundo_min * W * H else 'base'
-            # sem silhueta, a forma e conferida pela caixa, com o aviso (199, 3; desenho final, 5). O fundo que cobre o
+            # sem silhueta, a forma e conferida pela caixa, com o aviso (199, 3). O fundo que cobre o
             # canvas inteiro nao tem borda para conferir e fica sem aviso; a figura de fundo tambem (n 202)
             if sem and not de_fundo and (x['papel'] == 'base' or coberta < (1.0 - AREA_IGUAL) * W * H):
                 avisos.append({'codigo': 'forma_conferida_pela_caixa', 'elemento': k})
@@ -545,9 +544,9 @@ def extrair_modelo(referencia, elementos, *, intencoes=(), grupos=(), silhuetas=
         n_eixo = EIXOS.index(eixo)
         for membros in u.grupos(moveis):
             caixa = _uniao([els[k]['caixa'] for k in membros])
-            # a ancora sai do que nao sangra no bloco (revisao da 0.10.0): a base que sangra e que o DA juntou ao grupo
-            # (a faixa verde com a assinatura) tem a altura inteira do arquivo e levaria a ancora ao centro; ela segue
-            # o conteudo do grupo e cresce depois so o necessario para continuar sangrando (_sangrar_movel)
+            # a ancora sai do que nao sangra no bloco: a base que sangra e que o DA juntou ao grupo (a faixa verde com a
+            # assinatura) tem a altura inteira do arquivo e levaria a ancora ao centro; ela segue o conteudo do grupo e
+            # cresce depois so o necessario para continuar sangrando (_sangrar_movel)
             soltos = [k for k in membros if not any(els[k]['sangra'].values())]
             caixa_ancora = _uniao([els[k]['caixa'] for k in soltos]) if soltos else caixa
             intencao = next((i for i in intencoes if i.get('eixo') == eixo and
@@ -610,9 +609,9 @@ def extrair_modelo(referencia, elementos, *, intencoes=(), grupos=(), silhuetas=
                     relacoes.append({'id': 'alinhados:%s:%s:%s:%s' % (a, b, eixo, linha), 'tipo': 'alinhados',
                                      'elementos': [a, b], 'eixo': eixo, 'linha': linha})
     relacoes.sort(key=lambda r: (TIPOS.index(r['tipo']), r['id']))
-    # o conteudo que fica sobre a caixa de uma forma sem desenho (revisao da 0.10.0): a caixa nao diz se ele esta no
-    # branco ou na tinta, e a copia nunca sai "igual" sem conferir isso (o job sem silhueta deixava a assinatura 60 px
-    # dentro do azul no 1080x1600 com o selo "Igual ao seu")
+    # o conteudo que fica sobre a caixa de uma forma sem desenho: a caixa nao diz se ele esta no branco ou na tinta, e a
+    # copia nunca sai "igual" sem conferir isso: no job sem silhueta, a assinatura podia ficar dentro do azul com o selo
+    # "Igual ao seu"
     sem_desenho = []
     for a in avisos:
         k = a['elemento']
@@ -694,7 +693,7 @@ def _colocar_base(modelo, est, k):
     x = modelo['elementos'][k]
     origem, destino = _ponto_fixo(modelo, est, k)
     modo = modelo['bases'][k]['modo']
-    # o lado que sangra e medido na caixa que o render mostra (o recorte, etapa E4), senao no asset
+    # o lado que sangra e medido na caixa que o render mostra (o recorte), senao no asset
     corte = x.get('recorte') or x['caixa_asset']
     esc = _crescimento(corte, x['sangra'], origem, destino, est['s'], est['W'], est['H'])
     if esc is None:
@@ -716,7 +715,7 @@ def _colocar_base(modelo, est, k):
 
 def _sangrar_movel(modelo, est, k):
     """O elemento de cena que anda como conteudo (o do grupo do DA) e sangrava no aprovado continua sangrando (199,
-    2): cresce em volta do centro dele so o necessario para voltar a chegar a borda (etapa E4: o circulo do packshot
+    2): cresce em volta do centro dele so o necessario para voltar a chegar a borda (o circulo do packshot
     alinhado na base, cuja caixa ficaria 2 px acima dela na copia, com o corte do KV a vista)."""
     x = modelo['elementos'][k]
     if x['conteudo'] or not any(x['sangra'].values()):
@@ -764,9 +763,9 @@ def escala_unica(quadros_m, quadros_r, teto=True):
     usa a mesma conta, sem o teto (teto=False; decisao 242): ali o conteudo cresce na razao das margens."""
     s = min(_lado(quadros_m['margem'], 'x') / _lado(quadros_r['margem'], 'x'),
             _lado(quadros_m['margem'], 'y') / _lado(quadros_r['margem'], 'y'))
-    # s nunca passa de 1 dentro da familia (199, 1; revisao da 0.10.0): o arquivo de edicao e o maior em area, mas a
-    # area segura dele pode apertar o quadro mais que a do membro, e a razao dos quadros passaria de 1. Nada amplia
-    # alem do que o DA viu: a sobra fica nos eixos
+    # s nunca passa de 1 dentro da familia (199, 1): o arquivo de edicao e o maior em area, mas a area segura dele pode
+    # apertar o quadro mais que a do membro, e a razao dos quadros passaria de 1. Nada amplia alem do que o DA viu: a
+    # sobra fica nos eixos
     return min(s, 1.0) if teto else s
 
 
@@ -854,7 +853,7 @@ def _seguir_hospedes(modelo, est, movidos):
 
 
 def _protecao(modelo, est):
-    """O conteudo nunca muda de fundo (desenho 4, 2.6): quando a ancora o leva para cima da tinta de uma forma de que
+    """O conteudo nunca muda de fundo: quando a ancora o leva para cima da tinta de uma forma de que
     estava livre, ou o tira de dentro dela, o bloco volta a posicao rigida em relacao aquela forma, se ali todas as
     relacoes de fundo dele valem e nada novo quebra. Registro ancora_desfeita_pelo_fundo."""
     tentados = []
@@ -980,7 +979,7 @@ def _bissecao(ok, fim):
 
 
 def escolher(candidatos):
-    """O candidato de menor custo; no empate (ao arredondamento da conta), F1, F2, F3 (resposta 1 do Duda)."""
+    """O candidato de menor custo; no empate (ao arredondamento da conta), F1, F2, F3."""
     if not candidatos:
         return None
     return min(candidatos, key=lambda c: (round(c['custo'], CASAS_CUSTO), AJUSTES.index(c['tipo'])))
@@ -1077,9 +1076,8 @@ def _candidatos(modelo, est, r, quebradas, pisos, escala_min):
                                                'px': sinal * t, 'frase': _frase_f1(modelo, spec, k, t)}})
         # F3: diminuir o bloco em volta da ancora, ate o piso
         forte = next(g for g in modelo['fortes'] if k in g)
-        # o piso vale sobre o tamanho copiado, e nao sobre o atual (revisao da 0.10.0): o F3 que vem depois de outro
-        # no mesmo bloco so diminui o que falta ate o piso, e o produto dos dois nunca fica abaixo de escala_min nem
-        # do piso da 133
+        # o piso vale sobre o tamanho copiado, e nao sobre o atual: o F3 que vem depois de outro no mesmo bloco so
+        # diminui o que falta ate o piso, e o produto dos dois nunca fica abaixo de escala_min nem do piso da 133
         red = est.get('reducao') or {}
         f_min = max(max(float(escala_min), float((pisos or {}).get(m, 0.0))) / red.get(m, 1.0) for m in forte)
         if f_min < 1.0 - IGUAL:
@@ -1180,15 +1178,15 @@ def ajustar_minimo(modelo, colocado, *, pisos=None, escala_min=None, crescimento
         quebradas.append({'relacao': r['id'], 'tipo': r['tipo'], 'elementos': list(r['elementos']), 'valor_px': valor,
                           'frase': _frase_pedido(modelo, r, valor)})
     # a forma sem desenho com conteudo sobre a caixa dela: a relacao nao foi conferida, e o arquivo pede o olhar do DA
-    # (revisao da 0.10.0; nada calado). Nada mudou de lugar por isso: o valor e 0 px
+    # (nada calado). Nada mudou de lugar por isso: o valor e 0 px
     for x in modelo.get('sem_desenho') or []:
         quebradas.append({'relacao': 'sem_desenho:%s' % x['base'], 'tipo': 'sem_desenho',
                           'elementos': list(x['conteudos']) + [x['base']], 'valor_px': 0.0,
                           'frase': _frase_sem_desenho(modelo, x['base'], x['conteudos'])})
-    # a forma que precisou crescer alem de derivacao.familia_crescimento_max para continuar sangrando (resposta do
-    # Duda em 18/11): o layout fica como a copia deu, e o arquivo pede o olhar do DA. Vale para a base e para a forma
-    # que o DA juntou a um conteudo num grupo (ela anda como movel e cresce em _sangrar_movel). O fundo puro cresce o
-    # quanto precisar para cobrir o arquivo e nunca entra
+    # a forma que precisou crescer alem de derivacao.familia_crescimento_max para continuar sangrando: o layout fica
+    # como a copia deu, e o arquivo pede o olhar do DA. Vale para a base e para a forma que o DA juntou a um conteudo
+    # num grupo (ela anda como movel e cresce em _sangrar_movel). O fundo puro cresce o quanto precisar para cobrir o
+    # arquivo e nunca entra
     cresc_max = float(limites.valor('derivacao.familia_crescimento_max') if crescimento_max is None
                       else crescimento_max)
     for k in modelo['ordem']:

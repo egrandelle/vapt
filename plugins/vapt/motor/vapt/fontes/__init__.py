@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Fontes do job (M2): a entrada entrada/fontes/, a conferencia contra o arquivo enviado e a segunda passada do laudo.
+"""Fontes do job: a entrada entrada/fontes/, a conferencia contra o arquivo enviado e a segunda passada do laudo.
 
 A agencia envia o arquivo de cada fonte usada no PSD (decisoes-v1.md, arquitetura 1), em OTF, TTF, TTC, WOFF ou
 WOFF2 (arquitetura 14). Variable font, Type 1 e pacote ficam de fora. O arquivo e lido so no processo filho
@@ -95,7 +95,7 @@ def _contagens(conf):
 
 def bloqueio_da_conferencia(conf):
     """O bloqueio que a fase fontes grava no estado para esta conferencia (como job.nucleo._bloqueio_do_envelope), ou
-    None sem bloqueio. Usado pelo ato da tela que refaz a conferencia no proprio processo (texto como imagem, 0.9.1)."""
+    None sem bloqueio. Usado pelo ato da tela que refaz a conferencia no proprio processo (texto como imagem)."""
     from vapt.fontes import conferencia
     bloqueio, contagens = _contagens(conf)
     if not bloqueio:

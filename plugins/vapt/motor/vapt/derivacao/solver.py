@@ -17,9 +17,9 @@ das medias, depois o das fracas. O Cassowary aproxima essa ordem com pesos (1e6,
 fraca nunca vence uma media, qualquer que seja o tamanho do elemento ou do formato. A obrigatoria que nao fecha com as anteriores, na ordem acima, e a que
 volta ao DA, com o nome e a fonte.
 
-O problema e o do Cassowary, resolvido pelo HiGHS (scipy.optimize.linprog), e nao pelo kiwisolver: no corpus do M5 o
-kiwisolver 1.5.1 (e o 1.4.9) abortou o processo inteiro em parte das solucoes (um erro interno que a biblioteca nao
-converte em excecao, sem como recuperar), e o resultado dele variava de um processo para outro conforme o endereco
+O problema e o do Cassowary, resolvido pelo HiGHS (scipy.optimize.linprog), e nao pelo kiwisolver: no corpus, o
+kiwisolver 1.5.1 (e o 1.4.9) derruba o processo inteiro em parte das solucoes (um erro interno que a biblioteca nao
+converte em excecao, sem como recuperar), e o resultado dele muda de um processo para outro conforme o endereco
 das variaveis na memoria. Cuidados numericos: posicoes em unidades do maior lado do formato; peso unico por restricao
 dentro da forca (perturbacao), para o otimo ser unico; o vertice e refeito pelas restricoes ativas (minimos
 quadrados) e arredondado no nucleo, para o resultado ser o mesmo em todo processo.
@@ -46,7 +46,7 @@ CONFERE = 1e-9  # numero-neutro: folga numerica do vertice refeito contra as obr
 # A diferenca de proposito com o "conteudo" da tela fica registrada em decisoes-v1.md, item 232 (7).
 def conteudo_da_derivacao(e):
     """Conteudo da peca para a derivacao: texto, marca e sujeito (decisoes-v1.md, 96), e o indeterminado com tinta (o
-    DA nao disse o que e: pode ser um logo; revisao 2 do M5, B4).
+    DA nao disse o que e: pode ser um logo).
 
     Entra o elemento de classe texto ou marca e o de funcao sujeito ou indeterminado. O "conteudo" da tela
     (CONTEUDO_DA_TELA, em vapt.vocabulario.funcoes_de_camada) tem so as funcoes de texto e de marca. A diferenca e de
@@ -56,8 +56,8 @@ def conteudo_da_derivacao(e):
 
 
 def objeto_solto(e):
-    """Elemento de base que e objeto na peca (rodada 3 do M5): opaco, nao sangra em lado nenhum e nao e veu. Ele nao
-    e conteudo (decisoes-v1.md, 96), mas o conteudo nao pode passar a cobri-lo nem ser coberto por ele: entra no "nao
+    """Elemento de base que e objeto na peca: opaco, nao sangra em lado nenhum e nao e veu. Ele nao e conteudo
+    (decisoes-v1.md, 96), mas o conteudo nao pode passar a cobri-lo nem ser coberto por ele: entra no "nao
     sobrepor" e na colisao contra o conteudo (os icones de grafismo do KV de produto)."""
     return e.get('classe') == 'base' and e.get('funcao') not in ('veu_de_legibilidade', 'sujeito') and \
         bool(e.get('opaco')) and not any((e.get('sangra') or {}).values())
@@ -150,7 +150,7 @@ def alinhamentos(elementos, tol):
             fim = abs(ca[k1] - cb[k1]) <= tol
             if inicio:
                 saida.append((eixo, 'inicio', i, j))
-            if not (inicio and fim) and abs((ca[k0] + ca[k1]) - (cb[k0] + cb[k1])) <= 2 * tol:  # numero-neutro: soma das bordas e o dobro do centro
+            if not (inicio and fim) and abs((ca[k0] + ca[k1]) - (cb[k0] + cb[k1])) <= 2 * tol:  # a soma vale 2 centros
                 saida.append((eixo, 'centro', i, j))
             if fim:
                 saida.append((eixo, 'fim', i, j))
@@ -187,7 +187,7 @@ def _vertice(lineares, valores, n):
 
 def _matrizes(obrigatorias, n, extra=0):
     """As linhas das obrigatorias, esparsas ({coluna: coeficiente}, sem os zeros): a largura (n + extra) vem do vetor
-    de custo no linprog (_linprog_aqui). A matriz densa custava a maior parte do tempo do linprog so para ser varrida
+    de custo no linprog (_linprog_aqui). A matriz densa leva a maior parte do tempo do linprog so para ser varrida
     de volta a esparsa pelo scipy; o programa que o HiGHS recebe e o mesmo."""
     A_ub, b_ub, A_eq, b_eq = [], [], [], []
     for forma, op, _r in obrigatorias:
@@ -216,8 +216,8 @@ class _Linhas:
     def mais(self, linhas):
         for linha in linhas:
             termos = linha if isinstance(linha, dict) else {i: float(c) for i, c in enumerate(linha) if c}
-            # a linha inteira de uma vez (as mesmas colunas e valores, na mesma ordem): o append por termo custava
-            # mais que o resto
+            # a linha inteira de uma vez (as mesmas colunas e valores, na mesma ordem): o append por termo custa mais
+            # que o resto
             ks = sorted(termos)
             self.cols += ks
             self.dados += map(termos.__getitem__, ks)
@@ -246,8 +246,9 @@ def _esparsa(linhas, ncol):
 # trabalho, e o desmonta num callback TLS quando esse fio termina, com o loader lock do Windows preso. Sob carga, um fio
 # de trabalho gira para sempre nesse callback (100% de um nucleo) e nenhum fio do processo nasce nem termina mais; as
 # vezes o desmonte acaba em access violation. A tela roda cada pedido HTTP num fio novo, que termina depois de derivar:
-# era o travamento intermitente do Salvar e seguir (o pedido seguinte preso no Thread.start, o parar no shutdown). Por
-# isso todo programa linear roda num unico fio dedicado, daemon, que nunca termina (morre com o processo, sem desmonte).
+# sem o fio dedicado, o Salvar e seguir trava de vez em quando (o pedido seguinte preso no Thread.start, o parar no
+# shutdown). Por isso todo programa linear roda num unico fio dedicado, daemon, que nunca termina (morre com o processo,
+# sem desmonte).
 _PEDIDOS_HIGHS = queue.Queue()
 _TRAVA_FIO_HIGHS = threading.Lock()
 _fio_highs = None
@@ -304,14 +305,14 @@ def _resolver_lp(obrigatorias, suaves, n):
     if not _cabe(obrigatorias, n):
         baixo, alto = 0, len(obrigatorias)
         while alto - baixo > 1:
-            meio = (baixo + alto) // 2  # numero-neutro: bissecao
+            meio = (baixo + alto) // 2
             if _cabe(obrigatorias[:meio], n):
                 baixo = meio
             else:
                 alto = meio
         raise NaoFecha(obrigatorias[alto - 1][2])
     m = len(suaves)
-    A_ub, b_ub, A_eq, b_eq = _matrizes(obrigatorias, n, 2 * m)  # numero-neutro: erro para mais e para menos
+    A_ub, b_ub, A_eq, b_eq = _matrizes(obrigatorias, n, 2 * m)  # erro para mais e para menos
     for k, (forma, _forca, _peso, op) in enumerate(suaves):
         # a linha esparsa, como em _matrizes
         linha = {i: float(c) for i, c in forma.termos.items() if c}
@@ -325,7 +326,7 @@ def _resolver_lp(obrigatorias, suaves, n):
         linha[n + k], linha[n + m + k] = 1.0, -1.0
         A_eq.append(linha)
         b_eq.append(-forma.const)
-    limites_vars = [(None, None)] * n + [(0, None)] * (2 * m)  # numero-neutro: idem
+    limites_vars = [(None, None)] * n + [(0, None)] * (2 * m)
     # as linhas ficam montadas entre as forcas: so o otimo preso entra a cada uma
     A_ub, A_eq = _Linhas(A_ub), _Linhas(A_eq)
     r = None
@@ -334,7 +335,7 @@ def _resolver_lp(obrigatorias, suaves, n):
         pesos = [p if f == forca else 0.0 for _x, f, p, _op in suaves]
         if not any(pesos):
             continue
-        c = [0.0] * n + pesos * 2  # numero-neutro: erro para mais e para menos
+        c = [0.0] * n + pesos * 2  # erro para mais e para menos
         novo = _linprog(c, A_ub, b_ub, A_eq, b_eq, limites_vars)
         if novo.status != 0:
             if r is None:
@@ -347,7 +348,7 @@ def _resolver_lp(obrigatorias, suaves, n):
         A_ub.mais([{i: float(x) for i, x in enumerate(c) if x}])
         b_ub.append(float(r.fun) + FOLGA_DO_OTIMO * (1.0 + abs(float(r.fun))))
     if r is None:
-        r = _linprog([0.0] * (n + 2 * m), A_ub, b_ub, A_eq, b_eq, limites_vars)  # numero-neutro: idem
+        r = _linprog([0.0] * (n + 2 * m), A_ub, b_ub, A_eq, b_eq, limites_vars)
         if r.status != 0:
             raise NaoFecha({'nome': 'otimo_sem_solucao', 'forca': 'obrigatoria', 'fonte': FONTE_MESTRE, 'elementos': []})
     return [float(x) for x in r.x[:n]]
@@ -371,7 +372,7 @@ def resolver(elementos, mestre, formato, areas, regras, pisos=None, fundo=()):
     s_min = limites.valor('derivacao.escala_min')
     U = max(W, H)
     Wu, Hu = W / U, H / U
-    n = 3 * len(elementos)  # numero-neutro: x, y e s por elemento
+    n = 3 * len(elementos)  # x, y e s por elemento
     restricoes, lineares = [], []
     obrigatorias, suaves = [], []
 
@@ -379,9 +380,9 @@ def resolver(elementos, mestre, formato, areas, regras, pisos=None, fundo=()):
 
     def caixa(i):
         # uma vez por elemento: as formas so dependem dele e de U, e nada altera uma Lin depois de criada (as operacoes
-        # devolvem outra); os pares de elementos pediam a mesma caixa centenas de vezes
+        # devolvem outra); os pares de elementos pedem a mesma caixa centenas de vezes
         if i not in formas_caixa:
-            x, y, s = Lin({3 * i: 1.0}), Lin({3 * i + 1: 1.0}), Lin({3 * i + 2: 1.0})  # numero-neutro: posicoes das variaveis
+            x, y, s = Lin({3 * i: 1.0}), Lin({3 * i + 1: 1.0}), Lin({3 * i + 2: 1.0})
             c = elementos[i]['caixa']
             w0, h0 = (c[2] - c[0]) / U, (c[3] - c[1]) / U
             formas_caixa[i] = (x, y, x + s * w0, y + s * h0)
@@ -392,7 +393,7 @@ def resolver(elementos, mestre, formato, areas, regras, pisos=None, fundo=()):
     def escala(i):
         # uma vez por elemento, como a caixa
         if i not in formas_escala:
-            formas_escala[i] = Lin({3 * i + 2: 1.0})  # numero-neutro: posicao da variavel s
+            formas_escala[i] = Lin({3 * i + 2: 1.0})
         return formas_escala[i]
 
     def obrigatoria(nome, forma, op, fonte, elems):
@@ -450,8 +451,8 @@ def resolver(elementos, mestre, formato, areas, regras, pisos=None, fundo=()):
     for i, e in enumerate(elementos):
         x0, y0, _x1, _y1 = caixa(i)
         # membro do bloco que estava inteiro no canvas (ou e texto ou marca) continua inteiro: dentro da area util, e
-        # o texto e a marca dentro da area segura (revisao 2 do M5, A3). Entra depois da sangria: quando o bloco que
-        # sangra nao deixa o membro inteiro, e esta a obrigatoria que volta ao DA
+        # o texto e a marca dentro da area segura. Entra depois da sangria: quando o bloco que sangra nao deixa o membro
+        # inteiro, e esta a obrigatoria que volta ao DA
         for mb_ in e.get('membros_caixas') or []:
             mx0, my0, mx1, my1 = membro_no_formato(e, mb_, x0, y0, escala(i), U)
             lim_m, fonte_m = list(util), [fonte_util] * 4
@@ -469,7 +470,7 @@ def resolver(elementos, mestre, formato, areas, regras, pisos=None, fundo=()):
                 obrigatoria('%s_%s:%s:%d' % (nome, lado, e['id'], mb_['raiz']), forma, op, fonte_m[k], [e['id']])
     for (i, a), (j, b) in itertools.combinations(enumerate(elementos), 2):
         # nao sobrepor entre conteudo, e entre conteudo e objeto solto: luz, veu e cena que sangra nao empurram conteudo
-        # (decisoes-v1.md, 96; rodada 3)
+        # (decisoes-v1.md, 96)
         if not par_que_nao_sobrepoe(a, b) or a['id'] in fundo or b['id'] in fundo:
             continue
         opcoes = _disjuntas(a['caixa'], b['caixa'], 0.0)
@@ -492,7 +493,7 @@ def resolver(elementos, mestre, formato, areas, regras, pisos=None, fundo=()):
         for i, j in zip(idx, idx[1:]):
             outra('razao_de_corpo:%s:%s' % (elementos[i]['id'], elementos[j]['id']), escala(i) - escala(j), 'strong',
                   FONTE_SINTESE, [elementos[i]['id'], elementos[j]['id']])
-    # grupos por eixo (rodada 3): elementos presos um ao outro por alinhamento ou proximidade andam por uma ancora so
+    # grupos por eixo: elementos presos um ao outro por alinhamento ou proximidade andam por uma ancora so
     grupo = {'x': list(range(len(elementos))), 'y': list(range(len(elementos)))}
 
     def raiz_g(eixo, k):
@@ -512,8 +513,8 @@ def resolver(elementos, mestre, formato, areas, regras, pisos=None, fundo=()):
         mi, mj = elementos[i]['caixa'], elementos[j]['caixa']
         # a diferenca da mestre (dentro da tolerancia) vai na escala media dos dois: a mestre continua satisfazendo, e
         # dois elementos de mesma escala alinhados nas duas bordas com um px de diferenca nao prendem a escala na
-        # proporcao do formato (rodada 3: no 2048x720 isso prendia os textos em largura do formato / largura da mestre)
-        fator = (escala(i) + escala(j)) * (1.0 / U / 2.0)  # numero-neutro: media das duas escalas
+        # proporcao do formato (no 2048x720, isso prendia os textos em largura do formato / largura da mestre)
+        fator = (escala(i) + escala(j)) * (1.0 / U / 2.0)
         if tipo == 'inicio':
             forma = ci[k0] - cj[k0] - fator * (mi[k0] - mj[k0])
         elif tipo == 'fim':
@@ -542,7 +543,7 @@ def resolver(elementos, mestre, formato, areas, regras, pisos=None, fundo=()):
             if e['classe'] in CLASSES_AREA_SEGURA:
                 minimo = min(r_min * min(W, H), na_mestre * contain) / U
                 obrigatoria('margem_minima_%s:%s' % (lado, e['id']), dist - minimo, 'ge', fonte_min, [e['id']])
-    # proximidade da mestre (rodada 3): conteudo e objeto solto, empilhados e perto um do outro na mestre, mantem a
+    # proximidade da mestre: conteudo e objeto solto, empilhados e perto um do outro na mestre, mantem a
     # distancia da mestre, na escala media dos dois (forte)
     perto = limites.valor('derivacao.proximidade_max') * min(Wm, Hm)
     for (i, a), (j, b) in itertools.combinations(enumerate(elementos), 2):
@@ -560,7 +561,7 @@ def resolver(elementos, mestre, formato, areas, regras, pisos=None, fundo=()):
                 gap = q_[k0] - p_[k1]
                 if 0 <= gap <= perto:
                     fp, fq = caixa(pi), caixa(qi)
-                    forma = fq[k0] - fp[k1] - (escala(pi) + escala(qi)) * (gap / U / 2.0)  # numero-neutro: media das duas escalas
+                    forma = fq[k0] - fp[k1] - (escala(pi) + escala(qi)) * (gap / U / 2.0)
                     outra('proximidade_%s:%s:%s' % (eixo, elementos[pi]['id'], elementos[qi]['id']), forma, 'strong',
                           FONTE_MESTRE, [elementos[pi]['id'], elementos[qi]['id']])
                     juntar_g(eixo, pi, qi)
@@ -570,7 +571,7 @@ def resolver(elementos, mestre, formato, areas, regras, pisos=None, fundo=()):
         return (c[2] - c[0]) * (c[3] - c[1])
 
     # o grupo de elementos presos (alinhados, ou conteudo e objeto solto proximos) anda por uma ancora so, naquele eixo:
-    # com a borda ou a distancia presa, as ancoras dos outros so prenderiam a escala do grupo (rodada 3). Vale a do
+    # com a borda ou a distancia presa, as ancoras dos outros so prenderiam a escala do grupo. Vale a do
     # maior membro
     principal = {}
     for eixo in ('x', 'y'):
@@ -578,7 +579,7 @@ def resolver(elementos, mestre, formato, areas, regras, pisos=None, fundo=()):
         for k in range(len(elementos)):
             membros.setdefault(raiz_g(eixo, k), []).append(k)
         for ks in membros.values():
-            # a ancora que o DA deu ao proprio elemento vale sobre a da funcao (revisao 3, M1): entre os membros com
+            # a ancora que o DA deu ao proprio elemento vale sobre a da funcao: entre os membros com
             # ancora propria naquele eixo, o maior; sem nenhum, o maior do grupo
             ex = 0 if eixo == 'x' else 1
             proprias = [k for k in ks if (elementos[k].get('ancora_explicita') or (False, False))[ex]]
@@ -632,7 +633,7 @@ def resolver(elementos, mestre, formato, areas, regras, pisos=None, fundo=()):
             gap, j = melhor
             fa, fb = caixa(i), caixa(j)
             dist = fb[k0] - fa[k1]
-            media = (escala(i) + escala(j)) * (gap / U / 2.0)  # numero-neutro: media das duas escalas
+            media = (escala(i) + escala(j)) * (gap / U / 2.0)
             ids = [elementos[i]['id'], elementos[j]['id']]
             obrigatoria('distancia_minima_entre_conteudo:%s:%s:%s' % (eixo, ids[0], ids[1]), dist - media * piso_d, 'ge',
                         fonte_d, ids)
@@ -672,13 +673,12 @@ def resolver(elementos, mestre, formato, areas, regras, pisos=None, fundo=()):
     refeito = _vertice(lineares, valores, n)
     if refeito is not None:
         valores = refeito
-    # quanto cada ancora ficou de fora, em px do formato (revisao 3, M1): a ancora que uma forca maior venceu nao
-    # some em silencio
+    # quanto cada ancora ficou de fora, em px do formato: a ancora que uma forca maior venceu nao some em silencio
     for r, forma in formas_ancora:
         r['medidas'] = {'desvio_px': round(abs(forma.valor(valores)) * U, 2) + 0.0}
     caixas, escalas = [], []
     for i, e in enumerate(elementos):
-        x, y, s = valores[3 * i] * U, valores[3 * i + 1] * U, valores[3 * i + 2]  # numero-neutro: posicoes das variaveis
+        x, y, s = valores[3 * i] * U, valores[3 * i + 1] * U, valores[3 * i + 2]
         c = e['caixa']
         caixas.append([x, y, x + s * (c[2] - c[0]), y + s * (c[3] - c[1])])
         escalas.append(s)

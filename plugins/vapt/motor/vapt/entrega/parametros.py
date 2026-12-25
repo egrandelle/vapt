@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Parametros de entrega do job (parametros-entrega/1): o que o DA decide por formato ate a tela do M7.
+"""Parametros de entrega do job (parametros-entrega/1): o que o DA decide por formato na entrega.
 
     vapt parametros-entrega --job <pasta> --formato <id> [--rotacao-sentido horario|anti_horario]
         [--condicao hospedado|por_tag|tag_carga_inicial|tag_carga_posterior] [--cor-de-achatamento #rrggbb]
         [--borda-1px sim|nao] [--limpar <campo> ...]
 
-Campos (decisoes-v1.md, 137 e 139, e o bloco de parametros do M6):
+Campos (decisoes-v1.md, 137 e 139):
   - rotacao_sentido: o sentido do giro confirmado com o veiculo, so nos formatos que o briefing gira 90 ou 270 graus
     (nº 139; em 0 e 180 graus o sentido nao importa, e o pedido e recusado);
   - condicao: a condicao do teto de peso (nº 137). Quando a folha confirmada do formato tem teto condicional, so as
@@ -16,10 +16,10 @@ Campos (decisoes-v1.md, 137 e 139, e o bloco de parametros do M6):
 So parte do DA, como o aprovar: o handler (vapt.entrega) pede o Disparo de vapt.humano.exigir
 ('parametros-entrega'), mostra o antes e o depois de cada campo e pede o sim digitado; gravar() confere o Disparo e
 grava com a trava do job, com confirmado_por do Disparo (meio terminal). O sentido do giro tambem sai da janela de
-aprovar da tela (M7b, B4: vapt.tela.ato_aprovar), com o Disparo da tela do parametros-entrega e a mesma
+aprovar da tela (vapt.tela.ato_aprovar), com o Disparo da tela do parametros-entrega e a mesma
 confirmacao do DA que aprova (gravar_formatos; meio tela, ou medicao com origem fixture_de_teste no modo de teste). O motor recusa o comando sem console do DA;
-a escrita direta do arquivo pelo Claude so a instrucao das skills segura (decisao n 226, 03/12/2026: o gancho
-PreToolUse saiu; risco declarado); ler() so confere o contrato, e confirmado_por nao prova quem gravou (risco residual
+a escrita direta do arquivo pelo Claude so a instrucao das skills segura (decisao n 226: nenhum gancho a
+barra; risco declarado); ler() so confere o contrato, e confirmado_por nao prova quem gravou (risco residual
 declarado em docs/contrato.md, 27.12).
 
 O arquivo nao entra no cabecalho do briefing nem nos padroes de fase (teste). Giro, achatamento e borda entram nos
@@ -167,7 +167,7 @@ def gravar(pasta, formato, valores, limpar, *, disparo):
 
 def gravar_formatos(pasta, pedidos, *, disparo):
     """O gravar de varios formatos com um Disparo so ({formato: (valores, limpar)}): a janela de aprovar da tela grava
-    o sentido do giro de cada formato marcado com a mesma confirmacao do DA (M7b, B4). Tudo e conferido antes de gravar:
+    o sentido do giro de cada formato marcado com a mesma confirmacao do DA. Tudo e conferido antes de gravar:
     um formato recusado (ErroParametros) nao grava nenhum. confirmado_por leva o meio e a origem do Disparo (o do modo de
     teste da tela, fixture_de_teste, o portao da entrega recusa)."""
     humano.conferir(disparo, 'parametros-entrega', consumir=True)

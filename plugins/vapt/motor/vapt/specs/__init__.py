@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Specs do veiculador em 4 niveis (M3) e o validador de arquivo (arquitetura-v1.md, 4.8 e 5.5).
+"""Specs do veiculador em 4 niveis e o validador de arquivo (arquitetura-v1.md, 4.8 e 5.5).
 
 Comandos:
     vapt spec importar --job <pasta>         fase "specs": le as folhas de entrada/specs/ no filho isolado e grava
@@ -20,7 +20,7 @@ from pathlib import Path
 from vapt import arquivos_do_job, caminhos_do_job, contratos
 from vapt.resultado import Codigo, Resultado
 
-# 0.9.2: sem folha, o DA escreve os formatos na tela (vapt.specs.digitados)
+# sem folha, o DA escreve os formatos na tela (vapt.specs.digitados)
 O_QUE_FAZER_SEM_FOLHAS = ('O job não tem folha de spec. O DA escreve a largura e a altura de cada formato na tela do '
                           'Vapt, no passo 1, em Valores de spec, ou traz as folhas (PDF, HTML salvo, CSV ou texto do '
                           'e-mail) e pede ao Claude para acrescentá-las ao job (/vapt:continuar).')
@@ -28,7 +28,7 @@ O_QUE_FAZER_PENDENTE = ('O rascunho das specs está em specs/rascunho.json. Nenh
                         'valores e escolher a leitura onde as fontes divergem são cliques dele na tela do Vapt. '
                         'Peça ao Claude para abrir a tela do job (/vapt:continuar).')
 # a página sem texto de uma folha (o recorte) ainda não tem botão na tela (tela/estado.py, faltam): o texto não promete
-# um clique que o DA não acha e segue o estilo de humano.O_QUE_FAZER_SEM_BOTAO (M7c, ajuste terminal-2)
+# um clique que o DA não acha e segue o estilo de humano.O_QUE_FAZER_SEM_BOTAO
 O_QUE_FAZER_RECORTES = (' Uma folha tem página sem texto, e os valores dela ainda não têm botão na tela. Por enquanto, '
                         'o DA traz a mesma folha com texto (PDF com camada de texto, HTML salvo, CSV ou texto do '
                         'e-mail) e pede ao Claude para acrescentá-la ao job (/vapt:continuar).')

@@ -19,7 +19,7 @@ from vapt.vocabulario import origem_do_disparo as vori
 
 def familia_sem_confirmacao(briefing, formato, *, so_do_da=True):
     """True quando o formato nao esta numa familia confirmada nas composicoes do briefing (a metade do briefing de
-    vapt.entrega.portao.conferir_familia). so_do_da falso e o render (03/12, decisao do Duda: o render nao faz arte
+    vapt.entrega.portao.conferir_familia). so_do_da falso e o render (decisao 225: o render nao faz arte
     de familia nao confirmada), com as excecoes dele: a confirmacao do modo de teste vale, e o briefing sem as
     familias da tela (sem composicoes) nao tem familia a confirmar."""
     from vapt.derivacao import galeria as mg
@@ -27,7 +27,7 @@ def familia_sem_confirmacao(briefing, formato, *, so_do_da=True):
     if comps is None:
         return so_do_da
     comp = next((c for c in comps if formato in c['formatos']), None)
-    # so a dada na galeria de agora (decisoes-v1.md, n 218, 7: a do job gravado antes da 0.19.4 pede outra)
+    # so a dada na galeria de agora (decisoes-v1.md, n 218, 7: a dada noutra galeria ou sem a chave dela pede outra)
     conf = (comp or {}).get('confirmacao') or {}
     if comp is None or not comp['confirmada'] or not mg.confirmacao_da_galeria_de_agora(conf):
         return True
@@ -39,10 +39,10 @@ def familia_sem_confirmacao(briefing, formato, *, so_do_da=True):
 def proposta_sem_confirmacao(pasta, formato):
     """True quando derivacao/<formato>.json e a versao da galeria ou a copia do arquivo de edicao (decisao 199) de uma
     familia sem confirmacao (proposta.confirmada falso). A entrega (vapt.entrega.portao.conferir_familia) e o render
-    (vapt.render.execucao e vapt.tela.ato_render; 03/12, o render nao faz arte de familia nao confirmada) usam a mesma
-    regra, com a de familia_sem_confirmacao. Sem derivacao legivel, ou na derivacao que nao e proposta (o briefing
-    sem as familias da tela), False. A confirmacao do modo de teste conta aqui (a proposta a leva): a entrega a recusa
-    a parte, pela origem gravada no briefing."""
+    (vapt.render.execucao e vapt.tela.ato_render; decisao 225, o render nao faz arte de familia nao confirmada) usam a
+    mesma regra, com a de familia_sem_confirmacao. Sem derivacao legivel, ou na derivacao que nao e proposta (o briefing
+    sem as familias da tela), False. A confirmacao do modo de teste conta aqui (a proposta a leva): a entrega a recusa a
+    parte, pela origem gravada no briefing."""
     try:
         d = arquivos_do_job.ler_derivacao(pasta, formato)
     except contratos.ErroContrato:

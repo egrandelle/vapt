@@ -36,8 +36,8 @@ ARQUIVO_LEITURA = 'leitura.json'
 # tabelas que o filho le; o resto do arquivo nunca e decodificado (contornos ficam como bytes, sem uso)
 TABELAS_OBRIGATORIAS = ('head', 'hhea', 'maxp', 'cmap', 'name')
 # name IDs da tabela name (especificacao OpenType, fato do formato)
-NOME_COPYRIGHT, NOME_FAMILIA, NOME_ESTILO, NOME_ID_UNICO, NOME_COMPLETO, NOME_VERSAO, NOME_PS = 0, 1, 2, 3, 4, 5, 6  # numero-neutro: name IDs da especificacao OpenType
-NOME_FAMILIA_TIPOGRAFICA, NOME_ESTILO_TIPOGRAFICO = 16, 17  # numero-neutro: name IDs da especificacao OpenType
+NOME_COPYRIGHT, NOME_FAMILIA, NOME_ESTILO, NOME_ID_UNICO, NOME_COMPLETO, NOME_VERSAO, NOME_PS = 0, 1, 2, 3, 4, 5, 6
+NOME_FAMILIA_TIPOGRAFICA, NOME_ESTILO_TIPOGRAFICO = 16, 17
 TAMANHO_CABECALHO_SFNT = 12  # numero-neutro: offset table do sfnt (especificacao OpenType)
 TAMANHO_REGISTRO_TABELA = 16  # numero-neutro: table record do sfnt (especificacao OpenType)
 
@@ -146,7 +146,8 @@ def ler_face(fonte, indice, colecao=None):
                   'versao': _primeiro(nome, NOME_VERSAO)},
         'contornos': 'cff' if 'CFF ' in fonte else ('cff2' if 'CFF2' in fonte else 'glyf'),
         'n_glifos': int(maxp.numGlyphs),
-        'head': {'unidades_por_em': int(head.unitsPerEm), 'revisao': round(float(head.fontRevision), 5),  # numero-neutro: casas do Fixed 16.16
+        # o fontRevision e um Fixed 16.16: 5 casas
+        'head': {'unidades_por_em': int(head.unitsPerEm), 'revisao': round(float(head.fontRevision), 5),
                  'mac_style': int(head.macStyle)},
         'hhea': {'ascender': int(hhea.ascent), 'descender': int(hhea.descent), 'line_gap': int(hhea.lineGap)},
         'os2': None,
@@ -170,15 +171,15 @@ def diretorios_da_colecao(dados):
     inicio do arquivo sem cobrir dado de tabela (os deslocamentos da colecao contam do inicio do arquivo).
     Com isso o processo principal serve a face pedida ao Chromium so copiando bytes, sem parsear a fonte."""
     try:
-        n = struct.unpack('>I', dados[8:12])[0]  # numero-neutro: campo numFonts do cabecalho TTC
-        desl = struct.unpack('>%dI' % n, dados[12:12 + 4 * n])  # numero-neutro: cabecalho TTC
+        n = struct.unpack('>I', dados[8:12])[0]  # campo numFonts do cabecalho TTC
+        desl = struct.unpack('>%dI' % n, dados[12:12 + 4 * n])
     except struct.error:
         raise Recusa('malformada', 'O cabeçalho da coleção de fontes não bate com o tamanho do arquivo.',
                      CodigoFilho.RECUSADO) from None
     out = []
     for o in desl:
         try:
-            n_tab = struct.unpack('>H', dados[o + 4:o + 6])[0]  # numero-neutro: campo numTables da offset table
+            n_tab = struct.unpack('>H', dados[o + 4:o + 6])[0]  # campo numTables da offset table
             tamanho = TAMANHO_CABECALHO_SFNT + TAMANHO_REGISTRO_TABELA * n_tab
             regs = [struct.unpack('>4sIII', dados[o + TAMANHO_CABECALHO_SFNT + TAMANHO_REGISTRO_TABELA * i:
                                                   o + TAMANHO_CABECALHO_SFNT + TAMANHO_REGISTRO_TABELA * (i + 1)])

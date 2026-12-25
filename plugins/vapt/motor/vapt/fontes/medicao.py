@@ -79,7 +79,8 @@ def _estilo(face, prefixo, corpo, ls, run):
     caps = regras.pede_caixa_alta(run)
     return ("font-family:'%s';font-weight:%d;font-style:normal;font-size:%.4fpx;letter-spacing:%.4fpx;"
             "font-kerning:%s;font-variant-ligatures:%s;font-synthesis:none;%s" % (
-                regras.familia_css(prefixo, face['id']), int(face['peso_declarado'] or 400), corpo, ls, kerning, lig,  # numero-neutro: peso normal do CSS
+                # 400 e o peso normal do CSS
+                regras.familia_css(prefixo, face['id']), int(face['peso_declarado'] or 400), corpo, ls, kerning, lig,
                 "font-feature-settings:'cpsp' 1;" if caps else ''))
 
 
@@ -176,19 +177,19 @@ def montar(camadas_texto, pares, faces, prefixo, kerning_manual=False):
     for f in faces:
         if not f.get('servivel', True):
             continue
-        faces_css.append(regras.css_face(prefixo, f['id'], int(f['peso_declarado'] or 400)))  # numero-neutro: peso normal do CSS
+        faces_css.append(regras.css_face(prefixo, f['id'], int(f['peso_declarado'] or 400)))
         amostra = casamento.amostra_da_face(f, AMOSTRA_SONDA)
         if not amostra:
             continue
         pid, did = 'p_%s' % f['id'], 'd_%s' % f['id']
         plano['sondas'][f['id']] = pid
         sondas.append('<div class="p" id="%s" style="font-family:\'%s\';font-weight:%d;font-synthesis:none">%s</div>' % (
-            pid, regras.familia_css(prefixo, f['id']), int(f['peso_declarado'] or 400), html.escape(amostra)))  # numero-neutro: peso normal do CSS
+            pid, regras.familia_css(prefixo, f['id']), int(f['peso_declarado'] or 400), html.escape(amostra)))
         if f.get('familia'):
             # diagnostico (arquitetura-v1.md, 4.2): a familia do arquivo pedida pelo nome, sem @font-face, mostra
             # se ha face instalada com o mesmo nome. So registra; nao entra no portao
             plano['diagnostico'][f['id']] = did
-            estilo = 'font-family:%s;font-weight:%d' % (_css_texto(f['familia']), int(f['peso_declarado'] or 400))  # numero-neutro: peso normal do CSS
+            estilo = 'font-family:%s;font-weight:%d' % (_css_texto(f['familia']), int(f['peso_declarado'] or 400))
             sondas.append('<div class="p" id="%s" style="%s">%s</div>' % (did, html.escape(estilo, quote=True),
                                                                          html.escape(amostra)))
     doc = ('<!doctype html><html><head><meta charset="utf-8"><style>%s\n*{margin:0;padding:0}'
@@ -229,7 +230,7 @@ def ler_larguras(item, larguras):
 
 def _just_da_linha(justificacao, ln):
     """A justificacao da linha: a mesma para todas (texto), ou a de cada linha ({id da linha: justificacao}, o texto
-    com paragrafos de alinhamentos diferentes, 0.12.0)."""
+    com paragrafos de alinhamentos diferentes)."""
     if isinstance(justificacao, dict):
         justificacao = justificacao.get(ln['id'])
     return (justificacao or 'LEFT').upper()
@@ -239,7 +240,7 @@ def bloco_das_linhas(item, larguras, justificacao):
     """{'esq', 'dir'} do avanco da linha mais larga no espaco de texto (sem o espacamento do ultimo caractere, como o
     Photoshop), a partir do ponto de ancora de antes, ou None sem medida. A linha fica onde a justificacao dela a poe,
     como o render a desenha (vapt.texto.regras.ANCORA: o inicio na esquerda e na JUSTIFY_*, o meio no centro, o fim na
-    direita). E a linha que fica no lugar com o alinhamento do DA (0.12.0, derivacao.quebras.desvio): com todas as
+    direita). E a linha que fica no lugar com o alinhamento do DA (derivacao.quebras.desvio): com todas as
     linhas na mesma justificacao ela e o bloco inteiro; no texto misto do KV, so ela fica no lugar (a uniao das linhas
     levaria a mais larga junto). Na mesma largura, a primeira."""
     larga = None
@@ -261,7 +262,7 @@ def tinta_do_bloco(item, larguras, tintas, justificacao):
     """{'esq', 'dir', 'sobe', 'desce'} da tinta do bloco no espaco de texto, ou None sem medida: x a partir do ponto de
     ancora do paragrafo (o inicio da linha na esquerda, o meio no centro, o fim na direita), a subida da primeira linha
     e a descida da ultima, cada uma a partir da linha de base dela. justificacao: a do texto, ou {id da linha:
-    justificacao} (0.12.0)."""
+    justificacao}."""
     bloco, primeira, ultima = None, None, None
     for ln in item['linhas']:
         w, t = larguras.get(ln['id']), (tintas or {}).get(ln['id'])
@@ -269,7 +270,7 @@ def tinta_do_bloco(item, larguras, tintas, justificacao):
             return None
         just = _just_da_linha(justificacao, ln)
         avanco = float(w) - float(ln['ls_ultimo_px'])
-        desvio = -avanco / 2.0 if just.startswith('CENTER') else (-avanco if just.startswith('RIGHT') else 0.0)  # numero-neutro: o meio
+        desvio = -avanco / 2.0 if just.startswith('CENTER') else (-avanco if just.startswith('RIGHT') else 0.0)
         esq, dir_ = desvio + float(t[0]), desvio + float(t[1])
         bloco = [esq, dir_] if bloco is None else [min(bloco[0], esq), max(bloco[1], dir_)]
         primeira = primeira if primeira is not None else float(t[2])
@@ -288,5 +289,5 @@ def erro_largura_pct(item, larguras):
     if com is None:
         return None
     ref = item['largura_tysh']
-    erros = [100.0 * (w / ref - 1.0) for w in (com, sem)]  # numero-neutro: porcentagem
+    erros = [100.0 * (w / ref - 1.0) for w in (com, sem)]
     return min(erros, key=abs)

@@ -1,12 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Rascunho da tela de briefing (M7a, fatia 1): briefing/rascunho.json (decisoes-v1.md, 164 e 167; proposta do M7,
-164, revisa a 82 so para a tela).
+"""Rascunho da tela de briefing: briefing/rascunho.json (decisoes-v1.md, 164 e 167).
 
 O que o DA escolhe e edita na tela (a versao da galeria e as edicoes de cada familia; no passo 2 e no Design system, a
 funcao de cada grupo ou camada, a decisao das cobertas e a regra e a ancora de cada funcao, vapt.tela.funcoes)
 fica salvo sozinho, a cada mudanca, neste arquivo. Regras:
   - so o servidor da tela grava (vapt.tela.servidor, rota POST /api/rascunho); escrever em briefing/** so a
-    instrucao das skills proibe ao Claude (decisao n 226, 03/12/2026: o gancho PreToolUse saiu; risco declarado);
+    instrucao das skills proibe ao Claude (decisao n 226: o plugin nao tem gancho; risco declarado);
   - o rascunho nunca e o briefing confirmado: o preparar da derivacao e o portao de entrega leem so
     briefing/briefing-confirmado.json (vapt.briefing.modelo.ARQUIVO). "Salvar e seguir" grava o confirmado;
   - a chave e o hash do laudo: o rascunho gravado com outro laudo (o PSD relido muda os ids das camadas) nunca volta
@@ -16,17 +15,17 @@ fica salvo sozinho, a cada mudanca, neste arquivo. Regras:
     falta dela e uma pendencia do passo 2;
   - a familia confirmada (decisoes-v1.md, 167) so nasce do ato "Confirmar familia" da janela (confirmar_familia, com
     o Disparo da tela); a pagina nunca manda a confirmacao, e a familia que muda depois dela volta a confirmada falsa;
-  - a quebra de linha que o DA poe ou tira na familia (M7b, C1; decisoes-v1.md, 167 e 171) e edicao da familia: muda a
+  - a quebra de linha que o DA poe ou tira na familia (decisoes-v1.md, 167 e 171) e edicao da familia: muda a
     familia como a versao e as edicoes, e a posicao inserida tem de cair num espaco do texto de agora (o do KV ou o
     editado na familia; _conferir_quebras). A quebra que o DA poe ou tira vale aprovada pelo proprio ato (origem da);
-    a que o Vapt propos (origem proposta, M7b, C4) espera o clique "Aprovar quebra" da pagina, e a familia com
-    quebra por aprovar nunca e confirmada (por_aprovar). Linhas do DA (0.9.4): o texto editado nunca quebra sozinho e
-    o Vapt nao propoe quebra nele; a proposta de antes num texto editado sai na leitura da familia que nao esta
-    confirmada (sem_proposta_velha);
-  - cada familia guarda os formatos que a tela mostrava quando o DA mexeu nela pela ultima vez (revisao do M7b, fase
-    A; so o servidor grava, _com_os_formatos): a tela casa o id com o grupo que divide mais formatos com eles
+    a que o Vapt propos (origem proposta) espera o clique "Aprovar quebra" da pagina, e a familia com
+    quebra por aprovar nunca e confirmada (por_aprovar). Linhas do DA (decisao 196): o texto editado nunca quebra
+    sozinho e o Vapt nao propoe quebra nele; a proposta que o rascunho em disco ainda traz num texto editado sai na
+    leitura da familia que nao esta confirmada (sem_proposta_velha);
+  - cada familia guarda os formatos que a tela mostrava quando o DA mexeu nela pela ultima vez (so o servidor grava,
+    _com_os_formatos): a tela casa o id com o grupo que divide mais formatos com eles
     (vapt.tela.estado.abas), e a familia que a tela nao mostra mais fica aqui com as edicoes dela;
-  - cada familia guarda o arquivo de edicao dela (decisao 199, 1; 0.10.0; so o servidor grava): na primeira gravacao,
+  - cada familia guarda o arquivo de edicao dela (decisao 199, 1; so o servidor grava): na primeira gravacao,
     o que a tela mostra pela regra (_com_a_estrutura), e ele fica enquanto o arquivo estiver na familia. So os atos da
     janela o trocam (trocar_arquivo, na familia sem edicao) e separam um arquivo em familia propria (separar e
     juntar, com a lista separados). A familia que a regra do tamanho separou (decisao 208) volta pelo mesmo ato
@@ -38,7 +37,7 @@ fica salvo sozinho, a cada mudanca, neste arquivo. Regras:
     (copiar_layout): as edicoes 'caixa' e o copiado_de sao do servidor, e a pagina so tira a copia inteira pelo
     Desfazer, com copia_desfeita igual ao copiado_de.em gravado (_com_a_copia);
   - gravacao atomica, com o esquema rascunho-tela/1 conferido antes. A origem e 'rascunho', ou 'fixture_de_teste' no
-    modo de teste da tela (proposta do M7, 159c).
+    modo de teste da tela.
 """
 import copy
 from pathlib import Path
@@ -52,14 +51,14 @@ ARQUIVO_LAUDO = caminhos_do_job.LAUDO
 # system (vapt.tela.funcoes) sao opcionais: o rascunho so com as familias continua valendo
 CAMPOS_DA_PAGINA = ('job_id', 'laudo_sha256', 'familias')
 CAMPOS_DO_PASSO_2 = ('funcoes', 'cobertas', 'design', 'design_camadas')
-# as escolhas do passo 1 que mudam o layout (revisao do M7a): a prancheta de onde a peca sai (quadro, id do laudo) e o
+# as escolhas do passo 1 que mudam o layout: a prancheta de onde a peca sai (quadro, id do laudo) e o
 # giro de cada formato (rotacoes, pela chave da folha). Vao ao briefing por vapt.tela.salvar.escolhas_do_passo_1
 CAMPOS_DO_PASSO_1 = ('quadro', 'rotacoes')
 # tudo o que, mudado, muda o layout de todas as familias
 CAMPOS_DAS_ESCOLHAS = CAMPOS_DO_PASSO_1 + CAMPOS_DO_PASSO_2
 # o ato da janela que confirma uma familia (humano.ATOS_DA_TELA)
 COMANDO_FAMILIA = 'familia confirmar'
-# decisao 199 (0.10.0): os atos da janela que trocam o arquivo de edicao e separam um arquivo em familia propria (e o
+# decisao 199: os atos da janela que trocam o arquivo de edicao e separam um arquivo em familia propria (e o
 # juntam de volta). So o servidor grava estes campos da familia; o que a pagina manda e jogado fora
 COMANDO_TROCAR_ARQUIVO = 'familia trocar arquivo'
 COMANDO_SEPARAR = 'familia separar'
@@ -113,10 +112,10 @@ def _proposta_no_editado(f, q):
 
 
 def sem_proposta_velha(dados):
-    """Linhas do DA (0.9.4): o Vapt nao propoe mais quebra no texto editado. Na familia que nao esta confirmada, a
-    quebra proposta de antes num texto editado (aprovada ou nao) sai na leitura, e as linhas voltam a ser as do DA: o
-    rascunho velho nunca trava a confirmacao (por_aprovar) nem a previa. A familia confirmada fica como o DA a
-    confirmou (a proposta aprovada e decisao dele). Devolve os dados, no lugar."""
+    """Linhas do DA (decisao 196): o Vapt nao propoe quebra no texto editado. Na familia que nao esta confirmada, a
+    quebra proposta que o rascunho em disco ainda traz num texto editado (aprovada ou nao) sai na leitura, e as linhas
+    voltam a ser as do DA: o rascunho velho nunca trava a confirmacao (por_aprovar) nem a previa. A familia confirmada
+    fica como o DA a confirmou (a proposta aprovada e decisao dele). Devolve os dados, no lugar."""
     for f in (dados.get('familias') or {}).values():
         if not isinstance(f, dict) or f.get('confirmada') or not f.get('quebras'):
             continue
@@ -137,9 +136,9 @@ def gravar(pasta, recebido, *, job_id, laudo_atual, origem, familias_da_tela=Non
     """Confere o rascunho mandado pela pagina e grava de forma atomica. ErroRascunho quando ele e de outro job, de
     outro laudo, nao segue o esquema, cita um elemento que a mestre da tela nao tem ou um grupo que nao comeca pelo
     elemento da edicao (vapt.layout.edicao.ids_conferem, 'edicao') ou leva um elemento a um tamanho fora dos limites
-    da escala (vapt.layout.edicao.escala_fora, M7b, D3). Essas duas conferencias valem so para a familia com edicao
-    nova, e o tamanho que o rascunho gravado ja tinha fora dos limites passa enquanto nao for para mais longe deles
-    (revisao 1 da fase D): o que ja estava gravado nunca trava o job.
+    da escala (vapt.layout.edicao.escala_fora). Essas duas conferencias valem so para a familia com edicao
+    nova, e o tamanho que o rascunho gravado ja tinha fora dos limites passa enquanto nao for para mais longe deles:
+    o que ja estava gravado nunca trava o job.
     familias_da_tela: {id: vapt.tela.forma.Familia} das familias que a tela mostra
     agora (o servidor da tela); com elas, cada familia guarda os formatos de quando o DA mexeu nela (_com_os_formatos),
     e a familia sem arquivo de edicao gravado (ou com um que saiu dela) grava o da tela (decisao 199, 1;
@@ -162,7 +161,7 @@ def gravar(pasta, recebido, *, job_id, laudo_atual, origem, familias_da_tela=Non
     familias = _com_a_copia(familias, (anterior or {}).get('familias') or {})
     if any((recebido.get(k) or {}) != ((anterior or {}).get(k) or {}) for k in CAMPOS_DAS_ESCOLHAS):
         # a prancheta, o giro, o passo 2 e o Design system mudam o layout de todas as familias: nenhuma confirmacao
-        # fica (revisao do M7a)
+        # fica
         familias = {g: dict({k: v for k, v in f.items() if k != 'confirmacao'}, confirmada=False)
                     for g, f in familias.items()}
     dados = {'esquema': ESQUEMA, 'job_id': job_id, 'laudo_sha256': laudo_atual, 'origem': origem,
@@ -174,15 +173,15 @@ def gravar(pasta, recebido, *, job_id, laudo_atual, origem, familias_da_tela=Non
         raise ErroRascunho('esquema') from None
     from vapt.tela import edicao
     gravadas = {g: (f.get('edicoes') or []) for g, f in ((anterior or {}).get('familias') or {}).items()}
-    # so a familia com edicao nova passa pela conferencia das edicoes (revisao 1 da fase D): o que ja estava gravado
-    # nunca trava o rascunho inteiro
+    # so a familia com edicao nova passa pela conferencia das edicoes: o que ja estava gravado nunca trava o rascunho
+    # inteiro
     novas = {g: f.get('edicoes') or [] for g, f in familias.items() if (f.get('edicoes') or []) != gravadas.get(g, [])}
     if not all(edicao.ids_conferem(eds, elementos_da_tela) for eds in novas.values()):
-        # os elementos que existem na mestre da tela, e o grupo (M7b, D1) com o elemento da edicao primeiro, como a
+        # os elementos que existem na mestre da tela, e o grupo com o elemento da edicao primeiro, como a
         # previa confere
         raise ErroRascunho('edicao')
     if any(edicao.escala_fora(eds, gravadas.get(g)) for g, eds in novas.items()):
-        # o tamanho de cada elemento entre os limites da escala (M7b, D3), como a previa confere; o tamanho que o
+        # o tamanho de cada elemento entre os limites da escala, como a previa confere; o tamanho que o
         # rascunho gravado ja tinha fora deles passa, enquanto nao for para mais longe
         raise ErroRascunho('escala')
     if any(f.get('quebras') for f in familias.values()):
@@ -213,25 +212,25 @@ def gravar(pasta, recebido, *, job_id, laudo_atual, origem, familias_da_tela=Non
 
 
 def _escolhas_da_familia(f):
-    """O que o DA escolheu e editou na familia: a versao, as edicoes e as quebras de linha (M7b, C1). Mudar qualquer
+    """O que o DA escolheu e editou na familia: a versao, as edicoes e as quebras de linha. Mudar qualquer
     uma tira a confirmacao."""
     return (f.get('versao'), f.get('edicoes') or [], f.get('quebras') or [])
 
 
 def por_aprovar(f):
-    """As quebras de linha da familia f (do rascunho) que o Vapt propos e o DA ainda nao aprovou (M7b, C4). A
-    proposta num texto editado nunca espera (Linhas do DA, 0.9.4: sem_proposta_velha)."""
+    """As quebras de linha da familia f (do rascunho) que o Vapt propos e o DA ainda nao aprovou. A
+    proposta num texto editado nunca espera (Linhas do DA: sem_proposta_velha)."""
     return [q for q in (f or {}).get('quebras') or [] if q.get('origem') == 'proposta' and not q.get('aprovada')
             and not _proposta_no_editado(f, q)]
 
 
 def _conferir_quebras(familias, laudo, elementos=None):
-    """As quebras de linha de cada familia contra o laudo (M7b, C1): uma por texto na familia, camada de texto do
+    """As quebras de linha de cada familia contra o laudo: uma por texto na familia, camada de texto do
     laudo, e os indices e as posicoes no texto de agora (o do KV, ou o editado pelo DA na familia, decisoes-v1.md, 171;
     vapt.derivacao.quebras.conferir_da_familia). Com os elementos da tela ({id: [layer_ids]}), o elemento citado
-    existe e tem a camada, como a previa confere (vapt.tela.edicao.Editor._quebras_conferem; revisao 2 do C): o
-    texto editado que conta e o desse elemento. ErroRascunho('quebras') no resto. O briefing confere de novo, com o
-    elemento resolvido pelas funcoes (vapt.briefing.modelo.conferir)."""
+    existe e tem a camada, como a previa confere (vapt.tela.edicao.Editor._quebras_conferem): o texto editado que conta
+    e o desse elemento. ErroRascunho('quebras') no resto. O briefing confere de novo, com o elemento resolvido pelas
+    funcoes (vapt.briefing.modelo.conferir)."""
     from vapt.derivacao import quebras as mq
     camadas = {c['identidade']['layer_id']: c for c in laudo['camadas']}
     for f in familias.values():
@@ -272,12 +271,12 @@ def _familias_com_a_confirmacao(pasta, familias, laudo_atual):
 
 
 def _com_os_formatos(familias, gravadas, tela):
-    """As familias da pagina com os formatos de cada uma (revisao do M7b, fase A), que so o servidor grava: a pagina
-    nunca os manda (o que ela manda ja saiu em _familias_com_a_confirmacao). A familia que o DA mexeu agora (versao,
-    edicoes ou quebras diferentes das gravadas, ou nova no rascunho) leva os formatos que a tela mostra para ela; a que
-    nao mudou guarda os de antes, e assim a tela continua avisando que ela ganhou ou perdeu formatos ate o DA mexer
-    nela ou confirma-la. A familia que a tela nao mostra mais guarda os formatos gravados, com as edicoes. Os formatos
-    que a familia mexida agora leva de outra familia ficam marcados nesta (cedidos, _ceder)."""
+    """As familias da pagina com os formatos de cada uma, que so o servidor grava: a pagina nunca os manda (o que ela
+    manda ja saiu em _familias_com_a_confirmacao). A familia que o DA mexeu agora (versao, edicoes ou quebras diferentes
+    das gravadas, ou nova no rascunho) leva os formatos que a tela mostra para ela; a que nao mudou guarda os de antes,
+    e assim a tela continua avisando que ela ganhou ou perdeu formatos ate o DA mexer nela ou confirma-la. A familia que
+    a tela nao mostra mais guarda os formatos gravados, com as edicoes. Os formatos que a familia mexida agora leva de
+    outra familia ficam marcados nesta (cedidos, _ceder)."""
     saida, mexidas = {}, []
     for gid, f in familias.items():
         g = gravadas.get(gid) or {}
@@ -286,7 +285,7 @@ def _com_os_formatos(familias, gravadas, tela):
             saida[gid] = dict(f, formatos=list(tela[gid]))
             mexidas.append(gid)
             continue
-        # o rascunho de antes desta revisao: os formatos da confirmacao, quando houver
+        # a familia gravada sem a lista de formatos usa a da confirmacao, quando houver
         fids = g.get('formatos', (g.get('confirmacao') or {}).get('formatos'))
         if fids is None and gid in tela:
             fids = tela[gid]
@@ -300,9 +299,9 @@ def _com_os_formatos(familias, gravadas, tela):
 
 def _ceder(familias, gid, formatos):
     """A familia gid acabou de ser mexida (ou confirmada) com estes formatos: cada outra familia que ainda os tem na
-    lista dela (a lista de quando o DA mexeu nela, revisao do M7b, fase A) guarda em cedidos os que gid levou. A
-    lista fica, e a tela continua dizendo que o formato saiu; quando ele volta, ele entrou de novo (o DA mexeu nele
-    em outra familia no meio tempo), e a confirmacao velha nao vale (confirmada_para). Muda familias no lugar."""
+    lista dela (a lista de quando o DA mexeu nela) guarda em cedidos os que gid levou. A lista fica, e a tela continua
+    dizendo que o formato saiu; quando ele volta, ele entrou de novo (o DA mexeu nele em outra familia no meio tempo), e
+    a confirmacao velha nao vale (confirmada_para). Muda familias no lugar."""
     levados = set(formatos)
     for g, f in familias.items():
         comum = levados & set(f.get('formatos') or ()) if g != gid else set()
@@ -311,12 +310,11 @@ def _ceder(familias, gid, formatos):
 
 
 def _com_a_estrutura(familias, gravadas, tela, arquivos):
-    """As familias da pagina com o arquivo de edicao e os separados (decisao 199; 0.10.0), que so o servidor grava: a
+    """As familias da pagina com o arquivo de edicao e os separados (decisao 199), que so o servidor grava: a
     pagina nunca os manda (o que ela manda ja saiu em _familias_com_a_confirmacao). Cada familia guarda os gravados.
     A familia que a tela mostra (tela: {id: [formatos]}) sem arquivo de edicao gravado, ou com um que nao esta mais
     nela, grava o que a tela mostra (arquivos: {id: arquivo}, a regra de vapt.derivacao.proposta.arquivo_de_edicao):
-    a escolha fica estavel dali em diante, e o arquivo maior que entra depois nao troca. Este e o caminho da migracao do
-    rascunho de antes da 0.10.0: ele recebe o arquivo de edicao pela regra na primeira gravacao."""
+    a escolha fica estavel dali em diante, e o arquivo maior que entra depois nao troca."""
     saida = {}
     for gid, f in familias.items():
         g = gravadas.get(gid) or {}
@@ -327,8 +325,7 @@ def _com_a_estrutura(familias, gravadas, tela, arquivos):
         if gid in tela and arquivos.get(gid) and f.get('arquivo_de_edicao') not in tela[gid]:
             if f.get('arquivo_de_edicao') and (f.get('edicoes') or f.get('quebras')):
                 # o arquivo em que o DA editou saiu da familia, e as edicoes dele (fracoes do arquivo de edicao)
-                # passam a valer no arquivo da regra: a tela diz isso ate o DA confirmar de novo (revisao da 0.10.0;
-                # nada calado)
+                # passam a valer no arquivo da regra: a tela diz isso ate o DA confirmar de novo
                 f['arquivo_trocado'] = {'de': f['arquivo_de_edicao'], 'para': arquivos[gid]}
             f['arquivo_de_edicao'] = arquivos[gid]
         saida[gid] = f
@@ -341,12 +338,11 @@ def _com_a_copia(familias, gravadas):
     manda ja saiu em _familias_com_a_confirmacao. Vale para cada familia da pagina e do rascunho gravado (a familia
     que some da pagina leva as caixas junto):
       - as caixas da pagina iguais as gravadas: a familia guarda o copiado_de gravado;
-      - o Desfazer da copia (resposta 2 do Duda em 26/11): a pagina manda copia_desfeita igual ao copiado_de.em
-        gravado e a familia como estava antes da copia (copiado_de.antes: a versao, as edicoes e as quebras). As caixas
-        da pagina tem de ser as de antes, e a familia volta ao copiado_de de antes, quando havia, e aos avisos de
-        arquivo trocado e de layout mudado de antes (arquivo_trocado e layout_mudou; a confirmacao nao volta). O campo
-        copia_desfeita nunca e gravado; o que nao e igual ao gravado conta como nao mandado (a gravacao repetida da
-        pagina depois do Desfazer passa);
+      - o Desfazer da copia: a pagina manda copia_desfeita igual ao copiado_de.em gravado e a familia como estava antes
+        da copia (copiado_de.antes: a versao, as edicoes e as quebras). As caixas da pagina tem de ser as de antes, e a
+        familia volta ao copiado_de de antes, quando havia, e aos avisos de arquivo trocado e de layout mudado de antes
+        (arquivo_trocado e layout_mudou; a confirmacao nao volta). O campo copia_desfeita nunca e gravado; o que nao e
+        igual ao gravado conta como nao mandado (a gravacao repetida da pagina depois do Desfazer passa);
       - o resto (caixa nova, mudada ou tirada sem o Desfazer, e o POST atrasado da pagina com a familia de antes da
         copia): ErroRascunho('copia'), e nada e gravado."""
     def caixas(eds):
@@ -415,10 +411,10 @@ def _gravar_estrutura(pasta, dados, mudadas, disparo):
 
 
 def trocar_arquivo(pasta, familia, arquivo, *, disparo, job_id, laudo_atual, formatos):
-    """O ato "Trocar arquivo de edicao" da janela (decisao 199, 1; resposta 2 do Duda em 18/11): a familia sem edicao
-    nem quebra de linha passa a ser editada em outro arquivo dela (formatos: os da familia na tela agora). A versao da
-    galeria sai (a galeria e do arquivo de edicao) e a confirmacao cai. ErroRascunho('com_edicao') na familia com
-    edicao; ErroRascunho('arquivo') no arquivo que nao e da familia. O Disparo vale um ato so."""
+    """O ato "Trocar arquivo de edicao" da janela (decisao 199, 1): a familia sem edicao nem quebra de linha passa a ser
+    editada em outro arquivo dela (formatos: os da familia na tela agora). A versao da galeria sai (a galeria e do
+    arquivo de edicao) e a confirmacao cai. ErroRascunho('com_edicao') na familia com edicao; ErroRascunho('arquivo') no
+    arquivo que nao e da familia. O Disparo vale um ato so."""
     from vapt import humano
     humano.conferir(disparo, COMANDO_TROCAR_ARQUIVO, consumir=True)
     dados, f = _familia_gravada(pasta, familia, laudo_atual, job_id)
@@ -468,7 +464,7 @@ def juntar(pasta, familia, arquivo, *, disparo, job_id, laudo_atual):
 
 
 def juntar_por_tamanho(pasta, familia, arquivos, *, disparo, job_id, laudo_atual, formatos, filha=None):
-    """O ato "Juntar de volta" na familia que o Vapt separou pelo tamanho (decisao 208, revisao da 163): os arquivos
+    """O ato "Juntar de volta" na familia que o Vapt separou pelo tamanho (decisoes 163 e 208): os arquivos
     dela voltam a familia de onde sairam (familia; formatos: os dela na tela agora), que os guarda em juntados e perde
     a confirmacao. A regra do tamanho nao separa de novo o que esta em juntados (vapt.tela.estado.abas), e a tela nao
     diz que eles "entraram": foi o DA que os juntou. filha: o id da familia que volta; o arquivo que o DA tinha separado
@@ -554,11 +550,11 @@ def copiar_layout(pasta, familia, *, disparo, job_id, laudo_atual, formatos, ver
 
 
 def derrubar_por_layout(pasta, laudo_atual, quedas):
-    """A confirmacao das familias cujo layout saiu diferente do confirmado no "Salvar e seguir" cai (decisao 199, 5;
-    revisao da 0.10.0): sem isto, a tela continuava com a familia confirmada, o rodape dizia "Tudo confirmado", e o DA
-    nao tinha botao para confirmar de novo. quedas: {id da familia: [arquivos que mudaram]}. Cada familia guarda os
-    arquivos em layout_mudou, para a tela dizer quais foram, ate o DA confirmar de novo. Nao precisa de Disparo: e a
-    consequencia da conferencia do servidor, e a familia so perde a confirmacao. Devolve o rascunho gravado, ou None."""
+    """A confirmacao das familias cujo layout saiu diferente do confirmado no "Salvar e seguir" cai (decisao 199, 5):
+    sem isto, a tela continua com a familia confirmada, o rodape diz "Tudo confirmado", e o DA nao tem botao para
+    confirmar de novo. quedas: {id da familia: [arquivos que mudaram]}. Cada familia guarda os arquivos em layout_mudou,
+    para a tela dizer quais foram, ate o DA confirmar de novo. Nao precisa de Disparo: e a consequencia da conferencia
+    do servidor, e a familia so perde a confirmacao. Devolve o rascunho gravado, ou None."""
     dados, _de_outro = ler(pasta, laudo_atual)
     if dados is None or not quedas:
         return None
@@ -576,7 +572,7 @@ def derrubar_por_layout(pasta, laudo_atual, quedas):
 
 def estrutura(pasta, rascunho=None):
     """({id: arquivo de edicao gravado}, {id: [separados]}, {id: [juntados]}) do rascunho gravado agora (decisao 199;
-    0.10.0; juntados: decisao 208), vazios sem rascunho valido. A tela (vapt.tela.estado.abas) e a previa
+    juntados: decisao 208), vazios sem rascunho valido. A tela (vapt.tela.estado.abas) e a previa
     (vapt.tela.edicao.Editor) os leem. rascunho: o par ja lido nesta conta (par_lido)."""
     dados, _de_outro = par_lido(pasta, rascunho)
     arquivos, separados, juntados = {}, {}, {}
@@ -604,10 +600,10 @@ def versao_gravada(pasta, familia):
 
 def versao_de_agora(versao, versoes):
     """A versao gravada, quando a galeria da familia ainda a tem (versoes: as da tela agora), ou None. A versao que a
-    galeria nao tem mais (o rascunho da tela de antes da previa igual ao Salvar, M7b, que oferecia galeria a outros
-    formatos devolvidos, ou a regular que saiu com a versao a mais, decisoes-v1.md, n 216, 4) nao e escolha do DA: a
-    pagina recebe a familia com a versao de partida (versao_na_pagina, sem_confirmacao_velha), ou sem versao quando
-    nao ha partida, e entao pede um clique na galeria antes de confirmar."""
+    galeria nao tem mais (a de um rascunho gravado com outra galeria, ou a regular que a versao a mais tirou,
+    decisoes-v1.md, n 216, 4) nao e escolha do DA: a pagina recebe a familia com a versao de partida (versao_na_pagina,
+    sem_confirmacao_velha), ou sem versao quando nao ha partida, e entao pede um clique na galeria antes de
+    confirmar."""
     return versao if versao in (versoes or ()) else None
 
 
@@ -619,7 +615,7 @@ def versao_na_pagina(f, versoes=None, partida=None):
     "perde a escolha e volta a 1a" (n 216, 4), e a pagina a recebe com a partida e confirma sem clique na galeria (com
     ou sem a copia de outra familia valendo, decisao 215). So sem a partida na galeria (sem a 1a sem falha) ela vem
     None, e a pagina pede um clique na galeria antes de confirmar. A familia confirmada guarda a dela; a confirmada
-    noutra versao da galeria (decisoes-v1.md, n 218, 7: o job gravado antes da 0.19.4) conta como nao confirmada
+    noutra versao da galeria (decisoes-v1.md, n 218, 7) conta como nao confirmada
     (galeria.confirmada_na_galeria_de_agora)."""
     from vapt.derivacao import galeria as mg
     v = f.get('versao')
@@ -632,8 +628,8 @@ def versao_da_pagina(f, formatos, pecas=None, versoes=None, partida=None):
     """A versao da familia f do rascunho gravado como a pagina a recebe (sem_confirmacao_velha): primeiro sai a
     confirmacao velha para a tela (confirmada_para, com formatos e pecas da familia na tela agora), e so
     depois vale versao_na_pagina. Os conferidores do servidor (o "Confirmar familia" e a copia de outra familia) a usam
-    para aceitar a versao que a pagina mostra (n 216, 4); sem isto, a familia confirmada sobre outras pecas guardava o
-    id que saiu da galeria, e o servidor recusava sem motivo. A regra da spec por confirmar (confirmada_na_tela) fica
+    para aceitar a versao que a pagina mostra (n 216, 4); sem isto, a familia confirmada sobre outras pecas guarda o
+    id que saiu da galeria, e o servidor recusa sem motivo. A regra da spec por confirmar (confirmada_na_tela) fica
     de fora: o ato "Confirmar familia" ja recusa a familia com formato de spec por confirmar (vapt.tela.atos)."""
     f = f or {}
     if f.get('confirmada') and not confirmada_para(f, formatos or (), pecas):
@@ -656,7 +652,7 @@ def _vista_das_familias(familias):
 def mesma_vista(pasta, vista, versoes=None, partidas=None):
     """A vista da pagina (o rascunho como a janela o mostra, no formato que a pagina grava) e igual ao rascunho
     gravado agora: as familias (versao, edicoes, quebras e confirmada) e o passo 2 e o Design system. O ato "Salvar e
-    seguir" so vale para o que o DA viu (revisao do M7a). versoes: {id: [ids da galeria da familia na tela agora]};
+    seguir" so vale para o que o DA viu. versoes: {id: [ids da galeria da familia na tela agora]};
     partidas: {id: a versao de partida dela}; com elas, a versao gravada que a galeria nao tem mais, na familia nao
     confirmada, conta como a pagina a recebe (versao_na_pagina, sem_confirmacao_velha; n 216, 4). A familia confirmada
     noutra versao da galeria (n 218, 7) conta como nao confirmada, como a pagina a recebe (so a metade da galeria de
@@ -681,17 +677,16 @@ def confirmada_para(familia, formatos, pecas=None):
     rascunho: a tela, o servidor e o salvar o chamam, e os atos chegam a ele por versao_da_pagina (o lado do
     briefing e vapt.entrega.portao). Quatro
     testes, nesta ordem:
-      - a galeria: a confirmacao dada noutra versao da galeria, ou sem ela (decisoes-v1.md, n 218, 7: o job gravado
-        antes da 0.19.4), nao vale, e a familia pede a confirmacao de novo uma vez, mexida ou nao, com o botao e o
-        rodape de sempre (galeria.confirmada_na_galeria_de_agora). A confirmacao das telas de antes da 0.10.0 (sem o
-        arquivo de edicao, ou com a impressao de outra regra da previa) nao tem a galeria, e cai aqui;
+      - a galeria: a confirmacao dada noutra versao da galeria, ou sem ela (decisoes-v1.md, n 218, 7),
+        nao vale, e a familia pede a confirmacao de novo uma vez, mexida ou nao, com o botao e o rodape de sempre
+        (galeria.confirmada_na_galeria_de_agora);
       - as pecas: a impressao do que a tela mostra hoje da familia (vapt.tela.estado.impressao_das_pecas); com ela, a
         confirmacao vale so se foi feita sobre as mesmas pecas (a area de spec, a galeria de cada formato e o arquivo
-        de edicao), e a confirmacao sem impressao nao vale (revisao 3 da regra spec_por_confirmar; decisao 175);
+        de edicao), e a confirmacao sem impressao nao vale (decisao 175);
       - os cedidos: o formato que outra familia levou depois da confirmacao e voltou pede a confirmacao de novo: no
-        meio tempo o DA mexeu nele la (revisao do M7b, fase A);
-      - os formatos: a confirmacao guarda os formatos que o DA viu (revisao do M7a), e a familia de mesmo id que
-        ganhou ou perdeu formatos (vapt.tela.estado.abas) pede a confirmacao de novo (decisao 178)."""
+        meio tempo o DA mexeu nele la;
+      - os formatos: a confirmacao guarda os formatos que o DA viu, e a familia de mesmo id que ganhou ou perdeu
+        formatos (vapt.tela.estado.abas) pede a confirmacao de novo (decisao 178)."""
     from vapt.derivacao import galeria as mg
     f = familia or {}
     conf = f.get('confirmacao') or {}
@@ -785,18 +780,17 @@ def confirmar_familia(pasta, familia, versao, *, disparo, job_id, laudo_atual, e
                       efetiva=None):
     """O ato "Confirmar familia" da janela (decisoes-v1.md, 167): a familia fica confirmada no rascunho, com a versao
     mostrada e as edicoes gravadas, e a confirmacao leva a origem e o meio do Disparo da tela e os formatos da familia.
-    edicoes e quebras: as edicoes e as quebras de linha que a janela mostrou (revisao do C: a quebra e edicao da
+    edicoes e quebras: as edicoes e as quebras de linha que a janela mostrou (a quebra e edicao da
     familia); diferentes das gravadas, ErroRascunho('mudou') e nada e gravado. versoes: as da galeria da familia na
     tela agora; com elas, a versao gravada que a galeria nao tem mais, na familia nao confirmada, conta como a partida
-    (o id da versao de onde a familia parte sem escolha), ou como nenhuma sem a partida na galeria (versao_na_pagina; a confirmacao velha para a tela, com pecas, ja tirada, versao_da_pagina), e a
-    confirmacao grava a versao que a janela mostrou. efetiva: o id da versao de onde a previa partiu de fato
-    (Editor.previa, 'versao_efetiva'; n 216, 4), gravado no lugar do cartao clicado quando a galeria da previa, com as
-    quebras do rascunho, nao o tem. A confirmacao leva a versao da galeria de agora (galeria.GALERIA_VERSAO;
-    decisoes-v1.md, n 218, 7). arquivo_de_edicao e layouts (decisao 199, 5; 0.10.0): o arquivo
-    de edicao e o hash do layout de cada arquivo como a janela mostrou; vao a confirmacao (a impressao da 175). A
-    familia com
-    quebra de linha proposta pelo Vapt e ainda sem a aprovacao do DA nao e confirmada:
-    ErroRascunho('quebra_proposta') (M7b, C4). O Disparo vale um ato so. Devolve a familia gravada."""
+    (o id da versao de onde a familia parte sem escolha), ou como nenhuma sem a partida na galeria (versao_na_pagina; a
+    confirmacao velha para a tela, com pecas, ja tirada, versao_da_pagina), e a confirmacao grava a versao que a janela
+    mostrou. efetiva: o id da versao de onde a previa partiu de fato (Editor.previa, 'versao_efetiva'; n 216, 4),
+    gravado no lugar do cartao clicado quando a galeria da previa, com as quebras do rascunho, nao o tem. A confirmacao
+    leva a versao da galeria de agora (galeria.GALERIA_VERSAO; decisoes-v1.md, n 218, 7). arquivo_de_edicao e layouts
+    (decisao 199, 5): o arquivo de edicao e o hash do layout de cada arquivo como a janela mostrou; vao a confirmacao (a
+    impressao da 175). A familia com quebra de linha proposta pelo Vapt e ainda sem a aprovacao do DA nao e confirmada:
+    ErroRascunho('quebra_proposta'). O Disparo vale um ato so. Devolve a familia gravada."""
     from vapt import humano
     from vapt.briefing import modelo
     from vapt.derivacao import galeria as mg
@@ -814,7 +808,7 @@ def confirmar_familia(pasta, familia, versao, *, disparo, job_id, laudo_atual, e
     if (f.get('versao') if versoes is None else
             versao_de_agora(versao_na_pagina(f, versoes, partida) if formatos is None else
                             versao_da_pagina(f, formatos, pecas, versoes, partida), versoes)) != versao:
-        # a versao confirmada e a que o DA clicou na galeria, gravada no rascunho (revisao do M7a)
+        # a versao confirmada e a que o DA clicou na galeria, gravada no rascunho
         raise ErroRascunho('mudou')
     if por_aprovar(f):
         # a quebra que o Vapt propos pede o clique do DA antes (arquitetura-v1.md, item 9)
@@ -822,7 +816,7 @@ def confirmar_familia(pasta, familia, versao, *, disparo, job_id, laudo_atual, e
     conf = {'origem': disparo.origem, 'meio': disparo.meio, 'em': modelo.agora(), 'galeria': mg.GALERIA_VERSAO}
     if formatos is not None:
         conf['formatos'] = list(formatos)
-        # a familia passa a ser destes formatos (revisao do M7b, fase A): o aviso de que ela mudou sai com a confirmacao
+        # a familia passa a ser destes formatos: o aviso de que ela mudou sai com a confirmacao
         f['formatos'] = list(formatos)
         f.pop('cedidos', None)
     if pecas is not None:

@@ -12,7 +12,7 @@
     servidos) e do controle positivo (uma folha de estilo com marcador aleatorio servida com cache liberado) e apaga
     o perfil. O teste de cache so vale quando o controle aparece no perfil: isso prova que o perfil grava cache.
 
-O render (M4, arquitetura-v1.md, 4.11) usa o mesmo navegador com escala 1, --disable-lcd-text, --disable-gpu e o
+O render (arquitetura-v1.md, 4.11) usa o mesmo navegador com escala 1, --disable-lcd-text, --disable-gpu e o
 perfil de cor sRGB forcado (imprimir): cada pagina e gravada em PDF, e os bytes do PDF ficam so na memoria (o
 Playwright devolve os bytes do Page.printToPDF, nenhum caminho de arquivo e passado). A varredura do perfil procura
 tambem a assinatura de PDF.
@@ -20,8 +20,7 @@ tambem a assinatura de PDF.
 O perfil e o cache nunca saem da maquina, ficam numa pasta so do motor e sao apagados no fim; a varredura fica
 registrada na conferencia e no render.json (arquitetura-v1.md, 3.4, 7.3, 9.3 e 9.5, teste de cache).
 
-A tela de briefing (M7a1; decisoes-v1.md n 20, 156 e 158; proposta do M7, secao 3, linhas Lancamento, Perfil e
-Varredura com a tela aberta) usa o Chromium com janela da mesma revisao (Janela):
+A tela de briefing (decisoes-v1.md n 20, 156 e 158) usa o Chromium com janela da mesma revisao (Janela):
   - perfil num caminho curto com prefixo dsd-tela- (perfil_tela), recusado acima de chromium.perfil_caracteres_max,
     com o arquivo do dono dentro (PID e identidade do processo, vapt.chromium.processos). O dono e gravado numa
     pasta de nascimento e so depois a pasta ganha o nome final: toda pasta dsd-tela- tem dono desde que existe;
@@ -38,8 +37,8 @@ Chrome for Testing completo, com DevTools, barra de endereco e menus. Quem dirig
 do computador, teclas simuladas) le por ali o cookie HttpOnly e os bytes da fonte, e o servidor nao distingue esses
 pedidos dos da pagina, porque vem do Chromium legitimo. O Chromium nao tem opcao de linha de comando que tire o
 DevTools (so a politica DeveloperToolsAvailability, que mexe no registro do sistema). Nada no Vapt segura
-esse caminho; fica so o pedido de permissao do Claude Code ao usuario (decisao n 226, 03/12/2026: o gancho
-PreToolUse, que negava as teclas simuladas pelo terminal, saiu; risco declarado).
+esse caminho; fica so o pedido de permissao do Claude Code ao usuario (decisao n 226: o Vapt nao tem gancho;
+risco declarado).
 """
 import hashlib
 import json
@@ -65,12 +64,12 @@ TAMANHO_TRECHO = 256  # numero-neutro: bytes de cada trecho procurado na varredu
 METODO_VARREDURA = ('sha256, assinatura de fonte e trechos de 256 bytes (inicio, meio e fim) de cada fonte servida, '
                     'em todo arquivo do perfil, com controle positivo (folha de estilo com cache liberado)')
 PREFIXO_PERFIL = 'dsd-'
-# M7a1: o Chromium com janela da tela
+# o Chromium com janela da tela.
 # a janela abre maximizada: o palco usa a tela inteira do DA (decisoes-v1.md, 157: o palco legivel no 2048x720)
 ARGUMENTOS_JANELA = ARGUMENTOS + ('--no-proxy-server', '--disable-breakpad', '--start-maximized')
-# color_scheme 'null' (0.13.0): sem a opcao, o Playwright emula o tema claro; com 'null' (que o Playwright 1.59 manda
+# color_scheme 'null': sem a opcao, o Playwright emula o tema claro; com 'null' (que o Playwright 1.59 manda
 # ao driver como 'no-override'), a janela segue o tema do Windows, e a tela abre clara ou escura como o sistema na
-# primeira vez, antes de o DA escolher o tema. So a janela: o headless da medida e do render fica como estava
+# primeira vez, antes de o DA escolher o tema. So a janela: a medida e o render nao recebem esta opcao
 OPCOES_JANELA = {'headless': False, 'no_viewport': True, 'accept_downloads': False, 'service_workers': 'block',
                  'color_scheme': 'null'}
 # as opcoes do launch_persistent_context de cada uso do Chromium (lancar). medida: conferir; render: imprimir; aberto:
@@ -99,8 +98,8 @@ JS_POSICOES = """() => { const o = {}; document.querySelectorAll('text[id]').for
   a.push([s.x, s.y, e.x]); } o[t.id] = a; }); return o; }"""
 JS_LARGURAS = """() => { const o = {}; document.querySelectorAll('.l').forEach(d => {
   const r = document.createRange(); r.selectNodeContents(d); o[d.id] = r.getBoundingClientRect().width; }); return o; }"""
-# tinta de cada linha (M7a, fatia 4): [esquerda, direita, subida, descida] em px da pagina, a partir do inicio da
-# linha e da linha de base, pela caixa de tinta do canvas com a fonte de cada trecho ja carregada
+# tinta de cada linha: [esquerda, direita, subida, descida] em px da pagina, a partir do inicio da linha e da linha de
+# base, pela caixa de tinta do canvas com a fonte de cada trecho ja carregada
 JS_TINTAS = """() => { const o = {}; const g = document.createElement('canvas').getContext('2d');
   document.querySelectorAll('.l').forEach(d => { const x0 = d.getBoundingClientRect().left; let t = null;
     d.querySelectorAll('span').forEach(s => { const cs = getComputedStyle(s);
@@ -149,7 +148,7 @@ def conferir(url_entrada, perfil, familias, ids_cdp):
     shutil.rmtree(perfil, ignore_errors=True)
     perfil.mkdir(parents=True)
     apontar_playwright()
-    tempo_ms = float(limites.valor('chromium.tempo_max_s')) * 1000  # numero-neutro: segundos para milissegundos
+    tempo_ms = float(limites.valor('chromium.tempo_max_s')) * 1000
     try:
         from playwright.sync_api import Error as ErroPlaywright
         from playwright.sync_api import sync_playwright
@@ -218,7 +217,7 @@ def imprimir(url_entrada, url_pagina, perfil, familias, paginas, depois=None):
     shutil.rmtree(perfil, ignore_errors=True)
     perfil.mkdir(parents=True)
     apontar_playwright()
-    tempo_ms = float(limites.valor('chromium.tempo_max_s')) * 1000  # numero-neutro: segundos para milissegundos
+    tempo_ms = float(limites.valor('chromium.tempo_max_s')) * 1000
     try:
         from playwright.sync_api import Error as ErroPlaywright
         from playwright.sync_api import sync_playwright
@@ -351,7 +350,7 @@ def apagar_perfil(perfil):
     return not perfil.exists()
 
 
-# ------------------------------------------------------------------ perfil da tela (M7a1)
+# ------------------------------------------------------------------ perfil da tela
 def perfil_tela(pasta_temp=None):
     """Pasta nova do perfil da tela, dsd-tela-<sufixo>, num caminho curto da pasta temporaria do sistema (n 20), com
     o arquivo do dono gravado antes de a pasta ganhar o nome final."""
@@ -428,7 +427,7 @@ class Janela:
 
     def __init__(self, perfil, antes_de_apagar=None):
         # antes_de_apagar(perfil): chamado com o navegador ja fechado e o perfil ainda no disco (a tela varre o perfil
-        # inteiro aqui, quando nenhum arquivo esta mais preso pelo Chromium; M7a2)
+        # inteiro aqui, quando nenhum arquivo esta mais preso pelo Chromium)
         self.perfil = Path(perfil)
         self.ctx = None
         self.versao = None
@@ -438,7 +437,7 @@ class Janela:
 
     def __enter__(self):
         # toda recusa antes da janela abrir apaga o perfil aqui: o __exit__ nao roda quando o __enter__ levanta
-        # (revisao do M7a0; a amarra recusada, o Playwright ausente e o Chromium que nao abre)
+        # (a amarra recusada, o Playwright ausente e o Chromium que nao abre)
         try:
             self._abrir()
         except BaseException:
@@ -453,7 +452,7 @@ class Janela:
             raise ErroNavegador('O sistema não amarrou o Chromium da tela a este processo, e a tela não abre sem '
                                 'isso.')
         apontar_playwright()
-        tempo_ms = float(limites.valor('chromium.tempo_max_s')) * 1000  # numero-neutro: segundos para milissegundos
+        tempo_ms = float(limites.valor('chromium.tempo_max_s')) * 1000
         try:
             from playwright.sync_api import Error as ErroPlaywright
             from playwright.sync_api import sync_playwright

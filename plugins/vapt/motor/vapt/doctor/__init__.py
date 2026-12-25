@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
 """vapt doctor: confere o ambiente do motor e grava doctor.json (doctor/1).
 
-Doctor do M1 com o que o M2 pede (arquitetura-v1.md, 4.15, 9.2 e 9.3): versao do Python, versoes fixadas do lock,
-psd-tools com o extra composite, versao fixada do fontTools, do Playwright, do pypdfium2 (M3) e do kiwisolver (M5), o Chromium fixado na pasta de
+O que confere (arquitetura-v1.md, 4.15, 9.2 e 9.3): versao do Python, versoes fixadas do lock, psd-tools com o extra
+composite, versao fixada do fontTools, do Playwright, do pypdfium2 e do kiwisolver, o Chromium fixado na pasta de
 navegadores do motor, o carregamento de uma fonte sintetica pelo @font-face com conferencia por CDP, o autoteste do
-caminho PDF + PDFium do render com a fonte gerada pelo motor (M4), o isolador (um filho dentro do teto e outro que
-estoura) e o encoder da entrega (M6: JPEG e sem libimagequant; outra build so avisa), o Chromium com janela da tela
-de briefing e as pastas de perfil dsd-tela- orfas, apagadas com aviso (M7a1). A conferencia da biblioteca da agencia
-saiu na 0.19.0 (nº213). A conferencia do teto do modo de dados saiu na 0.23.0 (decisao 229).
+caminho PDF + PDFium do render com a fonte gerada pelo motor, o isolador (um filho dentro do teto e outro que
+estoura) e o encoder da entrega (JPEG e sem libimagequant; outra build so avisa), o Chromium com janela da tela
+de briefing e as pastas de perfil dsd-tela- orfas, apagadas com aviso. Nao confere biblioteca de marca (n 213) nem
+teto de modo de dados (decisao 229), que o Vapt nao tem.
 
     vapt [--envelope] doctor [--saida <pasta>] [--sem-isolador] [--sem-chromium]
 
@@ -49,16 +49,16 @@ def rodar_verificacoes(dados, *, com_isolador=True, plat=None, com_chromium=True
               ('versoes_do_lock', lambda: v.verificar_lock(dados)), ('psd_tools_composite', v.verificar_psd_tools),
               ('fonttools', lambda: vc.verificar_versao('fonttools', 'fonttools', 'Versão fixada do fontTools')),
               ('playwright', lambda: vc.verificar_versao('playwright', 'playwright', 'Versão fixada do Playwright')),
-              # M3: o PDFium que le as folhas de spec no filho isolado (arquitetura-v1.md, 4.8)
+              # o PDFium que le as folhas de spec no filho isolado (arquitetura-v1.md, 4.8)
               ('pypdfium2', lambda: vc.verificar_versao('pypdfium2', 'pypdfium2', 'Versão fixada do pypdfium2')),
-              # M5: o solver de restricoes da derivacao (arquitetura-v1.md, 4.10)
+              # o solver de restricoes da derivacao (arquitetura-v1.md, 4.10)
               ('kiwisolver', lambda: vc.verificar_versao('kiwisolver', 'kiwisolver', 'Versão fixada do kiwisolver')),
-              # M5: o HiGHS do scipy, que resolve o layout da derivacao
+              # o HiGHS do scipy, que resolve o layout da derivacao
               ('scipy_highs', v.verificar_highs),
-              # M6: o encoder da entrega (JPEG, sem libimagequant; outra build so avisa)
+              # o encoder da entrega (JPEG, sem libimagequant; outra build so avisa)
               ('encoder_entrega', v.verificar_encoder),
               ('chromium_fixado', vc.verificar_chromium),
-              # M7a1: o Chromium com janela da tela e as pastas de perfil que uma tela morta deixou
+              # o Chromium com janela da tela e as pastas de perfil que uma tela morta deixou
               ('chromium_janela', vc.verificar_chromium_janela),
               ('perfis_da_tela', vc.verificar_perfis_da_tela)]
     for ident, passo in passos:
@@ -81,7 +81,7 @@ def rodar_verificacoes(dados, *, com_isolador=True, plat=None, com_chromium=True
             lista.append(vc.verificar_fonte_no_chromium())
         except Exception as e:  # noqa: BLE001
             lista.append(_quebrou('fonte_no_chromium', e))
-        # M4: o autoteste do caminho PDF + PDFium roda o filho do render, entao precisa do isolador
+        # o autoteste do caminho PDF + PDFium roda o filho do render, entao precisa do isolador
         if plat.nome in ('sem-suporte', 'mac'):
             lista.append(v.Verificacao('autoteste_render', 'Autoteste do render', situacao='pulado',
                                        detalhe='Pulado: o isolador do processo do render não existe neste sistema.'))

@@ -20,5 +20,5 @@ def de_teste(registro, chave='origem', sem_origem=None):
 
 
 def disparo_de_teste(por):
-    # o registro saiu do modo de teste da tela; o de antes da origem gravada conta como do DA
+    # o registro saiu do modo de teste da tela; o que nao tem a origem gravada conta como do DA
     return por.get('meio') == MEIO_MEDICAO or de_teste(por, sem_origem=ORIGEM_DA)

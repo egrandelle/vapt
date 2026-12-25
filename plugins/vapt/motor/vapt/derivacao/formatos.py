@@ -80,7 +80,7 @@ def chaves_por_confirmar(pasta):
     le (CAMPOS_DO_LAYOUT, do proprio formato ou herdado) esta em rascunho. Vale com qualquer arquivo de specs
     (specs_do_job): antes da primeira confirmacao o rascunho e o arquivo que vale, e depois os formatos do job deixam
     de fora o campo sem confirmacao. O formato dessas chaves nunca deriva do valor sem confirmacao como se fosse
-    confirmado, nem sem ele (revisao dos becos, A1). Vazio sem job ou sem rascunho legivel."""
+    confirmado, nem sem ele (decisao 174). Vazio sem job ou sem rascunho legivel."""
     if pasta is None:
         return set()
     arq = Path(pasta) / caminhos_do_job.RASCUNHO_SPECS
@@ -156,8 +156,8 @@ def areas(formato, spec, arquivo_specs):
             if abs(uw - aw) > limites.valor('derivacao.enquadramento_tolerancia_px') or \
                     abs(uh - ah) > limites.valor('derivacao.enquadramento_tolerancia_px'):
                 # a folha da a area util sem dizer onde fica: centrada no que sobra das faixas, com registro
-                cx, cy = (util[0] + util[2]) / 2.0, (util[1] + util[3]) / 2.0  # numero-neutro: centro
-                util = [cx - aw / 2.0, cy - ah / 2.0, cx + aw / 2.0, cy + ah / 2.0]  # numero-neutro: metade
+                cx, cy = (util[0] + util[2]) / 2.0, (util[1] + util[3]) / 2.0
+                util = [cx - aw / 2.0, cy - ah / 2.0, cx + aw / 2.0, cy + ah / 2.0]
                 registros.append({'codigo': 'area_util_centrada_sem_posicao_na_folha'})
             area_util = {'caixa': util, 'fonte': _fonte(c_au, arquivo_specs)}
     elif faixas:
@@ -170,7 +170,7 @@ def areas(formato, spec, arquivo_specs):
         caixa = [0.0, 0.0, float(W), float(H)]
         for lado in lados:
             dim = H if lado in ('superior', 'inferior') else W
-            px = float(v['px']) if v.get('px') is not None else float(v.get('pct') or 0) / 100.0 * dim  # numero-neutro: porcentagem
+            px = float(v['px']) if v.get('px') is not None else float(v.get('pct') or 0) / 100.0 * dim
             if lado == 'superior':
                 caixa[1] = px
             elif lado == 'inferior':

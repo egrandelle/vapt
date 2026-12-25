@@ -339,6 +339,8 @@ Exceções:
 - os membros de classes `Enum`, `IntEnum`, `Flag` ou `IntFlag` (códigos de protocolo);
 - a linha com o comentário `# numero-neutro: <motivo>`, com o motivo escrito. Serve para fato de formato de arquivo (o cabeçalho do PSD tem 26 bytes, a versão é 1 ou 2), tamanho de buffer e outros números que não decidem nada.
 
+A marca vale para a comparação ou a atribuição inteira, mesmo em várias linhas, e só existe onde o teste a pede. O teste recusa a marca que está fora dessas declarações (numa conta, num `round`, num argumento de chamada, ou ao lado de um 0, 1 ou -1) e a segunda marca da mesma declaração. O porquê de um número que o teste não confere fica num comentário comum, sem a etiqueta. O motivo diz o fato que sustenta o número (o formato, a norma, o teto), e não repete o código.
+
 O mesmo teste confere que todo id passado como texto literal para `limites.valor`, `limites.obter` ou `limites.efeito` existe no registro. Limite novo entra no registro com valor, unidade, fonte, situação, efeito e nota, e com a decisão ou a medição que o sustenta.
 
 O registro tem hoje 167 limites (139 `a_calibrar`, 19 `decidido` e 9 `medido`). Esta tabela traz só os da leitura, da regressão, dos segredos e do ambiente, que as seções §8 a §12 citam. Os de cada parte (`cor.*`, `ds.*`, `fontes.*`, `chromium.*`, `specs.*`, `render.*`, `derivacao.*`, `entrega.*`, `tela.*`) estão só no registro, e `vapt limites` lista todos.
@@ -778,6 +780,7 @@ Risco que fica: um texto montado de variável que só se sabe em tempo de execu�
 - Teste não importa outro teste nem o conftest, e fixture usada por mais de um arquivo mora no `conftest.py`. `testes/test_apoio_dos_testes.py` falha quando um `test_*.py` importa outro ou o conftest, e quando uma fixture vem de outro arquivo.
 - Nenhuma espera por tempo fixo. A página é esperada pelos sinais que já publica (`data-pronto`, `data-rascunho`, o selo), e disco e processo por `esperar_ate` com teto. `reduced_motion` é `reduce` por padrão. A entrada na tela é pelo cookie.
 - As varreduras do `tela.js`, `tela.html` e `tela.css` como texto ficam em `test_fonte_da_tela.py`, com um leitor único.
+- O comentário e a docstring dizem a regra que vale e o porquê dela. A história (em que entrega entrou, quem pediu, em que dia, quem reviu) fica no histórico técnico, no CHANGELOG e no git. `testes/test_comentarios_sem_historia.py` lê os comentários e as docstrings das áreas de `AREAS_LIMPAS` (`motor/vapt`, `motor/_construcao`, `scripts` e `dev`) e falha nas marcas de `PADROES`: versão, marco, item de trabalho, data, processo, pessoa e mudança. O número de decisão fica, porque aponta o porquê em `docs/decisoes.md`. O termo em uso que tem a forma de uma marca (o código de regra do laudo, o degrau da escada da família, o marcador do JPEG) entra em `EXCECOES`, com o motivo, o arquivo e o trecho exato; a exceção que não libera mais nada também falha.
 
 Testes de foto: guardam o comportamento medido como sha256 ou campo a campo, e uma mudança que só mexe em texto, comentário ou organização não pode mexer neles. Trocar um valor gravado pede, na mensagem do commit, a explicação da diferença.
 

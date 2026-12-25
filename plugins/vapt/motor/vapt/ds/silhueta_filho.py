@@ -80,7 +80,7 @@ def _alfa(dados):
         if img.mode == 'L':
             return np.asarray(img, dtype=np.uint8)
         if 'A' not in img.getbands():
-            return np.full((img.height, img.width), 255, np.uint8)  # numero-neutro: alfa cheio em 8 bits
+            return np.full((img.height, img.width), 255, np.uint8)
         return np.asarray(img.getchannel('A'), dtype=np.uint8)
 
 
@@ -130,7 +130,7 @@ def main(argv=None):
     try:
         for item in pedido.get('itens') or []:
             sha = str(item['sha256'])
-            if len(sha) != 64 or any(c not in '0123456789abcdef' for c in sha):  # numero-neutro: hex do sha256
+            if len(sha) != 64 or any(c not in '0123456789abcdef' for c in sha):  # numero-neutro: 64 digitos do sha256
                 continue
             try:
                 with open(assets / ('%s.png' % sha), 'rb') as f:

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Confirmacao do DA do arquivo de cada smart object linkado (arquitetura-v1.md, 7.2; criterio do M4, 9.5).
+"""Confirmacao do DA do arquivo de cada smart object linkado (arquitetura-v1.md, 7.2 e 9.5).
 
 O registro do linkado no PSD so traz nome, tamanho e data, nunca hash. O leitor propoe o casamento com os arquivos
 de entrada/campanha/ por nome e tamanho (laudo, smart_object.casamento) e nunca segue o caminho gravado no PSD. Aqui
@@ -9,7 +9,7 @@ sha256 do laudo e do KV a que ela vale, quem confirmou, o meio e quando. O rende
 quando o laudo e o KV sao os mesmos da confirmacao; o sha256 vai para o render.json.
 
 So grava com o Disparo que vapt.humano.exigir('linkado confirmar') emite depois de conferir o console, e com a
-trava do job. Nenhuma pergunta tem resposta padrao: Enter vazio repete. No M7a a mesma confirmar() serve ao botao do
+trava do job. Nenhuma pergunta tem resposta padrao: Enter vazio repete. A mesma confirmar() serve ao botao do
 passo 1 da tela (vapt.tela.atos), com o Disparo da tela (meio tela; no modo de teste, meio medicao e origem
 fixture_de_teste, gravada em confirmado_por.origem).
 """

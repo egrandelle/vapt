@@ -22,7 +22,7 @@ def _seg(v):
 
 def _valor(v):
     if isinstance(v, dict) and 'sha256' in v:
-        return 'texto sha256 %s..., %d caracteres' % (v['sha256'][:12], v['tamanho'])  # numero-neutro: exibicao
+        return 'texto sha256 %s..., %d caracteres' % (v['sha256'][:12], v['tamanho'])
     return json.dumps(v, ensure_ascii=False)
 
 

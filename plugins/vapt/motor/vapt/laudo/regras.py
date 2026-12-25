@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """Regras do laudo: B1 a B3 (bloqueante) e D1 a D8 (degradada), portadas da sonda da pesquisa.
 
-A regra D9 da sonda foi aposentada: o defeito do pass-through que ela marcava foi corrigido no psd-tools
-1.19 e a 1.26.0 adotada nao o tem (pesquisa/render-local-pesquisa.md, 9). As opcoes de mesclagem clbl e infx
-e os efeitos legados lrFX, que a sonda juntava na D9, viram alertas da camada, sem mudar a situacao.
+O laudo nao tem a regra D9 da sonda: o psd-tools 1.26.0 nao tem o defeito do pass-through que ela marca
+(pesquisa/render-local-pesquisa.md, 9). As opcoes de mesclagem clbl e infx e os efeitos legados lrFX, que a sonda junta
+na D9, viram alertas da camada, sem mudar a situacao.
 
 Cada regra mede o efeito antes de degradar (pesquisa/corpus-testes.md, 4, item 6):
   - traco vetorial de largura 0 e efeito com tamanho ou opacidade 0 nao desenham nada;

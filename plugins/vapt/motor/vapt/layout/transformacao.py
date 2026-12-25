@@ -5,9 +5,9 @@ A conta e p' = s . (p - origem) + destino, eixo a eixo. A transformacao tr e um 
 'destino'. No elemento esticado (decisao 222) ela traz tambem 'sx' e 'sy': sx vale em x e sy em y. Sem eles, s vale
 nos dois eixos.
 
-O nucleo so converte quando quem chama pede. O parametro numero e o conversor das duas escalas, o mesmo que quem
-chama usava antes (por exemplo float). Sem ele, a conta roda com os valores como chegam. A origem, o destino e os
-pontos nunca sao convertidos aqui: quem precisa converte antes. Assim o tipo de cada saida fica igual ao de antes.
+O nucleo so converte quando quem chama pede. O parametro numero e o conversor das duas escalas (por exemplo float). Sem
+ele, a conta roda com os valores como chegam. A origem, o destino e os pontos nunca sao convertidos aqui: quem precisa
+converte antes. Assim o tipo de cada saida segue o dos valores que entram.
 
 Aqui tambem fica a escala de uma caixa sobre outra: por igual (escala_da_caixa) e por eixo (eixos_da_caixa)."""
 

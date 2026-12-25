@@ -235,13 +235,13 @@ def _ato_da_tela(pasta, montar, fases_em_dia, **evento):
 
 
 def confirmar_lote_da_tela(pasta, valor_ids, *, disparo, fases_em_dia):
-    """0.9.6: o DA confirma de uma vez os valores de spec que marcou no passo 1 (decisoes-v1.md, 31, 159 e 174; a
-    proposta de decisao 198). Nada vem marcado na tela, e a janela lista cada valor antes do Confirmar. Um Disparo
-    so, gasto aqui. Cada valor vira uma acao 'confirmar' propria em specs/confirmacoes.json, igual a do botao de um
-    valor (valor_id, impressao, por, meio, em), com a mesma hora. So valor em rascunho com valor entra: o divergente
-    e o formato com duas medidas ficam fora do lote (escolha do DA, um por um). Quando algum valor deixou de ser
-    pendencia simples (a folha mudou entre o pedido e o Confirmar), nada e gravado e devolve None: o DA confirma de
-    novo sobre o que a tela mostra. A fase specs segue a regra de confirmar_da_tela, e fases_em_dia vem como la.
+    """O DA confirma de uma vez os valores de spec que marcou no passo 1 (decisoes-v1.md, 31, 159, 174 e 198).
+    Nada vem marcado na tela, e a janela lista cada valor antes do Confirmar. Um Disparo so, gasto aqui. Cada
+    valor vira uma acao 'confirmar' propria em specs/confirmacoes.json, igual a do botao de um valor (valor_id,
+    impressao, por, meio, em), com a mesma hora. So valor em rascunho com valor entra: o divergente e o formato com duas
+    medidas ficam fora do lote (escolha do DA, um por um). Quando algum valor deixou de ser pendencia simples (a folha
+    mudou entre o pedido e o Confirmar), nada e gravado e devolve None: o DA confirma de novo sobre o que a tela mostra.
+    A fase specs segue a regra de confirmar_da_tela, e fases_em_dia vem como la.
     Devolve as acoes gravadas."""
     from vapt import humano
     humano.conferir(disparo, COMANDO, consumir=True)
@@ -269,8 +269,8 @@ def confirmar_da_tela(pasta, valor_id, leitura=None, *, disparo, fases_em_dia):
     confere.
 
     A acao e entrada da fase specs, e a fase e refeita aqui mesmo (importar): quando a fase estava em dia antes do ato,
-    ela fica gravada em dia de novo, e a tela e a derivacao seguem sem passo no terminal (revisao do M7a). A fase que
-    ja estava desatualizada por outro motivo (uma folha trocada) fica como estava. fases_em_dia: a medida das fases
+    ela fica gravada em dia de novo, e a tela e a derivacao seguem sem passo no terminal. A fase que ja estava
+    desatualizada por outro motivo (uma folha trocada) fica como estava. fases_em_dia: a medida das fases
     (job.nucleo.FasesEmDia), passada por quem chama, porque o job importa specs para montar a fase e specs nao importa
     o job."""
     from vapt import humano
@@ -300,7 +300,7 @@ def confirmar_da_tela(pasta, valor_id, leitura=None, *, disparo, fases_em_dia):
 
 def formatos_sem_tipo(doc):
     """Os formatos do rascunho que entram no job (chave e dimensao confirmada) e cuja folha nao diz os tipos de arquivo
-    aceitos (0.15.0): [{'chave', 'id', 'tipos'}], na ordem da folha. tipos: os que o DA ja escolheu na tela ([] sem
+    aceitos: [{'chave', 'id', 'tipos'}], na ordem da folha. tipos: os que o DA ja escolheu na tela ([] sem
     escolha). Sem os tipos confirmados, o arquivo final do formato nao sai (sem_tipos_aceitos_confirmados)."""
     saida = []
     for f in (doc or {}).get('formatos') or []:
@@ -317,7 +317,7 @@ TIPOS_MIME = tuple((t, vtip.MIME[t]) for t in vtip.TIPOS)
 
 
 def escolher_tipos_da_tela(pasta, chaves, tipos, *, disparo, fases_em_dia):
-    """0.15.0: o DA escolhe na tela o tipo de arquivo (JPEG, PNG ou os dois) dos formatos cuja folha nao diz, um ou
+    """O DA escolhe na tela o tipo de arquivo (JPEG, PNG ou os dois) dos formatos cuja folha nao diz, um ou
     varios de uma vez. Um Disparo so, gasto aqui. Cada formato vira uma acao 'escolher_tipos' propria em
     specs/confirmacoes.json (formato, tipos, por, meio, em), com a mesma hora. Quando algum formato deixou de esperar
     a escolha (a folha mudou e passou a dizer os tipos), nada e gravado e devolve None. A fase specs segue a regra de

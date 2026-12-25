@@ -341,14 +341,14 @@ def conferir(pasta_job, *, plat=None, usar_chromium=True, cache_control='no-stor
                     mot.append(_motivo(item['motivo_sem_largura'], 'ok'))
                 elif erro is not None and abs(erro) > limiar.valor:
                     decisao = 'pede_decisao_do_da'
-                    mot.append(_motivo('largura_divergente', 'bloqueante', {'erro_pct': round(erro, 4)},  # numero-neutro: casas da medida
+                    mot.append(_motivo('largura_divergente', 'bloqueante', {'erro_pct': round(erro, 4)},
                                        'fontes.largura_divergencia_pct'))
             sit = pior(mot)
             camadas_saida.append({
                 'layer_id': lid, 'nome_ps': ps, 'face_id': face['id'] if face else None,
                 'metodo_casamento': metodos.get(ps), 'glifos_faltando': glifos,
-                'largura_erro_max_pct': round(abs(erro), 4) if erro is not None and face is not None else None,  # numero-neutro: casas da medida
-                'largura_erro_pct': round(erro, 4) if erro is not None and face is not None else None,  # numero-neutro: casas da medida
+                'largura_erro_max_pct': round(abs(erro), 4) if erro is not None and face is not None else None,
+                'largura_erro_pct': round(erro, 4) if erro is not None and face is not None else None,
                 'face_cdp_confere': confere, 'situacao': sit, 'decisao': decisao, 'motivos': mot})
 
     fora, varridos = varrer_fontes_fora_da_entrada(pasta_job)
@@ -359,7 +359,7 @@ def conferir(pasta_job, *, plat=None, usar_chromium=True, cache_control='no-stor
             'arquivos': arqs, 'cache': cache,
             'varredura': {'arquivos_de_fonte_fora_da_entrada': fora, 'arquivos_varridos': varridos},
             'resumo': resumo}
-    # a declaracao do DA na tela (texto como imagem, 0.9.1): os pares sem arquivo da face declarada viram decisao dele
+    # a declaracao do DA na tela (texto como imagem): os pares sem arquivo da face declarada viram decisao dele
     from vapt.fontes import como_imagem
     conf = como_imagem.aplicar(conf, como_imagem.vigente(pasta_job))
     contratos.gravar(pasta_job / ARQUIVO, conf, ESQUEMA)

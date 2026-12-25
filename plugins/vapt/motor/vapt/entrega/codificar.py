@@ -15,7 +15,7 @@ Interface que a aprovacao e o entregar usam:
   - medidas: o que foi medido na escolha (bytes de cada tentativa, se coube no teto, a sugestao de qualidade), para o
     relatorio e o roteamento da entrega. Nao entra na aprovacao: o sha256 dos dados ja cobre o resultado.
 
-Regras (parametros aprovados no bloco do M6, com o limite de cada numero em fontes-de-limites.json):
+Regras (o limite de cada numero fica em fontes-de-limites.json):
   - teto estrito (nº 136): a leitura decimal do peso (alvo_bytes do valor confirmado em specs/formatos-do-job.json). Com
     teto condicional (hospedado, por tag) e sem a condicao escolhida pelo DA em parametros/entrega.json, vale o teto mais
     estrito de todos, com a regra condicao_nao_decidida (nº 137). O motor nunca escolhe a condicao;
@@ -72,12 +72,12 @@ DESCRICOES = {
 MIME_PNG, MIME_JPEG = vtip.MIME[vtip.PNG], vtip.MIME[vtip.JPG]
 SUBAMOSTRAGEM_PILLOW = {'4:4:4': 0}  # valor do subsampling do Pillow para cada subamostragem
 # transposicao do Pillow (ROTATE_90 gira no sentido anti-horario) para cada (graus, sentido) do giro de entrega
-TRANSPOSICAO = {(90, 'horario'): 'ROTATE_270', (90, 'anti_horario'): 'ROTATE_90',  # numero-neutro: graus do giro
-                (270, 'horario'): 'ROTATE_90', (270, 'anti_horario'): 'ROTATE_270',  # numero-neutro: graus do giro
-                (180, None): 'ROTATE_180'}  # numero-neutro: meia volta
+TRANSPOSICAO = {(90, 'horario'): 'ROTATE_270', (90, 'anti_horario'): 'ROTATE_90',  # numero-neutro: giro sem reamostrar
+                (270, 'horario'): 'ROTATE_90', (270, 'anti_horario'): 'ROTATE_270',
+                (180, None): 'ROTATE_180'}
 MEIA_VOLTA = 180  # numero-neutro: graus da meia volta (o sentido nao importa)
 OPACO = 255  # numero-neutro: alfa opaco em 8 bits
-CORES_DA_BORDA = {'preta': '#000000'}  # numero-neutro: o nome da cor na folha e o hexadecimal dela
+CORES_DA_BORDA = {'preta': '#000000'}  # o nome da cor na folha e o hexadecimal dela
 
 
 class ErroCodificar(Exception):
@@ -152,7 +152,7 @@ def _sim(limite_id):
 
 
 def _cor(hexa):
-    return tuple(int(hexa[k:k + 2], 16) for k in (1, 3, 5))  # numero-neutro: posicoes de #rrggbb
+    return tuple(int(hexa[k:k + 2], 16) for k in (1, 3, 5))  # as posicoes de #rrggbb
 
 
 def girar(img, graus, sentido):
@@ -240,7 +240,7 @@ def buscar_qualidade(img, alvo_bytes):
     # invariante: lo cabe e hi nao cabe, os dois medidos (nada e suposto entre eles)
     lo, hi = q_min, q_max
     while hi - lo > 1:
-        meio = (lo + hi) // 2  # numero-neutro: metade do intervalo da busca binaria
+        meio = (lo + hi) // 2
         if len(medir(meio)) <= alvo_bytes:
             lo = meio
         else:
@@ -377,10 +377,9 @@ def parametros_sem_o_master(pasta, formato, achatado, tipo=None):
     """Os parametros do encoder que o arquivo final do formato teria agora e que nao dependem dos bytes do master (o
     teto, o giro, o achatamento, a borda, perfil, exif e as versoes e, com o tipo aprovado, os do tipo que vem dos
     limites do pacote), sem abrir o master nem codificar: o painel da tela os compara com os da aprovacao
-    (vapt.entrega.nucleo_aprovar.situacao; revisao do M7b, fase B). achatado: o master aprovado foi achatado (tem
-    transparencia); com o mesmo master, so a cor de agora decide o achatamento. tipo: o tipo do arquivo aprovado (png ou
-    jpg; a escolha depende dos bytes e fica de fora). ErroCodificar quando o arquivo final nao sai (o portao recusa com o
-    mesmo codigo)."""
+    (vapt.entrega.nucleo_aprovar.situacao). achatado: o master aprovado foi achatado (tem transparencia); com o mesmo
+    master, so a cor de agora decide o achatamento. tipo: o tipo do arquivo aprovado (png ou jpg; a escolha depende dos
+    bytes e fica de fora). ErroCodificar quando o arquivo final nao sai (o portao recusa com o mesmo codigo)."""
     e = _entradas(Path(pasta).resolve(), formato)
     achatamento = None
     if achatado:
@@ -395,7 +394,7 @@ def parametros_sem_o_master(pasta, formato, achatado, tipo=None):
 def arquivo_final(pasta, formato, sentido=None):
     """ArquivoFinal do formato, a partir de render/<formato>/master.png, do briefing, das specs confirmadas e dos
     parametros do job. ErroCodificar quando nao sai. sentido: o sentido do giro que o DA escolheu na janela de aprovar
-    da tela e que ainda nao esta em parametros/entrega.json (M7b, B4: a janela mostra o arquivo ja girado; a mesma
+    da tela e que ainda nao esta em parametros/entrega.json (a janela mostra o arquivo ja girado; a mesma
     confirmacao grava o sentido e a aprovacao). Quem chama confere antes que o formato pede o sentido e nao tem um."""
     from PIL import Image
     from vapt.derivacao import formatos as mod_formatos

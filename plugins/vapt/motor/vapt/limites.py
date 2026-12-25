@@ -20,6 +20,8 @@ Convencao verificada por teste (testes/test_limites.py, regra de numeros sem fon
   exceto os numeros neutros 0, 1 e -1 (e 0.0, 1.0, -1.0), os membros de classes Enum/IntEnum (codigos de
   protocolo) e a linha marcada com o comentario "# numero-neutro: <motivo>" (fato de formato de arquivo,
   tamanho de buffer, coisa que nao e regra), com o motivo escrito.
+  A marca vale para a comparacao ou a atribuicao inteira, e so existe onde o teste a pede: ele recusa a marca que esta
+  fora delas e a segunda da mesma declaracao. O porque de um numero que o teste nao confere fica num comentario comum.
 """
 import functools
 import json

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Chromium fixado do Playwright e o servidor local da rota da fonte do job (M2).
+"""Chromium fixado do Playwright e o servidor local da rota da fonte do job.
 
 O Chromium fixado e o headless shell da revisao que a versao fixada do Playwright pede (driver/package/browsers.json
 do pacote instalado). No ambiente do plugin, o preparo baixa o headless shell para
@@ -21,7 +21,7 @@ EXECUTAVEL = {'win32': ('chrome-headless-shell-win64', 'chrome-headless-shell.ex
               'darwin': ('chrome-headless-shell-mac-arm64', 'chrome-headless-shell'),
               'linux': ('chrome-headless-shell-linux64', 'chrome-headless-shell')}
 MARCA_INSTALADO = 'INSTALLATION_COMPLETE'
-# M7a1: o Chromium com janela da tela (Chrome for Testing), pelo layout do Playwright
+# o Chromium com janela da tela (Chrome for Testing), pelo layout do Playwright
 NAVEGADOR_JANELA = 'chromium'
 EXECUTAVEL_JANELA = {'win32': ('chrome-win64', 'chrome.exe'),
                      'darwin': ('chrome-mac-arm64', 'Google Chrome for Testing.app', 'Contents', 'MacOS',

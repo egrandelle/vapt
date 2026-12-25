@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""O ato de aprovar da tela (M7b, passo B4 do plano e a critica dele; decisoes do Duda Q2, Q11 e Q13).
+"""O ato de aprovar da tela.
 
 O DA marca os formatos que quer aprovar e clica em Aprovar, com uma confirmacao so na janela:
   - validar (no fio do pedido, barato): os dados sao {'formatos': [ids]} ou {'formatos': [ids], 'sentidos': {id:
@@ -9,15 +9,14 @@ O DA marca os formatos que quer aprovar e clica em Aprovar, com uma confirmacao 
     90 ou 270 graus sem sentido gravado em parametros/entrega.json e sem sentido no pedido para o preparo
     (falta_sentido), com as opcoes que a janela mostra e o tamanho da peca antes do giro (composicao, para a figura);
     o sentido gravado que o briefing corrigiu depois conta como falta (so o do briefing e oferecido, e a confirmacao
-    troca o gravado; revisao do M7b, fase B), e o gravado pelo modo de teste num job com decisao do DA tambem (segunda
-    revisao). O sentido pedido para formato que nao gira, que ja tem sentido gravado em
-    dia ou que o briefing recusa (parametros.conferir) tambem para (sentido_recusado). Senao, o portao do aprovar
-    roda em cada formato (vapt.entrega.nucleo_aprovar.conferir, com o arquivo final ja girado no sentido pedido);
-    formato com falha para o preparo (formato_com_falha), sem dialogo; o de familia sem confirmacao entre eles, com a
-    frase do painel (n 225, vapt.tela.tarefas.TEXTOS_DA_FALHA_DO_APROVAR). Com todos certos, a previa vai para
-    entrega/previa/, o servidor mostra o arquivo final de cada formato na janela (/final/<formato>) e o texto da
-    confirmacao diz os formatos e o lado de cada giro. O que o DA viu (nucleo_aprovar.vista) fica so no pedido
-    pendente;
+    troca o gravado), e o gravado pelo modo de teste num job com decisao do DA tambem. O sentido pedido para formato que
+    nao gira, que ja tem sentido gravado em dia ou que o briefing recusa (parametros.conferir) tambem para
+    (sentido_recusado). Senao, o portao do aprovar roda em cada formato (vapt.entrega.nucleo_aprovar.conferir, com o
+    arquivo final ja girado no sentido pedido); formato com falha para o preparo (formato_com_falha), sem dialogo; o de
+    familia sem confirmacao entre eles, com a frase do painel (n 225, vapt.tela.tarefas.TEXTOS_DA_FALHA_DO_APROVAR). Com
+    todos certos, a previa vai para entrega/previa/, o servidor mostra o arquivo final de cada formato na janela
+    (/final/<formato>) e o texto da confirmacao diz os formatos e o lado de cada giro. O que o DA viu
+    (nucleo_aprovar.vista) fica so no pedido pendente;
   - executar (o Confirmar: Ato.longo, com o Disparo do aprovar e, quando ha sentido pedido, o do parametros-entrega da
     mesma confirmacao, Ato.outros_comandos): na tarefa, com a trava do job, o nucleo confere tudo de novo
     (nucleo_aprovar.confirmar). Mudou: nada e gravado (mudou_durante_a_confirmacao). O Cancelar do DA vale ate a
@@ -25,10 +24,10 @@ O DA marca os formatos que quer aprovar e clica em Aprovar, com uma confirmacao 
     em parametros/entrega.json (parametros.gravar_formatos, o mesmo gravador do terminal) e a aprovacao de cada formato
     em briefing/aprovacao.json, com o meio e a origem do Disparo da tela (no modo de teste, meio medicao e origem
     fixture_de_teste, que o portao da entrega recusa).
-A aprovacao e por formato (Q11): o DA aprova so os marcados, e os registros dos outros ficam. Mudar o que alimenta o
-formato, o render, o contrato ou o arquivo final derruba a aprovacao dele (Q2; vapt.entrega.aprovacao). O botao de
-entregar fica para o M8 (Q13). Os textos sao do motor, sem comando, sem nome de arquivo e sem codigo; o formato aparece
-pela medida dele.
+A aprovacao e por formato: o DA aprova so os marcados, e os registros dos outros ficam. Mudar o que alimenta o
+formato, o render, o contrato ou o arquivo final derruba a aprovacao dele (vapt.entrega.aprovacao). A tela ainda nao
+tem o botao de entregar (vapt.humano), e o comando de terminal fica so para os testes e para a Trezion. Os textos sao
+do motor, sem comando, sem nome de arquivo e sem codigo; o formato aparece pela medida dele.
 """
 from pathlib import Path
 
@@ -156,7 +155,7 @@ def ato_de_aprovar(pasta):
             fmt, gravado = do_briefing.get(f), _sentido_gravado(params, f)
             # o sentido gravado que o briefing corrigiu depois (o giro mudou no passo 1) ficou velho, e o do modo de
             # teste num job do DA nunca chega a entrega: a janela pede o sentido de novo, e a mesma confirmacao troca o
-            # gravado (revisao do M7b, fase B)
+            # gravado
             pede = _gira(fmt) and (gravado is None or _velho(fmt, gravado) or
                                    (do_da and nucleo_aprovar.sentido_de_teste(params, f)))
             if f in sentidos:
@@ -209,8 +208,8 @@ def ato_de_aprovar(pasta):
 
         def gravar_sentidos():
             # o ultimo ponto em que o Cancelar do DA vale, depois da conferencia de novo e antes da primeira gravacao:
-            # cancelado aqui, nada e gravado (revisao do M7b, fase B). Daqui em diante a confirmacao grava tudo, e a
-            # tarefa acaba "feita" mesmo com o Cancelar chegando no meio (vapt.tela.tarefas)
+            # cancelado aqui, nada e gravado. Daqui em diante a confirmacao grava tudo, e a tarefa acaba "feita" mesmo
+            # com o Cancelar chegando no meio (vapt.tela.tarefas)
             if tarefa.parar():
                 raise ErroAtoAprovar('A aprovacao foi parada antes de gravar.', tarefas.MOTIVO_PARADO)
             # com a mesma confirmacao do DA, antes da aprovacao: o arquivo final que o portao acabou de conferir ja

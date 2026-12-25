@@ -4,15 +4,15 @@
 O preparo (vapt.ds.silhueta) grava em ds/silhuetas/<sha256>.json a grade do alfa de cada camada que sangra. Aqui
 a derivacao so le esses JSON (carregar; nunca a imagem) e leva a tinta de cada elemento de base para o layout:
   - partes_do_elemento: as camadas com tinta do elemento, cada uma com a caixa do asset na mestre do KV e a silhueta
-    dela, ou sem silhueta (base sem asset, camada de preenchimento, job lido antes desta versao): a caixa da tinta;
+    dela, ou sem silhueta (base sem asset, camada de preenchimento, job sem silhueta gravada): a caixa da tinta;
   - tinta_do_elemento: a tinta no espaco da mestre do KV ({'poligonos', 'caixas'}, como vapt.derivacao.familia),
     cortada na caixa do elemento (o asset da pilha acaba na borda do canvas da mestre) e no canvas;
   - tinta_no_layout: a mesma tinta levada da caixa do elemento na mestre para a caixa dele no formato (a conta do
     render: a pilha escala e anda com a caixa), cortada no formato;
   - relacao / quebrada: a relacao do conteudo com a tinta na mestre (dentro dela, ou livre dela com folga) e se ela se
     perde no formato, com a folga do pixel (derivacao.enquadramento_tolerancia_px).
-A base que entra na conta sem silhueta nenhuma e conferida pela caixa, com o aviso forma_conferida_pela_caixa (199, 3;
-desenho final, 5). Funcoes puras, menos carregar, que le os JSON do job.
+A base que entra na conta sem silhueta nenhuma e conferida pela caixa, com o aviso forma_conferida_pela_caixa (199, 3).
+Funcoes puras, menos carregar, que le os JSON do job.
 """
 import math
 from pathlib import Path
@@ -29,7 +29,7 @@ DENTRO, LIVRE = 'dentro_da_tinta', 'livre_da_tinta'
 def carregar(pasta, laudo=None):
     """{layer_id: {'sha256', 'caixa_asset' (px do documento), 'grade'}} das silhuetas gravadas no job. O arquivo de
     outro KV (arquivo_sha256 diferente do laudo) ou fora do contrato fica de fora: a camada cai na caixa. Sem a pasta
-    (job lido antes desta versao), {}."""
+    das silhuetas no job, {}."""
     if pasta is None:
         return {}
     raiz = Path(pasta) / PASTA

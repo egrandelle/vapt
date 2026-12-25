@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""vapt derivar: derivacao deterministica por familia (M5, arquitetura-v1.md, 4.10 e 9.6).
+"""vapt derivar: derivacao deterministica por familia (arquitetura-v1.md, 4.10 e 9.6).
 
     vapt derivar --job <pasta> [--formato <id>]...
 

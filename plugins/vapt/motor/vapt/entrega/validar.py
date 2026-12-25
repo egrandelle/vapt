@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Validacao final da entrega e roteamento para entrega/aprovados e entrega/reprovados (M6, fatias 4 e 6 da proposta;
-arquitetura-v1.md, 5.9 e 9.7; decisoes-v1.md, 136, 137, 140, 141, 142 e 143).
+"""Validacao final da entrega e roteamento para entrega/aprovados e entrega/reprovados (arquitetura-v1.md, 5.9 e 9.7;
+decisoes-v1.md, 136, 137, 140, 141, 142 e 143).
 
 validar(final, nome, ctx) confere o arquivo final de um formato (vapt.entrega.codificar) antes de ele ir para o
 veiculo. Cada verificacao tem nome, situacao (ok, reprova, avisa ou registra), regra (o codigo, quando nao passa), fonte
@@ -157,8 +157,8 @@ SUGESTOES = {
 SUGESTAO_PADRAO = ('O DA renderiza e aprova o formato de novo, com cliques na tela do Vapt; se repetir, é bug '
                    'do motor.')
 # recusas do encoder que sao decisao ou folha que faltam no formato (nao arquivo velho ou trocado): na entrega, o formato
-# vai para reprovados com a regra e a sugestao, sem arquivo, e os outros formatos seguem (bloco de parametros do M6:
-# "master com transparencia vai para reprovados ate o DA definir a cor de achatamento"). No aprovar, recusam.
+# vai para reprovados com a regra e a sugestao, sem arquivo, e os outros formatos seguem (o master com transparencia
+# fica em reprovados ate o DA definir a cor de achatamento). No aprovar, recusam.
 RECUSAS_ROTEADAS = ('cor_de_achatamento_nao_definida', 'teto_da_condicao_sem_valor', 'borda_sem_valor_confirmado',
                     'borda_com_valor_desconhecido', 'formato_sem_spec_confirmada', 'sem_tipos_aceitos_confirmados',
                     'sem_tipo_com_encoder')
@@ -450,10 +450,9 @@ def caixas_de_conteudo(ctx):
               for e in ctx['render'].get('entradas') or [] if e.get('tipo') == 'texto' and e.get('tinta')]
     for e in (ctx['derivacao'] or {}).get('elementos') or []:
         if e.get('texto_como_imagem'):
-            # 0.9.1: o texto como imagem nao tem tinta medida no render (vai na pilha): vale a caixa de cada camada
+            # o texto como imagem nao tem tinta medida no render (vai na pilha): vale a caixa de cada camada
             # de texto na composicao (derivacao, caixas_texto_como_imagem), nunca a do elemento inteiro, que pode ter
-            # uma faixa que sangra (revisao do 0.9.1). Texto nunca sangra. A derivacao sem o campo cai na caixa do
-            # elemento
+            # uma faixa que sangra. Texto nunca sangra. A derivacao sem o campo cai na caixa do elemento
             por_camada = e.get('caixas_texto_como_imagem')
             if por_camada:
                 caixas += [('texto_como_imagem:%s:%d' % (e['id'], x['layer_id']), [float(v) for v in x['caixa']], {})
@@ -471,7 +470,7 @@ FONTE_TEXTO_COMO_IMAGEM = {'tipo': 'decisao_do_da', 'arquivo': 'briefing/texto-c
 
 
 def texto_como_imagem(ctx):
-    """0.9.1: a verificacao que so registra as camadas de texto que o render desenhou como imagem por decisao do DA
+    """A verificacao que so registra as camadas de texto que o render desenhou como imagem por decisao do DA
     (os registros do render.json). Nunca reprova: a entrega segue."""
     camadas = sorted({r['layer_id'] for r in ctx['render'].get('registros') or []
                       if r.get('codigo') == REGRA_TEXTO_COMO_IMAGEM and isinstance(r.get('layer_id'), int)})
@@ -482,14 +481,14 @@ def texto_como_imagem(ctx):
 
 
 def aprovado_com_aviso(derivacao):
-    """True quando a derivacao do formato leva o registro aprovado_pelo_da_com_aviso (0.9.6): o DA confirmou a familia
+    """True quando a derivacao do formato leva o registro aprovado_pelo_da_com_aviso: o DA confirmou a familia
     olhando o aviso da conferencia."""
     from vapt.derivacao import proposta
     return any(r.get('codigo') == proposta.CODIGO_APROVADO_COM_AVISO for r in (derivacao or {}).get('registros') or [])
 
 
 class _LimiteComAviso:
-    """O limite da area com o efeito avisa (0.9.6): a citacao e a mesma, so a situacao muda."""
+    """O limite da area com o efeito avisa: a citacao e a mesma, so a situacao muda."""
 
     def __init__(self, lim):
         self._lim = lim
@@ -507,7 +506,7 @@ def _areas(ctx):
     tol = float(lim.valor)
     caixas = caixas_de_conteudo(ctx)
     itens = []
-    # a aprovacao do DA e soberana (0.9.6): no formato que o DA aprovou com aviso de composicao na familia
+    # a aprovacao do DA e soberana (decisao 198): no formato que o DA aprovou com aviso de composicao na familia
     # (aprovado_pelo_da_com_aviso na derivacao), a peca fora da area da folha vai para aprovados com o aviso no
     # relatorio. Peso, dimensao e tipo do arquivo continuam reprovando
     if aprovado_com_aviso(ctx.get('derivacao')):
@@ -564,7 +563,7 @@ def validar(final, nome, ctx):
     itens += _borda(borda, provado, ctx)
     itens += _areas(ctx)
     itens += texto_como_imagem(ctx)
-    # a comparacao com a peca aprovada (entrada/aprovadas/, tolerancia de borda do M4) ainda nao foi portada
+    # o motor nao compara com a peca aprovada (entrada/aprovadas/): o item so registra os limites da comparacao
     itens.append(_item('comparacao_com_aprovada', 'comparacao_com_aprovada_pendente',
                        {'tipo': 'limite', 'limites': [limites.obter('render.tolerancia_borda_smooth').citacao(),
                                                       limites.obter('render.tolerancia_borda_sharp_pequeno').citacao()]},

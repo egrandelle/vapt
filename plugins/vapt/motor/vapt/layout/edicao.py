@@ -14,23 +14,22 @@ from vapt import limites
 from vapt.layout import transformacao as transf
 from vapt.vocabulario import funcoes_de_camada as vf
 
-ACOES_DO_GRUPO = ('mover', 'escalar', 'alinhar')  # M7b, D1 e D2: as acoes que levam a lista do grupo
-# M7b, D2: o alinhamento no quadro do membro. alvo: (eixo, linha da caixa que encosta na mesma linha do quadro)
+ACOES_DO_GRUPO = ('mover', 'escalar', 'alinhar')  # as acoes que levam a lista do grupo
+# o alinhamento no quadro do membro. alvo: (eixo, linha da caixa que encosta na mesma linha do quadro)
 ALVOS = {'margem_esquerda': ('x', 'esquerda'), 'centro_horizontal': ('x', 'centro'), 'margem_direita': ('x', 'direita'),
          'topo': ('y', 'topo'), 'centro_vertical': ('y', 'meio'), 'base': ('y', 'base')}
 # as linhas de alinhamento de uma caixa [x0, y0, x1, y1]: (nome para o DA, indice, indice do outro lado para o centro)
-LINHAS = {'x': (('esquerda', 0, None), ('centro', 0, 2), ('direita', 2, None)),  # numero-neutro: indices da caixa
-          'y': (('topo', 1, None), ('meio', 1, 3), ('base', 3, None))}  # numero-neutro: indices da caixa
-METADE = 0.5  # numero-neutro: o meio da caixa
+LINHAS = {'x': (('esquerda', 0, None), ('centro', 0, 2), ('direita', 2, None)),  # numero-neutro: 0 x0, 1 y0, 2 x1, 3 y1
+          'y': (('topo', 1, None), ('meio', 1, 3), ('base', 3, None))}
+METADE = 0.5  # numero-neutro: a fracao do meio da caixa, que e o ponto fixo da edicao sem fx e fy
 IGUAL = 1e-6  # numero-neutro: folga numerica de duas linhas que ja estao no mesmo valor
 # a folga relativa do tamanho nos limites: a pagina grava o fator em 6 casas (fracao), e a conta de varios fatores
 # arredondados pode passar do limite por menos que isto
 FOLGA_ESCALA = 1e-4  # numero-neutro: arredondamento das 6 casas da fracao do fator
 # decisao 215: a copia do layout de outra familia
 TOL_COPIA = 1e-3  # numero-neutro: px, a conferencia da copia (as 10 casas da fracao, ampliadas pela ida a mestre)
-# decisao 222: quem pode achatar ou esticar (motivo_do_esticar). A marca da decisao 1 do Duda; o icone de CTA tambem
-# nao estica (emenda do Duda). A marca sao as funcoes da classe marca do dono (vapt.vocabulario), menos o icone, na
-# ordem dos botoes
+# decisao 222 (1): quem pode achatar ou esticar (motivo_do_esticar). A marca e o icone de CTA nao esticam.
+# A marca sao as funcoes da classe marca do dono (vapt.vocabulario), menos o icone, na ordem dos botoes
 FUNCOES_DO_ICONE = ('icone_de_cta',)
 FUNCOES_DA_MARCA = tuple(f for f in vf.IDS if vf.CLASSE[f] == 'marca' and f not in FUNCOES_DO_ICONE)
 CLASSES_QUE_ESTICAM = ('base',)
@@ -63,14 +62,14 @@ def _deslocar(c, eixo, d):
 
 # ------------------------------------------------------------------ as edicoes em proporcao
 def membros(ed):
-    """Os elementos que a edicao mexe: a lista do grupo (elementos, M7b, D1) ou o elemento so."""
+    """Os elementos que a edicao mexe: a lista do grupo (elementos) ou o elemento so."""
     if ed['acao'] in ACOES_DO_GRUPO and ed.get('elementos'):
         return list(ed['elementos'])
     return [ed['elemento']]
 
 
 def grupos(edicoes):
-    """Os grupos que ficam depois das edicoes (M7b, D1): os elementos que andaram juntos na ultima edicao de mover ou
+    """Os grupos que ficam depois das edicoes: os elementos que andaram juntos na ultima edicao de mover ou
     escalar de cada um, na ordem da lista dela. O elemento mexido sozinho depois sai do grupo, o apagado tambem, e o
     grupo de um elemento so deixa de ser grupo. Vale igual em todo formato (so le as edicoes)."""
     ultima, apagados = {}, set()
@@ -89,12 +88,12 @@ def grupos(edicoes):
 
 
 def limites_da_escala():
-    """(menor, maior) tamanho que o DA da a um elemento (M7b, D3), em fator sobre o tamanho antes das edicoes."""
+    """(menor, maior) tamanho que o DA da a um elemento, em fator sobre o tamanho antes das edicoes."""
     return float(limites.valor('tela.escala_min')), float(limites.valor('tela.escala_max'))
 
 
 def escalas(edicoes):
-    """O tamanho de cada elemento escalado pelo DA (M7b, D3): {id: produto dos fatores das edicoes de escalar que o
+    """O tamanho de cada elemento escalado pelo DA: {id: produto dos fatores das edicoes de escalar que o
     levam, sozinho ou no grupo}, sobre o tamanho antes das edicoes. O elemento sem escalar fica de fora (1, 100%), e o
     apagado sai. A caixa copiada de outra familia (215) volta o elemento a 1: o 100% passa a ser o tamanho copiado.
     Vale igual em todo formato (so le as edicoes)."""
@@ -177,16 +176,15 @@ def esticados(edicoes):
 
 
 def escala_fora(edicoes, antes=None):
-    """Os elementos, ordenados pelo id, cujo tamanho depois das edicoes passa dos limites da escala (M7b, D3), com a
-    folga do arredondamento (FOLGA_ESCALA). antes: as edicoes gravadas da mesma familia (revisao 1 da fase D). O
-    tamanho que elas ja tinham fora dos limites (o rascunho da tela de antes do D3, sem o limite acumulado) passa,
-    enquanto o novo nao for para mais longe do mesmo limite: o job nunca trava, e o DA conserta pela tela. Conta o
-    tamanho final, para o conserto que sai de fora dos limites passar. Revisao 2 da fase D: em nenhum passo o tamanho
-    sai do teto, os limites esticados pela razao entre eles (de escala_min ao quadrado sobre escala_max a escala_max ao
-    quadrado sobre escala_min), nem com o rascunho gravado: o par forjado que se cancela no fim (1e308 e 1e-308) levaria
-    a caixa a infinito ou a um ponto, e a previa e a derivacao quebrariam. Decisao 222: cada eixo (largura e altura,
-    escalas_xy) e conferido pela mesma regra; o elemento entra uma vez so quando qualquer eixo falha. Sem esticar, os
-    dois eixos sao o tamanho de antes, e o resultado e o mesmo."""
+    """Os elementos, ordenados pelo id, cujo tamanho depois das edicoes passa dos limites da escala, com a
+    folga do arredondamento (FOLGA_ESCALA). antes: as edicoes gravadas da mesma familia. O tamanho que elas ja tinham
+    fora dos limites (o rascunho em disco gravado sem o limite acumulado) passa, enquanto o novo nao for para mais longe
+    do mesmo limite: o job nunca trava, e o DA conserta pela tela. Conta o tamanho final, para passar a edicao que traz
+    o elemento de volta para perto do limite. Em nenhum passo o tamanho sai do teto, os limites esticados pela razao
+    entre eles (de escala_min ao quadrado sobre escala_max a escala_max ao quadrado sobre escala_min), nem com o
+    rascunho gravado: o par forjado que se cancela no fim (1e308 e 1e-308) levaria a caixa a infinito ou a um ponto, e a
+    previa e a derivacao quebrariam. Decisao 222: cada eixo (largura e altura, escalas_xy) e conferido pela mesma regra;
+    o elemento entra uma vez so quando qualquer eixo falha. Sem esticar, os dois eixos tem o mesmo tamanho."""
     menor, maior = limites_da_escala()
     baixo, alto = menor * (1 - FOLGA_ESCALA), maior * (1 + FOLGA_ESCALA)
     piso, teto = baixo * menor / maior, alto * maior / menor
@@ -213,9 +211,9 @@ def escala_fora(edicoes, antes=None):
 
 
 def ids_conferem(edicoes, ids):
-    """As edicoes citam so elementos que existem (ids, os do KV que a tela mostra), e o grupo (M7b, D1) comeca pelo
-    elemento da edicao. A previa e o rascunho conferem igual (revisao 1 da fase D): o rascunho nunca guarda a edicao
-    que a previa recusa. ids None: so a ordem do grupo."""
+    """As edicoes citam so elementos que existem (ids, os do KV que a tela mostra), e o grupo comeca pelo
+    elemento da edicao. A previa e o rascunho conferem igual: o rascunho nunca guarda a edicao que a previa recusa. ids
+    None: so a ordem do grupo."""
     for e in edicoes:
         lista = e.get('elementos')
         if lista is not None and lista[0] != e['elemento']:
@@ -226,12 +224,12 @@ def ids_conferem(edicoes, ids):
 
 
 def intencoes(edicoes):
-    """Os alinhamentos no quadro que ficam valendo depois das edicoes (M7b, D2), na ordem delas: [{'elementos',
+    """Os alinhamentos no quadro que ficam valendo depois das edicoes, na ordem delas: [{'elementos',
     'eixo', 'alvo', 'referencia'}]. A ultima edicao vence: o elemento movido naquele eixo, escalado ou apagado depois
     sai da intencao (a caixa copiada de outra familia, 215, tambem), e o alinhamento novo no mesmo eixo vale sobre o
     de antes. Vale igual em todo formato (so le as
     edicoes); a derivacao a segura contra a intencao de alinhamento (168) e a firma de novo no layout (firmar).
-    Revisao 0.9.5 (o que o DA nao mexeu fica parado): quando um membro sai do alinhamento de um grupo, o grupo inteiro
+    O que o DA nao mexeu fica parado (decisao 197): quando um membro sai do alinhamento de um grupo, o grupo inteiro
     sai daquele eixo. Senao o firmar recalcularia a linha so com quem sobrou e levaria um elemento que o DA nao tocou."""
     vale = {}
 
@@ -275,7 +273,7 @@ def intencoes(edicoes):
 
 
 def vistas(caixas, visivel=None, editados=()):
-    """As caixas como o DA as ve (0.9.6; decisao 196): o elemento com texto editado (editados) fica com a caixa das
+    """As caixas como o DA as ve (decisao 196): o elemento com texto editado (editados) fica com a caixa das
     linhas dele, a tinta medida em volta da ancora (visivel(id, caixa) -> caixa visivel, ou None sem a medida). A
     caixa de geometria (a que da a escala) continua nas caixas; alinhar, o ponto fixo do Tamanho, o encaixe e a
     conferencia usam esta. Sem visivel, as proprias caixas."""
@@ -291,10 +289,10 @@ def vistas(caixas, visivel=None, editados=()):
 
 
 def firmar(caixas, intencoes_, quadros, W, H, borda=(), visivel=None, editados=()):
-    """Os alinhamentos no quadro (intencoes) de novo, no layout de cada membro depois das edicoes (M7b, D2): cada
+    """Os alinhamentos no quadro (intencoes) de novo, no layout de cada membro depois das edicoes: cada
     intencao leva os elementos dela que o formato tem, juntos, ate a linha do quadro do membro; nada tira o bloco do
     lugar que o DA pediu. A linha do grupo e a de caixa_da_linha (borda: {(id, lado)} do asset cortado na borda do
-    KV), sobre a caixa que o DA ve (vistas, 0.9.6). Devolve (caixas, no_quadro [{'elementos', 'eixo', 'alvo',
+    KV), sobre a caixa que o DA ve (vistas). Devolve (caixas, no_quadro [{'elementos', 'eixo', 'alvo',
     'referencia', 'valor'}])."""
     caixas = {k: list(v) for k, v in caixas.items()}
     feitos = []
@@ -309,7 +307,7 @@ def firmar(caixas, intencoes_, quadros, W, H, borda=(), visivel=None, editados=(
             for k in ids:
                 caixas[k] = _deslocar(caixas[k], eixo, d)
         feitos.append({'elementos': ids, 'eixo': eixo, 'alvo': i['alvo'], 'referencia': i['referencia'],
-                       'valor': round(valor, 4)})  # numero-neutro: casas do px
+                       'valor': round(valor, 4)})
     return caixas, feitos
 
 
@@ -321,13 +319,13 @@ LADO_DO_ALVO = {'esquerda': 'esq', 'topo': 'topo', 'direita': 'dir', 'base': 'ba
 
 
 def caixa_da_linha(caixas, ids, alvo, W, H, borda=()):
-    """A caixa que da a linha do grupo no alinhamento no quadro (revisao 1 da fase D do M7b). No alvo de borda (as
-    margens, o topo e a base), o elemento preso a borda da peca daquele lado fica fora da conta e anda junto: o que
-    passa da borda agora (o que sangra) e o que tem o asset cortado naquela borda do KV (borda: {(id, lado)}). Assim o
-    packshot vai para a base pela linha dos produtos, e o circulo de tras continua passando da borda. Com todos presos
-    a borda, e no centro, conta o grupo inteiro. Revisao 2 da fase D: o elemento que so encosta na borda (o que o
-    alinhamento acabou de levar ate ela, quando a linha do quadro e a propria borda da peca) continua na conta; senao
-    o segundo clique, ou o alinhamento firmado no layout do membro, levaria o grupo para fora da peca."""
+    """A caixa que da a linha do grupo no alinhamento no quadro. No alvo de borda (as margens, o topo e a base), o
+    elemento preso a borda da peca daquele lado fica fora da conta e anda junto: o que passa da borda agora (o que
+    sangra) e o que tem o asset cortado naquela borda do KV (borda: {(id, lado)}). Assim o packshot vai para a base pela
+    linha dos produtos, e o circulo de tras continua passando da borda. Com todos presos a borda, e no centro, conta o
+    grupo inteiro. O elemento que so encosta na borda (o que o alinhamento acabou de levar ate ela, quando a linha do
+    quadro e a propria borda da peca) continua na conta; senao o segundo clique, ou o alinhamento firmado no layout do
+    membro, levaria o grupo para fora da peca."""
     _eixo, nome = ALVOS[alvo]
     lado = LADO_DO_ALVO.get(nome)
     cs = [caixas[k] for k in ids]
@@ -340,13 +338,13 @@ def caixa_da_linha(caixas, ids, alvo, W, H, borda=()):
 
 
 def quadro_da_referencia(quadros, referencia, W, H):
-    """O quadro do membro para o alinhamento (M7b, D2): a margem ou a area segura dele; sem quadros, a peca inteira."""
+    """O quadro do membro para o alinhamento: a margem ou a area segura dele; sem quadros, a peca inteira."""
     q = (quadros or {}).get(referencia)
     return [float(v) for v in q] if q else [0.0, 0.0, float(W), float(H)]
 
 
 def no_quadro(u, alvo, quadro):
-    """(eixo, deslocamento, valor) que leva a linha do alvo da caixa u a mesma linha do quadro (M7b, D2)."""
+    """(eixo, deslocamento, valor) que leva a linha do alvo da caixa u a mesma linha do quadro."""
     eixo, nome = ALVOS[alvo]
     valor = _linha(quadro, eixo, nome)
     return eixo, valor - _linha(u, eixo, nome), valor
@@ -413,15 +411,15 @@ def fundo_copiado(edicoes):
 
 def aplicar(caixas, edicoes, W, H, quadros=None, borda=(), visivel=None, editados=(), mestre_caixas=None):
     """As edicoes do DA no formato W x H. caixas: {id: [x0, y0, x1, y1]}. Mover anda dx x W e dy x H; escalar multiplica
-    a caixa pelo fator em volta do ponto fixo (fx, fy, fracoes da caixa; o meio sem eles). No grupo (elementos, M7b,
-    D1), todos andam igual, e o ponto fixo e a fracao da caixa que junta o grupo no formato (sem o elemento apagado nem
-    o que o formato nao tem). Alinhar (M7b, D2) desloca o elemento, ou o grupo inteiro, no eixo do alvo, ate a linha da
+    a caixa pelo fator em volta do ponto fixo (fx, fy, fracoes da caixa; o meio sem eles). No grupo (elementos),
+    todos andam igual, e o ponto fixo e a fracao da caixa que junta o grupo no formato (sem o elemento apagado nem
+    o que o formato nao tem). Alinhar desloca o elemento, ou o grupo inteiro, no eixo do alvo, ate a linha da
     caixa que junta o grupo encostar na mesma linha do quadro do membro (quadros: {'margem', 'area_segura'}: caixas do
     formato; sem ele, a peca inteira); o tamanho nao muda. No alvo de borda, o elemento preso a borda da peca daquele
-    lado fica fora da linha e anda junto (caixa_da_linha; borda: {(id, lado)} do asset cortado na borda do KV, revisao
-    1 da fase D). Devolve (caixas, apagados, textos {id: texto}, mexidos na
-    ordem, o ultimo por ultimo). visivel, editados (0.9.6): a linha do alinhar e o ponto fixo do escalar saem da caixa
-    que o DA ve (vistas: o texto editado nas linhas dele); o deslocamento e o fator vao a caixa de geometria.
+    lado fica fora da linha e anda junto (caixa_da_linha; borda: {(id, lado)} do asset cortado na borda do KV).
+    Devolve (caixas, apagados, textos {id: texto}, mexidos na ordem, o ultimo por ultimo). visivel, editados: a linha do
+    alinhar e o ponto fixo do escalar saem da caixa que o DA ve (vistas: o texto editado nas linhas dele); o
+    deslocamento e o fator vao a caixa de geometria.
     A caixa copiada de outra familia (decisao 215) poe o elemento na caixa dela (caixa_copiada, com a caixa dele na
     mestre de agora: mestre_caixas {id: caixa}); nao e mexido, entao nada encaixa depois dela."""
     caixas = {k: [float(x) for x in v] for k, v in caixas.items()}
@@ -434,7 +432,7 @@ def aplicar(caixas, edicoes, W, H, quadros=None, borda=(), visivel=None, editado
                 caixas[eid] = caixa_copiada(ed, W, H, (mestre_caixas or {}).get(eid))
             continue
         if acao in ('apagar', 'texto', 'alinhar_texto'):
-            # 0.12.0: o alinhamento das linhas do texto nao mexe em caixa nenhuma (derivacao.quebras.alinhamento_
+            # o alinhamento das linhas do texto nao mexe em caixa nenhuma (derivacao.quebras.alinhamento_
             # editado o le das edicoes)
             if eid not in caixas or eid in apagados:
                 continue
@@ -493,13 +491,13 @@ def aplicar(caixas, edicoes, W, H, quadros=None, borda=(), visivel=None, editado
 
 
 def sangria_do_da(caixas, mexidos, W, H, tol, sem_sangria=()):
-    """Os lados em que o DA deixou o elemento passar da borda da peca W x H (M7b, D4): {id: [lados, na ordem esq,
+    """Os lados em que o DA deixou o elemento passar da borda da peca W x H: {id: [lados, na ordem esq,
     topo, dir, base]} de cada elemento mexido (mover, escalar ou alinhar, sozinho ou no grupo) cuja caixa passa da
     borda por mais que tol. O quadro corta o que fica fora, e o lado vira sangria por decisao do DA. O texto e a marca
-    (sem_sangria: os ids deles) nunca sangram: continuam dentro do quadro, como no KV. Revisao 2 da fase D: o elemento
-    que fica inteiro fora da peca nao sangra (fora_da_peca): sangrar e passar uma parte pela borda, e o que some da
-    peca pede ajuste. A derivacao passa tol pequeno (a folga numerica): o elemento que passa da borda por menos que a
-    tolerancia do enquadramento tambem fica onde o DA o pos, com o lado marcado como sangria."""
+    (sem_sangria: os ids deles) nunca sangram: continuam dentro do quadro, como no KV. O elemento que fica inteiro fora
+    da peca nao sangra (fora_da_peca): sangrar e passar uma parte pela borda, e o que some da peca pede ajuste. A
+    derivacao passa tol pequeno (a folga numerica): o elemento que passa da borda por menos que a tolerancia do
+    enquadramento tambem fica onde o DA o pos, com o lado marcado como sangria."""
     saida = {}
     fora = set(fora_da_peca(caixas, mexidos, W, H, tol))
     for k in mexidos:
@@ -514,9 +512,8 @@ def sangria_do_da(caixas, mexidos, W, H, tol, sem_sangria=()):
 
 
 def fora_da_peca(caixas, mexidos, W, H, tol):
-    """Os elementos mexidos pelo DA, na ordem, que ficam inteiros fora da peca W x H (revisao 2 da fase D): nada da
-    caixa aparece no quadro, a menos de tol. Nao e sangria: a conferencia pede ajuste e diz que, para tirar o elemento,
-    o caminho e Apagar."""
+    """Os elementos mexidos pelo DA, na ordem, que ficam inteiros fora da peca W x H: nada da caixa aparece no quadro, a
+    menos de tol. Nao e sangria: a conferencia pede ajuste e diz que, para tirar o elemento, o caminho e Apagar."""
     return [k for k in mexidos if k in caixas and (
         caixas[k][2] <= tol or caixas[k][3] <= tol or caixas[k][0] >= W - tol or caixas[k][1] >= H - tol)]
 
@@ -529,18 +526,18 @@ def normalizar(caixas, mexidos, W, H, kv_caixas=None, kv_tamanho=None, grupos=()
     com deslocamento (o tamanho nao muda), um encaixe por elemento e eixo. Nenhum outro elemento sai do lugar: nem o
     que o DA nao mexeu, nem o que ele mexeu antes. Duas passadas: primeiro os vizinhos com quem o mexido ja estava
     alinhado no KV (o mexido volta para a linha do outro), depois os outros, ja com as posicoes da primeira; assim um
-    encaixe do KV nunca e desfeito por outro e nao fica linha quase igual (revisao do M7a). O grupo (M7b, D1; grupos,
-    as listas de ids) nunca se separa: os elementos do mesmo grupo nao se alinham entre si, e o elemento do grupo que
-    encosta na linha de outro leva o grupo inteiro com ele, tambem os membros fora da conta do alinhamento
-    (acompanham: {id: caixa}, os que nao sao de conteudo), num encaixe so por eixo. O mexido alinhado no quadro pelo
-    DA (M7b, D2; presos: {(id, eixo)}, de intencoes) nunca sai da linha do quadro: naquele eixo nada anda. O mexido
-    que divide agora, naquele eixo, uma linha que ja dividia no KV com um terceiro fica nela (revisao 2 da fase D),
-    e os pares vao da linha mais perto para a mais longe, com o empate pelos ids, para o resultado nao depender da
-    ordem dos cliques no grupo. antes ({id: caixa antes da edicao}, de editar): a linha do mexido so encaixa na do
-    vizinho que fica a frente de onde a edicao o tirou, no sentido em que ela o levou; a linha que ele deixou para
-    tras nao o puxa de volta (o toque da seta sai da linha) e o eixo em que ele nao andou nao encaixa (o arraste so na
-    vertical nao muda o x, o alinhar na largura nao muda a altura). Sem antes, qualquer sentido. Devolve (caixas, com
-    as de acompanham; alinhados [{'elementos': [o que andou, o que ficou], 'eixo', 'linha', 'valor'}])."""
+    encaixe do KV nunca e desfeito por outro e nao fica linha quase igual. O grupo (grupos, as listas de ids) nunca se
+    separa: os elementos do mesmo grupo nao se alinham entre si, e o elemento do grupo que encosta na linha de outro
+    leva o grupo inteiro com ele, tambem os membros fora da conta do alinhamento (acompanham: {id: caixa}, os que nao
+    sao de conteudo), num encaixe so por eixo. O mexido alinhado no quadro pelo DA (presos: {(id, eixo)}, de intencoes)
+    nunca sai da linha do quadro: naquele eixo nada anda. O mexido que divide agora, naquele eixo, uma linha que ja
+    dividia no KV com um terceiro fica nela, e os pares vao da linha mais perto para a mais longe, com o empate pelos
+    ids, para o resultado nao depender da ordem dos cliques no grupo. antes ({id: caixa antes da edicao}, de editar): a
+    linha do mexido so encaixa na do vizinho que fica a frente de onde a edicao o tirou, no sentido em que ela o levou;
+    a linha que ele deixou para tras nao o puxa de volta (o toque da seta sai da linha) e o eixo em que ele nao andou
+    nao encaixa (o arraste so na vertical nao muda o x, o alinhar na largura nao muda a altura). Sem antes, qualquer
+    sentido. Devolve (caixas, com as de acompanham; alinhados [{'elementos': [o que andou, o que ficou], 'eixo',
+    'linha', 'valor'}])."""
     tol = tolerancia(W, H)
     presos = set(presos)
     tol_kv = tolerancia(*kv_tamanho) if kv_tamanho else None
@@ -571,18 +568,18 @@ def normalizar(caixas, mexidos, W, H, kv_caixas=None, kv_tamanho=None, grupos=()
         return any((x, eixo) in presos for x in grupo_de.get(k) or (k,))
 
     def encaixar(anda, fica, eixo, nome):
-        # o mexido alinhado no quadro fica na linha do quadro (M7b, D2): naquele eixo nada anda (decisao 185)
+        # o mexido alinhado no quadro fica na linha do quadro: naquele eixo nada anda (decisao 185)
         if preso(anda, eixo) or (anda, eixo) in feitos:
             return
         valor = _linha(caixas[fica], eixo, nome)
         d = valor - _linha(caixas[anda], eixo, nome)
-        # o grupo do elemento anda inteiro com ele (M7b, D1)
+        # o grupo do elemento anda inteiro com ele
         for k in grupo_de.get(anda) or (anda,):
             for onde in (caixas, junto):
                 if k in onde:
                     onde[k] = _deslocar(onde[k], eixo, d)
             feitos.add((k, eixo))
-        alinhados.append({'elementos': [anda, fica], 'eixo': eixo, 'linha': nome, 'valor': round(valor, 4)})  # numero-neutro: casas do px
+        alinhados.append({'elementos': [anda, fica], 'eixo': eixo, 'linha': nome, 'valor': round(valor, 4)})
 
     def do_kv(m, o, eixo, perto):
         if not (kv_caixas and tol_kv is not None and m in kv_caixas and o in kv_caixas):
@@ -591,8 +588,8 @@ def normalizar(caixas, mexidos, W, H, kv_caixas=None, kv_tamanho=None, grupos=()
                 if abs(_linha(kv_caixas[m], eixo, n) - _linha(kv_caixas[o], eixo, n)) <= tol_kv]
 
     def linha_do_kv(k, eixo, fica):
-        # o mexido (ou o grupo dele) divide agora, naquele eixo, uma linha que ja dividia no KV com outro elemento
-        # (revisao 2 da fase D): encaixar no vizinho o tiraria do alinhamento do KV, que vale (168)
+        # o mexido (ou o grupo dele) divide agora, naquele eixo, uma linha que ja dividia no KV com outro elemento:
+        # encaixar no vizinho o tiraria do alinhamento do KV, que vale (168)
         if not (kv_caixas and tol_kv is not None):
             return False
         meus = grupo_de.get(k) or (k,)
@@ -610,7 +607,6 @@ def normalizar(caixas, mexidos, W, H, kv_caixas=None, kv_tamanho=None, grupos=()
 
     def mais_perto_primeiro(lista):
         # a linha mais perto primeiro, e o empate pelos ids: o resultado nunca depende da ordem dos cliques no grupo
-        # (revisao 2 da fase D)
         cands = []
         for m, o, eixo in pares:
             perto = lista(m, o, eixo)
@@ -619,7 +615,7 @@ def normalizar(caixas, mexidos, W, H, kv_caixas=None, kv_tamanho=None, grupos=()
                 cands.append((d, eixo, nome, sorted((m, o)), m, o))
         return [(m, o, eixo) for _d, eixo, _n, _ids, m, o in sorted(cands)]
 
-    # o mexido com cada vizinho que nao anda com ele; os do mesmo grupo ficam como o DA os deixou (M7b, D1)
+    # o mexido com cada vizinho que nao anda com ele; os do mesmo grupo ficam como o DA os deixou
     pares = [(m, o, eixo) for m in sorted(set(mexidos)) if m in caixas for o in sorted(caixas)
              if o not in andam for eixo in ('x', 'y')]
     # 1a passada: o alinhamento do KV vence, o mexido volta para a linha do outro
@@ -688,7 +684,7 @@ def editar(caixas, edicoes, W, H, quadros=None, borda=(), conteudo=None, kv_caix
     ele nao andou nao muda. A edicao de texto e a de apagar nao alinham nada. conteudo: os ids que entram na conta do
     alinhamento (os de conteudo; None: todos); o elemento do grupo fora dela anda junto com o grupo. Devolve (caixas,
     apagados, textos {id: texto}, mexidos na ordem, o ultimo por ultimo, alinhados da ultima edicao: vazio quando
-    ela nao mexeu em caixa). visivel (0.9.6; decisao 196): visivel(id, caixa) da a caixa das linhas do DA do texto
+    ela nao mexeu em caixa). visivel (decisao 196): visivel(id, caixa) da a caixa das linhas do DA do texto
     editado (vistas). Depois da edicao de texto, o alinhar, o Tamanho e o encaixe medem essa caixa, como a tela, e o
     deslocamento vai a caixa de geometria; antes dela, vale a caixa do KV. mestre_caixas (decisao 215): {id: caixa na
     mestre de agora}, para a caixa copiada de outra familia (aplicar)."""
@@ -728,7 +724,7 @@ def editar(caixas, edicoes, W, H, quadros=None, borda=(), conteudo=None, kv_caix
         if not com_vistas:
             atual.update(norm)
             continue
-        # 0.9.6: o encaixe mede a caixa que o DA ve (o texto editado nas linhas dele); o deslocamento de cada um vai a
+        # o encaixe mede a caixa que o DA ve (o texto editado nas linhas dele); o deslocamento de cada um vai a
         # caixa de geometria dele (normalizar so desloca)
         for k, c in norm.items():
             ref = args['caixas'].get(k) or args['acompanham'].get(k)
@@ -743,7 +739,7 @@ def editar(caixas, edicoes, W, H, quadros=None, borda=(), conteudo=None, kv_caix
 # ------------------------------------------------------------------ a conferencia da copia
 def _transformacao(cf, caixas, k, esticado=False):
     """(sx, sy, origem no documento, destino, caixa no documento) do elemento k no layout (a conta de
-    galeria._elementos, sem arredondar). Sem esticado, sx = sy = s, o mesmo float da regra de antes; no esticado
+    galeria._elementos, sem arredondar). Sem esticado, sx = sy = s (escala_da_caixa); no esticado
     (decisao 222), a largura sobre a largura e a altura sobre a altura (_eixos_da_caixa)."""
     e = next(x for x in cf['kv']['elementos'] if x['id'] == k)
     c, m = [float(v) for v in caixas[k]], [float(v) for v in e['caixa']]
@@ -763,7 +759,7 @@ def _levar(t, b):
 
 
 def conferir_copia(lay_t, lay_d, tol=TOL_COPIA):
-    """A conferencia final da copia do layout de outra familia (decisao 215, M4): o arquivo de edicao do destino
+    """A conferencia final da copia do layout de outra familia (decisao 215): o arquivo de edicao do destino
     derivado com as edicoes e as quebras da copia (lay_d, de layout_da_familia) contra a copia (lay_t, de
     proposta.copia_entre_familias). Cada elemento com a mesma transformacao (a mesma escala e o mesmo ponto do
     documento: as caixas das duas mestres levadas pelas duas transformacoes ficam a menos de tol px), a mesma caixa

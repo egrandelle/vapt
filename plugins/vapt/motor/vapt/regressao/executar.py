@@ -36,8 +36,8 @@ from vapt.arquivos import EXTENSOES_PSD, tem_assinatura_psd
 from vapt.resultado import Codigo
 
 TAMANHO_MARCA = 24       # numero-neutro: formato do slug do agendador da sonda, para casar com a linha de base
-TAMANHO_NOME = 48        # numero-neutro: idem
-TAMANHO_SUFIXO = 6       # numero-neutro: idem (sufixo sha1 quando dois arquivos dao o mesmo slug)
+TAMANHO_NOME = 48        # numero-neutro: parte do nome no slug do agendador da sonda, formato da linha de base
+TAMANHO_SUFIXO = 6       # numero-neutro: sufixo sha1 do slug da sonda, quando dois arquivos dao o mesmo slug
 
 SITUACAO_POR_CODIGO = {
     int(Codigo.RECUSADO): 'recusado',
@@ -176,7 +176,7 @@ def rodar_ler(item, pasta, python=None):
         situacao, motivo = 'sem_laudo', 'a leitura terminou sem gravar um laudo.json novo'
     texto_saida = (stdout or b'').decode('utf-8', 'replace')
     (pasta / ARQUIVO_SAIDA_PADRAO).write_text(texto_saida, encoding='utf-8')
-    return {'execucao': {'situacao': situacao, 'motivo': motivo, 'tempo_s': round(tempo, 2),  # numero-neutro: exibicao
+    return {'execucao': {'situacao': situacao, 'motivo': motivo, 'tempo_s': round(tempo, 2),
                          'codigo': codigo}, 'laudo': laudo,
             'verificacoes': verificacoes(item, pasta, laudo, texto_saida)}
 
@@ -332,9 +332,9 @@ def formas_do_trecho(trecho):
     """O trecho em bytes crus, em hex minusculo e maiusculo e em base64 nos tres alinhamentos. No base64 ficam so
     os grupos completos de 3 bytes, porque os caracteres das pontas dependem dos bytes vizinhos."""
     formas = [trecho, trecho.hex().encode('ascii'), trecho.hex().upper().encode('ascii')]
-    for inicio in range(3):  # numero-neutro: o base64 codifica de 3 em 3 bytes
+    for inicio in range(3):  # o base64 codifica de 3 em 3 bytes
         parte = trecho[inicio:]
-        parte = parte[:len(parte) - len(parte) % 3]  # numero-neutro: idem
+        parte = parte[:len(parte) - len(parte) % 3]
         if parte:
             formas.append(base64.b64encode(parte))
     return formas
@@ -354,7 +354,7 @@ def _apagar_job(job):
         return
     for p in job.rglob('*'):
         if p.is_file():
-            os.chmod(p, 0o666)  # numero-neutro: permissao de gravacao, para apagar as entradas congeladas
+            os.chmod(p, 0o666)  # permissao de gravacao, para apagar as entradas congeladas
     shutil.rmtree(job)
 
 

@@ -42,7 +42,7 @@ DPI_PDF = 72.0  # numero-neutro: pontos do PDF por polegada
 LADO_MAX_PDFIUM = 16384  # numero-neutro: lado do bitmap que o PDFium desenha com folga (o limite dele e menor que 32768)
 PIXELS_BANDA = 8_000_000  # numero-neutro: pixels do PDFium por faixa (memoria); nao muda o resultado
 ESCALA_8 = 255.0  # numero-neutro: 8 bits por canal
-COMPRESSAO_PNG = 1  # numero-neutro: nivel de compressao do PNG; nao muda os pixels
+COMPRESSAO_PNG = 1  # o nivel de compressao nao muda os pixels
 FORMATOS_LINKADO = ('PNG', 'JPEG')
 PIXELS_DE_FOLGA = 4  # numero-neutro: borda transparente em volta do recorte para o filtro de reamostragem; nao muda o desenho
 
@@ -111,7 +111,7 @@ def cobertura_do_pdf(dados, largura, altura, regiao_l, regiao_a, supersample):
                 r1 = min(regiao_a, r0 + faixa)
                 crop = (c0 * PONTOS_POR_PX, (altura - r1) * PONTOS_POR_PX, (largura - c1) * PONTOS_POR_PX,
                         r0 * PONTOS_POR_PX)
-                bmp = pg.render(scale=escala, crop=crop, grayscale=True, fill_color=(255, 255, 255, 255),  # numero-neutro: fundo branco do bitmap
+                bmp = pg.render(scale=escala, crop=crop, grayscale=True, fill_color=(255, 255, 255, 255),
                                 extra_flags=raw.FPDF_NO_NATIVETEXT, may_draw_forms=False)
                 v = bmp.to_numpy()
                 if v.ndim == 3:  # numero-neutro: bitmap com eixo de canal
@@ -146,7 +146,7 @@ class Canvas:
     def __init__(self, largura, altura, fundo=None):
         import numpy as np
         self.w, self.h = largura, altura
-        self.C = np.zeros((altura, largura, 3), np.float64)  # numero-neutro: canais RGB
+        self.C = np.zeros((altura, largura, 3), np.float64)
         self.A = np.zeros((altura, largura), np.float64)
         if fundo is not None:
             self.C[...] = np.asarray(fundo, dtype=np.float64)
@@ -176,7 +176,7 @@ class Canvas:
         h, w = a.shape
         C, A = self.C[y0:y0 + h, x0:x0 + w], self.A[y0:y0 + h, x0:x0 + w]
         with np.errstate(invalid='ignore', divide='ignore'):
-            B = np.where(A[..., None] > 0, C / np.maximum(A, 1e-300)[..., None], F)  # numero-neutro: so evita divisao por zero
+            B = np.where(A[..., None] > 0, C / np.maximum(A, 1e-300)[..., None], F)  # 1e-300 so evita divisao por zero
         gm = gama.mistura_texto_photoshop(F, B, a[..., None], G, curva)
         novo_C = A[..., None] * gm + (1.0 - A)[..., None] * a[..., None] * F
         novo_A = A + (1.0 - A) * a
@@ -187,7 +187,7 @@ class Canvas:
         """(rgb uint8 no espaco do documento, alfa uint8)."""
         import numpy as np
         with np.errstate(invalid='ignore', divide='ignore'):
-            cor = np.where(self.A[..., None] > 0, self.C / np.maximum(self.A, 1e-300)[..., None], 0.0)  # numero-neutro: so evita divisao por zero
+            cor = np.where(self.A[..., None] > 0, self.C / np.maximum(self.A, 1e-300)[..., None], 0.0)
         rgb = np.clip(np.round(cor * ESCALA_8), 0, ESCALA_8).astype(np.uint8)
         alfa = np.clip(np.round(self.A * ESCALA_8), 0, ESCALA_8).astype(np.uint8)
         return rgb, alfa
@@ -257,7 +257,7 @@ def desenhar_linkado(canvas, e, pasta_job, perfil_doc, registros):
 
 
 def colocar_transformada(canvas, img, caixa_asset, tr):
-    """Pilha de formato derivado (M5): o asset (recortado na caixa de tinta caixa_asset, no espaco do documento) e
+    """Pilha de formato derivado: o asset (recortado na caixa de tinta caixa_asset, no espaco do documento) e
     cortado no recorte da mestre, escalado por s e posto no destino (p' = s . (p - origem) + destino). A reducao e a
     ampliacao sao feitas em alfa pre-multiplicado (RGBa) com LANCZOS, pela caixa de origem que corresponde ao destino
     em pixels inteiros (sem deslocamento de meio pixel). Decisao 222: no elemento esticado, sx em x e sy em y (o
@@ -362,7 +362,7 @@ def executar(a, gancho, cabecalho, pdfs):
             x0, y0, x1, y1 = e['regiao']
             rw, rh = x1 - x0, y1 - y0
             soma = np.zeros((rh, rw), np.float64)
-            F = np.zeros((rh, rw, 3), np.float64)  # numero-neutro: canais RGB
+            F = np.zeros((rh, rw, 3), np.float64)
             alfa_cor = np.zeros((rh, rw), np.float64)
             for p in por_entrada.get(e['id'], []):
                 tp = time.perf_counter()
@@ -374,12 +374,12 @@ def executar(a, gancho, cabecalho, pdfs):
                 alfa_cor += cob * float(v['alfa'])
             with np.errstate(invalid='ignore', divide='ignore'):
                 primeira = np.asarray(e['valores_cor'][e['cores'][0]]['rgb'], np.float64)
-                F = np.where(soma[..., None] > 0, F / np.maximum(soma, 1e-300)[..., None], primeira)  # numero-neutro: so evita divisao por zero
-                alfa_cor = np.where(soma > 0, alfa_cor / np.maximum(soma, 1e-300), 1.0)  # numero-neutro: idem
+                F = np.where(soma[..., None] > 0, F / np.maximum(soma, 1e-300)[..., None], primeira)
+                alfa_cor = np.where(soma > 0, alfa_cor / np.maximum(soma, 1e-300), 1.0)
             cobertura = np.clip(soma, 0.0, 1.0) * alfa_cor * float(e['opacidade'])
             canvas.texto(cobertura, F, x0, y0, G, curva)
             # a caixa da tinta real e os lados em que ela encosta na borda da regiao (o derivado confere contra a caixa
-            # validada; revisao 3 do M5)
+            # validada)
             tem = soma > 0
             tinta, toca = None, []
             if tem.any():

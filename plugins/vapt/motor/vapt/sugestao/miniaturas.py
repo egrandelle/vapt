@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Miniaturas que o Claude pode ver: sugestoes/miniaturas/ (arquitetura-v1.md, 4.9 e 7.4).
 
-decisoes-v1.md, 190, Q7, e 229: vao ao Claude so imagens de camadas sem texto; ficam de fora o grupo, o
+decisoes-v1.md, 190 e 229: vao ao Claude so imagens de camadas sem texto; ficam de fora o grupo, o
 objeto inteligente com texto dentro ou linkado, a camada escondida e a camada recortada sobre um texto, e na duvida
 a camada fica de fora. A regra mora numa funcao so, miniatura_permitida, e cada condicao e uma lista do que entra:
 o que a lista nao conhece fica de fora.
@@ -73,7 +73,7 @@ def _smart_limpo(camada):
 
 def _sem_texto_proprio(camada):
     # qualquer bloco de texto no laudo conta, mesmo vazio (sem importar vapt.sugestao.pacote, que importa este
-    # modulo a partir do M7c)
+    # modulo)
     return camada.get('texto') is None and camada.get('tipo') != 'texto'
 
 

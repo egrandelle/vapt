@@ -19,10 +19,10 @@ from vapt.texto.regras import tem_tinta, vizinho_com_face  # o mesmo objeto, par
 METODOS = ('nome_ps', 'id_unico', 'familia_estilo')
 # peso CSS e usWeightClass pelos nomes de estilo da especificacao OpenType (tabela OS/2, usWeightClass)
 PESOS_POR_ESTILO = (  # numero-neutro: valores de usWeightClass e font-weight da especificacao OpenType e CSS
-    ('extralight', 200), ('ultralight', 200), ('semibold', 600), ('demibold', 600),  # numero-neutro: idem
-    ('extrabold', 800), ('ultrabold', 800), ('xbold', 800), ('xbd', 800), ('hairline', 100),  # numero-neutro: idem
-    ('thin', 100), ('light', 300), ('regular', 400), ('normal', 400), ('book', 400), ('roman', 400),  # numero-neutro: idem
-    ('medium', 500), ('bold', 700), ('heavy', 900), ('black', 900),  # numero-neutro: idem
+    ('extralight', 200), ('ultralight', 200), ('semibold', 600), ('demibold', 600),
+    ('extrabold', 800), ('ultrabold', 800), ('xbold', 800), ('xbd', 800), ('hairline', 100),
+    ('thin', 100), ('light', 300), ('regular', 400), ('normal', 400), ('book', 400), ('roman', 400),
+    ('medium', 500), ('bold', 700), ('heavy', 900), ('black', 900),
 )
 CONTROLES_DE_QUEBRA = regras.CONTROLES_DE_QUEBRA
 

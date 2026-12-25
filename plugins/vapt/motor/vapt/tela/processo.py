@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Processo de fundo da tela (M7a2; M7a, fatia 1): servidor da tela e Chromium com janela, ate o DA fechar a janela.
+"""Processo de fundo da tela: servidor da tela e Chromium com janela, ate o DA fechar a janela.
 
     python -I -B -m vapt.tela.processo --job <pasta>
 
@@ -20,13 +20,12 @@ da entrada e a sessao do cookie nascem aqui (vapt.tela.servidor) e vao so ao Chr
   5. espera a janela fechar; com o Chromium fechado e antes de apagar o perfil, varre o perfil inteiro (copia de
      fonte, controle positivo, token, sessao e CSRF em qualquer arquivo; varrer_fechado); para o servidor, apaga o perfil e
      registra os eventos tela_aberta e tela_fechada em log/eventos.jsonl, so com codigos e contagens.
-Da montagem feita ao fim, o Chromium fixado aberto da tela (vapt.chromium.aberto; M7b, C3) fica ligado na medida
+Da montagem feita ao fim, o Chromium fixado aberto da tela (vapt.chromium.aberto) fica ligado na medida
 das quebras (derivacao.medida_quebras.usar_aberto): a previa e a derivacao deste processo medem nele, sem abrir o
-Chromium a cada medida. A montagem do passo 2 mede pelo caminho frio, como antes do aberto (abrir o aberto ali
-atrasaria a abertura da tela). Ele so abre na primeira medida sem cache e fecha depois do servidor parar: o fio dele
-para, o perfil e varrido e apagado, e o relatorio vai ao tela_fechada (campos aberto_*), ou ao tela_recusou quando a
-tela termina em erro depois da montagem. O perfil do aberto sujo ou que ficou faz o processo sair com erro interno,
-como o da janela.
+Chromium a cada medida. A montagem do passo 2 mede pelo caminho frio (abrir o aberto ali atrasaria a abertura da tela).
+Ele so abre na primeira medida sem cache e fecha depois do servidor parar: o fio dele para, o perfil e varrido e
+apagado, e o relatorio vai ao tela_fechada (campos aberto_*), ou ao tela_recusou quando a tela termina em erro depois da
+montagem. O perfil do aberto sujo ou que ficou faz o processo sair com erro interno, como o da janela.
 """
 import argparse
 import os
@@ -85,7 +84,7 @@ def _executar(pasta, avisar, ao_abrir, aberto):
     try:
         orfaos = navegador.varrer_orfaos()
         # o render que a janela anterior deixou pela metade: o aviso vai para a tela, e a trava do processo morto sai
-        # antes da montagem, que pega a trava do job (vapt.tela.tarefas, M7b B1)
+        # antes da montagem, que pega a trava do job (vapt.tela.tarefas)
         inacabado = tarefas.recuperar(pasta)
         conteudo = estado.montar(pasta)
         if inacabado:
@@ -110,9 +109,9 @@ def _executar(pasta, avisar, ao_abrir, aberto):
         if opcoes:
             # os botoes do passo 1 (linkados e valores de spec), so no servidor que grava
             opcoes['atos'] = atos.atos_do_job(pasta, conteudo=conteudo)
-        # o tema da tela (0.13.0): o arquivo de preferencias do DA na pasta de dados do plugin, fora do job, tambem no
+        # o tema da tela: o arquivo de preferencias do DA na pasta de dados do plugin, fora do job, tambem no
         # servidor so de leitura (ele aplica o tema guardado, mas nao grava: nao tem POST). Fora do ambiente do plugin
-        # nao ha arquivo, e a chamada fica como antes
+        # nao ha arquivo, e a chamada vai sem ele
         arq_preferencias = preferencias.arquivo()
         if arq_preferencias is not None:
             opcoes = dict(opcoes, preferencias=arq_preferencias)

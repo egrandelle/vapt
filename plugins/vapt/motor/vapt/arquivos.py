@@ -221,7 +221,7 @@ def eh_arquivo_de_fonte(caminho):
     return tipo == 'comprimido'
 
 
-# ------------------------------------------------------------------ fontes do job (entrada/fontes/, M2)
+# ------------------------------------------------------------------ fontes do job (entrada/fontes/)
 # Formatos aceitos em entrada/fontes/ (decisoes-v1.md, arquitetura 14), reconhecidos pela assinatura do inicio do
 # arquivo, nunca so pela extensao. A colecao OTC tem a mesma assinatura da TTC. Variable font so se ve abrindo
 # as tabelas (fvar), o que so o processo filho faz (vapt.fontes.filho).

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Silhueta das bases: o preparo que grava a forma de cada camada que sangra (decisao 199, 3; etapa E3 do desenho).
+"""Silhueta das bases: o preparo que grava a forma de cada camada que sangra (decisao 199, 3).
 
 A familia confere as relacoes do layout aprovado (a assinatura livre da tinta do azul, o texto dentro dela) pelo
 desenho da forma, com a diagonal, e nunca so pela caixa. O desenho sai do alfa do asset que o leitor ja grava
@@ -71,7 +71,7 @@ def grade_do_alfa(alfa, celulas, limiar):
     por_linha = np.add.reduceat(tinta, ys[:-1], axis=0)
     contagem = np.add.reduceat(por_linha, xs[:-1], axis=1)
     areas = np.outer(np.diff(ys), np.diff(xs))
-    cheia = 2 * contagem >= areas  # numero-neutro: ao menos metade da celula (2 x contagem >= area)
+    cheia = 2 * contagem >= areas  # ao menos metade da celula
     return {'colunas': int(colunas), 'linhas': int(linhas),
             'celulas': [''.join('1' if v else '0' for v in linha) for linha in cheia.tolist()]}
 
@@ -126,9 +126,9 @@ def candidatas(estrutura):
 # ------------------------------------------------------------------ o preparo no processo filho
 def hash_do_preparo():
     """sha256 do que decide a grade gravada: o esquema e os limites ds.silhueta_celulas e ds.sujeito_limiar_alfa.
-    Entra como externa na fase ds (revisao da 0.10.0): o job preparado antes da 0.10.0 nunca gravou ds/silhuetas, e a
-    fase ds dele ficava valida pelo hash das entradas, sem o preparo rodar nunca. Com a externa, a fase fica
-    desatualizada uma vez, e o job proxima a refaz com as silhuetas; o mesmo vale quando a grade muda de medida."""
+    Entra como externa na fase ds: no job gravado sem ds/silhuetas, o hash das entradas sozinho daria a fase por
+    valida, e o preparo nunca rodaria. Com a externa, a fase fica desatualizada uma vez, e o job proxima a refaz com as
+    silhuetas; o mesmo vale quando a grade muda de medida."""
     import hashlib
     usados = {'esquema': ESQUEMA, 'celulas': limites.valor('ds.silhueta_celulas'),
               'limiar': limites.valor('ds.sujeito_limiar_alfa')}

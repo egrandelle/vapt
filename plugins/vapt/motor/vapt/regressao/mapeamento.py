@@ -135,7 +135,7 @@ def evidencias_do_laudo(camada, fontes_conferidas):
     """Fatos medidos do laudo/1 que explicam uma regra que a sonda aplicava e o laudo nao aplica mais.
 
     - fonte_nao_conferida_com_tinta: a propria camada tem texto com tinta em fonte que o laudo nao conferiu
-      (alerta fonte_nao_conferida), num laudo sem conferencia de faces instaladas (M1), entao a B3 nao pode
+      (alerta fonte_nao_conferida), num laudo sem conferencia de faces instaladas, entao a B3 nao pode
       disparar nela. Camada sem esse alerta (sem texto com tinta) nao tem a perda da B3 explicada;
     - malha_identidade: malha de deformacao com desvio ate laudo.tolerancia_malha_px, que nao deforma (D6);
     - warp_sem_efeito: warp com curvatura e perspectivas 0, que nao deforma (D6)."""

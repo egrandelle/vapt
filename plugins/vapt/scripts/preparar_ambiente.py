@@ -27,7 +27,7 @@ O que faz, nesta ordem:
      chromium" e PLAYWRIGHT_BROWSERS_PATH=DATA/ms-playwright (a mesma pasta que o motor usa). Ja presente, nao baixa.
      Isso vale tambem no caminho rapido: um ambiente pronto sem o Chromium so baixa o Chromium. A falha do download
      nao desfaz o ambiente Python: a linha de situacao avisa, e o doctor confere.
-  6. confere o Chromium com janela da tela de briefing (M7a1, decisoes-v1.md n 158): o 'chromium' da mesma revisao
+  6. confere o Chromium com janela da tela de briefing (decisoes-v1.md n 158): o 'chromium' da mesma revisao
      (Chrome for Testing), em DATA/ms-playwright. Ele so e baixado com o aval do DA, gravado em
      DATA/aval-chromium-janela.json, com "python -m playwright install --no-shell chromium" (o headless shell ja
      esta la). Sem o aval, nada e baixado e a linha de situacao diz o tamanho e que falta o aval; ja presente, nao
@@ -66,7 +66,7 @@ NOME_NAVEGADORES = 'ms-playwright'
 NAVEGADOR_FIXADO = 'chromium-headless-shell'
 NAVEGADOR_JANELA = 'chromium'
 NOME_AVAL_JANELA = 'aval-chromium-janela.json'
-# tamanho medido no download de 04/11 (decisoes-v1.md n 158: 179,4 MiB baixados, 408 MB instalados)
+# tamanho medido no download (decisoes-v1.md n 158: 179,4 MiB baixados, 408 MB instalados)
 TAMANHO_JANELA = 'cerca de 180 MiB para baixar e 410 MB instalados'
 MARCA_INSTALADO = 'INSTALLATION_COMPLETE'
 # fim das linhas de falha: quem roda o preparo e o doctor, entao a linha pede ao DA que peca a conferencia de novo

@@ -87,8 +87,8 @@ def contar(laudo):
             continue
         if any(b.get('tipo') in TIPOS_IMAGEM and _caixa(b) and _inter(_caixa(b), cx) > 0 for b in camadas[:k]):
             cores += 1
-    # aglomerados por tela (revisao 2 do M5, M3): numa peca de pranchetas, o fundo de cada prancheta e medido contra a
-    # area dela, nao contra a do documento
+    # aglomerados por tela: numa peca de pranchetas, o fundo de cada prancheta e medido contra a area dela, nao contra a
+    # do documento
     grandes = []
     for tela, das in _telas(laudo, camadas):
         grandes.extend(_aglomerados(das, tela, frac_fundo))

@@ -9,10 +9,19 @@ vapt, sao proibidos
      (LIMIAR = 24, ORCAMENTO = 512 * MB);
 exceto os numeros neutros 0, 1, -1, os membros de classes Enum (codigos de protocolo) e as linhas com o
 comentario "# numero-neutro: <motivo>". Todo outro numero de regra vem de limites.valor('<id>').
+
+A marca vale para a declaracao inteira (a comparacao ou a atribuicao, mesmo em varias linhas) e so existe onde a guarda
+a pede. Falha a marca que sobra:
+  - a que esta numa linha fora de toda declaracao com numero que a guarda confere (numa conta, num round, num argumento
+    de chamada, ou ao lado de um 0, 1 ou -1): o porque que ela guarda vira comentario comum, sem a etiqueta;
+  - a segunda da mesma declaracao: uma fica, com o motivo das duas.
+So conta como marca a que esta num comentario. O texto de codigo e a docstring que citam a convencao nao contam.
 """
 import ast
+import io
 import json
 import re
+import tokenize
 
 import pytest
 
@@ -116,6 +125,63 @@ def violacoes(fonte, nome_arquivo='<codigo>'):
     return achados
 
 
+def _declaracoes_conferidas(arvore):
+    """[(no, [(linha, numero)])] de cada comparacao e de cada atribuicao em MAIUSCULAS com numero que violacoes()
+    confere, com ou sem a marca. Os numeros neutros nao pedem marca e ficam de fora."""
+    saida = []
+
+    def guardar(no, numeros):
+        numeros = [(c.lineno, v) for c, v in numeros if v not in NEUTROS]
+        if numeros:
+            saida.append((no, numeros))
+
+    def atribuicoes(corpo, em_enum=False):
+        for no in corpo:
+            if isinstance(no, ast.ClassDef):
+                atribuicoes(no.body, em_enum=_eh_enum(no))
+            elif em_enum:
+                continue
+            elif isinstance(no, (ast.If, ast.Try, ast.With)):
+                for bloco in ('body', 'orelse', 'finalbody'):
+                    atribuicoes(getattr(no, bloco, []))
+                for h in getattr(no, 'handlers', []):
+                    atribuicoes(h.body)
+            elif isinstance(no, (ast.Assign, ast.AnnAssign)) and no.value is not None:
+                alvos = no.targets if isinstance(no, ast.Assign) else [no.target]
+                if any(isinstance(a, ast.Name) and NOME_MAIUSCULO.match(a.id) for a in alvos):
+                    guardar(no, _numeros_em(no.value))
+
+    for no in ast.walk(arvore):
+        if isinstance(no, ast.Compare):
+            guardar(no, [par for operando in (no.left, *no.comparators) for par in _numeros_diretos(operando)])
+    atribuicoes(arvore.body)
+    return saida
+
+
+# a etiqueta num comentario, com motivo ou sem ele
+ETIQUETA = re.compile(r'#\s*numero-neutro\b')
+FORA = 'fora de toda declaracao com numero que a guarda confere; tire a etiqueta (o porque pode ficar como comentario)'
+REPETIDA = 'segunda marca da mesma declaracao; deixe uma, com o motivo das duas'
+
+
+def marcas_que_sobram(fonte, nome_arquivo='<codigo>'):
+    """Lista de (arquivo, linha, motivo) de cada marca que a guarda nao pede. Das repetidas, a primeira fica."""
+    marcas = [t.start[0] for t in tokenize.generate_tokens(io.StringIO(fonte).readline)
+              if t.type == tokenize.COMMENT and ETIQUETA.search(t.string)]
+    if not marcas:
+        return []
+    faixas = [range(no.lineno, no.end_lineno + 1) for no, _numeros in _declaracoes_conferidas(ast.parse(fonte))]
+    achados = []
+    ficam = set(marcas)
+    for linha in reversed(marcas):
+        servidas = [f for f in faixas if linha in f]
+        # sobra quando cada declaracao a que ela serve tem outra marca
+        if all(any(outra in f for outra in ficam if outra != linha) for f in servidas):
+            ficam.discard(linha)
+            achados.append((nome_arquivo, linha, REPETIDA if servidas else FORA))
+    return achados[::-1]
+
+
 def ids_referenciados(fonte):
     """ids passados como texto literal para limites.valor / obter / efeito."""
     ids = set()
@@ -160,6 +226,79 @@ def test_nenhum_numero_de_regra_sem_fonte_no_pacote():
         achados += violacoes(arq.read_text(encoding='utf-8'), arq.relative_to(PASTA_PACOTE).as_posix())
     assert not achados, 'numeros de regra fora de fontes-de-limites.json:\n' + '\n'.join(
         '%s:%d  %r  (%s)' % a for a in achados)
+
+
+# ------------------------------------------------------------------ a marca que sobra
+@pytest.mark.parametrize('codigo, esperado', [
+    # a marca pedida fica
+    ('TAMANHO = 26  # numero-neutro: cabecalho do PSD tem 26 bytes\n', []),
+    ('if len(p) == 3:  # numero-neutro: a rota tem 3 partes\n    pass\n', []),
+    ('class C:\n    TETO: float = 0.95  # numero-neutro: folga\n', []),
+    ('if x:\n    LADO = 2  # numero-neutro: par\n', []),
+    ('try:\n    A = 2  # numero-neutro: par\nexcept E:\n    B = 3  # numero-neutro: trio\n', []),
+    ('PAR = (2,\n       3)  # numero-neutro: largura e altura\n', []),
+    ('ok = (a > 24 and  # numero-neutro: piso\n      b < 30)  # numero-neutro: teto\n', []),
+    # fora de declaracao com numero que a guarda confere
+    ('meio = (a + b) / 2.0  # numero-neutro: centro\n', [(1, FORA)]),
+    ('v = round(v, 4)  # numero-neutro: casas do px\n', [(1, FORA)]),
+    ('def f():\n    LADO = 2  # numero-neutro: par\n', [(2, FORA)]),
+    ('if x > 0:  # numero-neutro: vazio\n    pass\n', [(1, FORA)]),
+    ('UM = 1  # numero-neutro: escala do KV\n', [(1, FORA)]),
+    ('class Codigo(IntEnum):\n    PORTAO = 10  # numero-neutro: codigo\n', [(2, FORA)]),
+    ('# numero-neutro: cabecalho\nTAMANHO = 26  # numero-neutro: 26 bytes\n', [(1, FORA)]),
+    ('if x > 24:  # numero-neutro: piso\n    y = 8  # numero-neutro: bits\n', [(2, FORA)]),
+    ('y = 8  # numero-neutro\n', [(1, FORA)]),
+    ('y = 8  # noqa  # numero-neutro: bits\n', [(1, FORA)]),
+    # a segunda da mesma declaracao
+    ('PAR = (2,  # numero-neutro: largura\n       3)  # numero-neutro: altura\n', [(2, REPETIDA)]),
+    ('T = {\n    1: 2,  # numero-neutro: a\n    2: 3,  # numero-neutro: b\n    3: 4,  # numero-neutro: c\n}\n',
+     [(3, REPETIDA), (4, REPETIDA)]),
+    ('ok = n in (2,  # numero-neutro: par\n           3)  # numero-neutro: trio\n', [(2, REPETIDA)]),
+    # a de dentro serve a comparacao e a atribuicao; a de fora so repete
+    ('A = [2,  # numero-neutro: par\n     x > 24]  # numero-neutro: piso\n', [(1, REPETIDA)]),
+    # so o comentario conta
+    ('def f():\n    """Use # numero-neutro: motivo."""\n    return "# numero-neutro: x"\n', []),
+    ('TEXTO = """\n# numero-neutro: x\n"""\n', []),
+])
+def test_detector_da_marca_que_sobra(codigo, esperado):
+    assert [(linha, motivo) for _a, linha, motivo in marcas_que_sobram(codigo)] == esperado
+
+
+def test_a_marca_que_fica_basta_para_a_guarda():
+    """Sem as marcas que sobram, violacoes() nao acha nada novo: a recusa nunca pede para tirar uma marca pedida."""
+    codigo = ('T = {1: 2,  # numero-neutro: a\n     2: x > 5}  # numero-neutro: b\n'
+              'ok = (a > 24 and  # numero-neutro: c\n      b < 30)  # numero-neutro: d\n'
+              'c = d / 2  # numero-neutro: e\n')
+    assert violacoes(codigo) == []
+    linhas = codigo.splitlines()
+    sobram = [linha for _a, linha, _m in marcas_que_sobram(codigo)]
+    assert sobram == [1, 5]
+    for linha in sobram:
+        linhas[linha - 1] = linhas[linha - 1].split('#')[0]
+    assert violacoes('\n'.join(linhas)) == [] and marcas_que_sobram('\n'.join(linhas)) == []
+
+
+def test_as_declaracoes_da_marca_sao_as_que_a_guarda_confere():
+    """_declaracoes_conferidas anda como violacoes(): sem marca nenhuma, as duas acham os mesmos numeros no pacote."""
+    fontes = {arq.relative_to(PASTA_PACOTE).as_posix(): arq.read_text(encoding='utf-8')
+              for arq in _arquivos_do_pacote()}
+    fontes['plantado'] = ('class E(IntEnum):\n    A = 2\n    class C:\n        B = -3\n    if x:\n        D = 4\n'
+                          'try:\n    F = 5\nexcept X:\n    G = 6\nelse:\n    H: int = 7\nfinally:\n    I = J = {1: 8}\n'
+                          'with a:\n    class K:\n        L = (0, 9)\ndef f():\n    M = 10\n    return 11 < x < 1\n'
+                          'n, O = 12, 13\nP: int\nQ = [y for y in z if y != 14]\nR += 15\n')
+    for nome, fonte in fontes.items():
+        fonte = MARCA.sub('#', fonte)
+        pedidos = sorted((linha, v) for _a, linha, v, _m in violacoes(fonte))
+        assert sorted(n for _no, ns in _declaracoes_conferidas(ast.parse(fonte)) for n in ns) == pedidos, nome
+        assert nome != 'plantado' or {v for _l, v in pedidos} == {-3, 5, 6, 7, 8, 9, 11, 14}
+
+
+def test_nenhuma_marca_sobra_no_pacote():
+    achados = []
+    for arq in _arquivos_do_pacote():
+        achados += marcas_que_sobram(arq.read_text(encoding='utf-8'), arq.relative_to(PASTA_PACOTE).as_posix())
+    assert not achados, '%d marcas numero-neutro que sobram:\n' % len(achados) + '\n'.join(
+        '%s:%d  %s' % a for a in achados)
 
 
 def test_todo_id_usado_no_codigo_existe_no_registro():

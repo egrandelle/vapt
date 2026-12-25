@@ -5,11 +5,11 @@ origem que o entregar le.
 O briefing guarda as decisoes do DA. Todo campo de decisao tem valor, situacao e origem, sem valor inicial. A funcao
 resolvida de cada camada sai da heranca (resolver): a funcao dada a uma camada vale sobre a do grupo mais proximo
 (decisoes-v1.md, 29/10, rotular por grupo); a camada coberta no KV recebe a funcao da regra da decisao 10 aceita ou
-invertida pelo DA (decisao 10). Layout, validacao e teste leem so a funcao resolvida (defeito 1 do predecessor).
+invertida pelo DA (decisao 10). Layout, validacao e teste leem so a funcao resolvida.
 
-Quem grava o briefing como confirmado pelo DA e a tela (M7) ou o "briefing confirmar" no terminal. O "briefing
+Quem grava o briefing como confirmado pelo DA e a tela ou o "briefing confirmar" no terminal. O "briefing
 importar --teste" grava um briefing escrito a mao com a origem fixture_de_teste: o motor deriva e renderiza a partir
-dele, mas o entregar (M6) recusa (conferir_para_entrega).
+dele, mas o entregar recusa (conferir_para_entrega).
 
 Funcao pura dos arquivos do job: nao abre PSD, fonte nem imagem.
 """
@@ -33,8 +33,8 @@ ORIGEM_DA = vori.ORIGEM_DA
 ORIGEM_RASCUNHO = 'rascunho'
 # ids que o motor ou o Windows ja usam: derivacao/devolucoes.json, render/origem/ e os nomes de dispositivo
 IDS_DO_MOTOR = ('devolucoes', 'origem')
-IDS_DO_WINDOWS = tuple(['con', 'prn', 'aux', 'nul'] + ['com%d' % k for k in range(1, 10)] +  # numero-neutro: com1 a com9
-                       ['lpt%d' % k for k in range(1, 10)])  # numero-neutro: lpt1 a lpt9
+IDS_DO_WINDOWS = tuple(['con', 'prn', 'aux', 'nul'] + ['com%d' % k for k in range(1, 10)] +
+                       ['lpt%d' % k for k in range(1, 10)])  # numero-neutro: o Windows reserva 1 a 9
 FUNCAO_FORA = vf.FORA
 FUNCAO_ESTRUTURA = vf.ESTRUTURA
 FUNCAO_INDETERMINADO = vf.INDETERMINADO
@@ -326,7 +326,7 @@ def _mesma_quebra(a, b):
 
 
 def _conferir_quebra_da_familia(item, onde, comps, camadas, elemento_da_camada):
-    """Erros da quebra da familia da tela (M7b, C1): a familia e os formatos dela no briefing, texto de ponto, os
+    """Erros da quebra da familia da tela: a familia e os formatos dela no briefing, texto de ponto, os
     indices e as posicoes no texto de agora (o do KV ou o editado pelo DA na familia, decisoes-v1.md, 171) e, na
     familia confirmada, a quebra proposta pelo motor so com a aprovacao do DA."""
     from vapt.derivacao import quebras as mod_quebras
@@ -338,7 +338,7 @@ def _conferir_quebra_da_familia(item, onde, comps, camadas, elemento_da_camada):
     if c is None or c.get('tipo') != 'texto':
         return [_erro('quebra_aprovada_invalida', onde, layer_id=lid)]
     if (c.get('texto') or {}).get('tipo_caixa') == 'paragrafo':
-        # caixa de paragrafo: o render refaz a quebra automatica na largura da caixa (revisao 3, A2)
+        # caixa de paragrafo: o render refaz a quebra automatica na largura da caixa
         return [_erro('quebra_em_caixa_de_paragrafo', onde, layer_id=lid)]
     editado = mod_quebras.texto_editado(comp.get('edicoes'), elemento_da_camada.get(lid))
     codigo = mod_quebras.conferir_da_familia(c, item['quebras']['valor'], item.get('inseridas'), editado)
@@ -391,8 +391,7 @@ def conferir(laudo, briefing, job_id=None):
     for lid in sorted(regras_bloco(briefing)):
         if lid not in em_bloco:
             erros.append(_erro('regra_de_bloco_sem_bloco', layer_id=lid))
-    # quebras aprovadas por familia (decisoes-v1.md, 77, estendida na rodada 3): texto com quebra gravada e indices
-    # que existem
+    # quebras aprovadas por familia (decisoes-v1.md, 77): texto com quebra gravada e indices que existem
     from vapt.derivacao import quebras as mod_quebras
     camadas = camadas_do_laudo(laudo)
     ids = [f['id'] for f in briefing['formatos']]
@@ -412,7 +411,7 @@ def conferir(laudo, briefing, job_id=None):
         if not n or any(x >= n for x in valor) or len(set(valor)) != len(valor):
             erros.append(_erro('quebra_aprovada_invalida', onde, layer_id=item['layer_id']))
             continue
-        # caixa de paragrafo: o render refaz a quebra automatica na largura da caixa (revisao 3, A2)
+        # caixa de paragrafo: o render refaz a quebra automatica na largura da caixa
         if (c.get('texto') or {}).get('tipo_caixa') == 'paragrafo':
             erros.append(_erro('quebra_em_caixa_de_paragrafo', onde, layer_id=item['layer_id']))
         rmin, rmax = item.get('razao_min'), item.get('razao_max')
@@ -427,8 +426,8 @@ def conferir(laudo, briefing, job_id=None):
             if a['layer_id'] != b['layer_id'] or _mesma_quebra(a, b):
                 continue
             if (a.get('familia') is None) != (b.get('familia') is None):
-                # a quebra da familia da tela e a da faixa (M5) nao se medem uma contra a outra: nos formatos da
-                # familia vale a da tela (impressao e, no C2, a derivacao)
+                # a quebra da familia da tela e a da faixa nao se medem uma contra a outra: nos formatos da
+                # familia vale a da tela (vapt.derivacao.quebras.da_familia)
                 continue
             if a.get('formatos') or b.get('formatos'):
                 junto = set(a.get('formatos') or ()) & set(b.get('formatos') or ())
@@ -523,13 +522,12 @@ def importar_teste(pasta, arquivo):
 
 
 def gravar_com_historico(pasta, dados, *, disparo=None, afetados=None):
-    """Grava o briefing confirmado; a versao anterior, quando ha, fica em briefing/historico/<sha256>.json (proposta do
-    M7, parametros: toda gravacao guarda a anterior), e a gravacao entra no indice encadeado (briefing.historico, M7b,
-    A4) com os formatos afetados (afetados: None quando quem grava nao os calculou). Devolve o caminho da versao
-    guardada, ou None.
+    """Grava o briefing confirmado; a versao anterior, quando ha, fica em briefing/historico/<sha256>.json (toda
+    gravacao guarda a anterior), e a gravacao entra no indice encadeado (briefing.historico) com os formatos afetados
+    (afetados: None quando quem grava nao os calculou). Devolve o caminho da versao guardada, ou None.
     disparo: o do "briefing confirmar" (da tela ou do terminal), de uso unico, gasto aqui; a origem do cabecalho tem
-    de ser a dele. Sem disparo, so o briefing de teste (origem fixture_de_teste, o importar --teste) e gravado
-    (revisao do M7a): ErroBriefing para o resto, humano.ErroHumano com disparo sem conferencia."""
+    de ser a dele. Sem disparo, so o briefing de teste (origem fixture_de_teste, o importar --teste) e gravado:
+    ErroBriefing para o resto, humano.ErroHumano com disparo sem conferencia."""
     origem = (dados.get('cabecalho') or {}).get('origem')
     if disparo is None:
         if origem != ORIGEM_FIXTURE:
@@ -554,13 +552,13 @@ def gravar_com_historico(pasta, dados, *, disparo=None, afetados=None):
 
 
 def conferir_para_entrega(pasta):
-    """(pode, motivo). O entregar (M6) recusa todo job cujo briefing seja fixture de teste (arquitetura-v1.md, 5.3) ou
+    """(pode, motivo). O entregar recusa todo job cujo briefing seja fixture de teste (arquitetura-v1.md, 5.3) ou
     rascunho, sem briefing, com briefing desatualizado ou com briefing que nao passa na conferencia (pendente
     obrigatorio, camada sem funcao e o resto de conferir). O arquivo nao carrega prova de quem o gravou (o cabecalho e
     dado sem segredo): o portao confere origem, hashes e conteudo, e a familia so vale com a confirmacao do DA na
     janela (vapt.entrega.portao.conferir_familia). O que impede o Claude de gravar o arquivo e so a instrucao das
-    skills (decisao n 226, 03/12/2026: o gancho PreToolUse saiu; risco declarado); o arquivo escrito a mao por outro
-    caminho e risco residual declarado (revisao do M7a)."""
+    skills (decisao n 226: o Vapt nao tem gancho; risco declarado); o arquivo escrito a mao por outro caminho e risco
+    residual declarado."""
     try:
         b = ler(pasta)
     except contratos.ErroContrato:
@@ -652,10 +650,10 @@ def _id_do_formato(chave, vistos):
 def formatos_das_specs(pasta, ids_de_antes=None):
     """Os formatos do briefing que saem das specs do job, na ordem da folha: cada formato com chave e dimensao em px,
     com a largura e a altura da folha. ids_de_antes: {chave: id} do briefing gravado (a retomada): a chave que ele ja
-    tem fica com o id dele, e o id de uma chave que saiu da folha nunca vai para outra (revisao da correcao dos
-    becos: as mestres, as quebras e as familias seguem pelo id). A lista sai do rascunho das specs, que tem todos os formatos da folha: os
+    tem fica com o id dele, e o id de uma chave que saiu da folha nunca vai para outra (as mestres, as quebras e as
+    familias seguem pelo id). A lista sai do rascunho das specs, que tem todos os formatos da folha: os
     formatos do job (formatos-do-job.json) so tem os confirmados, e confirmar a medida de um formato tiraria os outros
-    do briefing (revisao do M7a). A rotacao fica de fora: a folha a traz em texto, e o giro e decisao do DA (o rascunho
+    do briefing. A rotacao fica de fora: a folha a traz em texto, e o giro e decisao do DA (o rascunho
     da tela, vapt.tela.salvar.escolhas_do_passo_1)."""
     arq = Path(pasta) / ARQUIVO_RASCUNHO_SPECS
     if not arq.is_file():
@@ -683,8 +681,7 @@ def formatos_das_specs(pasta, ids_de_antes=None):
                       'veiculador': partes[0] if tem_nivel else None, 'circuito': partes[1] if tem_nivel else None,
                       'largura': largura, 'altura': altura})
     # o id do briefing de antes vale primeiro; o resto sai na ordem da chave exata, e nunca na da folha: as chaves que
-    # dao o mesmo id base (maiuscula ou pontuacao) ficam com o mesmo sufixo se a folha mudar de ordem (revisao dos
-    # becos, A3)
+    # dao o mesmo id base (maiuscula ou pontuacao) ficam com o mesmo sufixo se a folha mudar de ordem
     antes = {k: v for k, v in (ids_de_antes or {}).items() if isinstance(k, str) and isinstance(v, str) and v}
     vistos.update(v for v in antes.values() if v not in IDS_DO_MOTOR + IDS_DO_WINDOWS)
     for f in saida:
@@ -697,7 +694,7 @@ def formatos_das_specs(pasta, ids_de_antes=None):
 
 
 def partida(pasta, ids_de_antes=None):
-    """O briefing de partida da tela no job sem briefing confirmado (M7a): o rascunho do motor (tudo pendente, sem valor
+    """O briefing de partida da tela no job sem briefing confirmado: o rascunho do motor (tudo pendente, sem valor
     inicial; rascunho) com os formatos das specs do job (formatos_das_specs) e a mestre do KV. Nada e gravado: a tela
     parte dele, e "Salvar e seguir" grava o primeiro briefing confirmado por cima do que o DA escolheu. O quadro fica
     pendente: so o DA escolhe de qual prancheta a peca sai (decisao 1)."""
@@ -709,7 +706,7 @@ def partida(pasta, ids_de_antes=None):
 
 def retomada(pasta, gravado):
     """O briefing de partida com o que ainda vale do briefing gravado de outra versao do laudo, das specs, do design
-    system ou das fontes (revisao do M7a): a tela abre dele e "Salvar e seguir" grava por cima, sem passo no terminal.
+    system ou das fontes: a tela abre dele e "Salvar e seguir" grava por cima, sem passo no terminal.
     Os formatos sao sempre os das specs de agora (formatos_das_specs), com o id que o gravado ja dava a cada chave, e o
     giro que o DA ja decidiu segue o formato pela chave da folha. Com o mesmo laudo, as decisoes das camadas (prancheta, funcoes, cobertas, regras, ancoras, blocos e
     quebras) e as mestres continuam, menos o que cita formato que as specs nao tem mais; com outro laudo, nenhuma
@@ -730,8 +727,8 @@ def retomada(pasta, gravado):
                 dados[k] = copy.deepcopy(gravado[k])
         dados['mestres'] = [copy.deepcopy(m) for m in gravado['mestres']
                             if m['tipo'] != 'propria' or m.get('formato') in ids]
-        # a quebra da familia da tela (M7b, C1) segue a composicao dela: as duas ficam so no rascunho da tela e
-        # voltam ao briefing em "Salvar e seguir" (revisao 2 do C); a quebra da faixa (M5) e decisao das camadas
+        # a quebra da familia da tela segue a composicao dela: as duas ficam so no rascunho da tela e
+        # voltam ao briefing em "Salvar e seguir"; a quebra da faixa e decisao das camadas
         faixas = [q for q in gravado.get('quebras_por_familia') or [] if 'familia' not in q]
         if faixas:
             dados['quebras_por_familia'] = [copy.deepcopy(q) for q in faixas

@@ -2,16 +2,16 @@
 """Aprovacao do DA por formato (aprovacao/2, arquitetura-v1.md, 5.4; decisoes-v1.md, 138).
 
 A aprovacao vale para o arquivo que vai para o veiculo: cada registro guarda a impressao do formato
-(vapt.derivacao.impressao; M7b, A2: mudar o briefing fora do formato nao derruba a aprovacao dele), os hashes do
+(vapt.derivacao.impressao: mudar o briefing fora do formato nao derruba a aprovacao dele), os hashes do
 master, do render.json e do contrato, o sha256 do arquivo final (vapt.entrega.codificar) e os parametros do encoder. Mudar
 qualquer um derruba a aprovacao daquele formato, e diferencas() diz qual campo mudou. O registro leva o proprio
 sha256 (registro_sha256): registro mexido a mao cai. O selo e um sha256 sem segredo: pega mexida acidental, nao
 falsificacao (quem refaz o registro refaz o selo); contra o Claude, quem segura e o Disparo, que o registro() e o
-gravar() conferem, e a instrucao das skills (decisao n 226, 03/12/2026: o gancho PreToolUse saiu; gravar o arquivo
+gravar() conferem, e a instrucao das skills (decisao n 226: nenhum gancho barra a escrita; gravar o arquivo
 por Python ou pela Write e risco declarado).
 
-So grava com o Disparo do "aprovar" (o do terminal, humano.exigir, ou o da janela da tela, humano.exigir_tela; M7b,
-B4) e com a trava do job (quem chama e o nucleo comum, vapt.entrega.nucleo_aprovar). Um "aprovar" com varios
+So grava com o Disparo do "aprovar" (o do terminal, humano.exigir, ou o da janela da tela, humano.exigir_tela)
+e com a trava do job (quem chama e o nucleo comum, vapt.entrega.nucleo_aprovar). Um "aprovar" com varios
 formatos pede uma confirmacao so e grava um registro por formato; os registros dos outros formatos ficam. aprovado_por
 leva o meio e a origem do Disparo: o portao da entrega recusa a aprovacao do modo de teste da tela (meio medicao).
 
@@ -28,8 +28,8 @@ from vapt.arquivos_da_entrega import ARQUIVO_APROVACAO as ARQUIVO
 from vapt.arquivos_da_entrega import PASTA_ANTERIORES, PASTA_ENTREGA, PASTA_PREVIA  # noqa: F401 - os mesmos objetos
 
 ESQUEMA = 'aprovacao/2'
-# a de antes do M7b (com o sha do briefing inteiro): ler() a aceita, e o portao a conta como aprovacao caida
-# (aprovacao_antiga); gravar() nao a carrega para o arquivo novo
+# o registro com o sha do briefing inteiro, que ainda existe em job gravado: ler() o aceita, e o portao o conta como
+# aprovacao caida (aprovacao_antiga); gravar() nao o carrega para o arquivo novo
 ESQUEMA_ANTIGO = 'aprovacao/1'
 # os hashes que o registro guarda e o portao mede de novo (vapt.entrega.portao, atual de cada formato)
 HASHES = ('impressao_formato', 'master_sha256', 'render_json_sha256', 'contrato_sha256')
@@ -49,7 +49,7 @@ def registro(formato, job_id, atual, final, disparo):
     reg.update({k: atual[k] for k in HASHES})
     reg['arquivo_entregue'] = {'sha256': final.sha256, 'bytes': len(final.dados), 'extensao': final.extensao}
     reg['parametros_encoder'] = json.loads(json.dumps(final.parametros, sort_keys=True))
-    # a origem vai junto (M7b, B4): a aprovacao do modo de teste da tela (fixture_de_teste) o portao da entrega recusa
+    # a origem vai junto: a aprovacao do modo de teste da tela (fixture_de_teste) o portao da entrega recusa
     reg['aprovado_por'] = dict(disparo.registro(), origem=disparo.origem)
     reg['registro_sha256'] = selo(reg)
     return reg

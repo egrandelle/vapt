@@ -110,7 +110,7 @@ def linhas_desenhadas(entrada):
 
 def unidades_utf16(s):
     """Quantas unidades UTF-16 cada caractere ocupa (o Chromium conta posicoes de caractere em UTF-16)."""
-    return [2 if ord(c) > 0xFFFF else 1 for c in s]  # numero-neutro: plano basico do Unicode
+    return [2 if ord(c) > 0xFFFF else 1 for c in s]  # numero-neutro: fora do plano basico, 2 unidades UTF-16
 
 
 def _x_dos_caracteres(texto_linha, pos):
@@ -132,9 +132,9 @@ def eh_caixa_de_paragrafo(t):
 
 def largura_da_quebra(entrada):
     """A largura em que o texto da entrada quebra no espaco, no espaco do texto, ou None: a do texto editado pelo DA
-    (largura_quebra, a da caixa de tinta da camada, como a previa da tela, so na derivacao de antes da 0.9.4) ou a da
-    caixa de paragrafo. O texto editado com as linhas do DA (linhas_do_da, 0.9.4) nunca quebra sozinho: None, tambem
-    na caixa de paragrafo."""
+    (largura_quebra, a da caixa de tinta da camada, que so a derivacao antiga em disco traz, sem linhas_do_da) ou a da
+    caixa de paragrafo. O texto editado com as linhas do DA (linhas_do_da) nunca quebra sozinho: None, tambem na caixa
+    de paragrafo."""
     if entrada.get('linhas_do_da'):
         return None
     if entrada.get('largura_quebra') is not None:
@@ -147,7 +147,7 @@ def largura_da_quebra(entrada):
 
 
 def quebras_da_caixa(entrada, posicoes, faces_por_ps):
-    """Quebras automaticas da caixa de paragrafo (ou do texto editado, M7b A7): em cada linha medida, a ultima
+    """Quebras automaticas da caixa de paragrafo (ou do texto editado): em cada linha medida, a ultima
     posicao de espaco antes de o texto passar da largura da quebra vira fim de linha (como o Photoshop quebra, pela
     palavra). posicoes: as do Chromium na pagina de medida, com as quebras que ja havia. Devolve a lista ordenada de
     posicoes no texto."""
@@ -202,7 +202,8 @@ def _estilo(r, face, prefixo):
     caps = regras.pede_caixa_alta(r)
     return ("font-family:'%s';font-weight:%d;font-style:normal;font-size:%.5fpx;letter-spacing:%.5fpx;"
             "font-kerning:%s;font-variant-ligatures:%s;font-synthesis:none;white-space:pre;%s" % (
-                regras.familia_css(prefixo, face['id']), int(face.get('peso_declarado') or 400), corpo, ls,  # numero-neutro: peso normal do CSS
+                # 400 e o peso normal do CSS
+                regras.familia_css(prefixo, face['id']), int(face.get('peso_declarado') or 400), corpo, ls,
                 'normal' if r.get('autokerning', True) else 'none',
                 'common-ligatures' if r.get('ligaduras', True) else 'none',
                 "font-feature-settings:'cpsp' 1;" if caps else '')), ls
@@ -226,7 +227,7 @@ def origem_das_linhas(t, linhas, faces_por_ps):
             if m.get('ascender') and m.get('unidades_por_em'):
                 alturas.append(float(m['ascender']) / float(m['unidades_por_em']) * float(r.get('corpo_espaco_texto') or 0))
         y = topo + max(alturas, default=0.0)
-    return {'start': esq, 'middle': (esq + dir_) / 2.0, 'end': dir_}, y  # numero-neutro: meio da caixa
+    return {'start': esq, 'middle': (esq + dir_) / 2.0, 'end': dir_}, y
 
 
 def _gradiente(gid, fronteiras, cor_esq, cor_dir_final):
@@ -272,7 +273,7 @@ def montar_svg(entrada, faces_por_ps, prefixo, cor_da_passada=None, posicoes=Non
         ancora = ANCORA.get(ln['just'], 'start')
         ultimo = ln['pedacos'][-1][1]
         ls_ultimo = regras.milesimos_em_px(ultimo.get('tracking'), float(ultimo.get('corpo_espaco_texto') or 0))
-        xdesl = ancoras_x[ancora] + {'middle': ls_ultimo / 2.0, 'end': ls_ultimo}.get(ancora, 0.0)  # numero-neutro: metade do espaco do ultimo caractere no centro
+        xdesl = ancoras_x[ancora] + {'middle': ls_ultimo / 2.0, 'end': ls_ultimo}.get(ancora, 0.0)
         fundidos = []
         for s, r in ln['pedacos']:
             face = faces_por_ps.get(r.get('fonte_ps'))
@@ -304,7 +305,7 @@ def montar_svg(entrada, faces_por_ps, prefixo, cor_da_passada=None, posicoes=Non
             fronteiras = []
             for k in range(1, len(cores_chars)):
                 if cores_chars[k] != cores_chars[k - 1]:
-                    xf = (xs[k - 1][1] + xs[k][0]) / 2.0  # numero-neutro: meio entre os caracteres
+                    xf = (xs[k - 1][1] + xs[k][0]) / 2.0
                     fronteiras.append((xf, int(cores_chars[k - 1] == cor_da_passada), int(cores_chars[k] == cor_da_passada)))
             gid = 'g%s' % lid
             defs.append(_gradiente(gid, fronteiras, int(cores_chars[0] == cor_da_passada),
@@ -334,7 +335,7 @@ def montar_svg(entrada, faces_por_ps, prefixo, cor_da_passada=None, posicoes=Non
 
 def css_faces(faces, prefixo):
     """@font-face de cada face pela rota local, com familia propria do job e o peso declarado."""
-    return '\n'.join(regras.css_face(prefixo, f['id'], int(f.get('peso_declarado') or 400))  # numero-neutro: peso normal do CSS
+    return '\n'.join(regras.css_face(prefixo, f['id'], int(f.get('peso_declarado') or 400))
                      for f in faces)
 
 

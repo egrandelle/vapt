@@ -92,7 +92,7 @@ def ler_secoes(f, base=0, tamanho=None):
             (n_glm,) = _u('>I', f)
             pos += struct.calcsize('>I') + n_glm
     # blocos marcados globais (alinhados em 4 bytes, como o psd-tools le: layer_and_mask.py, padding=4)
-    alinhamento = 4  # numero-neutro: alinhamento dos blocos globais da secao de camadas (formato)
+    alinhamento = 4
     cabeca_bloco = struct.calcsize('>4s4s')
     while lmi_fim - pos >= cabeca_bloco + struct.calcsize('>I'):
         f.seek(pos)
@@ -176,8 +176,8 @@ def indexar_smart(f, secoes):
                 except (ValueError, OSError, ErroIndice, struct.error) as e:
                     erros.append({'etapa': 'indice_smart', 'tipo': type(e).__name__,
                                   'mensagem': 'registro de smart object ilegivel'})
-                resto = n_item % 4  # numero-neutro: registros alinhados em 4 bytes (psd-tools, linked_layer.py)
-                pos = fim_item + ((4 - resto) if resto else 0)  # numero-neutro: idem
+                resto = n_item % 4  # registros alinhados em 4 bytes (psd-tools, linked_layer.py)
+                pos = fim_item + ((4 - resto) if resto else 0)
     return registros, erros
 
 

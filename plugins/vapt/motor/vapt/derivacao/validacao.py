@@ -11,10 +11,10 @@
     comparadas com as do layout; o residuo da escala contra a regra so e registrado;
   - folga de resolucao: ampliacao acima da folga do raster avisa;
   - membro do bloco: o que estava inteiro no canvas da mestre (e o texto e a marca) continua inteiro, dentro da area
-    util e, texto e marca, da area segura (revisao 2 do M5, A3);
+    util e, texto e marca, da area segura;
   - cena que passa a cobrir conteudo: cena opaca acima de texto, marca ou sujeito na pilha nao passa a cobrir mais
-    que derivacao.cobertura_nova_cena_sobre_conteudo_max da caixa dele (revisao 2, M4);
-  - corpo minimo do texto legal: abaixo de derivacao.corpo_minimo_legal_px avisa (revisao 2, B5);
+    que derivacao.cobertura_nova_cena_sobre_conteudo_max da caixa dele;
+  - corpo minimo do texto legal: abaixo de derivacao.corpo_minimo_legal_px avisa;
   - figura de fundo (decisoes-v1.md, n 202): na versao da galeria em que a foto do KV deitado fica de fundo no
     formato em pe ou quadrado, o conteudo pode ficar sobre ela; ela nao pode estar acima, na pilha, de um conteudo
     (ou objeto solto) que passa a cobrir.
@@ -48,7 +48,7 @@ def eixos_da_caixa(c, m):
 def membros_no_formato(e, c, por_eixo=False):
     """[(raiz, classe, caixa no formato)] dos membros que tem de ficar inteiros, pela caixa do elemento no formato.
     por_eixo (decisao 222, o elemento esticado): a largura do membro vai pela largura da caixa e a altura pela altura
-    (eixos_da_caixa); sem ele, a conta de antes (a largura nos dois eixos)."""
+    (eixos_da_caixa); sem ele, a largura vale nos dois eixos."""
     ckv = e.get('caixa_kv') or e.get('caixa')
     saida = []
     for m in e.get('membros_caixas') or []:
@@ -81,7 +81,7 @@ def validar(formato, areas, elementos, caixas, escalas, kv_elementos, esperado, 
     fundo acima de um conteudo na pilha que passa a se sobrepor a ele reprova (o render a pintaria por cima dele).
     eixos (decisao 222): {id: (sx, sy)} so dos elementos esticados pelo DA, sem escala_na_mestre, como escalas. Neles,
     a borda do asset e os membros vao por eixo, e a folga de resolucao usa o maior eixo; o residuo da regra continua
-    com a escala (o menor eixo). Sem eles, a conta de antes."""
+    com a escala (o menor eixo). Sem eles, a escala vale nos dois eixos."""
     fundo = set(fundo)
     eixos = eixos or {}
     W, H = (float(v) for v in formato)
@@ -187,8 +187,8 @@ def validar(formato, areas, elementos, caixas, escalas, kv_elementos, esperado, 
                 novas.append([a, b])
     saida.append(_item('colisao_nova_contra_a_origem', 'reprova' if novas else 'ok', FONTE_MESTRE,
                        sorted({x for par in novas for x in par}), pares=novas))
-    # cena opaca acima do conteudo na pilha que passa a cobri-lo (revisao 2 do M5, M4): a luz e o veu (mesclagem) podem
-    # passar por cima, como no KV (decisoes-v1.md, 96); a cena normal acima do texto, nao
+    # cena opaca acima do conteudo na pilha que passa a cobri-lo: a luz e o veu (mesclagem) podem passar por cima, como
+    # no KV (decisoes-v1.md, 96); a cena normal acima do texto, nao
     lim_cob = limites.valor('derivacao.cobertura_nova_cena_sobre_conteudo_max')
     cobre = []
     for a in ids:

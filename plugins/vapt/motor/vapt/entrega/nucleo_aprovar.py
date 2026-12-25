@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""O nucleo comum da aprovacao (M7b, B4; arquitetura-v1.md, 9.7; decisoes-v1.md, 138): o que o "vapt aprovar" do
+"""O nucleo comum da aprovacao (arquitetura-v1.md, 9.7; decisoes-v1.md, 138): o que o "vapt aprovar" do
 terminal (vapt.entrega, so para a Trezion e para os testes) e o ato de aprovar da tela (vapt.tela.ato_aprovar)
 fazem igual.
 
@@ -20,8 +20,8 @@ confirmar (antes_de_gravar), com a mesma confirmacao do DA.
 
 situacao() e a vista da tela da aprovacao de cada formato do briefing, medida com aprovacao.diferencas sobre os hashes
 de agora (portao.hashes_do_formato) e com os parametros do arquivo final que nao dependem do master
-(codificar.parametros_sem_o_master; revisao do M7b, fase B), sem refazer contrato nem arquivo final (a critica do
-plano: o portao com aprovacao=True recusa a aprovacao do modo de teste e nao serve de medida).
+(codificar.parametros_sem_o_master), sem refazer contrato nem arquivo final (o portao com aprovacao=True recusa a
+aprovacao do modo de teste e nao serve de medida).
 """
 from pathlib import Path
 
@@ -146,14 +146,14 @@ def _parametros_do_final(pasta, fid, reg):
 def situacao(pasta, hashes=None, aceita_teste=True):
     """{formato: {'situacao', 'campos', 'motivos', 'meio', 'quando'}} de cada formato do briefing ({} sem briefing
     legivel). situacao: 'aprovado', 'caiu' (campos: os de aprovacao.diferencas; motivos: as frases para o DA) ou
-    'sem_aprovacao'. Mede os hashes de agora e os parametros do arquivo final que nao dependem do master (revisao do M7b,
-    fase B: a condicao do teto, o giro, a borda, a cor de achatamento e as versoes do encoder derrubam a aprovacao no
+    'sem_aprovacao'. Mede os hashes de agora e os parametros do arquivo final que nao dependem do master (a
+    condicao do teto, o giro, a borda, a cor de achatamento e as versoes do encoder derrubam a aprovacao no
     portao, e a tela diz o mesmo), sem refazer contrato nem arquivo final: o arquivo inteiro e conferido de novo no
-    aprovar e no entregar. hashes: {formato: portao.hashes_do_formato} ja medidos por quem chama (o painel da tela, M7b,
-    B5), para nao ler o master duas vezes; o formato que falta nele e medido aqui. aceita_teste=False (o job com decisao
+    aprovar e no entregar. hashes: {formato: portao.hashes_do_formato} ja medidos por quem chama (o painel da tela),
+    para nao ler o master duas vezes; o formato que falta nele e medido aqui. aceita_teste=False (o job com decisao
     do DA, que o modo de teste nunca abre): a aprovacao do modo de teste conta como caida (aprovacao_de_teste), e o DA
     aprova de novo com um clique. O sentido do giro do modo de teste (sentido_de_teste) tambem derruba a aprovacao do
-    formato girado, e a janela de aprovar pede o lado de novo (segunda revisao do M7b, fase B)."""
+    formato girado, e a janela de aprovar pede o lado de novo."""
     from vapt.briefing import modelo as mb
     from vapt.entrega import aprovacao, portao
     pasta = Path(pasta).resolve()

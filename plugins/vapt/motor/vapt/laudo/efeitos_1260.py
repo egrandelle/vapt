@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Efeitos de camada e ajustes que o compositor do psd-tools 1.26.0 desenha, conferidos no codigo instalado.
 
-Conferencia (M1, refaz a lista que pesquisa/v1-estatico-sintese.md, 3 mediu na 1.17.4):
+Conferencia (vale no lugar da lista de pesquisa/v1-estatico-sintese.md, 3, medida na 1.17.4):
   - efeitos: psd_tools/composite/composite.py desenha os tres overlays da tabela _OVERLAY_DRAWS
     (coloroverlay, patternoverlay, gradientoverlay) e o traco (stroke, _add_stroke_effects). O proprio modulo
     diz que sombra projetada, sombra interna, os dois brilhos, cetim e chanfro nao sao desenhados
@@ -14,8 +14,8 @@ Conferencia (M1, refaz a lista que pesquisa/v1-estatico-sintese.md, 3 mediu na 1
     RGB, CMYK e tons de cinza (Compositor._apply_adjustment). brightnesscontrast, curves e huesaturation pedem
     scipy. Os outros 8 tipos sao lidos pela API (api/adjustments.py) e ficam fora do composto;
   - mesclagem dissolve: blend.py troca por normal ('Dissolve blend is not implemented');
-  - pass-through com mascara ou opacidade: corrigido desde a 1.19 (pesquisa/render-local-pesquisa.md, 9), por
-    isso a regra D9 da sonda foi aposentada.
+  - pass-through com mascara ou opacidade: o compositor desenha (pesquisa/render-local-pesquisa.md, 9), por
+    isso o laudo nao tem a regra D9 da sonda.
 
 O teste test_laudo_efeitos.py confere estas listas contra o psd-tools instalado.
 """

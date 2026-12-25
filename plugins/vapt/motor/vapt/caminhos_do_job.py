@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Os caminhos dos arquivos do job, declarados num lugar so (0.24.0, C7).
+"""Os caminhos dos arquivos do job, declarados num lugar so.
 
 Cada caminho e relativo a pasta do job, salvo os nomes marcados como relativos a pasta do laudo, que valem tambem
 para a pasta de saida de "vapt ler --saida". O modulo so usa pathlib: nao importa nada do vapt e nao le nem grava no

@@ -51,7 +51,7 @@ class ResultadoFilho:
 
 @dataclass(frozen=True)
 class FaceInstalada:
-    """Uma face de fonte instalada (M2). Nunca guarda o arquivo da fonte, so os nomes e a origem."""
+    """Uma face de fonte instalada. Nunca guarda o arquivo da fonte, so os nomes e a origem."""
     nome_postscript: str
     familia: str
     estilo: str
@@ -82,7 +82,7 @@ class Plataforma(abc.ABC):
 
     def fontes_instaladas(self):
         """So diagnostico (arquitetura-v1.md, 4.2): nenhum portao depende disto, e a fonte do job vem sempre do
-        arquivo de entrada/fontes/. No M2 o diagnostico de face instalada com o mesmo nome de uma face do job e feito
+        arquivo de entrada/fontes/. O diagnostico de face instalada com o mesmo nome de uma face do job e feito
         na conferencia, pelo Chromium (vapt.fontes.conferencia, campo instalada_mesmo_nome), sem abrir arquivo
         de fonte do sistema no processo principal. A lista completa fica sem implementacao."""
         raise NotImplementedError('fontes_instaladas fica só como diagnóstico, feito pela conferência de fontes')
@@ -130,8 +130,8 @@ def cadeia_de_pais(pid, tabela, profundidade_max, inicio=None):
     """Nomes dos pais de `pid` pela tabela {pid: (nome, pid_do_pai)} (uma foto dos processos do sistema), do pai
     para cima, no maximo profundidade_max. Para no pid 0, no pai que nao esta na foto (ja terminou), em ciclo e no pai
     que nasceu depois do filho: o Windows reusa pid, e o pai registrado de um processo cujo pai ja saiu pode ser outro
-    processo, mais novo (revisao do M7a0). inicio(pid): instante de criacao do processo, ou None quando nao se le; sem
-    ele (ou com instante desconhecido) o pai conta. None quando `pid` nao esta na foto."""
+    processo, mais novo. inicio(pid): instante de criacao do processo, ou None quando nao se le; sem ele (ou com
+    instante desconhecido) o pai conta. None quando `pid` nao esta na foto."""
     if pid not in tabela:
         return None
     nomes, vistos, atual = [], {pid}, tabela[pid][1]

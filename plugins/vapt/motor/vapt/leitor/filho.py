@@ -79,7 +79,7 @@ class ColetorLog(logging.Handler):
 
     def emit(self, record):
         try:
-            modelo = str(record.msg)[:300]  # numero-neutro: corte do texto do modelo
+            modelo = str(record.msg)[:300]
             chave = (record.levelname, record.name, modelo)
             it = self.itens.get(chave)
             if it is None:
@@ -402,7 +402,7 @@ def executar(a, gancho, coletor, t0, info):
                 prova.update({'feita': True, 'limiar': limiar, 'por_canal': canais,
                               'alfa': pixels.stats_hist(hist[3], n, limiar),
                               'px_acima_qualquer_canal': int((dmax > limiar).sum()), 'px_total': n,
-                              'pct_px_acima_qualquer_canal': round(float((dmax > limiar).mean()) * 100, 4),  # numero-neutro: porcentagem, so exibicao
+                              'pct_px_acima_qualquer_canal': round(float((dmax > limiar).mean()) * 100, 4),
                               'faixas': faixas})
                 from vapt import arquivos as arq
                 from PIL import Image

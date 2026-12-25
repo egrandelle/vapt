@@ -19,7 +19,7 @@ def da_pagina():
     from vapt.derivacao import diferenca
     from vapt.tela import atos, edicao, estado, funcoes, rascunho, servidor, tarefas
     return {
-        # F5 da critica da tela (S10): com a linha que explica cada funcao, mostrada ao passar o mouse e com o foco
+        # com a linha que explica cada funcao, mostrada ao passar o mouse e com o foco
         'funcoes': [{'id': f.id, 'classe': f.classe, 'rotulo': f.rotulo, 'texto': vf.TEXTO[f.id]} for f in vf.FUNCOES],
         'classes': [list(c) for c in vf.ROTULOS_DAS_CLASSES],
         'inversa_decisao_10': dict(vf.INVERSA_DECISAO_10),
@@ -43,7 +43,7 @@ def da_pagina():
             'TAREFA_FEITA': tarefas.SITUACAO_FEITA,
         },
         'tarefas_vivas': list(tarefas.SITUACOES_VIVAS),
-        # C3: os codigos da recusa que o DA resolve (vapt.tela.servidor.Recusa); a pagina decide por eles
+        # os codigos da recusa que o DA resolve (vapt.tela.servidor.Recusa); a pagina decide por eles
         'recusas': {
             'PSD_RELIDO': servidor.RECUSA_PSD_RELIDO,
             'COPIA_MUDOU': servidor.RECUSA_COPIA_MUDOU,
@@ -57,8 +57,8 @@ def da_pagina():
         'textos': {
             'copia_mudou': servidor.MOTIVO_COPIA_MUDOU,
             'painel_falta_familia': estado.FALTA_CONFIRMAR_A_FAMILIA,
-            # F3 da critica de 10/12 (S4): as duas frases do formato sem layout de familia sem confirmacao no
-            # briefing; a pagina mostra a que vale para o rascunho de agora
+            # as duas frases do formato sem layout de familia sem confirmacao no briefing; a pagina mostra a que vale
+            # para o rascunho de agora
             'painel_sem_layout': estado.MOTIVOS_DO_PAINEL[estado.SITUACAO_SEM_DERIVACAO],
             'painel_rotulo_sem_layout': estado.ROTULOS_DA_SITUACAO[estado.SITUACAO_SEM_DERIVACAO],
             'painel_confirmada_sem_salvar': estado.CONFIRMADA_SEM_SALVAR,
@@ -66,7 +66,7 @@ def da_pagina():
             'dica_giro': atos.MOTIVOS_DO_SALVAR['rotacao_sem_escolha'],
             'dica_sem_familias': atos.SEM_FAMILIAS,
             'dica_sem_formatos': atos.DICAS_DA_PAGINA['dica_sem_formatos'],
-            # 0.25.1: a frase do que fazer no job sem formato, na lista das Famílias sem família nenhuma
+            # a frase do que fazer no job sem formato, na lista das Famílias sem família nenhuma
             'escreva_os_formatos': estado.ESCREVA_OS_FORMATOS,
             'familia_sem_spec': atos.DICAS_DA_PAGINA['familia_sem_spec'],
             'familia_sem_spec_da_mestre': atos.DICAS_DA_PAGINA['familia_sem_spec_da_mestre'],

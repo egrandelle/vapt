@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Relatorio da entrega e manifesto de licenca (M6, fatia 5 da proposta; arquitetura-v1.md, 5.8, 5.9 e 9.7;
-decisoes-v1.md, arquitetura nº 19 e 136 a 143).
+"""Relatorio da entrega e manifesto de licenca (arquitetura-v1.md, 5.8, 5.9 e 9.7; decisoes-v1.md, arquitetura nº 19 e
+136 a 143).
 
 O relatorio-entrega.json e montado em vapt.entrega.validar (relatorio()); daqui saem as partes que fecham o job:
   - ambiente: as versoes do encoder desta build (Pillow, libjpeg-turbo, zlib) contra a build de referencia
@@ -217,7 +217,7 @@ def manifesto(pasta, job_id, quando):
 
 
 def textos_como_imagem(pasta, conf):
-    """0.9.1: [{'nome_ps', 'camadas', 'decidido_por'}] das faces sem arquivo cujas camadas de texto foram como imagem
+    """[{'nome_ps', 'camadas', 'decidido_por'}] das faces sem arquivo cujas camadas de texto foram como imagem
     por decisao do DA (o bloco texto_como_imagem da conferencia e a declaracao dele, briefing/texto-como-imagem.json).
     So registro."""
     from vapt.fontes import como_imagem

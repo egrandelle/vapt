@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Acerto da sugestao de funcao (comparar_gabarito; M7c, S5; arquitetura-v1.md, 9.8; decisoes-v1.md, 162 e 189).
+"""Acerto da sugestao de funcao (comparar_gabarito; arquitetura-v1.md, 9.8; decisoes-v1.md, 162 e 189).
 
 Mede a sugestao do Claude que a tela mostrou (sugestoes/sugestoes-validadas.json, lida como a tela le:
 vapt.tela.funcoes.sugestoes_na_tela) contra uma referencia:
@@ -25,8 +25,8 @@ ou, sem ele, pelo sha256 do arquivo do KV dentro da pasta passada em --corpus (o
 arquivo, na memoria).
 
 medicoes/sugestao.json (contrato medicoes-sugestao/1) fica fora do briefing, como medicoes/tela.json: a medicao mais
-recente por referencia, so com ids, o enum de funcoes e numeros. O arquivo de antes da 0.23.0 guardava uma medicao por
-modo de dados em cada referencia; ele continua valido, e gravar troca o da referencia medida.
+recente por referencia, so com ids, o enum de funcoes e numeros. O arquivo que ainda guarda uma medicao
+por modo de dados em cada referencia e valido, e gravar troca o da referencia medida.
 """
 import hashlib
 import json
@@ -43,7 +43,7 @@ REFERENCIAS = ('briefing', 'gabarito')
 # so para a heranca do motor aceitar a sugestao "indeterminado" (que pede observacao); nunca sai daqui
 _OBSERVACAO = 'sugestao do Claude'
 LIMITE_GABARITO = 1 << 22  # numero-neutro: so limita a leitura; o gabarito da ficha tem poucas centenas de camadas
-_BLOCO = 1 << 20  # numero-neutro: tamanho do pedaco lido para o sha256
+_BLOCO = 1 << 20  # numero-neutro: pedaco lido para o sha256, sem efeito no resultado
 
 # A ficha de rotulagem (as funcoes que o gabarito usa) para os ids do $defs.funcao do briefing/1, uma a uma. O "nao
 # sei" fica sem par: nem acerto nem erro. Funcao fora desta tabela tambem fica sem par. A tabela fica aqui porque
@@ -89,7 +89,7 @@ def traduzir(funcao):
 
 # ------------------------------------------------------------------ a conta
 def _fracao(certas, total):
-    return round(certas / total, 3) if total else None  # numero-neutro: tres casas, como a pesquisa
+    return round(certas / total, 3) if total else None  # tres casas, como a pesquisa
 
 
 def _resolver_sugestoes(laudo, sugestoes, campo, quadro):

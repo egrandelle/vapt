@@ -26,7 +26,7 @@ from vapt import PASTA_MOTOR, arquivos, contratos, limites, plataforma
 REFERENCIA = PASTA_MOTOR / 'referencias' / 'autoteste-render.png'
 NOME_PS = 'VaptAutoteste-Regular'
 FAMILIA = 'VaptAutoteste'
-LARGURA, ALTURA = 480, 260  # numero-neutro: tamanho da pagina de referencia
+LARGURA, ALTURA = 480, 260  # o tamanho da imagem de referencia gravada no pacote
 # Filho que grava a fonte do autoteste: so o fontBuilder, com datas fixas (a fonte sai igual byte a byte).
 FILHO_FONTE = (
     'import sys\n'
@@ -102,7 +102,7 @@ def gerar_fonte():
 
 def _run(inicio, fim, texto, corpo, tracking=0):
     return {'inicio': inicio, 'fim': fim, 'texto': texto, 'fonte_ps': NOME_PS, 'corpo_espaco_texto': corpo,
-            'tracking': tracking, 'entrelinha': corpo * 1.2, 'autoleading': True, 'font_caps': 'NORMAL',  # numero-neutro: entrelinha da pagina de teste
+            'tracking': tracking, 'entrelinha': corpo * 1.2, 'autoleading': True, 'font_caps': 'NORMAL',
             'autokerning': True, 'kerning': 0, 'ligaduras': True, 'tem_tinta': True, 'faux_bold': False}
 
 
@@ -126,23 +126,23 @@ def contrato_de_referencia(sha_fonte):
     """A pagina de referencia: retas, diagonais e curvas em corpos pequeno, medio e grande, duas cores numa linha e
     uma linha girada, preto e cor sobre fundo branco e cor sobre cor."""
     import math
-    ang = math.radians(-9.0)  # numero-neutro: giro da linha de teste
+    ang = math.radians(-9.0)
     c, s = math.cos(ang), math.sin(ang)
     preto, azul, vermelho = [0.0, 0.0, 0.0], [0.05, 0.2, 0.6], [0.85, 0.1, 0.1]
     entradas = [
-        _texto('e01', [0, 0, LARGURA, 40], [1, 0, 0, 1, 10.3, 24.6], [('HOAVX HOAVX XVAOH', 13.0, 'c0')], {'c0': preto}),  # numero-neutro: pagina de teste
-        _texto('e02', [0, 30, LARGURA, 100], [1, 0, 0, 1, 10.0, 80.4], [('HOAV', 40.0, 'c0'), ('X OHA', 40.0, 'c1')],  # numero-neutro: idem
+        _texto('e01', [0, 0, LARGURA, 40], [1, 0, 0, 1, 10.3, 24.6], [('HOAVX HOAVX XVAOH', 13.0, 'c0')], {'c0': preto}),
+        _texto('e02', [0, 30, LARGURA, 100], [1, 0, 0, 1, 10.0, 80.4], [('HOAV', 40.0, 'c0'), ('X OHA', 40.0, 'c1')],
                {'c0': preto, 'c1': vermelho}),
-        _texto('e03', [0, 100, LARGURA, ALTURA], [1, 0, 0, 1, 12.7, 225.2], [('HOAVX', 118.0, 'c0')], {'c0': azul}),  # numero-neutro: idem
-        _texto('e04', [250, 90, LARGURA, ALTURA], [c, s, -s, c, 262.0, 160.0], [('AVOX', 30.0, 'c0')], {'c0': vermelho}),  # numero-neutro: idem
+        _texto('e03', [0, 100, LARGURA, ALTURA], [1, 0, 0, 1, 12.7, 225.2], [('HOAVX', 118.0, 'c0')], {'c0': azul}),
+        _texto('e04', [250, 90, LARGURA, ALTURA], [c, s, -s, c, 262.0, 160.0], [('AVOX', 30.0, 'c0')], {'c0': vermelho}),
     ]
     return {'esquema': 'composicao/1', 'job_id': 'autoteste',
             'formato': {'chave': 'autoteste', 'largura': LARGURA, 'altura': ALTURA, 'escala': 1.0},
-            'documento': {'largura': LARGURA, 'altura': ALTURA, 'modo': 'RGB', 'bits': 8, 'perfil': None,  # numero-neutro: 8 bits
-                          'fundo': [1.0, 1.0, 0.92]},  # numero-neutro: fundo creme da pagina de teste
+            'documento': {'largura': LARGURA, 'altura': ALTURA, 'modo': 'RGB', 'bits': 8, 'perfil': None,
+                          'fundo': [1.0, 1.0, 0.92]},  # creme
             'origem': {'kv_sha256': None, 'laudo_sha256': None, 'funcoes': 'autoteste'},
             'faces': [{'id': 'f01', 'sha256': sha_fonte, 'nome_ps': NOME_PS, 'nomes_ps': [NOME_PS], 'formato': 'ttf',
-                       'indice': 0, 'peso_declarado': 400, 'colecao': None, 'metricas': None}],  # numero-neutro: peso normal
+                       'indice': 0, 'peso_declarado': 400, 'colecao': None, 'metricas': None}],
             'entradas': entradas, 'fora_da_peca': [], 'registros': []}
 
 
@@ -203,4 +203,4 @@ if __name__ == '__main__':
         print('Referência gravada com o Chromium %s.' % gravar_referencia())
     else:
         sys.stderr.write('uso: python -m vapt.render.autoteste --gravar-referencia\n')
-        sys.exit(2)  # numero-neutro: codigo de uso
+        sys.exit(2)

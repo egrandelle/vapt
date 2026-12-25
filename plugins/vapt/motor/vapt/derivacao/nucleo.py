@@ -11,7 +11,7 @@ O formato que e a propria mestre propria do DA sai das caixas que o DA desenhou.
 nunca deriva sozinha: pede mestre propria. Camada "fora da peca" nao entra em formato nenhum; camada "indeterminado"
 sem regra de escala escolhida devolve o formato ao DA.
 
-Com as familias confirmadas pelo DA na tela (briefing composicoes, M7a), o formato devolvido por troca de orientacao ou
+Com as familias confirmadas pelo DA na tela (briefing composicoes), o formato devolvido por troca de orientacao ou
 proporcao fora da faixa sai da versao da galeria que o DA escolheu, com as edicoes dele, e o derivado recebe as edicoes
 por cima (vapt.derivacao.proposta); cada elemento leva a origem da geometria.
 
@@ -35,15 +35,15 @@ from vapt.vocabulario import motivos as vmot
 
 ESQUEMA = arquivos_do_job.ESQUEMA_DERIVACAO
 CASAS_PX = 4  # numero-neutro: casas decimais das caixas em px; tira o ruido de ponto flutuante
-CASAS_ESCALA = 6  # numero-neutro: casas decimais das escalas
+CASAS_ESCALA = 6  # numero-neutro: casas decimais das escalas; tira o ruido de ponto flutuante
 # origem da caixa de cada elemento, pelo caminho do formato (a galeria e as edicoes do DA: vapt.derivacao.proposta)
 ORIGEM_GEOMETRIA = {'transform': 'transformacao', 'solver': 'regra', 'mestre_propria': 'da'}
 ESQUEMA_DEVOLUCOES = 'devolucoes/1'
 # o formato da folha com um valor que a derivacao le (formatos.CAMPOS_DO_LAYOUT) a espera da confirmacao do DA
-# (revisao dos becos, A1): sem galeria nem proposta
+# (decisao 174): sem galeria nem proposta
 MOTIVO_SPEC_POR_CONFIRMAR = vmot.SPEC_POR_CONFIRMAR
-# o formato que deriva de uma mestre propria cujo formato tem valor de spec a espera do DA (revisao dos becos, D3): a
-# base da mestre sairia do valor sem confirmacao, e o formato espera com ela, sem galeria nem proposta
+# o formato que deriva de uma mestre propria cujo formato tem valor de spec a espera do DA: a base da mestre sairia do
+# valor sem confirmacao, e o formato espera com ela, sem galeria nem proposta
 MOTIVO_MESTRE_POR_CONFIRMAR = vmot.MESTRE_POR_CONFIRMAR
 MOTIVOS_POR_CONFIRMAR = (MOTIVO_SPEC_POR_CONFIRMAR, MOTIVO_MESTRE_POR_CONFIRMAR)
 PASTA = caminhos_do_job.PASTA_DERIVACAO
@@ -124,7 +124,7 @@ def _portao_fontes(pasta):
 
 
 def vista_como_imagem(laudo, como_imagem):
-    """O laudo como a derivacao o ve com o texto como imagem por decisao do DA (0.9.1; vapt.fontes.como_imagem):
+    """O laudo como a derivacao o ve com o texto como imagem por decisao do DA (vapt.fontes.como_imagem):
     cada camada de texto da lista passa a tipo pixel, com a marca texto_como_imagem, e guarda o bloco texto (o corpo
     continua valendo para o piso de legibilidade). Assim a quebra, a medida no Chromium e a separacao da pilha pulam a
     camada, e o elemento escala como imagem. So em memoria: laudo/laudo.json nao muda (a classificacao de dados segue
@@ -169,10 +169,10 @@ def preparar(pasta, partida=False, briefing=None):
     no lugar dele), o contexto sai do briefing de partida em memoria (briefing.modelo.partida), sem conferencia: a tela
     mostra o que falta, e a derivacao gravada (derivar) continua pedindo o briefing confirmado. Com o briefing gravado
     de outra versao dos arquivos do job, o contexto sai da retomada (briefing.modelo.retomada).
-    briefing: o briefing a conferir e derivar em memoria no lugar do gravado (o salvar seletivo, M7b A6, antes de
+    briefing: o briefing a conferir e derivar em memoria no lugar do gravado (o salvar seletivo, antes de
     gravar); o briefing_sha256 do contexto fica vazio, porque o arquivo ainda nao existe, e a validacao confere contra
     esse briefing, nunca contra o gravado de antes (_esperado): a derivacao em memoria da a mesma que a gravada logo
-    depois (correcao do D2 do E1)."""
+    depois."""
     from vapt.job import fases as mod_fases
     from vapt.job import nucleo
     pasta = Path(pasta).resolve()
@@ -192,7 +192,7 @@ def preparar(pasta, partida=False, briefing=None):
     if partida and (briefing is None or briefing['cabecalho']['origem'] == mb.ORIGEM_RASCUNHO or
                     mb.desatualizado(pasta, briefing)):
         # o gravado de outra versao dos arquivos do job: a tela parte da retomada (mb.base_da_tela), com o aviso do que
-        # mudou, e nunca do gravado velho (revisao do M7a)
+        # mudou, e nunca do gravado velho
         _laudo, laudo = _laudo_da_derivacao(pasta)
         ds_arq = pasta / mb.ARQUIVO_DS
         return contexto(laudo, mb.base_da_tela(pasta), ds=arquivos.ler_json(ds_arq) if ds_arq.is_file() else None,
@@ -255,8 +255,8 @@ def _encaixar(caixa_mestre, alvo, ancora, cobrir=False):
     s = max(bw / w0, bh / h0) if cobrir else min(bw / w0, bh / h0)
     w, h = w0 * s, h0 * s
     ax, ay = ancora
-    x = alvo[0] if ax == 'esquerda' else (alvo[2] - w if ax == 'direita' else (alvo[0] + alvo[2] - w) / 2.0)  # numero-neutro: centro
-    y = alvo[1] if ay == 'topo' else (alvo[3] - h if ay == 'base' else (alvo[1] + alvo[3] - h) / 2.0)  # numero-neutro: centro
+    x = alvo[0] if ax == 'esquerda' else (alvo[2] - w if ax == 'direita' else (alvo[0] + alvo[2] - w) / 2.0)
+    y = alvo[1] if ay == 'topo' else (alvo[3] - h if ay == 'base' else (alvo[1] + alvo[3] - h) / 2.0)
     return s, [x, y, x + w, y + h]
 
 
@@ -278,7 +278,7 @@ def mestre_propria(kv, mp, formato, camadas=None):
                  caixa[3] + s * (am[3] - cm[3])]
         novo = dict(e, caixa=caixa, caixa_asset=asset, escala_na_mestre=s, quebras=alvo.get('quebras'),
                     sangra=dict(e['sangra']))
-        # a lista de posicoes que viram quebra e do texto do elemento (revisao 3: o render aplica); o conferir recusa
+        # a lista de posicoes que viram quebra e do texto do elemento (o render aplica); o conferir recusa
         # a lista num elemento com mais de um texto
         textos = [x for x in e['layer_ids'] if ((camadas or {}).get(x) or {}).get('tipo') == 'texto']
         if isinstance(alvo.get('quebras'), list) and len(textos) == 1:
@@ -291,17 +291,17 @@ def mestre_propria(kv, mp, formato, camadas=None):
 
 def _com_quebras(ctx, m, formato, W, H, so_familia=False):
     """A mestre do KV com a caixa de cada texto que tem quebras aprovadas para a familia deste formato
-    (decisoes-v1.md, 77, estendida na rodada 3; revisao 3): a caixa medida das linhas que ficam (derivacao.quebras e
+    (decisoes-v1.md, 77): a caixa medida das linhas que ficam (derivacao.quebras e
     derivacao.medida_quebras), unida as outras camadas do elemento, sem corte no canvas da mestre (a linha juntada pode
     passar da mestre; o solver e a validacao veem a caixa inteira). Devolve (mestre, chaves sem medida). A mestre propria
     traz as quebras dela: as aprovadas por familia nao valem nela (registro).
 
-    A quebra da familia da tela (M7b, C2; decisoes-v1.md, 167 e 171) vence a da faixa nos formatos da familia: junta e
+    A quebra da familia da tela (decisoes-v1.md, 167 e 171) vence a da faixa nos formatos da familia: junta e
     insere, e a caixa e a medida do texto com as duas. O elemento leva quebras_origem ('da' ou 'proposta') e
     quebra_do_da (a caixa e decisao do DA: a quebra dele, ou a proposta que ele aprovou). No texto editado pelo DA na
     familia, a quebra conta no texto novo, sem medida: a mestre fica com a caixa do KV (derivacao.proposta leva a
     quebra ao elemento). so_familia: so a quebra da familia da tela (a mestre da galeria, que vale para todos os membros
-    da familia; a faixa nunca entrou na galeria)."""
+    da familia; a faixa nunca entra na galeria)."""
     b = ctx['briefing']
     if not mod_quebras.pedidos(b):
         return m, []
@@ -365,13 +365,13 @@ def _com_quebras(ctx, m, formato, W, H, so_familia=False):
         novos.append(novo)
         mudou = True
     # a mestre com a quebra guarda os elementos do KV de onde saiu: a validacao da galeria e da edicao no palco mede a
-    # colisao contra eles, como a validacao do motor (_fechar mede contra o KV; previa igual ao Salvar, M7b)
+    # colisao contra eles, como a validacao do motor (_fechar mede contra o KV; previa igual ao Salvar)
     return (dict(m, elementos=novos, elementos_de_origem=m.get('elementos_de_origem') or m['elementos'])
             if mudou else m), sem_medida
 
 
 def _quebras_sem_aprovacao(ctx, m, aplicados, W, H):
-    """Aviso (rodada 3): texto de mais de uma linha, sem quebra aprovada para a familia, num formato de proporcao muito
+    """Aviso: texto de mais de uma linha, sem quebra aprovada para a familia, num formato de proporcao muito
     diferente da mestre (derivacao.quebra_razao_aviso)."""
     lim = limites.valor('derivacao.quebra_razao_aviso')
     dif = abs(math.log((float(W) / float(H)) / (float(m['largura']) / float(m['altura']))))
@@ -402,7 +402,7 @@ def derivar_formato(ctx, kv, mestres, formato, specs, arquivo_specs, params):
     """Deriva um formato. Devolve o dicionario derivacao/1."""
     W, H = mod_formatos.composicao(formato)
     spec = specs.get(formato['chave'])
-    # a folha tem o formato, e um valor que a derivacao le espera o DA (revisao dos becos, A1): a spec nao vale, nem
+    # a folha tem o formato, e um valor que a derivacao le espera o DA (decisao 174): a spec nao vale, nem
     # com o valor do rascunho nem sem ele (os formatos do job deixam de fora o campo sem confirmacao)
     por_confirmar = not formato.get('sem_folha') and         formato['chave'] in mod_formatos.chaves_por_confirmar(ctx.get('pasta'))
     if por_confirmar:
@@ -490,7 +490,7 @@ def derivar_formato(ctx, kv, mestres, formato, specs, arquivo_specs, params):
                                            orientacao_formato=fam['orientacao_formato']))
     m, fam, bm, bf = min(na_faixa, key=lambda c: (c[1]['fator'], c[0]['id']))
     if m.get('por_confirmar'):
-        # a mestre propria cujo formato espera um valor de spec: a familia espera com ela (revisao dos becos, D3)
+        # a mestre propria cujo formato espera um valor de spec: a familia espera com ela
         saida['mestre'] = {'id': m['id'], 'tipo': m['tipo'], 'largura': m['largura'], 'altura': m['altura']}
         saida['familia'] = fam
         return _devolver(saida, _devolucao(MOTIVO_MESTRE_POR_CONFIRMAR, mestre=m['id'],
@@ -512,7 +512,7 @@ def derivar_formato(ctx, kv, mestres, formato, specs, arquivo_specs, params):
                                     _esperado(ctx, kv))
         if not mod_validacao.reprovadas(val):
             saida['caminho'] = 'transform'
-            # na mesma proporcao o formato e a mestre escalada: as ancoras nao entram (revisao 3, M1: registro)
+            # na mesma proporcao o formato e a mestre escalada: as ancoras nao entram (registro)
             saida['registros'].append({'codigo': 'transform_sem_ancoras', 'medidas': {
                 'ancoras': [[e['id'], e['ancora'][0], e['ancora'][1]] for e in m['elementos']]}})
             return _fechar(ctx, saida, kv, m, (W, H), areas, caixas, escalas, base, regras=regras, validacoes=val)
@@ -545,8 +545,8 @@ def _esperado(ctx, kv):
     layout saiu (o de partida, a retomada ou o gravado com o rascunho da tela por cima): o gravado no disco e outro
     (o rascunho do motor, ou o de antes da regra que o DA mudou no Design system) e reprovaria a regra nova do DA. O
     contexto em memoria do salvar seletivo (preparar com briefing; em_memoria) tambem confere contra o briefing dele,
-    ainda sem gravar: com o gravado de antes, a funcao que o DA trocou no passo 2 reprovava a regra, e o formato saia
-    por outro caminho do que o da derivacao gravada logo depois (correcao do D2 do E1)."""
+    ainda sem gravar: com o gravado de antes, a funcao que o DA trocou no passo 2 reprovaria a regra, e o formato
+    sairia por outro caminho do que o da derivacao gravada logo depois."""
     briefing = ctx['briefing']
     if not ctx.get('da_tela') and not ctx.get('em_memoria') and ctx.get('pasta') is not None and \
             (Path(ctx['pasta']) / mb.ARQUIVO).is_file():
@@ -603,7 +603,7 @@ def _fechar(ctx, saida, kv, m, formato, areas, caixas, escalas, base, regras=Non
         validacoes = mod_validacao.validar(formato, areas, aplicados, caixas, escalas, _kv_por_id(kv),
                                            _esperado(ctx, kv))
     if kv.get('fundo_ambiguo'):
-        # fundo logo abaixo do limiar do fundo de cena: juntou a cena num bloco, e o DA confere (revisao 2, M2)
+        # fundo logo abaixo do limiar do fundo de cena: juntou a cena num bloco, e o DA confere
         validacoes = list(validacoes) + [{'nome': 'fundo_de_cena_ambiguo', 'situacao': 'avisa',
                                           'fonte': {'tipo': 'limite', 'ref': 'derivacao.bloco_fundo_faixa_ambigua'},
                                           'elementos': [x['elemento'] for x in kv['fundo_ambiguo']],
@@ -633,19 +633,19 @@ def _fechar(ctx, saida, kv, m, formato, areas, caixas, escalas, base, regras=Non
                 'origem_funcao': next((ctx['resolvidas'][x]['por'] for x in e['layer_ids']
                                        if x in ctx['resolvidas'] and ctx['resolvidas'][x]['raiz'] == e['raiz']),
                                       ctx['resolvidas'][e['layer_ids'][0]]['por']),
-                # de onde veio a caixa (proposta do M7, parametros): escala pura, solver ou a mestre desenhada pelo DA
+                # de onde veio a caixa: escala pura, solver ou a mestre desenhada pelo DA
                 'origem_geometria': ORIGEM_GEOMETRIA[saida['caminho']]}
         if e.get('quebras_camada') is not None:
             item['quebras_camada'] = e['quebras_camada']
         if e.get('texto_como_imagem'):
-            # 0.9.1: as camadas de texto que vao como imagem por decisao do DA (campo aditivo do derivacao/1)
+            # as camadas de texto que vao como imagem por decisao do DA (campo aditivo do derivacao/1)
             item['texto_como_imagem'] = list(e['texto_como_imagem'])
-            # revisao do 0.9.1: a caixa de cada camada como imagem na composicao (a tinta dela no documento, pela
-            # mesma transformacao do elemento), para a area segura da entrega conferir o texto e nao o elemento
-            # inteiro (a faixa que sangra com o texto dentro)
+            # a caixa de cada camada como imagem na composicao (a tinta dela no documento, pela mesma transformacao do
+            # elemento), para a area segura da entrega conferir o texto e nao o elemento inteiro (a faixa que sangra com
+            # o texto dentro)
             item['caixas_texto_como_imagem'] = _caixas_como_imagem(ctx, e['texto_como_imagem'], doc, c, s_total)
         if e.get('quebras_origem') is not None:
-            # a quebra da familia da tela (M7b, C2): a origem dela, e a caixa e do DA quando a quebra e decisao dele
+            # a quebra da familia da tela: a origem dela, e a caixa e do DA quando a quebra e decisao dele
             item['quebras_origem'] = e['quebras_origem']
             if e.get('quebra_do_da'):
                 item['origem_geometria'] = 'da'
@@ -684,7 +684,7 @@ def contexto(laudo, briefing, *, ds=None, job_id=None, pasta=None, briefing_sha2
     resolvidas, _e, info = mb.resolver(laudo, briefing)
     return {'pasta': Path(pasta) if pasta else None, 'estado': {'job_id': job_id or briefing['job_id']},
             'briefing': briefing, 'laudo': laudo, 'ds': ds, 'resolvidas': resolvidas, 'info': info,
-            'briefing_sha256': briefing_sha256 or '0' * 64, 'portao_fontes': portao_fontes,  # numero-neutro: hash vazio so em memoria
+            'briefing_sha256': briefing_sha256 or '0' * 64, 'portao_fontes': portao_fontes,  # hash vazio so em memoria
             'medidas_quebras': dict(medidas_quebras or {}), 'da_tela': bool(da_tela), 'em_memoria': bool(em_memoria),
             'silhuetas': dict(silhuetas)}
 
@@ -711,7 +711,7 @@ def derivar_em_memoria(ctx, *, specs=None, arquivo_specs=None, params=None, so=N
         fmt = next(f for f in b['formatos'] if f['id'] == mp['formato'])
         m, faltando = mestre_propria(kv, mp, fmt, mb.camadas_do_laudo(ctx['laudo']))
         # o formato da mestre com valor de spec a espera do DA: a base nunca sai do valor sem confirmacao, e os formatos
-        # que derivam desta mestre esperam com ela (mestre_por_confirmar; revisao dos becos, D3)
+        # que derivam desta mestre esperam com ela (mestre_por_confirmar)
         espera = not fmt.get('sem_folha') and fmt['chave'] in pendentes
         areas = mod_formatos.areas(fmt, None if espera else specs.get(fmt['chave']), arquivo_specs)
         m['base'] = mod_formatos.base_do_formato(fmt, areas, params['base']['valor'])
@@ -752,7 +752,7 @@ def derivar_em_memoria(ctx, *, specs=None, arquivo_specs=None, params=None, so=N
     res = mod_impressao.resolvido(b, ctx['resolvidas'], specs)
     for k, d in resultados.items():
         d['inventario_entre_formatos'] = 'igual' if inventario['iguais_entre_formatos'] else 'diferente'
-        # a impressao do formato (M7b, A2): a cadeia render, contrato, portao e aprovacao cai so no formato que mudou
+        # a impressao do formato: a cadeia render, contrato, portao e aprovacao cai so no formato que mudou
         d['impressao_formato'] = mod_impressao.impressao(d, res, k)
         contratos.validar(d, ESQUEMA)
     return {'formatos': resultados, 'devolucoes': _devolucoes(resultados), 'inventario': inventario, 'kv': kv}
@@ -790,7 +790,7 @@ def _formato_com_erro(ctx, kv, formato, params, erro):
 def derivar(pasta, so=None):
     """Deriva os formatos do briefing (ou so os ids de so). Grava derivacao/<id>.json e atualiza
     derivacao/devolucoes.json: com so, so as entradas desses formatos mudam, e o inventario e refeito com todos os
-    formatos do briefing que tem derivacao gravada cuja impressao ainda confere com o briefing de agora (M7b, A3: a
+    formatos do briefing que tem derivacao gravada cuja impressao ainda confere com o briefing de agora (a
     derivacao guardada de antes de uma mudanca que nao mexeu no formato fica). O campo inventario_entre_formatos dos
     formatos derivados agora sai desse inventario; o dos guardados fica o gravado (o arquivo deles nao muda)."""
     ctx = preparar(pasta)

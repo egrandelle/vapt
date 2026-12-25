@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Chromium fixado aberto enquanto a tela esta aberta, para a medida da quebra de linha ao vivo (M7b, C3).
+"""Chromium fixado aberto enquanto a tela esta aberta, para a medida da quebra de linha ao vivo.
 
 Sem ele, cada medida sem cache (derivacao.medida_quebras) abre e fecha o Chromium fixado com um perfil novo
 (navegador.conferir), e quase todo o tempo da remedicao e abrir e fechar. O processo da tela (vapt.tela.processo)
@@ -30,11 +30,11 @@ Regras:
     esse fecho. O driver do Playwright que morreu (quem pede confere o processo dele antes de cada pedido) conta como
     queda: com o driver morto, o Playwright espera para sempre o fecho do contexto, entao o fio nao fecha o contexto,
     mata o Chromium que abriu (so os processos dele, pelo PID e pela identidade) e varre e apaga o perfil;
-  - o Chromium que nao abriu (caiu, ou o driver morreu, antes do controle positivo; revisao 2 do aberto): o pedido sai
-    pelo caminho frio, o fio fecha o que abriu e sai, e a medida seguinte tenta abrir de novo num fio novo. A abertura
-    boa zera a conta; chromium.aberto_falhas_abertura_max aberturas seguidas que falham desligam o aberto ate a tela
-    fechar. O servidor da pagina do controle nasce com INTERVALO_SERVIDOR_S, como o da pagina de medida: o parar()
-    dele nao espera o meio segundo do serve_forever a cada abertura;
+  - o Chromium que nao abriu (caiu, ou o driver morreu, antes do controle positivo): o pedido sai pelo caminho frio, o
+    fio fecha o que abriu e sai, e a medida seguinte tenta abrir de novo num fio novo. A abertura boa zera a conta;
+    chromium.aberto_falhas_abertura_max aberturas seguidas que falham desligam o aberto ate a tela fechar. O servidor da
+    pagina do controle nasce com INTERVALO_SERVIDOR_S, como o da pagina de medida: o parar() dele nao espera o meio
+    segundo do serve_forever a cada abertura;
   - o Chromium que travou (passou do teto): o pedido sai pelo caminho frio e o fio fica de lado. Enquanto ele nao
     volta, as medidas vao pelo caminho frio sem abrir outro; quando volta, fecha o Chromium e apaga o perfil, e a
     proxima medida abre um fio novo;
@@ -142,7 +142,7 @@ class _Fio(threading.Thread):
             self.sair = True
             raise navegador.ErroNavegador('O sistema não amarrou o Chromium aberto da tela a este processo.')
         apontar_playwright()
-        tempo_ms = float(limites.valor('chromium.tempo_max_s')) * 1000  # numero-neutro: segundos para milissegundos
+        tempo_ms = float(limites.valor('chromium.tempo_max_s')) * 1000
         try:
             from playwright.sync_api import sync_playwright
             if self.pw is None:
@@ -224,7 +224,7 @@ class _Fio(threading.Thread):
             self._abrir()
         for d in servidos:
             self.servidos[hashlib.sha256(d).hexdigest()] = d
-        tempo_ms = float(limites.valor('chromium.tempo_max_s')) * 1000  # numero-neutro: segundos para milissegundos
+        tempo_ms = float(limites.valor('chromium.tempo_max_s')) * 1000
         try:
             # o contexto sem perfil: o cache dele fica na memoria e some com ele
             c = self.ctx.browser.new_context(viewport=dict(navegador.JANELA_MEDIDA), device_scale_factor=1,

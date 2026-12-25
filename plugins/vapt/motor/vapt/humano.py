@@ -2,7 +2,7 @@
 """Disparo humano: o que so uma pessoa faz (render, confirmacoes, aprovacao e entrega) passa por aqui.
 
 Regra (decisoes-v1.md, arquitetura n. 2 e n. 142): render, aprovacao, entrega e confirmacoes so partem do DA, pela
-tela (M7) ou por um terminal interativo. O Claude nunca dispara. Este modulo:
+tela ou por um terminal interativo. O Claude nunca dispara. Este modulo:
   - confere o console do processo (console_interativo): nada de modo envelope; nada de variavel de ambiente que o
     Claude Code poe nos processos que ele abre; nada das marcas do painel de terminal do app do Claude (decisoes-v1.md,
     160: TERM_PROGRAM=claude-desktop, CLAUDE_AGENT_SDK_VERSION e, depois da conferencia do console, processo pai
@@ -14,35 +14,34 @@ tela (M7) ou por um terminal interativo. O Claude nunca dispara. Este modulo:
     e quem grava o que so o DA pode gravar (o render, os linkados confirmados, as confirmacoes de spec, a aprovacao)
     confere o selo (conferir), e os parametros de entrega tambem. Nao ha parametro que pule a conferencia;
   - le as respostas do DA so pelo console (ler);
-  - emite o Disparo da tela (exigir_tela, meio 'tela'; decisoes-v1.md, 159; proposta do M7, 159b): so o servidor da
-    tela chama, no processo de fundo, depois do clique do DA na janela confirmado no dialogo da propria janela, sem
-    opcao marcada, com o pedido de uso unico gasto. A sessao da tela (abrir_sessao_tela) so abre num processo sem o
-    modo envelope e sem as marcas do Claude e do painel (o processo de fundo nasce com o ambiente por lista de
-    permissao, vapt.tela.ambiente_do_fundo). A prova do clique e o conjunto do servidor: cookie HttpOnly
-    SameSite=Strict, entrada de uso unico, cabecalho X-Vapt-CSRF com o token da pagina, Origin e Sec-Fetch-Site da
-    propria origem e a confirmacao explicita; o selo do Disparo fica neste processo, como o do terminal;
-  - no modo de teste da tela (proposta do M7, 159c), o Disparo sai com meio 'medicao' e origem 'fixture_de_teste', que
-    o portao de entrega recusa;
-  - o Disparo da tela pode sair preso a um alvo (M7b, B2): o render da tela emite, numa confirmacao do DA, um Disparo
+  - emite o Disparo da tela (exigir_tela, meio 'tela'; decisoes-v1.md, 159): so o servidor da tela chama, no processo de
+    fundo, depois do clique do DA na janela confirmado no dialogo da propria janela, sem opcao marcada, com o pedido de
+    uso unico gasto. A sessao da tela (abrir_sessao_tela) so abre num processo sem o modo envelope e sem as marcas do
+    Claude e do painel (o processo de fundo nasce com o ambiente por lista de permissao, vapt.tela.ambiente_do_fundo). A
+    prova do clique e o conjunto do servidor: cookie HttpOnly SameSite=Strict, entrada de uso unico, cabecalho
+    X-Vapt-CSRF com o token da pagina, Origin e Sec-Fetch-Site da propria origem e a confirmacao explicita; o selo do
+    Disparo fica neste processo, como o do terminal;
+  - no modo de teste da tela, o Disparo sai com meio 'medicao' e origem 'fixture_de_teste', que o portao de entrega
+    recusa;
+  - o Disparo da tela pode sair preso a um alvo: o render da tela emite, numa confirmacao do DA, um Disparo
     por formato, e conferir recusa o selo de um formato no render de outro.
 
 Risco residual declarado: um processo do mesmo usuario, fora do Claude, com acesso ao console (por exemplo um
 programa que abre um console novo e escreve teclas nele com WriteConsoleInputW) ainda passa por aqui. Contra o
-Claude, o motor recusa o comando sem console do DA, e o resto so a instrucao das skills segura (decisao n 226,
-03/12/2026: o gancho PreToolUse saiu; risco declarado); um processo malicioso local fica fora do que o motor consegue
+Claude, o motor recusa o comando sem console do DA, e o resto so a instrucao das skills segura (decisao n 226:
+o Vapt nao tem gancho; risco declarado); um processo malicioso local fica fora do que o motor consegue
 impedir. O processo pai que ja terminou some da foto, e a cadeia para nele: um processo
 do Claude que abre um intermediario e o encerra antes do comando passa pela conferencia dos pais (as marcas de
 ambiente continuam valendo se ele as herdar). Isso nao pede corrida: um comando comum (explorer.exe abrindo um .bat)
 abre um console de verdade filho do explorer.exe, com o ambiente limpo dele, e a conferencia inteira passa; o que
 segura esse caminho e so a instrucao das skills ("nao procure outro caminho") e o pedido de permissao do Claude
-Code ao usuario, nao o motor (decisao n 226, 03/12/2026:
-o gancho PreToolUse, que negava o painel sempre, saiu; risco declarado).
+Code ao usuario, nao o motor (decisao n 226: o Vapt nao tem gancho; risco declarado).
 A cadeia para tambem no pai que nasceu depois do filho (PID reaproveitado pelo Windows, plataforma.cadeia_de_pais).
 No Mac a cadeia de pais nao e lida (plataforma base), so as marcas.
 Riscos residuais da tela (declarados na decisoes-v1.md, 159): outro processo local do mesmo usuario, e uma ferramenta
 que controle a tela da maquina e clique no botao; os cookies do perfil cifrados pela DPAPI do Windows se leem por
 qualquer processo do mesmo usuario. A protecao contra o Claude e so a instrucao das skills e o pedido de permissao
-do Claude Code ao usuario, nao uma prova tecnica (decisao n 226, 03/12/2026: o gancho PreToolUse saiu; risco declarado).
+do Claude Code ao usuario, nao uma prova tecnica (decisao n 226: o Vapt nao tem gancho; risco declarado).
 """
 import getpass
 import os
@@ -57,34 +56,34 @@ from vapt.vocabulario.origem_do_disparo import MEIO_MEDICAO, MEIO_TELA, MEIO_TER
 # variaveis que o Claude Code poe no ambiente dos processos que ele abre (ferramentas Bash e PowerShell)
 VARIAVEIS_DO_CLAUDE = ('CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_PID', 'AI_AGENT')
 # comandos de terminal que so partem do DA: o motor recusa cada um sem console do DA (exigir), e as skills instruem o
-# Claude a nunca roda-los (decisao n 226, 03/12/2026: o gancho PreToolUse saiu). aprovar e entregar so partem do DA
-# (decisoes-v1.md, 138 e 142); briefing confirmar entra com a tela (M7); parametros-entrega grava as decisoes do DA
-# por formato ate a tela (139)
+# Claude a nunca roda-los (decisao n 226: o Vapt nao tem gancho). aprovar e entregar so partem do DA (decisoes-v1.md,
+# 138 e 142); briefing confirmar e registrado pela tela (vapt.tela); parametros-entrega grava as decisoes do DA por
+# formato (137 e 139), e a tela so grava por ele o sentido do giro, na janela de aprovar (180)
 COMANDOS = ('render', 'linkado confirmar', 'spec confirmar', 'briefing confirmar', 'aprovar', 'entregar',
             'parametros-entrega')
 # atos que so existem como botao da tela, sem comando de terminal (decisoes-v1.md, 159): o Disparo deles sai so por
 # exigir_tela. Ficam fora de COMANDOS, que so tem os comandos de terminal. 'fonte como imagem' e a declaracao do DA
-# de que a face nao tem arquivo e o texto vai como imagem (0.9.1, vapt.fontes.como_imagem); 'formatos digitados' e a
-# lista de formatos que o DA escreve na tela, sem folha de spec (0.9.2, vapt.specs.digitados). O ato de escolher o
-# modo de dados saiu na 0.23.0 (decisao 229)
+# de que a face nao tem arquivo e o texto vai como imagem (vapt.fontes.como_imagem); 'formatos digitados' e a
+# lista de formatos que o DA escreve na tela, sem folha de spec (vapt.specs.digitados). Nao ha ato para o modo de dados,
+# porque ele e um so (decisao 229)
 ATOS_DA_TELA = ('familia confirmar', 'fonte como imagem',
                 'formatos digitados',
-                # decisao 199 (0.10.0): trocar o arquivo de edicao, separar um arquivo em familia propria e junta-lo
+                # decisao 199: trocar o arquivo de edicao, separar um arquivo em familia propria e junta-lo
                 # de volta (vapt.tela.rascunho)
                 'familia trocar arquivo', 'familia separar', 'familia juntar',
                 # decisao 215: copiar o layout de outra familia da mesma orientacao (vapt.tela.rascunho)
                 'familia copiar layout')
-# marcas do painel de terminal do app do Claude (decisoes-v1.md, 160), medidas no shell do painel em 04/11: o painel
+# marcas do painel de terminal do app do Claude (decisoes-v1.md, 160), medidas no shell do painel: o painel
 # nao poe as VARIAVEIS_DO_CLAUDE, mas poe TERM_PROGRAM=claude-desktop e CLAUDE_AGENT_SDK_VERSION, e o shell dele e
 # filho de claude.exe (powershell.exe -> claude.exe -> claude.exe -> sihost.exe). Cada marca recusa sozinha
 MARCAS_DO_PAINEL = {'TERM_PROGRAM': 'claude-desktop'}
 VARIAVEIS_DO_PAINEL = ('CLAUDE_AGENT_SDK_VERSION',)
 PROCESSOS_DO_CLAUDE = ('claude.exe',)
-# o que o DA le quando um ato so dele parte de fora da tela (M7c, K5; decisoes-v1.md, 159: o DA nunca roda comando).
+# o que o DA le quando um ato so dele parte de fora da tela (decisoes-v1.md, 159: o DA nunca roda comando).
 # O caminho pelo console interativo (exigir) fica no motor so para os testes e para a Trezion, e o texto nao o cita
 O_QUE_FAZER = ('Isto é um clique seu na tela do Vapt, com a confirmação na própria janela. Peça ao Claude para '
                'abrir a tela do job e faça o clique lá. O Vapt recusa este ato quando ele parte do Claude.')
-# atos so do DA que a tela ainda nao tem (o botao de entregar e o M8, decisoes-v1.md, 180): a recusa deles nao promete
+# atos so do DA que a tela ainda nao tem (o botao de entregar, decisoes-v1.md, 180): a recusa deles nao promete
 # um clique que o DA nao acha na tela
 ATOS_SEM_BOTAO = ('entregar', 'parametros-entrega')
 O_QUE_FAZER_SEM_BOTAO = ('A entrega dos arquivos finais chega no próximo marco do Vapt. Por enquanto, o job '
@@ -102,7 +101,7 @@ _SESSOES_TELA = {}
 
 
 def o_que_fazer(comando):
-    """O o_que_fazer da recusa de um ato so do DA que partiu de fora da tela (M7c, revisao do K5)."""
+    """O o_que_fazer da recusa de um ato so do DA que partiu de fora da tela."""
     return O_QUE_FAZER_SEM_BOTAO if comando in ATOS_SEM_BOTAO else O_QUE_FAZER
 
 
@@ -117,7 +116,7 @@ class ErroHumano(Exception):
 
 @dataclass(frozen=True)
 class Disparo:
-    """alvo: o formato a que o selo fica preso (M7b, B2: o render da tela emite um Disparo por formato, e o selo de
+    """alvo: o formato a que o selo fica preso (o render da tela emite um Disparo por formato, e o selo de
     um formato nunca serve a outro). None: o selo serve ao ato que o pedir, como o do terminal, que pergunta formato a
     formato. O alvo que vale e o do registro do selo neste processo, nunca o do objeto (uma copia com outro alvo leva
     o mesmo selo e e recusada)."""
@@ -199,7 +198,7 @@ def _emitir(comando, meio, origem, alvo=None):
         usuario = getpass.getuser()
     except Exception:  # noqa: BLE001
         usuario = None
-    selo = secrets.token_hex(16)  # numero-neutro: bytes de entropia do selo
+    selo = secrets.token_hex(16)
     d = Disparo(comando=comando, meio=meio, usuario=usuario, maquina=_platform.node() or None,
                 quando=datetime.now().astimezone().isoformat(timespec='seconds'), selo=selo, origem=origem, alvo=alvo)
     _SELOS[selo] = (comando, alvo)
@@ -233,7 +232,7 @@ def abrir_sessao_tela(teste=False):
         ok, motivo = ambiente_da_tela()
         if not ok:
             raise ErroHumano(motivo)
-    chave = secrets.token_hex(16)  # numero-neutro: bytes de entropia da chave
+    chave = secrets.token_hex(16)
     _SESSOES_TELA[chave] = bool(teste)
     return SessaoTela(chave=chave, teste=bool(teste))
 

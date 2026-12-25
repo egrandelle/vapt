@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Diferenca por formato em linguagem simples (M7b, A5): o que mudou num formato entre duas versoes, item a item, com
+"""Diferenca por formato em linguagem simples: o que mudou num formato entre duas versoes, item a item, com
 uma frase curta para o DA ("O título desceu 24 px", "O logo principal saiu da peça").
 
 Compara dois corpos da impressao do formato (derivacao.impressao.corpo: a derivacao sem gerado_em, briefing_sha256,
@@ -42,13 +42,13 @@ ORIGENS = {'da': 'da sua edição', 'regra': 'das regras', 'transformacao': 'da 
            'galeria': 'da versão da galeria', 'sugestao_citada': 'da sugestão citada',
            'familia': 'do layout que você aprovou no arquivo de edição'}
 ORIGEM_GERAL = 'de outra origem'
-# 0.12.0: o alinhamento das linhas do texto, como a tela o diz. Na 0.25.0 este e o dono, e a tabela da pagina le daqui
+# o alinhamento das linhas do texto, como a tela o diz: o dono e este, e a tabela da pagina le daqui
 ALINHAMENTOS_DO_TEXTO = {'esquerda': 'à esquerda', 'centro': 'ao centro', 'direita': 'à direita'}
 CAMINHOS = {'transform': 'da escala do KV', 'solver': 'das regras', 'mestre_propria': 'da sua mestre',
             'galeria': 'da versão da galeria', 'familia': 'do layout que você aprovou no arquivo de edição',
             'devolvido': 'de lugar nenhum'}
 CAMINHO_GERAL = 'de outro caminho'
-CASAS_PORCENTO = 1  # numero-neutro: casas decimais do % do lado na frase
+CASAS_PORCENTO = 1  # casas decimais do % do lado na frase
 LADOS_DA_CAIXA = 4  # numero-neutro: a caixa e [x0, y0, x1, y1]
 PAR = 2  # numero-neutro: a composicao e [largura, altura] e a ancora e [x, y]
 
@@ -248,7 +248,7 @@ def _do_elemento(eid, a, b, lado):
         frase = ('Você editou o texto %s.' if ta is None else
                  'O texto %s voltou ao do KV.' if tb is None else 'O texto %s mudou.') % _de(nome)
         saida.append(_item('texto', frase, eid))
-    # 0.12.0: o alinhamento das linhas que o DA escolheu (o desvio medido e conta do Vapt, fica de fora)
+    # o alinhamento das linhas que o DA escolheu (o desvio medido e conta do Vapt, fica de fora)
     la = (a.get('alinhamento_do_da') or {}).get('alinhamento')
     lb = (b.get('alinhamento_do_da') or {}).get('alinhamento')
     if la != lb:

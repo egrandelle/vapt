@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Preferencias da tela do DA (0.13.0): o ultimo tema que o DA escolheu, claro ou escuro, lembrado entre sessoes.
+"""Preferencias da tela do DA: o ultimo tema que o DA escolheu, claro ou escuro, lembrado entre sessoes.
 
 O arquivo fica na pasta de dados do plugin (vapt.chromium.pasta_dados_do_plugin), fora de todo job: a janela da
 tela usa um perfil novo a cada abertura e o apaga ao fechar, por isso o localStorage nao guarda nada. O arquivo so

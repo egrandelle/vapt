@@ -24,18 +24,18 @@ from vapt import arquivos
 from vapt.leitor import adaptador
 
 PIXELS_POR_FAIXA = 2_000_000  # numero-neutro: tamanho da faixa de recomposicao; nao muda o resultado
-FAIXAS_MAX = 8  # numero-neutro: idem (cada faixa redecodifica as camadas que a cruzam)
-LINHAS_MIN_FAIXA = 32  # numero-neutro: idem
+FAIXAS_MAX = 8  # numero-neutro: cada faixa redecodifica as camadas que a cruzam; nao muda o resultado
+LINHAS_MIN_FAIXA = 32  # numero-neutro: altura minima da faixa de recomposicao; nao muda o resultado
 PIXELS_POR_BLOCO_COMPARACAO = 1_000_000  # numero-neutro: bloco de linhas da comparacao; nao muda o resultado
 PIXELS_GRADE_REGIOES = 4_000_000  # numero-neutro: resolucao de trabalho dos componentes conexos (so registro)
 AMPLIFICACAO_DIFERENCA = 4  # numero-neutro: so para enxergar o mapa de diferencas
-FATOR_FUNDO_DIFERENCA = 0.3  # numero-neutro: idem
-COMPRESSAO_PNG = 1  # numero-neutro: nivel de compressao do PNG; nao muda os pixels
+FATOR_FUNDO_DIFERENCA = 0.3  # numero-neutro: escurece o KV embaixo do mapa de diferencas, so para enxergar
+COMPRESSAO_PNG = 1  # nivel de compressao do PNG; nao muda os pixels
 
 
 def reduzir(img, lado):
     img = img.copy()
-    img.thumbnail((lado, lado), Image.Resampling.LANCZOS, reducing_gap=3.0)  # numero-neutro: parametro do PIL
+    img.thumbnail((lado, lado), Image.Resampling.LANCZOS, reducing_gap=3.0)
     return img
 
 
@@ -72,7 +72,7 @@ def _alfa_visivel(L, img):
                 m_img = m_img.convert('L')
             m = np.asarray(m_img, dtype=np.uint16)
             if m.shape == alfa.shape:
-                alfa = (alfa.astype(np.uint16) * m // 255).astype(np.uint8)  # numero-neutro: escala de 8 bits
+                alfa = (alfa.astype(np.uint16) * m // 255).astype(np.uint8)
     return alfa
 
 
@@ -86,7 +86,8 @@ def pode_cobrir(reg, por_id):
         return False
     for gid in reg.get('caminho_ids') or []:
         g = por_id.get(gid)
-        if g is None or g.get('opacidade') != 255 or g.get('blend') not in ('NORMAL', 'PASS_THROUGH'):  # numero-neutro: idem
+        # 255 e a opacidade cheia em 8 bits
+        if g is None or g.get('opacidade') != 255 or g.get('blend') not in ('NORMAL', 'PASS_THROUGH'):  # numero-neutro: 8 bits
             return False
         gm = g.get('mascara') or {}
         if (gm.get('raster') and not gm.get('desativada')) or (gm.get('vetorial') and not gm.get('vetorial_desativada')):
@@ -173,7 +174,7 @@ def medir_camada(L, reg, psd, pasta_saida, cobertura, por_id, parametros, contex
         # (vapt.ds) mede a caixa do sujeito por ele, porque o asset guarda so os pixels proprios
         alfa_proprio = np.asarray(img.getchannel('A'), dtype=np.uint8) if 'A' in img.mode else None
         if alfa_proprio is None:
-            alfa_proprio = np.full(alfa.shape, 255, np.uint8)  # numero-neutro: alfa cheio em 8 bits
+            alfa_proprio = np.full(alfa.shape, 255, np.uint8)
         if not np.array_equal(alfa_proprio, alfa):
             dados_alfa = png_bytes(Image.fromarray(alfa, 'L'))
             sha_alfa = hashlib.sha256(dados_alfa).hexdigest()
@@ -189,7 +190,7 @@ def medir_camada(L, reg, psd, pasta_saida, cobertura, por_id, parametros, contex
 # ------------------------------------------------------------------ prova de pixel
 def _achatar(a):
     a = a.astype(np.int32)
-    return (a[..., :3] * a[..., 3:4] + 255 * (255 - a[..., 3:4]) + 127) // 255  # numero-neutro: sobre branco, 8 bits
+    return (a[..., :3] * a[..., 3:4] + 255 * (255 - a[..., 3:4]) + 127) // 255  # sobre branco, com arredondamento
 
 
 def para_rgba(img):
@@ -206,7 +207,7 @@ def recompor_e_comparar(psd, merged, limiar):
     A = para_rgba(merged)
     rec = np.zeros((H, W, 4), np.uint8)
     dmax = np.zeros((H, W), np.uint8)
-    hist = [np.zeros(256, np.int64) for _ in range(4)]  # numero-neutro: 256 niveis, 4 canais
+    hist = [np.zeros(256, np.int64) for _ in range(4)]
     n_faixas = 0
     for y0 in range(0, H, passo):
         y1 = min(H, y0 + passo)
@@ -219,20 +220,20 @@ def recompor_e_comparar(psd, merged, limiar):
             z1 = min(y1, z0 + sub)
             a, b = A[z0:z1], rec[z0:z1]
             d = np.abs(_achatar(a) - _achatar(b)).astype(np.uint8)
-            for c in range(3):  # numero-neutro: canais R, G, B
-                hist[c] += np.bincount(d[..., c].ravel(), minlength=256)  # numero-neutro: 256 niveis
-            hist[3] += np.bincount(np.abs(a[..., 3].astype(np.int32) - b[..., 3]).astype(np.uint8).ravel(), minlength=256)  # numero-neutro: idem
+            for c in range(3):
+                hist[c] += np.bincount(d[..., c].ravel(), minlength=256)
+            hist[3] += np.bincount(np.abs(a[..., 3].astype(np.int32) - b[..., 3]).astype(np.uint8).ravel(), minlength=256)
             dmax[z0:z1] = d.max(axis=2)
     return rec, dmax, hist, {'n_faixas': n_faixas, 'altura_faixa_px': passo}
 
 
 def stats_hist(hist, n, limiar):
     cum = np.cumsum(hist)
-    p99 = int(np.searchsorted(cum, 0.99 * n))  # numero-neutro: percentil 99 descritivo
+    p99 = int(np.searchsorted(cum, 0.99 * n))
     nz = np.nonzero(hist)[0]
     return {'media_abs': round(float((hist * np.arange(len(hist))).sum()) / n, 4), 'p99': p99,
             'max': int(nz[-1]) if len(nz) else 0,
-            'pct_px_acima': round(float(hist[int(limiar) + 1:].sum()) / n * 100, 4)}  # numero-neutro: porcentagem
+            'pct_px_acima': round(float(hist[int(limiar) + 1:].sum()) / n * 100, 4)}
 
 
 def pool_max(arr, f):
@@ -246,7 +247,7 @@ def pool_max(arr, f):
 def mapa_diferenca(dmax, merged, lado):
     H, W = dmax.shape
     f = max(1, -(-max(H, W) // lado))
-    amp = np.clip(pool_max(dmax, f).astype(np.int32) * AMPLIFICACAO_DIFERENCA, 0, 255).astype(np.uint8)  # numero-neutro: 8 bits
+    amp = np.clip(pool_max(dmax, f).astype(np.int32) * AMPLIFICACAO_DIFERENCA, 0, 255).astype(np.uint8)
     fundo = merged.convert('L').resize((amp.shape[1], amp.shape[0]), Image.Resampling.BOX)
     g = (np.asarray(fundo, dtype=np.float32) * FATOR_FUNDO_DIFERENCA).astype(np.uint8)
     return Image.fromarray(np.stack([np.maximum(g, amp), g, g], axis=2), 'RGB'), f
@@ -264,7 +265,7 @@ def regioes(dmax, limiar, min_px, max_regioes):
         return [], meta
     f = max(1, int(math.ceil(math.sqrt(W * H / PIXELS_GRADE_REGIOES))))
     red = ndimage.binary_dilation(pool_max(mask.astype(np.uint8), f).astype(bool), iterations=1)
-    lab, _n = ndimage.label(red, structure=np.ones((3, 3), bool))  # numero-neutro: vizinhanca 8
+    lab, _n = ndimage.label(red, structure=np.ones((3, 3), bool))  # vizinhanca de 8 pixels
     cand = []
     for sl in ndimage.find_objects(lab):
         if sl is None:
@@ -294,5 +295,5 @@ def por_camada(dmax, limiar, regs):
             continue
         sub = dmax[bb[1]:bb[3], bb[0]:bb[2]]
         n = int((sub > limiar).sum())
-        out.append({'layer_id': r['layer_id'], 'px_acima': n, 'pct_da_camada': round(n / max(1, sub.size) * 100, 4)})  # numero-neutro: porcentagem
+        out.append({'layer_id': r['layer_id'], 'px_acima': n, 'pct_da_camada': round(n / max(1, sub.size) * 100, 4)})
     return out

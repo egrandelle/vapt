@@ -4,26 +4,25 @@
   - vapt/segredos.py: o detector de segredos (padroes do registro, segredos.padroes) sobre nomes e textos. Mora
                    na camada 0, fora deste pacote, e quem monta saida para o Claude importa de la;
   - envelope.py:   o envelope de saida que o motor imprime com --envelope; o conteudo so sai com job;
-  - miniaturas.py: as miniaturas que o Claude pode ver, so de camadas sem texto, copiadas para sugestoes/miniaturas/
-                   (M7c, S1);
+  - miniaturas.py: as miniaturas que o Claude pode ver, so de camadas sem texto, copiadas para sugestoes/miniaturas/;
   - pacote.py:     sugestoes/pacote-modelo.json (pacote-modelo/2), refeito quando o PSD muda ou o gravado nao e o do
-                   motor (M7c, S2);
+                   motor;
   - specs.py:      sugestoes/pacote-specs.json e a volta das propostas de trecho para campo;
   - importar.py:   a conferencia de sugestoes/sugestoes.json, que o Claude escreve, e a gravacao de
-                   sugestoes/sugestoes-validadas.json (contrato sugestoes/1; M7c, S3).
+                   sugestoes/sugestoes-validadas.json (contrato sugestoes/1).
 
 Achado de segredo vira bloqueio: a camada sai do envelope e do pacote, e o detalhe (layer_id e nome do
 padrao, nunca o trecho achado) vai so para sugestoes/segredos-bloqueados.json, que so o DA ve.
 
-Subcomando "vapt sugestao pacote --job <pasta>" (M7c, S2): nao e ato do DA (nao esta em humano.COMANDOS). Refaz os
+Subcomando "vapt sugestao pacote --job <pasta>": nao e ato do DA (nao esta em humano.COMANDOS). Refaz os
 dois pacotes e devolve so contagens; o sha256 do pacote-modelo.json gravado vai em ids.pacote_sha256 (o Claude o cita
-no sugestoes.json; M7c, S3).
+no sugestoes.json).
 
-Subcomando "vapt sugestao importar --job <pasta>" (M7c, S3): tambem nao e ato do DA. Confere sugestoes/sugestoes.json
+Subcomando "vapt sugestao importar --job <pasta>": tambem nao e ato do DA. Confere sugestoes/sugestoes.json
 pelo vapt.sugestao.importar e devolve so contagens (aceitas, recusadas e
 recusa_<codigo>) e numeros.tempo_s; nunca nome, texto ou caminho.
 
-Subcomando "vapt sugestao acerto --job <pasta> [--gabarito CAMINHO [--corpus PASTA]]" (M7c, S5): tambem nao e ato
+Subcomando "vapt sugestao acerto --job <pasta> [--gabarito CAMINHO [--corpus PASTA]]": tambem nao e ato
 do DA e nunca e citado a ele (so para a Trezion e para os testes). Mede a sugestao que a tela mostra contra o briefing
 gravado ou, com --gabarito, contra um gabarito fora do repositorio (vapt.sugestao.acerto), guarda
 medicoes/sugestao.json e devolve so contagens e numeros; nunca o caminho do gabarito nem nada dele alem dos numeros.
@@ -99,13 +98,13 @@ def _pacote(args):
                                      '(/vapt:sugerir-funcoes).',
                          linhas_humanas=['Os pacotes não puderam ser refeitos.'])
     contagens = dict(r)
-    # M7c, S3: o sha256 do pacote gravado, que o Claude cita no sugestoes.json (pacote velho e recusado na importacao)
+    # o sha256 do pacote gravado, que o Claude cita no sugestoes.json (pacote velho e recusado na importacao)
     ids = {}
     arq = pasta / pacote.ARQUIVO_PACOTE
     if arq.is_file() and not arq.is_symlink():
         ids['pacote_sha256'] = hashlib.sha256(arq.read_bytes()).hexdigest()
     return Resultado(comando=COMANDO_PACOTE, situacao='ok', pasta_job=pasta, contagens=contagens, ids=ids,
-                     numeros={'tempo_s': round(time.monotonic() - inicio, 3)},  # numero-neutro: milissegundos
+                     numeros={'tempo_s': round(time.monotonic() - inicio, 3)},
                      linhas_humanas=['Pacotes refeitos: %d camadas, %d miniaturas.' % (r['camadas'],
                                                                                        r['miniaturas'])])
 
@@ -118,7 +117,7 @@ def _importar(args):
                          o_que_fazer='Passe a pasta de um job do Vapt.', linhas_humanas=['A pasta não é um job.'])
     inicio = time.monotonic()
     r = importar.importar(pasta)
-    tempo = {'tempo_s': round(time.monotonic() - inicio, 3)}  # numero-neutro: milissegundos
+    tempo = {'tempo_s': round(time.monotonic() - inicio, 3)}
     contagens = {'aceitas': r['aceitas'], 'recusadas': sum(r['recusadas'].values())}
     contagens.update({'recusa_%s' % c: n for c, n in sorted(r['recusadas'].items())})
     if r['recusa'] is not None:
@@ -178,7 +177,7 @@ def _acerto(args):
     inicio = time.monotonic()
 
     def tempo():
-        return {'tempo_s': round(time.monotonic() - inicio, 3)}  # numero-neutro: milissegundos
+        return {'tempo_s': round(time.monotonic() - inicio, 3)}
     try:
         laudo = arquivos_do_job.ler_laudo(pasta)
     except contratos.ErroContrato:

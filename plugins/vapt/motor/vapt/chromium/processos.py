@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Processos do Chromium com janela da tela (M7a1; decisoes-v1.md n 20, 156 e 158; proposta do M7, secao 3).
+"""Processos do Chromium com janela da tela (decisoes-v1.md n 20, 156 e 158).
 
   - identidade(pid): o instante de criacao do processo vivo, ou None quando ele nao existe mais. O dono do perfil
     dsd-tela- guarda PID e identidade: um PID que o Windows reaproveitou para outro processo tem outra identidade, e

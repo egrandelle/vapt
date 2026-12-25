@@ -1,32 +1,32 @@
 # -*- coding: utf-8 -*-
-"""Quebras aprovadas por familia (decisoes-v1.md, 77, estendida as familias na rodada 3 do M5).
+"""Quebras aprovadas por familia (decisoes-v1.md, 77, estendida as familias).
 
 O briefing diz, para um texto de ponto e uma familia de formatos (lista de formatos, ou faixa de proporcao largura /
 altura; o formato vence a faixa), quais quebras gravadas do texto ficam; as outras viram espaco. Nada de texto no
 briefing nem no envelope: so os indices das quebras (0 e a primeira quebra gravada, sem contar a do fim do texto).
 
-A largura das linhas juntadas vem de medida (revisao 3 do M5): a pagina da conferencia de fontes (fontes.medicao), com
-as linhas juntadas, no Chromium, com a fonte servida pelo motor (derivacao.medida_quebras). O processo principal nao
-le a fonte. A caixa nova e a da tinta da mestre, com a largura na proporcao medida (linha juntada mais larga contra a
-linha mais larga da mestre) e a altura menos uma entrelinha por quebra tirada; a posicao segue a justificacao (o
-ponto de ancora do texto nao muda). Com a tinta de cada linha medida no Chromium (M7a, fatia 4), as bordas seguem a
-tinta, como o render a desenha. A caixa nunca e cortada no canvas da mestre.
+A largura das linhas juntadas vem de medida: a pagina da conferencia de fontes (fontes.medicao), com as linhas juntadas,
+no Chromium, com a fonte servida pelo motor (derivacao.medida_quebras). O processo principal nao le a fonte. A caixa
+nova e a da tinta da mestre, com a largura na proporcao medida (linha juntada mais larga contra a linha mais larga da
+mestre) e a altura menos uma entrelinha por quebra tirada; a posicao segue a justificacao (o ponto de ancora do texto
+nao muda). Com a tinta de cada linha medida no Chromium, as bordas seguem a tinta, como o render a desenha. A caixa
+nunca e cortada no canvas da mestre.
 
-A quebra da familia da tela (M7b, C1; decisoes-v1.md, 167 e 171) usa o mesmo campo, com familia: vale para os formatos
+A quebra da familia da tela (decisoes-v1.md, 167 e 171) usa o mesmo campo, com familia: vale para os formatos
 da familia, juntando quebras gravadas (os indices que ficam) e inserindo quebra num espaco (inseridas, as posicoes,
 como a mestre propria). As posicoes contam no texto de agora: o do KV, ou o editado pelo DA na familia
-(texto_editado). Na derivacao (M7b, C2), a quebra da familia vence a da faixa nos formatos da familia, e a caixa do
+(texto_editado). Na derivacao, a quebra da familia vence a da faixa nos formatos da familia, e a caixa do
 texto do KV e medida como a da faixa, com as linhas juntadas e as inseridas (com_juntadas, caixa_medida: uma entrelinha
 a mais por quebra inserida). No texto editado, a quebra vale sobre o texto novo (render.derivado.
 quebras_do_texto_editado).
 
-Linhas do DA (0.9.4): o texto editado nunca quebra sozinho na largura da caixa. As linhas sao as do DA (Enter no texto
+Linhas do DA: o texto editado nunca quebra sozinho na largura da caixa. As linhas sao as do DA (Enter no texto
 e a quebra da familia), com o mesmo corpo, e a caixa cresce em volta da ancora do texto ate a linha mais longa. A
 tinta do texto editado e medida no Chromium pela mesma pagina de medida (pedidos_editados, camada_do_editado,
 caixa_do_editado; derivacao.medida_quebras.medir_editados), e a caixa medida vai a derivacao (caixa_texto_editado) e
 ao render (a caixa validada do texto).
 
-O controle da quebra no palco (M7b, C4) le o texto de agora com as posicoes que pode quebrar (texto_para_quebrar), e a
+O controle da quebra no palco le o texto de agora com as posicoes que pode quebrar (texto_para_quebrar), e a
 previa desenha o texto editado nas linhas da quebra da familia (linhas_do_editado).
 
 Funcao pura do laudo, do briefing e da medida. As tabelas do alinhamento, a fracao da justificacao e a normalizacao
@@ -69,8 +69,8 @@ def juntadas(camada, manter):
 
 
 def chave(layer_id, manter, inseridas=()):
-    """A chave da medida de um texto com as quebras que ficam e as inseridas. Sem inseridas, a chave de antes do C2 (a
-    medida da faixa do M5 e a da familia que so junta sao a mesma)."""
+    """A chave da medida de um texto com as quebras que ficam e as inseridas. Sem inseridas, a chave so leva as quebras
+    que ficam: a medida da faixa e a da familia que so junta sao a mesma."""
     base = '%d:%s' % (int(layer_id), ','.join(str(int(x)) for x in sorted(manter)))
     if not inseridas:
         return base
@@ -78,13 +78,13 @@ def chave(layer_id, manter, inseridas=()):
 
 
 def entradas_validas(briefing):
-    """As quebras aprovadas por faixa ou por lista de formatos (M5). A quebra da familia da tela (com familia, M7b, C1)
+    """As quebras aprovadas por faixa ou por lista de formatos. A quebra da familia da tela (com familia)
     fica de fora: ela vale por cima destas nos formatos da familia (da_familia)."""
     return [i for i in briefing.get('quebras_por_familia') or []
             if mb._decisao_valida(i['quebras']) and i.get('familia') is None]
 
 
-# ------------------------------------------------------------------ a quebra da familia da tela (M7b, C1)
+# ------------------------------------------------------------------ a quebra da familia da tela
 def da_familia(briefing, layer_id, formato_id):
     """A quebra da familia da tela que vale para o texto no formato (a entrada com familia que lista o formato), ou
     None. Com duas, a conferencia do briefing recusa (quebras_conflitantes); aqui vale a primeira."""
@@ -117,9 +117,9 @@ def texto_editado(edicoes, elemento):
     return None if texto is None else normalizar_editado(texto)
 
 
-# ------------------------------------------------------------------ o alinhamento do texto escolhido pelo DA (0.12.0)
+# ------------------------------------------------------------------ o alinhamento do texto escolhido pelo DA
 def alinhamento_editado(edicoes, elemento):
-    """O alinhamento das linhas escolhido pelo DA no elemento (0.12.0): o da ultima edicao alinhar_texto; o elemento
+    """O alinhamento das linhas escolhido pelo DA no elemento: o da ultima edicao alinhar_texto; o elemento
     apagado nao tem alinhamento. None sem edicao de alinhamento."""
     if elemento is None:
         return None
@@ -210,14 +210,14 @@ def camada_alinhada(camada, justificacao, desvio_texto):
     m = t.get('matriz')
     if isinstance(m, (list, tuple)) and len(m) >= 6:  # numero-neutro: os seis termos da matriz
         m = [float(v) for v in m]
-        m[4] += m[0] * float(desvio_texto)  # numero-neutro: tx anda xx vezes o desvio
-        m[5] += m[1] * float(desvio_texto)  # numero-neutro: ty anda xy vezes o desvio
+        m[4] += m[0] * float(desvio_texto)  # tx anda xx vezes o desvio
+        m[5] += m[1] * float(desvio_texto)  # ty anda xy vezes o desvio
         t['matriz'] = m
     return c
 
 
 def chave_alinhado(layer_id, manter, inseridas, justificacao):
-    """A chave da medida do texto do KV com o alinhamento do DA (0.12.0), separada das chaves de chave()."""
+    """A chave da medida do texto do KV com o alinhamento do DA, separada das chaves de chave()."""
     return 'al:%d:%s:%s:%s' % (int(layer_id), ','.join(str(int(x)) for x in sorted(manter)),
                                ','.join(str(int(x)) for x in sorted(inseridas or ())), str(justificacao))
 
@@ -233,7 +233,7 @@ def da_familia_no_formato(briefing, layer_ids, formato_id):
 
 
 def item_da_familia(layer_id, entrada):
-    """O item de quebras.familia do elemento na derivacao/1 (M7b, C2): os indices que ficam e as posicoes inseridas.
+    """O item de quebras.familia do elemento na derivacao/1: os indices que ficam e as posicoes inseridas.
     A caixa medida (caixa_doc) entra so no texto do KV; o texto editado nao tem medida."""
     return {'layer_id': layer_id, 'aprovadas': sorted(entrada['quebras']['valor']),
             'inseridas': sorted(entrada.get('inseridas') or ())}
@@ -266,7 +266,7 @@ def espacos(camada):
 
 
 def texto_para_quebrar(camada, editado=None):
-    """O texto de agora como o controle da quebra no palco o le (M7b, C4): {'texto', 'gravadas', 'espacos'}, o texto
+    """O texto de agora como o controle da quebra no palco o le: {'texto', 'gravadas', 'espacos'}, o texto
     (o do KV, ou o editado pelo DA na familia, normalizado), as posicoes das quebras gravadas que abrem linha e as dos
     espacos. As quebras do fim do texto saem do texto: elas nao abrem linha, e as posicoes de antes nao mudam."""
     alvo = texto_de_agora(camada, None if editado is None else normalizar_editado(editado))
@@ -277,9 +277,9 @@ def texto_para_quebrar(camada, editado=None):
 
 
 def linhas_do_editado(texto, manter, inseridas):
-    """As linhas do texto editado pelo DA com a quebra da familia (M7b, C4), como o render as desenha
+    """As linhas do texto editado pelo DA com a quebra da familia, como o render as desenha
     (render.derivado.quebras_do_texto_editado): a quebra gravada fora de manter vira espaco, e o espaco inserido vira
-    quebra. As linhas sao so estas: o texto editado nunca quebra sozinho (Linhas do DA, 0.9.4)."""
+    quebra. As linhas sao so estas: o texto editado nunca quebra sozinho (Linhas do DA)."""
     t = normalizar_editado(texto)
     juntar = set(juntadas({'texto': {'conteudo': t}}, manter))
     novas = set(inseridas or ())
@@ -376,7 +376,7 @@ def escala_x(camada):
 
 def escala_y(camada):
     """Escala do espaco de texto para o documento no eixo y (c e d da matriz do texto), ou None sem matriz. Difere da
-    escala x na camada transformada com escala diferente em x e y (revisao do M7a)."""
+    escala x na camada transformada com escala diferente em x e y."""
     import math
     m = (camada.get('texto') or {}).get('matriz')
     if not isinstance(m, (list, tuple)) or len(m) < 4:  # numero-neutro: c e d da matriz
@@ -387,18 +387,18 @@ def escala_y(camada):
 
 def caixa_medida(camada, caixa, manter, medida, inseridas=()):
     """Caixa da tinta do texto (espaco do documento) com so as quebras de indice em manter e as inseridas nos espacos
-    (a quebra da familia da tela, M7b, C2), pela medida {'largura_texto', 'largura_texto_mestre'} (no espaco de texto
+    (a quebra da familia da tela), pela medida {'largura_texto', 'largura_texto_mestre'} (no espaco de texto
     da pagina de medida). Cada quebra inserida soma uma entrelinha, como cada quebra tirada subtrai uma.
 
     Com a tinta medida no Chromium (medida['tinta_mestre'] e medida['tinta']: {'esq', 'dir', 'sobe', 'desce'} do
     bloco, no espaco de texto) e a matriz do texto, a caixa segue a tinta como o render a desenha: as bordas da tinta
     da mestre andam o quanto a tinta medida anda, na escala da matriz (topo pela subida da primeira linha, base pela
-    descida da ultima, menos uma entrelinha por quebra tirada). Sem ela, a conta de antes: a largura na proporcao
-    medida e a altura menos as entrelinhas, o que deixava a caixa menor que a tinta do render quando a linha juntada
-    ganha acento, descendente ou o espaco lateral dos glifos (uns 21 px num titulo do corpus, revisao do M7a0)."""
+    descida da ultima, menos uma entrelinha por quebra tirada). Sem ela, a caixa sai com a largura na proporcao medida e
+    a altura menos as entrelinhas, e fica menor que a tinta do render quando a linha juntada ganha acento, descendente
+    ou o espaco lateral dos glifos (uns 21 px num titulo do corpus)."""
     x0, y0, x1, y1 = (float(v) for v in caixa)
     tiradas = len(juntadas(camada, manter)) - len(set(inseridas or ()))
-    h = max((y1 - y0) - tiradas * entrelinha_px(camada), 1.0)  # numero-neutro: altura minima de um px
+    h = max((y1 - y0) - tiradas * entrelinha_px(camada), 1.0)  # altura minima de um px
     just = ((camada.get('texto') or {}).get('justificacao') or 'LEFT').upper()
     tm, tj, sx, sy = medida.get('tinta_mestre'), medida.get('tinta'), escala_x(camada), escala_y(camada)
     if isinstance(tm, dict) and isinstance(tj, dict) and sx is not None and sy is not None:
@@ -406,12 +406,12 @@ def caixa_medida(camada, caixa, manter, medida, inseridas=()):
         nx1 = x1 + (float(tj['dir']) - float(tm['dir'])) * sx
         ny0 = y0 + (float(tm['sobe']) - float(tj['sobe'])) * sy
         ny1 = y0 + h + (float(tj['desce']) - float(tm['desce'])) * sy
-        return [nx0, ny0, nx1, max(ny1, ny0 + 1.0)]  # numero-neutro: altura minima de um px
+        return [nx0, ny0, nx1, max(ny1, ny0 + 1.0)]  # altura minima de um px
     fator = (x1 - x0) / float(medida['largura_texto_mestre'])
     w = float(medida['largura_texto']) * fator
     if just.startswith('CENTER'):
-        cx = (x0 + x1) / 2.0  # numero-neutro: centro
-        nx0, nx1 = cx - w / 2.0, cx + w / 2.0  # numero-neutro: metade para cada lado
+        cx = (x0 + x1) / 2.0
+        nx0, nx1 = cx - w / 2.0, cx + w / 2.0
     elif just.startswith('RIGHT'):
         nx0, nx1 = x1 - w, x1
     else:
@@ -423,7 +423,7 @@ def linhas_do_texto(camada):
     return len(posicoes_de_quebra(camada)) + 1
 
 
-# ------------------------------------------------------------------ Linhas do DA no texto editado (0.9.4)
+# ------------------------------------------------------------------ Linhas do DA no texto editado
 def linhas_editadas(texto, item=None):
     """As linhas do texto editado pelo DA como o render as desenha: as do texto (Enter) ou, com a quebra da familia
     (item: {'aprovadas', 'inseridas'}, o item de quebras.familia do elemento), as de linhas_do_editado. Nunca ha
@@ -435,7 +435,7 @@ def linhas_editadas(texto, item=None):
 
 def chave_editado(layer_id, linhas, justificacao=None):
     """A chave da medida do texto editado (as linhas do DA na camada), separada das chaves de chave(). Com o
-    alinhamento do DA (0.12.0), a justificacao nova entra na chave: as mesmas linhas em outro alinhamento sao outra
+    alinhamento do DA, a justificacao nova entra na chave: as mesmas linhas em outro alinhamento sao outra
     medida."""
     import hashlib
     sha = hashlib.sha256('\n'.join(linhas).encode('utf-8')).hexdigest()
@@ -570,7 +570,7 @@ def runs_do_editado(runs_kv, linhas, separador='\r'):
     Devolve os runs no texto novo ('separador'.join(linhas): CR como o Photoshop grava, na pagina de medida; o render
     usa LF): cada um com os campos do run de origem, inicio, fim e texto no texto novo, kerning None (o kerning manual
     era de um par do texto antigo) e tem_tinta recalculado; os vizinhos de estilo identico (todo campo fora
-    _FORA_DO_ESTILO) viram um. O KV de um run so da um run so, com os campos dele, como antes da R3.
+    _FORA_DO_ESTILO) viram um. O KV de um run so da um run so, com os campos dele.
     A cor de cada run sai do estilo, por isso ela tem de ser campo do run: no laudo ela e (cor_hex, cor_valores); no
     contrato do render, onde fica fora do run (cores_por_trecho[str(inicio)]), o chamador poe a cor num campo do run
     antes (por exemplo 'cor') e tira depois, com cores_por_trecho[str(novo inicio)] = a cor do run novo. Sem o campo,
@@ -648,6 +648,6 @@ def caixa_do_editado(camada_editada, tinta, faces_por_ps):
         bases.append(bases[-1] + ln['entrelinha'])
     u0, u1 = x + float(tinta['esq']), x + float(tinta['dir'])
     v0, v1 = bases[cheias[0]] - float(tinta['sobe']), bases[cheias[-1]] + float(tinta['desce'])
-    xx, xy, yx, yy, tx, ty = (float(v) for v in t['matriz'][:6])  # numero-neutro: os seis termos da matriz
+    xx, xy, yx, yy, tx, ty = (float(v) for v in t['matriz'][:6])
     pts = [(xx * u + yx * v + tx, xy * u + yy * v + ty) for u in (u0, u1) for v in (v0, v1)]
     return [min(p[0] for p in pts), min(p[1] for p in pts), max(p[0] for p in pts), max(p[1] for p in pts)]

@@ -3,8 +3,8 @@
 
 Pasta do job (arquitetura-v1.md, 5.1):
     estado.json      estado/1, gravado so pelo motor, de forma atomica
-    entrada/         kv.psd ou kv.psb, campanha/, specs/ e fontes/ (os arquivos de fonte enviados pela agencia,
-                     M2); congelados por sha256 e so leitura. Sem arquivo de licencas (decisoes-v1.md, n. 19)
+    entrada/         kv.psd ou kv.psb, campanha/, specs/ e fontes/ (os arquivos de fonte enviados pela agencia);
+                     congelados por sha256 e so leitura. Sem arquivo de licencas (decisoes-v1.md, n. 19)
     laudo/           laudo.json e as pastas do leitor
     log/eventos.jsonl  so eventos e codigos, sem texto das pecas nem conteudo bruto
 """
@@ -25,7 +25,7 @@ from vapt.estado_do_job import (  # noqa: F401 - os mesmos objetos, para os test
 from vapt.job.fases import ESTEIRA, FASES_M1, FIM, SE_A_FASE_FALHA, validar_esteira  # noqa: F401 - FASES_M1 para os testes
 from vapt.resultado import Codigo, Resultado
 
-# 0.24.0: os caminhos e o esquema vem do dono dos arquivos do job (vapt.caminhos_do_job e vapt.arquivos_do_job)
+# os caminhos e o esquema vem do dono dos arquivos do job (vapt.caminhos_do_job e vapt.arquivos_do_job)
 ESQUEMA_ESTADO = arquivos_do_job.ESQUEMA_ESTADO
 ARQUIVO_ESTADO = caminhos_do_job.ESTADO
 ARQUIVO_TRAVA = caminhos_do_job.TRAVA
@@ -93,9 +93,9 @@ def _recusar_fontes(arquivos):
 
 def _arquivos_de_fonte_oferecidos(origens, ignorados=None, nao_fonte=None):
     """Arquivos de --fontes (arquivos soltos ou pastas; no destino ficam lado a lado). Devolve [(nome, caminho,
-    da_pasta)], com da_pasta verdadeiro no arquivo que veio de dentro de uma pasta. 0.18.0 (pedido do Duda): numa
-    pasta, o arquivo que nao e fonte (a licenca OFL.txt e o README.txt da pasta baixada do Google Fonts, uma amostra
-    em PDF) fica de fora sem recusar o job; soma em nao_fonte[0]. O arquivo solto que nao e fonte continua recusado."""
+    da_pasta)], com da_pasta verdadeiro no arquivo que veio de dentro de uma pasta. Numa pasta, o arquivo que nao e
+    fonte (a licenca OFL.txt e o README.txt da pasta baixada do Google Fonts, uma amostra em PDF) fica de fora sem
+    recusar o job; soma em nao_fonte[0]. O arquivo solto que nao e fonte e recusado."""
     from vapt.arquivos import classificar_fonte
     saida, nomes = [], set()
     ignorados = ignorados if ignorados is not None else [0]
@@ -125,10 +125,10 @@ def _arquivos_de_fonte_oferecidos(origens, ignorados=None, nao_fonte=None):
 
 
 def _sem_as_variaveis_com_estatica(oferecidas, pasta_trabalho):
-    """0.18.0 (pedido do Duda): confere cada fonte oferecida no filho isolado e devolve (aceitas, n de variaveis
-    deixadas de fora). A variable font que veio de dentro de uma pasta fica de fora, sem perguntar, quando a pasta
-    dela ou uma subpasta (a static/ do Google Fonts) trouxe uma fonte estatica aceita: o job usa as estaticas
-    (decisao 14). A variavel sem estatica ao lado, a passada solta e qualquer outra recusa recusam o job, como antes.
+    """Confere cada fonte oferecida no filho isolado e devolve (aceitas, n de variaveis deixadas de fora). A variable
+    font que veio de dentro de uma pasta fica de fora, sem perguntar, quando a pasta dela ou uma subpasta (a static/ do
+    Google Fonts) trouxe uma fonte estatica aceita: o job usa as estaticas (decisao 14). A variavel sem estatica ao
+    lado, a passada solta e qualquer outra recusa recusam o job.
     Pular a variavel nunca troca a face calada: a conferencia das fontes casa o nome PostScript com as estaticas e
     acusa a face que faltar."""
     from vapt import fontes
@@ -154,11 +154,11 @@ def _erro_de_fonte(recusa):
 
 
 def _folhas_de_spec_oferecidas(origens, ignorados):
-    """Arquivos de --specs (0.18.0, pedido do Duda: a folha chega solta, em PDF ou CSV, ou numa pasta qualquer). Cada
-    origem e um arquivo ou uma pasta; a pasta entra com as subpastas dela (a subpasta por veiculador continua valendo),
-    e o arquivo solto entra direto em entrada/specs/, onde a leitura ja o trata como um veiculador so, com o nome do
-    arquivo (vapt.specs.importar). Um caminho so, fora de uma lista, vale como antes. Duas folhas com o mesmo caminho
-    em entrada/specs/ (especificacoes.pdf da pasta Globo e da pasta Band) nao param o job: a segunda entra numa
+    """Arquivos de --specs (a folha chega solta, em PDF ou CSV, ou numa pasta qualquer). Cada origem e um arquivo ou
+    uma pasta; a pasta entra com as subpastas dela (cada subpasta vale como um veiculador), e o arquivo solto entra
+    direto em entrada/specs/, onde a leitura ja o trata como um veiculador so, com o nome do arquivo
+    (vapt.specs.importar). Um caminho so, fora de uma lista, tambem vale. Duas folhas com o mesmo caminho em
+    entrada/specs/ (especificacoes.pdf da pasta Globo e da pasta Band) nao param o job: a segunda entra numa
     subpasta com o nome da pasta de onde veio, que vira o veiculador dela, ou, se ainda repetir, com um numero no fim
     do nome (_nome_livre). Devolve [(rel, caminho)]."""
     if isinstance(origens, (str, os.PathLike)):
@@ -267,8 +267,8 @@ def avaliar(pasta, estado, fases):
 
     Devolve tambem o conjunto das fases cujas entradas mudaram diretamente (para gravar como invalidadas)."""
     por_id = {f.id: f for f in fases}
-    # os arquivos refeitos fora das fases (Fase.refeitas, os pacotes do Claude) nao contam; o job gravado antes do
-    # M7c, E1 ainda tem o hash deles nas entradas e nas saidas, e ele e ignorado aqui
+    # os arquivos refeitos fora das fases (Fase.refeitas, os pacotes do Claude) nao contam. O job que ainda traz
+    # o hash deles nas entradas ou nas saidas gravadas tem esse hash ignorado aqui
     refeitas = {r for f in fases for r in f.refeitas}
     resultado, diretas = {}, {}
     for f in fases:
@@ -316,10 +316,10 @@ _MANTER = object()
 def renovar_fase(pasta, fase_id, fases=ESTEIRA, bloqueio=_MANTER):
     """Grava a fase como concluida com as entradas e as saidas de agora. So para a fase que o motor acabou de rodar no
     proprio processo, a partir de um ato do DA na tela (vapt.specs.confirmar.confirmar_da_tela refaz a fase specs
-    com a acao nova): sem isto, a fase ficaria desatualizada e a tela so voltaria depois de um passo no terminal
-    (revisao do M7a). Quem chama segura a trava do job. Os atos do DA passam por FasesEmDia.renovar, que so renova a
-    fase que estava valida antes do ato.
-    bloqueio (0.9.1, o ato do texto como imagem refaz a conferencia de fontes): sem o argumento, o bloqueio gravado
+    com a acao nova): sem isto, a fase ficaria desatualizada e a tela so voltaria depois de um passo no terminal.
+    Quem chama segura a trava do job. Os atos do DA passam por FasesEmDia.renovar, que so renova a fase que estava
+    valida antes do ato.
+    bloqueio (o ato do texto como imagem refaz a conferencia de fontes): sem o argumento, o bloqueio gravado
     fica como esta; None tira o bloqueio; um dict (job.nucleo._bloqueio_do_envelope) grava o bloqueio de agora."""
     por_id = {f.id: f for f in fases}
     alvo = por_id[fase_id]
@@ -406,8 +406,8 @@ def _bloqueio_do_envelope(envelope):
 
 # ------------------------------------------------------------------ criar
 def criar(pasta, psd, *, campanha=None, specs=None, fases=ESTEIRA, fontes=None):
-    """Cria a pasta do job. Tudo depois do psd vai por palavra-chave: a chamada antiga, com o modo de dados na
-    terceira posicao, da TypeError (decisao 229, 0.23.0). O estado novo nao tem modo_dados nem teto_modo_dados."""
+    """Cria a pasta do job. Tudo depois do psd vai por palavra-chave: a chamada com o modo de dados na terceira
+    posicao da TypeError (decisao 229). O estado nao tem modo_dados nem teto_modo_dados."""
     validar_esteira(fases)
     # caminhos absolutos: as fases rodam em subprocesso com outra pasta de trabalho
     pasta, psd = Path(pasta).resolve(), Path(psd).resolve()
@@ -438,7 +438,7 @@ def criar(pasta, psd, *, campanha=None, specs=None, fases=ESTEIRA, fontes=None):
         (pasta / sub).mkdir(parents=True, exist_ok=True)
     try:
         # cada fonte e conferida no filho isolado antes de entrar (variable font e arquivo que nao abre ficam fora;
-        # 0.18.0: a variavel com a estatica ao lado, na mesma pasta, sai sem recusar)
+        # a variavel com a estatica ao lado, na mesma pasta, sai sem recusar)
         oferecidas, variaveis = _sem_as_variaveis_com_estatica(oferecidas, pasta / 'fontes' / '.trabalho')
     except ErroJob:
         _desfazer_criacao(pasta, existia)
@@ -490,7 +490,7 @@ def _desfazer_criacao(pasta, existia):
 
 # ------------------------------------------------------------------ trocar entrada
 def trocar_entrada(pasta, rel, novo, fases=ESTEIRA, acrescentar=False):
-    """0.18.0: as skills nao perguntam o veiculador da folha de spec. acrescentar (so em entrada/specs/) poe a folha
+    """As skills nao perguntam o veiculador da folha de spec. acrescentar (so em entrada/specs/) poe a folha
     nova sem nunca escrever por cima de outra: o nome repetido ganha um numero (_nome_livre). Sem acrescentar, a
     folha entrada/specs/<nome> que nao existe com esse caminho troca a unica folha do job com esse nome de arquivo,
     em qualquer subpasta; com mais de uma, recusa."""
@@ -539,7 +539,7 @@ PREFIXO_SPECS = caminhos_do_job.PREFIXO_SPECS
 
 
 def _folha_de_spec_alvo(estado, rel, acrescentar):
-    """O caminho em que trocar_entrada grava (0.18.0). Fora de entrada/specs/, rel como veio (acrescentar recusado)."""
+    """O caminho em que trocar_entrada grava. Fora de entrada/specs/, rel como veio (acrescentar recusado)."""
     if not rel.startswith(PREFIXO_SPECS):
         if acrescentar:
             raise ErroJob('Só dá para acrescentar com --acrescentar em entrada/specs/.', codigo=Codigo.USO,
