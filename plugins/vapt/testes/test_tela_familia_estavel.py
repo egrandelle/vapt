@@ -34,7 +34,7 @@ from apoio import servidor as asrv
 from vapt import arquivos, contratos
 from vapt.briefing import historico as bh
 from vapt.briefing import modelo as mb
-from vapt.briefing import salvar as bs
+from vapt.tela import salvar as bs
 from vapt.derivacao import nucleo as nd
 from vapt.tela import estado as te
 from vapt.tela import rascunho as tr

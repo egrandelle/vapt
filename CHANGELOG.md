@@ -2,6 +2,17 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
 
+## 0.47.0 (24/12/2026): Cada parte do Vapt depende só das partes de baixo
+
+Segunda entrega do plano do C13. Nada muda para o DA.
+
+- O Vapt é feito de partes em camadas: a base, a leitura do que vem de fora, o job, o briefing e a derivação, o render, a entrega e, no topo, a tela e a sugestão. Até aqui, 14 pontos do código chamavam uma parte de cima a partir de uma de baixo. Agora nenhum chama.
+- O gravador do "Salvar e seguir" passa a morar junto da tela, que é quem monta o que ele grava. O "briefing confirmar" do terminal, que só os testes e a Trezion usam, continua com o mesmo nome.
+- A peça que monta o resumo do laudo, a que grava o pacote das specs para o Claude, a regra de família confirmada e a trava de segurança dos processos que leem o arquivo do cliente mudam de lugar, sem mudar o que fazem.
+- Os textos, as perguntas, os arquivos gravados e a ordem em que são gravados ficam iguais.
+- Os processos que convertem a cor, leem as fontes e as specs, medem a silhueta do design system e montam os arquivos do render carregam menos coisa antes da trava de segurança.
+- No registro de erros que vai para a Trezion, as falhas do "Salvar e seguir" citam a parte da tela.
+
 ## 0.46.7 (24/12/2026): A caixa do texto com quebra bate com o arquivo final
 
 Oitava e última entrega do plano do C11. Muda para o DA a caixa de alguns textos, em dois tipos de KV.

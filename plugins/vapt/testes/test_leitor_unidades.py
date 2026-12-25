@@ -10,8 +10,8 @@ import pytest
 from psd_tools import PSDImage
 
 import sinteticos
-from vapt import leitor
-from vapt.leitor import auditoria, cabecalho, indice
+from vapt import auditoria, leitor
+from vapt.leitor import cabecalho, indice
 
 
 # ------------------------------------------------------------------ cabecalho

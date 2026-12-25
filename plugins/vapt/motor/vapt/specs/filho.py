@@ -4,7 +4,7 @@
 A folha vem de fora da agencia (o veiculador) ou e um e-mail colado, e por isso e entrada nao confiavel. O PDF e
 lido pelo PDFium (codigo nativo, pypdfium2, arquitetura-v1.md 4.8), a mesma classe de risco do psd-tools e do
 fontTools (arquitetura 7.1): por isso toda folha, e nao so o PDF, e lida aqui, no mesmo isolador e com o mesmo gancho
-de auditoria do leitor (vapt.leitor.auditoria). O processo principal so ve leitura.json e os recortes PNG.
+de auditoria do leitor (vapt.auditoria). O processo principal so ve leitura.json e os recortes PNG.
 
 Chamada:
     python -I -B -m vapt.specs.filho <arquivo> <pasta_saida> --formato {pdf,html,csv,texto}
@@ -409,7 +409,7 @@ def main(argv=None):
         return int(CodigoFilho.ARGUMENTOS)
     importar_bibliotecas()
     from vapt import PASTA_MOTOR
-    from vapt.leitor import auditoria
+    from vapt import auditoria
     pasta = Path(a.pasta_saida)
     pasta.mkdir(parents=True, exist_ok=True)
     gancho = auditoria.Gancho(a.arquivo, pasta, auditoria.raizes_do_ambiente(PASTA_MOTOR))

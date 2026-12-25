@@ -2,6 +2,7 @@
 """vapt tela abrir: abre a tela de briefing do job (M7a0, fatia a2; M7a, fatia 1, com o rascunho e os atos).
 
     vapt tela abrir --job <pasta>
+    vapt briefing confirmar --job <pasta>
 
 Quem roda e o Claude, pela skill (decisoes-v1.md, n 159: o DA nunca roda nada num terminal). Por isso este comando
 nao e humano (fica fora de vapt.humano.COMANDOS) e nao grava nada do job alem dos eventos. O que a
@@ -26,6 +27,14 @@ os cabecalhos do protocolo num arquivo, NODE_OPTIONS rodaria codigo no driver qu
 No ambiente do plugin, a pasta dos navegadores e sempre a da pasta de dados do plugin, nunca a da variavel de quem
 chama (pasta_navegadores_da_tela). Risco declarado: o executavel do Chromium e conferido pelo layout e pelo manifesto
 da versao (doctor), sem hash; trocar os arquivos da pasta de dados do plugin e coisa de um processo do mesmo usuario.
+
+"briefing confirmar" grava o briefing confirmado a partir do rascunho da tela (as familias confirmadas na janela, o
+passo 2 e o Design system) e deriva, pelo mesmo gravador do "Salvar e seguir" (vapt.tela.salvar). Fica no grupo do
+briefing, mas a tela o registra (registrar pendura o comando no grupo de subcomandos do briefing), porque ele monta o
+conteudo da tela inteiro (vapt.tela.estado.montar) e grava pelo gravador dela. Ao contrario do abrir, e um comando
+humano (vapt.humano.COMANDOS): o DA nunca usa o terminal (decisoes-v1.md, 159), entao ele fica para os testes e para
+a Trezion, so num terminal interativo, com a pergunta no console. Os imports dele ficam dentro da funcao: este modulo
+carrega a cada comando da CLI.
 """
 import os
 import subprocess
@@ -40,6 +49,11 @@ O_QUE_FAZER_ABERTA = ('A tela de briefing abriu numa janela do navegador do Vapt
                       'salvo sozinho no rascunho do job, que não vale como briefing confirmado. Peça ao DA para '
                       'trabalhar nas abas e fechar a janela quando terminar; ao fechar, o Vapt apaga a pasta '
                       'temporária do navegador.')
+PERGUNTA_CONFIRMAR = 'Gravar o briefing confirmado com as famílias confirmadas na tela? Digite sim para gravar: '
+O_QUE_FAZER_CONFIRMADO = ('O briefing confirmado está em briefing/briefing-confirmado.json, a versão anterior em '
+                          'briefing/historico/ e a derivação em derivacao/.')
+O_QUE_FAZER_PENDENTE = ('O briefing não foi gravado: falta confirmar alguma coisa na tela (as famílias, as funções '
+                        'ou o design system).')
 # o que o DA le quando a tela nao abre (M7c, K5): nada de comando de terminal; o DA pede ao Claude, que segue o job,
 # abre a tela de novo ou confere a instalacao pela skill doctor
 _SEGUIR_E_REABRIR = 'Peça ao Claude para seguir o job e abrir a tela de novo.'
@@ -126,6 +140,14 @@ def registrar(subparsers):
     a = sub.add_parser('abrir', help='Abre a tela do job numa janela do navegador do Vapt e volta')
     a.add_argument('--job', required=True, help='Pasta do job')
     a.set_defaults(executar=_abrir, nome_comando='tela abrir')
+    # o briefing registra antes (vapt.cli.COMPONENTES) e deixa o grupo dele em acoes; sem o briefing no build, o
+    # parser "nao disponivel" nao tem acoes e o confirmar fica de fora
+    acoes = getattr(subparsers.choices.get('briefing'), 'acoes', None)
+    if acoes is not None:
+        c = acoes.add_parser('confirmar', help='Grava o briefing confirmado a partir do rascunho da tela (só num '
+                                               'terminal interativo; para teste e para a Trezion)')
+        c.add_argument('--job', required=True, help='Pasta do job')
+        c.set_defaults(executar=_confirmar_briefing, nome_comando='briefing confirmar')
 
 
 def comando_do_filho(pasta):
@@ -249,3 +271,51 @@ def _abrir(args):
     if prefixo != 'recusado' or motivo not in O_QUE_FAZER_RECUSA:
         motivo = 'erro_interno'
     return _recusa(pasta, motivo)
+
+
+def _pasta(args):
+    return Path(args.job).resolve()
+
+
+def _erro(comando, pasta, texto, codigo=Codigo.USO, contagens=None, linhas=None):
+    return Resultado(comando=comando, codigo=int(codigo), situacao='erro' if codigo == Codigo.USO else 'recusado',
+                     o_que_fazer=texto, pasta_job=pasta, contagens=contagens or {},
+                     linhas_humanas=linhas or [texto])
+
+
+def _confirmar_briefing(args):
+    from vapt import humano
+    from vapt.tela import estado, salvar
+    pasta = _pasta(args)
+    nome = salvar.COMANDO
+    try:
+        disparo = humano.exigir(nome)
+    except humano.ErroHumano as e:
+        return Resultado(comando=nome, codigo=int(Codigo.RECUSADO), situacao='recusado',
+                         o_que_fazer=humano.o_que_fazer(nome), pasta_job=pasta, contagens={'recusa_%s' % e: 1},
+                         linhas_humanas=[humano.linha_recusa(nome)])
+    if not caminhos_do_job.eh_job(pasta):
+        return _erro(nome, pasta, 'A pasta não é um job do Vapt.')
+    try:
+        conteudo = estado.montar(pasta)
+    except estado.ErroTela as e:
+        return _erro(nome, pasta, 'O job não tem o que a tela mostra: %s' % e, Codigo.RECUSADO,
+                     {'recusa_%s' % e.motivo: 1})
+    pend = salvar.pendencias(pasta, conteudo, disparo.origem)
+    if pend:
+        cont = {}
+        for p in pend:
+            cont[p['codigo']] = cont.get(p['codigo'], 0) + 1
+        return _erro(nome, pasta, O_QUE_FAZER_PENDENTE, Codigo.RECUSADO, cont,
+                     [O_QUE_FAZER_PENDENTE] + ['  %s' % p['codigo'] for p in pend])
+    if humano.ler(PERGUNTA_CONFIRMAR).strip().lower() != 'sim':
+        return _erro(nome, pasta, 'Nada foi gravado.', Codigo.RECUSADO, {'sem_confirmacao': 1})
+    try:
+        r = salvar.salvar(pasta, conteudo, disparo)
+    except salvar.ErroSalvar as e:
+        return _erro(nome, pasta, O_QUE_FAZER_PENDENTE, Codigo.RECUSADO, {p['codigo']: 1 for p in e.pendencias})
+    return Resultado(comando=nome, situacao='ok' if r['derivado'] else 'ok_com_bloqueio', pasta_job=pasta,
+                     o_que_fazer=O_QUE_FAZER_CONFIRMADO,
+                     contagens={'familias': len(r['briefing']['composicoes']), 'derivado': int(r['derivado']),
+                                'devolvidos': r['devolucoes'] or 0},
+                     linhas_humanas=['Briefing confirmado gravado (origem %s).' % r['briefing']['cabecalho']['origem']])

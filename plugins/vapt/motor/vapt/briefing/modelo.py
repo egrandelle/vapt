@@ -656,7 +656,7 @@ def formatos_das_specs(pasta, ids_de_antes=None):
     becos: as mestres, as quebras e as familias seguem pelo id). A lista sai do rascunho das specs, que tem todos os formatos da folha: os
     formatos do job (formatos-do-job.json) so tem os confirmados, e confirmar a medida de um formato tiraria os outros
     do briefing (revisao do M7a). A rotacao fica de fora: a folha a traz em texto, e o giro e decisao do DA (o rascunho
-    da tela, vapt.briefing.salvar.escolhas_do_passo_1)."""
+    da tela, vapt.tela.salvar.escolhas_do_passo_1)."""
     arq = Path(pasta) / ARQUIVO_RASCUNHO_SPECS
     if not arq.is_file():
         arq = Path(pasta) / ARQUIVO_FORMATOS

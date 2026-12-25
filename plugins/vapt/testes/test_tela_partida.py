@@ -167,7 +167,7 @@ def test_giro_da_folha_vem_do_texto_da_folha():
 def test_giro_de_cada_formato_e_escolha_do_da_no_rascunho(novo):
     """Revisao do M7a, beco 3: o giro de cada formato e escolha do DA no passo 1, salva no rascunho, sem nada marcado;
     o quarto de volta pede o sentido, e sem o giro de todos os formatos nada e salvo."""
-    from vapt.briefing import salvar
+    from vapt.tela import salvar
     job, funcoes = novo
     conteudo, s = apar.servidor(job)
     try:
@@ -237,7 +237,7 @@ def test_pranchetas_do_job_novo_ao_briefing_que_passa_no_giro_e_nas_familias(com
     cada uma), e o clique a clique chega ao briefing que passa na conferencia do giro e das familias do portao de
     entrega. No modo de teste a familia nao vale para a entrega; o mesmo rascunho confirmado pelo DA na janela (origem
     da, meio tela) passa."""
-    from vapt.briefing import salvar
+    from vapt.tela import salvar
     from vapt.entrega import portao
     job, funcoes = com_pranchetas
     laudo = contratos.ler(job / mb.ARQUIVO_LAUDO, 'laudo/1')
@@ -295,7 +295,7 @@ def test_briefing_salvo_de_outras_specs_abre_a_tela_do_rascunho(novo):
     specs, e a tela continua abrindo: parte do briefing de partida e do rascunho (as escolhas que valem ficam), com o
     aviso do que mudou, e "Salvar e seguir" grava o briefing com as specs de agora. Os formatos velhos nunca sao
     carimbados como atuais."""
-    from vapt.briefing import salvar
+    from vapt.tela import salvar
     job, funcoes = novo
     conteudo, s = apar.servidor(job)
     try:
@@ -393,7 +393,7 @@ def test_retomada_nao_reaproveita_decisao_de_outro_psd(novo):
 def test_specs_sem_formato_em_pixels_dizem_o_que_fazer(tmp_path):
     """Revisao do M7a, beco 6: sem formato em pixels nas specs, o passo 3 e a lista do que falta dizem o que falta e o
     que o DA faz, e "Salvar e seguir" nao segue sem formato."""
-    from vapt.briefing import salvar
+    from vapt.tela import salvar
     job, funcoes = apar.criar(tmp_path, folhas=None)
     conteudo = te.montar(job)
     e = conteudo['estado']

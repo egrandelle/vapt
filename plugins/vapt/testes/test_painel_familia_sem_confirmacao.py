@@ -113,7 +113,7 @@ def test_painel_nao_le_o_briefing_nem_a_derivacao_de_novo_por_formato(sem_famili
     def sem_leitura(*_a, **_k):
         raise AssertionError('o painel leu a derivacao de novo')
     monkeypatch.setattr(execucao, 'sem_familia_confirmada', conferida)
-    monkeypatch.setattr('vapt.entrega.portao.proposta_sem_confirmacao', sem_leitura)
+    monkeypatch.setattr('vapt.derivacao.confirmacao.proposta_sem_confirmacao', sem_leitura)
     painel = te.painel_dos_formatos(job)
     assert set(fora) <= set(chamadas)
     assert not set(fora) & set(painel['afetados'])

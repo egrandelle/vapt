@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """0.23.1: o rastro das falhas engolidas no briefing e na tela (vapt.rastro).
 
-Cada falha que o motor engole em briefing/salvar.py e em tela/ deixa uma linha de rastro, e nada mais muda: o
+Cada falha que o motor engole em tela/salvar.py e no resto de tela/ deixa uma linha de rastro, e nada mais muda: o
 retorno, o evento e a ordem dos efeitos sao os de antes. Cada teste forca a falha por monkeypatch e confere:
   - o retorno ou o efeito de antes;
   - a linha de rastro (evento, onde, tipo e quadros) no log do job;
@@ -90,10 +90,10 @@ def _unlink_que_falha(monkeypatch, nome, erro):
     monkeypatch.setattr(Path, 'unlink', unlink)
 
 
-# ------------------------------------------------------------------ briefing/salvar.py
+# ------------------------------------------------------------------ tela/salvar.py
 @pytest.mark.parametrize('como', ['lanca', 'sem_ao_salvar'])
 def test_medida_da_sugestao_que_falha_deixa_rastro_e_o_salvar_segue(tmp_path, monkeypatch, capsys, como):
-    from vapt.briefing import salvar as bs
+    from vapt.tela import salvar as bs
     from vapt.sugestao import acerto
     job = _job(tmp_path)
     if como == 'lanca':
@@ -103,8 +103,8 @@ def test_medida_da_sugestao_que_falha_deixa_rastro_e_o_salvar_segue(tmp_path, mo
     else:
         monkeypatch.delattr(acerto, 'ao_salvar')
     assert bs._medir_sugestao(job, {}, {}) is None
-    _linha(job, 'medida_da_sugestao_nao_carregou', 'vapt.briefing.salvar:_medir_sugestao',
-           'RuntimeError' if como == 'lanca' else 'AttributeError', 'vapt/briefing/salvar.py')
+    _linha(job, 'medida_da_sugestao_nao_carregou', 'vapt.tela.salvar:_medir_sugestao',
+           'RuntimeError' if como == 'lanca' else 'AttributeError', 'vapt/tela/salvar.py')
     _sem_saida(capsys)
 
 
@@ -118,7 +118,7 @@ class _Disparo:
 
 def test_derivacao_que_quebra_no_salvar_da_o_motivo_de_antes_e_deixa_rastro(tmp_path, monkeypatch, capsys):
     from vapt.briefing import modelo as mb
-    from vapt.briefing import salvar as bs
+    from vapt.tela import salvar as bs
     from vapt.derivacao import nucleo as nd
     job = _job(tmp_path)
     b = {'composicoes': [], 'formatos': []}
@@ -136,8 +136,8 @@ def test_derivacao_que_quebra_no_salvar_da_o_motivo_de_antes_e_deixa_rastro(tmp_
     r = bs._salvar(job, {}, _Disparo())
     assert r == {'briefing': b, 'historico': 'guardada', 'derivado': False, 'motivo': 'erro_no_motor:RuntimeError',
                  'devolucoes': None, 'afetados': None, 'sem_layout': []}
-    _linha(job, 'derivacao_quebrou_no_salvar', 'vapt.briefing.salvar:_salvar', 'RuntimeError',
-           'vapt/briefing/salvar.py')
+    _linha(job, 'derivacao_quebrou_no_salvar', 'vapt.tela.salvar:_salvar', 'RuntimeError',
+           'vapt/tela/salvar.py')
     # a ordem dos efeitos e a de antes: a falha da derivacao vem antes do evento briefing_confirmado, que segue igual
     eventos = [x['evento'] for x in _log(job)]
     assert eventos == ['derivacao_quebrou_no_salvar', 'briefing_confirmado']
@@ -150,7 +150,7 @@ def test_derivacao_que_quebra_no_salvar_da_o_motivo_de_antes_e_deixa_rastro(tmp_
 def _situacao_ate_o_montar(monkeypatch, erro):
     """situacao_na_tela com tudo de antes do montar passando, e o montar lancando erro."""
     from vapt.briefing import modelo as mb
-    from vapt.briefing import salvar as bs
+    from vapt.tela import salvar as bs
     from vapt.derivacao import galeria as mg
     gravado = {'composicoes': [{'familia': 'g1', 'formatos': ['f1'], 'confirmada': True, 'confirmacao': {}}],
                'cabecalho': {'origem': bs.ORIGEM_DA, 'meio': 'tela', 'quando': QUANDO_DO_MARCADOR}}
@@ -173,8 +173,8 @@ def test_briefing_que_nao_monta_na_tela_deixa_rastro(tmp_path, monkeypatch, caps
     job = _job(tmp_path)
     bs = _situacao_ate_o_montar(monkeypatch, erro)
     assert bs.situacao_na_tela(job, {'g1': ['f1']}) == {'salvo': False, 'em': None}
-    _linha(job, 'briefing_nao_montou_na_tela', 'vapt.briefing.salvar:situacao_na_tela', type(erro).__name__,
-           'vapt/briefing/salvar.py')
+    _linha(job, 'briefing_nao_montou_na_tela', 'vapt.tela.salvar:situacao_na_tela', type(erro).__name__,
+           'vapt/tela/salvar.py')
     _sem_saida(capsys)
 
 

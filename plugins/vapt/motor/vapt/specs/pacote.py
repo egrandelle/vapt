@@ -9,6 +9,10 @@ numero do trecho; o DA confirma. Por isso:
   - a proposta volta so com ids e o nome do campo (o esquema nao tem lugar para numero). O pedaco literal
     opcional (recorte_texto) tem de existir no trecho, e o motor extrai dele; a proposta nunca preenche valor e
     nunca confirma.
+
+Fica no pacote das specs: so le o rascunho das specs e a camada 0, e a fase specs (vapt.specs.importar) grava o
+pacote no mesmo passo do rascunho, tambem quando os atos da tela rodam a fase dentro do processo. O pacote para o
+modelo (vapt.sugestao.pacote) chama daqui para refazer e conferir os dois pacotes.
 """
 from pathlib import Path
 
@@ -103,7 +107,7 @@ def gravar_pacote(pasta_job, rascunho, *, job_id=None, detector=None, comando='s
 
 def refazer_pacote(pasta_job, *, job_id=None, detector=None):
     """Refaz sugestoes/pacote-specs.json a partir do rascunho gravado (specs/rascunho.json), sem ler as folhas de
-    novo (M7c, S2: o "sugestao pacote" e a conferencia refazem os dois pacotes). Sem rascunho, o pacote das
+    novo (o "sugestao pacote" e a conferencia refazem os dois pacotes). Sem rascunho, o pacote das
     specs nao existe: o que sobrou e apagado. Devolve (caminho ou None, numero de achados)."""
     pasta_job = Path(pasta_job)
     arq = pasta_job / caminhos_do_job.RASCUNHO_SPECS

@@ -4,9 +4,10 @@
 Antes, o render gerava o PNG de um formato cuja derivacao e proposta da galeria (ou copia da familia) sem confirmacao,
 e so a entrega recusava. Agora o render pula esses formatos e diz numa frase, na tela e no retorno do motor, quais
 ficam sem arte e por que, mandando confirmar a familia e pedir o render de novo. A condicao e a da entrega
-(vapt.entrega.portao.proposta_sem_confirmacao, a mesma de conferir_familia), com as mesmas excecoes: a confirmacao do
-modo de teste conta para a proposta, e a derivacao que nao e proposta (briefing sem as familias da tela) renderiza.
-Com todos os formatos fora, o render nao faz nada e diz isso. Os formatos confirmados renderizam como antes.
+(vapt.derivacao.confirmacao.proposta_sem_confirmacao, a mesma de conferir_familia), com as mesmas excecoes: a
+confirmacao do modo de teste conta para a proposta, e a derivacao que nao e proposta (briefing sem as familias da
+tela) renderiza. Com todos os formatos fora, o render nao faz nada e diz isso. Os formatos confirmados renderizam
+como antes.
 
 O job e o sintetico de test_tela_salvar. A familia sem confirmacao e a do job gravado antes da 0.19.4
 (test_confirmacao_da_galeria._de_antes): a confirmacao sem a versao da galeria vale como nao confirmada, e o
@@ -20,6 +21,7 @@ from apoio import kv_hostil as ahos
 from apoio import sem_confirmacao as asem
 from vapt import contratos, humano
 from vapt.briefing import modelo as mb
+from vapt.derivacao import confirmacao as mconf
 from vapt.derivacao import nucleo as nd
 from vapt.entrega import portao
 from vapt.render import execucao
@@ -70,7 +72,7 @@ def test_a_regra_do_render_e_a_da_entrega(sem_familia):
     job, fora, dentro = sem_familia
     b = aconf.do_da(mb.ler(job))
     for fid in fora:
-        assert execucao.sem_familia_confirmada(job, fid) and portao.proposta_sem_confirmacao(job, fid), fid
+        assert execucao.sem_familia_confirmada(job, fid) and mconf.proposta_sem_confirmacao(job, fid), fid
         assert 'proposta_sem_confirmacao' in aconf.codigos(portao.conferir_familia(job, b, fid)), fid
     for fid in dentro:
         assert not execucao.sem_familia_confirmada(job, fid), fid
@@ -91,7 +93,7 @@ def test_o_render_pula_o_que_a_entrega_recusa_pela_familia_inclusive_o_formato_d
     asem.de_antes_so(job, ['mesma'])
     d = ahos.deriv(job, 'mesma')
     assert d['caminho'] not in ('galeria', 'familia') and d['proposta']['confirmada'] is False
-    assert not portao.proposta_sem_confirmacao(job, 'mesma')
+    assert not mconf.proposta_sem_confirmacao(job, 'mesma')
     # a mesma regra: com a confirmacao do DA na janela, o render pula exatamente o que a entrega recusa pela familia
     b = aconf.do_da(mb.ler(job))
     for fid in asem.IDS:
@@ -117,7 +119,7 @@ def test_job_de_antes_sem_derivar_manda_confirmar_a_familia(job, modelo):
     familia (e nao so salvar de novo)."""
     aconf.salvo(job, modelo)
     aconf.de_antes(job)
-    assert not any(portao.proposta_sem_confirmacao(job, fid) for fid in asem.IDS)
+    assert not any(mconf.proposta_sem_confirmacao(job, fid) for fid in asem.IDS)
     assert all(execucao.sem_familia_confirmada(job, fid) for fid in asem.IDS)
     with pytest.raises(tar.ErroAtoRender) as e:
         tar.ato_de_render(job).preparar({'formatos': asem.IDS}, _tarefa(asem.IDS))

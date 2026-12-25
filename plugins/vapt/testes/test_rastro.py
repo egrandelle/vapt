@@ -14,9 +14,8 @@ import pytest
 from apoio.job import PASTA_MOTOR, RAIZ_PLUGIN
 
 from apoio.leitura import linhas_do_rastro, rastro_do_job
-from vapt import __version__, contratos, rastro
+from vapt import __version__, auditoria, contratos, rastro
 from vapt.job import nucleo
-from vapt.leitor import auditoria
 
 SENTINELA = 'TEXTO-DA-PECA-123'
 
@@ -145,7 +144,7 @@ def test_formato_ordem_onde_tipo_e_quadros(tmp_path):
     quadros = linha['quadros']
     assert all(isinstance(a, str) and isinstance(n, int) and isinstance(f, str) for a, n, f in quadros)
     assert quadros[0][2] == 'Dono.com_gancho'
-    assert quadros[-1][0] == 'vapt/leitor/auditoria.py'
+    assert quadros[-1][0] == 'vapt/auditoria.py'
     assert quadros[-1][2] == 'Gancho._barrar'
     assert 'Gancho.__call__' in [f for _a, _n, f in quadros]
     for arquivo, _n, _f in quadros:
@@ -337,7 +336,7 @@ import sys
 sys.path.insert(0, sys.argv[1])
 from pathlib import Path
 from vapt import rastro
-from vapt.leitor import auditoria
+from vapt import auditoria
 entrada, saida, job = Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4])
 gancho = auditoria.Gancho(entrada, saida, [])
 gancho.instalar()

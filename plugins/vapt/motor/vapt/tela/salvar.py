@@ -22,6 +22,12 @@ Disparo da tela) e o "vapt briefing confirmar" do terminal fica so para os teste
   - grava briefing/briefing-confirmado.json com a origem e o meio do Disparo (da e tela; da e terminal; no modo de
     teste da tela, fixture_de_teste e medicao, que o entregar recusa), guarda a versao anterior em
     briefing/historico/ e roda a derivacao, que parte das familias confirmadas (vapt.derivacao.proposta).
+
+Fica na tela porque a entrada dele e o conteudo que a tela monta (vapt.tela.estado.montar: as familias, a previa do
+palco e o leitor das sugestoes) e o rascunho que so a tela grava: le esse rascunho (vapt.tela.rascunho), confere o
+hash do palco que o "Confirmar familia" gravou (vapt.tela.edicao), as medidas que a tela mostra
+(vapt.tela.estado.formatos_sem_medida) e as funcoes (vapt.tela.funcoes). Quem o chama e a propria tela (atos, estado
+e edicao) e o "briefing confirmar", que a tela registra. O briefing/1 que ele monta segue em vapt.briefing.modelo.
 """
 import copy
 from pathlib import Path

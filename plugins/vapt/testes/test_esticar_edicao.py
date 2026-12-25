@@ -494,7 +494,7 @@ def test_mapear_vai_por_eixo():
 def test_salvar_nao_confunde_o_esticar_recusado_com_o_texto(tmp_path):
     import shutil
 
-    from vapt.briefing import salvar as bs
+    from vapt.tela import salvar as bs
     from vapt.tela import estado as te
     modelo = _modelo_salvar(tmp_path)
     job = tmp_path / 'job-salvar'

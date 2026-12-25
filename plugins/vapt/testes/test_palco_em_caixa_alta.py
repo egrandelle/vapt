@@ -25,7 +25,7 @@ from apoio import pagina as apag
 from apoio import relato as arel
 from vapt import contratos
 from vapt.briefing import modelo as mb
-from vapt.briefing import salvar as bs
+from vapt.tela import salvar as bs
 from vapt.tela import edicao
 from vapt.tela import estado as te
 from vapt.tela import rascunho as tr

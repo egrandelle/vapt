@@ -237,7 +237,7 @@
     "modo_dados": {"description": "Campo antigo, do briefing gravado antes da 0.23.0 (decisoes-v1.md, 229). O motor aceita, ignora e tira no proximo salvar.", "allOf": [{"$ref": "#/$defs/decisao"}, {"properties": {"valor": {"enum": ["a", "b", "c", null]}}}]},
     "sugestoes_ref": {"type": ["string", "null"]},
     "composicoes": {
-      "description": "As familias da tela confirmadas pelo DA (decisoes-v1.md, 167): a versao da galeria escolhida e as edicoes no palco (mover, escalar, texto, apagar, alinhar no quadro, em fracao do lado da peca, e alinhar as linhas do texto, 0.12.0; a caixa copiada do layout de outra familia, 215), que valem para todos os formatos da familia. Gravado so por 'Salvar e seguir' (vapt.briefing.salvar), com todas as familias confirmadas; o derivar parte delas, e o entregar recusa formato de familia sem confirmacao.",
+      "description": "As familias da tela confirmadas pelo DA (decisoes-v1.md, 167): a versao da galeria escolhida e as edicoes no palco (mover, escalar, texto, apagar, alinhar no quadro, em fracao do lado da peca, e alinhar as linhas do texto, 0.12.0; a caixa copiada do layout de outra familia, 215), que valem para todos os formatos da familia. Gravado so por 'Salvar e seguir' (vapt.tela.salvar), com todas as familias confirmadas; o derivar parte delas, e o entregar recusa formato de familia sem confirmacao.",
       "type": "array",
       "items": {
         "type": "object",

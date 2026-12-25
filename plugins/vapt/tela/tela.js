@@ -802,7 +802,7 @@
   const AVISO_SALVO = 'O briefing está salvo. Cada formato parte agora das famílias que você confirmou. ' +
     'O render e a aprovação ficam no passo 5.';
   let salvoNaTela = false;
-  /* 0.9.6: os formatos que o servidor pede para montar de novo (briefing.salvar.layouts_a_refazer) */
+  /* 0.9.6: os formatos que o servidor pede para montar de novo (tela.salvar.layouts_a_refazer) */
   function layoutsARefazer() { return (estado && estado.briefing && estado.briefing.refazer_layout) || []; }
   const DICA_REFAZER = 'Clique em Salvar e seguir para montar os layouts que faltam.';
   function avisoSemLayout(n) {
@@ -1189,7 +1189,7 @@
   }
   /* 0.18.0 (pedido do Duda): a mudanca que nao muda o briefing (a escolha desfeita, o mesmo valor de novo) nao deixa
      o "Salvar e seguir" ligado. Com um briefing ja gravado, depois do rascunho gravado o servidor diz de novo se o
-     salvar mudaria alguma coisa (briefing.salvar.situacao_na_tela); sem briefing gravado, nada a conferir */
+     salvar mudaria alguma coisa (tela.salvar.situacao_na_tela); sem briefing gravado, nada a conferir */
   function conferirSalvo() {
     if (salvoNaTela || !(estado && estado.briefing && estado.briefing.em)) return null;
     return pedir('/api/estado').then(function (e) {

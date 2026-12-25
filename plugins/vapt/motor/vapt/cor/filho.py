@@ -100,7 +100,7 @@ def main(argv=None):
         return int(CodigoFilho.ARGUMENTOS)
     importar_bibliotecas()
     from vapt import PASTA_MOTOR
-    from vapt.leitor import auditoria
+    from vapt import auditoria
     with open(a.pedido, encoding='utf-8') as f:
         pedido = json.load(f)
     pasta = Path(a.pasta_saida)

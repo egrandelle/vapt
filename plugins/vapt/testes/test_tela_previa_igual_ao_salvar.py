@@ -160,7 +160,7 @@ def test_versao_gravada_que_a_galeria_nao_tem_mais_nao_trava_a_familia(tmp_path)
     sem versao, como ela a mostra, e o "Salvar e seguir" passa (revisao da correcao, 3)."""
     import json
 
-    from vapt.briefing import salvar
+    from vapt.tela import salvar
     from vapt.tela import rascunho as tr
     j = kv.criar_job(tmp_path, 'a')
     job = j['job']
@@ -195,7 +195,7 @@ def test_confirmacao_da_tela_de_antes_da_previa_igual_ao_salvar_cai(tmp_path):
     import hashlib
     import json
 
-    from vapt.briefing import salvar
+    from vapt.tela import salvar
     from vapt.tela import rascunho as tr
 
     def impressao_de_antes(fids, formatos, versoes):

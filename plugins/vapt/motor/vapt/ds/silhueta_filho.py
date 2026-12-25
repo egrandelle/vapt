@@ -119,7 +119,7 @@ def main(argv=None):
     from PIL import Image
 
     from vapt import PASTA_MOTOR, contratos
-    from vapt.leitor import auditoria
+    from vapt import auditoria
     with open(a.pedido, encoding='utf-8') as f:
         pedido = json.load(f)
     pasta = Path(a.pasta_saida)

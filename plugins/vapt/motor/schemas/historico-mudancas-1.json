@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:vapt:schema:historico-mudancas:1",
   "title": "O que mudou em cada formato numa gravacao do briefing (historico-mudancas/1)",
-  "description": "briefing/historico/mudancas/<seq>.json (M7b, A6; vapt.briefing.salvar): gravado pelo salvar seletivo junto com a entrada seq do indice do historico (historico-indice/1), com o mesmo sha do briefing antes e depois. formatos: um item por formato afetado (impressao mudou, formato sem derivacao gravada antes ou que saiu do briefing), com a lista da diferenca por formato (vapt.derivacao.diferenca): tipo, elemento (o id do elemento da derivacao, ou null), a frase para a tela e, em moveu e tamanho, as caixas antes e depois. Formato que nao mudou nao aparece.",
+  "description": "briefing/historico/mudancas/<seq>.json (M7b, A6; vapt.tela.salvar): gravado pelo salvar seletivo junto com a entrada seq do indice do historico (historico-indice/1), com o mesmo sha do briefing antes e depois. formatos: um item por formato afetado (impressao mudou, formato sem derivacao gravada antes ou que saiu do briefing), com a lista da diferenca por formato (vapt.derivacao.diferenca): tipo, elemento (o id do elemento da derivacao, ou null), a frase para a tela e, em moveu e tamanho, as caixas antes e depois. Formato que nao mudou nao aparece.",
   "type": "object",
   "additionalProperties": false,
   "required": ["esquema", "seq", "sha_anterior", "sha_novo", "formatos"],

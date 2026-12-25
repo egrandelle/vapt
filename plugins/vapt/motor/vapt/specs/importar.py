@@ -246,7 +246,7 @@ def importar(pasta, *, plat=None, biblioteca=None):
     """A fase specs inteira: monta, grava o rascunho, os formatos do job e o pacote para o Claude."""
     from datetime import datetime
 
-    from vapt.sugestao import specs as pacote_specs
+    from vapt.specs import pacote as pacote_specs
     pasta = Path(pasta).resolve()
     estado = arquivos_do_job.ler_estado(pasta)
     agora = datetime.now().astimezone().isoformat(timespec='seconds')

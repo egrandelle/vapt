@@ -1781,7 +1781,7 @@ def _com_alfa_visivel(dados, dados_alfa):
 def com_o_passo_2_do_rascunho(pasta, ctx, rascunho=None):
     """O contexto da derivacao com as funcoes, as cobertas e o Design system do rascunho da tela por cima do briefing
     gravado, ou do de partida no job novo (revisao do M7a): as familias do passo 3 partem do que "Salvar e seguir" vai
-    gravar (vapt.briefing.salvar.montar). Sem passo 2 no rascunho, ou com ele ainda incompleto (a conferencia do
+    gravar (vapt.tela.salvar.montar). Sem passo 2 no rascunho, ou com ele ainda incompleto (a conferencia do
     motor acha problema), fica o contexto de antes. O passo 2 mudado com a tela aberta vale no proximo GET do estado
     (montar, atualizar); as confirmacoes das familias caem na gravacao (vapt.tela.rascunho.gravar). rascunho: o par
     ja lido nesta conta (vapt.tela.rascunho.par_lido)."""
@@ -1822,7 +1822,7 @@ def conferencia_do_passo_2(pasta, ctx, rascunho=None):
     import copy
 
     from vapt.briefing import modelo as mb
-    from vapt.briefing import salvar
+    from vapt.tela import salvar
     from vapt.tela import funcoes
     from vapt.tela import rascunho as mod_rascunho
     dados, _de_outro = mod_rascunho.par_lido(pasta, rascunho)
@@ -2037,11 +2037,11 @@ def _avisos_do_job(pasta):
 
 def com_o_passo_1_do_rascunho(pasta, ctx, rascunho=None):
     """O contexto da derivacao com as escolhas do passo 1 do rascunho da tela (a prancheta e o giro de cada formato;
-    vapt.briefing.salvar.escolhas_do_passo_1) por cima do briefing, como "Salvar e seguir" vai gravar. Vale mesmo
+    vapt.tela.salvar.escolhas_do_passo_1) por cima do briefing, como "Salvar e seguir" vai gravar. Vale mesmo
     com o passo 2 incompleto: a prancheta escolhe as camadas que o passo 2 mostra. Sem escolha nova, o contexto de
     antes. rascunho: o par ja lido nesta conta (vapt.tela.rascunho.par_lido)."""
     from vapt.briefing import modelo as mb
-    from vapt.briefing import salvar
+    from vapt.tela import salvar
     from vapt.derivacao import nucleo as nd
     from vapt.tela import rascunho as mod_rascunho
     dados, _de_outro = mod_rascunho.par_lido(pasta, rascunho)
@@ -2419,7 +2419,7 @@ def _mudancas_por_formato(pasta, entradas):
     esquema ou com outro seq dentro que o do nome fica de fora; a data e a da entrada do indice com o mesmo seq e o
     mesmo sha novo."""
     from vapt import contratos
-    from vapt.briefing import salvar
+    from vapt.tela import salvar
     pasta_m = Path(pasta) / salvar.PASTA_MUDANCAS
     if not pasta_m.is_dir():
         return {}
@@ -2504,7 +2504,7 @@ def motivo_sem_layout(d, confirmada, no_rascunho=False):
     from vapt import __version__
     if d.get('motor_versao') != __version__:
         # a derivacao gravada por uma versao de antes (a devolucao da familia confirmada antes da aprovacao soberana):
-        # o "Salvar e seguir" volta ligado (briefing.salvar.situacao_na_tela) e monta o layout de novo
+        # o "Salvar e seguir" volta ligado (tela.salvar.situacao_na_tela) e monta o layout de novo
         return SEM_LAYOUT_GRAVADO
     codigos = {r.get('codigo') for r in d.get('registros') or []}
     # decisao 199: o arquivo que nao copiou o layout porque o arquivo de edicao ficou sem ele diz o motivo de la
@@ -2971,7 +2971,7 @@ def _estado(base, rascunho, estado_job=None):
     confirmadas, o que falta, a frase e a reconfirmacao de cada familia, a situacao do briefing e o passo 3. Nao deriva
     nem refaz as familias: e o mesmo calculo na montagem, no recarregar e no atualizar que so muda o estado.
     estado_job: o estado do job ja lido (a montagem o le sob a Trava); None le de novo."""
-    from vapt.briefing import salvar
+    from vapt.tela import salvar
     from vapt.job import nucleo
     pasta = base.pasta
     if estado_job is None:

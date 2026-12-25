@@ -456,7 +456,7 @@ def main(argv=None):
     # 2. bibliotecas e gancho
     importar_bibliotecas()
     from vapt import PASTA_MOTOR
-    from vapt.leitor import auditoria
+    from vapt import auditoria
     pasta = Path(a.pasta_saida)
     pasta.mkdir(parents=True, exist_ok=True)
     (pasta / 'miniaturas').mkdir(exist_ok=True)

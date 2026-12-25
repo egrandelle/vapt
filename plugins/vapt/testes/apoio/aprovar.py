@@ -79,7 +79,7 @@ def renderizado(tmp_path_factory):
 
 
 def salvar_seletivo(job, mexer):
-    """O salvar seletivo do A6 (briefing.salvar) sem a tela: a impressao de cada formato com o briefing novo contra a
+    """O salvar seletivo do A6 (tela.salvar) sem a tela: a impressao de cada formato com o briefing novo contra a
     gravada, o briefing gravado e a derivacao so dos que mudaram. Devolve os afetados. (A derivacao em memoria do
     salvar, salvar._mudancas, marca os tres formatos como devolvidos neste job de teste, cujas familias vem do briefing
     de teste e nao da confirmacao da tela; a comparacao da impressao e o criterio que o salvar usa depois dela.)"""

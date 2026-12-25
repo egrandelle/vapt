@@ -4,7 +4,7 @@
     vapt briefing importar --teste <arquivo.json> --job <pasta>
     vapt briefing rascunho --job <pasta> [--saida <arquivo.json>]
     vapt briefing funcoes --job <pasta>
-    vapt briefing confirmar --job <pasta>
+    vapt briefing confirmar --job <pasta>   (registrado pela tela, vapt.tela)
 
 "importar --teste" grava em briefing/briefing-confirmado.json um briefing escrito a mao (por exemplo o fixture do
 M5), com a origem fixture_de_teste e o cabecalho (hashes do laudo, das specs, do design system e da conferencia de
@@ -17,10 +17,8 @@ sugestao citada da regra da decisao 10 nas cobertas: e o ponto de partida da rot
 padrao rotulagem/briefing-rascunho.json; dentro do job, so em rotulagem/). O rascunho tem a
 origem "rascunho": o derivar e a entrega recusam.
 
-"confirmar" grava o briefing confirmado a partir do rascunho da tela (as familias confirmadas na janela, o passo 2 e
-o Design system) e deriva, pelo mesmo gravador do "Salvar e seguir" da tela
-(vapt.briefing.salvar). O DA nunca usa o terminal (decisoes-v1.md, 159): o comando fica para os testes e para a
-Trezion, so num terminal interativo, com a pergunta no console.
+"confirmar" fica no grupo do briefing, mas quem o registra e a tela (vapt.tela.registrar pendura o comando em
+acoes, o grupo de subcomandos deste parser): ele monta o que a tela mostra e grava pelo gravador da tela.
 
 "funcoes" mostra as contagens da heranca (camadas por funcao, de onde veio a funcao), sem texto de peca.
 """
@@ -33,16 +31,14 @@ O_QUE_FAZER_IMPORTADO = ('O briefing de teste está em briefing/briefing-confirm
                          'A derivação lê este briefing, e o entregar recusa job com briefing de teste.')
 O_QUE_FAZER_SEM_TESTE = ('O importar só grava o briefing marcado como de teste. O briefing confirmado pelo DA sai da '
                          'tela ("Salvar e seguir").')
-PERGUNTA_CONFIRMAR = 'Gravar o briefing confirmado com as famílias confirmadas na tela? Digite sim para gravar: '
-O_QUE_FAZER_CONFIRMADO = ('O briefing confirmado está em briefing/briefing-confirmado.json, a versão anterior em '
-                          'briefing/historico/ e a derivação em derivacao/.')
-O_QUE_FAZER_PENDENTE = ('O briefing não foi gravado: falta confirmar alguma coisa na tela (as famílias, as funções '
-                        'ou o design system).')
 
 
 def registrar(subparsers):
     p = subparsers.add_parser('briefing', help='Briefing do job: importar de teste, rascunho e funções resolvidas')
     sub = p.add_subparsers(dest='acao_briefing', metavar='ACAO', required=True)
+    # o grupo fica no parser para a tela pendurar o "briefing confirmar", que monta o que ela mostra e grava pelo
+    # gravador dela; o briefing so registra o que nao depende da tela
+    p.acoes = sub
     i = sub.add_parser('importar', help='Grava um briefing escrito à mão, com a origem fixture de teste')
     i.add_argument('arquivo', help='O briefing em JSON (briefing/1, sem o cabeçalho)')
     i.add_argument('--job', required=True, help='Pasta do job')
@@ -53,10 +49,6 @@ def registrar(subparsers):
     r.add_argument('--saida', default=None, help='Arquivo onde gravar (padrão: rotulagem/briefing-rascunho.json do job; '
                                                   'dentro do job, só em rotulagem/)')
     r.set_defaults(executar=_rascunho, nome_comando='briefing rascunho')
-    c = sub.add_parser('confirmar', help='Grava o briefing confirmado a partir do rascunho da tela (só num terminal '
-                                         'interativo; para teste e para a Trezion)')
-    c.add_argument('--job', required=True, help='Pasta do job')
-    c.set_defaults(executar=_confirmar, nome_comando='briefing confirmar')
     f = sub.add_parser('funcoes', help='Contagens da herança de funções do briefing gravado')
     f.add_argument('--job', required=True, help='Pasta do job')
     f.set_defaults(executar=_funcoes, nome_comando='briefing funcoes')
@@ -102,45 +94,6 @@ def _importar(args):
                      contagens={'funcoes': len(dados['funcoes']), 'formatos': len(dados['formatos']),
                                 'mestres': len(dados['mestres'])},
                      linhas_humanas=['Briefing de teste gravado (origem fixture_de_teste).'])
-
-
-def _confirmar(args):
-    from vapt import humano
-    from vapt.briefing import salvar
-    from vapt.tela import estado
-    pasta = _pasta(args)
-    nome = salvar.COMANDO
-    try:
-        disparo = humano.exigir(nome)
-    except humano.ErroHumano as e:
-        return Resultado(comando=nome, codigo=int(Codigo.RECUSADO), situacao='recusado',
-                         o_que_fazer=humano.o_que_fazer(nome), pasta_job=pasta, contagens={'recusa_%s' % e: 1},
-                         linhas_humanas=[humano.linha_recusa(nome)])
-    if not caminhos_do_job.eh_job(pasta):
-        return _erro(nome, pasta, 'A pasta não é um job do Vapt.')
-    try:
-        conteudo = estado.montar(pasta)
-    except estado.ErroTela as e:
-        return _erro(nome, pasta, 'O job não tem o que a tela mostra: %s' % e, Codigo.RECUSADO,
-                     {'recusa_%s' % e.motivo: 1})
-    pend = salvar.pendencias(pasta, conteudo, disparo.origem)
-    if pend:
-        cont = {}
-        for p in pend:
-            cont[p['codigo']] = cont.get(p['codigo'], 0) + 1
-        return _erro(nome, pasta, O_QUE_FAZER_PENDENTE, Codigo.RECUSADO, cont,
-                     [O_QUE_FAZER_PENDENTE] + ['  %s' % p['codigo'] for p in pend])
-    if humano.ler(PERGUNTA_CONFIRMAR).strip().lower() != 'sim':
-        return _erro(nome, pasta, 'Nada foi gravado.', Codigo.RECUSADO, {'sem_confirmacao': 1})
-    try:
-        r = salvar.salvar(pasta, conteudo, disparo)
-    except salvar.ErroSalvar as e:
-        return _erro(nome, pasta, O_QUE_FAZER_PENDENTE, Codigo.RECUSADO, {p['codigo']: 1 for p in e.pendencias})
-    return Resultado(comando=nome, situacao='ok' if r['derivado'] else 'ok_com_bloqueio', pasta_job=pasta,
-                     o_que_fazer=O_QUE_FAZER_CONFIRMADO,
-                     contagens={'familias': len(r['briefing']['composicoes']), 'derivado': int(r['derivado']),
-                                'devolvidos': r['devolucoes'] or 0},
-                     linhas_humanas=['Briefing confirmado gravado (origem %s).' % r['briefing']['cabecalho']['origem']])
 
 
 def _rascunho(args):

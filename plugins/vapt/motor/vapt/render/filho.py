@@ -3,7 +3,7 @@
 
 Por que um filho: o PDFium (pypdfium2) e o perfil ICC do documento so sao abertos em processo isolado, como o PSD e
 a fonte (arquitetura-v1.md, 7.1); o processo principal nunca importa o pypdfium2. O filho roda no isolador da
-plataforma e com o mesmo gancho de auditoria do leitor (vapt.leitor.auditoria): le so o contrato, os assets das
+plataforma e com o mesmo gancho de auditoria do leitor (vapt.auditoria): le so o contrato, os assets das
 pilhas, os arquivos confirmados dos linkados e o perfil do documento, e grava so na propria pasta de saida.
 
 Os PDFs chegam pela entrada padrao, depois da linha de liberacao do isolador: uma linha JSON de cabecalho com o
@@ -447,7 +447,7 @@ def main(argv=None):
         return int(CodigoFilho.ARGUMENTOS)
     importar_bibliotecas()
     from vapt import PASTA_MOTOR
-    from vapt.leitor import auditoria
+    from vapt import auditoria
     try:
         cabecalho, pdfs = ler_entrada()
     except Recusa as r:

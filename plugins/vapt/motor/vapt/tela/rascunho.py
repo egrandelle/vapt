@@ -53,7 +53,7 @@ ARQUIVO_LAUDO = caminhos_do_job.LAUDO
 CAMPOS_DA_PAGINA = ('job_id', 'laudo_sha256', 'familias')
 CAMPOS_DO_PASSO_2 = ('funcoes', 'cobertas', 'design', 'design_camadas')
 # as escolhas do passo 1 que mudam o layout (revisao do M7a): a prancheta de onde a peca sai (quadro, id do laudo) e o
-# giro de cada formato (rotacoes, pela chave da folha). Vao ao briefing por vapt.briefing.salvar.escolhas_do_passo_1
+# giro de cada formato (rotacoes, pela chave da folha). Vao ao briefing por vapt.tela.salvar.escolhas_do_passo_1
 CAMPOS_DO_PASSO_1 = ('quadro', 'rotacoes')
 # tudo o que, mudado, muda o layout de todas as familias
 CAMPOS_DAS_ESCOLHAS = CAMPOS_DO_PASSO_1 + CAMPOS_DO_PASSO_2

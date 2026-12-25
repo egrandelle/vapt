@@ -9,15 +9,16 @@ import io
 import json
 
 from vapt import cli, contratos, segredos
+from vapt.laudo import conteudo as mod_conteudo
 from vapt.resultado import Codigo, Resultado
-from vapt.sugestao import envelope, pacote
+from vapt.sugestao import envelope
 from apoio.sugestao import CAMINHO_CLIENTE, laudo_cheio_de_conteudo
 
 
 def _resultado(laudo, pasta_job=None, **extra):
     return Resultado(comando='ler', fase='ler', o_que_fazer='Leitura concluída. Confira o laudo na tela.',
                      contagens={'camadas': len(laudo['camadas'])}, ids={'arquivo_sha256': laudo['origem']['sha256']},
-                     numeros={'tempo_s': 1.5}, conteudo=pacote.conteudo_para_resultado(laudo), pasta_job=pasta_job,
+                     numeros={'tempo_s': 1.5}, conteudo=mod_conteudo.conteudo_para_resultado(laudo), pasta_job=pasta_job,
                      linhas_humanas=['Arquivo: ' + CAMINHO_CLIENTE], **extra)
 
 

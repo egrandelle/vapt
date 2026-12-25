@@ -560,7 +560,7 @@ class Editor:
         import json
 
         from vapt.briefing import modelo as mb
-        from vapt.briefing import salvar
+        from vapt.tela import salvar
         from vapt.derivacao import medida_quebras
         from vapt.derivacao import nucleo as nd
         from vapt.derivacao import proposta

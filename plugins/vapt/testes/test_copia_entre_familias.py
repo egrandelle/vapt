@@ -723,7 +723,7 @@ def test_quebras_da_copia_passam_no_rascunho_e_no_briefing():
                proposta.quebras_neutras(ctx, KV_Q, [], [], F1920, DERIVADO)):
         assert qs and _valida(_rascunho([], quebras=qs), rascunho.ESQUEMA)
         # e no briefing, como o "Salvar e seguir" as grava (quebras_por_familia da familia)
-        from vapt.briefing import salvar
+        from vapt.tela import salvar
         for n in salvar.quebras_da_familia('vertical-1', ['f1080x1920'], {'quebras': qs}, mb.ORIGEM_DA):
             assert mq.conferir_da_familia(_c, n['quebras']['valor'], n.get('inseridas') or []) is None
 

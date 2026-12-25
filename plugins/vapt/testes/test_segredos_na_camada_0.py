@@ -23,13 +23,13 @@ import pytest
 
 from apoio.job import PASTA_MOTOR, PASTA_PACOTE
 from vapt import segredos
+from vapt.specs import pacote as specs_pacote
 from vapt.sugestao import envelope, miniaturas, pacote
-from vapt.sugestao import specs as sugestao_specs
 
 DONO = 'segredos.py'
 # arquivo -> se o import fica no topo (False) ou dentro de uma funcao (True)
 IMPORTADORES_DO_MOTOR = {'sugestao/envelope.py': False, 'sugestao/miniaturas.py': False, 'sugestao/pacote.py': False,
-                         'sugestao/specs.py': False, 'specs/modelo.py': True, 'regressao/executar.py': True}
+                         'specs/pacote.py': False, 'specs/modelo.py': True, 'regressao/executar.py': True}
 NOMES_DO_DETECTOR = ('Detector', 'Achado', 'Padrao', 'ErroPadrao', 'compilar', 'detector_padrao', 'gravar_bloqueios',
                      'linhas_para_o_da', 'padroes_do_registro', 'entropia_bits', 'normalizar')
 # 'normalizar' e nome comum a outros modulos: so as definicoes do detector contam
@@ -45,14 +45,14 @@ def test_a_sugestao_nao_tem_o_modulo_de_segredos():
         importlib.import_module('vapt.sugestao.segredos')
 
 
-def test_nada_na_sugestao_guarda_um_nome_do_detector():
-    for modulo in (envelope, miniaturas, pacote, sugestao_specs):
+def test_nenhum_importador_do_topo_guarda_um_nome_do_detector():
+    for modulo in (envelope, miniaturas, pacote, specs_pacote):
         for nome in NOMES_DO_DETECTOR:
             assert not hasattr(modulo, nome), (modulo.__name__, nome)
 
 
 # ------------------------------------------------------------------ o mesmo objeto
-@pytest.mark.parametrize('modulo', [envelope, miniaturas, pacote, sugestao_specs], ids=lambda m: m.__name__)
+@pytest.mark.parametrize('modulo', [envelope, miniaturas, pacote, specs_pacote], ids=lambda m: m.__name__)
 def test_o_importador_guarda_o_mesmo_modulo_do_dono(modulo):
     assert modulo.segredos is segredos
 

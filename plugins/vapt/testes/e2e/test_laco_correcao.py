@@ -479,7 +479,7 @@ def test_salvar_e_seguir_volta_depois_de_mudar_o_passo_2(job, modelo):
     regra e a ancora da funcao nova) e confirma as tres familias de novo, com a mesma versao e as mesmas edicoes. O
     briefing gravado ainda tem a funcao velha, entao a tela pede outro "Salvar e seguir" (salvo False). Antes da
     correcao, ela dizia "Briefing salvo" e a pagina deixava o botao desligado."""
-    from vapt.briefing import salvar
+    from vapt.tela import salvar
     conteudo = te.montar(job)
     s = asrv.servidor_tela(job, conteudo)
     try:

@@ -101,7 +101,7 @@ def test_job_salvo_numa_versao_de_antes_com_devolvido_volta_a_pedir_salvar(tmp_p
 def test_rascunho_de_antes_dos_limites_salva_e_segue(job, modelo, monkeypatch):  # noqa: F811
     """O rascunho com o titulo a 20% (a tela de antes do D3) abre, a familia confirma, e as pendencias de "Salvar e
     seguir" nao o recusam: o job nunca trava."""
-    from vapt.briefing import salvar as bs
+    from vapt.tela import salvar as bs
     from vapt.tela import estado as te
     conteudo = te.montar(job)
     s = asrv.servidor_tela(job, conteudo)

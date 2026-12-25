@@ -5,8 +5,9 @@ A marca do modo de teste e so dado gravado: a origem (da ou fixture_de_teste) e 
 Disparo, copiados para cada registro de confirmacao. Treze lugares do motor leem a marca, cada um com a sua escrita e o
 seu padrao para o registro sem origem. As tabelas abaixo dizem, para cada par (origem, meio) valido pelo esquema, o que
 cada lugar devolve, e os testes conferem pelas funcoes publicas, com os registros gravados em disco num job de teste:
-  - entrega/portao.py: familia_sem_confirmacao (com so_do_da e sem), confirmacao_de_teste (linkados, acoes de spec,
-    os quatro campos de parametros/entrega.json, formatos digitados) e a aprovacao de teste do conferir;
+  - derivacao/confirmacao.py: familia_sem_confirmacao (com so_do_da e sem);
+  - entrega/portao.py: confirmacao_de_teste (linkados, acoes de spec, os quatro campos de parametros/entrega.json,
+    formatos digitados) e a aprovacao de teste do conferir;
   - entrega/nucleo_aprovar.py: situacao (a aprovacao de teste e o sentido do giro de teste no painel);
   - render/contrato.py: montar (spec, digitado, texto como imagem e linkado no modo de teste);
   - o campo 'teste' que a tela le: o dos formatos digitados (digitados.na_tela) e o das declaracoes de texto como
@@ -37,6 +38,7 @@ from apoio import render as rap
 from apoio import servidor as asrv
 from vapt import contratos, humano
 from vapt.briefing import modelo as mb
+from vapt.derivacao import confirmacao as mconf
 from vapt.derivacao import galeria as mg
 from vapt.derivacao import nucleo as nd
 from vapt.entrega import aprovacao, nucleo_aprovar, portao
@@ -550,7 +552,7 @@ def test_painel_derruba_so_o_formato_pelo_sentido_do_giro_de_teste(job_aprovado)
 
 
 def test_familia_confirmada_so_vale_para_a_entrega_do_da_na_tela(job_da):
-    """portao.familia_sem_confirmacao com so_do_da (a entrega) e sem (o render e o aprovar), direto e pelo conferir
+    """confirmacao.familia_sem_confirmacao com so_do_da (a entrega) e sem (o render e o aprovar), direto e pelo conferir
     da entrega e do aprovar."""
     divergencias = []
     for origem, meio, entrega, render in FAMILIA:
@@ -559,8 +561,8 @@ def test_familia_confirmada_so_vale_para_a_entrega_do_da_na_tela(job_da):
             comp['confirmacao'] = dict(comp['confirmacao'], origem=origem, meio=meio, galeria=mg.GALERIA_VERSAO)
         acad.mexer_briefing(job_da, mexer)
         b = mb.ler(job_da)
-        obtido = (portao.familia_sem_confirmacao(b, 'mesma'),
-                  portao.familia_sem_confirmacao(b, 'mesma', so_do_da=False))
+        obtido = (mconf.familia_sem_confirmacao(b, 'mesma'),
+                  mconf.familia_sem_confirmacao(b, 'mesma', so_do_da=False))
         na_entrega = _codigos(portao.conferir(job_da, ['mesma'], aprovacao=False, final=False)['formatos']['mesma']
                               ['falhas'])
         no_aprovar = _codigos(portao.conferir(job_da, ['mesma'], origem=False, aprovacao=False, final=False)

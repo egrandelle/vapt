@@ -58,7 +58,7 @@ APELIDOS = (
     ('vapt.sugestao.pacote', 'ARQUIVO_MAPEAMENTO', 'MAPEAMENTO_SPECS'),
     ('vapt.sugestao.importar', 'ARQUIVO_SUGESTOES', 'SUGESTOES'),
     ('vapt.sugestao.importar', 'ARQUIVO_VALIDADAS', 'SUGESTOES_VALIDADAS'),
-    ('vapt.sugestao.specs', 'ARQUIVO_PACOTE', 'PACOTE_SPECS'),
+    ('vapt.specs.pacote', 'ARQUIVO_PACOTE', 'PACOTE_SPECS'),
     ('vapt.sugestao.miniaturas', 'ORIGEM', 'MINIATURAS_DO_LAUDO'),
     ('vapt.tela.rascunho', 'ARQUIVO_LAUDO', 'LAUDO'),
 )

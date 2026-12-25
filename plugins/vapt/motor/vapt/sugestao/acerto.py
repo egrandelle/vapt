@@ -3,7 +3,7 @@
 
 Mede a sugestao do Claude que a tela mostrou (sugestoes/sugestoes-validadas.json, lida como a tela le:
 vapt.tela.funcoes.sugestoes_na_tela) contra uma referencia:
-  - ao salvar o briefing (vapt.briefing.salvar), a funcao que o DA confirmou, resolvida pela heranca do motor;
+  - ao salvar o briefing (vapt.tela.salvar), a funcao que o DA confirmou, resolvida pela heranca do motor;
   - pelo comando nao humano "vapt sugestao acerto --gabarito CAMINHO", um gabarito fora do repositorio, no padrao
     de "vapt regressao --corpus": o caminho entra so por argumento e nunca e gravado nem impresso.
 

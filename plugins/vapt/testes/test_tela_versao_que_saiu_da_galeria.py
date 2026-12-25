@@ -13,7 +13,7 @@ import pytest
 from apoio import pagina as apag
 from apoio import previa as apre
 from apoio import servidor as asrv
-from vapt.briefing import salvar as bs
+from vapt.tela import salvar as bs
 from vapt.derivacao import galeria as mg
 from vapt.tela import atos as ta
 from vapt.tela import edicao

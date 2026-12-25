@@ -44,7 +44,7 @@ from apoio import previa as apre
 from apoio import disparo as adis
 from vapt import arquivos, contratos, humano
 from vapt.briefing import modelo as mb
-from vapt.briefing import salvar as bs
+from vapt.tela import salvar as bs
 from vapt.derivacao import nucleo as nd
 from vapt.tela import atos as ta
 from vapt.tela import estado as te
@@ -749,6 +749,35 @@ def test_briefing_confirmar_recusa_fora_do_terminal_do_da(job, monkeypatch):
     args = cli.montar_analisador().parse_args(['briefing', 'confirmar', '--job', str(job)])
     r = args.executar(args)
     assert r.situacao == 'recusado' and r.contagens == {'recusa_sem_terminal': 1}
+
+
+def test_briefing_confirmar_fica_no_grupo_do_briefing_e_e_da_tela():
+    """A tela pendura o comando no grupo do briefing: o caminho do terminal e o mesmo, e o handler e o da tela."""
+    from vapt import cli, tela
+    args = cli.montar_analisador().parse_args(['briefing', 'confirmar', '--job', 'job'])
+    assert args.executar is tela._confirmar_briefing and args.nome_comando == 'briefing confirmar'
+
+
+def test_sem_a_tela_o_briefing_segue_sem_o_confirmar(monkeypatch, capsys):
+    from vapt import cli
+    monkeypatch.setattr(cli, 'COMPONENTES', tuple(c for c in cli.COMPONENTES if c[0] != 'vapt.tela'))
+    p = cli.montar_analisador()
+    for acao in (['importar', 'b.json', '--job', 'job', '--teste'], ['rascunho', '--job', 'job'],
+                 ['funcoes', '--job', 'job']):
+        assert p.parse_args(['briefing'] + acao).nome_comando == 'briefing ' + acao[0]
+    with pytest.raises(SystemExit):
+        p.parse_args(['briefing', 'confirmar', '--job', 'job'])
+    capsys.readouterr()
+
+
+def test_sem_o_briefing_a_tela_nao_pendura_o_confirmar(monkeypatch):
+    """O briefing que falta no build vira "nao disponivel", sem o grupo de subcomandos: a tela registra so o dela."""
+    from vapt import cli
+    monkeypatch.setattr(cli, 'COMPONENTES', tuple(('vapt.briefing_ausente', n) if m == 'vapt.briefing' else (m, n)
+                                                  for m, n in cli.COMPONENTES))
+    args = cli.montar_analisador().parse_args(['briefing', 'confirmar', '--job', 'job'])
+    assert args.executar is cli._indisponivel
+    assert cli.montar_analisador().parse_args(['tela', 'abrir', '--job', 'job']).nome_comando == 'tela abrir'
 
 
 def test_gravador_recusa_disparo_de_outro_comando(job, modelo, pessoa):

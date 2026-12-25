@@ -733,7 +733,7 @@ def test_montar_da_tela_leva_a_rota_das_sugestoes(job_palco):  # noqa: F811
 
 
 def test_ref_das_sugestoes_e_o_sha_do_arquivo_validado(tmp_path):
-    from vapt.briefing import salvar as bs
+    from vapt.tela import salvar as bs
     job = _job_com_sugestoes(tmp_path)
     assert bs.sugestoes_ref(job) == _sha_validadas(job)
     job.joinpath(*asim.ARQ_VALIDADAS).unlink()
@@ -751,7 +751,7 @@ def modelo(modelo_hostil):
 
 
 def test_briefing_montado_leva_sugestoes_ref(job_salvar, modelo):  # noqa: F811
-    from vapt.briefing import salvar as bs
+    from vapt.tela import salvar as bs
     from vapt.tela import estado as te
     job = job_salvar
     conteudo = te.montar(job)
@@ -933,7 +933,7 @@ def test_rota_leve_nao_valida_o_laudo_a_cada_consulta(tmp_path, monkeypatch):
 def test_ref_das_sugestoes_le_de_novo_a_cada_pedido(job_salvar, modelo):  # noqa: F811
     """Revisao do S4: a tela aberta antes da importacao le o arquivo validado de novo a cada pedido; o briefing
     montado com ela leva a referencia nova."""
-    from vapt.briefing import salvar as bs
+    from vapt.tela import salvar as bs
     from vapt.tela import estado as te
     job = job_salvar
     antes = te.montar(job)

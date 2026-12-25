@@ -531,7 +531,7 @@ def test_copia_de_copia_no_mesmo_segundo_tem_em_proprio(srv, job):
 def test_briefing_salvo_com_a_familia_separada_pelo_tamanho(tmp_path):
     # decisao 208: o 300x600 separado pelo tamanho do 1080x1920 (separado_de so a tela ve). Com o briefing salvo pelas
     # rotas e nada mudado, a tela diz "Briefing salvo" (o botao Salvar fica apagado, item 8 do Duda)
-    from vapt.briefing import salvar as bs
+    from vapt.tela import salvar as bs
     j = acop.criar(tmp_path)
     fam = j['conteudo']['familias'][j['gid']['f300x600']]
     assert fam['separado_por_tamanho'] and fam['separado_de'] == j['gid']['f1080x1920']

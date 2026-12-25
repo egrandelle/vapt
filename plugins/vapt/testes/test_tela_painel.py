@@ -40,7 +40,7 @@ from apoio import servidor as asrv
 from vapt import arquivos, contratos, humano
 from vapt.briefing import historico
 from vapt.briefing import modelo as mb
-from vapt.briefing import salvar
+from vapt.tela import salvar
 from vapt.derivacao import nucleo as nd
 from vapt.derivacao import proposta
 from vapt.entrega import nucleo_aprovar

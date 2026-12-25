@@ -86,7 +86,7 @@ from vapt.vocabulario import motivos as vmot
 # as caixas medidas do texto que entram no hash do palco (decisoes 258 e 279: a caixa alta do palco e a medida das
 # quebras e do alinhamento pelo Chromium): a mudanca que so move essas caixas nao sobe a versao, e a familia
 # confirmada cujo hash do palco muda cai uma vez no Salvar e seguir (layout_diferente_do_confirmado,
-# briefing.salvar.pendencias), e as outras seguem confirmadas. Mudar a regra dos ids, da ordem, da versao de partida
+# tela.salvar.pendencias), e as outras seguem confirmadas. Mudar a regra dos ids, da ordem, da versao de partida
 # ou da copia do layout aos outros arquivos faz subir tambem nesse caso; a copia que so leva aos outros arquivos as
 # caixas medidas que andaram fica na excecao. O teste-guarda (test_confirmacao_da_galeria) guarda o
 # sha da galeria dos KVs sinteticos de cada valor

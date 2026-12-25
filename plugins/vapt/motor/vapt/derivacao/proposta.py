@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """A proposta confirmada pelo DA na tela, por familia (M7a, fatia 5; decisoes-v1.md, 164, 166, 167, 168, 169 e 171).
 
-O briefing confirmado por "Salvar e seguir" (vapt.briefing.salvar) traz em composicoes cada familia da tela: os
+O briefing confirmado por "Salvar e seguir" (vapt.tela.salvar) traz em composicoes cada familia da tela: os
 formatos dela, a versao da galeria escolhida e as edicoes do DA no palco. A derivacao parte delas.
 Desde a decisao 199 (18/11; etapa E4), cada familia tem um arquivo de edicao (arquivo_de_edicao: o de maior area na
 composicao, em pe). So ele parte da galeria ou da proposta, com as edicoes do DA, pelas regras abaixo. Os outros

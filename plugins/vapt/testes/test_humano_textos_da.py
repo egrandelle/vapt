@@ -210,9 +210,9 @@ class _Args:
 
 
 def _comandos_de_recusa():
-    from vapt import briefing, entrega, render, specs
+    from vapt import entrega, render, specs
     return {'render': render._render, 'linkado confirmar': render._linkado_confirmar,
-            'spec confirmar': specs._confirmar, 'briefing confirmar': briefing._confirmar,
+            'spec confirmar': specs._confirmar, 'briefing confirmar': tela._confirmar_briefing,
             'aprovar': entrega._aprovar, 'entregar': entrega._entregar,
             'parametros-entrega': entrega._parametros_entrega}
 

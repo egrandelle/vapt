@@ -421,10 +421,8 @@ def _executar(args):
                          o_que_fazer='O arquivo de entrada não é PSD nem PSB.')
     codigo, laudo, extras = ler(psd, pasta_laudo, pasta_campanha=campanha, teto_memoria_bytes=args.teto_memoria_bytes,
                                 tempo_max_s=args.tempo_max_s)
-    if pasta_job is not None:
-        # rascunho do pacote para o modelo (sugestoes/pacote-modelo.json), filtrado pelo detector de segredos
-        from vapt.sugestao import pacote
-        pacote.gravar_pacote(pasta_job)
+    # o pacote para o modelo (sugestoes/pacote-modelo.json) do job lido e gravado pela CLI, depois deste comando
+    # (vapt.cli.GRAVAM_O_PACOTE_DO_MODELO)
     return resultado_de(codigo, laudo, extras, pasta_job)
 
 
@@ -437,8 +435,8 @@ def resultado_de(codigo, laudo, extras, pasta_job=None):
     pp = laudo['prova_pixel']
     situacao = {Codigo.OK: 'ok', Codigo.NAO_DISPONIVEL: 'nao_disponivel', Codigo.ERRO_INTERNO: 'erro'}.get(codigo, 'recusado')
     pede_confirmacao = any(r.get('decisao') == 'pede_confirmacao_do_da' for r in laudo['recusas'])
-    from vapt.sugestao import pacote
-    conteudo = pacote.conteudo_para_resultado(laudo)
+    from vapt.laudo import conteudo as mod_conteudo
+    conteudo = mod_conteudo.conteudo_para_resultado(laudo)
     linhas = ['Laudo gravado: %d camadas (%d lidas, %d degradadas, %d bloqueantes).' % (
         res['n_camadas'], res['por_situacao']['lida'], res['por_situacao']['degradada'], res['por_situacao']['bloqueante'])]
     if pp.get('feita'):

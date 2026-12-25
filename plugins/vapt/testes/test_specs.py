@@ -308,7 +308,7 @@ def test_pacote_das_specs_sai_aberto_sem_escolha_e_sem_modo(tmp_path):
 
 
 def test_montar_os_pacotes_das_specs_sem_modo(tmp_path):
-    from vapt.sugestao import specs as pacote_specs
+    from vapt.specs import pacote as pacote_specs
     job = apoio.job_com_folhas(tmp_path, {'globo/vertical.html': apoio.html_vertical()})
     importar.importar(job)
     rascunho = contratos.ler(job / importar.ARQUIVO_RASCUNHO, importar.ESQUEMA)

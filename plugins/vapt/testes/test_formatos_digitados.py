@@ -418,7 +418,7 @@ def test_leitura_divergente_escolhida_cobre_o_digitado():
 
 # ------------------------------------------------------------------ o Claude nao alcanca o formato digitado
 def test_proposta_do_claude_nunca_alcanca_o_digitado(sem_folha):
-    from vapt.sugestao import specs as pacote_specs
+    from vapt.specs import pacote as pacote_specs
     job, _funcoes = sem_folha
     assert _ato(job, _acrescentar('640x320'))[:2] == (200, 200)
     m = sm.Montagem()
@@ -437,7 +437,7 @@ def test_pacote_manda_ao_claude_so_os_campos_que_o_mapeamento_aceita(sem_folha):
     fase specs. Toda proposta com um campo da lista passa no contrato."""
     from vapt import contratos
     from vapt.specs import modelo
-    from vapt.sugestao import specs as pacote_specs
+    from vapt.specs import pacote as pacote_specs
     job, _funcoes = sem_folha
     pacote, _achados = pacote_specs.montar_pacote(_rascunho(job), job_id='ab' * 16)
     assert pacote['campos'] == pacote_specs.campos_do_mapeamento() and 'rotacao' not in pacote['campos']

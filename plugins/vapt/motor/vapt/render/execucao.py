@@ -357,14 +357,14 @@ _LER = object()  # sem_familia_confirmada le o arquivo do job
 def sem_familia_confirmada(pasta, formato, *, briefing=_LER, derivacao=_LER):
     """True quando o formato derivado nao esta numa familia confirmada no briefing, ou sai de uma proposta da galeria
     (ou da copia da familia) sem a confirmacao do DA: o render nao faz a arte dele (03/12, decisao do Duda; a mesma
-    regra da entrega, vapt.entrega.portao.familia_sem_confirmacao e proposta_sem_confirmacao, com as excecoes do
+    regra da entrega, vapt.derivacao.confirmacao.familia_sem_confirmacao e proposta_sem_confirmacao, com as excecoes do
     render: o modo de teste e o briefing sem as familias da tela). A origem nunca cai aqui. briefing e derivacao: o
     briefing e a derivacao/<formato>.json ja lidos (None quando ilegiveis), para quem le uma vez e pergunta por muitos
     formatos (o painel da tela, vapt.tela.estado); sem eles, a funcao le os arquivos."""
     if formato == mod_contrato.FORMATO_ORIGEM:
         return False
     from vapt.briefing import modelo as mb
-    from vapt.entrega import portao
+    from vapt.derivacao import confirmacao as mconf
     b = briefing
     if b is _LER:
         try:
@@ -375,11 +375,11 @@ def sem_familia_confirmada(pasta, formato, *, briefing=_LER, derivacao=_LER):
     # (formato_sem_derivacao); a derivacao velha dele, se for proposta sem confirmacao, ainda fica sem arte
     fora_do_briefing = b is not None and formato not in {f.get('id') for f in b.get('formatos') or ()
                                                          if isinstance(f, dict)}
-    if b is not None and not fora_do_briefing and portao.familia_sem_confirmacao(b, formato, so_do_da=False):
+    if b is not None and not fora_do_briefing and mconf.familia_sem_confirmacao(b, formato, so_do_da=False):
         return True
     if derivacao is _LER:
-        return portao.proposta_sem_confirmacao(pasta, formato)
-    return portao.derivacao_sem_confirmacao(derivacao)
+        return mconf.proposta_sem_confirmacao(pasta, formato)
+    return mconf.derivacao_sem_confirmacao(derivacao)
 
 
 def montar_contrato(pasta, formato=mod_contrato.FORMATO_ORIGEM, funcoes=None):

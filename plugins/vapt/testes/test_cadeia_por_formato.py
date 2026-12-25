@@ -338,9 +338,9 @@ def _rels_de(fid):
 
 
 def _salvar_seletivo(job, mexer):
-    """O salvar seletivo do A6 (briefing.salvar) sem a tela: os afetados com o briefing novo, o briefing gravado e a
+    """O salvar seletivo do A6 (tela.salvar) sem a tela: os afetados com o briefing novo, o briefing gravado e a
     derivacao so deles. Devolve os afetados."""
-    from vapt.briefing import salvar
+    from vapt.tela import salvar
     b = contratos.ler(job / mb.ARQUIVO, 'briefing/1')
     mexer(b)
     mud = salvar._mudancas(job, b)

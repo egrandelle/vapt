@@ -828,9 +828,9 @@ def motivo_do_salvar(pend, detalhes=None):
 
 def _ato_de_salvar(pasta, conteudo):
     """O ato "Salvar e seguir" (decisoes-v1.md, 167): com todas as familias confirmadas, grava o briefing confirmado e
-    deriva os formatos (vapt.briefing.salvar, o mesmo gravador do "briefing confirmar" do terminal). O servidor
+    deriva os formatos (vapt.tela.salvar, o mesmo gravador do "briefing confirmar" do terminal). O servidor
     recusa antes do dialogo quando falta alguma coisa (salvar.pendencias)."""
-    from vapt.briefing import salvar
+    from vapt.tela import salvar
     from vapt.tela import rascunho
     from vapt.tela.servidor import Ato
 

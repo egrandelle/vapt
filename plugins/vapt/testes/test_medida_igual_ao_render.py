@@ -29,7 +29,7 @@ from apoio import leitura as alei
 from apoio import medida_render as amr
 from apoio import texto_editado as atex
 from vapt import contratos, humano
-from vapt.briefing import salvar as bs
+from vapt.tela import salvar as bs
 from vapt.derivacao import medida_quebras as mm
 from vapt.derivacao import quebras as mq
 from vapt.fontes import medicao

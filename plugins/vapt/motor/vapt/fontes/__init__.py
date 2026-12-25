@@ -129,8 +129,7 @@ def _conferir(args):
 
 def _laudo(args):
     from vapt.fontes import conferencia
-    from vapt.laudo import fontes as segunda
-    from vapt.sugestao import pacote
+    from vapt.laudo import conteudo as mod_conteudo, fontes as segunda
     pasta = Path(args.job).resolve()
     arq_conf = pasta / conferencia.ARQUIVO
     arq_laudo = pasta / caminhos_do_job.LAUDO
@@ -155,5 +154,5 @@ def _laudo(args):
                                 'camadas_com_fonte_nao_conferida': res.get('n_fonte_nao_conferida', 0)},
                      ids={'conferencia_sha256': novo['conferencia_fontes']['sha256'],
                           'arquivo_sha256': novo['origem']['sha256']},
-                     conteudo=pacote.conteudo_para_resultado(novo), pasta_job=pasta,
+                     conteudo=mod_conteudo.conteudo_para_resultado(novo), pasta_job=pasta,
                      linhas_humanas=['Laudo da segunda passada gravado: %d camada(s) com B3 de fonte.' % res['n_b3_fontes']])

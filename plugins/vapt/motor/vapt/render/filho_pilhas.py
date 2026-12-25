@@ -2,7 +2,7 @@
 """Processo filho das pilhas do render: compoe com o psd-tools as camadas sem texto de cada pilha do contrato.
 
 O PSD e entrada nao confiavel: este filho roda como o do leitor (arquitetura-v1.md, 7.1), no isolador da plataforma
-(teto de memoria, 1 processo, tempo de relogio no pai), com o mesmo gancho de auditoria (vapt.leitor.auditoria),
+(teto de memoria, 1 processo, tempo de relogio no pai), com o mesmo gancho de auditoria (vapt.auditoria),
 e abre o documento do mesmo jeito: confere os 26 bytes do cabecalho contra o orcamento antes de alocar, monta a
 vista sem os blocos dos smart objects e abre com os limites de alocacao e de parse da 1.26.0. Nada de smart object
 e aberto: a composicao usa os pixels que o Photoshop gravou para cada camada.
@@ -226,7 +226,7 @@ def main(argv=None):
     import logging
 
     from vapt import PASTA_MOTOR
-    from vapt.leitor import auditoria
+    from vapt import auditoria
     pasta = Path(a.pasta_saida)
     gancho = auditoria.Gancho(a.arquivo, pasta, auditoria.raizes_do_ambiente(PASTA_MOTOR))
     gancho.instalar()

@@ -9,8 +9,8 @@ Um clique do DA pede o render dos formatos que a pagina mostra como afetados, co
     com bloqueio para o preparo (formato_bloqueado), sem dialogo. Senao, o texto da confirmacao diz os formatos e cada
     decisao que o contrato pede ao DA (pede_confirmacao), em portugues para o DA; a impressao de cada contrato e os
     aceites ficam so no pedido pendente do servidor. O formato de familia sem confirmacao (03/12, decisao do Duda; a
-    regra da entrega, vapt.entrega.portao.proposta_sem_confirmacao) fica fora do render, e o texto diz quais ficam
-    sem arte e por que; com todos fora, o preparo para sem dialogo (familia_sem_confirmacao);
+    regra da entrega, vapt.derivacao.confirmacao.proposta_sem_confirmacao) fica fora do render, e o texto diz quais
+    ficam sem arte e por que; com todos fora, o preparo para sem dialogo (familia_sem_confirmacao);
   - executar (o Confirmar: Ato.longo com selo_por_formato): a confirmacao do DA emite um Disparo por formato, preso a
     ele (humano.exigir_tela com alvo). Na tarefa, com a trava do job, o contrato de cada formato e montado de novo e
     comparado com o confirmado: o que mudou (o contrato ou as decisoes) nao vai para o render, e o selo dele e gasto.

@@ -9,8 +9,8 @@ Camada com segredo fica no pacote so com layer_id, pai_id, tipo, situacao e regr
 segredo_bloqueado; nome, textos e miniatura nunca entram. O detalhe vai para sugestoes/segredos-bloqueados.json.
 
 O pacote e refeito sempre que o PSD muda ou o gravado nao e o do motor:
-  - gravar_pacote: a fase ler (a releitura depois de "job trocar-entrada" do KV inclusive) grava o pacote e refaz
-    sugestoes/miniaturas/ no mesmo passo;
+  - gravar_pacote: a CLI, logo depois da fase ler (a releitura depois de "job trocar-entrada" do KV inclusive;
+    vapt.cli.GRAVAM_O_PACOTE_DO_MODELO), grava o pacote e refaz sugestoes/miniaturas/ no mesmo passo;
   - refazer_pacotes: o "sugestao pacote" refaz os dois pacotes (este e o das specs);
   - conferir_pacotes: "tela abrir", "job proxima" e "sugestao pacote" refazem os pacotes se o pacote e do contrato
     antigo, se o KV do job nao e mais o do laudo, se um pacote ou a pasta das miniaturas sumiu, ou se os bytes
@@ -27,8 +27,6 @@ O registro do que foi exposto ao modelo vai para log/eventos.jsonl (evento pacot
 contagens e, das miniaturas, layer_id e sha256; nunca nome, texto ou caminho.
 
 O pacote-modelo/1 (M1) continua so para leitura de jobs antigos (ler_pacote).
-
-Tambem daqui: conteudo_para_resultado(laudo), que monta o Resultado.conteudo que o envelope filtra.
 """
 from pathlib import Path
 
@@ -45,30 +43,6 @@ EVENTO_EXPOSTO = 'pacote_modelo_exposto'
 ARQUIVO_RASCUNHO_SPECS = caminhos_do_job.RASCUNHO_SPECS
 # o mapeamento do Claude (vapt.specs.importar.ARQUIVO_MAPEAMENTO, teste de igualdade), entrada da fase specs
 ARQUIVO_MAPEAMENTO = caminhos_do_job.MAPEAMENTO_SPECS
-
-
-def textos_da_camada(camada):
-    """Os textos de uma camada do laudo/1: o conteudo do texto ou, sem ele, o texto de cada trecho."""
-    texto = camada.get('texto') or None
-    if not isinstance(texto, dict):
-        return []
-    if isinstance(texto.get('conteudo'), str) and texto['conteudo']:
-        return [texto['conteudo']]
-    return [r['texto'] for r in texto.get('runs') or [] if isinstance(r, dict) and isinstance(r.get('texto'), str)]
-
-
-def _layer_id(camada):
-    ident = camada.get('identidade') or {}
-    return ident.get('layer_id', camada.get('layer_id'))
-
-
-def conteudo_para_resultado(laudo):
-    """Resultado.conteudo de um laudo/1: camadas com layer_id, nome, tipo, situacao e textos (o envelope filtra)."""
-    camadas = []
-    for c in laudo.get('camadas') or []:
-        camadas.append({'layer_id': _layer_id(c), 'nome': c.get('nome', ''), 'tipo': c.get('tipo'),
-                        'situacao': c.get('situacao'), 'textos': textos_da_camada(c)})
-    return {'camadas': camadas}
 
 
 def _regras(camada):
@@ -94,18 +68,20 @@ def montar_pacote(laudo, *, job_id=None, detector=None, miniaturas=None):
 
     miniaturas: os itens do indice.json que gravar_miniaturas gravou ({'layer_id', 'sha256'}); entram so os de
     camada sem segredo."""
+    # o pacote do laudo so carrega quando o pacote e montado, e nao a cada conferencia dos pacotes na CLI
+    from vapt.laudo import conteudo as mod_conteudo
     detector = detector or segredos.detector_padrao()
     achados = []
     camadas = []
     por_situacao = {'lida': 0, 'degradada': 0, 'bloqueante': 0}
     for c in laudo.get('camadas') or []:
-        lid = _layer_id(c)
+        lid = mod_conteudo.layer_id(c)
         situacao = c.get('situacao')
         if situacao in por_situacao:
             por_situacao[situacao] += 1
         item = {'layer_id': lid, 'pai_id': c.get('pai_id'), 'tipo': c.get('tipo'), 'situacao': situacao,
                 'regras': _regras(c)}
-        nome, textos = c.get('nome', ''), textos_da_camada(c)
+        nome, textos = c.get('nome', ''), mod_conteudo.textos_da_camada(c)
         achado = detector.achado_em('camada', lid, {'nome': nome, 'textos': textos})
         if achado is not None:
             achados.append(achado)
@@ -215,7 +191,7 @@ def fechar(pasta_job):
     """Apaga tudo o que o Claude le em sugestoes/ (os dois pacotes, a pasta das miniaturas e as sugestoes dele).
     Usado quando o pacote nao pode ser refeito: o job fica, para o Claude, sem conteudo nenhum."""
     pasta_job = Path(pasta_job)
-    from vapt.sugestao import specs as pacote_specs
+    from vapt.specs import pacote as pacote_specs
     mod_miniaturas.apagar_pasta(pasta_job)
     _apagar_arquivo(pasta_job / ARQUIVO_PACOTE)
     _apagar_arquivo(pasta_job / pacote_specs.ARQUIVO_PACOTE)
@@ -225,7 +201,7 @@ def fechar(pasta_job):
 def refazer_pacotes(pasta_job):
     """Refaz os dois pacotes (o deste modulo e o das specs). Sem laudo (a fase ler ainda nao rodou), so a pasta das
     miniaturas some e nao ha pacote-modelo. Devolve as contagens do que foi feito."""
-    from vapt.sugestao import specs as pacote_specs
+    from vapt.specs import pacote as pacote_specs
     pasta_job = Path(pasta_job)
     estado = arquivos_do_job.ler_estado(pasta_job)
     r = {'camadas': 0, 'miniaturas': 0, 'segredos_bloqueados': 0, 'pacote_modelo': 0,
@@ -311,7 +287,7 @@ def _laudo_do_kv(pasta_job, estado):
 def _precisa_refazer(pasta_job, estado):
     """Motivo para refazer os pacotes, ou None quando o que esta gravado ja e o do motor e do KV de agora."""
     from vapt import arquivos
-    from vapt.sugestao import specs as pacote_specs
+    from vapt.specs import pacote as pacote_specs
     tem_pasta = (pasta_job / mod_miniaturas.PASTA).exists()
     if _specs_so_pelo_mapeamento(pasta_job):
         # o mapeamento sumiu e a fase specs nao foi refeita (job ocupado): refazer_pacotes refaz
@@ -357,7 +333,7 @@ def _conteudo_mexido(pasta_job, estado):
     do M7c, E1) e o pacote gravado antes da 0.23.0, com o campo modo_dados. O pacote sem laudo do KV ou sem rascunho
     tambem conta como mexido: refazer o apaga."""
     from vapt import arquivos
-    from vapt.sugestao import specs as pacote_specs
+    from vapt.specs import pacote as pacote_specs
     detector = segredos.detector_padrao()
     job_id = estado.get('job_id')
     arq = pasta_job / ARQUIVO_PACOTE

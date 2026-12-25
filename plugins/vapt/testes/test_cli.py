@@ -4,6 +4,8 @@ import json
 import subprocess
 import sys
 
+import pytest
+
 from vapt import cli, contratos
 from vapt.resultado import PEDIDOS, Codigo, Resultado
 
@@ -19,6 +21,65 @@ def envelope_de(saida):
     dados = json.loads(linhas[0])
     contratos.validar(dados, 'envelope/1')
     return dados
+
+
+class _ArgsDoComando:
+    """Os argumentos que a CLI entrega a _executar: o nome do comando e o handler. Sem pasta do job, a conferencia dos
+    pacotes nao roda."""
+
+    def __init__(self, nome, executar):
+        self.nome_comando = nome
+        self.executar = executar
+
+
+def test_a_cli_grava_o_pacote_do_modelo_so_depois_do_ler_do_job(tmp_path, monkeypatch):
+    from vapt.sugestao import pacote
+    gravados = []
+    monkeypatch.setattr(pacote, 'gravar_pacote', lambda pasta: gravados.append(pasta))
+    do_job = Resultado(comando='ler', fase='ler', pasta_job=tmp_path)
+    assert cli._executar(_ArgsDoComando('ler', lambda a: do_job)) is do_job
+    assert gravados == [tmp_path]
+    # a leitura avulsa e a recusa da entrada nao tem fase; o job proxima repassa a fase ler da leitura e nao grava
+    for nome, r in (('ler', Resultado(comando='ler')),
+                    ('ler', Resultado(comando='ler', codigo=int(Codigo.RECUSADO), situacao='recusado')),
+                    ('job proxima', do_job)):
+        cli._executar(_ArgsDoComando(nome, lambda a, r=r: r))
+    assert gravados == [tmp_path]
+
+
+def test_o_ler_que_levanta_nao_grava_e_a_falha_do_pacote_derruba_o_ler(tmp_path, monkeypatch):
+    from vapt.sugestao import pacote
+    conferidas, gravados = [], []
+    monkeypatch.setattr(cli, '_conferir_pacotes', lambda a: conferidas.append(a.nome_comando))
+    monkeypatch.setattr(pacote, 'gravar_pacote', lambda pasta: gravados.append(pasta))
+
+    def levanta(_a):
+        raise ValueError('leitura')
+    with pytest.raises(ValueError):
+        cli._executar(_ArgsDoComando('ler', levanta))
+    assert gravados == [] and conferidas == ['ler', 'ler']
+
+    def quebra(_pasta):
+        raise RuntimeError('pacote')
+    monkeypatch.setattr(pacote, 'gravar_pacote', quebra)
+    with pytest.raises(RuntimeError):
+        cli._executar(_ArgsDoComando('ler', lambda a: Resultado(comando='ler', fase='ler', pasta_job=tmp_path)))
+    # a conferencia do fim roda mesmo com a falha, como em todo comando
+    assert conferidas == ['ler', 'ler', 'ler', 'ler']
+
+
+def test_o_pacote_do_modelo_e_gravado_antes_da_conferencia_do_fim(tmp_path, monkeypatch):
+    """A conferencia do fim olha o pacote que o ler acabou de gravar: confere, le, grava, confere."""
+    from vapt.sugestao import pacote
+    passos = []
+    monkeypatch.setattr(cli, '_conferir_pacotes', lambda a: passos.append('confere'))
+    monkeypatch.setattr(pacote, 'gravar_pacote', lambda pasta: passos.append('grava'))
+
+    def ler(_a):
+        passos.append('le')
+        return Resultado(comando='ler', fase='ler', pasta_job=tmp_path)
+    cli._executar(_ArgsDoComando('ler', ler))
+    assert passos == ['confere', 'le', 'grava', 'confere']
 
 
 def test_versao_e_ajuda():

@@ -7,6 +7,7 @@ import json
 import pytest
 
 from vapt import arquivos, contratos
+from vapt.laudo import conteudo as mod_conteudo
 from vapt.sugestao import miniaturas as mod_miniaturas
 from vapt.sugestao import pacote
 from apoio.sugestao import (ARQUIVO_CLIENTE, CAMINHO_CLIENTE, FONTE_PS, camada, laudo, laudo_cheio_de_conteudo,
@@ -110,7 +111,7 @@ def test_gravar_pacote_de_estado_antigo_com_teto_sai_aberto(tmp_path):
 
 def test_conteudo_para_resultado():
     la = laudo([camada(1, 'A'), camada(2, 'B', tipo='texto', texto='Olá')])
-    assert pacote.conteudo_para_resultado(la) == {'camadas': [
+    assert mod_conteudo.conteudo_para_resultado(la) == {'camadas': [
         {'layer_id': 1, 'nome': 'A', 'tipo': 'pixel', 'situacao': 'lida', 'textos': []},
         {'layer_id': 2, 'nome': 'B', 'tipo': 'texto', 'situacao': 'lida', 'textos': ['Olá']}]}
 

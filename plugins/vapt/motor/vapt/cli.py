@@ -21,7 +21,8 @@ import sys
 from vapt import __version__, caminhos_do_job, modo_envelope, rastro
 from vapt.resultado import PEDIDOS, Codigo, Resultado
 
-# modulo -> subcomandos que ele registra (usados so para o aviso de "nao disponivel" se o modulo faltar)
+# modulo -> subcomandos que ele registra (usados so para o aviso de "nao disponivel" se o modulo faltar). A tela vem
+# depois do briefing: ela pendura o "briefing confirmar" no grupo do briefing
 COMPONENTES = (
     ('vapt.job', ('job',)),
     ('vapt.leitor', ('ler',)),
@@ -41,11 +42,17 @@ COMPONENTES = (
 MODULO_ENVELOPE = 'vapt.sugestao.envelope'
 # Comandos que conferem os pacotes do Claude antes e depois de rodar. Os pacotes sao refeitos quando o KV mudou ou
 # quando o pacote no disco nao e o que o motor montaria agora. Nome do comando -> atributos de args com a pasta do
-# job, em ordem. O ler e o spec importar gravam os pacotes; o job trocar-entrada troca o KV e deixa o pacote do KV
-# antigo para tras. O sugestao importar e o sugestao acerto conferem antes de ler a sugestao.
+# job, em ordem. O ler (pela CLI, GRAVAM_O_PACOTE_DO_MODELO) e o spec importar gravam os pacotes; o job
+# trocar-entrada troca o KV e deixa o pacote do KV antigo para tras. O sugestao importar e o sugestao acerto conferem
+# antes de ler a sugestao.
 CONFEREM_OS_PACOTES = {'tela abrir': ('job',), 'job proxima': ('pasta_job', 'pasta'), 'ler': ('job',),
                        'spec importar': ('job',), 'job trocar-entrada': ('pasta',), 'sugestao importar': ('job',),
                        'sugestao acerto': ('job',)}
+# Comandos que, depois de ler o KV de um job, gravam o pacote do modelo (vapt.sugestao.pacote.gravar_pacote). A
+# leitura do job sempre refaz o pacote e as miniaturas e registra o evento pacote_modelo_exposto, mesmo com o KV
+# igual: a conferencia de CONFEREM_OS_PACOTES so refaz o que mudou. O passo fica na CLI, que esta acima do leitor e
+# da sugestao, e o leitor so le o PSD e grava o laudo.
+GRAVAM_O_PACOTE_DO_MODELO = ('ler',)
 
 
 class _ErroArgumento(Exception):
@@ -167,10 +174,25 @@ def _conferir_pacotes(args):
         rastro.registrar('conferencia_dos_pacotes_quebrou', e, pasta)
 
 
+def _gravar_pacote_do_modelo(args, resultado):
+    """Para os comandos de GRAVAM_O_PACOTE_DO_MODELO, grava o pacote do modelo do job que o comando leu: so quando o
+    Resultado e da fase ler, que o leitor so marca com a pasta do job (a leitura avulsa, o erro de uso e a recusa da
+    entrada ficam de fora). Sem try proprio: a falha ao gravar derruba o comando como qualquer erro da leitura (erro
+    interno, com o rastro do principal)."""
+    if getattr(args, 'nome_comando', None) not in GRAVAM_O_PACOTE_DO_MODELO:
+        return
+    if not isinstance(resultado, Resultado) or resultado.fase != 'ler' or resultado.pasta_job is None:
+        return
+    from vapt.sugestao import pacote
+    pacote.gravar_pacote(resultado.pasta_job)
+
+
 def _executar(args):
     _conferir_pacotes(args)
     try:
         resultado = args.executar(args)
+        # dentro do try e nunca no finally: o ler que levanta nao grava o pacote
+        _gravar_pacote_do_modelo(args, resultado)
     finally:
         _conferir_pacotes(args)
     if not isinstance(resultado, Resultado):

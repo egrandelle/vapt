@@ -4,7 +4,7 @@
 O arquivo de fonte e entrada nao confiavel, porque o leitor de fonte tambem e superficie de ataque
 (arquitetura-v1.md, 4.5 e 7.1). Por isso ele e lido como o PSD: num processo filho isolado pela plataforma
 (teto de memoria, 1 processo, tempo de relogio no pai) e com o mesmo gancho de auditoria do leitor
-(vapt.leitor.auditoria). O processo principal nunca importa o fontTools para abrir arquivo de fonte.
+(vapt.auditoria). O processo principal nunca importa o fontTools para abrir arquivo de fonte.
 
 Chamada:
     python -I -B -m vapt.fontes.filho <arquivo> <pasta_saida> --orcamento-bytes N
@@ -263,7 +263,7 @@ def main(argv=None):
         return int(CodigoFilho.ARGUMENTOS)
     importar_bibliotecas()
     from vapt import PASTA_MOTOR
-    from vapt.leitor import auditoria
+    from vapt import auditoria
     pasta = Path(a.pasta_saida)
     pasta.mkdir(parents=True, exist_ok=True)
     gancho = auditoria.Gancho(a.arquivo, pasta, auditoria.raizes_do_ambiente(PASTA_MOTOR))

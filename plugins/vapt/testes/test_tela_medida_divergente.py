@@ -72,7 +72,7 @@ def test_importacao_deixa_a_medida_divergente_sem_chave(job):
 
 
 def test_passo_1_lista_o_formato_sem_medida_e_salvar_recusa(job):
-    from vapt.briefing import salvar
+    from vapt.tela import salvar
     importar.importar(job)
     sem = te.formatos_sem_medida(job)
     assert len(sem) == 1 and sem[0]['texto'] == '1080 x 1920 px ou 1080 x 1350 px', sem
@@ -98,7 +98,7 @@ def test_passo_1_lista_o_formato_sem_medida_e_salvar_recusa(job):
 
 
 def test_escolha_da_leitura_monta_a_chave_sem_mexer_nas_outras(job):
-    from vapt.briefing import salvar
+    from vapt.tela import salvar
     doc0 = importar.importar(job)[0]
     outro0 = next(f for f in doc0['formatos'] if not f['id'].endswith('-e01'))
     ids0 = {f['chave']: f['id'] for f in mb.formatos_das_specs(job)}

@@ -11,7 +11,7 @@ Tres tipos de guarda:
   - o pacote do nucleo (layout/ e texto/): nao importa derivacao, render, tela nem briefing, valendo desde que o
     pacote exista;
   - a ordem de todas as camadas (ORDEM): toda unidade do motor tem camada, e nenhum import aponta para uma camada
-    mais alta, fora os de CONHECIDAS, que so podem diminuir.
+    mais alta. CONHECIDAS fica vazia: aceitar um import contrario pede uma linha com o motivo.
 So o import escrito no codigo conta: importlib.import_module nao e visto.
 A linha de cada import vai na mensagem do teste."""
 import ast
@@ -142,7 +142,7 @@ ORDEM = [
     # 0: a base, que nao depende de ninguem acima dela
     ['base', 'limites', 'vocabulario', 'plataforma', 'rastro', 'resultado', 'caminhos_do_job', 'arquivos',
      'arquivos_do_job', 'arquivos_da_entrega', 'estado_do_job', 'modo_envelope', 'segredos', 'contratos', 'humano',
-     'chromium', 'cor', 'texto', 'layout'],
+     'chromium', 'cor', 'texto', 'layout', 'auditoria'],
     # 1: leem o que vem de fora
     ['leitor', 'fontes', 'specs', 'laudo', 'ds'],
     # 2: o job, que guarda o estado e monta a esteira com as fases das unidades de baixo
@@ -159,20 +159,12 @@ ORDEM = [
 CAMADAS = {nome: n for n, nomes in enumerate(ORDEM) for nome in nomes}
 
 # Os imports que apontam para uma camada mais alta, por (arquivo de origem, unidade de destino): quantos sao.
-# Sem numero de linha, para editar o arquivo nao quebrar o teste. A lista so encolhe: import contrario novo ou a mais
-# falha, e a quantidade a menos obriga a baixar o numero ou tirar a linha.
-CONHECIDAS = {
-    # import dentro da funcao: o pacote de cima so carrega quando a chamada acontece
-    ('briefing/__init__.py', 'tela'): 1,  # o comando da CLI que grava o briefing
-    ('briefing/salvar.py', 'tela'): 6,  # rascunho, estado, funcoes e a previa gravada, lidos ao montar
-    ('briefing/salvar.py', 'sugestao'): 1,  # a medicao do acerto, que falha sem parar o salvar
-    ('fontes/__init__.py', 'sugestao'): 1,  # o comando que le o laudo e grava o pacote do modelo
-    ('leitor/__init__.py', 'sugestao'): 2,  # grava o pacote do modelo e monta o conteudo do resultado
-    ('render/execucao.py', 'entrega'): 1,  # o portao da entrega, dentro da funcao
-    ('specs/importar.py', 'sugestao'): 1,  # grava o pacote de specs para o modelo
-    # processo filho: importa depois que o isolador de memoria libera
-    ('cor/filho.py', 'leitor'): 1,
-}
+# Sem numero de linha, para editar o arquivo nao quebrar o teste. Fica vazia: nenhuma unidade chama uma de camada
+# mais alta. A peca que so le o dado de baixo mora com o dado (o pacote do laudo, o das specs, a confirmacao da
+# derivacao, o gancho de auditoria), e o efeito que a de cima quer depois da de baixo e chamado pela de cima (a CLI
+# grava o pacote do modelo depois do ler; a tela grava o briefing e registra o "briefing confirmar"). Import contrario
+# que aparecer falha; para aceitar um de proposito, ponha a linha com a quantidade e o motivo.
+CONHECIDAS = {}
 
 
 def _origem(arquivo):

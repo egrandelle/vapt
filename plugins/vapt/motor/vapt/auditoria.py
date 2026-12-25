@@ -17,8 +17,8 @@ Barra (levanta PermissionError e registra o evento):
   - _winapi.CreateFile fora da pasta de saida, a nao ser leitura de caminho permitido;
   - criar processo (subprocess, os.system, exec, spawn, fork, startfile), abrir ou matar outro processo;
   - rede (socket.connect, bind, sendto, getaddrinfo e afins);
-  - carregar biblioteca nativa por ctypes (ctypes.dlopen) depois de instalado (as bibliotecas do leitor ja foram
-    carregadas antes);
+  - carregar biblioteca nativa por ctypes (ctypes.dlopen) depois de instalado (as bibliotecas de cada filho ja
+    foram carregadas antes);
   - ler ou gravar o registro do Windows (winreg).
 
 Risco residual declarado (arquitetura-v1.md, 7.1): codigo nativo passa por fora do gancho, e os.stat e
@@ -26,6 +26,10 @@ os.path.exists nao geram evento de auditoria, entao o filho consegue saber se um
 auditoria nao pode ser removido depois de instalado.
 
 Sob o gancho, o rastro nao grava (rastro.desligar antes de instalar): gravar fora da pasta de saida seria barrado.
+
+Modulo solto da camada 0, ao lado do rastro: os sete filhos (leitor, fontes, specs, cor, silhueta do ds, render e
+pilhas do render) importam o gancho daqui, logo antes de instalar, e cada um carrega antes do gancho so o que ele
+mesmo declara em importar_bibliotecas. Importar o gancho nao carrega nenhum pacote de feature.
 """
 import os
 import sys

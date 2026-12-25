@@ -14,7 +14,7 @@ from apoio import pagina as apag
 from apoio import servidor as asrv
 from vapt import contratos
 from vapt.briefing import modelo as mb
-from vapt.briefing import salvar as bs
+from vapt.tela import salvar as bs
 from vapt.tela import atos as ta
 from vapt.tela import edicao as ted
 from vapt.tela import estado as te
