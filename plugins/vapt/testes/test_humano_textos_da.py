@@ -16,7 +16,7 @@ Textos alcancaveis pelo DA, nos modulos deste passo:
     SO_DO_CLAUDE, com o motivo.
 
 M7c, ajuste terminal (resposta do Duda ao ponto 8, 13/11): a varredura do fim deste arquivo cobre todo texto de todo
-modulo do motor e o envelope de cada comando numa pasta que nao e job (docs/m1-interfaces.md, "M7c, ajuste terminal").
+modulo do motor e o envelope de cada comando numa pasta que nao e job (docs/contrato.md, 12.6).
 """
 import ast
 import inspect
@@ -186,14 +186,14 @@ def test_a_varredura_acha_um_comando_de_terminal():
 
 
 # ------------------------------------------------------------------ docs
-DOC = RAIZ_PLUGIN.parents[1] / 'docs' / 'm1-interfaces.md'
+DOC = RAIZ_PLUGIN.parents[1] / 'docs' / 'contrato.md'
 
 
 def test_doc_nao_diz_mais_que_o_modo_vem_do_estado_nem_que_modo_dados_e_obrigatorio():
     texto = DOC.read_text(encoding='utf-8')
     assert '`--modo-dados` é obrigatório' not in texto
     assert 'O modo do envelope é o `modo_dados` do `estado.json`' not in texto
-    assert '## M7c, K5' in texto
+    assert 'Texto que vai ao DA não manda ao terminal' in texto
 
 
 # ------------------------------------------------------------------ revisao do K5: a recusa inteira, o doctor e as skills

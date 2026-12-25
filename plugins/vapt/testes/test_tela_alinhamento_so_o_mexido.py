@@ -290,7 +290,7 @@ def test_edicao_de_texto_depois_do_encaixe_nao_devolve_alinhado():
 
 def test_docs_sem_a_regra_de_antes_da_185():
     from pathlib import Path
-    doc = (Path(__file__).resolve().parents[3] / 'docs' / 'm1-interfaces.md').read_text(encoding='utf-8')
+    doc = (Path(__file__).resolve().parents[3] / 'docs' / 'contrato.md').read_text(encoding='utf-8')
     for velha in ('no par, o outro vem para a linha dele', 'o elemento que andaria para a linha do mexido',
                   'As edições andam sobre as caixas sem os encaixes'):
         assert velha not in doc, velha

@@ -5,7 +5,7 @@ Cada componente registra os proprios subcomandos com uma funcao registrar(subpar
 O handler recebe os argumentos e devolve um vapt.resultado.Resultado (nunca imprime direto quando o
 comando pode ser chamado por skill). A CLI mostra o Resultado:
   - modo humano (padrao): linhas_humanas e "O QUE FAZER";
-  - --envelope: so o envelope de saida (docs/m1-interfaces.md), filtrado pelo detector de segredos. O conteudo
+  - --envelope: so o envelope de saida (docs/contrato.md, 9), filtrado pelo detector de segredos. O conteudo
     do job so sai quando o comando tem job. Nesse modo a CLI segura stdout e stderr do handler, e erro de
     argumento ou excecao viram envelope, sem eco dos argumentos nem traceback.
 

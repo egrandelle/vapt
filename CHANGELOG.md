@@ -1,6 +1,16 @@
 # Novidades do Vapt
 
-O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/m1-interfaces.md` e no histórico do git.
+O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/historico-tecnico.md`, o que vale hoje no motor está em `docs/contrato.md`, e o resto fica no histórico do git.
+
+## 0.48.0 (24/12/2026): Os documentos de quem mexe no motor ficam em ordem
+
+Primeira entrega do plano do C14. Nada muda para o DA.
+
+- Os documentos de quem mexe no motor do Vapt foram reorganizados. O contrato do motor, que diz o que cada parte do Vapt faz hoje, fica num documento próprio, sem o diário das versões.
+- O diário técnico de cada versão fica num histórico técnico separado, com a versão mais nova em cima.
+- Um resumo das decisões entra no repositório, com uma linha de porquê para cada decisão que o código e os documentos citam, sem nome de cliente.
+- O script que prova que uma mudança mexeu só nos comentários também entra no repositório, para as próximas entregas.
+- O Vapt, a tela, os textos, as perguntas e os arquivos gravados ficam iguais.
 
 ## 0.47.0 (24/12/2026): Cada parte do Vapt depende só das partes de baixo
 

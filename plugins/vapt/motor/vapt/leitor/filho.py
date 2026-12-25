@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Processo filho do leitor: o unico codigo que parseia PSD de cliente.
 
-Chamada (docs/m1-interfaces.md, 8.2):
+Chamada (docs/contrato.md, 8.2):
     python -I -B -m vapt.leitor.filho <arquivo> <pasta_saida> --orcamento-bytes N --profundidade N
         --profundidade-max N [--recorte INICIO:TAMANHO] [--sem-composicao]
 

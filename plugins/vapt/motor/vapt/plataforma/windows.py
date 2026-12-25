@@ -618,7 +618,7 @@ def _escrever_entrada(fluxo, entrada):
 
 
 def _classificar(codigo, estourou, pico, mensagens, teto, fracao_pico, stdout, stderr, decorrido, tempo_s):
-    """Regra do contrato (docs/m1-interfaces.md, 10):
+    """Regra do contrato (docs/contrato.md, 10):
       tempo    o pai matou por tempo;
       ok       codigo 0, ou codigo diferente de zero sem sinal de memoria nem de queda (o protocolo do filho decide);
       memoria  codigo diferente de zero e (aviso de teto na porta do job, ou pico >= isolador.fracao_pico_memoria

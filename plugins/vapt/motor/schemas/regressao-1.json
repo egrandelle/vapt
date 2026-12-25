@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:vapt:schema:regressao:1",
   "title": "Relatorio da regressao (regressao/1)",
-  "description": "Saida de vapt regressao: leitura de agora contra a linha de base da sonda 1.26.0 (docs/m1-interfaces.md, 11). Texto de camada entra so como sha256 e tamanho.",
+  "description": "Saida de vapt regressao: leitura de agora contra a linha de base da sonda 1.26.0 (docs/contrato.md, 11). Texto de camada entra so como sha256 e tamanho.",
   "type": "object",
   "additionalProperties": false,
   "required": [

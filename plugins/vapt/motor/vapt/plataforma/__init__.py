@@ -3,7 +3,7 @@
 
 So a interface mora aqui. As implementacoes ficam em plataforma/windows.py (Job Object via ctypes) e
 plataforma/mac.py (esqueleto que recusa rodar com mensagem clara). obter() devolve a do sistema atual.
-O contrato completo esta em docs/m1-interfaces.md, secao "Interface de plataforma".
+O contrato completo esta em docs/contrato.md, secao 10, "Interface de plataforma".
 """
 import abc
 import importlib

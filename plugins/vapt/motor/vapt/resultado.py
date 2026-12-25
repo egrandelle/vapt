@@ -3,7 +3,7 @@
 
 Cada comando devolve um Resultado. A CLI decide como mostrar:
   - modo humano (padrao): imprime as linhas_humanas e o "O QUE FAZER";
-  - modo envelope (--envelope, usado pelas skills): imprime so o envelope de saida (docs/m1-interfaces.md,
+  - modo envelope (--envelope, usado pelas skills): imprime so o envelope de saida (docs/contrato.md,
     secao Envelope). linhas_humanas nunca entram no envelope.
 
 Regra para quem escreve um comando: o_que_fazer e as chaves de contagens, ids e numeros sao textos fixos do

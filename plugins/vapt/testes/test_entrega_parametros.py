@@ -109,17 +109,17 @@ def test_documentacao_diz_os_nomes_que_o_limpar_aceita():
     raiz = RAIZ_PLUGIN.parent.parent
     # M7c K1: a skill novo-job nao manda mais o DA ao terminal, e a entrega e do M8; os parametros saem dela
     assert 'parametros-entrega' not in (RAIZ_PLUGIN / 'skills' / 'novo-job' / 'SKILL.md').read_text(encoding='utf-8')
-    for doc in (raiz / 'README.md', raiz / 'docs' / 'm1-interfaces.md'):
+    for doc in (raiz / 'README.md', raiz / 'docs' / 'contrato.md'):
         texto = doc.read_text(encoding='utf-8')
         for nome in escolhas:
             assert nome in texto, (doc.name, nome)
         assert '`--limpar` aceita' in texto or 'com hífen' in texto, doc.name
     # os codigos de recusa documentados sao os que o motor emite
     from vapt.entrega import parametros
-    interfaces = (raiz / 'docs' / 'm1-interfaces.md').read_text(encoding='utf-8')
+    contrato = (raiz / 'docs' / 'contrato.md').read_text(encoding='utf-8')
     for codigo in list(parametros.DESCRICOES) + ['gravacao_cancelada', 'mudou_durante_a_confirmacao']:
-        assert '`%s`' % codigo in interfaces, codigo
-    assert 'mudou_desde_a_confirmacao' not in interfaces
+        assert '`%s`' % codigo in contrato, codigo
+    assert 'mudou_desde_a_confirmacao' not in contrato
 
 
 # ------------------------------------------------------------------ pergunta e gravacao

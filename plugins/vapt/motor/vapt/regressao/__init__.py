@@ -6,7 +6,7 @@
 
 Os caminhos entram so por argumento; nenhum vai para o repositorio. Para cada arquivo, a leitura avulsa grava
 em <saida>/<slug>/, e o comparador confere execucao, prova de pixel e, por camada, situacao, caixa, tipo,
-visibilidade e texto (docs/m1-interfaces.md, 11). Saida: <saida>/regressao-<data>.json (contrato
+visibilidade e texto (docs/contrato.md, 11). Saida: <saida>/regressao-<data>.json (contrato
 regressao/1) e <saida>/regressao-<data>.md (resumo legivel). Codigo 0 quando nada piorou. Contam como piora:
 arquivo que piorou (execucao, prova de pixel ou camada mais grave sem causa especifica), falha de seguranca,
 arquivo da linha de base que sumiu do corpus e arquivo do corpus sem linha de base.

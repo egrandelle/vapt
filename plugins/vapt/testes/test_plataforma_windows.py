@@ -140,7 +140,7 @@ def test_erro_fatal_do_python_sai_com_3_e_fica_ok(win, trabalho):
 
 
 def test_excecao_python_nao_tratada_fica_ok_com_o_codigo_do_filho(win, trabalho):
-    # Contrato (docs/m1-interfaces.md, 10): o filho terminou sozinho; quem chamou interpreta o codigo 1 como bug.
+    # Contrato (docs/contrato.md, 10): o filho terminou sozinho; quem chamou interpreta o codigo 1 como bug.
     r = win.executar_isolado(filho('raise RuntimeError("falha sintetica")'), 256 * MB, 60, trabalho)
     assert r.situacao == 'ok' and r.codigo == 1
     assert 'RuntimeError' in r.stderr_resumo

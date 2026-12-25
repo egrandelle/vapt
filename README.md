@@ -60,7 +60,7 @@ Com `--envelope` antes do subcomando, o motor imprime só uma linha JSON (contra
 | `plugins/vapt/biblioteca-specs` | Perfis públicos de veículo, versionados (Eletromidia PME e Globo Ads), com a citação da folha e sem a folha |
 | `plugins/vapt/testes` | Testes, só com material sintético gerado na hora |
 | `dev/` | Ferramentas só de desenvolvimento |
-| `docs/` | Documentação técnica, com o contrato entre as partes em `docs/m1-interfaces.md` |
+| `docs/` | Documentação técnica, com o contrato do motor em `docs/contrato.md`, o histórico técnico de cada versão em `docs/historico-tecnico.md` e o resumo das decisões em `docs/decisoes.md` |
 
 ## Desenvolvimento
 

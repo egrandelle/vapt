@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Registro de limites e a regra "nenhum numero de regra sem fonte".
 
-Convencao (tambem em vapt/limites.py e docs/m1-interfaces.md): fora de vapt/limites.py, no pacote
+Convencao (tambem em vapt/limites.py e docs/contrato.md, 6): fora de vapt/limites.py, no pacote
 vapt, sao proibidos
   1. constante numerica como operando direto de comparacao, inclusive dentro de tupla, lista ou conjunto
      comparado (x > 24, n in (2, 3));

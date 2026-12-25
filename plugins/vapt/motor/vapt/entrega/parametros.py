@@ -20,7 +20,7 @@ aprovar da tela (M7b, B4: vapt.tela.ato_aprovar), com o Disparo da tela do param
 confirmacao do DA que aprova (gravar_formatos; meio tela, ou medicao com origem fixture_de_teste no modo de teste). O motor recusa o comando sem console do DA;
 a escrita direta do arquivo pelo Claude so a instrucao das skills segura (decisao n 226, 03/12/2026: o gancho
 PreToolUse saiu; risco declarado); ler() so confere o contrato, e confirmado_por nao prova quem gravou (risco residual
-declarado em docs/m1-interfaces.md, M6).
+declarado em docs/contrato.md, 27.12).
 
 O arquivo nao entra no cabecalho do briefing nem nos padroes de fase (teste). Giro, achatamento e borda entram nos
 parametros do encoder (vapt.entrega.codificar), entao mudar um deles derruba a aprovacao do formato quando muda o

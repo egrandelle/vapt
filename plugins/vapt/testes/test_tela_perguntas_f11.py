@@ -94,7 +94,7 @@ SEM_ARTE_LARGO_INTEIRA = ('O formato 2048x720 fica sem arte porque a família de
 CANCELADO_SEM = 'O render foi cancelado. O formato que estava no meio pede render de novo.'
 CANCELADO_COM = ('O render foi cancelado. Os formatos prontos ficaram renderizados. O formato que estava no meio pede '
                  'render de novo.')
-# (1) as tres frases da 0.38.0 (docs/m1-interfaces.md, 0.38.0, item 6), com formato pronto
+# (1) as tres frases da 0.38.0 (docs/contrato.md, 24.8), com formato pronto
 TRIPLA_PROPRIA = ('O formato 2048x720 fica sem arte porque a família dele não está confirmada. Confirme a família e '
                   'clique em Salvar e seguir. O render do formato 400x240 parou porque um texto passou da borda dele. '
                   'Volte à família, ajuste o texto e peça o render de novo. Os formatos prontos ficaram renderizados. '

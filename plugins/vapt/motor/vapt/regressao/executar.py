@@ -4,7 +4,7 @@
 A leitura e o proprio comando do motor, avulso, num subprocesso:
     python -I -B -m vapt --envelope ler <arquivo> --saida <saida>/<slug>
 (o ler avulso, sem job, imprime sempre o envelope sem conteudo). Esse comando usa o isolador da plataforma para
-cada processo filho (docs/m1-interfaces.md, 8.1). O processo da regressao nunca abre PSD: ele so confere os 4
+cada processo filho (docs/contrato.md, 8.1). O processo da regressao nunca abre PSD: ele so confere os 4
 primeiros bytes (8BPS) ao listar o corpus.
 
 Verificacoes de seguranca por arquivo: a saida padrao do ler avulso nao pode trazer nome de camada, texto de peca

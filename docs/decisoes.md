@@ -1,0 +1,169 @@
+# Decisões do Vapt
+
+A fonte completa das decisões fica fora do repositório, no `decisoes-v1.md` da pasta do projeto, com a data, as alternativas e quem decidiu. Aqui fica uma linha de porquê para cada número que o repositório cita: o motor, a página, os testes, as skills e os passos comuns delas, os scripts, o contrato, o histórico técnico, o CHANGELOG e o README. Quando o `decisoes-v1.md` não diz o porquê, a linha diz a regra que a decisão fixa. Uma decisão nova citada no repositório pede uma linha nova aqui, e o `testes/test_documentos.py` confere.
+
+Os números 1 a 4 se repetem no `decisoes-v1.md`, porque a numeração recomeça em duas seções. A linha de cada um que o repositório cita diz o que cada seção fixa, pelo nome da seção.
+
+- nº1: O número se repete em três seções. Nas respostas ao teste do corpus: o KV tem um quadro só, e, se o PSD vier com mais de um, a peça sai do quadro que o DA escolher. Nas respostas à arquitetura: a agência envia o arquivo de cada fonte usada no PSD, e o Vapt usa esse arquivo para aplicar a fonte nas outras peças. Nas respostas à pesquisa de render local: os DAs trabalham em Mac.
+- nº2: O número se repete em três seções. Nas respostas ao teste do corpus: a regra de escala por função viraria padrão da marca, parte revogada pela nº213. Nas respostas à arquitetura: o Vapt é um plugin do Claude Code com um motor em Python que roda sem o Claude, uma tela local e skills; render e aprovação só partem do DA, o DA confirma todas as camadas, e um detector de segredos filtra o que vai ao Claude. Nas respostas à pesquisa de render local: os testes rodam no Windows, e o que depende do sistema fica atrás de uma interface, porque o produto vai precisar rodar no Mac.
+- nº3: O número se repete em três seções. Nas respostas ao teste do corpus: dois formatos de um KV do corpus são de peça impressa. Nas respostas à arquitetura: o psd-tools fica numa versão fixada, que só muda se a sonda rodar de novo no corpus sem nada piorar, e o ambiente de desenvolvimento tem as versões fixadas. Nas respostas à pesquisa de render local: a comparação automática com as peças aprovadas aceita uma tolerância nas bordas de texto, porque o DA aprova a imagem que o próprio motor gera, e o texto Sharp em corpo pequeno aceita um erro de borda maior.
+- nº8: O asset embutido com perfil de cor diferente do documento é convertido para o perfil do documento, porque a conversão bate com o pixel que o Photoshop grava e a atribuição se afasta dele.
+- nº9: O render emula a mistura com gama que o Photoshop usa nas bordas de texto, para chegar mais perto do export dele.
+- nº10: A camada visível coberta no KV recebe uma sugestão: estrutura quando ocupa o canvas inteiro, como uma cor sólida de fundo, e fora da peça quando é um elemento solto. A tela marca a camada como coberta no KV, e o DA aceita ou inverte.
+- nº11: Quando o anunciante é o governo, o papel do lockup depende do caso, então o DA decide em cada job se ele é logo principal, assinatura ou parceiro.
+- nº12: A lista de funções foi revista contra um gabarito rotulado à mão: sujeito fica na lista, entram o ajuste global e o CTA como frase que pede uma ação, e a função dada a um grupo passa às camadas de dentro, o que reduz o trabalho de rotular.
+- nº13: Não existe. A numeração do `decisoes-v1.md` pula do 12 para o 14.
+- nº14: As fontes aceitas são OTF, TTF, TTC, WOFF e WOFF2. Fonte variável e Type 1 ficam de fora.
+- nº19: Toda fonte que a agência envia tem direito de uso presumido. A responsabilidade pela licença é da agência ou do usuário, e o Vapt não confere, não bloqueia e não avisa por licença. A conferência técnica da fonte continua.
+- nº20: O perfil do Chromium fica numa pasta curta da pasta temporária do sistema, criada vazia e apagada no fim, porque no Windows, com caminho longo, o Chromium deixa de gravar cache e o teste de cache perde o valor.
+- nº24: Os limites do isolador ficam a calibrar com jobs reais. Enquanto isso, a parada por memória ou por tempo não reprova o PSD: o motor explica e pede a confirmação do DA.
+- nº25: O processo que lê o PSD no Windows roda com todas as restrições de interface do Job Object, porque ele não precisa de nada da sessão do usuário.
+- nº26: Um grupo do topo vira candidato a quadro quando tem uma camada de fundo que cobre ao menos metade do canvas. O limiar fica no meio da faixa em que os quadros achados no corpus não mudam.
+- nº31: Só o DA confirma valor de spec, sem resposta padrão. O Claude não confirma valor, uma folha nova pede confirmação de novo, e a falta de confirmação não trava as outras fases.
+- nº36: O autoteste do render usa uma fonte que o próprio motor gera num processo filho, para que nada seja baixado, o DA não ponha arquivo em pasta nenhuma e o pacote siga sem arquivo de fonte.
+- nº41: A divergência de largura do texto é decisão do DA. O render segue com o aceite dele, que fica gravado no `render.json`.
+- nº57: Ajuste ou mesclagem acima de texto e clipping dividido por texto viram decisão do DA, com os códigos `efeito_sobre_texto_sem_aplicar` e `clipping_dividido_por_texto`.
+- nº62: A comparação automática com a peça aprovada aceita um erro médio de borda por camada de texto, maior no texto Sharp em corpo pequeno, com os valores fixados sobre a medição do corpus. A camada com negrito falso fica fora da comparação e vai ao DA conferir no master. A tolerância sozinha não pega fonte de versão errada; quem pega é o portão de fontes.
+- nº77: A mestre própria usa contain na caixa desenhada pelo DA e cover no que sangra. Em outra orientação, ela traz as quebras de linha aprovadas, senão volta ao DA.
+- nº79: No render do derivado, cada pedaço de pilha é composto sozinho. Mesclagem que perderia o fundo de outro elemento e ajuste global sem aplicação no formato inteiro viram decisão do DA.
+- nº86: O render refaz a derivação do formato e só segue se ela bate com o arquivo gravado.
+- nº93: O portão de entrega exige a origem `da` e roda a conferência inteira.
+- nº95: Elementos de cena que se sobrepõem na mestre, com as camadas sem tinta acima deles, formam um bloco rígido: andam com uma escala só e são compostos numa pilha só, como no render da origem. Nenhuma camada some em silêncio.
+- nº96: O "não sobrepor" obrigatório vale só entre conteúdo, isto é, texto, marca e sujeito. Luz, véu e grafismo de cena não empurram conteúdo.
+- nº97: As funções de texto mantêm entre si a razão de corpo da mestre, como força forte.
+- nº98: A margem da mestre é uma restrição, com um mínimo obrigatório para texto e marca. A força dela é média (nº101).
+- nº99: O ajuste global vale para o formato inteiro, e, enquanto o render não o aplica, o formato volta ao DA. O laudo conta ajustes com máscara, mesclagens e cenas sobrepostas e recomenda preparar o PSD antes da rotulagem.
+- nº100: O conferir recusa bloco cujos membros têm regras de escala diferentes e pede ao DA uma regra para o bloco inteiro. Assim, toda troca de função muda o layout ou é recusada.
+- nº101: A margem da mestre é força média, e o mínimo obrigatório de margem para texto e marca continua.
+- nº131: O teto de memória das pilhas é medido pela área do documento, porque o compositor compõe no tamanho do documento. Toda parada do render grava um `parada.json` com motivo, código e medidas.
+- nº132: Texto, marca e sujeito ficam perto da escala da regra, como força forte, para que alinhamentos e razões não encolham o conteúdo a quase nada.
+- nº133: Há um piso obrigatório de escala do conteúdo sobre a regra (`derivacao.escala_conteudo_min_da_regra`, a calibrar). Abaixo dele, o formato volta ao DA com o nome e a fonte do limite.
+- nº134: A conferência de fontes e a decisão de largura do render só listam os textos que o formato desenha.
+- nº135: A distância entre elementos de conteúdo vizinhos na mestre vira relação forte, proporcional à escala do conteúdo, com piso obrigatório de metade da distância da mestre vezes a escala. Formato sem compressão não muda.
+- nº136: Na entrega, o teto de peso conta pela leitura decimal do KB, a menor. Acima dela, o arquivo vai para os reprovados com a regra e uma sugestão de qualidade, e o `vapt validar` continua só avisando entre as duas leituras.
+- nº137: Quando o teto de peso depende de uma condição que o DA não escolheu, a entrega mede contra o teto mais estrito e reprova acima dele com `condicao_nao_decidida`.
+- nº138: A aprovação vale para o arquivo entregue. O aprovar gera e mostra o arquivo final de cada formato e grava o hash dele e o das entradas, e mudar qualquer um derruba a aprovação daquele formato.
+- nº139: Formato com giro sem decisão é recusado na entrega. Em 90 e 270 graus, o sentido confirmado com o veículo é obrigatório, e o giro é feito na saída, sem reamostrar.
+- nº140: O arquivo entregue vai sem perfil de cor embutido. Se um dia levar perfil, será um perfil fixo conferido por hash.
+- nº141: A área segura de um formato, confirmada a partir da página do veículo, vale com tolerância zero e é conferida contra a tinta medida do texto e a caixa do logo no layout.
+- nº142: A entrega só parte do DA, como o render e a aprovação. O Claude só confere a pasta entregue pelos hashes.
+- nº143: A pasta das fontes do job fica guardada quando o job fecha, e a entrega nunca leva arquivo de fonte.
+- nº153: O modo de dados é o (a): metadados, textos das camadas e miniaturas só de camadas sem texto. Nunca vão ao Claude a prévia do KV inteiro, folha de contato, render com texto ou arquivo de fonte. A parte do teto por agência foi revogada pela nº229.
+- nº155: Os KVs de teste do corpus podem ir à API dentro do modo (a), para medir o acerto da sugestão de função contra o gabarito. Prévia do KV inteiro, render com texto e arquivo de fonte ficam fora.
+- nº156: A tela abre no Chromium fixado do Vapt, com janela própria e perfil temporário apagado ao fechar. A fonte do job chega ao palco só pelo loopback, e nenhum outro navegador da máquina recebe a rota da fonte.
+- nº157: A tela de briefing passa na primeira prova quando o DA responde sim a quatro perguntas: o agrupamento por orientação, família e composição está certo, o palco fica legível na tela dele, as fontes aparecem certas e ele decidiria ali.
+- nº158: A janela da tela é a do Chromium do Playwright, na versão fixada, baixado para a pasta de dados do Vapt só com aprovação. O doctor confere essa versão.
+- nº159: O DA não roda nada no terminal, porque DAs e publicitários não são técnicos. A skill abre a tela, e toda ação humana vira um botão, com a confirmação do DA na própria janela.
+- nº160: O motor recusa o painel de terminal do app do Claude nos comandos humanos que ficam no motor para teste. A parte do gancho foi revogada pela nº226.
+- nº161: A tela tem dois passos que valem para o job inteiro, O que eu li e Funções, e depois abas por orientação, família de proporção e composição, com o palco em pixel real.
+- nº162: A primeira proposta da aba sai sem valor padrão. Elemento sem regra aparece como apoio de desenho, que nunca é gravado, e a sugestão citada aparece com a fonte dela, sem gravar.
+- nº163: Formatos de proporção parecida ficam no mesmo grupo e recebem as mesmas decisões. A proporção é o lado longo sobre o lado curto, para valer igual nas duas orientações.
+- nº164: Nenhum formato volta ao DA sem sugestão, e o Vapt parte de um KV só. A troca de orientação e a proporção fora da família saem com uma proposta do motor, que o DA corrige no briefing; o risco é assumido de propósito, e a etapa de briefing existe por causa dele.
+- nº165: Nas versões da galeria, o texto legal colado à borda fica fora do piso de distância da nº135, porque a distância dele na mestre vem da largura do KV, sem intenção de desenho.
+- nº166: Para o formato que muda de orientação ou fica fora da faixa, o motor monta versões com os blocos do próprio KV, sem molde fixo e sem regra por marca. A tela abre na primeira versão sem falha, e os avisos não travam.
+- nº167: A confirmação é por família, nunca peça a peça. A escolha e as edições valem para todas as composições da família, e a família que já está boa se confirma com um clique.
+- nº168: O motor entende a intenção de alinhamento e junta bordas e centros quase iguais, porque a tela não tem régua e a edição é no olho. Só o elemento mexido anda (nº185).
+- nº169: O DA edita no palco: move, muda o tamanho, edita o texto e apaga qualquer elemento, e a edição vale para a família inteira. O elemento apagado fica registrado como decisão do DA.
+- nº170: Fixava a escolha do modo de dados pelo DA no passo 1. Foi revogada inteira pela nº229, que deixa um modo só.
+- nº171: O texto editado no palco vale só para a família em que o DA mexeu, e a tela mostra em cada família quais textos foram editados.
+- nº172: Todo programa linear do solver roda num fio dedicado que nunca termina, porque o HiGHS chamado de fios curtos às vezes travava o processo no Windows ao desmontar os fios dele.
+- nº174: Nenhum valor de spec sem confirmação entra no layout. O formato fica devolvido com `spec_por_confirmar`, sem prévia, e a família com formato esperando não se confirma.
+- nº175: A confirmação de família guarda o que o DA viu e só vale enquanto a tela mostra a mesma coisa. Se a folha ou a galeria mudam, a família pede confirmação de novo.
+- nº177: Fica registrado como risco: um briefing forjado por um script, ou escrito à mão com origem `da` e meio `tela`, não se distingue do gravado pela tela.
+- nº178: O id da família fica preso aos formatos. Quando uma edição muda quem forma cada família, a família nova herda o id da antiga com mais formatos em comum, e a tela pede confirmação de novo.
+- nº180: O sentido do giro é escolhido na janela de aprovar, com um desenho simples, porque só um comando de terminal gravava esse sentido, e isso travava a aprovação pela tela.
+- nº184: O palco tem o botão Nomes, que esconde as etiquetas dos elementos para facilitar o clique num palco cheio.
+- nº185: O alinhamento automático só move o elemento que o DA acabou de mexer. Nenhum outro elemento sai do lugar.
+- nº186: O encaixe só vale para a linha à frente do movimento, no sentido em que o DA levou o elemento, e o eixo que a edição não mexeu não encaixa.
+- nº189: O tempo para desenhar a mestre é medido por família, fora do briefing, e fica em `medicoes/tela.json`. Nada do job lê esse arquivo, e a tela não mostra o cronômetro ao DA.
+- nº190: Fixava o perfil de marca e a sugestão do Claude. Ficam valendo a sugestão que aparece ao lado de cada função, sem mexer no que o DA fez e sem a tela chamar o Claude, e a regra de que no modo (a) só vão imagens de camadas sem texto, com a camada de fora na dúvida. O resto foi revogado pela nº213.
+- nº191: Tornava opcional a biblioteca de marca da agência. Foi revogada pela nº213, que tira a biblioteca.
+- nº192: A miniatura do modo (a) leva só camada visível de pixel ou de forma sem texto e o objeto inteligente aberto sem texto dentro. Letra desenhada em pixel passa, como risco declarado, e a tela avisa.
+- nº193: Fixava que o modo (a) não tinha trava no código para valer só nos KVs de teste e que a sugestão rodava também no modo (b). Foi revogada pela nº229, que deixa um modo de dados só.
+- nº194: Punha no gancho do plugin a leitura do job pelo Claude. Foi revogada pela nº226, que tira o gancho.
+- nº195: A rodada dos KVs de teste deixa na transcrição local da conversa as miniaturas e os textos que o Claude leu, em texto puro, até alguém apagar. Por isso o roteiro da rodada termina com a limpeza das transcrições.
+- nº196: As linhas do texto editado são as que o DA escreve. O texto nunca quebra sozinho na largura da caixa, e o corpo de letra não muda.
+- nº197: O que o DA não mexeu fica parado. Depois de qualquer edição, cada elemento que ele não mexeu fica no mesmo lugar e com o mesmo tamanho, em todos os arquivos da família.
+- nº198: A aprovação do DA é soberana. Depois que ele confirma a família, nenhum julgamento de composição devolve, recusa ou trava o formato; a caixa do texto editado segue as linhas dele, e os valores de spec se confirmam em lote.
+- nº199: Cada família tem um arquivo de edição, o de maior área medido em pé, e só ele aceita edição no palco. Os outros arquivos seguem o layout aprovado nele, com uma escala só e o menor ajuste à vista quando uma relação se perde.
+- nº200: Na galeria, o título pode crescer mais que os outros textos quando o conteúdo cresce, até um teto a calibrar, para as versões saírem mais prontas e o trabalho do DA ser mais de confirmar do que de editar.
+- nº201: Na galeria, a foto recortada grande vira uma banda do lado em que está no KV, presa à borda em que sangra, e o conteúdo vai para o resto do formato.
+- nº202: No KV horizontal com pessoa, a galeria dos formatos verticais e quadrados ganha versões com a foto de fundo, atrás do conteúdo. Nessas versões, texto e marca sobre a foto não são falha.
+- nº203: O produto se chama Vapt, porque já existia uma solução parecida com o nome antigo. Em prosa, "Vapt", com artigo masculino; em comando e identificador, "vapt". Os jobs feitos antes da troca abrem, porque o job não guarda o nome do produto.
+- nº204: Na galeria, a arte do KV fica livre de um lado e os grafismos soltos saem, com um botão Devolver, porque a meta é a peça praticamente pronta, com o DA só confirmando.
+- nº205: Quando a folha não diz o tipo de arquivo, o DA escolhe na tela, porque sem o tipo a aprovação nunca sai e o DA não vê código nem arquivo.
+- nº206: A âncora fica numa grade 3x3, explicada e já sugerida pelo KV, porque dizer o que a âncora é e trazer o ponto provável marcado tira cliques sem mudar a derivação.
+- nº207: Deixava marcada a linha "Sem marca" quando ela era a única escolha. Foi revogada pela nº213, que tira a biblioteca de marca.
+- nº208: Dentro de um grupo de proporção, o formato muito menor que a referência fica em outra família, porque a cópia do layout com uma escala só deixaria o texto ilegível e daria retrabalho ao DA.
+- nº209: A spec, o tipo de arquivo e o giro de cada formato ficam numa tabela só no passo 1, porque um lugar só, com o estado de cada formato à vista, é mais simples que três blocos sobre o mesmo formato.
+- nº210: A barra de edição das Famílias é uma grade de blocos nomeados, com os controles alinhados no mesmo eixo, porque alinhamento e posição valem mais que os pixels de palco que a barra ocupa.
+- nº211: O tipo de arquivo e a aprovação têm botões para todos os formatos de uma vez, e o botão do render se chama "Renderizar todos", porque o lote pequeno, igual ao de cada linha, não se lia como ação para todos. O botão manda só o que muda, porque gravar a mesma escolha de novo derrubaria o render e a aprovação sem nada mudar.
+- nº212: O job começa com o que o DA tem, sem perguntar o que o Vapt já sabe: as folhas entram como vierem, e nome repetido não para o job. O DA na correria manda o que tem, e parar o job por isso é atrito sem ganho.
+- nº213: O Vapt não tem biblioteca de marca. No teste, ela não ajudou: o ganho era pequeno, e ela custava atos a mais ao DA, uma configuração a mais na instalação e muito código.
+- nº214: O texto editado fica com as cores e os estilos dos trechos do KV, palavra por palavra, como o texto digitado no Photoshop, porque o DA espera que o texto continue com a cara do KV.
+- nº215: O DA pode copiar o layout de outra família da mesma orientação como ponto de partida, com um clique para desfazer e sem ligar uma família à outra, para não refazer o trabalho de um layout já acertado.
+- nº216: A galeria corrige as regras cegas para todo KV e ganha uma versão a mais que depende do KV, porque a meta é ter versões ao menos meio prontas, que pedem só a confirmação do DA.
+- nº217: Casos da galeria fora da nº216. As regras seguem o layout feito pelo DA ou evitam que a versão a mais tome o lugar de uma versão melhor.
+- nº218: Mais casos da galeria, que seguem o que o KV mostra, e a confirmação dos jobs gravados por uma regra só, ao custo de um clique a mais por família.
+- nº219: Os elementos que o DA apagou numa família confirmada viram oferta, por clique, nas outras famílias. Nunca é automático, porque quem tira é o DA e a oferta pode piorar outra família.
+- nº220: Limitava o gancho ao território do Vapt. Foi revogada pela nº226, que tira o gancho.
+- nº221: Acelerar a galeria só vale se o resultado ficar idêntico, conferido por hash, porque uma mudança de layout escondida numa otimização seria pior que a lentidão.
+- nº222: Imagem, grafismo, forma, fundo e foto podem ser achatados e esticados; texto, marca e ícone de CTA só mudam de tamanho por igual. O DA quer deformar como no Photoshop sem distorcer a letra nem a marca do cliente.
+- nº223: Nada da biblioteca de marca fica no briefing, na tela ou nas travas, porque proteger uma pasta que o Vapt não usa custa mais do que protege.
+- nº224: Ajustava as travas do gancho para negar só o que toca o job e os atos do DA. A parte do gancho foi revogada pela nº226.
+- nº225: Na galeria, o logo guarda o lado do KV na versão centralizada, o render não faz uma arte que a entrega recusaria, e a versão com a chamada na base mantém a margem que a regular já testa.
+- nº226: O Vapt não tem gancho PreToolUse, e o sigilo de campanha cai. A agência é dona das fontes e dos PSDs, e o gancho atrapalhava o trabalho na máquina inteira sem barrar um desvio de propósito.
+- nº227: O plugin não tem ganchos, e o preparo do ambiente roda no doctor, porque o SessionStart custava tempo e contexto em toda sessão, de qualquer projeto.
+- nº228: A medida das quebras apaga a pasta inteira do perfil curto, o pacote de specs manda ao Claude só os campos que o contrato aceita, a tela recebe do servidor a folga da borda, e a versão gravada nos perfis de specs só muda quando eles são gerados de novo.
+- nº229: Há um modo de dados só, o (a), sem escolha e sem teto, porque os modos existiam por causa do sigilo, que caiu na nº226.
+- nº230: Cada exceção engolida no motor deixa uma linha de rastro, sem a mensagem dela e sem mudar nada para o DA, porque falhas sumiam sem registro, e registrar sem mudar o comportamento dá a causa da próxima falha sem arriscar o fluxo do DA.
+- nº231: Os arquivos do job têm um dono no motor, e os passos comuns das skills ficam num lugar só, `references/passos-comuns.md`, porque o mesmo arquivo do job era montado à mão em dezenas de lugares e as cópias das skills já divergiam.
+- nº232: Cada vocabulário compartilhado tem um dono no motor, porque as cópias no motor, nos esquemas e na tela já divergiam. Um teste falha se uma cópia que precisa ficar se separar.
+- nº234: Nenhum teste importa outro teste, e o apoio comum fica em `testes/apoio/`, porque mudar um teste quebrava outros e as esperas fixas deixavam a suíte lenta e instável.
+- nº235: A confirmação de família tem uma regra e um dono, `rascunho.confirmada_para`, porque as regras repetidas pesavam em toda montagem sem decidir nada.
+- nº236: O estado da tela tem uma forma declarada: o rascunho é lido uma vez, e a família é um registro só, porque cada mudança na tela pedia acertar vários caminhos e dicionários.
+- nº237: Testes de página guardam o que o DA vê, para separar a mudança de propósito da mudança sem querer.
+- nº238: Toda recusa do servidor leva um código, e a página decide por ele, porque decidir pelo texto da recusa quebraria a cada revisão de frase.
+- nº239: As contas que a página faz sem esperar o servidor moram num bloco só do `tela.js`, e um teste as compara com o motor, porque a página e o motor faziam as mesmas contas sem nada que dissesse quando se separavam.
+- nº240: A página não grava os campos que só o servidor calcula, e a confirmação de família tem um dono só, para a página não mostrar confirmada uma família que o servidor não conta.
+- nº241: O servidor manda a lista do que falta no passo 2, e o Indeterminado sem observação fica gravado e cobrado, porque a lista refeita pela página podia deixar o DA sem saída.
+- nº242: Na cópia do layout de outra família, a escala segue os dois arquivos, para cima e para baixo, porque com teto a cópia do menor para o maior chegava miúda e obrigava o DA a refazer tudo.
+- nº243: A cópia entre famílias não tem tamanho mínimo, porque do maior para o menor a imagem não perde qualidade. O que ficar pequeno demais aparece como ajuste para o DA decidir.
+- nº244: A tabela do passo 1 mostra os valores de spec na linha e confirma por linha, porque com os valores escondidos o DA confirmava sem ler.
+- nº245: A barra de edição mostra só o que vale para o elemento escolhido, a dica fica no botão e o selo diz que falta a confirmação, porque botões sem efeito e uma ajuda longa confundiam o DA.
+- nº246: Cada formato tem um estado por linha, a falha de gravação aparece só no selo, e o texto de leitura tem 13 px, porque duas etiquetas por formato e a falha em três lugares confundiam o DA.
+- nº247: A aprovação mostra a peça grande, e o passo 5 acompanha o render até o fim, porque o DA aprovava vendo a peça pequena demais e sem saber quando o trabalho tinha terminado.
+- nº248: A tela diz a verdade quando algo não vem, e cada frase aponta para a ação que resolve, porque o DA lia instruções que não resolviam e afirmações que a tela não sabia.
+- nº249: O fim do render diz tudo o que aconteceu, e a tela não mostra o que não é da família aberta, porque o fim do render contava como pronto o que não saiu e calava um formato parado.
+- nº250: O pedido de render aparece uma vez só, no fim da mensagem, porque ele saía duas ou três vezes na mesma mensagem.
+- nº251: No Cancelar com um formato parado por problema geral, a frase do formato sem arte vem logo depois da do Cancelar, para a ordem "Cancelar, sem arte, paradas" ser a mesma em todo Cancelar com formato parado (nº250).
+- nº252: Uma rede de testes guarda por sha o layout, a transformação, a geometria da edição e o texto, para mostrar qualquer byte que mude. Os shas só se regravam com o número de uma decisão.
+- nº253: A conta que leva o elemento da mestre ao formato mora num núcleo só, `vapt/layout/transformacao.py`, porque a mesma conta em vários lugares podia divergir em silêncio.
+- nº254: A geometria pura da edição mora no motor, em `vapt/layout/edicao.py`, e a tela só fala com o DA, porque a derivação não deve depender da tela para fazer conta.
+- nº255: As regras do texto que concordam moram num lugar só, `vapt/texto/regras.py`, e as cópias que divergem ficam listadas, porque a mesma regra do texto em vários lugares podia divergir em silêncio.
+- nº256: O desenho do texto mora em `vapt/texto/desenho.py`, fora do render, para a derivação não alcançar o texto passando pelo render.
+- nº257: Responde seis perguntas sobre o texto e a geometria. O palco mostra a caixa alta como o render e os invisíveis sem tinta (nº258), porque o DA via essa diferença entre a tela e o render. A medida igual ao render e a guia do arraste ficam para depois (nº279 e nº278), porque dependem de arrumar antes o estado do layout. O resto fica como está, sem ganho claro em mudar.
+- nº258: O palco mostra em maiúsculas o trecho em caixa alta, como o render, e o campo de edição guarda o texto como o Photoshop gravou, porque o DA via diferença entre a tela e o arquivo final.
+- nº259: A ordem das camadas do motor é um teste, porque um import na direção contrária passava sem aviso.
+- nº260: O pacote `vapt/base` guarda o protocolo do processo filho uma vez, só com a biblioteca padrão, porque ele estava copiado em vários lugares e o que o filho carrega primeiro precisa ficar leve.
+- nº261: A trava e o estado do job moram em `vapt/estado_do_job.py`, na camada de baixo, para que os pacotes de baixo não precisem importar o núcleo do job.
+- nº262: A invalidação da entrega mora em `vapt/arquivos_da_entrega.py`, na camada de baixo, para o job não depender de uma camada acima dele.
+- nº263: O modo envelope e o detector de segredos moram na camada de baixo, para o painel humano e a leitura de spec não importarem camadas de cima.
+- nº264: O Chromium do Playwright abre por um lançador só, com a tabela das opções de cada uso, para cada diferença de propósito ficar escrita num lugar só.
+- nº265: Uma rede de testes guarda o ritual das fases e a troca de entrada, para provar que juntar esse código num lugar só não muda o comportamento gravado.
+- nº266: Uma rede de testes guarda a regra do modo de teste em todos os pares de origem e meio que os esquemas aceitam, para provar que juntar as escritas dessa regra numa função só não muda nenhum resultado.
+- nº267: O formato derivado para pelos bloqueios do contrato da peça original, porque sem isso o master derivado saía com o linkado transparente e com material do modo de teste.
+- nº268: A troca e a remoção de entrada passam por uma cascata só, porque as duas cópias tinham de mudar juntas e nada no código dizia isso.
+- nº269: Uma função só, `vori.de_teste`, responde se o registro veio do modo de teste, porque a mesma regra estava copiada em vários módulos.
+- nº270: Uma regra só, `job.nucleo.FasesEmDia`, diz quais fases ficam em dia depois do ato do DA, porque uma cópia esquecida deixaria uma fase velha marcada em dia.
+- nº271: Specs e fontes não importam o job, porque com os dois importando um ao outro uma mudança num lado podia quebrar o outro sem a guarda de camadas acusar.
+- nº272: Uma rede de testes grava cada versão da galeria, de cada KV e formato, para provar que reorganizar a galeria não muda nada para o DA.
+- nº273: A produção passa o fundo e os esticados em toda chamada, vazios quando não há nada, para haver uma forma só de chamar a mesma função.
+- nº274: O fundo da candidata da galeria é um campo dela, gravado quando ela é gerada, e a nota prévia tem um dono só, porque refazer a conta em cada leitura espalhava cópias da mesma pergunta.
+- nº275: O layout de um membro da família nasce de um construtor só, `proposta._montar_layout`, com o campo dos esticados sempre presente, para o próximo campo do layout entrar num ponto só.
+- nº276: As versões da galeria saem de duas tabelas declaradas, a dos eixos e a dos tipos, para cada eixo e cada tipo ficarem numa entrada só.
+- nº277: A pilha da galeria é uma sequência declarada de passos, `galeria.PILHA`, porque a ordem dos passos decide o resultado.
+- nº278: A linha guia do arraste é o encaixe do motor, para o elemento não parar numa linha que a guia não mostrou.
+- nº279: A medida das quebras mede como o render, com a regra do kerning num lugar só, para a caixa validada ser a que o render desenha.
+- nº280: Nenhuma parte do motor importa uma de cima, para cada camada depender só do que muda menos.
+- nº281: O contrato do motor diz só o que vale hoje, o diário de cada versão vai para o histórico técnico, e o porquê das decisões citadas entra no repositório, porque o documento antigo era quase todo diário e quem só tem o repositório precisa ler a regra de hoje e o porquê dela.

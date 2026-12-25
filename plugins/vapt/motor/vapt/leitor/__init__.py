@@ -8,7 +8,7 @@ O processo principal nunca parseia o PSD. Ele so:
     por smart object embutido PSD/PSB, ate a profundidade maxima;
   - le e valida o que o filho gravou (estrutura/1 ou recusa/1) e monta o laudo/1 pela funcao pura do laudo.
 
-Comando (docs/m1-interfaces.md, 8.1):
+Comando (docs/contrato.md, 8.1):
     vapt ler --job <pasta>                  (fase do job: le entrada/kv.* e grava em laudo/; o envelope leva o
                                              conteudo do job depois do detector de segredos)
     vapt ler <psd> --saida <pasta>          (avulso, para a regressao; o envelope sai sem conteudo, so com

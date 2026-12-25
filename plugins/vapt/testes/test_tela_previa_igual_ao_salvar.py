@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """M7b: a previa da tela e o "Salvar e seguir" mostram e gravam o mesmo layout do formato devolvido (decisoes-v1.md,
-166, 167 e 175; docs/m1-interfaces.md, "Previa igual ao Salvar (M7b)"), escrito antes do codigo.
+166, 167 e 175; docs/contrato.md, 25.11), escrito antes do codigo.
 
 Defeito achado no D6: a tela montava a galeria para todo formato devolvido, e a derivacao so a aplicava na troca de
 orientacao e na proporcao fora da faixa. O formato devolvido pela validacao obrigatoria aparecia na tela numa versao da

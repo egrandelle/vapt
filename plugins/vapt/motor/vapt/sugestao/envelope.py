@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Envelope de saida (envelope/1): a unica coisa que o motor imprime quando chamado por skill.
 
-arquitetura-v1.md, 5.10 e 7.4; docs/m1-interfaces.md, secao 9.
+arquitetura-v1.md, 5.10 e 7.4; docs/contrato.md, secao 9.
 
 O envelope leva o comando, a fase, a situacao, o codigo, o "o que fazer", as contagens, os ids e os numeros
 do proprio motor, e o numero de segredos bloqueados (decisao 229). Quando o Resultado traz pede
