@@ -2,27 +2,36 @@
 """Os comentarios e as docstrings dizem a regra que vale e o porque dela. A historia (em que entrega entrou, quem pediu,
 em que dia, quem reviu) fica no historico tecnico, no CHANGELOG e no git.
 
-O que se le: cada comentario (o token COMMENT do tokenize) e cada docstring (pelo ast) dos arquivos de AREAS_LIMPAS. O
-texto de codigo fica de fora: uma string que nao e docstring nunca conta. Comentarios em linhas seguidas, na mesma
-coluna, sao lidos juntos, porque a frase quebra de linha. O texto e comparado sem acento.
+O que se le, nos arquivos de AREAS_LIMPAS:
+  .py    cada comentario (o token COMMENT do tokenize) e cada docstring (pelo ast);
+  .js    cada comentario de linha e de bloco;
+  .css   cada /* */ fora de aspas;
+  .html  cada <!-- -->.
+O texto de codigo fica de fora: uma string que nao e docstring, um template, uma regex literal e o texto que a pagina
+mostra nunca contam. Comentarios de linha em linhas seguidas, na mesma coluna, sao lidos juntos, porque a frase quebra
+de linha. O texto e comparado sem acento. Quem separa codigo de comentario no js, no css e no html e
+dev/so_comentarios.py, que tem a unica copia dessa regra.
 
 O que falha: as marcas de PADROES. As palavras que tambem falam do tempo da tela, do job e da execucao (hoje, agora,
 antes, novo, passa a, o numero de um passo, bug, conserto) nao falham aqui: quem revisa le essas a mao. O numero de
-decisao fica, porque aponta o porque em docs/decisoes.md.
+decisao fica, porque aponta o porque em docs/decisoes.md. Fora do .py falham tambem as marcas de
+PADROES_FORA_DO_PY: a marca numero-neutro so vale onde o test_limites a le, e ele so le .py.
 
 O que escapa: EXCECOES, cada uma com o motivo, a marca que ela libera e o trecho exato, por arquivo quando o termo so
 vale nele. A excecao que nao libera mais nada falha tambem: ela sai da lista.
 
 Como crescer: a area nova entra em AREAS_LIMPAS (uma pasta ou um arquivo). Um tipo de arquivo novo ganha em LEITORES a
 funcao que devolve as unidades dele, na forma de unidades_py. Os padroes e as excecoes valem para todos.
-Tudo e lido como texto, sem abrir o motor.
+Tudo e lido como texto, sem abrir o motor nem a pagina.
 """
 import ast
 import functools
+import importlib.util
 import io
 import os
 import re
 import tokenize
+import types
 import unicodedata
 
 import pytest
@@ -37,6 +46,7 @@ AREAS_LIMPAS = (
     'plugins/vapt/motor/vapt',
     'plugins/vapt/motor/_construcao',
     'plugins/vapt/scripts',
+    'plugins/vapt/tela',
     'dev',
 )
 PULADAS = ('__pycache__', '.pytest_cache', 'node_modules')
@@ -49,14 +59,19 @@ PADROES = (
                           r'|\(v?0\.\d{1,2}\)'
                           r'|(?<![\w.])(?:desde(?:\s+a)?|ate\s+a|na|da|vers(?:ao|oes))\s+v?0\.\d{1,2}(?!\.?\d)'
                           r'|\(v?0\.\d{1,2}[,;]\s+(?:item|decis|n\s+\d)'
-                          r'|^\s*v?0\.\d\d:',
+                          r'|^[^\S\n]*v?0\.\d\d:',
                           re.I | re.M)),
     ('marco', re.compile(r'(?<![\w.])M\d{1,2}(?:[a-z]\d?)?(?!\w)'
                          r'|(?i:\b(?:neste|[nd]?o|proximo)\s+marco\b)')),
     # a letra e o numero do item de um plano ou de uma critica, com o subitem. O D vai ate 49, porque D50 e D65 sao
-    # brancos de referencia; o A de 0 a 9 so fica de fora depois de papel ou folha
+    # brancos de referencia; o A de 0 a 9 so fica de fora depois de papel ou folha, e o P depois de Display ou DCI, os
+    # espacos de cor. O subitem de um item leva ponto, sem zero logo depois dele, e abre o parentese; o de uma decisao
+    # vem depois do numero dela, sem ponto: 229 (2)
     ('item de trabalho', re.compile(r'(?<![\w.])(?:D(?:[1-4]\d|[1-9])|[BCEFGJKQRST]\d{1,2}'
-                                    r'|(?<!papel\s)(?<!folha\s)A\d)(?:\.\d{1,2})?(?!\w|\.\d)'
+                                    r'|(?<!Display[\s-])(?<!DCI-)P\d{1,2}|(?<!papel\s)(?<!folha\s)A\d)'
+                                    r'(?:\.\d{1,2})?(?!\w|\.\d)'
+                                    r'|\bUX\s*\d|\([1-9]\.[1-9]\d?(?:(?:,|\s+e)\s+[1-9]\.[1-9]\d?)*[,;)]'
+                                    r'|(?i:\bmelhorias?\s+[a-z]?\d|\bpedidos?\s+\d{1,2}(?!\d|\.\d))'
                                     r'|(?i:\bite(?:m|ns)\s+\d+(?:\s+e\s+\d+)?\s+d[eo]s?\s+pedidos?\b)')),
     # o dia de um digito pede a palavra antes: 3/12 sozinho tambem e uma fracao
     ('data', re.compile(r'(?<![\w/.,])(?:0[1-9]|[12]\d|3[01])/(?:0[1-9]|1[0-2])(?:/\d{4})?(?![\w/])'
@@ -75,7 +90,7 @@ PADROES = (
                             # a resposta numerada de uma conversa; com tres digitos e o codigo HTTP
                             r'|\brespostas?\s+\d{1,2}(?!\d)|\bpropostas?\s+\d{2,3}\b'
                             r'|\brevis(?:ao|oes)\b'
-                            r'|\bprototipos?\b'
+                            r'|\bprototipos?\b|\bmock-?ups?\b'
                             r'|\brelatos?\s+d[eao]s?\b'
                             r'|\b(?:pergunta|passo|secao|item)\s+[a-z]?\d+\s+d[ao]\s+(?:plano|proposta)\b'
                             r'|\b(?:plano|proposta),\s+(?:pergunta|secao)\s+\d'
@@ -83,7 +98,12 @@ PADROES = (
                             r'|\bimpeccable\b', re.I)),
     ('pessoa', re.compile(r'\bduda\b', re.I)),
     ('mudanca', re.compile(r'\bpass(?:ou|aram)\s+a\b|\bdeix(?:ou|aram)\s+de\b'
-                           r'|\bdesde\s+as?\s+decis(?:ao|oes)\s+(?:n\s*o?\s*)?\d', re.I)),
+                           r'|\b(?:desde\s+as?|antes\s+das?)\s+decis(?:ao|oes)\s+(?:n\s*o?\s*)?\d', re.I)),
+)
+
+# as marcas que so falham fora do .py, onde nenhuma guarda le
+PADROES_FORA_DO_PY = (
+    ('numero-neutro', re.compile(r'\bnumero-neutro\b', re.I)),
 )
 
 # (nome, padrao que ela libera, {arquivo a partir da raiz: regex do trecho}, motivo). O arquivo '' vale para todos. So
@@ -128,6 +148,9 @@ EXCECOES = (
     ('marcador do JPEG', 'item de trabalho',
      {MOTOR + 'specs/validar.py': r'\(C4,\s+C8\s+e\s+CC\b'},
      'sao os bytes do marcador no arquivo'),
+    ('tecla F2', 'item de trabalho',
+     {'plugins/vapt/tela/tela.js': r'\ba\s+tecla\s+F2\b'},
+     'e o nome da tecla do teclado que abre o texto no palco'),
     ('revisao do Chromium', 'processo',
      {MOTOR + 'chromium/__init__.py': r'headless\s+shell\s+da\s+revisao\s+que\s+a\s+versao\s+fixada\s+do\s+Playwright'
                                       r'|\(revisao,\s+versao\s+do\s+navegador\)|\bpasta\s+da\s+revisao,\s+por\s+sistema'
@@ -179,23 +202,86 @@ def unidades_py(fonte):
                 # o que vem depois da docstring na mesma linha e comentario ou codigo, e nao entra nela
                 trecho[-1] = trecho[-1].encode('utf-8')[:p.end_col_offset].decode('utf-8')
                 saida.append((p.lineno, '\n'.join(trecho)))
-    bloco = None
+    comentarios = []
     for t in tokenize.generate_tokens(io.StringIO(fonte).readline):
-        if t.type != tokenize.COMMENT:
-            continue
-        linha, coluna = t.start
-        texto = re.sub(r'^#+', '', t.string)
-        sozinho = not t.line[:coluna].strip()
-        if bloco and sozinho and coluna == bloco['coluna'] and linha == bloco['linha'] + len(bloco['textos']):
-            bloco['textos'].append(texto)
-            continue
-        bloco = {'linha': linha, 'coluna': coluna, 'textos': [texto]}
-        saida.append(bloco)
-    return sorted((u['linha'], '\n'.join(u['textos'])) if isinstance(u, dict) else u for u in saida)
+        if t.type == tokenize.COMMENT:
+            linha, coluna = t.start
+            comentarios.append((linha, coluna, not t.line[:coluna].strip(), re.sub(r'^#+', '', t.string)))
+    return sorted(saida + _juntar(comentarios))
+
+
+def _juntar(comentarios):
+    """[(linha do comeco, texto)] dos comentarios de linha, cada um (linha, coluna, sozinho na linha, texto). O que vem
+    sozinho logo abaixo do outro, na mesma coluna, continua o texto dele."""
+    blocos = []
+    for linha, coluna, sozinho, texto in comentarios:
+        if blocos and sozinho and (linha, coluna) == (blocos[-1][0] + len(blocos[-1][2]), blocos[-1][1]):
+            blocos[-1][2].append(texto)
+        else:
+            blocos.append((linha, coluna, [texto]))
+    return [(linha, '\n'.join(textos)) for linha, _coluna, textos in blocos]
+
+
+@functools.cache
+def _leitor_da_pagina():
+    """O modulo dev/so_comentarios.py, aberto pelo caminho: dev/ nao e pacote. Abrir so define funcoes."""
+    spec = importlib.util.spec_from_file_location('so_comentarios_da_guarda', RAIZ / 'dev' / 'so_comentarios.py')
+    modulo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modulo)
+    return modulo
+
+
+def _linhas_do_bloco(corpo):
+    """O texto de um comentario de bloco, sem o * que pode abrir cada linha."""
+    return re.sub(r'(?m)^[ \t]*\*+', '', corpo)
+
+
+def unidades_js(fonte):
+    """unidades_py do js: cada bloco /* */ e cada grupo de // seguidos, sem as marcas de comentario."""
+    tokens, comentarios = _leitor_da_pagina().tokens_js(fonte)
+    # os tokens e os comentarios andam juntos pela fonte: o mesmo texto dentro de uma string nao engana a posicao
+    vao, i, fila, blocos, linhas = re.compile(r'[\s\ufeff]*'), 0, list(reversed(comentarios)), [], []
+    for token in [valor for _tipo, valor in tokens] + ['']:
+        i = vao.match(fonte, i).end()
+        while fonte.startswith(('//', '/*'), i):
+            texto, linha = fila.pop(), fonte.count('\n', 0, i) + 1
+            comeco = fonte.rfind('\n', 0, i) + 1
+            if texto.startswith('//'):
+                linhas.append((linha, i - comeco, not fonte[comeco:i].strip(), re.sub(r'^/+', '', texto)))
+            else:
+                blocos.append((linha, _linhas_do_bloco(texto[2:-2])))
+            i = vao.match(fonte, i + len(texto)).end()
+        i += len(token)
+    assert not fila, 'comentario do js sem lugar na fonte: %r' % fila[-1]
+    return sorted(blocos + _juntar(linhas))
+
+
+def _unidades_marcadas(fonte, resto, comentarios, abre, fecha):
+    """unidades_py do css e do html. resto: a fonte sem os comentarios. A marca de abrir que tambem esta no resto e
+    texto entre aspas."""
+    saida, i, tirado = [], 0, 0
+    for texto in comentarios:
+        i = fonte.index(abre, i)
+        while resto.startswith(abre, i - tirado):
+            i = fonte.index(abre, i + len(abre))
+        saida.append((fonte.count('\n', 0, i) + 1, _linhas_do_bloco(texto[len(abre):-len(fecha)])))
+        i += len(texto)
+        tirado += len(texto)
+    return saida
+
+
+def unidades_css(fonte):
+    """unidades_py do css: cada /* */ fora de aspas."""
+    return _unidades_marcadas(fonte, *_leitor_da_pagina().sem_comentario_css(fonte), '/*', '*/')
+
+
+def unidades_html(fonte):
+    """unidades_py do html: cada <!-- -->."""
+    return _unidades_marcadas(fonte, *_leitor_da_pagina().sem_comentario_html(fonte), '<!--', '-->')
 
 
 # a extensao do arquivo -> a funcao que devolve as unidades dele
-LEITORES = {'.py': unidades_py}
+LEITORES = {'.py': unidades_py, '.js': unidades_js, '.css': unidades_css, '.html': unidades_html}
 
 
 def arquivos_da_area(area):
@@ -218,6 +304,11 @@ def _excecoes_do_arquivo(arquivo):
             for onde, rx in trechos.items() if onde in ('', arquivo)]
 
 
+def _padroes_do_arquivo(arquivo):
+    """PADROES e, fora do .py, as marcas que so o .py pode levar. Sem arquivo, vale a regra do .py."""
+    return PADROES + (PADROES_FORA_DO_PY if os.path.splitext(arquivo)[1] not in ('', '.py') else ())
+
+
 def historia(unidades, arquivo='', usadas=None):
     """[(linha, padrao, marca, trecho)] de cada marca de historia fora das excecoes. unidades: a saida de um leitor;
     usadas: um conjunto que recebe a chave de cada excecao que liberou uma marca."""
@@ -226,7 +317,7 @@ def historia(unidades, arquivo='', usadas=None):
         texto = sem_acento(original)
         livres = [(chave, padrao, m.span()) for chave, padrao, rx in _excecoes_do_arquivo(arquivo)
                   for m in rx.finditer(texto)]
-        for nome, rx in PADROES:
+        for nome, rx in _padroes_do_arquivo(arquivo):
             for m in rx.finditer(texto):
                 liberam = [chave for chave, padrao, (a, b) in livres
                            if padrao == nome and a <= m.start() and m.end() <= b]
@@ -240,8 +331,14 @@ def historia(unidades, arquivo='', usadas=None):
 
 
 def historia_do_arquivo(arquivo, fonte, usadas=None):
-    """historia() da fonte de um arquivo, com o leitor da extensao dele."""
-    return historia(LEITORES[os.path.splitext(arquivo)[1]](fonte), arquivo, usadas)
+    """historia() da fonte de um arquivo, com o leitor da extensao dele. O erro de leitura diz qual e o arquivo, porque
+    a varredura le todas as areas de uma vez."""
+    try:
+        unidades = LEITORES[os.path.splitext(arquivo)[1]](fonte)
+    except Exception as erro:
+        erro.add_note('o arquivo que nao abriu: ' + arquivo)
+        raise
+    return historia(unidades, arquivo, usadas)
 
 
 @functools.cache
@@ -337,6 +434,17 @@ def _padroes_em(comentario, arquivo=''):
     ('# C13.2', ['item de trabalho']),
     ('# G4 do plano', ['item de trabalho']),
     ('# n 216, item 11 dos pedidos', ['item de trabalho']),
+    ('# (P1) a sangria', ['item de trabalho']),
+    ('# (UX 1) o aviso', ['item de trabalho']),
+    ('# (4.10) a proposta', ['item de trabalho']),
+    ('# (3.1 e 3.2) a legenda', ['item de trabalho']),
+    ('# (4.3, a galeria) o selo', ['item de trabalho']),
+    ('# (4.3; a galeria) o selo', ['item de trabalho']),
+    ('# melhoria t4: a barra em blocos', ['item de trabalho']),
+    ('# Melhoria t4: a barra em blocos', ['item de trabalho']),
+    ('# o giro em lote (pedido 3)', ['item de trabalho']),
+    ('# os pedidos 2 e 3', ['item de trabalho']),
+    ('# o giro veio do pedido 3.', ['item de trabalho']),
     # data
     ('# 03/12: o formato que o preparo deixou fora', ['data']),
     ('# (decisao n 226, 03/12/2026: a trava saiu)', ['data']),
@@ -371,6 +479,9 @@ def _padroes_em(comentario, arquivo=''):
     ('# o rascunho de antes desta revisao', ['processo']),
     ('# o preso (revis\u00e3o dos becos)', ['processo']),
     ('# Origem: o prot\u00f3tipo da galeria', ['processo']),
+    ('# a lupa no campo, como no mockup 03', ['processo']),
+    ('# o tom do Mockup', ['processo']),
+    ('# os mock-ups da barra', ['processo']),
     ('# o relato do KV de teste', ['processo']),
     ('# achado do Impeccable', ['processo']),
     ('# a distancia (pergunta 10 do plano)', ['processo']),
@@ -384,6 +495,8 @@ def _padroes_em(comentario, arquivo=''):
     ('# os pacotes deixaram de levar o texto', ['mudanca']),
     ('# a pagina deixou de ler a tabela', ['mudanca']),
     ('# desde a decisao 199, o DA edita so o arquivo de edicao', ['mudanca']),
+    ('# antes da decisao 209, pulava o igual', ['mudanca']),
+    ('# antes das decisoes 209 e 210', ['mudanca']),
     # a marca quebrada entre duas linhas do comentario
     ('# a conferencia pede ajuste (revisao\n# da fase D)', ['processo']),
     ('# a pagina deixou\n# de ler a tabela', ['mudanca']),
@@ -405,7 +518,11 @@ def test_recusa_a_historia(comentario, padroes):
     '# decisoes-v1.md, 29/10, 8',
     '# `decisoes-v1.md`, 01/11, 36',
     '# o papel A4 e a folha A3',
-    '# o branco D50 do perfil',
+    '# o branco D50 do perfil e o espaco Display P3, Display-P3 ou DCI-P3',
+    '# decisoes 190, 192 e 229 (2); n 225 (b); arquitetura-v1.md, 4.10 e 9.6',
+    '# o contraste (4.5:1), (4,5 vezes) e a escala 0.95; o pedido 403, o corpo pedido 12.5 e a melhoria',
+    '# a tolerancia (1.0, derivacao.enquadramento)',
+    '# antes da decisao do DA',
     '# a resposta 204 e a resposta 403',
     '# o elemento leva 3 copias; cada entrega e o lote a confirmar',
     '# de 1/10 da largura a 3/12; em 1/12 da altura',
@@ -430,6 +547,91 @@ def test_aceita_o_que_vale_hoje(comentario):
     assert _padroes_em(comentario) == []
 
 
+def _padroes_na_pagina(extensao, fonte):
+    return sorted({a[1] for a in historia_do_arquivo('plugins/vapt/tela/tela' + extensao, fonte)})
+
+
+@pytest.mark.parametrize('extensao, fonte, padroes', [
+    # js: a linha, o bloco e o comentario depois do codigo
+    ('.js', '// F8 (T4): a falha', ['item de trabalho']),
+    ('.js', '// M7b, D1', ['item de trabalho', 'marco']),
+    ('.js', '// F4 da critica de 10/12 (4.3): a legenda', ['data', 'item de trabalho', 'processo']),
+    ('.js', '// a escolha (relato do KV A)', ['processo']),
+    ('.js', '// tira a copia (resposta 2 do Duda)', ['pessoa', 'processo']),
+    ('.js', '// a revis\u00e3o da barra', ['processo']),
+    ('.js', 'x = 1; // 0.9.2 (B6): a janela estreita', ['item de trabalho', 'versao']),
+    ('.js', 'x = 1; /* a janela (M7b) */ y = 2;', ['marco']),
+    ('.js', '/*\n   a janela\n   (M7b)\n*/', ['marco']),
+    ('.js', '/** 0.47: a janela */', ['versao']),
+    ('.js', '/* a janela\n * 0.47: a outra\n */', ['versao']),
+    # js: a marca partida entre duas linhas
+    ('.js', '  // o corte fica a vista (fase\n  // D)', ['processo']),
+    ('.js', 'x = 1; // a pagina deixou\n       // de ler a tabela', ['mudanca']),
+    ('.js', '/* a pagina deixou\n   de ler a tabela */', ['mudanca']),
+    ('.js', '/*\n * a pagina deixou\n * de ler a tabela\n */', ['mudanca']),
+    # js: o comentario depois de string, regex literal, template e divisao com barra
+    ('.js', "x = 'a // b'; // M7b", ['marco']),
+    ('.js', 'x = "a /* b"; // M7b', ['marco']),
+    ('.js', "x = 'a\\'// b'; // M7b", ['marco']),
+    ('.js', "x = /[/]'/; // M7b", ['marco']),
+    ('.js', 'x = /a\\/\\/"b/.test(y); // M7b', ['marco']),
+    ('.js', 'x = a / b; // M7b / c', ['marco']),
+    ('.js', 'x = (a) / 2 / 1; // M7b', ['marco']),
+    ('.js', "x = `a ${{k: '}'}.k /* M7b */} // b`;", ['marco']),
+    ('.js', 'x = `a ${`b ${1} // c`} d`; // M7b', ['marco']),
+    # css
+    ('.css', '/* F8 (T6): o menor texto */', ['item de trabalho']),
+    ('.css', 'a { margin: 0; /* 0.13.0 (P3): a frase */ }', ['item de trabalho', 'versao']),
+    ('.css', '/* a barra segue\n   igual (revisao\n   da fase D) */', ['processo']),
+    ('.css', '/* a barra deixou\n * de encolher */', ['mudanca']),
+    ('.css', '/* a revis\u00e3o da barra */', ['processo']),
+    ('.css', '/* o fio do rodape, como no mockup */', ['processo']),
+    ('.css', '[title="/*"] { margin: 0; } /* M7b */', ['marco']),
+    ('.css', 'a { content: "\\"/*"; } /* M7b */', ['marco']),
+    ('.css', "a { content: '\"'; } /* M7b */ b { content: '\"'; }", ['marco']),
+    # html
+    ('.html', '<!-- F7 (4.9): a vista -->', ['item de trabalho']),
+    ('.html', '<p title="dica">Texto</p><!--M7b-->', ['marco']),
+    ('.html', '<!--0.47: a vista-->', ['versao']),
+    ('.html', '<p>\n  <!-- a barra deixou\n       de encolher -->\n</p>', ['mudanca']),
+    # a marca que so o .py pode levar
+    ('.js', 'const A = 11; // numero-neutro: px da tela', ['numero-neutro']),
+    ('.js', '// N\u00famero-neutro: a coluna', ['numero-neutro']),
+    ('.css', 'a { top: 11px; } /* numero-neutro: px da tela */', ['numero-neutro']),
+    ('.html', '<!-- n\u00famero-neutro: a coluna -->', ['numero-neutro']),
+])
+def test_recusa_a_historia_na_pagina(extensao, fonte, padroes):
+    assert _padroes_na_pagina(extensao, fonte + '\n') == padroes
+
+
+@pytest.mark.parametrize('extensao, fonte', [
+    ('.js', '// decisao 215: o passo 3 volta com a familia de antes, n 229 (2)'),
+    ('.js', '// a pagina deixou\nx = 1;\n// de ler a tabela'),
+    ('.js', '// a pagina deixou\n\n// de ler a tabela'),
+    ('.js', '// a pagina deixou\n  // de ler a tabela'),
+    ('.js', 'x = 1; // a pagina deixou\ny = 2; // de ler a tabela'),
+    ('.js', 'x = "// M7b"; y = \'/* Duda */\'; z = "a\\"// 0.9.6";'),
+    ('.js', 'x = /\\/\\/ M7b/; y = /[/] \\/* Duda/g;'),
+    ('.js', 'if (a) /[//] M7b/.test(b);'),
+    ('.js', 'x = `a \\`// M7b`;'),
+    ('.js', 'x = `// M7b ${a / 2} /* Duda */ ${`// 0.9.6`} // F8`;'),
+    ('.js', 'x = a / M7 / F8;'),
+    ('.js', 'const M7b = "numero-neutro: Duda";'),
+    ('.css', '.M7b { content: "/* Duda */"; } /* o acento */ [title=\'/* 0.9.6 */\'] { margin: 0; }'),
+    ('.css', '/* o cinza sobre o chip, com 4,41:1 */ .F8 { margin: 0; }'),
+    ('.html', '<p title="M7b">Duda, 0.9.6 e F8 (T4)</p> <!-- a vista --> <p>numero-neutro</p>'),
+])
+def test_aceita_o_que_vale_hoje_na_pagina(extensao, fonte):
+    assert _padroes_na_pagina(extensao, fonte + '\n') == []
+
+
+def test_o_numero_neutro_vale_so_no_py():
+    assert _padroes_em('X = 11  # numero-neutro: a coluna do cabecalho', MOTOR + 'limites.py') == []
+    assert _padroes_em('X = 11  # numero-neutro: a coluna do cabecalho') == []
+    assert [a[:3] for a in historia_do_arquivo('plugins/vapt/tela/tela.js', 'x = 1;\n// numero-neutro: px\n')] == [
+        (2, 'numero-neutro', 'numero-neutro')]
+
+
 def test_a_excecao_vale_so_no_arquivo_e_no_trecho_dela():
     familia, laudo = MOTOR + 'derivacao/familia.py', MOTOR + 'laudo/regras.py'
     assert _padroes_em('# no empate, F1, F2, F3', familia) == []
@@ -447,6 +649,20 @@ def test_a_excecao_vale_so_no_arquivo_e_no_trecho_dela():
     chromium = MOTOR + 'chromium/navegador.py'
     assert _padroes_em('# o Chromium com janela da mesma revisao', chromium) == []
     assert _padroes_em('# o perfil da tela (revisao)', chromium) == ['processo']
+
+
+@pytest.mark.parametrize('extensao, fonte, achados', [
+    ('.js', '// o duplo clique, a tecla F2 ou Enter abre o texto', []),
+    ('.js', '/* o duplo clique ou a tecla\n   F2 abre o texto */', []),
+    ('.js', '// F2 (T3): a dica do passo 2', ['F2', 'T3']),
+    ('.js', '// F2 (0): a fala do DA', ['F2']),
+    ('.js', '// a tecla F2 (T3)', ['T3']),
+    ('.js', '// a tecla F20 e a tecla F3', ['F20', 'F3']),
+    ('.css', '/* a tecla F2 */', ['F2']),
+])
+def test_a_tecla_f2_passa_so_com_o_nome_de_tecla(extensao, fonte, achados):
+    assert [a[1:3] for a in historia_do_arquivo('plugins/vapt/tela/tela' + extensao, fonte + '\n')] == [
+        ('item de trabalho', marca) for marca in achados]
 
 
 def test_a_excecao_libera_so_o_padrao_dela(monkeypatch):
@@ -472,3 +688,68 @@ def test_o_leitor_separa_comentario_docstring_e_texto_de_codigo():
              'a = 1  # um\nb = 2  # dois\n       # tres\n')
     assert unidades_py(fonte) == [(1, ' depois'), (1, '"""modulo"""'), (2, ' um\n dois'), (5, ' outro'), (6, ' fim'),
                                   (7, ' solto'), (9, '    "doc"'), (13, ' um'), (14, ' dois\n tres')]
+
+
+@pytest.mark.parametrize('extensao, fonte, achados', [
+    ('.js', "x = '// M7b'; // M7b\n/* a\n * b (0.9.6,\n * F8) */\ny = `\n\n`; // c\n     // (Duda)\n",
+     [(1, 'marco', 'M7b'), (3, 'versao', '0.9.6'), (4, 'item de trabalho', 'F8'), (8, 'pessoa', 'Duda')]),
+    ('.js', '/*\n\n   0.47: a janela (fase\n   D) */\n', [(3, 'processo', 'fase D'), (3, 'versao', '0.47:')]),
+    ('.css', '[title="/* M7b */"] {\n  margin: 0;\n}\n/* M7b */\n\n/* a\n   b (F8) */\n',
+     [(4, 'marco', 'M7b'), (7, 'item de trabalho', 'F8')]),
+    ('.html', '<p>M7b</p>\n<!-- a -->\n<!-- a\n\n  b (M7b) --><!-- F8 -->\n',
+     [(5, 'item de trabalho', 'F8'), (5, 'marco', 'M7b')]),
+])
+def test_o_achado_diz_a_linha_na_pagina(extensao, fonte, achados):
+    assert [a[:3] for a in historia_do_arquivo('plugins/vapt/tela/tela' + extensao, fonte)] == achados
+
+
+def test_o_leitor_do_js_separa_comentario_e_codigo():
+    fonte = ("'use strict'; // um\n              // dois\n  // tres\n  // quatro\n\n  // cinco\n"
+             "x = '// seis'; /* seis */ // sete\n/** oito\n  * nove\n  dez */\nr = /[/*]'/; y = a / b; // onze\n"
+             "t = `// a ${ {k: '}'}.k /* doze */ } ${`// b`} // c`;\n/* treze */ // quatorze\n/**/\n/// quinze")
+    assert unidades_js(fonte) == [
+        (1, ' um\n dois'), (3, ' tres\n quatro'), (6, ' cinco'), (7, ' seis '), (7, ' sete'),
+        (8, ' oito\n nove\n  dez '), (11, ' onze'), (12, ' doze '), (13, ' quatorze'), (13, ' treze '), (14, ''),
+        (15, ' quinze')]
+    assert unidades_js('\ufeff// um\n\tx = 1;\t// dois\n// tres\n// quatro\n// cinco\n/*** seis\n\n * sete */') == [
+        (1, ' um'), (2, ' dois'), (3, ' tres\n quatro\n cinco'), (6, ' seis\n\n sete ')]
+
+
+def test_o_comentario_sem_lugar_na_fonte_derruba_o_leitor(monkeypatch):
+    leitor = types.SimpleNamespace(tokens_js=lambda _fonte: ([], ['// um', '// M7b']))
+    monkeypatch.setitem(globals(), '_leitor_da_pagina', lambda: leitor)
+    with pytest.raises(AssertionError, match='sem lugar na fonte.*M7b'):
+        unidades_js('// um\n')
+
+
+def test_o_erro_de_leitura_diz_o_arquivo():
+    with pytest.raises(Exception) as erro:
+        historia_do_arquivo('plugins/vapt/tela/tela.js', "x = 'sem fim\n")
+    assert erro.value.__notes__ == ['o arquivo que nao abriu: plugins/vapt/tela/tela.js']
+
+
+def test_o_leitor_do_css_separa_comentario_e_codigo():
+    fonte = ('/* um */\na { content: "/* um */ \\" /* dois */"; } /* um */\n/* dois\n * tres\n   quatro */\n'
+             "b/**/.c { content: '/* cinco */' } /* cinco *//* seis */\n")
+    assert unidades_css(fonte) == [(1, ' um '), (2, ' um '), (3, ' dois\n tres\n   quatro '), (6, ''), (6, ' cinco '),
+                                   (6, ' seis ')]
+    assert unidades_css('/* um\n/* dois */ /* tres */\na { content: "/* quatro */"; }\n/* quatro */') == [
+        (1, ' um\n/* dois '), (2, ' tres '), (4, ' quatro ')]
+
+
+def test_o_leitor_do_html_separa_comentario_e_texto():
+    fonte = '<!doctype html>\n<p title="a -- b">um</p><!-- um --><!--dois-->\n<!-- tres\n\n     quatro > -->\n<b>-->'
+    assert unidades_html(fonte) == [(2, ' um '), (2, 'dois'), (3, ' tres\n\n     quatro > ')]
+
+
+def test_a_pagina_inteira_e_lida_e_cada_comentario_esta_na_linha_dele():
+    assert 'plugins/vapt/tela' in AREAS_LIMPAS
+    pagina = arquivos_da_area('plugins/vapt/tela')
+    assert {os.path.splitext(a)[1] for a in pagina} == {'.js', '.css', '.html'}
+    for arquivo in pagina:
+        fonte = (RAIZ / arquivo).read_text(encoding='utf-8')
+        unidades, linhas = LEITORES[os.path.splitext(arquivo)[1]](fonte), fonte.split('\n')
+        assert unidades, arquivo
+        for linha, texto in unidades:
+            for k, parte in enumerate(texto.split('\n')):
+                assert parte in linhas[linha - 1 + k], '%s:%d' % (arquivo, linha + k)

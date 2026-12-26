@@ -1,50 +1,59 @@
 'use strict';
-/* Tela de briefing do Vapt, so de leitura (M7a0, redesenho de 05/11).
-   Regras: todo texto do job entra por textContent; posicao e tamanho pelo CSSOM; nada de pedido fora de 'self'.
-   O palco usa coordenadas em pixel real da composicao; a escala muda so a exibicao. Cada palco abre em Ajustar (a
-   composicao inteira na area, maior ou menor que 1:1); 1:1, Afastar e Aproximar valem ate trocar de formato.
-   As abas de composicao sao miniaturas do mesmo modelo do palco, uma por grupo de proporcao parecida (revisao da
-   decisao 163). O formato que a derivacao devolve mostra as versoes da galeria do motor ao lado do palco (decisao 164
-   e notas de 05/11), a primeira ja escolhida. O texto da moldura nunca leva identificador do motor: tudo passa pelos
-   mapas abaixo.
-   M7a, fatia 1: quando a pagina chega com o token da meta dsd-csrf, a escolha de versao que o DA clica vai ao rascunho
-   do job (decisao 167), gravado depois de o DA parar de clicar pela espera que o servidor manda; sem o token a tela
-   continua so para ver. Todo botao com data-ato pede ao servidor um pedido de uso unico e abre a confirmacao na
-   propria janela, com as duas respostas sem nada marcado e o foco no titulo (Enter nao confirma; Esc cancela);
-   so o Confirmar manda o ato. Toda escrita leva o cabecalho X-Vapt-CSRF.
-   M7a, fatia 2: o passo 1 tem as decisoes do DA em botoes (decisao 159): o arquivo de cada linkado, entre os
-   candidatos do motor, e cada valor de spec que espera confirmacao. Cada botao leva o ato e os dados dele; depois do Confirmar a tela pede o estado de novo
-   e redesenha o passo 1 e a lista do que falta. O que ainda nao tem botao aparece como bloqueio em texto simples.
-   M7a, fatia 3: o passo 2 (Funcoes) e o Design system guardam as escolhas do DA no rascunho (vapt/tela/funcoes.py):
-   a funcao por pasta ou por camada (a da pasta passa para dentro; a da camada vale sobre ela), a decisao das camadas
-   cobertas no KV e a regra de escala e a ancora de cada funcao. Nada vem marcado: as opcoes sao as do esquema do
-   briefing, mandadas pelo motor, e a funcao do briefing de teste nunca aparece como escolha. A heranca e a lista do que
-   falta seguem a do motor (resolver e pendencias). Indeterminado vai ao rascunho mesmo sem a observacao, e a falta
-   dela entra na lista do passo 2. Com a pagina parada, essa lista vem do servidor (estado.passo_2).
-   M7a, fatia 4: a composicao e editada por familia, nunca peca a peca (decisoes 167 a 171). No palco, cada elemento
-   e um botao: arrastar move, os cantos escalam por igual, a barrinha do meio de cada borda achata ou estica um lado
-   so (0.20.0, decisao 222: so imagem, grafismo, fundo e foto, um elemento por vez), as setas movem 1 px (Shift,
-   10 px), mais e menos escalam, Delete apaga; a barra embaixo do palco tem Diminuir, Aumentar, o campo Tamanho (M7b,
-   D3: a porcentagem sobre o tamanho antes das edicoes; com o elemento esticado, a linha do escolhido diz a largura e a
-   altura e tem "Voltar a proporcao"), Editar texto, Apagar e Desfazer. Durante o arraste so o no
-   arrastado muda (transform), com uma linha discreta quando uma borda ou um centro encosta no de outro elemento; ao
-   soltar, a edicao vai ao motor (/api/familia/previa), que a leva a cada arquivo da familia e alinha o mexido; o que o
-   DA nao mexeu fica parado (0.9.5). O palco e as miniaturas de cada arquivo voltam desenhados. As edicoes e a versao ficam no
-   rascunho; "Confirmar familia" e um ato da janela, com a confirmacao nela, e mexer depois volta a pedir a
-   confirmacao. O texto editado vale so na familia (decisao 171), menos quando o DA copia o layout de outra familia
-   (decisao 215: o texto copiado vira edicao desta), e a recusa do motor aparece no proprio editor.
-   M7b, D5: o piso de escala ou de distancia que o elemento mexido pelo DA fura vem da previa em decisoes_do_da e sai
-   com a marca discreta "Decisão do DA", com o valor no texto; "Pede ajuste" fica para o que o DA nao decidiu.
-   Revisao do M7a: o passo 1 tem duas escolhas do DA que vao ao rascunho, sem nada marcado: a prancheta de onde a peca
-   sai (so no PSD com pranchetas, com a previa de cada uma) e o giro de cada formato (o quarto de volta pede o
-   sentido; o que a folha diz do giro aparece so como referencia). As duas mudam o layout: as familias voltam a pedir
-   confirmacao e o passo 3 e montado de novo. Os avisos do servidor (o briefing salvo de outra versao do PSD ou das
-   specs, e a tela que nao conseguiu se atualizar) ficam numa faixa logo abaixo do topo. */
+/* Tela de briefing do Vapt.
+
+   Seguranca: todo texto do job entra por textContent; posicao e tamanho pelo CSSOM; nada de pedido fora de 'self'. Toda
+   escrita leva o cabecalho X-Vapt-CSRF, com o token da meta dsd-csrf; sem o token a tela e so para ver. Todo botao com
+   data-ato pede ao servidor um pedido de uso unico e abre a confirmacao na propria janela, com as duas respostas sem
+   nada marcado e o foco no titulo (Enter nao confirma; Esc cancela); so o Confirmar manda o ato. O texto da moldura
+   nunca leva identificador do motor: tudo passa pelos mapas abaixo.
+
+   Palco: usa coordenadas em pixel real da composicao; a escala muda so a exibicao. Cada palco abre em Ajustar (a
+   composicao inteira na area, maior ou menor que 1:1); 1:1, Afastar e Aproximar valem ate trocar de formato. As abas
+   de composicao sao miniaturas do mesmo modelo do palco, uma por grupo de proporcao parecida (decisao 163). O formato
+   que a derivacao devolve mostra as versoes da galeria do motor ao lado do palco (decisao 164) e abre na versao que o
+   DA escolheu; sem escolha, na primeira que nao pede ajuste, ou na primeira de todas quando todas pedem. A que a tela
+   abre sozinha so conta como escolha quando o DA clica nela ou a edita.
+
+   Rascunho: a versao, as edicoes e as outras escolhas do DA que nao sao ato vao ao rascunho do job (decisao 167),
+   gravado depois de o DA parar de clicar pela espera que o servidor manda.
+
+   Passo 1: as decisoes do DA em botoes de ato (decisao 159): o arquivo de cada linkado, entre os candidatos do motor,
+   cada valor de spec que espera confirmacao, o tipo de arquivo que a folha nao diz, os formatos digitados e o texto
+   como imagem. Cada botao leva o ato e os dados dele (o dos formatos digitados le o campo na hora do clique); depois
+   do Confirmar a tela pede o estado de novo e redesenha o passo 1 e a lista do que falta. O que nao tem botao aparece
+   como bloqueio em texto simples. Duas escolhas vao ao rascunho, sem nada marcado: a prancheta de onde a peca sai (so
+   no PSD com pranchetas ou com pastas do topo que valem como quadro, com a previa de cada uma) e o giro de cada
+   formato (o quarto de volta pede o sentido; o que a folha diz do giro aparece so como referencia). As duas mudam o
+   layout: as familias voltam a pedir confirmacao e o passo das Familias e montado de novo.
+
+   Funcoes e Design system: guardam as escolhas do DA no rascunho (vapt/tela/funcoes.py): a funcao por pasta ou por
+   camada (a da pasta passa para dentro; a da camada vale sobre ela), a decisao das camadas cobertas no KV e a regra de
+   escala e a ancora de cada funcao. Nada vem marcado: as opcoes sao as do esquema do briefing, mandadas pelo motor, e a
+   funcao do briefing de teste nunca aparece como escolha. A heranca e a lista do que falta seguem a do motor (resolver
+   e pendencias). Indeterminado vai ao rascunho mesmo sem a observacao, e a falta dela entra na lista do passo 2. Com a
+   pagina parada, essa lista vem do servidor (estado.passo_2).
+
+   Edicao: a composicao e editada por familia, nunca peca a peca (decisoes 167 a 171). No palco, cada elemento e um
+   botao: arrastar move, os cantos escalam por igual, a barrinha do meio de cada borda achata ou estica um lado so
+   (decisao 222: so imagem, grafismo, forma, fundo e foto, um elemento por vez), as setas movem 1 px (Shift, 10 px),
+   mais e menos escalam, Delete apaga; a barra embaixo do palco tem Diminuir, Aumentar, o campo Tamanho (a porcentagem
+   sobre o tamanho antes das edicoes; com o elemento esticado, a linha do escolhido diz a largura e a altura e tem
+   "Voltar a proporcao"), Editar texto, Apagar e Desfazer. Durante o arraste so o no arrastado muda (transform), com uma
+   linha discreta quando uma borda ou um centro encosta no de outro elemento; ao soltar, a edicao vai ao motor
+   (/api/familia/previa), que a leva a cada arquivo da familia e alinha o mexido; o que o DA nao mexeu fica parado. O
+   palco e as miniaturas de cada arquivo voltam desenhados. "Confirmar familia" e um ato da janela, com a confirmacao
+   nela, e mexer depois volta a pedir a confirmacao. O texto editado vale so na familia (decisao 171), menos quando o DA
+   copia o layout de outra familia (decisao 215: o texto copiado vira edicao desta), e a recusa do motor aparece no
+   proprio editor. O piso de escala ou de distancia que o elemento mexido pelo DA fura vem da previa em decisoes_do_da
+   e sai com a marca discreta "Decisão do DA", com o valor no texto; "Pede ajuste" fica para o que o DA nao decidiu.
+
+   Avisos: os do servidor (a tela que nao conseguiu se atualizar, o render que a janela anterior deixou pela metade e o
+   briefing salvo de outra versao do PSD ou das specs) ficam numa faixa logo abaixo do topo. */
 (function () {
   const raiz = document.documentElement;
-  /* 0.25.0 (decisao 232): os rotulos, os codigos e os textos que a tela divide com o Vapt chegam na meta
-     vapt-vocabulario, que o servidor preenche uma vez ao abrir (vapt/tela/vocabulario_da_pagina.py). Sem ela a tela
-     para antes de montar qualquer coisa */
+  /* decisao 232: os rotulos, os codigos e os textos que a tela divide com o Vapt chegam na meta vapt-vocabulario, que
+     o servidor preenche uma vez ao abrir (vapt/tela/vocabulario_da_pagina.py). Sem ela a tela para antes de montar
+     qualquer coisa */
   const metaVoc = document.querySelector('meta[name="vapt-vocabulario"]');
   let V = null;
   try { V = JSON.parse(metaVoc ? metaVoc.content : ''); } catch (e) { V = null; }
@@ -130,7 +139,7 @@
       });
       return out;
     }
-    // os elementos que a edicao mexe: o grupo (M7b, D1) ou o elemento so
+    // os elementos que a edicao mexe: o grupo ou o elemento so
     function membros(e) { return e.elementos || [e.elemento]; }
     /* o tamanho por igual de cada elemento (vapt.tela.edicao.escalas): o produto dos fatores das edicoes de escalar
        que o levam, sozinho ou no grupo. Apagar e a caixa copiada (decisao 215) voltam a 1 */
@@ -162,7 +171,7 @@
       return [lim[0] / t, lim[1] / t];
     }
     /* [menor, maior] fator que deixa cada escolhido dentro dos limites do tamanho, em cada eixo (decisao 222; sem
-       esticar, os dois eixos sao o tamanho de antes e a faixa e a mesma). O motor confere em escala_fora */
+       esticar, os dois eixos tem o mesmo tamanho e a faixa e uma so). O motor confere em escala_fora */
     function faixaDoFator(ids, edicoes, lim) {
       let fmin = 0;
       let fmax = Infinity;
@@ -180,12 +189,12 @@
     }
     // o fator gravado, com as casas da fracao
     function fracao(v, casas) { return Math.round(v * casas) / casas; }
-    /* o leitor dos formatos digitados (0.9.2), espelho de vapt.specs.digitados.interpretar. So os brancos comuns
-       (espaco, tab, espaco duro) e so os digitos 0 a 9: o \s e o \d do Python e do JS sao outros */
+    /* o leitor dos formatos digitados, espelho de vapt.specs.digitados.interpretar. So os brancos comuns (espaco, tab,
+       espaco duro) e so os digitos 0 a 9: o \s e o \d do Python e do JS sao outros */
     const DIGITADOS_BRANCO = '[ \\t\\u00a0]';
     const DIGITADOS_SEPARADOR = /[,;\r\n]+/;
     const DIGITADOS_APARAR = new RegExp('^' + DIGITADOS_BRANCO + '+|' + DIGITADOS_BRANCO + '+$', 'g');
-    // o numero aceita o milhar com ponto, como o DA escreve no Brasil ("1.080 x 1.920"; revisao do 0.9.2)
+    // o numero aceita o milhar com ponto, como o DA escreve no Brasil ("1.080 x 1.920")
     const DIGITADOS_NUMERO = '([0-9]{1,3}(?:[.][0-9]{3})+|[0-9]+)';
     const DIGITADOS_MEDIDA = new RegExp('^' + DIGITADOS_BRANCO + '*' + DIGITADOS_NUMERO + DIGITADOS_BRANCO + '*(?:px)?' +
       DIGITADOS_BRANCO + '*[xX×*]' + DIGITADOS_BRANCO + '*' + DIGITADOS_NUMERO + DIGITADOS_BRANCO + '*(?:px)?' +
@@ -428,7 +437,7 @@
   })();
   // ESPELHO, fim
   const SELOS = {
-    // F7 (4.10): a proposta diz quem propos e o que falta, sem a palavra que assusta
+    // a proposta diz quem propos e o que falta, sem palavra que assuste o DA
     proposta: 'Proposta do Vapt, ainda sem a sua confirmação',
     escala_pura: 'Escala pura, medida',
     devolvido: 'Sem proposta ainda',
@@ -443,27 +452,25 @@
      codigos e os nomes vem da tabela (vapt/vocabulario/motivos.py MARCAS_DA_GALERIA e MARCA_GERAL) */
   const MARCAS = V.marcas_da_galeria;
   const MARCA_FALHA = 'Pede ajuste';
-  /* M7b, D5: o piso que o DA furou com a edicao dele; o valor vai no texto, e a marca nao e de alerta */
+  /* o piso que o DA furou com a edicao dele; o valor vai no texto, e a marca nao e de alerta */
   const MARCA_DO_DA = 'Decisão do DA';
   const MARCA_GERAL = V.marca_geral;
   const APOIO = 'apoio de desenho, não gravado';
   const SEM_REGRA = 'sem regra';
   const POR = { camada: 'da própria camada', grupo: 'herdada da pasta', decisao_10: 'pela sugestão para camada coberta' };
-  /* M7c, S4 (decisao 190, Q4): a frase que pede sugestoes ao Claude (vapt/tela/funcoes.py FRASE_PEDIR_SUGESTOES). A
-     tela nunca chama o Claude; ela so mostra a sugestao que o Vapt conferiu.
-     F5 (S7): a frase vem com o botao que copia o pedido. O que vai para a area de transferencia continua sendo
-     "quero sugestões", a frase que a skill sugerir-funcoes conhece */
+  /* decisao 190: a frase que pede sugestoes ao Claude (vapt/tela/funcoes.py FRASE_PEDIR_SUGESTOES). A tela nunca chama
+     o Claude; ela so mostra a sugestao que o Vapt conferiu. A frase vem com o botao que copia o pedido, e o que vai
+     para a area de transferencia e "quero sugestões", a frase que a skill sugerir-funcoes conhece */
   const FRASE_PEDIR_SUGESTOES = 'Quer sugestões de função? Copie o pedido e cole no chat do Claude.';
   const PEDIDO_SUGESTOES = 'quero sugestões';
   const BOTAO_COPIAR_PEDIDO = 'Copiar o pedido';
   const PEDIDO_COPIADO = 'Copiado. Cole no chat do Claude.';
   const PEDIDO_NAO_COPIADO = 'Não deu para copiar. Escreva ao Claude: ' + PEDIDO_SUGESTOES;
-  /* decisoes 190 (Q7) e 192, mantidas pela 229 (2): o risco da miniatura (vapt/tela/funcoes.py AVISO_MINIATURA).
-     F5 (S8): o texto de 11/12 */
+  /* decisoes 190, 192 e 229 (2): o risco da miniatura (vapt/tela/funcoes.py AVISO_MINIATURA) */
   const AVISO_MINIATURA = 'O Claude recebe uma miniatura do KV sem as camadas de texto. Uma letra desenhada, em imagem ou em forma, pode ir junto, porque o Vapt não a reconhece como texto.';
-  // F5 (S10): a caixa da explicacao das funcoes, sem funcao sob o mouse ou com o foco
+  // a caixa da explicacao das funcoes, sem funcao sob o mouse ou com o foco
   const LER_FUNCAO = 'Passe o mouse numa função para ver o que ela faz.';
-  /* F5 (2.1): os grupos de funcao que abrem primeiro para cada tipo de camada (os tipos do laudo). O tipo fora daqui
+  /* os grupos de funcao que abrem primeiro para cada tipo de camada (os tipos do laudo). O tipo fora daqui
      (pasta, prancheta, outro) mostra todos os grupos abertos */
   const CLASSES_DO_TIPO = {
     texto: ['texto'],
@@ -472,22 +479,22 @@
     ajuste: ['global']
   };
   const OUTRAS_FUNCOES = 'Outras funções';
-  /* F5 (2.1): uma ordem so dos grupos de funcao, na frente e no "tudo aberto". Imagem e fundo e Marca ficam juntos, e
+  /* uma ordem so dos grupos de funcao, na frente e no "tudo aberto". Imagem e fundo e Marca ficam juntos, e
      Texto vem sempre depois deles */
   const ORDEM_DAS_CLASSES = ['base', 'marca', 'texto', 'global', 'fora', 'indeterminado'];
-  /* F5 (2.8): o aviso passageiro quando o Faltam sobe por uma funcao nova. Ele fica parado enquanto o mouse esta sobre
+  /* o aviso passageiro quando o Faltam sobe por uma funcao nova. Ele fica parado enquanto o mouse esta sobre
      o Faltam ou sobre o aviso, e some um pouco depois que o mouse sai */
   const MAIS_FALTAM_MS = 7000;
   const MAIS_FALTAM_SAIDA_MS = 2500;
-  // F5: o painel vazio do passo 2 fala de varias camadas
+  // o painel vazio do passo 2 fala de varias camadas
   const PASSO2_VAZIO = 'Escolha uma ou mais camadas à esquerda. A função dada a uma pasta passa para as camadas de ' +
     'dentro, e você pode trocar uma camada depois.';
   // a consulta leve do sha256 das sugestoes, so com o passo 2 aberto
   const SUGESTOES_MS = 3000;
   const SO_PARA_VER = 'Nesta janela a tela só mostra. As escolhas ficam para a janela que o Vapt abre para você.';
   /* as funcoes de camada com acento, para o DA; o id cru nunca vai a tela. A tabela vem de
-     vapt/vocabulario/funcoes_de_camada.py (ROTULO). F5 (S10): com a linha que explica cada uma (TEXTO), mostrada ao
-     passar o mouse e com o foco */
+     vapt/vocabulario/funcoes_de_camada.py (ROTULO), com a linha que explica cada uma (TEXTO), mostrada ao passar o
+     mouse e com o foco */
   const FUNCOES = {};
   const FUNCOES_TEXTO = {};
   V.funcoes.forEach(function (f) { FUNCOES[f.id] = f.rotulo; FUNCOES_TEXTO[f.id] = f.texto; });
@@ -503,10 +510,10 @@
   };
   const ANCORA_X = { esquerda: 'à esquerda', centro: 'no centro', direita: 'à direita' };
   const ANCORA_Y = { topo: 'No topo', meio: 'No meio', base: 'Na base' };
-  /* 0.15.0: a ancora dita como o ponto do elemento que fica preso, para nao ser lida como o lugar no quadro */
+  /* a ancora dita como o ponto do elemento que fica preso, para nao ser lida como o lugar no quadro */
   const PRESO_Y = { topo: 'pelo alto,', meio: 'pelo meio,', base: 'pela base,' };
   const ANCORA_EXPLICA = 'A âncora é o ponto do elemento que fica preso quando o formato muda. O lugar dele já vem do KV.';
-  /* F4 da critica de 10/12 (3.2): a legenda dos desenhos de Tamanho e a frase da explicacao sem regra escolhida */
+  /* a legenda dos desenhos de Tamanho e a frase da explicacao sem regra escolhida */
   const DESENHOS_DO_TAMANHO = 'Os desenhos mostram o elemento num formato estreito e menor que o KV, em pé, e num largo ' +
     'e maior, deitado. Quando o elemento fica menor que a regra, o tracejado mostra que ela pedia mais.';
   const NOTA_PARTE_SOLTA = 'A parte que não encosta na borda do KV não passa do tamanho de Cabe inteiro na peça.';
@@ -516,7 +523,7 @@
      (vapt/vocabulario/funcoes_de_camada.py ROTULOS_DAS_CLASSES e INVERSA_DECISAO_10) */
   const CLASSES_FUNCAO = V.classes;
   const INVERSA = V.inversa_decisao_10;
-  /* 0.9.2 (A2): o Design system vem antes das Famílias, porque as famílias dependem dele */
+  /* o Design system vem antes das Famílias, porque as famílias dependem dele */
   const PASSOS = { lido: 1, funcoes: 2, design: 3, pecas: 4, formatos: 5 };
   const NOMES_PASSOS = { lido: 'O que eu li', funcoes: 'Funções', design: 'Design system', pecas: 'Famílias',
     formatos: 'Render e aprovação' };
@@ -524,14 +531,13 @@
   const PASSO_ZOOM = 1.25;
   const MARGEM = 40;
   const MINI = { largura: 216, altura: 104, baixa: 84 };
-  /* F7 (4.11): a miniatura da versao e da oferta 1,5 vez mais alta (antes 88 x 64), em cima da frase, com os cartoes
-     dois por linha: 104 px de largura (o que cabe na coluna do cartao na galeria de 300 px, tambem com a barra de
-     rolagem; a peca deitada fica limitada por ela) e 96 de altura; na janela baixa, de ate 740 px de altura (2048 x 720,
-     1280 x 720), 72 de altura. Revisao da F7: o corte voltou aos 740 px aprovados (estava em 800, o que deixava 1280 x
-     800 com 72). Com a oferta aberta, 1280 x 800 mostra 2 das 4 versoes da peca em pe ou quadrada inteiras (a lista
-     tem 349 e 332 px, e duas linhas de cartoes de 174 pedem 358). O quadro (tela.css, .var-quadro) abraca a
-     miniatura: nada e cortado. Cartao e oferta usam a mesma altura, guardada ao montar a galeria (alturaMiniVariante);
-     a janela que passa dos 740 px redesenha as duas listas */
+  /* a miniatura da versao e da oferta, em cima da frase, com os cartoes dois por linha: 104 px de largura (o que cabe
+     na coluna do cartao na galeria de 300 px, tambem com a barra de rolagem; a peca deitada fica limitada por ela) e 96
+     de altura; na janela baixa, de ate 740 px de altura (2048 x 720, 1280 x 720), 72 de altura. O corte fica em 740 px
+     para a janela de 1280 x 800 mostrar a miniatura de 96. Com a oferta aberta, 1280 x 800 mostra 2 das 4 versoes da
+     peca em pe ou quadrada inteiras (a lista tem 349 e 332 px, e duas linhas de cartoes de 174 pedem 358). O quadro
+     (tela.css, .var-quadro) abraca a miniatura: nada e cortado. Cartao e oferta usam a mesma altura, guardada ao montar
+     a galeria (alturaMiniVariante); a janela que passa dos 740 px redesenha as duas listas */
   const MINI_VARIANTE = { largura: 104, altura: 96, baixa: 72, janelaBaixa: 740 };
   const miniDaGaleria = { altura: null };
   function alturaMiniVariante() {
@@ -555,12 +561,12 @@
       desenharPalco(no, palco, { miniatura: true });
     });
   }
-  /* decisao 199 (0.10.0): a faixa "Como fica em cada arquivo" mostra cada arquivo legivel, com cerca de 200 px de
-     altura, pela mesma conta do "Salvar e seguir"; o "Ver grande" usa o espaco da janela */
+  /* decisao 199: a faixa "Como fica em cada arquivo" mostra cada arquivo legivel, com cerca de 200 px de altura, pela
+     mesma conta do "Salvar e seguir"; o "Ver grande" usa o espaco da janela */
   // baixa e baixa_coluna: a altura na tela de ate 800 px de altura, com a faixa embaixo do palco ou na coluna; coluna:
   // a largura de cada arquivo na coluna a direita do palco, na janela de 1500 px ou mais (tela.css)
-  // revisao da 0.10.0: abaixo de 1500 px, a coluna vale na janela deitada com o arquivo de edicao em pe ou quadrado (ate
-  // 1,2 de largura sobre altura), mais fina (coluna_estreita, com a coluna de 220 px do tela.css)
+  // abaixo de 1500 px, a coluna vale na janela deitada com o arquivo de edicao em pe ou quadrado (ate 1,2 de largura
+  // sobre altura), mais fina (coluna_estreita, com a coluna de 220 px do tela.css)
   const MINI_MEMBRO = { largura: 280, altura: 200, baixa: 100, baixa_coluna: 132, coluna: 226, coluna_estreita: 182,
     janela_coluna: 1500, coluna_ate_proporcao: 1.2 };
   const SELO_IGUAL = 'Igual ao seu';
@@ -578,13 +584,13 @@
   const metaCsrf = document.querySelector('meta[name="dsd-csrf"]');
   const csrf = metaCsrf ? metaCsrf.content : '';
   const escrita = csrf !== '';
-  // revisao da F1 (4.7): na janela so para ver o palco nao responde ao mouse; ali os nomes abrem ligados
+  // na janela so para ver o palco nao responde ao mouse; ali os nomes abrem ligados
   vista.nomes = !escrita;
   /* pedido: o numero do autosave mais novo mandado. aplicado: o numero do autosave cuja resposta a pagina aplicou
      por ultimo (gravarRascunho) */
   const rascunho = { job: null, laudo: null, espera: null, espera_id: null, gravando: null, recusada: false, familias: {},
     tentativas: 0, pedido: 0, aplicado: 0 };
-  /* revisao 1 da fase D: as esperas antes de cada nova tentativa do rascunho que nao gravou */
+  /* as esperas antes de cada nova tentativa do rascunho que nao gravou */
   const REPETIR_RASCUNHO_MS = [1000, 2000, 4000, 8000, 8000];
   // o estado pedido de novo quando as escolhas estao salvas e o servidor ainda mostra outras (mostrarEspera)
   const REPETIR_ESTADO_MS = [2000, 4000, 8000, 16000, 30000];
@@ -594,44 +600,43 @@
   const p2 = { funcoes: {}, cobertas: {}, design: {}, design_camadas: {} };
   /* o texto de cada item da lista do passo 2 e o nome do elemento indeterminado, os mesmos do estado */
   const PENDENCIAS_P2 = V.pendencias_do_passo_2;
-  /* M7c, S4: a sugestao do Claude que o Vapt conferiu (GET /api/sugestoes), por camada ou pasta. Ela so aparece:
+  /* a sugestao do Claude que o Vapt conferiu (GET /api/sugestoes), por camada ou pasta. Ela so aparece:
      nunca entra em p2 sem o clique do DA em "Usar". chegou: a leitura nova que espera o "Mostrar" */
   const sug = { sha: null, por: new Map(), chegou: null, lida: false, consultando: false };
-  /* as escolhas do passo 1 (revisao do M7a): a prancheta (id do quadro) e o giro por chave do formato na folha */
+  /* as escolhas do passo 1: a prancheta (id do quadro) e o giro por chave do formato na folha */
   const p1 = { quadro: null, rotacoes: {} };
   const giroSemSentido = {}; // quarto de volta escolhido sem o sentido: fica so na tela ate o DA escolher o sentido
-  // decisao 209: o segmentado da tabela e estreito; o nome inteiro fica no aria-label. F6 (1.5): o sinal de grau, e
-  // cada botao com o desenho do formato ja girado (desenhoDoGiro). O nome falado leva o texto visivel (o comando de voz
-  // acha o botao pelo que o DA le)
+  // decisao 209: o segmentado da tabela e estreito: cada botao leva o texto curto, com o sinal de grau, e o desenho do
+  // formato ja girado (desenhoDoGiro); o nome inteiro fica no aria-label. O nome falado leva o texto visivel (o comando
+  // de voz acha o botao pelo que o DA le)
   const GIROS = [[0, 'Sem giro', 'Sem giro'], [90, '90°', 'Girar 90°'], [180, '180°', 'Girar 180°'],
     [270, '270°', 'Girar 270°']];
   const SENTIDOS = [['horario', 'Horário'], ['anti_horario', 'Anti-horário']];
   const TEXTO_RASCUNHO = {
     pronto: 'Suas escolhas ficam salvas no rascunho',
-    pendente: 'Salvando no rascunho', // revisao 2 da fase D: a mudanca que espera a gravacao nunca parece salva
+    pendente: 'Salvando no rascunho', // a mudanca que espera a gravacao nunca parece salva
     salvando: 'Salvando no rascunho',
     salvo: 'Salvo no rascunho',
     erro: 'Não foi possível salvar a última escolha. Ela continua na tela, e o Vapt tenta de novo sozinho.',
     erro_parado: 'Não foi possível salvar a última escolha. Ela continua na tela. Faça uma mudança para tentar de novo.',
-    // F8 (T4): a janela do Vapt fora (status 0, sem resposta nenhuma). A mudanca nova tenta de novo (mudouRascunho); o
+    // a janela do Vapt fora (status 0, sem resposta nenhuma). A mudanca nova tenta de novo (mudouRascunho); o
     // caminho de quando a falha continua fica no title (SE_A_FALHA_CONTINUAR)
     sem_resposta: 'O Vapt não está respondendo. Confira se a janela do Vapt está aberta. A próxima escolha tenta de novo.',
-    // F8 (T4): a recusa sem motivo do servidor (a da seguranca): tentar de novo nao resolve, e a pagina nao tenta
+    // a recusa sem motivo do servidor (a da seguranca): tentar de novo nao resolve, e a pagina nao tenta
     recusada: 'O Vapt não aceitou a última escolha. Feche esta janela e peça ao Claude para abrir a tela de novo.',
-    // F8 (T4): a recusa com motivo do servidor (o PSD relido): o motivo, com o que fazer, fica no aviso acima dos botoes
+    // a recusa com motivo do servidor (o PSD relido): o motivo, com o que fazer, fica no aviso acima dos botoes
     com_motivo: 'A última escolha não foi salva. O motivo está no aviso, acima dos botões.',
-    // F8 (T4): a leitura do rascunho na abertura falhou: sem ela nada grava (rascunho.espera fica nulo)
+    // a leitura do rascunho na abertura falhou: sem ela nada grava (rascunho.espera fica nulo)
     leitura: 'A tela não conseguiu ler o rascunho. Feche esta janela e peça ao Claude para abrir a tela de novo.',
     outro_laudo: 'O PSD foi lido de novo, e as escolhas antigas ficaram de fora. Comece pelas versões desta leitura.'
   };
   const NOTA_GALERIA_RASCUNHO = 'Escolha uma versão para começar. A escolha fica salva no rascunho.';
-  // F1 (4.3, 10/12): a galeria da familia confirmada diz a versao confirmada; trocar de versao tira a confirmacao
-  // (escolherNoRascunho)
+  // a galeria da familia confirmada diz a versao confirmada; trocar de versao tira a confirmacao (escolherNoRascunho)
   function notaGaleriaConfirmada(ordem) {
     return 'Versão ' + ordem + ' confirmada. Trocar de versão pede nova confirmação.';
   }
   /* decisao 215: "Copiar o layout de outra familia". A copia vem do servidor (o ato da janela) e vira edicoes desta
-     familia; as frases da tela que falam dela. O Desfazer tira a copia inteira num clique (resposta 2 do Duda) */
+     familia; as frases da tela que falam dela. O Desfazer tira a copia inteira num clique */
   const COPIAR_NOTA = 'Escolha o arquivo de onde vem o layout. Ele vira o ponto de partida deste arquivo, e depois ' +
     'você ajusta aqui.';
   function notaCopiado(orig) { return 'O layout deste arquivo veio do ' + orig + '.'; }
@@ -642,7 +647,7 @@
   function msgDesfezCopia(orig) {
     return 'A cópia do layout do ' + orig + ' saiu. A família voltou a ser como era antes dela.';
   }
-  // revisao 2 da 215: o Desfazer da copia cuja gravacao falhou ainda nao chegou ao servidor
+  // decisao 215: o Desfazer da copia cuja gravacao falhou ainda nao chegou ao servidor
   const MSG_DESFAZER_NAO_SALVO = 'O Desfazer anterior ainda não foi salvo. Espere o Vapt salvar e desfaça de novo.';
   function copiaSemEfeito(orig, arquivo) {
     return 'O layout copiado do ' + orig + ' era do ' + arquivo + ' e deixou de valer aqui, porque o arquivo de ' +
@@ -650,26 +655,26 @@
   }
   // a gravacao recusada porque a copia mudou no servidor. A frase vem da tabela (vapt.tela.servidor.MOTIVO_COPIA_MUDOU)
   const MSG_COPIA_MUDOU = V.textos.copia_mudou;
-  // os atos que mudam a estrutura da familia: com a janela deles aberta, nada vai ao rascunho sozinho (decisao 215, M5)
+  // os atos que mudam a estrutura da familia: com a janela deles aberta, nada vai ao rascunho sozinho (decisao 215)
   const ATOS_DA_ESTRUTURA = ['familia_arquivo', 'familia_separar', 'familia_juntar', 'familia_copiar'];
-  /* edicao por familia (fatia 4) */
+  /* edicao por familia */
   const ed = { previa: null, pedido: 0, selecionado: null, tecla: 0, arraste: null, esperaQuebra: null,
-    /* M7b, D1: os elementos escolhidos juntos (o selecionado e o ultimo deles) e o modo "Escolher vários" */
+    /* os elementos escolhidos juntos (o selecionado e o ultimo deles) e o modo "Escolher vários" */
     selecao: [], varios: false,
-    /* 0.9.4 (Linhas do DA): os membros da previa em que o texto editado passa da borda, medidos no palco */
+    /* os membros da previa em que o texto editado passa da borda, medidos no palco */
     bordas: { previa: null, formatos: {} },
-    /* M7b, D2: por onde alinhar no quadro (a margem ou a area segura de cada arquivo) e o ultimo alinhamento pedido,
+    /* por onde alinhar no quadro (a margem ou a area segura de cada arquivo) e o ultimo alinhamento pedido,
        para a linha no palco e a frase quando a previa volta */
     referencia: 'margem', alinhou: null,
-    /* 0.9.4: o texto escrito no palco (duplo clique, F2 ou Enter no texto escolhido): { id, familia, valor, erro,
-       aplicando }, ou null com o campo fechado */
+    /* o texto escrito no palco (duplo clique, a tecla F2, ou Enter no unico texto escolhido): { id, familia, valor,
+       erro, aplicando }, ou null com o campo fechado */
     noPalco: null,
-    /* revisao 1 da fase D: o tamanho de cada um quando o grupo de tamanhos diferentes foi escolhido (o 100 do campo) */
+    /* o tamanho de cada um quando o grupo de tamanhos diferentes foi escolhido (o 100 do campo) */
     baseGrupo: null,
-    /* revisao da F8: a familia cujo Desfazer da copia nao gravou e ficou sem previa (gravarODesfazerDaCopia); a
-       gravacao que da certo depois a pede */
+    /* a familia cujo Desfazer da copia nao gravou e ficou sem previa (gravarODesfazerDaCopia); a gravacao que da certo
+       depois a pede */
     previaDevida: null };
-  /* M7b, D2: os botoes de alinhar no quadro, o alvo de cada um e a frase depois do alinhamento */
+  /* os botoes de alinhar no quadro, o alvo de cada um e a frase depois do alinhamento */
   const ALINHAR = { 'ed-al-esquerda': 'margem_esquerda', 'ed-al-centro': 'centro_horizontal',
     'ed-al-direita': 'margem_direita', 'ed-al-topo': 'topo', 'ed-al-meio': 'centro_vertical', 'ed-al-base': 'base' };
   const FRASE_ALINHAR = { margem_esquerda: 'Encostou à esquerda', centro_horizontal: 'Ficou no centro da largura',
@@ -677,7 +682,7 @@
     base: 'Encostou na base' };
   const FRASE_REFERENCIA = { margem: ', pela margem de cada arquivo desta família.',
     area_segura: ', pela área segura de cada arquivo desta família.' };
-  /* 0.12.0: o alinhamento das linhas do texto (os tres botoes depois de Quebrar linha) e como a tela o diz */
+  /* o alinhamento das linhas do texto (os tres botoes depois de Quebrar linha) e como a tela o diz */
   const ALINHAR_TEXTO = { 'ed-tx-esquerda': 'esquerda', 'ed-tx-centro': 'centro', 'ed-tx-direita': 'direita' };
   // os nomes dos alinhamentos vem da tabela (vapt.derivacao.diferenca.ALINHAMENTOS_DO_TEXTO)
   const ROTULO_ALINHAMENTO = V.alinhamentos_do_texto;
@@ -691,7 +696,7 @@
   const ALINHAR_VARIOS_TEXTOS = 'Este elemento tem mais de um texto. O alinhamento muda aqui só no elemento com um texto.';
   const ALINHAR_SEM_FONTE = 'A fonte deste texto não está no job. Sem ela, a tela não mostra o alinhamento.';
   const RETANGULO_MIN_PX = 3; // retangulo menor que isto, em px da tela, e so um clique
-  /* M7b, C3: a quebra de linha mudada pede a previa (e a medida no Vapt) so depois de 300 ms sem clique */
+  /* a quebra de linha mudada pede a previa (e a medida no Vapt) so depois de 300 ms sem clique */
   const ESPERA_QUEBRA_MS = 300;
   const PASSO_SETA = 1;
   const PASSO_SETA_LONGO = 10;
@@ -711,12 +716,12 @@
   const APROXIME_PARA_ESTICAR = 'Aproxime o palco para ver as barrinhas.';
   const NA_PROPORCAO = 'Na proporção';
   const MEIO_PX = 0.5; // arraste menor que isto e so um clique
-  /* 0.9.4: o arraste so comeca depois desta distancia, em px da tela. Com o palco em 30%, 1 px de tremor na tela vira
-     3 px na peca: sem a folga, o clique tremido (e o segundo clique do duplo clique) gravava um mover */
+  /* o arraste so comeca depois desta distancia, em px da tela. Com o palco em 30%, 1 px de tremor na tela vira 3 px na
+     peca: sem a folga, o clique tremido (e o segundo clique do duplo clique) gravaria um mover */
   const ARRASTE_MIN_PX = 3;
   const CURSOR_PX = 2; // a folga do campo de texto no palco para o cursor depois da ultima letra, em px da tela
-  // revisao 0.9.4: o corpo minimo do campo de texto no palco, em px da tela (abaixo dele o palco aproxima antes de
-  // abrir o campo). numero-neutro: legibilidade da tela, nao e regra do Vapt
+  // o corpo minimo do campo de texto no palco, em px da tela: abaixo dele o palco aproxima antes de abrir o campo, para
+  // o DA conseguir ler o que escreve. O numero e da tela e nao muda a peca
   const CAMPO_CORPO_MIN_PX = 14;
   /* a folga, em px da peca, do elemento que chega a borda: vem do Vapt (estado.edicao.tolerancia_borda_px, que e
      derivacao.enquadramento_tolerancia_px), a mesma da derivacao e do render */
@@ -728,9 +733,9 @@
   const APAGAR_SO_UM ='Para apagar, escolha um elemento só. Com vários escolhidos, nenhum é apagado.';
   const FATOR_IGUAL = 0.001;
   const CASAS_FRACAO = 1e6;
-  /* M7b, D3: o tamanho por numero. Os limites vem do Vapt (estado.edicao, tela.escala_min e tela.escala_max); a
-     folga cobre o arredondamento do fator em 6 casas e vem da tabela (vapt.tela.edicao.FOLGA_ESCALA). ESCALA_PADRAO
-     fica como reserva para o estado sem os limites */
+  /* o tamanho por numero. Os limites vem do Vapt (estado.edicao, tela.escala_min e tela.escala_max); a folga cobre o
+     arredondamento do fator em 6 casas e vem da tabela (vapt.tela.edicao.FOLGA_ESCALA). ESCALA_PADRAO fica como reserva
+     para o estado sem os limites */
   const ESCALA_PADRAO = [0.25, 10];
   const FOLGA_ESCALA = V.folga_escala;
   const POR_CENTO = 100;
@@ -752,8 +757,8 @@
   const SALVO = 'Briefing salvo';
   const DICA_SO_VER = 'Nesta janela nada é gravado.';
   const DICA_PRONTA = 'Tudo confirmado. Pode salvar.';
-  /* F2 (T3, 11/12): a dica do passo 2 ou do Design system diz quanto falta e onde; no passo aberto, sem o "no passo".
-     Devolve a frase e o lugar do primeiro item */
+  /* a dica do passo 2 ou do Design system diz quanto falta e onde; no passo aberto, sem o "no passo". Devolve a frase e
+     o lugar do primeiro item */
   function dicaDoPasso2(pend, aberto) {
     const de = function (p) { return pend.filter(function (f) { return (f.ir && f.ir.passo) === p; }); };
     const f2 = de('funcoes'), f3 = de('design');
@@ -776,33 +781,33 @@
   }
   // as dicas que o servidor tambem diz vem da tabela (vapt.tela.atos DICAS_DA_PAGINA e MOTIVOS_DO_SALVAR)
   const DICA_SEM_FORMATOS = V.textos.dica_sem_formatos;
-  // 0.25.1 (decisao 232): a frase do que fazer no job sem formato, a mesma do aviso curto e da recusa do servidor
+  // decisao 232: a frase do que fazer no job sem formato, a mesma do aviso curto e da recusa do servidor
   const ESCREVA_OS_FORMATOS = V.textos.escreva_os_formatos;
   const DICA_QUADRO = 'Escolha a prancheta da peça no passo 1.';
   const DICA_GIRO = V.textos.dica_giro;
   const DICA_MEDIDA = 'Escolha a medida do formato com duas medidas no passo 1.';
-  /* decisao 209 (completa a 205): sem o tipo de arquivo o briefing salva, mas o formato nao sai nem e aprovado no
+  /* decisoes 205 e 209: sem o tipo de arquivo o briefing salva, mas o formato nao sai nem e aprovado no
      passo 5; a dica avisa antes, sem travar o botao (o servidor nao recusa salvar por isso) */
   function dicaDoTipo(n) {
     return 'Pode salvar. Para aprovar no passo 5, escolha o tipo de arquivo ' +
       (n === 1 ? 'de 1 formato' : 'de ' + n + ' formatos') + ' no passo 1, em Formatos do job.';
   }
-  /* F6 (1.6): com o passo 1 aberto, a dica do rodape nao manda ir ao passo 1. So a pagina muda: a frase do servidor
+  /* com o passo 1 aberto, a dica do rodape nao manda ir ao passo 1. So a pagina muda: a frase do servidor
      fica igual, e nos outros passos ela aparece como sempre */
   function semNoPasso1(t) {
     if (passoAberto() !== 'lido') return t;
     return t.replace(' no passo 1, em ', ' em ').replace(' no passo 1.', '.');
   }
-  /* revisao 0.9.3: sem familia, o motivo do servidor ao lado do botao. O comeco da frase vem da tabela
+  /* sem familia, o motivo do servidor ao lado do botao. O comeco da frase vem da tabela
      (vapt.tela.atos.SEM_FAMILIAS) */
   const DICA_SEM_FAMILIAS = V.textos.dica_sem_familias;
   const DICA_GRAVANDO = 'Salvando as suas escolhas. As famílias aparecem logo depois.';
   const DICA_ESPERA_SALVAR = 'As famílias esperam a sua última escolha ser salva.';
-  /* curto para caber em duas linhas no rodape a 1280 px (revisao do M7b, fase B) */
+  /* curto para caber em duas linhas no rodape a 1280 px */
   const AVISO_SALVO = 'O briefing está salvo. Cada formato parte agora das famílias que você confirmou. ' +
     'O render e a aprovação ficam no passo 5.';
   let salvoNaTela = false;
-  /* 0.9.6: os formatos que o servidor pede para montar de novo (tela.salvar.layouts_a_refazer) */
+  /* os formatos que o servidor pede para montar de novo (tela.salvar.layouts_a_refazer) */
   function layoutsARefazer() { return (estado && estado.briefing && estado.briefing.refazer_layout) || []; }
   const DICA_REFAZER = 'Clique em Salvar e seguir para montar os layouts que faltam.';
   function avisoSemLayout(n) {
@@ -844,7 +849,7 @@
       img.src = url;
     }).catch(function () { img.dispatchEvent(new Event('error')); });
   }
-  /* o unico POST da tela. aoFechar (revisao 2 da fase D): o pedido sobrevive ao fechamento da janela (keepalive) */
+  /* o unico POST da tela. aoFechar: o pedido sobrevive ao fechamento da janela (keepalive) */
   function enviar(rota, dados, aoFechar) {
     return fetch(rota, {
       method: 'POST', credentials: 'same-origin', cache: 'no-store', keepalive: !!aoFechar,
@@ -852,9 +857,9 @@
       body: JSON.stringify(dados)
     }).then(function (r) {
       if (!r.ok) {
-        /* revisao 0.9.3: a recusa que o DA resolve vem com {codigo, motivo} (vapt.tela.servidor.Recusa): o codigo
-           decide (V.recusas), e o motivo e o texto em portugues para o DA. A recusa de seguranca vem sem corpo. O erro
-           leva o status, o codigo e o motivo, quando ha */
+        /* a recusa que o DA resolve vem com {codigo, motivo} (vapt.tela.servidor.Recusa): o codigo decide, e o motivo e
+           o texto em portugues para o DA. A recusa de seguranca vem sem corpo. O erro leva o status, o codigo e o
+           motivo, quando ha */
         const erro = new Error('rota ' + r.status);
         erro.status = r.status;
         return r.text().then(function (t) {
@@ -873,9 +878,9 @@
       throw erro;
     });
   }
-  /* revisao 0.9.3: o aviso do rodape, ao lado de "Salvar e seguir": o motivo da recusa do ato ou da gravacao que
-     falhou, em frase legivel em qualquer largura. O selo continua; este aviso fica perto do botao */
-  // F8 (T4): comeca como o selo do rodape na mesma falha (TEXTO_RASCUNHO.sem_resposta)
+  /* o aviso do rodape, ao lado de "Salvar e seguir": o motivo da recusa do ato ou da gravacao que falhou, em frase
+     legivel em qualquer largura. O selo tambem fala da falha; este aviso fica perto do botao */
+  // comeca como o selo do rodape na mesma falha (TEXTO_RASCUNHO.sem_resposta)
   const AVISO_SEM_CONEXAO = 'O Vapt não está respondendo. Confira se a janela do Vapt está aberta. ' +
     'Se ela foi fechada, peça ao Claude para abrir a tela de novo.';
   const AVISO_RECUSA_SEM_MOTIVO = 'O Vapt não aceitou este clique. Feche esta janela e peça ao Claude para abrir ' +
@@ -888,8 +893,8 @@
     if (e.status >= 500) return AVISO_ERRO_DO_VAPT;
     return AVISO_RECUSA_SEM_MOTIVO;
   }
-  /* revisao adversarial 0.9.3 (UX 1): o aviso da recusa de um ato vale para aquele clique. A mudanca nova do DA, a
-     troca de passo e a gravacao que deu certo tiram ele; o aviso da gravacao que falhou fica ate ela gravar */
+  /* o aviso da recusa de um ato vale para aquele clique. A mudanca nova do DA, a troca de passo e a gravacao que deu
+     certo tiram ele; o aviso da gravacao que falhou fica ate ela gravar */
   function tirarAvisoDeAto() {
     if (!rascunho.avisoNoRodape) avisarNoRodape('');
   }
@@ -907,20 +912,20 @@
     raiz.dataset.rascunho = situacao;
     const selo = document.getElementById('selo');
     selo.textContent = situacao === 'erro' ? textoDoErro() : TEXTO_RASCUNHO[situacao];
-    // 0.9.2 (B6): na janela estreita (desde a 0.13.0, abaixo de 1100 px) o selo e um ponto, e a frase fica no title
+    // na janela estreita (ate 1100 px) o selo e um ponto, e a frase fica no title
     selo.title = situacao === 'erro' ? tituloDoErro() : selo.textContent;
     selo.dataset.estado = situacao;
     // "Confirmar família" segue o rascunho gravado: desliga no erro e volta quando ele grava
     if ((antes === 'erro') !== (situacao === 'erro') && typeof atualizarBotaoFamilia === 'function' && vista.familia) {
       atualizarBotaoFamilia();
     }
-    // 0.38.0 (n 248 (1)): a caixa do painel que dizia que a escolha nao foi salva acompanha o "Salvo no rascunho"
+    // n 248 (1): a caixa do painel que diz que a escolha nao foi salva acompanha o "Salvo no rascunho"
     if (situacao === 'salvo') painelDepoisDeSalvar();
   }
-  /* F8 (T4): a falha da gravacao mora so no selo do rodape. A frase segue o que aconteceu: a leitura da abertura que
-     falhou, a recusa com motivo do servidor (o motivo fica no aviso acima dos botoes, com o que fazer), a janela do
-     Vapt fora (status 0), a recusa sem motivo e o erro do Vapt (5xx). O selo so diz que o Vapt tenta sozinho enquanto
-     ha tentativa por vir; depois delas, o erro do Vapt volta ao "Faca uma mudanca" de sempre */
+  /* a falha da gravacao mora so no selo do rodape. A frase segue o que aconteceu: a leitura da abertura que falhou, a
+     recusa com motivo do servidor (o motivo fica no aviso acima dos botoes, com o que fazer), a janela do Vapt fora
+     (status 0), a recusa sem motivo e o erro do Vapt (5xx). O selo so diz que o Vapt tenta sozinho enquanto ha
+     tentativa por vir; depois delas, a frase do erro do Vapt pede uma mudanca do DA (erro_parado) */
   const SE_A_FALHA_CONTINUAR = 'Se a falha continuar, feche esta janela e peça ao Claude para abrir a tela de novo.';
   function textoDoErro() {
     const e = rascunho.erro || {};
@@ -950,7 +955,7 @@
       marcarRascunho(r.de_outro_laudo ? 'outro_laudo' : 'pronto');
     }).catch(function (e) {
       rascunho.erro = e;
-      // F8 (T4): na abertura (rascunho.espera ainda nulo) nenhuma mudanca grava, e o selo diz como sair; na releitura
+      // na abertura (rascunho.espera ainda nulo) nenhuma mudanca grava, e o selo diz como sair; na releitura
       // (a copia que mudou, o Salvar recusado) nada tenta sozinho, e o selo nao promete tentativa
       if (rascunho.espera === null) rascunho.leituraFalhou = true;
       else rascunho.tentativas = REPETIR_RASCUNHO_MS.length;
@@ -1014,14 +1019,15 @@
     rascunho.espera_id = null;
     estadoDeNovo.vezes = 0;
     marcarRascunho('salvando');
-    // o passo 2 ou o Design system mudou: depois de gravado, o servidor monta o passo 3 de novo (o GET do estado)
+    // o passo 2 ou o Design system mudou: depois de gravado, o servidor monta o passo das Familias de novo (o GET do
+    // estado)
     const refazer = p2Mudou;
     p2Mudou = false;
     let gravou = false;
-    // revisao 0.9.3: do envio ate o estado novo chegar, a pagina sabe que o servidor ainda nao viu estas escolhas
+    // do envio ate o estado novo chegar, a pagina sabe que o servidor ainda nao viu estas escolhas
     if (refazer) rascunho.refazendo = (rascunho.refazendo || 0) + 1;
     const fim = function () { if (refazer) rascunho.refazendo -= 1; };
-    // revisao 2 da 215: o Desfazer da copia que vai nesta gravacao (copia_desfeita, por familia)
+    // decisao 215: o Desfazer da copia que vai nesta gravacao (copia_desfeita, por familia)
     const desfeitas = {};
     Object.keys(rascunho.familias).forEach(function (g) {
       const f = rascunho.familias[g];
@@ -1048,7 +1054,7 @@
         rascunho.avisoNoRodape = false;
         rascunho.falha = null;
         avisarNoRodape('');
-        // revisao 2 da 215: o Desfazer da copia gravou. copia_desfeita sai da familia (o servidor ja tirou a copia, e
+        // decisao 215: o Desfazer da copia gravou. copia_desfeita sai da familia (o servidor ja tirou a copia, e
         // a hora dela nao vale mais la), e a frase do Desfazer que esperava a gravacao tambem sai. Ele so sai com a
         // resposta aplicada: e ela que traz a copia de antes. A resposta que fica de fora deixa o campo como esta, e
         // a resposta mais nova ja aplicada, que o levou tambem, ja o tirou
@@ -1065,8 +1071,8 @@
       .then(function () {
         atualizarSalvar();
         redesenharEspera();
-        /* revisao da F8: o Desfazer da copia que nao gravou deixou a familia sem previa, e a Area segura esperando
-           por ela. A gravacao que da certo depois (a tentativa sozinha ou a mudanca seguinte) pede a previa */
+        /* o Desfazer da copia que nao gravou deixou a familia sem previa, e a Area segura esperando por ela. A gravacao
+           que da certo depois (a tentativa sozinha ou a mudanca seguinte) pede a previa */
         if (ed.previaDevida && ed.previaDevida === vista.familia && !rascunho.desfazendo &&
             !document.getElementById('passo-pecas').hidden) mostrarFormato(vista.formato);
         return true;
@@ -1083,18 +1089,18 @@
         // a recusa com motivo do servidor (a copia que mudou inclusive) nao passa gravando de novo; a falha sem motivo
         // (rede, erro do servidor) pode passar: o ato que esperava esta gravacao tenta mais uma vez (gravarAntesDoAto)
         rascunho.recusada = !!(e && e.motivo);
-        // decisao 215 (M5): a copia do layout mudou no servidor (o ato da janela gravou outra): a pagina le o rascunho
+        // decisao 215: a copia do layout mudou no servidor (o ato da janela gravou outra): a pagina le o rascunho
         // gravado de novo, e o que ela tinha antes da copia sai
         if (e && e.codigo === V.recusas.COPIA_MUDOU) return copiaMudou();
-        // revisao 0.9.3: o motivo do servidor vale para o DA, e gravar de novo sozinho nao resolve. F8 (T4): a recusa
-        // sem motivo (4xx) tambem nao passa tentando de novo, e o selo dela manda abrir a tela de novo
+        // o motivo do servidor vale para o DA, e gravar de novo sozinho nao resolve. A recusa sem motivo (4xx) tambem
+        // nao passa tentando de novo, e o selo dela manda abrir a tela de novo
         if (e && (e.motivo || (e.status >= 400 && e.status < 500))) rascunho.tentativas = REPETIR_RASCUNHO_MS.length;
         rascunho.erro = e;
         // o aviso vem antes do selo: o selo da recusa com motivo aponta para ele
         avisoDoRascunho(e);
         marcarRascunho('erro');
         repetirRascunho();
-        // revisao adversarial 0.9.3 (D1): o rodape e a espera das Familias mostram a falha, nunca "Salvando"
+        // o rodape e a espera das Familias mostram a falha, nunca "Salvando"
         atualizarSalvar();
         redesenharEspera();
         return false;
@@ -1133,9 +1139,9 @@
     clearTimeout(rascunho.espera_id);
     return gravarRascunho().then(function (ok) { return ok === false ? false : gravarAntesDoAto(); });
   }
-  /* decisao 215 (M5): o servidor recusou a gravacao porque a copia do layout desta familia mudou la (a pagina mandou
-     a familia de antes da copia). A pagina le o rascunho gravado e o passo 3 de novo, volta a familia e diz o que
-     aconteceu; a escolha recusada nao conta como gravada */
+  /* decisao 215: o servidor recusou a gravacao porque a copia do layout desta familia mudou la (a pagina mandou a
+     familia de antes da copia). A pagina le o rascunho gravado e o passo das Familias de novo, volta a familia e diz o
+     que aconteceu; a escolha recusada nao conta como gravada */
   function copiaMudou() {
     const gid = vista.familia;
     rascunho.tentativas = 0;
@@ -1150,17 +1156,17 @@
       avisarNoRodape(MSG_COPIA_MUDOU);
       return false;
     }, function (e) {
-      // F8 (T4): nada tenta sozinho depois daqui; o selo nao promete tentativa
+      // nada tenta sozinho depois daqui; o selo nao promete tentativa
       rascunho.erro = e;
       rascunho.tentativas = REPETIR_RASCUNHO_MS.length;
       marcarRascunho('erro');
       return false;
     });
   }
-  /* revisao 0.9.3: a escolha que nao gravou aparece no rodape, ao lado de "Salvar e seguir", com o motivo do servidor
-     quando ele vem */
+  /* a escolha que nao gravou aparece no rodape, ao lado de "Salvar e seguir", com o motivo do servidor quando ele
+     vem */
   function avisoDoRascunho(e) {
-    // F8 (T4): o aviso acima dos botoes fica so para a recusa com motivo do servidor, que diz o que fazer. A rede, o
+    // o aviso acima dos botoes fica so para a recusa com motivo do servidor, que diz o que fazer. A rede, o
     // erro do Vapt e a recusa sem motivo ficam so no selo do rodape, sem cobrir os botoes. rascunho.falha guarda so o
     // motivo do servidor (a espera das Familias o mostra)
     if (!(e && e.motivo)) { rascunho.falha = null; return; }
@@ -1168,28 +1174,28 @@
     rascunho.avisoNoRodape = true;
     avisarNoRodape(RASCUNHO_NAO_SALVO + ' ' + e.motivo);
   }
-  /* revisao adversarial 0.9.3 (D1): a ultima escolha nao gravou (recusada, ou as tentativas sozinhas ainda nao
-     deram certo). Enquanto isso, a pagina nao diz que esta salvando nem que esta tudo pronto: o servidor nao viu a
-     escolha, e o estado dele pode ser de antes dela */
+  /* a ultima escolha nao gravou (recusada, ou as tentativas sozinhas ainda nao deram certo). Enquanto isso, a pagina
+     nao diz que esta salvando nem que esta tudo pronto: o servidor nao viu a escolha, e o estado dele pode ser de antes
+     dela */
   const RASCUNHO_NAO_SALVO = 'A sua última escolha não foi salva.';
   function rascunhoNaoSalvo() {
     return !!(escrita && raiz.dataset.rascunho === 'erro');
   }
-  /* o rascunho que nao gravou (revisao 1 da fase D): a pagina tenta de novo sozinha, com esperas maiores a cada vez;
-     a mudanca nova do DA tambem tenta. Enquanto isso, "Confirmar família" fica desligado */
+  /* o rascunho que nao gravou: a pagina tenta de novo sozinha, com esperas maiores a cada vez; a mudanca nova do DA
+     tambem tenta. Enquanto isso, "Confirmar família" fica desligado */
   function repetirRascunho() {
     if (rascunho.espera_id !== null || rascunho.tentativas >= REPETIR_RASCUNHO_MS.length) return;
     rascunho.espera_id = setTimeout(gravarRascunho, REPETIR_RASCUNHO_MS[rascunho.tentativas]);
     rascunho.tentativas += 1;
   }
-  /* o passo 3 montado de novo com o passo 2 do rascunho: as familias, as previas e o KV do passo 2, sem abrir a tela
-     de novo; enquanto o passo 2 nao fecha, o passo 3 espera e diz o que falta */
+  /* o passo das Familias montado de novo com o passo 2 do rascunho: as familias, as previas e o KV do passo 2, sem
+     abrir a tela de novo; enquanto o passo 2 nao fecha, o passo das Familias espera e diz o que falta */
   function refazerPasso3() {
     return pedir('/api/estado').then(aplicarEstado);
   }
-  /* 0.18.0 (pedido do Duda): a mudanca que nao muda o briefing (a escolha desfeita, o mesmo valor de novo) nao deixa
-     o "Salvar e seguir" ligado. Com um briefing ja gravado, depois do rascunho gravado o servidor diz de novo se o
-     salvar mudaria alguma coisa (tela.salvar.situacao_na_tela); sem briefing gravado, nada a conferir */
+  /* a mudanca que nao muda o briefing (a escolha desfeita, o mesmo valor de novo) nao deixa o "Salvar e seguir" ligado.
+     Com um briefing ja gravado, depois do rascunho gravado o servidor diz de novo se o salvar mudaria alguma coisa
+     (tela.salvar.situacao_na_tela); sem briefing gravado, nada a conferir */
   function conferirSalvo() {
     if (salvoNaTela || !(estado && estado.briefing && estado.briefing.em)) return null;
     return pedir('/api/estado').then(function (e) {
@@ -1199,8 +1205,8 @@
       salvoNaTela = !!(e.briefing && e.briefing.salvo);
     }, function () { /* sem resposta, o botao fica ligado, como antes */ });
   }
-  /* o estado novo do servidor inteiro na pagina: o passo 1, a arvore do passo 2 quando a prancheta mudou, o passo 3 e
-     os avisos (depois de um ato ou do rascunho gravado com escolha que muda o layout) */
+  /* o estado novo do servidor inteiro na pagina: o passo 1, a arvore do passo 2 quando a prancheta mudou, o passo das
+     Familias e os avisos (depois de um ato ou do rascunho gravado com escolha que muda o layout) */
   function aplicarEstado(e) {
     const quadroAntes = estado.funcoes && estado.funcoes.decisoes ? estado.funcoes.decisoes.quadro : null;
     estado.orientacoes = e.orientacoes;
@@ -1235,11 +1241,11 @@
     atualizarArvore();
     atualizarFaltam();
     if (!document.getElementById('passo-design').hidden) montarDesign();
-    // M7c, S4: o ato pode ter mudado o que a tela mostra como sugestao
+    // o ato pode ter mudado o que a tela mostra como sugestao
     if (sug.lida) lerSugestoes();
     return Promise.resolve(montarLido(e.lido)).then(sincronizarConfirmacoes);
   }
-  /* as familias que o servidor deixou de contar como confirmadas (um formato entrou ou saiu, ou voltou de outra
+  /* as familias que o servidor nao conta mais como confirmadas (um formato entrou ou saiu, ou voltou de outra
      familia, com a tela aberta) deixam de estar confirmadas na pagina tambem: o DA pode confirmar de novo, e Salvar e
      seguir espera. So tira a confirmacao, nunca poe, e as edicoes que esperam a gravacao ficam */
   function sincronizarConfirmacoes() {
@@ -1254,7 +1260,7 @@
       atualizarSalvar();
     }).catch(function () { return null; });
   }
-  /* revisao 2 da 215: depois do Desfazer da copia gravado, o aviso de arquivo trocado que voltou com ele vem do
+  /* decisao 215: depois do Desfazer da copia gravado, o aviso de arquivo trocado que voltou com ele vem do
      servidor (servidor._gravar_rascunho pede as frases de novo no proximo estado). So a frase de cada familia muda, no
      lugar; sem resposta, fica a frase de antes */
   function avisosDoServidor() {
@@ -1262,7 +1268,7 @@
       if (semAvisos(e.orientacoes) === semAvisos(estado.orientacoes)) trocarAvisos(e.orientacoes || []);
     }).catch(function () { return null; });
   }
-  /* as familias do estado sem a frase de cada uma: a frase que muda sozinha nao redesenha o passo 3 */
+  /* as familias do estado sem a frase de cada uma: a frase que muda sozinha nao redesenha o passo das Familias */
   function semAvisos(orientacoes) {
     return JSON.stringify(orientacoes, function (k, v) { return k === 'aviso' || k === 'reconfirmar' ? undefined : v; });
   }
@@ -1281,7 +1287,7 @@
   /* cada mudanca recomeca a espera: o rascunho vai ao servidor quando o DA para de mexer */
   function mudouRascunho() {
     if (!escrita || rascunho.espera === null) return;
-    // decisao 215 (M5): com a janela de um ato da estrutura aberta, a mudanca so fica marcada; ela vai ao rascunho se
+    // decisao 215: com a janela de um ato da estrutura aberta, a mudanca so fica marcada; ela vai ao rascunho se
     // o DA cancelar, e sai se o ato for feito (era de antes dele)
     if (rascunho.atoAberto) { rascunho.pendente = true; return; }
     // o briefing salvo deixa de valer para a tela: a mudanca nova pede outro Salvar e seguir
@@ -1290,7 +1296,7 @@
       if (estado && estado.briefing) estado.briefing = Object.assign({}, estado.briefing, { refazer_layout: [], sem_layout: [] });
       atualizarSalvar();
     }
-    // F8 (T4): a mudanca nova vai gravar: a frase da falha velha sai (o selo diz "Salvando"); se esta tambem falhar,
+    // a mudanca nova vai gravar: a frase da falha velha sai (o selo diz "Salvando"); se esta tambem falhar,
     // a falha volta
     const vinhaDoErro = raiz.dataset.rascunho === 'erro';
     rascunho.avisoNoRodape = false;
@@ -1299,17 +1305,17 @@
     rascunho.tentativas = 0; // a mudanca nova tenta de novo, tambem depois das tentativas sozinhas
     marcarRascunho('pendente');
     rascunho.espera_id = setTimeout(gravarRascunho, rascunho.espera);
-    // F8 (T4): a dica do rodape e a espera das Familias deixam a falha velha junto com o selo
+    // a dica do rodape e a espera das Familias deixam a falha velha junto com o selo
     if (vinhaDoErro) {
       rascunho.falha = null;
       atualizarSalvar();
       redesenharEspera();
     }
   }
-  /* a janela que fecha com o rascunho por gravar (revisao 2 da fase D): a espera, a gravacao em andamento ou a que
-     falhou vao ao servidor na hora, por um pedido que sobrevive ao fechamento (keepalive), com o mesmo cookie, o mesmo
-     cabecalho do CSRF e o mesmo corpo da gravacao de sempre. Quando a ultima gravacao falhou, ou o corpo passa do que
-     o pedido que sobrevive leva, o navegador pergunta antes de fechar */
+  /* a janela que fecha com o rascunho por gravar: a espera, a gravacao em andamento ou a que falhou vao ao servidor na
+     hora, por um pedido que sobrevive ao fechamento (keepalive), com o mesmo cookie, o mesmo cabecalho do CSRF e o
+     mesmo corpo da gravacao de sempre. Quando a ultima gravacao falhou, ou o corpo passa do que o pedido que sobrevive
+     leva, o navegador pergunta antes de fechar */
   const KEEPALIVE_MAX = 60000; // bytes: o Chromium leva ate 64 KiB nos pedidos que sobrevivem ao fechamento
   function gravarAoFechar() {
     const situacao = raiz.dataset.rascunho;
@@ -1350,16 +1356,16 @@
     atualizarCartoes();
   }
 
-  /* ---------------------------------------------------------------- cronometro da mestre (M7b, C5)
-     cada clique ou tecla manda ao servidor um sinal com a familia aberta no passo 3 (ou nenhuma, fora dele) e as
-     edicoes e as quebras mudadas desde o sinal anterior. Sai no maximo um sinal por segundo; o que espera leva o
+  /* ---------------------------------------------------------------- cronometro da mestre
+     cada clique ou tecla manda ao servidor um sinal com a familia aberta no passo das Familias (ou nenhuma, fora dele)
+     e as edicoes e as quebras mudadas desde o sinal anterior. Sai no maximo um sinal por segundo; o que espera leva o
      atraso do ultimo clique. O servidor mede com o relogio dele (vapt/tela/cronometro.py), e nada aparece na tela */
   const SINAL_MS = 1000;
   const cron = { pendente: null, ultimoEnvio: -Infinity, espera: null };
   function familiaDoSinal() {
     return !document.getElementById('passo-pecas').hidden && vista.familia ? vista.familia : null;
   }
-  /* M7c, S4: com o passo 2 aberto, o sinal leva tambem passo_2 e se havia sugestao do Claude a vista */
+  /* com o passo 2 aberto, o sinal leva tambem passo_2 e se havia sugestao do Claude a vista */
   function passo2DoSinal() {
     if (document.getElementById('passo-funcoes').hidden) return null;
     return { passo_2: true, sugestao: sug.por.size > 0 };
@@ -1417,14 +1423,14 @@
     document.getElementById('confirmacao-texto').textContent = p.texto;
     sim.textContent = p.sim;
     nao.textContent = p.nao;
-    // 0.38.0 (n 248 (7)): o Confirmar desligado e o aviso embaixo dos botoes sao so da janela do arquivo final que nao
+    // n 248 (7): o Confirmar desligado e o aviso embaixo dos botoes sao so da janela do arquivo final que nao
     // abriu (finalNaoAbriu); cada janela nova comeca sem eles
     const aviso = document.getElementById('confirmacao-aviso');
     function semAviso() { sim.disabled = false; aviso.textContent = ''; aviso.hidden = true; }
     semAviso();
-    // revisao do 0.9.2: o Confirmar e a acao primaria da janela; o que tira algo do job vai na cor de aviso
+    // o Confirmar e a acao primaria da janela; o que tira algo do job vai na cor de aviso
     sim.classList.toggle('botao-perigo', !!p.perigo);
-    // o que o ato mostra alem do texto (M7b, B5): os formatos do render, o arquivo final de cada formato a aprovar
+    // o que o ato mostra alem do texto: os formatos do render, o arquivo final de cada formato a aprovar
     const extra = document.getElementById('confirmacao-extra');
     limpar(extra);
     extra.hidden = !p.extra;
@@ -1468,8 +1474,8 @@
       estado.faltam = e.faltam;
       estado.briefing = e.briefing;
       estado.aviso_atualizacao = e.aviso_atualizacao;
-      // revisao do 0.9.2: a espera das Familias segue o ato (os formatos escritos mudam o texto do servidor mesmo sem
-      // familia nenhuma ainda), para nao contradizer a lista do que as familias pedem
+      // a espera das Familias segue o ato (os formatos escritos mudam o texto do servidor mesmo sem familia nenhuma
+      // ainda), para nao contradizer a lista do que as familias pedem
       estado.passo_3 = e.passo_3;
       salvoNaTela = !!(e.briefing && e.briefing.salvo);
       trocarPainel(e);
@@ -1477,7 +1483,7 @@
       mostrarAvisos(e);
       atualizarFaltam();
       if (!document.getElementById('passo-design').hidden) montarDesign();
-      // revisao do S4: depois de qualquer ato, as sugestoes de novo
+      // depois de qualquer ato, as sugestoes de novo
       if (sug.lida) lerSugestoes();
       return Promise.resolve(montarLido(e.lido)).then(sincronizarConfirmacoes);
     });
@@ -1502,7 +1508,7 @@
     }
     return dados;
   }
-  /* decisao 215 (M5): a janela de um ato da estrutura abre. As previas em voo ficam de fora (elas sao da familia de
+  /* decisao 215: a janela de um ato da estrutura abre. As previas em voo ficam de fora (elas sao da familia de
      antes do ato), e a mudanca que chegar enquanto ela esta aberta nao vai ao rascunho sozinha (mudouRascunho) */
   function abrirAtoDaEstrutura() {
     const emVoo = raiz.dataset.previa === 'pedindo';
@@ -1528,14 +1534,14 @@
     if (desfez && rascunho.espera_id !== null) { gravarODesfazerDaCopia(); return; }
     if (emVoo && vista.familia && editavel()) pedirPrevia();
   }
-  /* revisao 0.9.3: o botao clicado mostra que esta trabalhando enquanto o Vapt confere o pedido (desligado,
-     aria-busy; o "Salvar e seguir" diz "Conferindo"), e volta quando a janela abre ou a recusa chega */
+  /* o botao clicado mostra que esta trabalhando enquanto o Vapt confere o pedido (desligado, aria-busy; o "Salvar e
+     seguir" diz "Conferindo"), e volta quando a janela abre ou a recusa chega */
   const TRABALHANDO = 'Conferindo';
   function trabalhando(b, sim) {
     if (!b) return;
     if (sim) {
       b.dataset.desligadoAntes = b.disabled ? '1' : '';
-      // revisao adversarial 0.9.3 (UX 2): o botao desligado perde o foco; ele volta quando a conferencia acaba
+      // o botao desligado perde o foco; ele volta quando a conferencia acaba
       b.dataset.tinhaFoco = document.activeElement === b ? '1' : '';
       b.disabled = true;
       b.setAttribute('aria-busy', 'true');
@@ -1557,28 +1563,28 @@
     if (!b.disabled) b.focus();
     else if (av && !av.hidden) { av.tabIndex = -1; av.focus(); }
     else if (raiz.dataset.estadoAto === 'erro' && raiz.dataset.rascunho === 'erro') {
-      // F8 (T4): a falha de gravacao nao vai mais ao aviso; o foco vai ao selo do rodape, que diz o que houve
+      // a falha de gravacao sem motivo do servidor fica so no selo do rodape, que diz o que houve: o foco vai a ele
       const selo = document.getElementById('selo');
       selo.tabIndex = -1;
       selo.focus();
     }
   }
   function pedirAto(nome, dados, aoRecusar, origem) {
-    /* aoRecusar (revisao do M3): quem chama sabe dizer ao DA por que o motor recusou o pedido (403 antes da janela);
-       entao o aviso fica com ele, sem a frase de tentar de novo, que nao resolve. aoRecusar(erro) recebe o erro do
-       pedido e devolve true quando mostrou a recusa; com false, ela vai ao rodape. origem: o botao clicado (revisao
-       0.9.3), que mostra o trabalho e perto do qual a recusa aparece */
+    /* aoRecusar: quem chama sabe dizer ao DA por que o motor recusou o pedido (403 antes da janela); entao o aviso fica
+       com ele, sem a frase de tentar de novo, que nao resolve. aoRecusar(erro) recebe o erro do pedido e devolve true
+       quando mostrou a recusa; com false, ela vai ao rodape. origem: o botao clicado, que mostra o trabalho e perto do
+       qual a recusa aparece */
     let recusado = false;
     let erroDoPedido = null;
-    let estrutura = null; // decisao 215 (M5): a janela aberta de um ato da estrutura
+    let estrutura = null; // decisao 215: a janela aberta de um ato da estrutura
     raiz.dataset.estadoAto = '';
     if (!rascunho.avisoNoRodape) avisarNoRodape('');
     trabalhando(origem, true);
     // o rascunho que espera, ou que nao gravou, vai antes: o ato confirma o que esta gravado. Sem gravar, o ato nao
-    // vai (revisao 1 da fase D). A gravacao que ja saiu tambem volta antes do pedido (gravarAntesDoAto)
+    // vai. A gravacao que ja saiu tambem volta antes do pedido (gravarAntesDoAto)
     return gravarAntesDoAto().then(function (gravou) {
       if (gravou === false) throw new Error('rascunho');
-      // decisao 215 (M5, revisao): a trava do ato da estrutura vale desde o pedido. O servidor confere a vista contra o
+      // decisao 215: a trava do ato da estrutura vale desde o pedido. O servidor confere a vista contra o
       // rascunho gravado, e a mudanca feita enquanto ele confere so vai ao rascunho se a janela fechar sem o ato
       if (ATOS_DA_ESTRUTURA.indexOf(nome) >= 0) estrutura = { emVoo: abrirAtoDaEstrutura() };
       return enviar('/api/ato/pedir', { ato: nome, dados: comVista(nome, dados || {}) }).catch(function (e) {
@@ -1588,7 +1594,7 @@
       });
     }).then(function (p) {
       trabalhando(origem, false);
-      // 0.9.1: a janela do texto como imagem lista as camadas atingidas
+      // a janela do texto como imagem lista as camadas atingidas
       // decisao 199 (5): o "Confirmar familia" abre "Conferir os N arquivos", com a lista dos arquivos
       const extra = nome === 'texto_como_imagem' ? extraDoTextoComoImagem(dados) :
         (nome === 'spec_valores' ? extraDoLoteDeSpecs(dados) : (nome === 'familia' ? extraDaFamilia() : null));
@@ -1621,10 +1627,10 @@
       const motivo = (erroDoPedido && erroDoPedido.motivo) || (e && e.motivo) || null;
       // aoRecusar diz se mostrou a recusa do pedido no lugar dela (o 403 sem corpo, ou o codigo que ele conhece)
       if (recusado && aoRecusar && aoRecusar(erroDoPedido)) { trabalhando(origem, false); return; }
-      // revisao 0.9.3: o motivo que o servidor deu, no rodape; nunca "Tente de novo" quando nao resolve
+      // o motivo que o servidor deu, no rodape; nunca "Tente de novo" quando nao resolve
       const selo = document.getElementById('selo');
       if (e && e.message === 'rascunho') {
-        /* F8 (T4): a frase do clique fica no selo enquanto o aviso diz o motivo do servidor ou o Vapt ainda tenta
+        /* a frase do clique fica no selo enquanto o aviso diz o motivo do servidor ou o Vapt ainda tenta
            sozinho; sem isso (a janela do Vapt fora, as tentativas acabadas) o selo segue com o que fazer
            (textoDoErro). O title leva as duas */
         const tenta = rascunho.tentativas < REPETIR_RASCUNHO_MS.length && !(rascunho.erro && rascunho.erro.status === 0);
@@ -1635,9 +1641,9 @@
       }
       const texto = motivo || motivoDoErro(erroDoPedido || e);
       avisarNoRodape(texto);
-      /* revisao da 0.10.0: o "Salvar e seguir" recusado pode ter tirado a confirmacao de uma familia (o layout de um
-         arquivo saiu diferente do confirmado). A tela le o rascunho de novo: o botao "Confirmar familia" volta, o
-         rodape deixa de dizer "Tudo confirmado", e a familia diz quais arquivos mudaram */
+      /* o "Salvar e seguir" recusado pode ter tirado a confirmacao de uma familia (o layout de um arquivo saiu
+         diferente do confirmado). A tela le o rascunho de novo: o botao "Confirmar familia" volta, o rodape deixa de
+         dizer "Tudo confirmado", e a familia diz quais arquivos mudaram */
       if (nome === 'salvar' && motivo) {
         lerRascunho().then(function () {
           atualizarBotaoFamilia(); atualizarSalvar();
@@ -1645,8 +1651,8 @@
           if (ed.previa && vista.grupo) { montarMembros(ed.previa); montarResumo(ed.previa); }
         });
       }
-      // revisao adversarial 0.9.3 (UX 3): o motivo e anunciado uma vez, pelo aviso do rodape (role=alert); o selo
-      // (role=status) diz so que o clique nao foi registrado, com o motivo no title
+      // o motivo e anunciado uma vez, pelo aviso do rodape (role=alert); o selo (role=status) diz so que o clique nao
+      // foi registrado, com o motivo no title
       selo.textContent = SELO_CLIQUE_RECUSADO;
       selo.title = texto;
       // o aviso ja esta na tela: o foco do teclado pode ir a ele quando o botao fica desligado
@@ -1668,13 +1674,12 @@
       pedirAto(b.dataset.ato, dados, undefined, b);
     });
   }
-  /* 0.13.0 (P2): Enter aciona o "Salvar e seguir" pelo mesmo caminho do clique (o clique do botao, que vai a
-     ligarAtos). So quando o Enter nao tem outro dono: nenhuma janela ou painel aberto (tambem o editor de texto, o
-     controle da quebra e o texto escrito no palco, mesmo com o foco solto), o foco fora de campo, botao, aba, link e do
-     palco, sem tecla junto, e o botao ligado, visivel e sem outro ato conferindo. No botao em foco vale o Enter do
-     proprio botao. Revisao da 0.13.0: a tecla aparece quando o Enter vale, e o Enter vale como o clique (a tarefa em
-     curso no passo 5 nao muda o botao, entao tambem nao muda o Enter; o pedido e a janela de confirmacao seguem iguais
-     aos do clique) */
+  /* Enter aciona o "Salvar e seguir" pelo mesmo caminho do clique (o clique do botao, que vai a ligarAtos). So quando o
+     Enter nao tem outro dono: nenhuma janela ou painel aberto (tambem o editor de texto, o controle da quebra e o texto
+     escrito no palco, mesmo com o foco solto), o foco fora de campo, botao, aba, link e do palco, sem tecla junto, e o
+     botao ligado, visivel e sem outro ato conferindo. No botao em foco vale o Enter do proprio botao. A tecla aparece
+     quando o Enter vale, e o Enter vale como o clique (a tarefa em curso no passo 5 nao muda o botao, entao tambem nao
+     muda o Enter; o pedido e a janela de confirmacao sao os do clique) */
   const DONOS_DO_ENTER = 'input, textarea, select, button, a[href], summary, [contenteditable], [role=button], ' +
     '[role=tab], [role=dialog], dialog, .area-palco, .barra-edicao, .editor-texto, .editor-quebra, .lista-faltam';
   function enterTemDono(alvo) {
@@ -1726,8 +1731,8 @@
     p.catch(function () { previasSalvas.delete(f.id); });
     return p;
   }
-  /* setas movem entre as abas de uma lista (role=tablist), Home e End vao as pontas. Revisao da F7: na lista em grade
-     (a galeria de duas por linha), Esquerda e Direita andam uma aba e Cima e Baixo andam uma linha, pelas colunas da
+  /* setas movem entre as abas de uma lista (role=tablist), Home e End vao as pontas. Na lista em grade (a
+     galeria de duas por linha), Esquerda e Direita andam uma aba e Cima e Baixo andam uma linha, pelas colunas da
      grade de agora; sem aba na linha de cima ou de baixo, a seta nao troca nada */
   function colunasDaGrade(lista) {
     const c = getComputedStyle(lista).gridTemplateColumns;
@@ -1783,7 +1788,7 @@
   }
   /* rola ate o lugar, marca por um instante e poe o foco no primeiro controle dele (ou no indicado) */
   function chegarEm(idAlvo, idFoco) {
-    // F6 (1.3): todo caminho que leva a caixa dos formatos sem folha (o Ir do servidor, a faixa, o rodape, o cartao
+    // todo caminho que leva a caixa dos formatos sem folha (o Ir do servidor, a faixa, o rodape, o cartao
     // vazio e a lista das Familias) abre a caixa antes de rolar ate ela
     if (idAlvo === 'digitados' || idAlvo === 'digitados-campo' || idFoco === 'digitados-campo') abrirDigitados(false);
     const alvo = idAlvo ? document.getElementById(idAlvo) : null;
@@ -1799,8 +1804,8 @@
       alvo.querySelector('button:not(:disabled), textarea:not(:disabled), input:not(:disabled)');
     if (foco && !foco.disabled) foco.focus({ preventScroll: true });
   }
-  /* o "Ir até aqui" de cada item: o passo e, quando o servidor diz, o lugar dentro dele (C3: no passo 1, o alvo e o
-     foco vem no item, vapt.tela.estado.ir_no_lido) */
+  /* o "Ir até aqui" de cada item: o passo e, quando o servidor diz, o lugar dentro dele (no passo 1, o alvo e o foco
+     vem no item, vapt.tela.estado.ir_no_lido) */
   function irPara(ir) {
     ir = ir || {};
     if (ir.passo === 'pecas' && ir.formato) irParaFormato(ir.formato);
@@ -1812,9 +1817,9 @@
       if (ir.alvo) chegarEm(ir.alvo, ir.foco);
     }
   }
-  /* F2 (T2, 11/12): os pedidos do passo 2 e do Design system que se repetem por camada ou por funcao viram uma linha
-     so no Faltam. So a lista aberta muda: o numero do botao e das abas conta cada pendencia, e a lista do espelho
-     (pendenciasP2) fica igual */
+  /* os pedidos do passo 2 e do Design system que se repetem por camada ou por funcao viram uma linha so no Faltam. So a
+     lista aberta muda: o numero do botao e das abas conta cada pendencia, e a lista do espelho (pendenciasP2) fica
+     igual */
   function titulo(um, varios) { return function (n) { return plural(n, um, varios); }; }
   const TITULOS_DO_GRUPO = {
     funcao: titulo('camada sem função', 'camadas sem função'),
@@ -1843,7 +1848,7 @@
     });
     return b;
   }
-  // F5 (2.8): o numero que o Faltam mostra agora, para o aviso "Mais N" comparar
+  // o numero que o Faltam mostra agora, para o aviso "Mais N" comparar
   let faltamAgora = 0;
   function montarFaltam(lista) {
     faltamAgora = lista.length;
@@ -1851,8 +1856,8 @@
     const ol = document.getElementById('itens-faltam');
     botaoFaltam.textContent = lista.length === 1 ? 'Falta 1' : 'Faltam ' + lista.length;
     botaoFaltam.classList.toggle('zero', !lista.length);
-    /* revisao da F2: a lista e refeita a cada gravacao do rascunho; o grupo aberto continua aberto e o foco volta ao
-       mesmo controle (o grupo, o papel do botao e o nome), quando ele ainda existe */
+    /* a lista e refeita a cada gravacao do rascunho; o grupo aberto continua aberto e o foco volta ao mesmo controle (o
+       grupo, o papel do botao e o nome), quando ele ainda existe */
     const abertos = new Set(Array.from(ol.querySelectorAll('.ver-grupo[aria-expanded="true"]')).map(function (b) {
       return b.dataset.grupo;
     }));
@@ -1860,7 +1865,7 @@
     const focoAntes = ativo ? { grupo: ativo.dataset.grupo || '', papel: ativo.className, texto: ativo.textContent } : null;
     limpar(ol);
     if (!lista.length) item(ol, 'Nada falta no que a tela mostra.', 'vazio');
-    /* 0.9.2 (M6): a lista na ordem dos passos, com o nome do passo em cima do primeiro item de cada um */
+    /* a lista na ordem dos passos, com o nome do passo em cima do primeiro item de cada um */
     const ordem = lista.map(function (f, i) { return [f, i]; }).sort(function (a, b) {
       const pa = PASSOS[(a[0].ir && a[0].ir.passo) || 'lido'] || 9, pb = PASSOS[(b[0].ir && b[0].ir.passo) || 'lido'] || 9;
       return pa - pb || a[1] - b[1];
@@ -1880,7 +1885,7 @@
         if (f.detalhe) li.appendChild(el('span', f.detalhe, 'detalhe-item'));
         li.appendChild(botaoDoFaltam('Ir até aqui', 'ir', f.ir));
       } else {
-        // F2 (T2, 11/12): o mesmo pedido em varias camadas numa linha so, com a lista dos nomes embaixo
+        // o mesmo pedido em varias camadas numa linha so, com a lista dos nomes embaixo
         const chave = passo + '-' + f.tipo;
         li.classList.add('varios');
         li.appendChild(el('span', TITULOS_DO_GRUPO[f.tipo](grupo.length), 'texto-item'));
@@ -1918,7 +1923,7 @@
     ultimaFaltam = lista;
     marcarAbas(lista);
   }
-  /* 0.9.2 (M9): cada aba diz se o passo esta feito ou se falta algo nele; o nome da aba nao muda */
+  /* cada aba diz se o passo esta feito ou se falta algo nele; o nome da aba nao muda */
   let ultimaFaltam = [];
   function marcarAbas(lista) {
     const conta = {};
@@ -1939,7 +1944,7 @@
       if (n) situacao = 'falta';
       else if (escrita && estado && pronto) situacao = 'feito';
       if (situacao) b.dataset.estado = situacao; else delete b.dataset.estado;
-      // F1 (T5, 10/12): a aba das Familias diz as confirmadas sobre o total
+      // a aba das Familias diz as confirmadas sobre o total
       if (p === 'pecas') {
         let prog = b.querySelector('.aba-progresso');
         if (!prog) { prog = el('span', null, 'aba-progresso'); b.appendChild(prog); }
@@ -1980,12 +1985,12 @@
     if (!escrita) b.disabled = true;
     return b;
   }
-  /* 0.9.1, texto como imagem: a fonte que falta pode ir como imagem por decisao do DA (os pixels do PSD, sem editar o
+  /* texto como imagem: a fonte que falta pode ir como imagem por decisao do DA (os pixels do PSD, sem editar o
      texto nem quebrar a linha). O botao pede a confirmacao na janela, que lista as camadas atingidas (nomes so por
      textContent). A declarada vira um cartao com "Desfazer"; a que um arquivo enviado derrubou mostra o aviso e
      "Tirar a declaração" */
   const COMO_IMAGEM_BOTAO = 'Não tenho esta fonte: usar o texto como imagem';
-  /* a nota antes do clique: o que acontece se o DA decidir, no numero certo de camadas (revisao do 0.9.1) */
+  /* a nota antes do clique: o que acontece se o DA decidir, no numero certo de camadas */
   function efeitoComoImagem(n) {
     return 'Se você usar o texto como imagem, ' +
       (n === 1 ? 'a camada vai pelos pixels do PSD e escala' : 'as ' + n + ' camadas vão pelos pixels do PSD e escalam') +
@@ -2044,7 +2049,7 @@
     corpo.appendChild(bloco);
     return corpo;
   }
-  /* 0.9.2, formatos digitados: sem folha de spec, o DA escreve a largura e a altura de cada formato. A pagina le o
+  /* formatos digitados: sem folha de spec, o DA escreve a largura e a altura de cada formato. A pagina le o
      texto a cada tecla com o mesmo parser do motor (vapt.specs.digitados.interpretar; as regras, os limites e as
      mensagens vem do motor em lido.specs.digitados), mostra a previa e o erro na hora, e o motor confere de novo no
      pedido e no Confirmar. O campo fica no HTML: o que o DA escreveu nao se perde quando o passo 1 e redesenhado */
@@ -2120,7 +2125,7 @@
     const campo = document.getElementById('digitados-campo');
     const b = document.getElementById('digitados-acrescentar');
     if (b.disabled) return;
-    /* C3: a recusa do servidor com o codigo dos digitados traz o motivo certo (a medida ja na folha, por exemplo); o
+    /* a recusa do servidor com o codigo dos digitados traz o motivo certo (a medida ja na folha, por exemplo); o
        403 sem corpo mostra a frase de sempre. As outras recusas com motivo vao ao rodape */
     pedirAto('formatos_digitados', { acao: 'acrescentar', texto: campo.value }, function (e) {
       if (e && e.codigo && e.codigo !== V.recusas.FORMATO_DIGITADO) return false;
@@ -2145,8 +2150,8 @@
   function montarDigitados(d) {
     if (!d) return;
     digitadosRegras = d;
-    // revisao do 0.9.2: a lista gravada que nao se le (ou de outro job) aparece como aviso, sem sumir em silencio
-    // F6 (1.3): o aviso fica fora da caixa, que pode estar fechada
+    // a lista gravada que nao se le (ou de outro job) aparece como aviso, sem sumir em silencio. O aviso fica fora da
+    // caixa, que pode estar fechada
     const raizDig = document.getElementById('digitados-lugar');
     let aviso = document.getElementById('digitados-problema');
     if (!aviso && raizDig) {
@@ -2182,7 +2187,7 @@
     });
     lerCampoDigitados();
   }
-  /* 0.15.0, tipo de arquivo: a folha que so traz a medida (uma planilha com a coluna do formato) nao diz se o arquivo
+  /* tipo de arquivo: a folha que so traz a medida (uma planilha com a coluna do formato) nao diz se o arquivo
      final sai em JPEG ou PNG, e sem isso o formato nao pode ser aprovado. O DA escolhe para todos de uma vez ou para
      cada formato; o motor confere e grava na confirmacao da janela (ato spec_tipos). Decisao 209: a escolha fica na
      coluna Tipo da tabela "Formatos do job" (montarFormatos) */
@@ -2198,21 +2203,21 @@
     if (d && d.acao === 'acrescentar') {
       campo.value = '';
       lerCampoDigitados();
-      // F6 (1.3): a caixa segue aberta depois de acrescentar, para o DA escrever o proximo
+      // a caixa segue aberta depois de acrescentar, para o DA escrever o proximo
       digitadosVista.aberta = true;
       mostrarDigitados();
       campo.focus();
       return;
     }
-    // depois do Remover, o foco vai ao proximo item da lista ou ao campo. F6 (1.3): com a caixa fechada (a lista fica
-    // fora dela), o foco vai ao link que a abre, nunca a um campo escondido
+    // depois do Remover, o foco vai ao proximo item da lista ou ao campo. Com a caixa fechada (a lista fica fora
+    // dela), o foco vai ao link que a abre, nunca a um campo escondido
     const botoes = Array.from(document.querySelectorAll('#digitados-lista button[data-ato]'));
     if (botoes.length) botoes[0].focus();
     else if (!document.getElementById('digitados').hidden) campo.focus();
     else document.getElementById('digitados-abrir').focus();
   };
-  /* 0.9.2 (A4): onde cada bloqueio se resolve na tela, pela etapa que parou. As fontes vao a coluna das fontes (o
-     arquivo ou o texto como imagem); as specs, a Valores de spec. O bloqueio sem botao na tela diz isso, sem comando */
+  /* onde cada bloqueio se resolve na tela, pela etapa que parou. As fontes vao a coluna das fontes (o arquivo ou o
+     texto como imagem); as specs, a Valores de spec. O bloqueio sem botao na tela diz isso, sem comando */
   const RESOLVER_AQUI = 'Resolver aqui';
   const SEM_ACAO_NA_TELA = 'Este bloqueio não se resolve nesta tela. Conte ao Claude, no chat, o que aparece aqui.';
   function destinoDoBloqueio(fase) {
@@ -2235,7 +2240,7 @@
     const no = document.getElementById('lido-bloqueios');
     limpar(no);
     const itens = itensDeBloqueio(l);
-    // sem bloqueio, o bloco sai: "Nenhum bloqueio" parecia dizer que nada faltava, mesmo sem formato
+    // sem bloqueio, o bloco sai: "Nenhum bloqueio" pareceria dizer que nada falta, mesmo sem formato
     document.getElementById('bloco-bloqueios').hidden = !itens.length;
     if (!itens.length) return itens;
     const ul = el('ul', null, 'paradas');
@@ -2257,8 +2262,8 @@
     no.appendChild(ul);
     return itens;
   }
-  /* 0.9.2 (A4, A3): a faixa do topo do passo 1 com o que trava o job e com o que falta para as familias aparecerem,
-     cada linha com o botao para o lugar. Sem nada disso, a faixa sai */
+  /* a faixa do topo do passo 1 com o que trava o job e com o que falta para as familias aparecerem, cada linha com o
+     botao para o lugar. Sem nada disso, a faixa sai */
   function montarFaixaDoLido(l, bloqueios) {
     const no = document.getElementById('faixa-lido');
     limpar(no);
@@ -2276,7 +2281,7 @@
       linhas.push({ classe: 'formatos', titulo: 'O job ainda não tem formato',
         texto: semFolha ? 'As famílias saem dos formatos. Sem folha de spec, escreva a largura e a altura de cada formato em pixels.' :
           (l.specs.sem_formatos || 'As folhas de spec não trazem medida em pixels que o Vapt consiga usar.'),
-        // F6 (1.3): sem folha, a caixa dos formatos fica aberta e em destaque logo abaixo, e o botao da faixa seria a
+        // sem folha, a caixa dos formatos fica aberta e em destaque logo abaixo, e o botao da faixa seria a
         // terceira chamada para o mesmo lugar (com a caixa e o rodape): a faixa so diz o que falta
         botao: semFolha ? null : 'Ver os valores de spec',
         ir: semFolha ? null : { passo: 'lido', alvo: 'bloco-specs', foco: null } });
@@ -2326,12 +2331,11 @@
       no.appendChild(art);
     });
   }
-  /* 0.9.6: os valores de spec em lote (decisao 198, 3). F6 (1.4, 12/12): os valores ficam a vista na linha de cada
-     formato, com um "Confirmar" por linha, e "Confirmar os N" em cima da tabela abre a janela com todos os valores do
-     lote. Nada vem marcado: cada botao e um clique do DA, e a confirmacao continua na janela (decisoes 159 e 198), que
-     lista cada valor (ato spec_valores, o mesmo de antes, com a lista da linha ou a lista inteira). O valor com
-     leituras diferentes e o formato com duas medidas ficam fora do lote, com a escolha um por um na propria linha. Os
-     textos da folha entram so por textContent */
+  /* os valores de spec em lote (decisao 198, 3): eles ficam a vista na linha de cada formato, com um "Confirmar" por
+     linha, e "Confirmar os N" em cima da tabela abre a janela com todos os valores do lote. Nada vem marcado: cada
+     botao e um clique do DA, e a confirmacao e na janela (decisoes 159 e 198), que lista cada valor (ato spec_valores
+     nos dois, com a lista da linha ou a lista inteira). O valor com leituras diferentes e o formato com duas medidas
+     ficam fora do lote, com a escolha um por um na propria linha. Os textos da folha entram so por textContent */
   function valoresDoLote(lista) { return lista.filter(function (v) { return v.em_lote; }); }
   function idsDosValores(vs) { return vs.map(function (v) { return v.valor_id; }); }
   /* o texto do botao de cima, que conta so os valores do lote (o mesmo numero da frase do topo, montarResumoDaSpec) */
@@ -2340,11 +2344,11 @@
      seguir dali depois da janela (depoisDoAto.spec_valores); null quando foi o "Confirmar os N" de cima */
   let specDaLinha = null;
   /* a barra de lote no cabecalho da tabela: o "Confirmar os N" da spec (#spec-lote, so enquanto ha valor em lote), o
-     tipo de arquivo de todos os formatos que recebem a escolha (decisao 205; 0.17.3, tambem os ja escolhidos) e o giro
-     dos que faltam (decisao 198) */
+     tipo de arquivo de todos os formatos que recebem a escolha (decisao 205, tambem os ja escolhidos) e o giro dos que
+     faltam (decisao 198) */
   function montarBarraDeLote(no, s) {
     const lote = valoresDoLote(s.lista || []);
-    // 0.17.3: o tipo em lote vale para todos os formatos que recebem a escolha (a folha nao diz o tipo), com ou sem
+    // o tipo em lote vale para todos os formatos que recebem a escolha (a folha nao diz o tipo), com ou sem
     // escolha antes, para o DA trocar todos de uma vez tambem
     const escolhem = s.sem_tipo || [];
     const faltamGiro = s.formatos.filter(function (f) { return !giroCompleto(giroDe(f)); });
@@ -2366,11 +2370,11 @@
       barra.appendChild(g);
     }
     if (escolhem.length > 1) {
-      // 0.17.3: tres botoes de lote com o nome inteiro ("Todos em JPEG"), para nao parecer a escolha de uma linha. A
+      // tres botoes de lote com o nome inteiro ("Todos em JPEG"), para nao parecer a escolha de uma linha. A
       // acao em lote nao e escolha: sem aria-pressed, que so a linha de cada formato reflete. Com todos ja no mesmo
       // tipo, o botao dele fica desligado e diz por que. So vao no pedido os formatos que mudam: o que ja esta no
       // tipo nao grava a mesma escolha de novo, que trocaria a hora da confirmacao, a impressao do formato e
-      // derrubaria o render e a aprovacao dele sem nada mudar (revisao da 0.17.3)
+      // derrubaria o render e a aprovacao dele sem nada mudar
       const g = el('div', null, 'lote-grupo');
       g.id = 'tipo-lote';
       g.setAttribute('role', 'group');
@@ -2421,7 +2425,7 @@
       topo.appendChild(el('span', plural(g.valores.length, 'valor', 'valores'), 'registro-conta'));
       bloco.appendChild(topo);
       const ul = el('ul', null, 'spec-lista-janela');
-      // F6: o valor num bloco so, que desce inteiro para a linha de baixo (o DA confere o valor sem ele partir)
+      // o valor num bloco so, que desce inteiro para a linha de baixo (o DA confere o valor sem ele partir)
       g.valores.forEach(function (v) {
         const li = el('li', v.campo + ': ');
         li.appendChild(el('span', v.descricao, 'spec-janela-valor'));
@@ -2440,7 +2444,7 @@
     caixa.id = idDoAvulso(v); // o "Ir até o valor" da frase do topo leva aqui (montarResumoDaSpec)
     caixa.appendChild(el('span', v.campo, 'spec-valor-campo'));
     if (v.leituras.length) {
-      // F6: o valor com mais de uma leitura pode vir de uma folha so (dois pesos no mesmo trecho), entao a nota nao fala
+      // o valor com mais de uma leitura pode vir de uma folha so (dois pesos no mesmo trecho), entao a nota nao fala
       // de folhas
       caixa.appendChild(el('span', 'Este valor tem mais de uma leitura. Escolha o que vale.', 'cel-nota'));
       const ul = el('ul', null, 'spec-leituras');
@@ -2467,7 +2471,7 @@
   }
   /* a coluna Spec: o chip dos confirmados quando nada espera; senao os valores do lote a vista, um por linha (o nome
      do campo e o valor da folha), o "Confirmar" da linha (a janela so com os valores dela) e os valores de escolha um
-     por um (F6, 1.4) */
+     por um */
   function montarCelulaDaSpec(td, linha, i, s) {
     const sp = linha.spec || { lote: [], avulsos: [], a_confirmar: 0, confirmados: 0 };
     if (!sp.a_confirmar) {
@@ -2494,8 +2498,8 @@
       const deQuem = linha.grupo === 'geral' ? (n === 1 ? 'o valor geral da folha' : 'os ' + n + ' valores gerais da folha') :
         (n === 1 ? 'o valor de ' : 'os ' + n + ' valores de ') + linha.nome;
       b.setAttribute('aria-label', 'Confirmar ' + deQuem);
-      // revisao da F6: guarda o grupo da linha e os das linhas de baixo. A linha do formato da folha fora do briefing
-      // some depois de confirmada, e o indice da tabela antiga apontaria para a linha errada
+      // guarda o grupo da linha e os das linhas de baixo. A linha do formato da folha fora do briefing some depois de
+      // confirmada, e o indice da tabela antiga apontaria para a linha errada
       b.addEventListener('click', function () {
         const tr = b.closest('tr');
         const seguintes = [];
@@ -2516,7 +2520,7 @@
       const seg = segmentado('Tipo de arquivo de ' + linha.nome);
       TIPOS_DE_ARQUIVO.forEach(function (ts) {
         // o tipo ja escolhido e so o indicador, sem ato: o clique nele nao abre a janela nem grava a mesma escolha
-        // de novo (montarTiposDeArquivo, antes da decisao 209, pulava o igual)
+        // de novo (decisao 209)
         const atual = mesmosTipos(t.tipos, ts);
         const b = atual ? botao(nomeDosTipos(ts), 'botao-vista') :
           botaoAto(nomeDosTipos(ts), 'spec_tipos', { formatos: [linha.chave], tipos: ts }, 'botao-vista');
@@ -2528,12 +2532,12 @@
       return;
     }
     if (t.da_folha) { td.appendChild(el('span', t.texto + ', da folha', 'cel-texto')); return; }
-    // F6: o tipo so aparece depois da spec da linha, e a nota diz o que o DA faz antes; sem nada a escolher, a celula
+    // o tipo so aparece depois da spec da linha, e a nota diz o que o DA faz antes; sem nada a escolher, a celula
     // diz isso, para o "Pronto" ao lado nao parecer esquecimento
     if (linha.spec && linha.spec.a_confirmar) td.appendChild(el('span', 'Confirme a spec antes.', 'cel-nota'));
     else td.appendChild(el('span', 'Nada a escolher', 'cel-nota'));
   }
-  /* ---------------------------------------------------------------- passo 1: giro e prancheta (revisao do M7a) */
+  /* ---------------------------------------------------------------- passo 1: giro e prancheta */
   function giroDe(f) {
     if (Object.prototype.hasOwnProperty.call(giroSemSentido, f.chave)) return { graus: giroSemSentido[f.chave], sentido: null };
     // o rascunho primeiro; sem ele, o giro que o briefing ja tem (o servidor manda os dois juntos em f.rotacao)
@@ -2564,9 +2568,9 @@
     montarFormatos(estado.lido.specs, f.chave + '|' + graus + '|' + (sentido || ''));
     atualizarSalvar();
   }
-  /* 0.9.6 (revisao adversarial, pedido 3 do Duda): o giro em lote. "Sem giro nos que faltam" e um clique do DA
-     (nada vem marcado, decisoes 31 e 170) e vale so para os formatos ainda sem giro em que a folha nao fala de giro. O
-     formato em que a folha fala de giro fica para a escolha um por um, como o veiculo pede */
+  /* o giro em lote. "Sem giro nos que faltam" e um clique do DA (nada vem marcado, decisoes 31 e 170) e vale so para os
+     formatos ainda sem giro em que a folha nao fala de giro. O formato em que a folha fala de giro fica para a escolha
+     um por um, como o veiculo pede */
   function formatosSemGiro(s) {
     return s.formatos.filter(function (f) { return !giroCompleto(giroDe(f)) && !f.giro_da_folha; });
   }
@@ -2611,7 +2615,7 @@
     if (rotulo) b.setAttribute('aria-label', rotulo);
     return b;
   }
-  /* F6 (1.5): o desenho pequeno do formato ja girado, na proporcao do formato, com o arco do quanto ele gira (um quarto
+  /* o desenho pequeno do formato ja girado, na proporcao do formato, com o arco do quanto ele gira (um quarto
      de volta no 90°, meia volta no 180°, tres quartos no 270°; nenhum em Sem giro). A faixa grossa e o alto da peca:
      em 0 ela fica em cima, em 180 embaixo. No quarto de volta o desenho deita o formato, e a faixa e a ponta da seta so
      aparecem no sentido escolhido (o desenho nunca escolhe o sentido pelo DA). Tudo em pixel inteiro, com o fio de 1
@@ -2670,7 +2674,7 @@
   }
   /* a coluna Giro: Sem giro, 90°, 180° e 270°, cada um com o desenho (nada vem marcado; "Sem giro" e escolha do DA
      como os outros) e, no quarto de volta, o sentido (o rascunho so grava com ele, escolherGiro); a dica da folha em
-     cinza, so referencia (revisao do M7a) */
+     cinza, so referencia */
   function montarCelulaDoGiro(td, f, nome) {
     const g = giroDe(f);
     const seg = segmentado('Giro de ' + nome);
@@ -2696,7 +2700,7 @@
     if (f.giro_da_folha) td.appendChild(el('span', 'folha: ' + f.giro_da_folha, 'cel-nota'));
   }
   /* decisao 209: a tabela "Formatos do job", um lugar so para as decisoes por formato do passo 1. Cada linha e um
-     formato: a spec (decisao 198, 3), o tipo de arquivo (decisao 205) e o giro (revisao do M7a). A spec e o tipo
+     formato: a spec (decisao 198, 3), o tipo de arquivo (decisao 205) e o giro. A spec e o tipo
      passam pelo ato e pela janela (pedirAto); o giro grava no rascunho sem janela (mudouP1) e so chega ao briefing no
      "Salvar e seguir". O estado de cada linha vem do motor (specs.linhas, vapt.tela.estado.linhas_de_specs); a pagina
      so poe por cima o giro que ela guarda ate o rascunho gravar */
@@ -2726,7 +2730,7 @@
   function cabecalhoDaTabela() {
     const thead = el('thead');
     const tr = el('tr');
-    // F6 (1.4): os cabecalhos so dizem o que e cada coluna
+    // os cabecalhos so dizem o que e cada coluna
     [['Formato', 'formato'], ['Spec', 'spec'], ['Tipo de arquivo', 'tipo'], ['Giro', 'giro'], ['Estado', 'estado']]
       .forEach(function (c) {
         const th = el('th', null, 'col-' + c[1]);
@@ -2743,10 +2747,10 @@
     tr.dataset.grupo = linha.grupo;
     if (f) tr.dataset.formato = f.id;
     const tdF = el('td', null, 'cel-formato');
-    // F8: a medida do formato (1080 x 1920) fica numa linha so; o nome da linha geral segue quebrando
+    // a medida do formato (1080 x 1920) fica numa linha so; o nome da linha geral segue quebrando
     tdF.appendChild(el('span', linha.nome, f ? 'formato-nome formato-medida' : 'formato-nome'));
     if (linha.origem) tdF.appendChild(el('span', linha.origem, 'formato-origem'));
-    // F6: a linha geral traz medidas que nao sao formatos do job; a nota diz de onde vem o que ela confirma
+    // a linha geral traz medidas que nao sao formatos do job; a nota diz de onde vem o que ela confirma
     if (linha.grupo === 'geral') tdF.appendChild(el('span', 'Valores que a folha dá para todos os formatos.', 'formato-origem'));
     tr.appendChild(tdF);
     const tdS = el('td', null, 'cel-spec');
@@ -2772,9 +2776,9 @@
     const no = document.getElementById('lido-formatos');
     limpar(no);
     const linhas = s.linhas || [];
-    if (!s.formatos.length && !s.folhas) return; // F6 (1.3): sem folha, a caixa aberta logo abaixo e o caminho
+    if (!s.formatos.length && !s.folhas) return; // sem folha, a caixa aberta logo abaixo e o caminho
     if (!s.formatos.length) {
-      // 0.9.2 (A3): o estado normal do job novo, num cartao neutro com a saida ao lado do texto
+      // o estado normal do job novo, num cartao neutro com a saida ao lado do texto
       const vazio = el('div', null, 'vazio-formatos');
       vazio.appendChild(el('p', 'As specs do job ainda não têm nenhum formato com medida em pixels.', 'vazio-titulo'));
       if (s.sem_formatos) vazio.appendChild(el('p', s.sem_formatos, 'nota'));
@@ -2790,8 +2794,8 @@
     const titulo = el('h3', 'Formatos do job', 'subtitulo');
     titulo.id = 't-formatos-job';
     cabeca.appendChild(titulo);
-    // F6 (1.2 e 1.4): a frase do que espera o DA fica no alto de Valores de spec (montarResumoDaSpec), e a nota da
-    // janela saiu: a janela continua, e o DA a ve quando clica
+    // a frase do que espera o DA fica no alto de Valores de spec (montarResumoDaSpec). Aqui nada fala da janela de
+    // confirmar: o DA a ve quando clica
     no.appendChild(cabeca);
     montarBarraDeLote(no, s);
     const tabela = el('table', null, 'formatos-tabela');
@@ -2806,7 +2810,7 @@
       if (b) b.focus();
     }
   }
-  /* F6 (1.1, 12/12): a prancheta e uma escolha clara. Cada cartao tem a previa grande, o circulo de escolha (vazio;
+  /* a prancheta e uma escolha clara. Cada cartao tem a previa grande, o circulo de escolha (vazio;
      cheio na escolhida) e a frase do que o clique faz. Nada vem marcado, nem com uma prancheta so: o DA escolhe
      sempre (o servidor pede a escolha com qualquer quadro). A oculta no PSD fica mais apagada, com o selo, e continua
      clicavel. O cartao inteiro e o botao com data-quadro, e a previa .peca fica dentro dele */
@@ -2843,7 +2847,7 @@
         atualizarSalvar();
       }, 'quadro' + (q.visivel ? '' : ' oculta'));
       b.dataset.quadro = q.id;
-      // revisao da F6: o nome falado fica fixo, a prancheta e a medida (e o selo na oculta). O desenho da previa, o
+      // o nome falado fica fixo, a prancheta e a medida (e o selo na oculta). O desenho da previa, o
       // circulo e a frase da escolha ficam fora dele: o estado vem do aria-pressed, e o nome nao muda com o clique
       const medida = (q.nome || 'Prancheta sem nome') + ', ' + dimensao(q.largura, q.altura);
       b.setAttribute('aria-label', medida + (q.visivel ? '' : ', ' + QUADRO_OCULTA));
@@ -2869,8 +2873,8 @@
     if (qs.length && !escrita) no.appendChild(el('p', SO_PARA_VER, 'nota'));
   }
 
-  /* M7c, S4: a frase do pedido de sugestoes, com o que o DA escreve destacado (a tela nunca chama o Claude) */
-  /* F5 (S7): a frase e o botao que copia "quero sugestões"; o aviso "Copiado" fica ate o painel mudar */
+  /* a frase do pedido de sugestoes (a tela nunca chama o Claude) e o botao que copia "quero sugestões"; o aviso
+     "Copiado" fica ate o painel mudar */
   const pedidoCopia = { estado: null };
   function frasePedirSugestoes(classe) {
     const caixa = el('div', null, 'pedir-sugestoes ' + classe);
@@ -2919,11 +2923,11 @@
     }
     return Promise.resolve(antigo());
   }
-  /* F6 (1.2, 12/12): no lugar dos quatro numeros, a frase do que espera o DA, com o botao que leva a tabela. O numero
-     da frase e o do lote (os valores com em_lote), o mesmo do "Confirmar os N" em cima da tabela. O valor com leituras
-     diferentes so aparece quando existe, com o que o DA faz; o formato com duas medidas tambem. O "so registro" sai
-     da vista: o motor nunca pede confirmacao dele */
-  /* revisao da F6: o nome da linha entra na frase com cada medida ("300 x 600", "640 x 320 px") num trecho que nao
+  /* a frase do que espera o DA, com o botao que leva a tabela. O numero da frase e o do lote (os valores com em_lote),
+     o mesmo do "Confirmar os N" em cima da tabela. O valor com leituras diferentes so aparece quando existe, com o que
+     o DA faz; o formato com duas medidas tambem. O "so registro" fica fora da vista: o motor nunca pede confirmacao
+     dele */
+  /* o nome da linha entra na frase com cada medida ("300 x 600", "640 x 320 px") num trecho que nao
      parte; o texto fica o mesmo */
   function medidasInteiras(no, nome) {
     const re = /\d+ x \d+(?: px)?/g;
@@ -2987,9 +2991,9 @@
       lote || diferentes.length), 'resumo-linha' + (lote || diferentes.length ? '' : ' resumo-principal')));
     }
     caixa.appendChild(textos);
-    // o botao so leva a tabela; com valor no lote, o foco ja chega no "Confirmar os N". Revisao da F6: sem lote, o
-    // foco vai ao primeiro botao de escolha da tabela (o valor com mais de uma leitura ou o do formato com duas
-    // medidas), nunca aos lotes de tipo e de giro, que gravam sem janela; sem ele, ao titulo da tabela
+    // o botao so leva a tabela; com valor no lote, o foco ja chega no "Confirmar os N". Sem lote, o foco vai ao
+    // primeiro botao de escolha da tabela (o valor com mais de uma leitura ou o do formato com duas medidas), nunca aos
+    // lotes de tipo e de giro, que gravam sem janela; sem ele, ao titulo da tabela
     const ir = botao('Ver na tabela', 'botao');
     ir.id = 'resumo-spec-ir';
     ir.addEventListener('click', function () {
@@ -3003,7 +3007,7 @@
     caixa.appendChild(ir);
     sp.appendChild(caixa);
   }
-  /* F6 (1.3, 12/12): a tabela vem antes da caixa dos formatos sem folha. Com formato no job, a caixa fica fechada
+  /* a tabela vem antes da caixa dos formatos sem folha. Com formato no job, a caixa fica fechada
      atras do link "Acrescentar formato sem folha de spec", que a abre; "Fechar" a fecha de novo e o texto escrito fica no
      campo. Sem formato nenhum, ela fica aberta e em destaque, sem o link nem o Fechar. A lista "Formatos que você
      escreveu" fica sempre a vista, fora da caixa */
@@ -3022,7 +3026,7 @@
     digitadosVista.aberta = true;
     mostrarDigitados();
     if (!foco) return;
-    // revisao da F6: na janela que so mostra, o campo fica desligado e o foco iria ao corpo da pagina; vai ao Fechar
+    // na janela que so mostra, o campo fica desligado e o foco iria ao corpo da pagina; vai ao Fechar
     const campo = document.getElementById('digitados-campo');
     (campo.disabled ? document.getElementById('digitados-fechar') : campo).focus();
   }
@@ -3040,7 +3044,7 @@
     const s = l.specs;
     montarResumoDaSpec(document.getElementById('lido-specs'), s);
     montarDigitados(s.digitados);
-    // 0.9.2 (A3): sem formato nenhum, o bloco dos formatos escritos e o primeiro passo; com a folha, fica discreto
+    // sem formato nenhum, o bloco dos formatos escritos e o primeiro passo; com a folha, fica discreto
     const blocoDig = document.getElementById('digitados');
     const soDaFolha = s.formatos.length > 0 && !s.formatos.some(function (f) { return f.digitado; });
     blocoDig.classList.toggle('em-destaque', !s.formatos.length && !s.folhas);
@@ -3056,14 +3060,14 @@
     montarTextoComoImagem(fo, l);
     l.fontes.forEach(function (f) {
       const c = el('article', null, 'especime');
-      // F6 (1.7): o nome tecnico saiu; sem familia nem estilo, o titulo usa o que houver, uma vez so
+      // o titulo e a familia com o estilo (ou o que houver deles); o nome tecnico so aparece sem os dois
       c.appendChild(el('p', [f.familia, f.estilo].filter(Boolean).join(' ') || f.nome_ps || 'Fonte enviada', 'nome-fonte'));
       // a amostra ja medida (a mesma fonte, de um desenho anterior) volta na hora, com a nota; a primeira vez nasce com a
       // amostra de sempre, que montarAmostra troca depois da medida
       const medida = amostrasMedidas.get(f.id);
       const p = el('p', medida && medida.familia === f.familia_css ? medida.texto : AMOSTRA, 'amostra');
       p.id = 'amostra-' + f.id;
-      // 0.9.2 (M10): a letra que a fonte nao tem cai numa sem serifa do sistema, nunca na serifada do navegador
+      // a letra que a fonte nao tem cai numa sem serifa do sistema, nunca na serifada do navegador
       p.style.fontFamily = '"' + f.familia_css + '", sans-serif';
       c.appendChild(p);
       if (medida && medida.familia === f.familia_css && medida.nota) c.appendChild(el('p', medida.nota, 'amostra-nota'));
@@ -3076,10 +3080,9 @@
       return r;
     });
   }
-  /* F6 (1.7, 12/12): a amostra usa so as letras que a fonte tem. Cada letra e medida com a mesma conta da 0.9.2 (M10):
-     medida com duas quedas diferentes, ela so muda de largura quando cai fora da fonte. A amostra junta pares de
-     maiuscula e minuscula ("Aa Bb Cc") e numeros; sem pares, as maiusculas ou as minusculas que houver. Quando falta um
-     conjunto inteiro, uma linha curta diz qual */
+  /* a amostra usa so as letras que a fonte tem. Cada letra e medida com quedas diferentes: ela so muda de largura
+     quando cai fora da fonte. A amostra junta pares de maiuscula e minuscula ("Aa Bb Cc") e numeros; sem pares, as
+     maiusculas ou as minusculas que houver. Quando falta um conjunto inteiro, uma linha curta diz qual */
   const AMOSTRA_MAIUSCULAS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   const AMOSTRA_NUMEROS = '0123456789';
   // a letra repetida aumenta a diferenca: numa letra so, a queda mono e a serifada podem ficar a menos de 0,5 px
@@ -3122,8 +3125,8 @@
     const velha = p.parentNode.querySelector('.amostra-nota');
     if (velha) velha.remove();
     if (!a.texto) {
-      // a fonte que nao respondeu a medida: a amostra de sempre, com o aviso de antes (nao fica guardada: a proxima vez
-      // mede de novo)
+      // a fonte que nao respondeu a medida: a amostra de sempre, com o aviso de que ha letras de fora da fonte (nao
+      // fica guardada: a proxima vez mede de novo)
       p.textContent = AMOSTRA;
       p.parentNode.appendChild(el('p', 'Algumas letras desta amostra não estão na fonte e aparecem numa fonte do sistema.', 'amostra-nota'));
       return;
@@ -3134,8 +3137,8 @@
     if (nota) p.parentNode.appendChild(el('p', nota, 'amostra-nota'));
   }
 
-  /* ---------------------------------------------------------------- passo 2: funcoes (fatia 3) */
-  /* F5 (2.5): escolhidas e a lista das camadas (ou pastas) escolhidas; atual fica com a ultima clicada, e
+  /* ---------------------------------------------------------------- passo 2: funcoes */
+  /* escolhidas e a lista das camadas (ou pastas) escolhidas; atual fica com a ultima clicada, e
      ancora e o ponto de partida do Shift. outras: o "Outras funções" aberto na escolha de agora */
   const p2idx = { nos: [], por: new Map(), filhos: new Map(), opcoes: null, atual: null, design: null, escolhidas: [],
     ancora: null, varios: false, outras: null };
@@ -3153,7 +3156,7 @@
     montarDesign();
   }
 
-  /* ---------------------------------------------------------------- sugestao do Claude (M7c, S4; decisao 190, Q4)
+  /* ---------------------------------------------------------------- sugestao do Claude (decisao 190)
      a pagina le a rota leve na partida, depois de cada ato e a cada SUGESTOES_MS com o passo 2 aberto. A primeira
      leitura aparece direto; quando o sha256 muda depois, a faixa "Chegaram as sugestoes" espera o "Mostrar", e nada do
      que o DA escolheu muda. Sem sugestao para o job e o KV de agora, ela some na hora */
@@ -3192,7 +3195,7 @@
       sug.chegou = r;
       raiz.dataset.sugestoes = 'chegaram';
       document.getElementById('sugestoes-chegaram').hidden = false;
-      // revisao do S4: com a faixa a vista, o painel sem camada aberta deixa de pedir as sugestoes que ja chegaram
+      // com a faixa a vista, o painel sem camada aberta deixa de pedir as sugestoes que ja chegaram
       if (!p2idx.escolhidas.length) detalhar(null);
     }).catch(function () { sug.consultando = false; });
   }
@@ -3294,15 +3297,14 @@
     montarFaltam((estado.faltam || []).concat(doP2, doP2.length ? [] : pendenciaDaEspera()));
     atualizarSalvar();
   }
-  /* revisao 0.9.3: com o passo 2 e o Design system completos na pagina, o motivo da espera do servidor conta no
-     "Faltam" (o "Faltam 0" com as familias em espera contradizia a tela). As specs sem formato e a prancheta ja vem
-     na lista do servidor */
+  /* com o passo 2 e o Design system completos na pagina, o motivo da espera do servidor conta no "Faltam" (sem isto, o
+     "Faltam 0" com as familias em espera contradiz a tela). As specs sem formato e a prancheta ja vem na lista do
+     servidor */
   function pendenciaDaEspera() {
     const m = esperaDoServidor();
     if (!m || m.codigo === V.codigos.SEM_FORMATOS || m.codigo === V.codigos.QUADRO_SEM_ESCOLHA) return [];
-    // o motivo sem lugar na tela (a regra de bloco, revisao adversarial 0.9.3, D2) leva as Familias, onde a espera
-    // diz que o Claude resolve
-    // C3: no passo 1, o bloco onde o motivo se resolve vem do servidor (motivo.alvo)
+    // o motivo sem lugar na tela (a regra de bloco) leva as Familias, onde a espera diz que o Claude resolve.
+    // No passo 1, o bloco onde o motivo se resolve vem do servidor (motivo.alvo)
     const ir = irDoMotivo(m) || { passo: 'pecas' };
     if (ir.passo === 'lido' && m.alvo) Object.assign(ir, { alvo: m.alvo }, m.foco ? { foco: m.foco } : {});
     return [{ texto: m.curto ? m.curto + '.' : m.texto, detalhe: m.texto, ir: ir, tipo: 'motivo' }];
@@ -3315,16 +3317,16 @@
   function dicaDasFamilias(n) {
     return n === 1 ? 'Falta confirmar 1 família para salvar.' : 'Falta confirmar ' + n + ' famílias para salvar.';
   }
-  /* revisao 0.9.3: as escolhas da pagina que ainda nao chegaram ao servidor (gravando, ou gravadas sem o estado novo):
+  /* as escolhas da pagina que ainda nao chegaram ao servidor (gravando, ou gravadas sem o estado novo):
      enquanto isso, a pagina nao contradiz o servidor nem diz que esta tudo pronto */
   function escolhasEmVoo() {
     const s = raiz.dataset.rascunho;
-    // revisao adversarial 0.9.3 (D1): a gravacao que falhou nao esta em voo (rascunhoNaoSalvo): p2Mudou fica ligado
-    // so para pedir o estado de novo na proxima gravacao
+    // a gravacao que falhou nao esta em voo (rascunhoNaoSalvo): p2Mudou fica ligado so para pedir o estado de novo na
+    // proxima gravacao
     if (rascunhoNaoSalvo()) return false;
     return !!(escrita && (p2Mudou || rascunho.refazendo > 0 || s === 'pendente' || s === 'salvando'));
   }
-  /* revisao 0.9.3: a espera das Familias que vem do servidor, so com a pagina parada (paginaParada): {texto, curto,
+  /* a espera das Familias que vem do servidor, so com a pagina parada (paginaParada): {texto, curto,
      passo, funcoes, ir} do motivo (vapt.tela.estado.espera_e_motivo), ou null. Fora disso o estado do servidor e de
      outras escolhas, e a pagina nao o mistura com a previa dela */
   function esperaDoServidor() {
@@ -3352,7 +3354,7 @@
     const b = document.getElementById('salvar-seguir');
     if (b.getAttribute('aria-busy') === 'true') { b.disabled = true; b.textContent = TRABALHANDO; }
   }
-  /* F3 da critica de 10/12 (5.2): o passo 5 diz quando o DA mudou escolhas depois do briefing salvo. O render e a
+  /* o passo 5 diz quando o DA mudou escolhas depois do briefing salvo. O render e a
      aprovacao seguem o briefing salvo (regra); a faixa so diz isso e leva ao Salvar ou ao que falta antes dele */
   const FAIXA_SALVO = 'A tela mudou depois do briefing salvo. O render ainda usa o briefing salvo. ';
   const FAIXA_SALVE = 'Salve de novo para ele usar a mudança.';
@@ -3383,7 +3385,7 @@
       if (pronto) { b.scrollIntoView({ block: 'nearest' }); b.focus(); } else if (destino) irPara(destino);
     };
   }
-  /* o rodape do briefing salvo: o formato sem layout, todos os formatos aprovados (0.37.0, n 247) ou o salvo */
+  /* o rodape do briefing salvo: o formato sem layout, todos os formatos aprovados (n 247) ou o salvo */
   function textoDoSalvo() {
     const semLayout = (estado && estado.briefing && estado.briefing.sem_layout) || [];
     if (semLayout.length) return avisoSemLayout(semLayout.length);
@@ -3394,7 +3396,7 @@
     const dica = document.getElementById('dica-acoes');
     const aviso = document.getElementById('salvo');
     const irDica = document.getElementById('dica-ir');
-    /* 0.9.6: o briefing gravado com layout que falta (a derivacao que quebrou depois de gravar, ou a de uma versao de
+    /* o briefing gravado com layout que falta (a derivacao que quebrou depois de gravar, ou a de uma versao de
        antes) volta a pedir "Salvar e seguir", com o aviso no rodape; o formato sem layout pelo motivo do motor de agora
        fica dito no aviso de salvo, com o motivo no passo 5. O estado do servidor manda: nada some no proximo clique */
     const refazer = layoutsARefazer();
@@ -3425,9 +3427,9 @@
     const semMedida = (lido.specs.sem_medida || []).length > 0;
     const semTipo = (lido.specs.sem_tipo || []).filter(function (x) { return !(x.tipos || []).length; }).length;
     const semFamilias = !idsDasFamilias().length;
-    /* 0.9.2 (A6): o motivo em tinta, junto do botao, e o "Ir até lá" leva ao lugar onde ele se resolve */
+    /* o motivo em tinta, junto do botao, e o "Ir até lá" leva ao lugar onde ele se resolve */
     let destino = null;
-    /* F2 (T3, 11/12): no passo 2 ou no Design system com pendencia ali, a dica fala dele primeiro. So a frase muda de
+    /* no passo 2 ou no Design system com pendencia ali, a dica fala dele primeiro. So a frase muda de
        ordem: o botao trava pelas mesmas razoes */
     const aberto = passoAberto();
     const p2aqui = pendP2.some(function (f) { return f.ir && f.ir.passo === aberto; });
@@ -3443,11 +3445,11 @@
     else if (semGiro) { dica.textContent = semNoPasso1(DICA_GIRO); destino = { passo: 'lido', alvo: 'lido-formatos' }; }
     else if (p2falta) { const d = dicaDoPasso2(pendP2, aberto); dica.textContent = d.texto; destino = d.ir; }
     else if (semFamilias) {
-      // revisao 0.9.3: sem familia nenhuma, nunca "Tudo confirmado"; o motivo e o do servidor, e o "Ir até lá" leva ao
+      // sem familia nenhuma, nunca "Tudo confirmado"; o motivo e o do servidor, e o "Ir até lá" leva ao
       // passo dele
       const m = esperaDoServidor();
-      // revisao adversarial 0.9.3 (D1): a escolha que nao gravou; o motivo inteiro fica no aviso acima do rodape
-      // F8 (T4): a falha ja esta no selo, a esquerda; a dica diz so o que ela segura
+      // a escolha que nao gravou: a falha ja esta no selo, a esquerda, e o motivo do servidor, quando vem, no aviso
+      // acima do rodape; a dica diz so o que ela segura
       if (rascunhoNaoSalvo()) { dica.textContent = DICA_ESPERA_SALVAR; dica.title = DICA_ESPERA_SALVAR; }
       else if (!paginaParada()) dica.textContent = DICA_GRAVANDO;
       else if (m) {
@@ -3477,8 +3479,8 @@
     destinoDoSalvar = destino;
   }
   /* o passo 2 ou o Design system mudou: as familias confirmadas voltam a pedir confirmacao (o servidor faz o mesmo,
-     vapt.tela.rascunho.gravar), e o passo 3, montado com o passo 2 de quando a tela abriu (vapt.tela.estado),
-     avisa que ainda mostra o de antes */
+     vapt.tela.rascunho.gravar), e o passo das Familias, montado com o passo 2 de quando a tela abriu
+     (vapt.tela.estado), avisa que ainda mostra o de antes */
   function tirarConfirmacoes() {
     document.getElementById('aviso-passo-2').hidden = false;
     Object.keys(rascunho.familias).forEach(function (g) {
@@ -3487,8 +3489,8 @@
     });
     if (typeof atualizarBotaoFamilia === 'function' && vista.familia) atualizarBotaoFamilia();
   }
-  /* revisao 0.9.3 (relato do KV A): a escolha do Design system tambem pede o estado de novo depois de gravada. Antes,
-     so a escolha de funcao ligava p2Mudou, e quem fazia o Design system por ultimo via nas Familias a espera velha */
+  /* a escolha do Design system tambem pede o estado de novo depois de gravada: sem isto, quem faz o Design system por
+     ultimo ve nas Familias a espera velha */
   function mudouDesign() {
     p2Mudou = true;
     tirarConfirmacoes();
@@ -3544,7 +3546,7 @@
         marcaSug.hidden = true;
         b.appendChild(marcaSug);
         b.addEventListener('click', function (ev) { clicarNaLista(n.camada, ev); });
-        // F5 (2.4): o nome sob o mouse ou com o foco fica marcado no KV; ao sair, voltam as escolhidas
+        // o nome sob o mouse ou com o foco fica marcado no KV; ao sair, voltam as escolhidas
         b.addEventListener('mouseenter', function () { passarNaCamada(n); });
         b.addEventListener('focus', function () { passarNaCamada(n); });
         b.addEventListener('mouseleave', marcarEscolhidas);
@@ -3556,8 +3558,8 @@
       return ul;
     }
     nav.appendChild(ramo(null));
-    /* F5: a arvore e montada de novo quando a prancheta muda, mas o no #arvore e o mesmo. As
-       teclas sao ligadas uma vez so, para a seta nao andar dois nomes */
+    /* a arvore e montada de novo quando a prancheta muda, mas o no #arvore e o mesmo. As teclas sao ligadas uma vez so,
+       para a seta nao andar dois nomes */
     if (!nav.dataset.teclas) {
       nav.dataset.teclas = '1';
       nav.addEventListener('keydown', teclaNaLista);
@@ -3589,8 +3591,8 @@
     escolherNo(lid);
   }
   function variasAtiva() { return p2idx.varios || p2idx.escolhidas.length > 1; }
-  /* F5: Esc volta a uma camada so de qualquer ponto do passo 2 (a lista, o painel ou o proprio
-     botao), e desliga o Escolher várias. Fica de fora quando o foco esta num campo de escrever ou o Faltam esta aberto */
+  /* Esc volta a uma camada so de qualquer ponto do passo 2 (a lista, o painel ou o proprio botao), e desliga o Escolher
+     várias. Fica de fora quando o foco esta num campo de escrever ou o Faltam esta aberto */
   function escDoPasso2(ev) {
     if (ev.key !== 'Escape' || ev.defaultPrevented || !variasAtiva()) return;
     if (document.getElementById('passo-funcoes').hidden) return;
@@ -3611,8 +3613,8 @@
     const b = lid === null ? null : document.querySelector('#arvore button[data-camada="' + lid + '"]');
     if (b && !b.closest('li[hidden]')) b.focus();
   }
-  /* F5 (2.5): o botao "Escolher várias" embaixo do filtro, como o "Escolher vários" do passo 4. A dica ao
-     lado diz o atalho do teclado e, ligado, o que o clique faz */
+  /* o botao "Escolher várias" embaixo do filtro, como o "Escolher vários" do passo 4. A dica ao lado diz o atalho do
+     teclado e, ligado, o que o clique faz */
   // a dica quebra a linha, quando precisa, antes do "(Cmd no Mac)", nunca no meio dele
   const DICA_VARIAS = ['Ou clique com Shift ou Ctrl', '(Cmd no Mac).'];
   const DICA_VARIAS_LIGADO = 'Cada clique põe ou tira uma camada.';
@@ -3653,8 +3655,8 @@
       }).map(function (x) { return Number(x.dataset.camada); });
       const de = p2idx.ancora === null ? -1 : bs.indexOf(p2idx.ancora), ate = bs.indexOf(lid);
       if (de < 0 || ate < 0) { escolherNo(lid); return; }
-      /* F5: a pasta no meio do trecho fica de fora, porque a funcao dela passaria para camadas
-         fora do trecho. A pasta entra so quando o trecho comeca ou termina nela */
+      /* a pasta no meio do trecho fica de fora, porque a funcao dela passaria para camadas fora do trecho. A pasta
+         entra so quando o trecho comeca ou termina nela */
       p2idx.escolhidas = bs.slice(Math.min(de, ate), Math.max(de, ate) + 1).filter(function (x) {
         const n = p2idx.por.get(x);
         return !!n && (n.folha || x === p2idx.ancora || x === lid);
@@ -3676,8 +3678,8 @@
   function nosEscolhidos() {
     return p2idx.escolhidas.map(function (lid) { return p2idx.por.get(lid); }).filter(Boolean);
   }
-  /* F5: aria-current fica so na camada atual. Na escolha de varias (ou com o Escolher várias
-     ligado), cada nome da lista diz se esta escolhido por aria-pressed, que o leitor de tela anuncia quando muda */
+  /* aria-current fica so na camada atual. Na escolha de varias (ou com o Escolher várias ligado), cada nome da lista
+     diz se esta escolhido por aria-pressed, que o leitor de tela anuncia quando muda */
   function aplicarEscolha(mudou, soLista) {
     const quer = new Set(p2idx.escolhidas.map(String));
     const varias = variasAtiva();
@@ -3690,8 +3692,8 @@
     if (soLista) return;
     if (mudou) { p2idx.outras = null; pedidoCopia.estado = null; }
     redetalhar();
-    /* F5 (2.4): o redesenho volta a marcar as escolhidas. O nome com o foco (ou, sem foco na lista, sob o mouse) que
-       saiu da escolha segue marcado no KV, porque o foco e o mouse continuam nele */
+    /* redesenhar o painel volta a marcar as escolhidas. O nome com o foco (ou, sem foco na lista, sob o mouse) fora da
+       escolha segue marcado no KV, porque o foco e o mouse continuam nele */
     const foco = document.activeElement;
     const b = foco && foco.matches('#arvore button[data-camada]') ? foco :
       document.querySelector('#arvore button[data-camada]:hover');
@@ -3730,7 +3732,7 @@
       const resolvida = resolver(n);
       const classe = resolvida ? classeDe(resolvida.funcao) : '';
       if (classe) b.dataset.classe = classe; else delete b.dataset.classe;
-      // M7c, S4: a sugestao do Claude ao lado, so enquanto o DA nao escolheu a funcao desta camada ou pasta
+      // a sugestao do Claude ao lado, so enquanto o DA nao escolheu a funcao desta camada ou pasta
       const s = sugestaoDe(b.dataset.camada);
       const marca = b.querySelector('.sugestao-arvore');
       const mostrar = !!s && !p2.funcoes[b.dataset.camada];
@@ -3739,7 +3741,7 @@
     });
     filtrarArvore(faltas);
   }
-  /* 0.9.2 (M5): a busca pelo nome e o filtro das camadas sem funcao so escondem linhas; a pasta fica a vista enquanto
+  /* a busca pelo nome e o filtro das camadas sem funcao so escondem linhas; a pasta fica a vista enquanto
      alguma camada dentro dela passa. A contagem diz quantas faltam no PSD inteiro */
   const filtroArvore = { texto: '', soFalta: false };
   function semAcento(t) { return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
@@ -3824,7 +3826,7 @@
     return out;
   }
   function escolherFuncao(n, f) { aplicarFuncao([n], f); }
-  /* F5 (2.5): a funcao vale para todas as escolhidas, com uma gravacao so no fim. A camada coberta entra junto: a
+  /* a funcao vale para todas as escolhidas, com uma gravacao so no fim. A camada coberta entra junto: a
      funcao propria resolve a pendencia dela */
   function aplicarFuncao(ns, f) {
     let semObs = false;
@@ -3842,11 +3844,11 @@
       if (t) t.focus();
     }
   }
-  /* F5 (2.8): o Faltam subiu porque a funcao nova pede tamanho e ancora no Design system. O aviso fica um
-     instante perto do Faltam, fora dele e da contagem da lista */
+  /* o Faltam subiu porque a funcao nova pede tamanho e ancora no Design system. O aviso fica um instante perto do
+     Faltam, fora dele e da contagem da lista */
   function chaveDaPendencia(x) { return x.tipo + '|' + (x.detalhe || '') + '|' + JSON.stringify(x.ir || null); }
-  /* F5: todo ato que da funcao (o clique na grade, o Usar da sugestao e as duas decisoes da camada
-     coberta) passa por aqui, para o aviso do Faltam valer em todos */
+  /* todo ato que da funcao (o clique na grade, o Usar da sugestao e as duas decisoes da camada coberta) passa por aqui,
+     para o aviso do Faltam valer em todos */
   function mudouP2ComAviso(fazer) {
     const antes = pendenciasDoPasso2(), faltamAntes = faltamAgora;
     fazer();
@@ -3931,12 +3933,12 @@
       d.appendChild(el('p', 'Passo 2', 'sobretitulo'));
       d.appendChild(el('h2', 'Funções da peça'));
       d.appendChild(el('p', PASSO2_VAZIO, 'nota'));
-      // M7c, S4: quantas tem sugestao, ou a frase para pedir ao Claude
+      // quantas tem sugestao, ou a frase para pedir ao Claude
       if (sug.por.size) {
         d.appendChild(el('p', plural(sug.por.size, 'pasta ou camada tem', 'pastas ou camadas têm') +
           ' sugestão do Claude, marcada na lista à esquerda. Nada muda sem o seu clique.', 'nota sugestao-resumo'));
       } else if (escrita && !sug.chegou) {
-        // com sugestoes chegadas a espera do "Mostrar", a faixa ja diz o que fazer (revisao do S4)
+        // com sugestoes chegadas a espera do "Mostrar", a faixa ja diz o que fazer
         d.appendChild(frasePedirSugestoes('passo-pedido'));
       }
       if (sug.por.size || (escrita && !sug.chegou)) d.appendChild(el('p', AVISO_MINIATURA, 'nota aviso-miniatura'));
@@ -4017,7 +4019,7 @@
       d.appendChild(campo);
     }
     if (own) {
-      // F5: "escolher" agora e pegar camadas na lista; o botao diz que tira a funcao
+      // "escolher" e pegar camadas na lista; o botao diz que tira a funcao
       const tirar = botao(herda ? 'Voltar a herdar da pasta' : 'Tirar a função', 'botao tirar');
       if (!escrita) tirar.disabled = true;
       tirar.addEventListener('click', function () { delete p2.funcoes[lid]; mudouP2(); });
@@ -4036,7 +4038,7 @@
     const titulo = d.querySelector('h2');
     if (titulo) { titulo.tabIndex = -1; titulo.focus(); }
   }
-  /* F5 (2.1): os grupos que combinam com o tipo das camadas escolhidas. frente e null para todos abertos
+  /* os grupos que combinam com o tipo das camadas escolhidas. frente e null para todos abertos
      (pasta, prancheta, tipo "outro"); fora diz que alguma escolhida ja tem funcao propria de fora desses grupos. Nesse
      caso o resto abre, mas a ordem fica a mesma: a grade nao pula depois do clique */
   function classesDaFrente(ns) {
@@ -4058,10 +4060,10 @@
     const pos = function (c) { const i = ORDEM_DAS_CLASSES.indexOf(c[0]); return i < 0 ? 99 : i; };
     return CLASSES_FUNCAO.slice().sort(function (a, b) { return pos(a) - pos(b); });
   }
-  /* a grade das funcoes: a explicacao num lugar fixo em cima (S10), os grupos do tipo primeiro e o resto atras do
-     "Outras funções" (2.1). Nenhuma funcao some: as de tras ficam no painel, so escondidas.
-     F5: a caixa da explicacao empilha todas as linhas no mesmo lugar e mostra uma so. A altura e a
-     da linha mais longa na largura de agora, e a grade nao desce quando o mouse passa de uma funcao para outra */
+  /* a grade das funcoes: a explicacao num lugar fixo em cima, os grupos do tipo primeiro e o resto atras do
+     "Outras funções". Nenhuma funcao some: as de tras ficam no painel, so escondidas. A caixa da explicacao empilha
+     todas as linhas no mesmo lugar e mostra uma so. A altura e a da linha mais longa na largura de agora, e a grade nao
+     desce quando o mouse passa de uma funcao para outra */
   function montarGrade(d, ns, escolhida) {
     const caixa = el('div', null, 'grade-funcoes');
     const explica = el('div', null, 'explica-funcao');
@@ -4134,7 +4136,7 @@
       // o espaco fica no nome que o leitor de tela le: "Outras funções (14)"
       abrir.appendChild(document.createTextNode(' '));
       abrir.appendChild(el('span', '(' + n + ')', 'abrir-outras-conta'));
-      /* o resto abre sozinho quando a camada ja tem funcao de fora (2.1) e, nesta escolha, fica aberto: tirar a funcao
+      /* o resto abre sozinho quando a camada ja tem funcao de fora e, nesta escolha, fica aberto: tirar a funcao
          de fora nao fecha a grade embaixo do mouse. Escolher outra camada volta ao comeco (aplicarEscolha) */
       if (p2idx.outras === null && r.fora) p2idx.outras = true;
       const aberto = function () { return p2idx.outras === true; };
@@ -4155,7 +4157,7 @@
     if (nomes.length < 2) return nomes.join('');
     return nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1];
   }
-  /* F5 (2.5): o painel com varias camadas (ou pastas) escolhidas. Um clique numa funcao vale para todas */
+  /* o painel com varias camadas (ou pastas) escolhidas. Um clique numa funcao vale para todas */
   function detalharVarias(ns) {
     const d = document.getElementById('detalhe');
     const foco = document.activeElement && d.contains(document.activeElement) ? document.activeElement : null;
@@ -4169,7 +4171,7 @@
     if (pastas) partes.push(plural(pastas, 'pasta', 'pastas'));
     d.appendChild(el('p', 'Escolha de várias', 'sobretitulo'));
     d.appendChild(el('h2', partes.join(' e ') + (ns.length > 1 ? ' escolhidas' : ' escolhida')));
-    // F5: os nomes em texto corrido (as pilulas pareciam botoes) e, logo embaixo, a saida
+    // os nomes em texto corrido (em pilulas, eles parecem botoes) e, logo embaixo, a saida
     const nomeDe = function (n) { return n.nome || (n.folha ? 'Camada sem nome' : 'Pasta sem nome'); };
     // os nomes na ordem da lista, de cima para baixo, seja qual for a ordem dos cliques
     const naLista = ns.slice().sort(function (a, b) { return p2idx.nos.indexOf(a) - p2idx.nos.indexOf(b); });
@@ -4264,14 +4266,14 @@
     area.dataset.ancoras = String(caixas.size);
   }
 
-  /* ---------------------------------------------------------------- design system: regra e ancora (fatia 3) */
+  /* ---------------------------------------------------------------- design system: regra e ancora */
   function irParaDesign(chave) {
     p2idx.design = chave;
     mostrarPasso('design');
     montarDesign();
     const b = document.querySelector('#resumo-design [data-chave="' + chave + '"] button');
     if (!b) return;
-    // revisao adversarial 0.9.3 (UX 4): o cartao em conflito vem com o aviso do motivo logo acima, os dois no alto
+    // o cartao em conflito vem com o aviso do motivo logo acima, os dois no alto
     const av = document.getElementById('aviso-design');
     const art = b.closest('article');
     if (av && !av.hidden && art && av.nextElementSibling === art) av.scrollIntoView({ block: 'start' });
@@ -4290,7 +4292,7 @@
     // o foco volta ao botao de mesma marca no cartao refeito (montarDesign, marcaDoFoco)
     montarDesign();
   }
-  /* 0.15.0 (decisoes-v1.md, 206): a ancora sugerida pelo lugar do elemento no KV. A ancora e o ponto do elemento que
+  /* decisao 206: a ancora sugerida pelo lugar do elemento no KV. A ancora e o ponto do elemento que
      fica preso quando o formato muda; o lugar dele ja vem do KV. A sugestao segue a regra da familia no motor
      (vapt.derivacao.familia._ancora): em cada eixo, fica presa a borda do elemento mais perto da borda do KV; quando
      as duas margens empatam (ate ancora_empate do lado maior, o limite do motor), o centro. A funcao com varios
@@ -4337,7 +4339,7 @@
     if (!caixas.size) return null;
     const xs = p2idx.opcoes.ancora_x || [], ys = p2idx.opcoes.ancora_y || [];
     const fr = Number(p2idx.opcoes.ancora_empate);
-    if (xs.length !== 3 || ys.length !== 3 || !(fr >= 0)) return null; // numero-neutro: a grade de tres por tres
+    if (xs.length !== 3 || ys.length !== 3 || !(fr >= 0)) return null;
     const empate = fr * Math.max(m.largura, m.altura);
     const vx = [], vy = [];
     caixas.forEach(function (c) {
@@ -4371,7 +4373,7 @@
     const b = document.querySelector('#resumo-design .funcao-ds button');
     if (b) b.focus();
   }
-  /* F4 da critica de 10/12 (3.2): a escala de cada regra de Tamanho, a mesma conta de vapt.derivacao.escala.escala
+  /* a escala de cada regra de Tamanho, a mesma conta de vapt.derivacao.escala.escala
      (test_tela_design_com_desenho confere as duas). Serve so ao desenho do botao: a derivacao segue no motor */
   function escalaDaRegra(regra, wm, hm, wf, hf) {
     if (regra === 'largura') return wf / wm;
@@ -4384,7 +4386,7 @@
     if (regra === 'cover') return Math.max(wf / wm, hf / hm);
     return null;
   }
-  /* F4, revisao da 0.32.0: os elementos da funcao no KV do passo, como o motor os ve (vapt.derivacao.elementos): as
+  /* os elementos da funcao no KV do passo, como o motor os ve (vapt.derivacao.elementos): as
      camadas da mesma raiz (a pasta a que o DA deu a funcao) viram um elemento so, com a uniao das caixas que o DA ve
      (a camada cortada pelo quadro do KV, como em ancoraDoKv). Sangra o lado que encosta na borda do KV ate a folga do
      motor; texto e marca nunca sangram. conteudo: o que o solver protege (solver.conteudo_da_derivacao: texto, marca,
@@ -4420,10 +4422,9 @@
     return { w: W, h: H, conteudo: conteudo, elementos: elementos, fracaoForte: Number(p2idx.opcoes &&
       p2idx.opcoes.escala_conteudo_forte) || 1 };
   }
-  /* F4 (3.1 e 3.2), revisao da 0.32.0 (decisao do Duda em 11/12: o desenho com as forcas do Vapt): o desenho de cada
-     regra de Tamanho. Cada elemento da funcao num formato estreito, em pe (1:3, com 2/3 da area do KV), e num largo,
-     deitado (3:1, com 3/2 da area): com a area do KV, pela area e tamanho fixo saiam iguais. As forcas sao as do
-     solver (vapt.derivacao.solver), sem margens finas, alinhamentos nem os vizinhos:
+  /* o desenho de cada regra de Tamanho. Cada elemento da funcao num formato estreito, em pe (1:3, com 2/3 da area do
+     KV), e num largo, deitado (3:1, com 3/2 da area): com a area do KV, pela area e tamanho fixo sairiam iguais. As
+     forcas sao as do solver do Vapt (vapt.derivacao.solver), sem margens finas, alinhamentos nem os vizinhos:
      - obrigatorias: o lado que nao sangra fica dentro da peca, o que sangra continua passando da borda;
      - forte: o conteudo fica com pelo menos escala_conteudo_forte da regra;
      - medias: o ponto da ancora no mesmo lugar relativo (a escolhida, senao a sugerida pelo KV, senao o centro) e a
@@ -4511,14 +4512,14 @@
     });
     return svg;
   }
-  /* decisao do Duda em 11/12: a nota do limite da imagem e do grafismo soltos, no Tamanho da funcao que tem lado sem
+  /* a nota do limite da imagem e do grafismo soltos, no Tamanho da funcao que tem lado sem
      sangria e nao e conteudo */
   function temParteSolta(geo) {
     return !!geo && !geo.conteudo && geo.elementos.some(function (el) {
       return !(el.sangra.esq && el.sangra.topo && el.sangra.dir && el.sangra.base);
     });
   }
-  /* F4 (3.3): o estado da funcao no cartao fechado, com o que falta dito */
+  /* o estado da funcao no cartao fechado, com o que falta dito */
   function estadoDaVista(v, d) {
     const falta = [];
     if (!d.regra) falta.push('o tamanho');
@@ -4531,7 +4532,7 @@
     const s = document.getElementById('resumo-design');
     if (!s || !p2idx.opcoes) return;
     const rolagem = s.scrollTop;
-    // revisao da 0.32.0: a lista e refeita a cada estado (gravacao, resposta do servidor); o foco volta ao botao de
+    // a lista e refeita a cada estado (gravacao, resposta do servidor); o foco volta ao botao de
     // mesma marca no mesmo cartao, para o teclado e o leitor de tela nao perderem o lugar
     const foco = document.activeElement;
     const marca = foco && foco !== s && s.contains(foco) && foco.closest('[data-chave]') && !foco.dataset.usarAncoras ?
@@ -4542,9 +4543,9 @@
     s.appendChild(el('h1', 'Design system'));
     s.appendChild(el('p', 'Para cada função, escolha como o tamanho muda de uma peça para outra e o ponto que fica preso.',
       'nota'));
-    // F4 (3.2 e 3.4): a legenda dos desenhos e a frase da ancora uma vez, no alto, e nao em cada cartao
+    // a legenda dos desenhos e a frase da ancora uma vez, no alto, e nao em cada cartao
     s.appendChild(el('p', DESENHOS_DO_TAMANHO + ' ' + ANCORA_EXPLICA, 'nota legenda-design'));
-    // revisao 0.9.3: o motivo do servidor que se resolve aqui (o bloco com regras diferentes, no KV A), no alto
+    // o motivo do servidor que se resolve aqui (o bloco com regras diferentes), no alto
     const avDs = el('p', null, 'aviso-design');
     avDs.id = 'aviso-design';
     avDs.setAttribute('role', 'status');
@@ -4563,7 +4564,7 @@
       return;
     }
     if (!vistas.some(function (v) { return v.chave === p2idx.design; })) p2idx.design = vistas[0].chave;
-    // 0.15.0: as ancoras sugeridas pelo KV de uma vez, so nas funcoes ainda sem ancora
+    // as ancoras sugeridas pelo KV de uma vez, so nas funcoes ainda sem ancora
     const sugeridas = vistas.map(function (v) { return [v, ancoraSugerida(v, designDe(v.chave))]; })
       .filter(function (par) { return par[1]; });
     if (sugeridas.length > 1) {
@@ -4580,7 +4581,7 @@
     vistas.forEach(function (v, i) {
       const d = designDe(v.chave) || {};
       const pronta = !!(d.regra && d.x && d.y);
-      // F4 (3.3): um cartao aberto por vez. Os fechados mostram so o nome e o que falta; o corpo deles fica no DOM,
+      // um cartao aberto por vez. Os fechados mostram so o nome e o que falta; o corpo deles fica no DOM,
       // escondido, com a grade e a sugestao da ancora
       const aberta = v.chave === p2idx.design;
       const art = el('article', null, 'funcao-ds' + (aberta ? ' atual' : '') + (pronta ? ' feita' : ''));
@@ -4589,8 +4590,7 @@
       const topo = botao(null, 'funcao-ds-topo');
       topo.setAttribute('aria-expanded', aberta ? 'true' : 'false');
       topo.setAttribute('aria-controls', 'corpo-ds-' + v.chave);
-      // revisao da 0.32.0: o cartao aberto so fecha quando outro abre; o topo dele diz isso (aria-disabled), sem sair
-      // do teclado
+      // o cartao aberto so fecha quando outro abre; o topo dele diz isso (aria-disabled), sem sair do teclado
       if (aberta) topo.setAttribute('aria-disabled', 'true');
       topo.dataset.topo = '1';
       topo.appendChild(el('span', nomeDaVista(v), 'decisao-nome'));
@@ -4615,9 +4615,9 @@
       corpo.hidden = !aberta;
       const blocoRegra = el('div', null, 'bloco-ds');
       blocoRegra.appendChild(el('h3', 'Tamanho', 'subtitulo'));
-      // F4 (3.2): a explicacao de qualquer regra ao passar o mouse ou o foco no botao; fora dele, a da regra escolhida.
-      // Revisao da 0.32.0: o leitor de tela le a explicacao uma vez, pelo aria-describedby de cada botao (sem title
-      // nem aria-live); a janela so de ver nao pede escolha
+      // a explicacao de qualquer regra ao passar o mouse ou o foco no botao; fora dele, a da regra escolhida. O leitor
+      // de tela le a explicacao uma vez, pelo aria-describedby de cada botao (sem title nem aria-live); a janela so de
+      // ver nao pede escolha
       const textoDaRegra = function () {
         return d.regra ? (REGRAS_TEXTO[d.regra] || '') : escrita ? ESCOLHA_UMA_REGRA : SEM_REGRA_AINDA;
       };
@@ -4681,7 +4681,7 @@
         caixaSug.appendChild(el('p', 'Sugestão pelo lugar no KV: fica ' + nomeDoPreso(sug) + '.', 'nota explica'));
         const usar = botao('Usar', 'botao usar');
         usar.dataset.usarAncora = v.chave;
-        // o foco volta a celula marcada depois que o card e refeito (gravarDesign acha o botao por x e y)
+        // o foco volta a celula marcada depois que o card e refeito (montarDesign acha o botao por x e y, marcaDoFoco)
         usar.dataset.x = sug.x;
         usar.dataset.y = sug.y;
         usar.setAttribute('aria-label', 'Usar a âncora sugerida em ' + nomeDaVista(v) + ': ' + nomeDoPreso(sug));
@@ -4697,7 +4697,7 @@
       art.appendChild(corpo);
       s.appendChild(art);
     });
-    // 0.9.2 (A2): com tudo escolhido aqui e no passo 2, o proximo passo e o das familias
+    // com tudo escolhido aqui e no passo 2, o proximo passo e o das familias
     const prontas = vistas.every(function (v) { const d = designDe(v.chave) || {}; return d.regra && d.x && d.y; });
     const naoFeita = pendenciasDoPasso2().find(function (x) { return x.ir.passo === 'funcoes'; });
     const semFuncao = !!naoFeita;
@@ -4730,7 +4730,7 @@
   function marcaDoFoco(b, semUsar) {
     return [b.dataset.regra, b.dataset.x, b.dataset.y, b.dataset.topo, semUsar ? '' : b.dataset.usarAncora || ''].join('|');
   }
-  /* revisao 0.9.3: o aviso do Design system segue a espera do servidor (sem montar a lista de novo): o texto no alto,
+  /* o aviso do Design system segue a espera do servidor (sem montar a lista de novo): o texto no alto,
      os cartoes das funcoes do motivo marcados e o "Tudo escolhido" fora da vista enquanto o servidor recusa */
   function avisoDoDesign() {
     const av = document.getElementById('aviso-design');
@@ -4743,21 +4743,21 @@
       const v = vistasDoDesign().find(function (x) { return x.chave === a.dataset.chave; });
       const conflito = aqui && !!v && m.funcoes.indexOf(v.funcao) >= 0;
       a.classList.toggle('em-conflito', conflito);
-      // revisao da 0.32.0: o cartao fechado em conflito diz para conferir o aviso, e nao "pronta"
+      // o cartao fechado em conflito diz para conferir o aviso, e nao "pronta"
       const est = a.querySelector('.funcao-ds-topo .decisao-estado');
       if (est && est.dataset.estado) est.textContent = conflito ? est.dataset.conflito : est.dataset.estado;
     });
-    // revisao adversarial 0.9.3 (UX 4): o aviso fica logo acima do cartao em conflito, junto do controle que resolve:
-    // o aberto, se estiver em conflito (0.32.0, um cartao aberto por vez), senao o primeiro; a 1024 px, o "Ir para o
-    // Design system" mostra os dois juntos (irParaDesign)
+    // o aviso fica logo acima do cartao em conflito, junto do controle que resolve: o aberto, se estiver em conflito
+    // (um cartao aberto por vez), senao o primeiro; a 1024 px, o "Ir para o Design system" mostra os dois juntos
+    // (irParaDesign)
     const primeiro = document.querySelector('#resumo-design article.funcao-ds.atual.em-conflito') ||
       document.querySelector('#resumo-design article.funcao-ds.em-conflito');
     if (primeiro && av.nextElementSibling !== primeiro) primeiro.parentNode.insertBefore(av, primeiro);
     const fim = document.getElementById('design-fim');
     if (fim) fim.hidden = aqui;
   }
-  /* revisao 0.9.3: o estado novo chegou e nada esta em voo: a espera das Familias, o aviso do Design system e o
-     "Faltam" seguem o servidor */
+  /* o estado novo chegou e nada esta em voo: a espera das Familias, o aviso do Design system e o "Faltam" seguem o
+     servidor */
   function redesenharEspera() {
     if (!estado) return;
     atualizarArvore();
@@ -4790,7 +4790,7 @@
   function variantesDe(m) { return (m && m.galeria && m.galeria.variantes) || []; }
   /* o que o formato mostra primeiro: a primeira versao da galeria, quando ha, ou o modelo do palco */
   function vistaInicial(m) { const vs = variantesDe(m); return vs.length ? vs[0].palco : m; }
-  /* F1 (4.2, 10/12): a versao que o cartao da familia mostra, pela regra do palco (mostrarFormato): a escolhida no
+  /* a versao que o cartao da familia mostra, pela regra do palco (mostrarFormato): a escolhida no
      rascunho; sem ela, a primeira que nao pede ajuste, e so entao a primeira. null sem galeria */
   function versaoDoCartao(g, m) {
     const vs = variantesDe(m);
@@ -4799,17 +4799,17 @@
     return vs.find(function (x) { return x.id === escolhida; }) ||
       vs.find(function (x) { return !(x.falhas && x.falhas.length); }) || vs[0];
   }
-  /* F1 (4.3): o selo do cartao; a familia confirmada no rascunho leva "Confirmada" */
+  /* o selo do cartao; a familia confirmada no rascunho leva "Confirmada" */
   function tipoDoCartao(g) {
     const f = rascunho.familias[g.id];
     return f && f.confirmada ? 'confirmada' : seloDoGrupo(g);
   }
   /* os cartoes da orientacao aberta: {gid: {g, mini, selo}} (orientacao) */
   const cartoes = {};
-  /* F1 (4.2 e 4.3): o selo e a miniatura de cada cartao seguem o rascunho (a versao escolhida e a confirmacao). A
+  /* o selo e a miniatura de cada cartao seguem o rascunho (a versao escolhida e a confirmacao). A
      miniatura so e desenhada de novo quando a versao muda */
   function pintarCartao(c) {
-    // revisao da F1: o cartao que saiu da tela (o passo 3 refeito, a orientacao trocada) sai da lista e nao pede previa
+    // o cartao que saiu da tela (o passo das Familias refeito, a orientacao trocada) sai da lista e nao pede previa
     if (!c.mini.isConnected) { delete cartoes[c.g.id]; return Promise.resolve(null); }
     const tipo = tipoDoCartao(c.g);
     c.selo.textContent = SELOS_CURTOS[tipo];
@@ -4830,7 +4830,7 @@
   function atualizarCartoes() {
     Object.keys(cartoes).forEach(function (gid) { pintarCartao(cartoes[gid]); });
     if (vista.familia && document.querySelector('#variantes [role=tab]')) travarGaleria();
-    if (estado) marcarAbas(ultimaFaltam); // T5: a aba conta a confirmacao que a troca de versao tirou
+    if (estado) marcarAbas(ultimaFaltam); // a aba conta a confirmacao que a troca de versao tirou
   }
   /* uma caixa com a proporcao do quadro, dentro de largura x altura */
   function caixaMini(no, l, a, largura, altura) {
@@ -4867,7 +4867,7 @@
     limpar(no);
     if (!estado.orientacoes.length) {
       document.getElementById('palco').dataset.pronto = '1';
-      // sem familia (o passo 3 espera o passo 2): nada de familia antiga no palco
+      // sem familia (o passo das Familias espera o passo 2): nada de familia antiga no palco
       ['palco', 'cabecalho-familia'].forEach(function (id) { limpar(document.getElementById(id)); });
       ['galeria', 'membros', 'variante-palco', 'barra-edicao', 'editor-texto', 'editor-quebra', 'texto-borda'].forEach(function (id) {
         document.getElementById(id).hidden = true;
@@ -4898,7 +4898,7 @@
     selecionar(no, inicial[0]);
     orientacao(inicial[1], alvo);
   }
-  /* 0.9.2 (A1): o passo das familias sem familia nenhuma. O texto do servidor diz por que; a lista mostra o que as
+  /* o passo das familias sem familia nenhuma. O texto do servidor diz por que; a lista mostra o que as
      familias pedem, cada condicao feita ou faltando, pelo que a pagina ja sabe (os formatos do passo 1, o passo 2 e o
      Design system como estao na tela); o botao leva a primeira que falta. Trilho, controles e palco saem */
   function condicoesDasFamilias() {
@@ -4932,11 +4932,11 @@
       estado: design.length ? (nDesign === 1 ? '1 função sem tamanho ou âncora, no passo 3' : nDesign + ' funções sem tamanho ou âncora, no passo 3') :
         (nSem ? 'Depois das funções, no passo 3' : 'Todas as funções têm tamanho e âncora'),
       botao: 'Ir para o Design system', ir: design.length ? design[0].ir : { passo: 'design' } });
-    /* revisao 0.9.3 (paridade com o servidor): a lista toda feita na pagina e o servidor ainda esperando. O item do
+    /* paridade com o servidor: a lista toda feita na pagina e o servidor ainda esperando. O item do
        passo do motivo vira "Falta", com o nome curto do motivo; o motivo de outro lugar entra como item proprio. A
        lista nunca fica toda verde junto com a espera */
     const m = esperaDoServidor();
-    // o motivo sem passo na tela (a regra de bloco, revisao adversarial 0.9.3, D2) tambem entra, sem botao
+    // o motivo sem passo na tela (a regra de bloco) tambem entra, sem botao
     if (m && lista.every(function (c) { return c.feito; })) {
       const nomes = { funcoes: 'Função de cada camada', design: 'Tamanho e âncora de cada função' };
       const botoes = { lido: 'Ir para O que eu li', funcoes: 'Ir para Funções', design: 'Ir para o Design system',
@@ -4998,14 +4998,13 @@
     });
     const ir = document.getElementById('espera-ir');
     const primeira = lista.find(function (c) { return !c.feito; });
-    // revisao adversarial 0.9.3 (D1): a ultima escolha nao gravou; o servidor nao a viu, e as familias esperam por ela
-    // F8 (T4): a falha mora no selo do rodape; aqui fica so o que as familias esperam. O motivo do servidor (o PSD
-    // relido) fica, porque diz o que fazer
+    // a ultima escolha nao gravou: o servidor nao a viu, e as familias esperam por ela. A falha mora no selo do rodape;
+    // aqui fica so o que as familias esperam. O motivo do servidor (o PSD relido) fica, porque diz o que fazer
     if (rascunhoNaoSalvo()) {
       document.getElementById('espera-texto').textContent = rascunho.falha ? RASCUNHO_NAO_SALVO + ' ' + rascunho.falha +
         ' As famílias aparecem aqui depois que ela for salva.' : DICA_ESPERA_SALVAR;
     }
-    // o item sem lugar na tela (a regra de bloco, D2) fica sem botao: o texto diz que o Claude resolve
+    // o item sem lugar na tela (a regra de bloco) fica sem botao: o texto diz que o Claude resolve
     ir.hidden = !(primeira && primeira.ir);
     if (primeira) {
       if (primeira.ir) {
@@ -5026,8 +5025,8 @@
       ir.textContent = ATUALIZAR_AS_FAMILIAS;
       ir.onclick = function () { pedirEstadoDeNovo(); };
     } else if (!rascunhoNaoSalvo()) {
-      // tudo feito e o Vapt ainda recusa: o texto do servidor diz o motivo concreto, e o botao leva ao passo dele
-      // (revisao do 0.9.2: o botao ficava escondido, e o DA sem saida); sem passo na tela, sem botao
+      // tudo feito e o Vapt ainda recusa: o texto do servidor diz o motivo concreto, e o botao leva ao passo dele (com
+      // o botao escondido, o DA fica sem saida); sem passo na tela, sem botao
       const passo = estado.passo_3 && estado.passo_3.ir;
       const destino = passo === 'design' ? 'design' : 'funcoes';
       ir.hidden = !passo;
@@ -5094,7 +5093,7 @@
     aviso.textContent = texto;
     aviso.hidden = !texto;
   }
-  /* revisao da 0.10.0: a familia que perdeu a confirmacao no "Salvar e seguir" porque o layout de um arquivo saiu
+  /* a familia que perdeu a confirmacao no "Salvar e seguir" porque o layout de um arquivo saiu
      diferente do confirmado (layout_mudou, gravado pelo servidor) diz quais arquivos foram, ate o DA confirmar de novo */
   function avisoDoLayoutMudado(gid) {
     const f = (rascunho.familias || {})[gid];
@@ -5104,8 +5103,8 @@
     return (nomes_.length === 1 ? 'O layout do ' + nomes_[0] : 'O layout dos arquivos ' + listaDeNomes(nomes_)) +
       ' ficou diferente do que você confirmou. Confira os arquivos e confirme a família de novo.';
   }
-  /* o estado novo com as mesmas familias e so outra frase em alguma: a frase muda no lugar, sem redesenhar o passo 3
-     nem tirar o DA da familia em que ele esta */
+  /* o estado novo com as mesmas familias e so outra frase em alguma: a frase muda no lugar, sem redesenhar o passo
+     das Familias nem tirar o DA da familia em que ele esta */
   function trocarAvisos(orientacoes) {
     const novos = {};
     const reconfirmar = {};
@@ -5123,7 +5122,7 @@
       });
     });
   }
-  /* ------------------------------------------------ o arquivo de edicao da familia (decisao 199; 0.10.0)
+  /* ------------------------------------------------ o arquivo de edicao da familia (decisao 199)
      Cada familia tem um arquivo de edicao, o unico que vai ao palco e aceita edicao; os outros aparecem na faixa "Como
      fica em cada arquivo", so para ver, e seguem o layout aprovado nele. A escolha e do servidor (o gravado no
      rascunho, senao o maior em pe), e so os atos da janela a trocam */
@@ -5137,17 +5136,16 @@
     return vista.grupo ? formatosDoGrupo(vista.grupo).find(function (x) { return x.id === fid; }) || null : null;
   }
   /* o arquivo girado aparece em pe, como o publico ve, com a etiqueta do giro (nº139 e nº180: o giro e da entrega).
-     Revisao da 0.10.0: a etiqueta usa a mesma frase do passo 5, com o sentido do giro ("girado 270 graus") */
+     A etiqueta usa a mesma frase do passo 5, com o sentido do giro ("girado 270 graus") */
   function grausDoGiro(x) { return x ? ((x.rotacao_graus || 0) % 360 + 360) % 360 : 0; }
   function etiquetaDoGiro(x) {
     const g = grausDoGiro(x);
     return g ? 'girado ' + g + ' graus na entrega' : '';
   }
-  /* revisao da 0.10.0: o nome do arquivo para o DA, como o passo 5 e o cartao da familia o dizem: a medida da entrega
-     (o servidor manda em x.nome, com o id so quando duas medidas sao iguais) e o giro. O id interno fica so nos
-     data-atributos */
+  /* o nome do arquivo para o DA, como o passo 5 e o cartao da familia o dizem: a medida da entrega (o servidor manda em
+     x.nome, com o id so quando duas medidas sao iguais) e o giro. O id interno fica so nos data-atributos */
   function medidaDoArquivo(x, fid) { return x ? (x.nome || dimensao(x.largura, x.altura)) : fid; }
-  /* F3 da critica de 10/12 (4.5): o botao da janela de confirmar diz o que confirma; sem a previa, o do servidor */
+  /* o botao da janela de confirmar diz o que confirma; sem a previa, o do servidor */
   function simDaFamilia(padrao) {
     const r = previaDaJanela();
     if (!r) return padrao;
@@ -5191,7 +5189,7 @@
     const giro = etiquetaDoGiro(x);
     if (giro) no.appendChild(el('span', giro, 'etiqueta-giro'));
     if (g.separado_por_tamanho) {
-      // decisao 208 (revisao da 163): a regra do tamanho separou este grupo do maior; a frase diz de onde e quanto o
+      // decisao 208, que revisa a 163: a regra do tamanho separou este grupo do maior; a frase diz de onde e quanto o
       // conteudo copiado ficaria, e o mesmo "Juntar de volta" o devolve (a regra nao separa de novo)
       no.appendChild(el('span', fraseDoTamanho(g.separado_por_tamanho), 'cabecalho-nota'));
       no.appendChild(botaoAto('Juntar de volta', 'familia_juntar', { familia: g.id }, 'botao botao-vista'));
@@ -5224,7 +5222,7 @@
      tabela (vapt/vocabulario/funcoes_de_camada.py QUE_VIAJAM) */
   const FUNCOES_QUE_VIAJAM = V.funcoes_que_viajam;
   const OFERTAS_TITULO = 'Do que você já confirmou';
-  // F8 (sobra d): a nota concorda com um elemento ou com varios
+  // a nota concorda com um elemento ou com varios
   const OFERTA_NOTA = 'Saem de todos os arquivos desta família.';
   const OFERTA_NOTA_UM = 'Sai de todos os arquivos desta família.';
   const OFERTA_BOTAO = 'Apagar aqui também';
@@ -5388,8 +5386,6 @@
       desenharPalco(mini, semEles, { miniatura: true });
     });
   }
-  /* o clique: os apagar de uma vez, numa gravacao e numa previa so (como N apagar a mao, sem gravar N vezes). A versao
-     do palco fica gravada, tambem na familia que so olhou o cartao */
   /* o bloco refeito tira do DOM o botao que tinha o foco: o teclado volta ao cartao escolhido da galeria (o tabindex
      da lista), senao a linha da mensagem, para nao cair no inicio da pagina */
   function devolverFocoDaOferta(tinha) {
@@ -5401,6 +5397,8 @@
     msg.tabIndex = -1;
     msg.focus({ preventScroll: true });
   }
+  /* o clique: os apagar de uma vez, numa gravacao e numa previa so (como N apagar a mao, sem gravar N vezes). A versao
+     do palco fica gravada, tambem na familia que so olhou o cartao */
   function aceitarOferta(oferta) {
     if (!editavel()) return null;
     if (!noArquivoDeEdicao()) { mensagem(NAO_EDITA_AQUI, true); return null; }
@@ -5466,8 +5464,8 @@
     const de = t.arquivo && formatoDoJob(t.arquivo) ? nomeDoArquivo(t.arquivo) : t.de;
     return 'O Vapt separou este grupo do ' + de + ': copiado, o conteúdo ficaria ' + quanto + '.';
   }
-  /* "Trocar arquivo de edicao" (decisao 199, 1; resposta 2 do Duda): so na familia sem edicao, com um clique por
-     arquivo; a janela do servidor confirma. Com edicao, o botao some e o title diz por que */
+  /* "Trocar arquivo de edicao" (decisao 199, 1): so na familia sem edicao, com um clique por arquivo; a janela do
+     servidor confirma. Com edicao, os botoes dos arquivos somem, e o title e a nota dizem por que */
   function montarTrocar(g, no) {
     const fs = formatosDoGrupo(g);
     const ref = arquivoDeEdicao(g);
@@ -5496,11 +5494,11 @@
     no.appendChild(d);
   }
   function grupo(g, alvo) {
-    // F8 (sobra b): a frase embaixo da barra e da familia de antes; a remontagem da mesma familia a deixa
+    // a frase embaixo da barra e da familia de antes; a remontagem da mesma familia a deixa
     if (vista.familia !== g.id) {
       mensagem('');
-      /* revisao da 0.38.0: a previa em voo e da familia de antes. Ela fica de fora, como em abrirAtoDaEstrutura: com o
-         palco da familia nova em falha, ela traria de volta os cartoes e a barra de outra familia */
+      /* a previa em voo e da familia de antes. Ela fica de fora, como em abrirAtoDaEstrutura: com o palco da familia
+         nova em falha, ela traria de volta os cartoes e a barra de outra familia */
       ++ed.pedido;
       if (raiz.dataset.previa === 'pedindo') raiz.dataset.previa = '';
     }
@@ -5526,12 +5524,12 @@
   function mostrarSelo(texto, tipo) {
     const selo = document.getElementById('selo-palco');
     selo.textContent = texto;
-    // F7 (4.10): o selo pode ser cortado com reticencias; o texto inteiro fica no title
+    // o selo pode ser cortado com reticencias; o texto inteiro fica no title
     if (texto) selo.title = texto; else selo.removeAttribute('title');
     selo.className = 'selo selo-' + tipo;
   }
-  /* F1 (4.4, 10/12): a faixa no meio do palco enquanto a previa nao chega: diz o que esta montando, avisa quando demora e,
-     se a previa nao vem, oferece tentar de novo. O desenho do palco (desenharPalco, limpar) a tira */
+  /* a faixa no meio do palco enquanto a previa nao chega: diz o que esta montando, avisa quando demora e, se a previa
+     nao vem, oferece tentar de novo. O desenho do palco (desenharPalco, limpar) a tira */
   const ESPERA_LONGA_MS = 5000;
   let esperaLonga = null;
   function faixaDeEspera(area, fid, tipo) {
@@ -5544,7 +5542,7 @@
       f.appendChild(el('p', null, 'espera-palco-texto'));
       const b = botao('Tentar de novo', 'botao');
       b.id = 'espera-palco-tentar';
-      // revisao da F1: o botao tenta o arquivo da faixa de agora (f.dataset.formato), e nao o de quando ela nasceu
+      // o botao tenta o arquivo da faixa de agora (f.dataset.formato), e nao o de quando ela nasceu
       b.addEventListener('click', function () {
         mostrarFormato(f.dataset.formato).then(function () {
           // o botao saiu com a faixa: o foco vai ao primeiro elemento do palco
@@ -5569,15 +5567,15 @@
     area.dataset.pronto = '';
     area.dataset.formato = fid;
     vista.formato = fid;
-    // F1 (4.4): o nome da peca no topo desde o clique, e a faixa ate a previa chegar
+    // o nome da peca no topo desde o clique, e a faixa ate a previa chegar
     const nomeAntes = document.getElementById('nome-palco');
     nomeAntes.textContent = nomeDoArquivo(fid);
     nomeAntes.dataset.formato = fid;
-    // revisao da F7: o selo da familia de antes sai junto com o nome dela; a confirmada ja mostra o dela, e as outras
-    // ficam sem selo ate a previa chegar (sem ela, nenhum selo e melhor que o de outra familia)
+    // o selo da familia de antes sai junto com o nome dela; a confirmada ja mostra o dela, e as outras ficam sem selo
+    // ate a previa chegar (sem ela, nenhum selo e melhor que o de outra familia)
     if (familiaConfirmada()) mostrarSelo(SELO_CONFIRMADA, 'confirmada'); else mostrarSelo('', 'neutro');
-    // revisao da F1: o desenho de antes fica apagado, o palco volta ao topo (a faixa fica na vista) e o tempo da
-    // espera longa e so o desta chamada
+    // o desenho de antes fica apagado, o palco volta ao topo (a faixa fica na vista) e o tempo da espera longa e so o
+    // desta chamada
     area.classList.add('montando');
     area.scrollTop = 0;
     area.scrollLeft = 0;
@@ -5591,7 +5589,7 @@
     // decisao 219: ate a previa de fid chegar, vista.modelo ainda e o do arquivo de antes; o bloco das ofertas some
     vista.modeloDe = null;
     montarOfertas();
-    // revisao da 0.38.0: o "Confirmar família" deixa a familia de antes ja no clique (botaoDaFamilia)
+    // o "Confirmar família" deixa a familia de antes ja no clique (botaoDaFamilia)
     if (vista.familia) botaoDaFamilia();
     vista.k = null;
     ed.kDaEdicao = null;
@@ -5599,7 +5597,7 @@
       if (vista.formato !== fid) return null;
       vista.modelo = m;
       vista.modeloDe = fid;
-      // revisao da 0.10.0: o nome do arquivo para o DA (a medida e o giro); o id fica so no data-atributo
+      // o nome do arquivo para o DA (a medida e o giro); o id fica so no data-atributo
       const nomePalco = document.getElementById('nome-palco');
       nomePalco.textContent = nomeDoArquivo(fid);
       nomePalco.dataset.formato = fid;
@@ -5634,23 +5632,23 @@
       area.dataset.pronto = 'erro';
       clearTimeout(esperaLonga);
       faixaDeEspera(area, fid, 'erro');
-      /* 0.39.0 (n 249 (8)): o desenho apagado e da familia de antes e sai. Fica o fundo pontilhado com a faixa "A
-         prévia não veio." e o Tentar de novo; o desenho volta com o palco (desenharPalco) */
+      /* n 249 (8): o desenho apagado e da familia de antes e sai. Fica o fundo pontilhado com a faixa "A prévia não
+         veio." e o Tentar de novo; o desenho volta com o palco (desenharPalco) */
       Array.from(area.children).forEach(function (n) { if (n.id !== 'espera-palco') n.remove(); });
-      /* 0.38.0 (n 248 (2)): sem o palco, a barra, os cartoes de "Como fica em cada arquivo" e a galeria podem ser da
-         familia de antes, com botoes que nao fazem nada; eles saem ate o Tentar de novo trazer o palco (a barra volta
-         em depoisDoDesenho, os cartoes em montarMembros e a galeria em montarGaleria) */
+      /* n 248 (2): sem o palco, a barra, os cartoes de "Como fica em cada arquivo" e a galeria podem ser da familia de
+         antes, com botoes que nao fazem nada; eles saem ate o Tentar de novo trazer o palco (a barra volta em
+         depoisDoDesenho, os cartoes em montarMembros e a galeria em montarGaleria) */
       ['barra-edicao', 'membros', 'galeria'].forEach(function (id) { document.getElementById(id).hidden = true; });
-      /* revisao da 0.39.0 (n 249 (8)): a linha da versao acima do palco e a faixa da devolucao tambem eram da familia
-         de antes e saem; voltam com a previa (descreverVariante e o bloco da devolucao, acima) */
+      /* n 249 (8): a linha da versao acima do palco e a faixa da devolucao tambem sao da familia de antes e saem;
+         voltam com a previa (descreverVariante e o bloco da devolucao, acima) */
       ['variante-palco', 'devolucao'].forEach(function (id) {
         const no = document.getElementById(id);
         limpar(no);
         no.hidden = true;
       });
       document.getElementById('motivo-galeria').textContent = '';
-      /* revisao da 0.38.0: o "Confirmar família" segue a familia aberta e fica desligado sem o palco dela
-         (botaoDaFamilia); a medida e os botoes da vista eram do desenho de antes e saem ate o palco voltar */
+      /* o "Confirmar família" segue a familia aberta e fica desligado sem o palco dela (botaoDaFamilia); a medida e os
+         botoes da vista sao do desenho de antes e saem ate o palco voltar */
       botaoDaFamilia();
       document.getElementById('medida-palco').textContent = '';
       document.querySelector('#passo-pecas .controles').hidden = true;
@@ -5658,8 +5656,8 @@
   }
 
   /* ---------------------------------------------------------------- galeria de versoes (so previa, nada gravado) */
-  /* os textos de uma lista de avisos, cada frase uma vez so (revisao da 0.9.5): o motor avisa por par e por
-     conferencia, e a mesma frase repetida esconde o que o DA precisa decidir */
+  /* os textos de uma lista de avisos, cada frase uma vez so: o motor avisa por par e por conferencia, e a mesma frase
+     repetida esconde o que o DA precisa decidir */
   function frasesUnicas(lista) {
     const vistas = [];
     lista.forEach(function (f) { if (vistas.indexOf(f.texto) < 0) vistas.push(f.texto); });
@@ -5698,7 +5696,7 @@
       b.appendChild(quadro);
       const texto = el('div', null, 'var-texto');
       texto.appendChild(el('span', 'Versão ' + v.ordem, 'var-numero'));
-      // F7 (4.11): a frase fica em ate duas linhas no cartao; a inteira vai no title (e no nome falado, acima)
+      // a frase fica em ate duas linhas no cartao; a inteira vai no title (e no nome falado, acima)
       const frase = texto.appendChild(el('span', v.descricao, 'var-descricao'));
       frase.title = v.descricao;
       const marcas = marcasDa(v);
@@ -5716,10 +5714,10 @@
         // decisao 215: com a copia valendo, escolher outra versao nao muda nada que se veja; a galeria fica travada (o
         // clique e as setas, que clicam a aba) ate o Desfazer tirar a copia
         if (copiaValendo()) { mensagem(notaGaleriaCopiada(nomeDoArquivo(copiaValendo().arquivo))); return; }
-        // revisao da F1: enquanto a previa da familia nova monta, a galeria ainda e a do arquivo de antes; o clique nela
-        // nao grava nada na familia nova
+        // enquanto a previa da familia nova monta, a galeria ainda e a do arquivo de antes; o clique nela nao grava
+        // nada na familia nova
         if (vista.formato !== fid) return;
-        // F8 (sobra b): a frase embaixo da barra era da versao de antes
+        // a frase embaixo da barra e da versao de antes
         if (vista.variante !== v.id) mensagem('');
         escolherNoRascunho(v.id); // so o clique do DA vai ao rascunho; a primeira versao do motor, nao
         ed.previa = null;
@@ -5753,9 +5751,9 @@
     limpar(no);
     no.hidden = !v;
     if (!v) {
-      /* revisao da 0.10.0: na familia de dois arquivos ou mais, a linha acima do palco ja fica a vista desde a
-         abertura, com a frase de quem edita. Assim a linha "Com as suas edicoes" da primeira edicao toma o lugar dela,
-         e o palco, que guarda a exibicao de antes da primeira edicao (0.9.5), nunca perde a base da peca */
+      /* na familia de dois arquivos ou mais, a linha acima do palco ja fica a vista desde a abertura, com a frase de
+         quem edita. Assim a linha "Com as suas edicoes" da primeira edicao toma o lugar dela, e o palco, que guarda a
+         exibicao de antes da primeira edicao, nunca perde a base da peca */
       if (vista.grupo && formatosDoGrupo(vista.grupo).length > 1 && noArquivoDeEdicao()) {
         no.hidden = false;
         no.appendChild(el('span', 'Você edita este arquivo, e os outros arquivos da família seguem este layout.',
@@ -5798,15 +5796,15 @@
     if (e.fantasma) { if (!e.regra) partes.push(SEM_REGRA); } else if (e.regra) partes.push(nomeRegra(e.regra));
     return partes.join(' · ');
   }
-  /* F7 (4.8): na linha do escolhido, logo abaixo de Margem e Area segura, a regra que comeca por "pela" ou "pelo" diz
-     que e a do tamanho ("tamanho pela área"); o rotulo do elemento (aria-label, title) fica como e */
+  /* na linha do escolhido, logo abaixo de Margem e Area segura, a regra que comeca por "pela" ou "pelo" diz que e a do
+     tamanho ("tamanho pela área"); o rotulo do elemento (aria-label, title) fica como e */
   function rotuloDoEscolhido(e) {
     const r = rotuloElemento(e);
     const n = !e.fantasma && e.regra ? nomeRegra(e.regra) : '';
     return /^pel[ao] /.test(n) ? r.slice(0, r.length - n.length) + 'tamanho ' + n : r;
   }
-  /* 0.9.2 (M2): a etiqueta no palco fica curta, so a funcao e o nome da camada; a regra vai no title e na linha do
-     escolhido, embaixo do palco. Menos texto por cima da peca e menos etiqueta encavalada */
+  /* a etiqueta no palco fica curta, so a funcao e o nome da camada; a regra vai no title e na linha do escolhido,
+     embaixo do palco. Menos texto por cima da peca e menos etiqueta encavalada */
   function etiquetaElemento(e) {
     const partes = [maiuscula(nomeFuncao(e.funcao))];
     if (e.nome) partes.push(e.nome);
@@ -5852,11 +5850,11 @@
         [m.largura, 0, m.mundo[2], m.altura, 'direita']].forEach(function (c) {
         if (c[2] > c[0] && c[3] > c[1]) { const f = el('div', null, 'fora'); pos(f, c); mundo.appendChild(f); lados.push(c[4]); }
       });
-      // 0.13.0 (P1): o tracejado da sangria, so quando a peca passa do formato. Revisao da 0.13.0: so nos lados em que
-      // a peca passa (data-sangria), nunca colado ao fio do formato
+      // o tracejado da sangria, so quando a peca passa do formato e so nos lados em que ela passa (data-sangria), nunca
+      // colado ao fio do formato
       caixa.classList.toggle('com-sangria', lados.length > 0);
       if (lados.length) caixa.dataset.sangria = lados.join(' '); else delete caixa.dataset.sangria;
-      // F1 (4.1): o botao so aparece quando a peca passa da borda
+      // o botao so aparece quando a peca passa da borda
       if (area.id === 'palco') document.getElementById('ver-sangria').hidden = !lados.length;
       const moldura = el('div', null, 'moldura');
       pos(moldura, quadro);
@@ -5872,7 +5870,7 @@
           r.setAttribute('aria-label', 'Mexer em ' + rotuloElemento(e));
           if (CONTEUDO.indexOf(e.funcao) >= 0) r.classList.add('de-conteudo'); // o conteudo fica por cima do fundo
           if (e.id === ed.selecionado) r.classList.add('selecionado');
-          // 0.9.4: o elemento com um texto so se escreve no palco, pelo duplo clique ou por F2
+          // o elemento com um texto so se escreve no palco, com o duplo clique ou a tecla F2
           if (m.pecas.filter(function (p) {
             return p.elemento === e.id && p.tipo === 'texto' && !p.como_imagem && p.linhas && p.linhas.length;
           }).length === 1) {
@@ -5883,10 +5881,10 @@
         if (e.raiz !== null && e.raiz !== undefined) r.dataset.raiz = String(e.raiz);
         const et = el('span', etiquetaElemento(e), 'etiqueta');
         et.title = rotuloElemento(e);
-        // 0.13.0 (P5): o ponto da cor da classe da funcao, como na lista das camadas
+        // o ponto da cor da classe da funcao, como na lista das camadas
         const classe = classeDe(e.funcao);
         if (classe) et.dataset.classe = classe;
-        /* 0.9.1: o elemento com texto como imagem por decisao do DA leva o selo na etiqueta */
+        /* o elemento com texto como imagem por decisao do DA leva o selo na etiqueta */
         if (m.pecas.some(function (p) { return p.elemento === e.id && p.como_imagem; })) {
           et.appendChild(el('span', 'Texto como imagem', 'selo-texto-imagem'));
         }
@@ -5922,13 +5920,13 @@
         mundo.style.transform = 'scale(' + k + ')';
         return;
       }
-      // revisao da 0.9.5: durante as edicoes o palco guarda a exibicao de antes da primeira (kDaEdicao). A faixa de
-      // avisos e o elemento que passa da borda nao mudam o tamanho do desenho, e o que o DA nao mexeu nao parece andar
-      // O editor de texto ou o controle da quebra que abre ou fecha muda o espaco de verdade e refaz a exibicao
+      // durante as edicoes o palco guarda a exibicao de antes da primeira (kDaEdicao). A faixa de avisos e o elemento
+      // que passa da borda nao mudam o tamanho do desenho, e o que o DA nao mexeu nao parece andar. O editor de texto
+      // ou o controle da quebra que abre ou fecha muda o espaco de verdade e refaz a exibicao
       if (area.id === 'palco' && ed.kDaEdicao && ed.kDaEdicao.paineis !== paineisDoPalco()) ed.kDaEdicao = null;
       const kEd = opcoes.editavel && ed.kDaEdicao && ed.kDaEdicao.formato === vista.formato ? ed.kDaEdicao.k : null;
-      // F1 (4.1, 10/12): fora do zoom, o palco enquadra a peca, e nao o que passa da borda dela; o que passa fica
-      // apagado (.fora) e cortado pela beira do palco. "Ver o que passa da borda" (vista.sangria) volta ao mundo inteiro
+      // fora do zoom, o palco enquadra a peca, e nao o que passa da borda dela; o que passa fica apagado (.fora) e
+      // cortado pela beira do palco. "Ver o que passa da borda" (vista.sangria) volta ao mundo inteiro
       const naPeca = area.id === 'palco' && !vista.sangria && !(opcoes.usarVista && vista.k);
       const Wa = naPeca ? m.largura : Wm, Ha = naPeca ? m.altura : Hm;
       let k = opcoes.usarVista && vista.k ? vista.k : (kEd ||
@@ -5942,7 +5940,7 @@
       mundo.style.left = naPeca ? (x0 * k) + 'px' : '';
       mundo.style.top = naPeca ? (y0 * k) + 'px' : '';
       mundo.style.transform = 'scale(' + k + ')';
-      // revisao da F1: saindo do Ajustar na peca para o zoom, a vista fica no meio da peca, e nao no canto da sangria
+      // saindo do Ajustar na peca para o zoom, a vista fica no meio da peca, e nao no canto da sangria
       if (eraNaPeca && !naPeca && opcoes.usarVista && vista.k) {
         const q = mundo.querySelector('.moldura');
         if (q) {
@@ -5959,29 +5957,29 @@
         et.style.transform = 'scale(' + (1 / k) + ') translateY(-100%)';
       });
       separarEtiquetas(etiquetas.map(function (par) { return par[0]; }));
-      // revisao da 0.38.0: com o palco em erro, o desenho apagado e o de antes; a medida dele nao volta ao topo
+      // com o palco em erro, este ajuste ainda e o do desenho de antes, que ja saiu; a medida dele nao volta ao topo
       if (opcoes.usarVista && medida && !(area.id === 'palco' && area.dataset.pronto === 'erro')) {
-        /* F7 (4.10): o selo ficou mais longo e a medida encolhe primeiro. O tamanho que o nome do arquivo, logo antes,
-           ja diz fica fora da vista (continua no texto e no title), e a porcentagem da exibicao aparece */
+        /* o selo e longo, e a medida encolhe primeiro. O tamanho que o nome do arquivo, logo antes, ja diz fica fora da
+           vista (continua no texto e no title), e a porcentagem da exibicao aparece */
         const dim = dimensao(m.largura, m.altura);
         const repete = area.id === 'palco' && document.getElementById('nome-palco').textContent.indexOf(dim) === 0;
         limpar(medida);
         medida.appendChild(el('span', dim + ' px, ', repete ? 'medida-repete' : null));
         medida.appendChild(document.createTextNode('exibição em ' + Math.round(k * 100) + '%' +
           (opcoes.usarVista && vista.k ? '' : ', ajustada')));
-        medida.title = medida.textContent; // 0.9.2 (M4): na janela estreita a frase termina em reticencias
+        medida.title = medida.textContent; // na janela estreita a frase termina em reticencias
         area.dataset.vista = opcoes.usarVista && vista.k ? 'zoom' : 'ajustar';
       }
-      // 0.9.4: o campo do texto no palco segue o zoom e o tamanho da janela
+      // o campo do texto no palco segue o zoom e o tamanho da janela
       if (area.id === 'palco' && ed.noPalco) posicionarCampoNoPalco();
       // decisao 222: o zoom, o Ajustar e a janela que muda refazem as alcas do escolhido com a escala nova (o tamanho
       // dos cantos na tela e quais barrinhas cabem); nunca no meio de um arraste
       if (area.id === 'palco' && !ed.arraste && ed.selecao.length && mundos.get(area) &&
           mundos.get(area).mundo === mundo) marcarSelecao();
     }
-    /* revisao 0.9.4: o texto editado cresce alem da caixa do KV (Linhas do DA). O rotulo (moldura, alcas, area de
-       clique e etiqueta) cobre a uniao da caixa do elemento com a tinta medida (medirTexto, dataset.caixaTinta): o
-       duplo clique na parte nova do texto abre o campo, e o arraste por ali pega o elemento */
+    /* o texto editado cresce alem da caixa do KV (Linhas do DA). O rotulo (moldura, alcas, area de clique e etiqueta)
+       cobre a uniao da caixa do elemento com a tinta medida (medirTexto, dataset.caixaTinta): o duplo clique na parte
+       nova do texto abre o campo, e o arraste por ali pega o elemento */
     function estenderRotulos() {
       textos.forEach(function (t) {
         if (!t.peca.texto_editado || !t.peca.elemento) return;
@@ -5990,8 +5988,8 @@
         const r = mundo.querySelector('.rotulo[data-elemento="' + t.peca.elemento + '"]');
         const e = m.elementos.find(function (x) { return x.id === t.peca.elemento; });
         if (!r || !e) return;
-        /* 0.9.6 (decisao 196): com a caixa das linhas do DA vinda do motor, o rotulo e a tinta medida, e encolhe
-           quando o texto perde linhas. Sem ela (a medida que faltou no motor), a uniao de antes */
+        /* decisao 196: com a caixa das linhas do DA vinda do motor, o rotulo e a tinta medida, e encolhe quando o texto
+           perde linhas. Sem ela (a medida que faltou no motor), a uniao da caixa do elemento com a tinta */
         const u = e.caixa_das_linhas ? c.slice() : [Math.min(e.caixa[0], c[0]), Math.min(e.caixa[1], c[1]),
           Math.max(e.caixa[2], c[2]), Math.max(e.caixa[3], c[3])];
         pos(r, u);
@@ -6009,19 +6007,18 @@
     });
   }
   function reajustar(area) { const f = ajustes.get(area); if (f) f(); }
-  /* os paineis abertos que tiram espaco do palco: o editor de texto e o controle da quebra (revisao da 0.9.5,
-     kDaEdicao) */
+  /* os paineis abertos que tiram espaco do palco: o editor de texto e o controle da quebra (kDaEdicao) */
   function paineisDoPalco() {
     return (document.getElementById('editor-texto').hidden ? '' : 'texto') + (controleAberto() ? ' quebra' : '');
   }
-  /* revisao do 0.9.2 (M2): as etiquetas que se cobrem no palco. A do escolhido, a destacada e a do grupo ficam
-     primeiro; cada outra tenta o outro lado da caixa e, se ainda cobre uma etiqueta ja posta, sai da vista (o nome
-     volta quando o DA escolhe o elemento). Assim o palco nunca mostra texto encavalado */
+  /* as etiquetas que se cobrem no palco. A do escolhido, a destacada e a do grupo ficam primeiro; cada outra tenta o
+     outro lado da caixa e, se ainda cobre uma etiqueta ja posta, sai da vista (o nome volta quando o DA escolhe o
+     elemento). Assim o palco nunca mostra texto encavalado */
   function separarEtiquetas(lista) {
     const postas = [];
-    /* revisao da 0.13.0: a etiqueta que sairia do palco conta como encavalada. O limite e a area visivel do palco
-       somada a caixa da escala (no zoom o mundo passa do palco e rola); assim o nome nunca fica cortado na borda nem
-       abre rolagem de lado em Ajustar */
+    /* a etiqueta que sairia do palco conta como encavalada. O limite e a area visivel do palco somada a caixa da escala
+       (no zoom o mundo passa do palco e rola); assim o nome nunca fica cortado na borda nem abre rolagem de lado em
+       Ajustar */
     const escala = lista.length ? lista[0].closest('.escala') : null;
     const area = escala ? escala.parentElement : null;
     let limite = null;
@@ -6089,13 +6086,13 @@
       img.src = '/asset/' + encodeURIComponent(p.asset);
       dentro(img, [cx0, cy0, cx1, cy1]);
       if (!p.como_imagem) return img;
-      /* 0.9.1: o texto que vai como imagem por decisao do DA leva o selo, e o palco nao edita nem quebra o texto */
+      /* o texto que vai como imagem por decisao do DA leva o selo, e o palco nao edita nem quebra o texto */
       const caixa = el('div', null, 'peca como-imagem');
       dentro(caixa, [cx0, cy0, cx1, cy1]);
       img.className = 'como-imagem-pixels';
       img.style.left = img.style.top = '0px';
       caixa.appendChild(img);
-      /* o selo vai na etiqueta do elemento (revisao do 0.9.1): fora dos pixels da camada, e sai no Ver limpo */
+      /* o selo vai na etiqueta do elemento: fora dos pixels da camada, e sai no Ver limpo */
       caixa.title = 'Texto como imagem: o texto e a quebra não se mexem aqui.';
       return caixa;
     }
@@ -6106,13 +6103,13 @@
       t.style.top = (alvo[1] - p.recorte[1]) + 'px';
       t.style.width = Math.max(0, alvo[2] - alvo[0]) + 'px';
       t.style.textAlign = { esquerda: 'left', centro: 'center', direita: 'right' }[p.alinhamento] || 'left';
-      /* 0.12.0: com o alinhamento do DA, o bloco fica da largura da linha mais longa (nenhuma linha passa da caixa,
-         o que no CSS a levaria ao inicio) e cada linha alinha nele; medirTexto deixa o bloco no lugar do KV */
+      /* com o alinhamento do DA, o bloco fica da largura da linha mais longa (nenhuma linha passa da caixa, o que no
+         CSS a levaria ao inicio) e cada linha alinha nele; medirTexto deixa o bloco no lugar do KV */
       if (p.alinhamento_kv) t.style.width = 'max-content';
       if (p.texto_editado) {
         t.classList.add('editado');
-        /* Linhas do DA (0.9.4): o texto editado nunca quebra sozinho. O bloco fica da largura da linha mais longa,
-           cada linha alinhada nele pela justificacao, e medirTexto leva a tinta para a ancora da caixa do KV: a
+        /* Linhas do DA (decisao 196): o texto editado nunca quebra sozinho. O bloco fica da largura da linha mais
+           longa, cada linha alinhada nele pela justificacao, e medirTexto leva a tinta para a ancora da caixa do KV: a
            caixa cresce em volta dela com o mesmo corpo, como no render */
         t.style.width = 'max-content';
       }
@@ -6138,14 +6135,14 @@
     dentro(v, [cx0, cy0, cx1, cy1]);
     return v;
   }
-  /* 0.12.0: o desvio em x do texto com o alinhamento do DA, como o render o desenha (render.derivado.
-     alinhar_na_entrada): a ancora do texto fica onde o KV a pos e a linha mais larga nao anda; as outras vao a borda
-     esquerda, ao meio ou a borda direita dela. A pagina so tem a caixa de tinta do KV (t.largura, a partir de t.x):
-     com as linhas de agora postas como o KV as poe (cada linha pela justificacao dela no KV, alinhamento_kv_linhas no
-     texto de paragrafos com alinhamentos diferentes, senao alinhamento_kv), a tinta delas cai nessa caixa pela ancora
-     do KV, como medirTexto faz sem o alinhamento; dai sai a ancora, e a linha mais larga comeca nela onde o KV a
-     comeca. O avanco da linha nao conta o espacamento depois do ultimo caractere, como no Vapt
-     (fontes.medicao.bloco_das_linhas). null sem linha medida */
+  /* o desvio em x do texto com o alinhamento do DA, como o render o desenha (render.derivado.alinhar_na_entrada): a
+     ancora do texto fica onde o KV a pos e a linha mais larga nao anda; as outras vao a borda esquerda, ao meio ou a
+     borda direita dela. A pagina so tem a caixa de tinta do KV (t.largura, a partir de t.x): com as linhas de agora
+     postas como o KV as poe (cada linha pela justificacao dela no KV, alinhamento_kv_linhas no texto de paragrafos com
+     alinhamentos diferentes, senao alinhamento_kv), a tinta delas cai nessa caixa pela ancora do KV, como medirTexto
+     faz sem o alinhamento; dai sai a ancora, e a linha mais larga comeca nela onde o KV a comeca. O avanco da linha nao
+     conta o espacamento depois do ultimo caractere, como no Vapt (fontes.medicao.bloco_das_linhas). null sem linha
+     medida */
   const FRACAO_DO_ALINHAMENTO = { esquerda: 0, centro: 0.5, direita: 1 };
   const MESMA_LARGURA_PX = 0.01; // linhas com avancos mais perto que isto sao da mesma largura: vale a primeira
   function desvioDoAlinhado(t, porLinha) {
@@ -6171,9 +6168,9 @@
     else if (t.peca.alinhamento_kv === 'direita') ancora = t.largura - dir;
     return ancora + larga.noKv - larga.ini;
   }
-  /* A tinta do texto medida no proprio Chromium: o marco de largura zero da a linha de base de cada linha, e o
+  /* A tinta do texto medida no proprio Chromium: um marco de largura zero da a linha de base de cada linha, e o
      canvas, com a mesma face carregada, da a caixa de tinta de cada trecho (actualBoundingBox). A distancia entre as
-     linhas de base e a entrelinha do PSD, como no render (render/texto.py: y += entrelinha da linha): a caixa de linha
+     linhas de base e a entrelinha do PSD, como no render (texto/desenho.py: y += entrelinha da linha): a caixa de linha
      do CSS soma a meia entrelinha do strut, na fonte da pagina, a do trecho e fica mais alta que a entrelinha, entao
      cada linha e levada a linha de base certa. O bloco e deslocado para a tinta cair na caixa de tinta da camada,
      levada ao formato pela transformacao do elemento. */
@@ -6185,7 +6182,7 @@
       return linha.querySelector('.marco').getBoundingClientRect().bottom - base.top;
     });
     let yBase = bases.length ? bases[0] : 0;
-    const porLinha = []; // 0.12.0: o inicio, o fim e a tinta em x de cada linha, para o alinhamento do DA
+    const porLinha = []; // o inicio, o fim e a tinta em x de cada linha, para o alinhamento do DA
     linhas.forEach(function (linha, n) {
       if (n > 0) {
         const e = parseFloat(linha.dataset.entrelinha);
@@ -6218,8 +6215,8 @@
     if (!tinta) { t.no.dataset.tinta = ''; return; }
     const w = tinta[2] - tinta[0];
     let dx = -tinta[0];
-    /* 0.12.0: com o alinhamento do DA, a linha mais larga fica onde o KV a pos, como no render; so as outras linhas
-       seguem o alinhamento escolhido */
+    /* com o alinhamento do DA, a linha mais larga fica onde o KV a pos, como no render; so as outras linhas seguem o
+       alinhamento escolhido */
     const alinhado = t.peca.alinhamento_kv ? desvioDoAlinhado(t, porLinha) : null;
     const ancoraX = t.peca.alinhamento_kv || t.peca.alinhamento;
     if (alinhado !== null) dx = alinhado;
@@ -6231,9 +6228,9 @@
     const primeiro = Array.from(t.no.querySelectorAll('.trecho')).find(function (s) { return s.textContent.trim(); })
       || t.no.querySelector('.trecho');
     if (ancora && primeiro && bases.length) {
-      /* revisao 0.9.4: o texto editado ancora pela primeira linha de base, como o render. A linha de base do KV e o
-         topo da tinta dele (t.y) mais a ascendente da primeira linha do KV com tinta, menos as entrelinhas acima
-         dela; a primeira linha do DA (vazia ou nao, marco na linha de base bases[0]) cai nela */
+      /* o texto editado ancora pela primeira linha de base, como o render. A linha de base do KV e o topo da tinta dele
+         (t.y) mais a ascendente da primeira linha do KV com tinta, menos as entrelinhas acima dela; a primeira linha do
+         DA (vazia ou nao, marco na linha de base bases[0]) cai nela */
       const cs = getComputedStyle(primeiro);
       let sobe;
       if (ancora.trechos && ancora.trechos.length) {
@@ -6304,12 +6301,9 @@
     document.getElementById('barra-edicao').hidden = false;
     return pedirPrevia();
   }
-  /* a edicao vai ao motor, que a leva a cada arquivo da familia; o pedido mais novo vence. As quebras de linha do
-     rascunho da familia (M7b, C3) vao sempre junto, a lista vazia quando o DA tirou a ultima: o motor mede o texto
-     com elas e refaz os membros, e nunca volta a quebra do briefing de antes */
-  /* F8 (sobra c): o title da Area segura. Sem a previa da familia, a tela ainda nao sabe se a folha tem area segura:
-     enquanto ela chega, o title diz isso. 0.38.0 (n 248 (2)): depois que ela falha (ed.previaFalhou), sem nenhuma
-     previa, a tela diz que nao sabe; a frase de sempre fica so para a previa que chegou sem area segura */
+  /* o title da Area segura. Sem a previa da familia, a tela ainda nao sabe se a folha tem area segura: enquanto ela
+     chega, o title diz isso. n 248 (2): depois que ela falha (ed.previaFalhou), sem nenhuma previa, a tela diz que nao
+     sabe; a frase de que nao ha area segura fica so para a previa que chegou sem ela */
   const SEGURA_ESPERA_PREVIA = 'Espere a prévia desta família chegar. Depois dela, a tela mostra se há área segura.';
   const SEGURA_SEM_PREVIA = 'A prévia desta família não veio. Sem ela, a tela não sabe se há área segura.';
   function tituloDaSegura(comSegura) {
@@ -6325,11 +6319,14 @@
     document.getElementById('ed-ref-segura').disabled = true;
     tituloDaSegura(false);
   }
+  /* a edicao vai ao motor, que a leva a cada arquivo da familia; o pedido mais novo vence. As quebras de linha do
+     rascunho da familia vao sempre junto, a lista vazia quando o DA tirou a ultima: o motor mede o texto
+     com elas e refaz os membros, e nunca volta a quebra do briefing de antes */
   function pedirPrevia() {
     clearTimeout(ed.esperaQuebra);
     ed.esperaQuebra = null;
     const n = ++ed.pedido;
-    ed.previaDevida = null; // revisao da F8: a previa pedida aqui e a que faltava
+    ed.previaDevida = null; // a previa pedida aqui e a que faltava
     const fam = rascunho.familias[vista.familia];
     // decisao 199: o pedido diz o arquivo do palco, e o servidor recusa o que nao e o arquivo de edicao
     const dados = { familia: vista.familia, versao: versaoDaFamilia(), edicoes: edicoesDa(),
@@ -6381,7 +6378,7 @@
     if (ed.esperaQuebra) pedirPreviaDaQuebra();
   }, true);
   function tirarRecusadas(recusas) {
-    /* 0.12.0: a recusa do alinhamento do texto leva a acao; a do texto vem sem ela */
+    /* a recusa do alinhamento do texto leva a acao; a do texto vem sem ela */
     const chave = function (acao, id) { return (acao || 'texto') + ' ' + id; };
     const recusadas = new Set(recusas.map(function (x) { return chave(x.acao, x.elemento); }));
     const f = familiaAtual();
@@ -6396,7 +6393,7 @@
     recusas = deTexto;
     const ids = new Set(recusas.map(function (x) { return x.elemento; }));
     if (ed.noPalco && ids.has(ed.noPalco.id)) {
-      // 0.9.4: o texto escrito no palco volta ao campo, com o texto do DA e o motivo (montarCampoNoPalco)
+      // o texto escrito no palco volta ao campo, com o texto do DA e o motivo (montarCampoNoPalco)
       ed.noPalco.erro = recusas[0].texto;
       ed.noPalco.aplicando = false;
       ed.focar = false;
@@ -6420,7 +6417,7 @@
     if (vista.grupo && !document.querySelector('#cabecalho-familia details[open]')) montarCabecalho(vista.grupo);
     travarGaleria();
     const m = r.membros.find(function (x) { return x.formato === vista.formato; });
-    // F8 (sobra c): a previa chegou sem o arquivo do palco; a barra (e o title da Area segura) segue a previa
+    // a previa chegou sem o arquivo do palco; a barra (e o title da Area segura) segue a previa
     if (!m) { atualizarBarra(); return null; }
     const area = document.getElementById('palco');
     const focar = ed.focar;
@@ -6431,8 +6428,8 @@
     ed.alinhou = null;
     const tamanho = ed.fraseTamanho;
     ed.fraseTamanho = null;
-    // revisao da 0.9.5: a exibicao do palco fica a de antes da primeira edicao; Ajustar, o zoom, trocar de formato e
-    // mudar o tamanho da janela a refazem
+    // a exibicao do palco fica a de antes da primeira edicao; Ajustar, o zoom, trocar de formato e mudar o tamanho da
+    // janela a refazem
     if (!vista.k && area.dataset.pronto === '1' && area.dataset.formato === vista.formato &&
         !(ed.kDaEdicao && ed.kDaEdicao.formato === vista.formato) && area.querySelector('.mundo')) {
       ed.kDaEdicao = { formato: vista.formato, k: atual(), paineis: paineisDoPalco() };
@@ -6444,7 +6441,7 @@
       atualizarBarra();
       if (alinhou) mostrarNoQuadro(area, r, alinhou);
       else if (quem) mostrarAlinhamento(area, r, quem);
-      // o tamanho digitado (M7b, D3): a frase vem antes da do alinhamento, quando ele encostou em outro elemento
+      // o tamanho digitado: a frase vem antes da do alinhamento, quando ele encostou em outro elemento
       if (tamanho) {
         const depois = document.getElementById('ed-mensagem').textContent;
         mensagem(tamanho + (depois && depois !== tamanho ? ' ' + depois : ''));
@@ -6453,16 +6450,16 @@
         const alvo = area.querySelector('.rotulo[data-elemento="' + ed.selecionado + '"]');
         if (alvo) alvo.focus();
       }
-      // Linhas do DA (0.9.4): o texto editado nunca quebra sozinho. A tinta medida no palco diz se ele passa da
+      // Linhas do DA (decisao 196): o texto editado nunca quebra sozinho. A tinta medida no palco diz se ele passa da
       // borda deste formato (conferirBorda); o controle da quebra mostra o texto de agora
       conferirBorda(area, m);
       if (controleAberto()) desenharControle(null);
-      // 0.9.4: o campo do texto no palco aberto volta sobre o texto desenhado de novo
+      // o campo do texto no palco aberto volta sobre o texto desenhado de novo
       if (ed.noPalco) montarCampoNoPalco();
       return null;
     });
   }
-  /* a familia tem edicao do DA: as edicoes do palco ou uma quebra de linha mudada (M7b, C4) */
+  /* a familia tem edicao do DA: as edicoes do palco ou uma quebra de linha mudada */
   function comEdicoes() { return edicoesDa().length > 0 || quebrasDa(vista.familia).length > 0; }
   /* o Vapt alinha de novo depois de cada edicao (decisao 168), tambem a das setas e do + e -, que nao passam pelo
      encaixe do arraste: quando a ultima edicao encostou na linha de outro elemento, a mesma linha discreta do
@@ -6486,8 +6483,8 @@
     no.appendChild(el('span', vista.grupo && formatosDoGrupo(vista.grupo).length > 1 ?
       'Você edita este arquivo, e os outros arquivos da família seguem este layout.' :
       'As suas edições valem para este arquivo.', 'var-palco-descricao'));
-    /* 0.9.6 (aprovacao soberana): na familia confirmada, a falha que o DA aceitou fica em tom de aviso aceito, sem o
-       vermelho de erro, e a frase diz que ele confirmou assim. O membro sem layout continua em vermelho */
+    /* decisao 198 (aprovacao soberana): na familia confirmada, a falha que o DA aceitou fica em tom de aviso aceito,
+       sem o vermelho de erro, e a frase diz que ele confirmou assim. O membro sem layout continua em vermelho */
     const aceito = familiaConfirmada() && !membroSemLayout(m);
     marcasDa({ falhas: m.falhas, decisoes_do_da: m.decisoes_do_da, avisos: m.avisos }).forEach(function (x) {
       const forte = x[2] === 'forte';
@@ -6495,8 +6492,8 @@
         'var-palco-aviso' + (forte && aceito ? ' aceito' : (x[2] ? ' ' + x[2] : ''))));
     });
   }
-  /* F7 (4.10): a familia confirmada abre com o selo dela, antes da previa (atualizarSelo, depois dela, chegava tarde e,
-     sem a previa, nunca); o selo da proposta diz "ainda sem a sua confirmação", e ali seria falso */
+  /* a familia confirmada abre com o selo dela, antes da previa (atualizarSelo, depois dela, chega tarde e, sem a
+     previa, nunca); o selo da proposta diz "ainda sem a sua confirmação", e ali seria falso */
   function seloDaConfirmada() { if (familiaConfirmada()) mostrarSelo(SELO_CONFIRMADA, 'confirmada'); }
   /* o selo da versao da galeria: o numero dela e quantas sao */
   function seloDaVersao(v) {
@@ -6510,9 +6507,9 @@
     else if (comEdicoes()) mostrarSelo('Com as suas edições, ' + SELO_VARIANTE, 'proposta');
     else seloSemEdicao();
   }
-  /* revisao da F7: sem confirmacao, sem copia e sem edicao (o Desfazer da ultima, a confirmacao tirada), o selo volta
-     ao de quando a familia abriu: a versao da galeria ou o selo da previa do arquivo. Com a previa de outro arquivo
-     (a troca de familia em curso), nada muda: mostrarFormato refaz o selo */
+  /* sem confirmacao, sem copia e sem edicao (o Desfazer da ultima, a confirmacao tirada), o selo volta ao de quando a
+     familia abriu: a versao da galeria ou o selo da previa do arquivo. Com a previa de outro arquivo (a troca de
+     familia em curso), nada muda: mostrarFormato refaz o selo */
   function seloSemEdicao() {
     const m = vista.modeloDe === vista.formato ? vista.modelo : null;
     if (!m) return;
@@ -6520,14 +6517,14 @@
     if (v) mostrarSelo(seloDaVersao(v), 'proposta');
     else if (!variantesDe(m).length) mostrarSelo(SELOS[m.selo] || '', m.selo);
   }
-  /* ------------------------------------------------ como fica em cada arquivo (decisao 199, 6; 0.10.0)
+  /* ------------------------------------------------ como fica em cada arquivo (decisao 199, 6)
      Cada arquivo da familia diz em palavras como ficou: "Igual ao seu", "Ajustado pelo Vapt" com a frase de cada
      ajuste, ou "Pede ajuste" com o valor. O arquivo de edicao vem primeiro, com o selo dele. Nada calado: o aviso que
      o Vapt deu no arquivo (a forma que passa da borda, por exemplo) fica embaixo do selo */
-  /* revisao da 0.10.0: a faixa embaixo do palco comia a altura dele abaixo de 1500 px (no 1366 x 768, a peca com 173
-     px contra miniaturas de 100). A faixa vira coluna a direita do palco tambem na janela deitada quando o arquivo de
-     edicao e em pe ou quadrado: o palco guarda a altura. O arquivo deitado na janela estreita continua com a faixa
-     embaixo, que ali tira pouca altura de uma peca baixa */
+  /* a faixa embaixo do palco come a altura dele abaixo de 1500 px (no 1366 x 768, a peca fica com 173 px contra
+     miniaturas de 100). Por isso ela vira coluna a direita do palco tambem na janela deitada quando o arquivo de edicao
+     e em pe ou quadrado: o palco guarda a altura. O arquivo deitado na janela estreita fica com a faixa embaixo, que
+     ali tira pouca altura de uma peca baixa */
   function faixaEmColuna() {
     if (window.innerWidth >= MINI_MEMBRO.janela_coluna) return true;
     if (window.innerWidth <= window.innerHeight || !vista.grupo) return false;
@@ -6590,7 +6587,7 @@
   }
   /* o que o Vapt avisou neste arquivo, alem do selo (a forma que passa da borda, a forma conferida pela caixa) */
   function avisosDaCopia(m) { return listaDeAvisos(m).join(' '); }
-  /* 0.38.0 (n 248 (4)): os avisos do arquivo, cada frase uma vez, sem os que ja estao nos ajustes. O "Ver grande" poe
+  /* n 248 (4): os avisos do arquivo, cada frase uma vez, sem os que ja estao nos ajustes. O "Ver grande" poe
      um item por aviso; o cartao da faixa e a janela Conferir juntam as frases */
   function listaDeAvisos(m) {
     const ja = (m.ajustes || []).map(function (a) { return a.frase; });
@@ -6613,7 +6610,7 @@
   function textosDoArquivo(no, m) {
     const x = formatoDaFamilia(m.formato);
     const linha = el('span', null, 'membro-linha');
-    // revisao da 0.10.0: o nome do arquivo e a medida, como no passo 5; o giro vem na etiqueta ao lado
+    // o nome do arquivo e a medida, como no passo 5; o giro vem na etiqueta ao lado
     linha.appendChild(el('span', x ? medidaDoArquivo(x, m.formato) : dimensao(m.palco.largura, m.palco.altura), 'membro-nome'));
     const giro = etiquetaDoGiro(x);
     if (giro) linha.appendChild(el('span', giro, 'etiqueta-giro'));
@@ -6657,7 +6654,7 @@
       if (!seu) b.addEventListener('click', function () { abrirVerGrande(m.formato); });
       lista.appendChild(b);
       desenharPalco(mini, m.palco, { miniatura: true }).then(function () {
-        // Linhas do DA (0.9.4): a tinta medida do texto editado neste membro passa da borda dele?
+        // Linhas do DA (decisao 196): a tinta medida do texto editado neste membro passa da borda dele?
         if (ed.previa !== r) return;
         if (!textoPassaDaBorda(mini, m)) return;
         ed.bordas.formatos[m.formato] = true;
@@ -6674,9 +6671,9 @@
   }
   /* ------------------------------------------------ Ver grande (decisao 199, 6): so leitura
      O arquivo da faixa em tamanho grande, pela mesma previa do "Salvar e seguir". "Mostrar o seu por cima" desenha o
-     arquivo de edicao transparente por cima, na escala deste arquivo (a do lado que aperta, centrada), e o contorno tracejado
-     marca o que o Vapt ajustou ou o que pede ajuste. Daqui saem "Separar em familia propria" e, na familia sem
-     edicao, "Trocar o arquivo de edicao para este", cada um com a janela do servidor */
+     contorno de cada elemento do arquivo de edicao, levado a este (porCima), e outro contorno tracejado marca o que o
+     Vapt ajustou ou o que pede ajuste. Daqui saem "Separar em familia propria" e, na familia sem edicao, "Trocar o
+     arquivo de edicao para este", cada um com a janela do servidor */
   const VER_GRANDE = { largura: 620, altura: 0.62 };
   function membroDaPrevia(fid) {
     return ed.previa ? ed.previa.membros.find(function (x) { return x.formato === fid; }) || null : null;
@@ -6695,10 +6692,10 @@
     });
     area.appendChild(camada);
   }
-  /* revisao da 0.10.0: o arquivo de edicao inteiro centrado por cima mostrava o titulo em dobro e a assinatura sobre o
-     azul num arquivo "Igual ao seu", porque a copia nao e uma escala do quadro todo. Agora o "seu por cima" e o
-     contorno de cada elemento do seu arquivo levado a este pela mesma conta da copia (seu_levado, do motor): no
-     arquivo igual, o contorno cai em cima do elemento; no ajustado, mostra de onde o Vapt o tirou */
+  /* o "seu por cima" e o contorno de cada elemento do seu arquivo levado a este pela mesma conta da copia (seu_levado,
+     do motor): no arquivo igual, o contorno cai em cima do elemento; no ajustado, mostra de onde o Vapt o tirou. O
+     arquivo de edicao inteiro, centrado por cima, mostraria o titulo em dobro e a assinatura fora do lugar num arquivo
+     "Igual ao seu", porque a copia nao e uma escala do quadro todo */
   function porCima(area, m, ligado, k) {
     const velho = area.querySelector('.por-cima');
     if (velho) velho.remove();
@@ -6723,7 +6720,7 @@
     const d = document.getElementById('ver-grande');
     const s = seloDaCopia(m);
     const x = formatoDaFamilia(fid);
-    // revisao da 0.10.0: o nome do arquivo para o DA; o girado aparece em pe, com a medida em pe dita
+    // o nome do arquivo para o DA; o girado aparece em pe, com a medida em pe dita
     document.getElementById('ver-grande-titulo').textContent = nomeDoArquivo(fid) + (grausDoGiro(x) ?
       '. Aqui ele aparece em pé, ' + dimensao(m.palco.largura, m.palco.altura) + ', como o público vê.' : '');
     const novoSelo = linhaDoSelo(s);
@@ -6824,8 +6821,8 @@
     desenharPalco(mini, m.palco, { miniatura: true });
     return li;
   }
-  /* F3 da critica de 10/12 (4.5): a familia de 1 arquivo tambem mostra o arquivo como vai sair, maior, com as
-     edicoes (a mesma previa do "Salvar e seguir") */
+  /* a familia de 1 arquivo tambem mostra o arquivo como vai sair, maior, com as edicoes (a mesma previa do "Salvar e
+     seguir") */
   const LADO_DA_CONFERENCIA_UNICA = 200;
   /* a previa da janela so quando ela esta pronta: depois de uma previa que falhou, a de antes nao tem a ultima edicao,
      e a janela fica so com o texto do servidor */
@@ -6880,12 +6877,12 @@
     return caixa;
   }
   function nomes(lista) { return lista.map(function (x) { return x.nome || 'sem nome'; }).join(', '); }
-  /* o piso que o DA furou no membro (M7b, D5); a previa sem o campo nao tem decisao */
+  /* o piso que o DA furou no membro; a previa sem o campo nao tem decisao */
   function decisoes(m) { return m.decisoes_do_da || []; }
   function montarResumo(r) {
     const partes = [];
-    // decisao 215: de onde veio o layout, e o que o Vapt ajustou na hora da copia (resposta 6 do Duda: as frases da
-    // escada ficam aqui e na janela, nunca como alerta no palco)
+    // decisao 215: de onde veio o layout, e o que o Vapt ajustou na hora da copia (as frases da escada ficam aqui e na
+    // janela, nunca como alerta no palco)
     const copia = copiaDa(vista.familia);
     if (copia && r.copia_sem_efeito) {
       partes.push(copiaSemEfeito(nomeDoArquivo(copia.arquivo), nomeDoArquivo(r.copia_sem_efeito.arquivo)));
@@ -6894,7 +6891,7 @@
       if ((copia.frases || []).length) partes.push('Na hora da cópia: ' + copia.frases.join(' '));
     }
     if (r.textos_editados.length) partes.push('Texto editado nesta família: ' + nomes(r.textos_editados) + '.');
-    /* 0.15.0 (decisao 204): o grafismo que a versao da galeria tirou vem com origem 'vapt' e ganha "Devolver" */
+    /* decisao 204: o grafismo que a versao da galeria tirou vem com origem 'vapt' e ganha "Devolver" */
     const doVapt = r.apagados.filter(function (x) { return x.origem === 'vapt'; });
     const doDa = r.apagados.filter(function (x) { return x.origem !== 'vapt'; });
     if (doDa.length) partes.push('Tirado desta família: ' + nomes(doDa) + '.');
@@ -6902,7 +6899,7 @@
     const quebras = quebrasDa(vista.familia).length;
     if (quebras) partes.push(quebras === 1 ? 'Quebra de linha mudada em 1 texto desta família.' :
       'Quebra de linha mudada em ' + quebras + ' textos desta família.');
-    /* 0.9.6 (aprovacao soberana): o "Pede ajuste" e aviso. O DA decide olhando; confirmar nunca trava o job */
+    /* decisao 198 (aprovacao soberana): o "Pede ajuste" e aviso. O DA decide olhando; confirmar nunca trava o job */
     if (r.membros.some(function (m) { return m.falhas.length && !membroSemLayout(m); })) {
       partes.push(familiaConfirmada() ? AVISO_ACEITO_NA_FAMILIA : PODE_CONFIRMAR_COM_AVISO);
     }
@@ -6926,7 +6923,7 @@
       resumo.appendChild(b);
     });
   }
-  /* 0.9.6: o membro que a previa traz devolvido (sem versao da galeria, ou com a quebra sem medida): a confirmacao da
+  /* o membro que a previa traz devolvido (sem versao da galeria, ou com a quebra sem medida): a confirmacao da
      familia nao monta o layout dele, e a marca nunca vira "Aprovado por você" */
   function membroSemLayout(m) {
     return m.situacao === 'devolvido' || m.falhas.some(function (f) {
@@ -6936,12 +6933,12 @@
   function atualizarBotaoFamilia() {
     // decisao 219: o bloco das ofertas segue a familia (edicao, Desfazer, confirmacao, cartao do palco)
     montarOfertas();
-    atualizarCartoes(); // F1: o cartao e a nota da galeria seguem a confirmacao
+    atualizarCartoes(); // o cartao e a nota da galeria seguem a confirmacao
     botaoDaFamilia();
   }
-  /* o "Confirmar família" da familia aberta. Revisao da 0.38.0: so com o palco dela. Enquanto ele monta ou depois que
-     falhou, o botao fica desligado (o palco ainda e o de antes, ou nao veio), e os dados ja sao os da familia aberta:
-     o clique nunca confirma a familia que o DA nao esta vendo */
+  /* o "Confirmar família" da familia aberta, so com o palco dela. Enquanto ele monta ou depois que falhou, o botao fica
+     desligado (o palco ainda e o de antes, ou nao veio), e os dados ja sao os da familia aberta: o clique nunca
+     confirma a familia que o DA nao esta vendo */
   function botaoDaFamilia() {
     const b = document.getElementById('confirmar-familia');
     if (!editavel()) { b.disabled = true; return; }
@@ -6956,20 +6953,20 @@
     const semSpecProprio = doGrupo.some(function (x) { return x.motivo === MOTIVO_SEM_SPEC; });
     const semSpecDaMestre = doGrupo.some(function (x) { return x.motivo === MOTIVO_SEM_SPEC_DA_MESTRE; });
     const semSpec = semSpecProprio || semSpecDaMestre;
-    // 0.9.6 (aprovacao soberana): o texto editado que passa da borda de um membro e aviso, e o DA pode confirmar
+    // decisao 198 (aprovacao soberana): o texto editado que passa da borda de um membro e aviso, e o DA pode confirmar
     // assim (o render corta na borda, como o palco mostra). O botao so leva o aviso no title
     const naBorda = formatosNaBorda().length > 0;
     const semBorda = false;
-    // a previa da ultima mudanca ainda nao voltou (revisao 2 do C): o DA confirma a familia que viu
+    // a previa da ultima mudanca ainda nao voltou: o DA confirma a familia que viu
     const semPrevia = esperandoPrevia();
-    // o rascunho que nao gravou (revisao 1 da fase D): a familia confirmada seria a gravada antes, sem a ultima escolha
+    // o rascunho que nao gravou: a familia confirmada seria a gravada antes, sem a ultima escolha
     const semGravar = raiz.dataset.rascunho === 'erro';
     const palcoErro = document.getElementById('palco').dataset.pronto === 'erro';
     const semPalco = vista.modeloDe !== vista.formato || palcoErro;
     b.textContent = conf ? SELO_CONFIRMADA : 'Confirmar família';
     b.disabled = conf || semEscolha || semSpec || semBorda || semPrevia || semGravar || semPalco;
-    // 0.39.0 (n 249 (7)): sem o palco, a dica dele vem antes das outras (sem o palco, a tela nao sabe o resto); a
-    // familia ja confirmada fica sem dica, como antes
+    // n 249 (7): sem o palco, a dica dele vem antes das outras (sem o palco, a tela nao sabe o resto); a familia ja
+    // confirmada fica sem dica
     b.title = semPalco ? (conf ? '' : (palcoErro ? FAMILIA_PALCO_ERRO : FAMILIA_PALCO_MONTANDO)) : semSpecProprio ? FAMILIA_SEM_SPEC : (semSpecDaMestre ? FAMILIA_SEM_SPEC_DA_MESTRE :
       (semEscolha ? 'Escolha uma versão na galeria antes de confirmar a família.' :
         (semPrevia ? FAMILIA_ESPERA_PREVIA : (semGravar ? FAMILIA_SEM_GRAVAR : (naBorda && !conf ? TEXTO_NA_BORDA :
@@ -6977,7 +6974,7 @@
     b.dataset.ato = 'familia';
     b.dataset.dados = JSON.stringify({ familia: vista.familia, versao: versao });
   }
-  /* a lista do grupo de uma edicao (M7b, D1), em texto, para comparar duas edicoes */
+  /* a lista do grupo de uma edicao, em texto, para comparar duas edicoes */
   function grupoDe(e) { return JSON.stringify(e.elementos || [e.elemento]); }
   function novaEdicao(e, juntar) {
     // decisao 199 (1): so o arquivo de edicao aceita edicao; as edicoes sao fracoes dele e nunca mudam de base
@@ -6989,7 +6986,7 @@
       ult.dy = fracao(ult.dy + e.dy);
     } else if (juntar && ult && ult.acao === 'alinhar_texto' && e.acao === 'alinhar_texto' &&
                ult.elemento === e.elemento) {
-      // 0.12.0: os cliques seguidos no alinhamento do mesmo texto sao uma edicao so (Desfazer volta ao de antes deles)
+      // os cliques seguidos no alinhamento do mesmo texto sao uma edicao so (Desfazer volta ao de antes deles)
       ult.alinhamento = e.alinhamento;
     } else {
       f.edicoes.push(e);
@@ -7002,7 +6999,7 @@
     atualizarBotaoFamilia();
     return pedirPrevia();
   }
-  /* a edicao de um elemento, ou do grupo (M7b, D1): com dois ou mais, a lista vai junto e o primeiro e o elemento.
+  /* a edicao de um elemento, ou do grupo: com dois ou mais, a lista vai junto e o primeiro e o elemento.
      No escalar do grupo, fx e fy sao fracoes da caixa que junta o grupo, e cada arquivo da familia escala o grupo em
      volta do mesmo ponto dele */
   function edicaoDe(ids, acao) {
@@ -7018,14 +7015,14 @@
     e.dy = fracao(dy / m.altura);
     return novaEdicao(e, juntar);
   }
-  /* o fator para no limite do tamanho (M7b, D3): Diminuir, Aumentar, + e - e o canto nunca passam dele. Sem espaco
+  /* o fator para no limite do tamanho: Diminuir, Aumentar, + e - e o canto nunca passam dele. Sem espaco
      para mexer, nada e gravado e a tela diz por que */
-  /* o ponto fixo de Tamanho, Diminuir, Aumentar e + e - (revisao 1 da fase D): o meio do escolhido, menos no lado em
-     que ele chega a borda da peca no arquivo do palco. Ali ele fica preso a borda: o circulo que sangra na base muda
-     de tamanho sem sair dela, e o corte que ele tinha no KV nunca aparece. undefined: o meio nos dois eixos.
-     Revisao da 0.9.5: quando a ultima edicao dos escolhidos foi uma de tamanho deles (o Tamanho, Diminuir, Aumentar,
-     + e - ou o canto), o ponto fixo continua o dela. Cada passo escala em volta do mesmo ponto da peca, e ir a 1000% e
-     voltar a 100% devolve a caixa de partida, mesmo quando o elemento passou das bordas no caminho.
+  /* o ponto fixo de Tamanho, Diminuir, Aumentar e + e -: o meio do escolhido, menos no lado em que ele chega a borda da
+     peca no arquivo do palco. Ali ele fica preso a borda: o circulo que sangra na base muda de tamanho sem sair dela, e
+     o corte que ele tinha no KV nunca aparece. undefined: o meio nos dois eixos.
+     Quando a ultima edicao dos escolhidos foi uma de tamanho deles (o Tamanho, Diminuir, Aumentar, + e - ou o canto), o
+     ponto fixo continua o dela. Cada passo escala em volta do mesmo ponto da peca, e ir a 1000% e voltar a 100% devolve
+     a caixa de partida, mesmo quando o elemento passou das bordas no caminho.
      Decisao 222: o esticar nao e escalar, entao o + e o Aumentar depois da barrinha nao herdam o ponto fixo dela (o DA
      puxou uma borda; crescer preso a borda oposta seria uma surpresa) e voltam ao meio, ou a borda da peca */
   function fixoAnterior(ids) {
@@ -7036,7 +7033,7 @@
       const e = edicoes[i];
       const deles = membrosDa(e);
       if (!deles.some(function (k) { return lista.indexOf(k) >= 0; })) continue;
-      // o texto novo e o alinhamento das linhas (0.12.0) nao mudam o lugar
+      // o texto novo e o alinhamento das linhas nao mudam o lugar
       if (e.acao === 'texto' || e.acao === 'alinhar_texto') continue;
       if (e.acao !== 'escalar' || deles.join(' ') !== chave) return null; // o esticar (222) tambem cai aqui
       return [e.fx === undefined ? 0.5 : e.fx, e.fy === undefined ? 0.5 : e.fy];
@@ -7128,12 +7125,12 @@
     }
     return feito;
   }
-  /* ------------------------------------------------ o tamanho por numero (M7b, D3)
+  /* ------------------------------------------------ o tamanho por numero
      O tamanho de cada elemento e a conta dos fatores das edicoes de escalar que o levam, sozinho ou no grupo, como o
      Vapt faz (vapt.tela.edicao.escalas): 100% e o tamanho antes das edicoes do DA. O campo Tamanho mostra o
      tamanho do escolhido, ou do grupo quando todos tem o mesmo; o numero digitado vira um escalar so, o que leva do
      tamanho de agora ao digitado. No grupo com tamanhos diferentes, o numero muda o tamanho de agora de cada um.
-     Decisao 222: o campo continua mostrando esse tamanho por igual (tamanhoDe, a conta dos escalar); o esticar vai por
+     Decisao 222: o campo mostra esse tamanho por igual (tamanhoDe, a conta dos escalar); o esticar vai por
      eixo (tamanhoXY, espelho de vapt.tela.edicao.escalas_xy), e o limite vale para cada eixo (faixaDoFator). */
   function limitesEscala() {
     const e = estado.edicao || {};
@@ -7173,7 +7170,7 @@
       (maior ? 'máximo.' : 'mínimo.');
   }
   /* Diminuir, Aumentar, + e - e o canto no limite: no elemento esticado, a frase diz o eixo que limita e ate onde o
-     Tamanho vai; nos outros, a de antes */
+     Tamanho vai; nos outros, a comum (fraseDoLimite) */
   function fraseDoLimiteDoTamanho(ids, maior) {
     if (ids.length !== 1 || !temEsticar(ids[0])) return fraseDoLimite(maior);
     const id = ids[0];
@@ -7194,7 +7191,7 @@
     const s = tamanhoDe(ids[0]);
     return ids.every(function (i) { return Math.abs(tamanhoDe(i) - s) <= s * FOLGA_ESCALA; }) ? s : null;
   }
-  /* no grupo com tamanhos diferentes (revisao 1 da fase D), o campo mostra o tamanho do grupo desde que ele foi
+  /* no grupo com tamanhos diferentes, o campo mostra o tamanho do grupo desde que ele foi
      escolhido: 100 no comeco. O numero digitado e esse tamanho, como no elemento so: digitar o mesmo numero de novo
      nao grava nada, e o campo mostra o numero que vale agora */
   function baseDoGrupo(ids) {
@@ -7215,7 +7212,7 @@
     return 1;
   }
   /* [menor, maior] fator que deixa cada escolhido dentro dos limites do tamanho, em cada eixo (decisao 222; sem
-     esticar, os dois eixos sao o tamanho de antes e a faixa e a mesma) */
+     esticar, os dois eixos sao o tamanho por igual e a faixa e uma so) */
   function faixaDoFator(ids) { return ESPELHO.faixaDoFator(ids, edicoesDa(), limitesEscala()); }
   function porcento(v) { return String(Math.round(v * CASAS_TAMANHO) / CASAS_TAMANHO).replace('.', ','); }
   function fraseDaFaixa() {
@@ -7274,7 +7271,7 @@
     // mesmo com o tamanho por igual comum: a conta e a da faixa, mais abaixo
     const grupoEsticado = !esticado && atual !== null && ids.some(temEsticar);
     // o limite vale para o tamanho de cada elemento: no grupo de tamanhos diferentes, o numero e relativo ao grupo e
-    // a conta e a de cada um, mais abaixo (revisao 2 da fase D)
+    // a conta e a de cada um, mais abaixo
     if (!esticado && !grupoEsticado && atual !== null &&
         (alvo < lim[0] * (1 - FOLGA_ESCALA) || alvo > lim[1] * (1 + FOLGA_ESCALA))) {
       errarTamanho(fraseDaFaixa() + ' Digite um número nesse intervalo.');
@@ -7326,7 +7323,7 @@
       'Digite o tamanho em porcentagem e aperte Enter ou Aplicar. 100% é o tamanho antes das suas edições.';
     if (!campo.dataset.sujo) campo.value = porcento((s === null ? tamanhoDoGrupo(ids) : s) * POR_CENTO);
   }
-  /* M7b, D2: o elemento escolhido, ou o grupo, encosta na linha do quadro de cada arquivo da familia (a margem dele ou
+  /* o elemento escolhido, ou o grupo, encosta na linha do quadro de cada arquivo da familia (a margem dele ou
      a area segura dele); o Vapt faz a conta em cada arquivo, e a previa volta com o resultado */
   function alinharNoQuadro(ids, alvo) {
     if (!ids || ![].concat(ids).length) return null;
@@ -7336,10 +7333,9 @@
     ed.alinhou = { elemento: e.elemento, alvo: alvo, referencia: e.referencia };
     return novaEdicao(e, false);
   }
-  /* 0.12.0: o alinhamento das linhas do texto. O do KV vem da previa (textos_da_quebra, a mesma conta do Vapt:
-     null no texto de paragrafos com alinhamentos diferentes, sem botao marcado), senao do palco (alinhamento_kv na
-     peca alinhada, senao o alinhamento dela); o de agora e o da ultima edicao de alinhamento do texto, que vale antes
-     da previa voltar */
+  /* o alinhamento das linhas do texto. O do KV vem da previa (textos_da_quebra, a mesma conta do Vapt: null no texto de
+     paragrafos com alinhamentos diferentes, sem botao marcado), senao do palco (alinhamento_kv na peca alinhada, senao
+     o alinhamento dela); o de agora e o da ultima edicao de alinhamento do texto, que vale antes da previa voltar */
   function alinhamentoKv(id) {
     const t = textoDaQuebra(id);
     if (t && Object.prototype.hasOwnProperty.call(t, 'alinhamento_kv')) return t.alinhamento_kv || null;
@@ -7433,13 +7429,13 @@
     mensagem('O elemento saiu de todos os arquivos desta família. Desfazer traz de volta.');
     return novaEdicao({ elemento: id, acao: 'apagar' }, false);
   }
-  /* 0.15.0 (decisao 204): traz de volta o grafismo que a versao da galeria tirou, preso a arte do fundo */
+  /* decisao 204: traz de volta o grafismo que a versao da galeria tirou, preso a arte do fundo */
   function devolver(id) {
     mensagem('O elemento voltou a todos os arquivos desta família. Desfazer tira de novo.');
     return novaEdicao({ elemento: id, acao: 'devolver' }, false);
   }
   function desfazer() {
-    // decisao 215 (revisao): o Desfazer da copia que ainda nao gravou vai primeiro. O clique seguinte espera a gravacao
+    // decisao 215: o Desfazer da copia que ainda nao gravou vai primeiro. O clique seguinte espera a gravacao
     // dele e so entao roda; com a janela de um ato aberta, ele fica desligado ate ela fechar. Assim o segundo clique
     // nunca troca a copia desfeita antes de o servidor ver a primeira
     if (rascunho.desfazendo === DESFEITA_NA_JANELA) return null;
@@ -7451,14 +7447,14 @@
     }
     const f = familiaAtual();
     if (!f || !f.edicoes.length) return null;
-    // decisao 215 (resposta 2 do Duda): as edicoes do DA de depois da copia saem uma por clique; quando so restam as da
+    // decisao 215: as edicoes do DA de depois da copia saem uma por clique; quando so restam as da
     // copia (a ultima e uma caixa), o clique tira a copia inteira
     if (f.copiado_de && f.edicoes[f.edicoes.length - 1].acao === 'caixa') {
-      // revisao 2 da 215: a gravacao do Desfazer da copia anterior falhou, e o servidor ainda tem a copia que ele
-      // tirou. Este clique tiraria a copia de antes dela, e o servidor recusaria os dois: ele espera a gravacao.
-      // Revisao 3: copia_desfeita so fica na familia enquanto o Desfazer anterior nao grava (gravarRascunho a tira
-      // depois da gravacao boa), em qualquer situacao do rascunho: tambem com outra mudanca esperando (pendente). E
-      // quando nada mais vai gravar sozinho (as tentativas pararam), o clique grava agora, e a frase de espera vale
+      // decisao 215: a gravacao do Desfazer da copia anterior falhou, e o servidor ainda tem a copia que ele tirou.
+      // Este clique tiraria a copia de antes dela, e o servidor recusaria os dois: ele espera a gravacao.
+      // copia_desfeita so fica na familia enquanto o Desfazer anterior nao grava (gravarRascunho a tira depois da
+      // gravacao boa), em qualquer situacao do rascunho: tambem com outra mudanca esperando (pendente). E quando nada
+      // mais vai gravar sozinho (as tentativas pararam), o clique grava agora, e a frase de espera vale
       if (f.copia_desfeita) {
         if (rascunho.espera_id === null && !rascunho.atoAberto && raiz.dataset.rascunho !== 'salvando') {
           gravarODesfazerDaCopia();
@@ -7477,7 +7473,7 @@
     atualizarBotaoFamilia();
     return pedirPrevia();
   }
-  /* decisao 215 (resposta 2 do Duda): o Desfazer da copia devolve a familia como estava antes dela: a versao, as
+  /* decisao 215: o Desfazer da copia devolve a familia como estava antes dela: a versao, as
      edicoes e as quebras que o servidor guardou em copiado_de.antes, com a copia de antes quando havia (copia de
      copia). A pagina manda copia_desfeita com a hora da copia: so assim o servidor aceita tirar as caixas. O palco, a
      galeria e o cabecalho sao refeitos. A copia de antes e os avisos de antes dela (layout mudado e arquivo trocado)
@@ -7501,14 +7497,14 @@
     mudouRascunho();
     mensagem(msgDesfezCopia(nomeDoArquivo(c.arquivo)));
     if (vista.grupo) { montarCabecalho(vista.grupo); mostrarAvisoDaFamilia(vista.grupo); }
-    // decisao 215 (revisao): a previa so vai depois da gravacao. Na copia de copia, a familia de antes tem as caixas da
+    // decisao 215: a previa so vai depois da gravacao. Na copia de copia, a familia de antes tem as caixas da
     // primeira copia, e o servidor recusa a previa com caixas diferentes das gravadas. Com a janela de um ato aberta,
     // mudouRascunho so marcou a mudanca: ela grava quando a janela fecha sem o ato (soltarAtoDaEstrutura)
     if (rascunho.espera_id !== null && !rascunho.atoAberto) return gravarODesfazerDaCopia();
     if (rascunho.atoAberto) rascunho.desfazendo = DESFEITA_NA_JANELA;
     return mostrarFormato(vista.formato);
   }
-  /* decisao 215 (revisao): o Desfazer da copia grava na hora, e o palco e a previa vem depois da gravacao. Enquanto ela
+  /* decisao 215: o Desfazer da copia grava na hora, e o palco e a previa vem depois da gravacao. Enquanto ela
      nao volta, rascunho.desfazendo guarda o pedido, e o Desfazer seguinte espera por ele. Gravacao recusada: o palco
      fica, e o rodape ja diz por que (a copia que mudou no Vapt le o rascunho de novo) */
   const DESFEITA_NA_JANELA = 'janela';
@@ -7526,7 +7522,7 @@
     return p;
   }
   /* ------------------------------------------------ escolha, arraste e teclado no palco */
-  /* F8 (sobra b): a frase embaixo da barra fala da escolha de antes. Quando a escolha inteira muda (nao so o id: o
+  /* a frase embaixo da barra fala da escolha de antes. Quando a escolha inteira muda (nao so o id: o
      grupo poe o ultimo em ed.selecionado), ela sai; a acao que muda a escolha e escreve depois (o Apagar, o retangulo,
      o texto no palco, o arraste) escreve a dela por cima */
   function tirarMensagemDaEscolha(antes) {
@@ -7544,7 +7540,7 @@
     marcarSelecao();
     atualizarBarra();
   }
-  /* M7b, D1: os escolhidos que estao no palco agora (o elemento apagado sai) e o grupo, com dois ou mais */
+  /* os escolhidos que estao no palco agora (o elemento apagado sai) e o grupo, com dois ou mais */
   function escolhidos() { return ed.selecao.filter(function (id) { return !!elementoDoPalco(id); }); }
   function emGrupo() { return escolhidos().length > 1; }
   function caixaDoGrupo(ids) {
@@ -7672,11 +7668,10 @@
       g.mundo.appendChild(caixa);
     }
   }
-  /* revisao 2 da fase D: a linha do nome cabe numa linha em qualquer janela; todos os gestos ficam na lista de
+  /* a linha do nome cabe numa linha em qualquer janela; todos os gestos ficam na lista de
      "Como editar" (tela.html, #ed-ajuda-painel), que abre por cima do palco */
   const AJUDA_PALCO = 'Clique num elemento do palco para mexer nele. Os outros jeitos de editar estão em Como editar.';
-  /* F7 (4.9): a dica de cada botao da barra, no title: o que ele faz e o atalho, quando ha. Desligado, o title diz o
-     motivo (as frases de motivo de antes ficam iguais) */
+  /* a dica de cada botao da barra, no title: o que ele faz e o atalho, quando ha. Desligado, o title diz o motivo */
   const DICA = {
     desfazer: 'Desfaz a última edição. Ctrl+Z faz o mesmo.',
     desfazerNada: 'Não há edição para desfazer nesta família.',
@@ -7707,7 +7702,7 @@
     botao.setAttribute('aria-expanded', abrir ? 'true' : 'false');
     if (abrir) { medirAjuda(); document.getElementById('ed-ajuda-fechar').focus(); }
   }
-  /* F7 (4.9): o painel abre acima da barra e nunca passa do alto do palco (a barra do zoom fica a vista). O que nao
+  /* o painel abre acima da barra e nunca passa do alto do palco (a barra do zoom fica a vista). O que nao
      cabe rola dentro de Mais dicas; numa janela muito baixa, o painel inteiro rola */
   function medirAjuda() {
     const painel = document.getElementById('ed-ajuda-painel');
@@ -7725,13 +7720,13 @@
     const ids = escolhidos();
     if (ed.selecionado && ids.indexOf(ed.selecionado) < 0) ed.selecionado = ids.length ? ids[ids.length - 1] : null;
     ed.selecao = ids;
-    // 0.9.2 (M3): sem escolha, os botoes do elemento saem da vista (guardando o lugar); a frase do palco fica em tinta
+    // sem escolha, os botoes do elemento saem da vista (guardando o lugar); a frase do palco fica em tinta
     document.getElementById('barra-edicao').classList.toggle('sem-escolha', !ids.length);
     const e = ids.length === 1 ? elementoDoPalco(ids[0]) : null;
     const no = document.getElementById('elemento-escolhido');
     if (ids.length > 1) {
-      // o grupo pelos nomes curtos, para caber inteiro numa linha (revisao 1 da fase D); o rotulo completo fica no
-      // title e na etiqueta de cada um no palco
+      // o grupo pelos nomes curtos, para caber inteiro numa linha; o rotulo completo fica no title e na etiqueta de
+      // cada um no palco
       no.textContent = 'Escolhidos juntos: ' + ids.length + ' elementos (' +
         ids.map(function (i) { return nomeCurto(elementoDoPalco(i)); }).join(', ') + ')';
       no.title = ids.map(function (i) { return rotuloElemento(elementoDoPalco(i)); }).join('; ');
@@ -7739,20 +7734,20 @@
       no.textContent = e ? 'Escolhido: ' + rotuloDoEscolhido(e) : AJUDA_PALCO;
       no.title = no.textContent;
     }
-    /* F7 (4.8): a barra mostra so o que vale para o escolhido. O bloco Texto fica so com um elemento de texto (tambem o
+    /* a barra mostra so o que vale para o escolhido. O bloco Texto fica so com um elemento de texto (tambem o
        texto como imagem, que diz por que nao se mexe); no grupo valem mover, escalar e alinhar, e o Apagar sai da
-       vista (ele e de um elemento so). Sem escolha, os blocos guardam o lugar como antes (sem-escolha) */
+       vista (ele e de um elemento so). Sem escolha, os blocos guardam o lugar (sem-escolha) */
     const barra = document.getElementById('barra-edicao');
     barra.classList.toggle('com-texto', !!(e && (pecasDeTexto(e.id).length || pecasComoImagem(e.id).length)));
     barra.classList.toggle('em-grupo', ids.length > 1);
-    // Diminuir e Aumentar desligam no limite do tamanho; o campo Tamanho mostra o tamanho dos escolhidos (M7b, D3)
+    // Diminuir e Aumentar desligam no limite do tamanho; o campo Tamanho mostra o tamanho dos escolhidos
     const faixa = faixaDoFator(ids);
     const diminuir = document.getElementById('ed-diminuir');
     const aumentar = document.getElementById('ed-aumentar');
     diminuir.disabled = !ids.length || faixa[0] >= 1 - FATOR_IGUAL;
     aumentar.disabled = !ids.length || faixa[1] <= 1 + FATOR_IGUAL;
-    // decisao 222: no elemento esticado, o botao desligado diz o lado que chegou ao limite; F7: nos outros, a frase do
-    // limite de antes, e ligado, a dica com o atalho
+    // decisao 222: no elemento esticado, o botao desligado diz o lado que chegou ao limite; nos outros, a frase do
+    // limite do tamanho. Ligado, a dica com o atalho
     [[diminuir, false, DICA.diminuir], [aumentar, true, DICA.aumentar]].forEach(function (par) {
       par[0].title = par[0].disabled && ids.length ? fraseDoLimiteDoTamanho(ids, par[1]) : par[2];
     });
@@ -7766,7 +7761,7 @@
     const botaoQuebra = document.getElementById('ed-quebra');
     botaoTexto.disabled = !e || pecasDeTexto(e.id).length !== 1;
     botaoQuebra.disabled = !e || !textoDaQuebra(e.id);
-    // 0.9.1: o texto como imagem diz por que o texto e a quebra ficam desligados; F7: ligados, a dica de cada um
+    // o texto como imagem diz por que o texto e a quebra ficam desligados; ligados, a dica de cada um
     const comoImagem = !!(e && pecasComoImagem(e.id).length);
     if (comoImagem) {
       botaoTexto.title = TEXTO_COMO_IMAGEM;
@@ -7778,7 +7773,7 @@
       botaoQuebra.title = !botaoQuebra.disabled || !nTextos ? DICA.quebra : nTextos > 1 ? DICA.quebraVariosTextos :
         !ed.previa ? DICA.quebraSemPrevia : DICA.quebraEmCaixa;
     }
-    // 0.12.0: o alinhamento das linhas vale para um texto de ponto so; o botao do alinhamento de agora fica marcado
+    // o alinhamento das linhas vale para um texto de ponto so; o botao do alinhamento de agora fica marcado
     const semAlinhar = motivoSemAlinhar(ids, e);
     const alinhamento = semAlinhar ? null : alinhamentoAtual(e.id);
     Object.keys(ALINHAR_TEXTO).forEach(function (i) {
@@ -7792,7 +7787,7 @@
     botaoDesfazer.title = botaoDesfazer.disabled ? DICA.desfazerNada : DICA.desfazer;
     const varios = document.getElementById('ed-varios');
     varios.setAttribute('aria-pressed', ed.varios ? 'true' : 'false');
-    // alinhar no quadro (M7b, D2) vale para o elemento ou para o grupo; a area segura so com area segura na folha
+    // alinhar no quadro vale para o elemento ou para o grupo; a area segura so com area segura na folha
     Object.keys(ALINHAR).forEach(function (i) {
       const b = document.getElementById(i);
       b.disabled = !ids.length;
@@ -7873,12 +7868,12 @@
     const k = g.k();
     return [(ev.clientX - r.left) / k + g.x0, (ev.clientY - r.top) / k + g.y0];
   }
-  /* o fundo da peca cobre o quadro inteiro: arrastar a partir dele, sem ele escolhido, desenha o retangulo de selecao
-     (M7b, D1); o clique sem arrastar escolhe o fundo, e o fundo escolhido anda como os outros */
+  /* o fundo da peca cobre o quadro inteiro: arrastar a partir dele, sem ele escolhido, desenha o retangulo de selecao;
+     o clique sem arrastar escolhe o fundo, e o fundo escolhido anda como os outros */
   function eDeFundo(id) { const e = elementoDoPalco(id); return !!e && e.funcao === 'fundo'; }
   function aoApertar(ev) {
     if (!editavel() || ev.button !== 0) return;
-    // 0.9.4: dentro do campo do texto no palco, o clique e da escrita (cursor e selecao)
+    // dentro do campo do texto no palco, o clique e da escrita (cursor e selecao)
     if (ev.target.closest && ev.target.closest('.texto-no-palco')) return;
     const area = document.getElementById('palco');
     const g = mundos.get(area);
@@ -7886,7 +7881,7 @@
     const alcaDoGrupo = ev.target.closest ? ev.target.closest('.caixa-grupo .alca') : null;
     const r = ev.target.closest ? ev.target.closest('.rotulo.editavel') : null;
     const somar = ev.shiftKey || ed.varios;
-    // a etiqueta fica fora da caixa do elemento (revisao 1 da fase D): em cima dela, o elemento ainda nao escolhido
+    // a etiqueta fica fora da caixa do elemento: em cima dela, o elemento ainda nao escolhido
     // nao anda. O arraste desenha o retangulo, e o clique sem arrastar escolhe o elemento
     const naEtiqueta = !!(r && ev.target.closest('.etiqueta') && escolhidos().indexOf(r.dataset.elemento) < 0);
     if (!alcaDoGrupo && (!r || naEtiqueta || (eDeFundo(r.dataset.elemento) && escolhidos().indexOf(r.dataset.elemento) < 0))) {
@@ -7921,7 +7916,7 @@
         return;
       }
       // o escolhido, com Shift ou "Escolher vários": arrastar leva o grupo, e o clique sem arrastar o tira do grupo
-      // (revisao 1 da fase D: o modo ligado nunca impede de arrastar o grupo)
+      // (o modo ligado nunca impede de arrastar o grupo)
       tirar = somar ? id : null;
       if (escolhidos().indexOf(id) < 0) selecionarElemento(id);
       r.focus();
@@ -7991,7 +7986,7 @@
     const a = ed.arraste;
     if (!a) return;
     if (a.retangulo) { moverRetangulo(a, ev); return; }
-    // 0.9.4: o tremor da mao no clique nao vira arraste (ARRASTE_MIN_PX); passada a folga, o arraste segue o ponteiro
+    // o tremor da mao no clique nao vira arraste (ARRASTE_MIN_PX); passada a folga, o arraste segue o ponteiro
     // a partir do ponto em que comecou
     if (!a.passou) {
       if (Math.hypot(ev.clientX - a.x, ev.clientY - a.y) < ARRASTE_MIN_PX) return;
@@ -8013,7 +8008,7 @@
     if (a.eixo !== undefined) { esticarAoVivo(a, dx, dy); return; }
     const v = [a.movel[0] - a.fixo[0], a.movel[1] - a.fixo[1]];
     const p = [v[0] + dx, v[1] + dy];
-    // o canto para no limite do tamanho de cada escolhido (M7b, D3)
+    // o canto para no limite do tamanho de cada escolhido
     a.f = ESPELHO.naFaixa(a.faixa, (p[0] * v[0] + p[1] * v[1]) / ((v[0] * v[0] + v[1] * v[1]) || 1), ESCALA_MIN);
     a.nos.forEach(function (n) {
       n.style.transformOrigin = (a.fixo[0] - a.g.x0 - parseFloat(n.style.left)) + 'px ' +
@@ -8083,7 +8078,7 @@
     }
     if (a.passou && a.canto && Math.abs(a.f - 1) > FATOR_IGUAL) {
       const feito = escalarPor(a.ids, a.f, FIXO[a.canto][0], FIXO[a.canto][1]);
-      // revisao da 0.9.5: o canto diz o tamanho final, como o Tamanho digitado (a previa ainda esta a caminho)
+      // o canto diz o tamanho final, como o Tamanho digitado (a previa ainda esta a caminho)
       const s = tamanhoDaSelecao(a.ids);
       if (feito && s !== null) {
         ed.fraseTamanho = 'O tamanho ficou em ' + porcento(s * POR_CENTO) +
@@ -8111,8 +8106,8 @@
     const id = r.dataset.elemento;
     const passo = ev.shiftKey ? PASSO_SETA_LONGO : PASSO_SETA;
     const setas = { ArrowLeft: [-passo, 0], ArrowRight: [passo, 0], ArrowUp: [0, -passo], ArrowDown: [0, passo] };
-    // 0.9.4: F2 escreve no texto do elemento; Enter tambem, no texto que ja e o unico escolhido (Enter no elemento
-    // ainda nao escolhido so escolhe, como antes)
+    // a tecla F2 escreve no texto do elemento; Enter tambem, no texto que ja e o unico escolhido (no elemento ainda nao
+    // escolhido, Enter so escolhe)
     if (ev.key === 'F2') {
       ev.preventDefault();
       if (!ev.shiftKey && !ed.varios) abrirTextoNoPalco(id);
@@ -8222,14 +8217,14 @@
     return {};
   }
 
-  /* ------------------------------------------------ texto no palco (0.9.4)
-     O duplo clique num texto, F2 ou Enter no texto ja escolhido abrem um campo sobre o texto, com a face, o corpo, a
-     cor, o espacamento e a entrelinha dele, na escala do palco. O campo fica fora do .mundo (filho de .escala, sem a
-     escala): o cursor e o contorno ficam em px da tela, legiveis em qualquer zoom. Linhas do DA: o campo nunca quebra
-     sozinho (wrap off) e cresce ate a linha mais longa; Enter quebra a linha. Ctrl+Enter, Tab ou um clique fora
-     aplicam pelo mesmo caminho do editor de baixo (gravarTexto), e Esc desiste. O estado fica em ed.noPalco e o campo
-     e montado de novo a cada desenho do palco: a recusa do servidor (caractere fora da fonte) volta ao campo com o
-     texto do DA. O texto do cliente entra so por value. */
+  /* ------------------------------------------------ texto no palco
+     O duplo clique num texto, a tecla F2 ou Enter no texto ja escolhido abrem um campo sobre o texto, com a face, o
+     corpo, a cor, o espacamento e a entrelinha dele, na escala do palco. O campo fica fora do .mundo (filho de
+     .escala, sem a escala): o cursor e o contorno ficam em px da tela, legiveis em qualquer zoom.
+     Linhas do DA: o campo nunca quebra sozinho (wrap off) e cresce ate a linha mais longa; Enter quebra a linha.
+     Ctrl+Enter, Tab ou um clique fora aplicam pelo mesmo caminho do editor de baixo (gravarTexto), e Esc desiste. O
+     estado fica em ed.noPalco e o campo e montado de novo a cada desenho do palco: a recusa do servidor (caractere fora
+     da fonte) volta ao campo com o texto do DA. O texto do cliente entra so por value. */
   function campoNoPalco() { return document.querySelector('#palco .texto-no-palco'); }
   function textoNoPalco(id) { return document.querySelector('#palco .recorte[data-elemento="' + id + '"] .texto'); }
   /* {peca} quando o elemento se escreve no palco, {motivo} quando a tela diz por que nao, {} quando nada acontece
@@ -8259,7 +8254,7 @@
     if (campo) campo.select();
     mensagem(TEXTO_PALCO_DICA);
   }
-  /* revisao 0.9.4: no formato exibido pequeno (o 970x250 ajustado a 20%), o campo ficaria com letras ilegiveis. O
+  /* no formato exibido pequeno (o 970x250 ajustado a 20%), o campo ficaria com letras ilegiveis. O
      palco aproxima ate o corpo do texto chegar a CAMPO_CORPO_MIN_PX na tela e traz o texto para a vista */
   function aproximarParaEscrever(id) {
     const g = mundos.get(document.getElementById('palco'));
@@ -8421,7 +8416,7 @@
     let r = ev.target.closest('.rotulo.editavel');
     const doAlvo = r ? podeEscreverNoPalco(r.dataset.elemento) : {};
     if (!r || ev.target.closest('.etiqueta') || !(doAlvo.peca || doAlvo.motivo)) {
-      /* revisao 0.9.4: a etiqueta de um elemento (a do logo) pode cobrir o texto de outro. O duplo clique passa por ela
+      /* a etiqueta de um elemento (a do logo) pode cobrir o texto de outro. O duplo clique passa por ela
          ate o texto que esta embaixo, quando ha um. O clique na etiqueta escolhe o elemento dela (o retangulo), e o
          alvo do duplo clique vira o rotulo dele: o ponto diz o que esta embaixo */
       const embaixo = document.elementsFromPoint(ev.clientX, ev.clientY).map(function (n) {
@@ -8446,25 +8441,25 @@
     }
   }
 
-  /* ------------------------------------------------ quebra de linha (M7b, C4; decisoes 167 e 171)
+  /* ------------------------------------------------ quebra de linha (decisoes 167 e 171)
      Com um texto escolhido, "Quebrar linha" abre o controle embaixo do palco: o texto de agora (o do KV ou o editado
      nesta familia), nas linhas de agora e com a fonte do job. O clique entre duas palavras poe a quebra ali, e o
      clique na marca da quebra junta as linhas. A quebra vale para a familia inteira, como o texto editado, e fica no
      rascunho (quebras, uma por texto), aprovada pelo proprio clique do DA. A previa dos membros espera 300 ms sem
      clique (pedirPreviaDaQuebra). As posicoes vem do motor (textos_da_quebra da previa); o texto do cliente entra so
      por textContent.
-     Linhas do DA (0.9.4): o texto editado nunca quebra sozinho na largura da caixa. As linhas sao as que o DA escreveu
-     (Enter no texto, ou este controle), com o mesmo corpo, e a caixa cresce ate a linha mais longa. O Vapt nao
+     Linhas do DA (decisao 196): o texto editado nunca quebra sozinho na largura da caixa. As linhas sao as que o DA
+     escreveu (Enter no texto, ou este controle), com o mesmo corpo, e a caixa cresce ate a linha mais longa. O Vapt nao
      propoe quebra nem pede aprovacao. Quando a tinta do texto editado passa da borda de um membro, o membro fica
-     marcado e a faixa de aviso leva ao formato. Desde a 0.9.6 (aprovacao soberana), "Confirmar familia" fica ligado:
-     o texto sai cortado nessa borda, com registro, e o DA confirma assim ou muda as linhas. */
+     marcado e a faixa de aviso leva ao formato. "Confirmar familia" fica ligado (decisao 198, a aprovacao do DA e
+     soberana): o texto sai cortado nessa borda, com registro, e o DA confirma assim ou muda as linhas. */
   const FAMILIA_ESPERA_PREVIA = 'Espere a família aparecer com a sua última mudança.';
-  /* 0.38.0 (n 248 (1)): esperar nao resolve a gravacao que falhou; o selo do rodape diz o que fazer em cada caso */
+  /* n 248 (1): esperar nao resolve a gravacao que falhou; o selo do rodape diz o que fazer em cada caso */
   const FAMILIA_SEM_GRAVAR = 'A sua última mudança não foi salva. A frase embaixo, à esquerda, diz o que fazer.';
-  /* 0.39.0 (n 249 (7)): o botao desligado sem o palco da familia diz por que, como as outras dicas dele (title) */
+  /* n 249 (7): o botao desligado sem o palco da familia diz por que, como as outras dicas dele (title) */
   const FAMILIA_PALCO_MONTANDO = 'Espere o palco desta família abrir.';
   const FAMILIA_PALCO_ERRO = 'A prévia desta família não veio. Clique em Tentar de novo no palco.';
-  /* 0.9.6 (aprovacao soberana): o texto na borda e aviso. O DA confirma assim ou muda as linhas */
+  /* decisao 198: o texto na borda e aviso. O DA confirma assim ou muda as linhas */
   const TEXTO_NA_BORDA = 'O texto que você editou passa da borda de um arquivo desta família. Ele sai cortado nessa borda. Você pode confirmar assim ou mudar as linhas.';
   const MARCA_ACEITA = 'Aprovado por você';
   const AVISO_ACEITO = 'Você confirmou a família com este aviso:';
@@ -8530,7 +8525,7 @@
     pedirPreviaDaQuebra();
   }
   function controleAberto() { return !document.getElementById('editor-quebra').hidden; }
-  /* com o controle aberto, o palco fica com o espaco (revisao do C): .quebrando tira as miniaturas da frente, como
+  /* com o controle aberto, o palco fica com o espaco: .quebrando tira as miniaturas da frente, como
      no editor de texto, e o resumo da familia fica; a frase da ultima acao sai, e o controle diz a situacao */
   function abrirControle() {
     if (!ed.selecionado || !textoDaQuebra(ed.selecionado)) return;
@@ -8599,7 +8594,8 @@
     }
     fecharPalavra();
     caixa.appendChild(linha);
-    // a proposta aprovada de antes da 0.9.4 (numa familia confirmada) e decisao do DA: ela fala como a quebra dele
+    // a proposta aprovada numa familia ja confirmada (origem proposta, vapt.tela.rascunho) e decisao do DA: ela fala
+    // como a quebra dele
     const situacao = q ? 'da' : (t.editado ? 'editado' : 'kv');
     document.getElementById('quebra-situacao').textContent = SITUACAO_QUEBRA[situacao];
     const volta = document.getElementById('ed-quebra-kv');
@@ -8610,8 +8606,8 @@
       if (alvo) alvo.focus();
     }
   }
-  /* Linhas do DA (0.9.4): a tinta medida do texto editado (medirTexto, dataset.caixaTinta, em px da peca) passa da
-     borda do quadro do membro m? area: o palco ou a miniatura em que ele foi desenhado */
+  /* linhas do DA (decisao 196): a tinta medida do texto editado (medirTexto, dataset.caixaTinta, em px da peca) passa
+     da borda do quadro do membro m? area: o palco ou a miniatura em que ele foi desenhado */
   function textoPassaDaBorda(area, m) {
     const W = m.palco.largura, H = m.palco.altura;
     return Array.from(area.querySelectorAll('.texto.editado')).some(function (no) {
@@ -8678,7 +8674,7 @@
     area.addEventListener('pointerup', aoSoltar);
     area.addEventListener('pointercancel', aoSoltar);
     area.addEventListener('keydown', aoTeclar);
-    // 0.9.4: o duplo clique escreve no texto, e o clique fora do campo aplica
+    // o duplo clique escreve no texto, e o clique fora do campo aplica
     area.addEventListener('dblclick', aoDuploClique);
     document.addEventListener('pointerdown', aoApertarFora, true);
     // Ctrl+Z (Cmd+Z no Mac) desfaz a ultima edicao da familia, fora dos campos de texto
@@ -8706,8 +8702,8 @@
         quadro = requestAnimationFrame(function () { reajustar(area); });
       }).observe(area);
     }
-    // Diminuir e Aumentar mudam o tamanho do elemento escolhido, ou do grupo inteiro em volta do meio dele (M7b, D1)
-    // depois da previa, o foco volta ao escolhido: as setas e Esc seguem valendo (revisao 1 da fase D)
+    // Diminuir e Aumentar mudam o tamanho do elemento escolhido, ou do grupo inteiro, em volta do ponto fixo dele
+    // (pontoFixo). Depois da previa, o foco volta ao escolhido: as setas e Esc seguem valendo
     document.getElementById('ed-diminuir').addEventListener('click', function () {
       ed.focar = true;
       escalarNoLugar(escolhidos(), 1 / FATOR_TECLA);
@@ -8716,7 +8712,7 @@
       ed.focar = true;
       escalarNoLugar(escolhidos(), FATOR_TECLA);
     });
-    // o tamanho por numero (M7b, D3): Enter ou Aplicar gravam; Esc volta ao tamanho de agora
+    // o tamanho por numero: Enter ou Aplicar gravam; Esc volta ao tamanho de agora
     const campoT = campoTamanho();
     campoT.addEventListener('input', function () {
       campoT.dataset.sujo = '1';
@@ -8725,7 +8721,7 @@
     campoT.addEventListener('keydown', function (ev) {
       if (ev.key === 'Enter') { ev.preventDefault(); aplicarTamanho(); return; }
       // Ctrl+Z com o campo mostrando o tamanho de agora (nada digitado) desfaz a ultima edicao, como no palco; com um
-      // numero sendo digitado, desfaz a digitacao (revisao 2 da fase D)
+      // numero sendo digitado, desfaz a digitacao
       if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey && String(ev.key).toLowerCase() === 'z' &&
           !campoT.dataset.sujo) {
         ev.preventDefault();
@@ -8748,7 +8744,7 @@
       mensagem(ed.varios ? 'Clique nos elementos que vão andar juntos. Clique de novo para tirar um deles.' : '');
       atualizarBarra();
     });
-    // alinhar no quadro (M7b, D2): um clique, para o elemento escolhido ou o grupo; a referencia vale ate mudar
+    // alinhar no quadro: um clique, para o elemento escolhido ou o grupo; a referencia vale ate mudar
     Object.keys(ALINHAR).forEach(function (i) {
       document.getElementById(i).addEventListener('click', function () {
         ed.focar = true;
@@ -8758,12 +8754,12 @@
     document.getElementById('ed-ref-margem').addEventListener('click', function () { escolherReferencia('margem'); });
     document.getElementById('ed-ref-segura').addEventListener('click', function () { escolherReferencia('area_segura'); });
     document.getElementById('ed-apagar').addEventListener('click', function () { apagar(ed.selecionado); });
-    // depois de Desfazer, o foco volta ao escolhido: as setas e Esc seguem valendo (revisao 2 da fase D)
+    // depois de Desfazer, o foco volta ao escolhido: as setas e Esc seguem valendo
     document.getElementById('ed-desfazer').addEventListener('click', function () {
       ed.focar = true;
       desfazer();
     });
-    // "Como editar" (revisao 2 da fase D): a lista dos gestos abre e fecha pelo botao, por Fechar e por Esc
+    // "Como editar": a lista dos gestos abre e fecha pelo botao, por Fechar e por Esc
     document.getElementById('ed-ajuda').addEventListener('click', function () {
       abrirAjuda(document.getElementById('ed-ajuda-painel').hidden);
     });
@@ -8771,7 +8767,7 @@
       abrirAjuda(false);
       document.getElementById('ed-ajuda').focus();
     });
-    // F7 (4.9): Mais dicas aberto ou fechado, e a janela que muda, refazem a altura do painel
+    // Mais dicas aberto ou fechado, e a janela que muda, refazem a altura do painel
     document.querySelector('#ed-ajuda-painel .ajuda-mais').addEventListener('toggle', medirAjuda);
     window.addEventListener('resize', medirAjuda);
     document.addEventListener('keydown', function (ev) {
@@ -8781,7 +8777,7 @@
       abrirAjuda(false);
       document.getElementById('ed-ajuda').focus();
     }, true);
-    // 0.12.0: o alinhamento das linhas do texto escolhido, um clique
+    // o alinhamento das linhas do texto escolhido, um clique
     Object.keys(ALINHAR_TEXTO).forEach(function (i) {
       document.getElementById(i).addEventListener('click', function () {
         ed.focar = true;
@@ -8794,7 +8790,7 @@
       document.getElementById('ed-texto').focus();
     });
     document.getElementById('ed-texto-aplicar').addEventListener('click', aplicarTexto);
-    // a quebra de linha (M7b, C4): o botao da barra abre e fecha o controle; Esc fecha e volta ao elemento
+    // a quebra de linha: o botao da barra abre e fecha o controle; Esc fecha e volta ao elemento
     document.getElementById('ed-quebra').addEventListener('click', function () {
       if (controleAberto()) fecharControle(); else abrirControle();
     });
@@ -8817,21 +8813,21 @@
       fecharControle();
       document.getElementById('ed-quebra').focus();
     });
-    // Linhas do DA (0.9.4): a faixa do texto que passa da borda leva ao membro dela
+    // a faixa do texto que passa da borda leva ao membro dela
     document.getElementById('ver-borda').addEventListener('click', function (ev) {
       const fid = ev.currentTarget.dataset.formato;
       // decisao 199: o palco e so do arquivo de edicao; o outro arquivo abre no "Ver grande", so para ver
       if (fid && fid !== arquivoDeEdicao()) abrirVerGrande(fid);
     });
-    /* decisao 199 (0.10.0): depois de trocar o arquivo de edicao, separar ou juntar, o rascunho e as familias vem de
+    /* decisao 199: depois de trocar o arquivo de edicao, separar ou juntar, o rascunho e as familias vem de
        novo do servidor, e a tela volta a familia do ato */
     function depoisDaEstrutura(_dados, resposta) {
       const alvo = resposta && resposta.familia;
-      // revisao 2 da 215: a mudanca que esperou a janela so era de antes do ato na familia dele. A das outras familias
+      // decisao 215: a mudanca que esperou a janela so era de antes do ato na familia dele. A das outras familias
       // (a origem da copia, por exemplo) fica: a pagina a guarda antes de ler o rascunho de novo
       const guardadas = rascunho.pendente ? JSON.parse(JSON.stringify(rascunho.familias)) : null;
       return lerRascunho().then(function () {
-        // decisao 215 (M5): a janela fechou com o ato feito; a mudanca que esperou era de antes dele e sai
+        // decisao 215: a janela fechou com o ato feito; a mudanca que esperou era de antes dele e sai
         rascunho.atoAberto = false;
         rascunho.pendente = false;
         if (rascunho.desfazendo === DESFEITA_NA_JANELA) rascunho.desfazendo = null;
@@ -8841,7 +8837,7 @@
         if (alvo) irParaFamilia(alvo);
       });
     }
-    /* revisao 2 da 215: devolve ao rascunho da pagina as escolhas do DA (a versao, as edicoes, as quebras e o
+    /* decisao 215: devolve ao rascunho da pagina as escolhas do DA (a versao, as edicoes, as quebras e o
        Desfazer da copia) das familias que mudaram enquanto a janela do ato estava aberta, menos a do ato. A
        confirmacao so volta quando a pagina a tinha tirado, e a familia que volta fica sem ela; a confirmacao que a
        leitura do rascunho tirou depois do ato fica tirada. So volta a familia que ainda existe depois do ato (o
@@ -8886,7 +8882,7 @@
       if (dados && dados.familia) confirmadasNaPagina.add(dados.familia);
       return lerRascunho().then(function () {
         atualizarSelo(); atualizarBotaoFamilia(); atualizarSalvar(); mostrarBorda(); marcarBordaNoPalco();
-        /* 0.9.6: a marca dos membros vira "Aprovado por você", sem cor de erro */
+        /* a marca dos membros vira "Aprovado por você", sem cor de erro */
         if (ed.previa) {
           montarMembros(ed.previa); montarResumo(ed.previa);
           // e a linha do palco do formato aberto deixa o vermelho de erro
@@ -8895,7 +8891,7 @@
         }
         /* n 216 (4): a confirmacao grava a versao de onde a previa partiu de fato (o cartao que a quebra do rascunho
            tira da previa vira a partida). O cartao marcado passa a ser o dela, como ao abrir a familia de novo: sem
-           isto, um clique no cartao ainda marcado gravava a versao clicada e tirava a confirmacao sem nada mudar */
+           isto, um clique no cartao ainda marcado grava a versao clicada e tira a confirmacao sem nada mudar */
         const f = vista.familia ? rascunho.familias[vista.familia] : null;
         if (f && f.versao && f.versao !== vista.variante && vista.modelo) {
           const v = variantesDe(vista.modelo).find(function (x) { return x.id === f.versao; });
@@ -8904,7 +8900,7 @@
         return null;
       });
     };
-    /* 0.9.6: depois do lote, os cartoes confirmados somem; o selo diz quantos valores entraram, e o foco vai ao
+    /* depois do lote, os cartoes confirmados somem; o selo diz quantos valores entraram, e o foco vai ao
        titulo do bloco, sem perder a rolagem */
     depoisDoAto.spec_valores = function (_dados, resposta) {
       const selo = document.getElementById('selo');
@@ -8913,7 +8909,7 @@
       } else if (resposta && resposta.confirmados) {
         selo.textContent = plural(resposta.confirmados, 'valor de spec confirmado', 'valores de spec confirmados') + '.';
       }
-      // F6 (1.4): depois do "Confirmar" de uma linha, o foco segue para o "Confirmar" da proxima linha (ou de uma
+      // depois do "Confirmar" de uma linha, o foco segue para o "Confirmar" da proxima linha (ou de uma
       // anterior), depois para a etiqueta da mesma linha; o titulo fica so para o "Confirmar os N" de cima
       const origem = specDaLinha;
       specDaLinha = null;
@@ -8939,7 +8935,7 @@
       if (alvo) { alvo.tabIndex = -1; alvo.focus({ preventScroll: true }); }
     };
     depoisDoAto.salvar = function () {
-      /* 0.9.6: o salvar que nao montou os layouts, ou que deixou formato sem layout, e dito ao DA (nunca "salvo"
+      /* o salvar que nao montou os layouts, ou que deixou formato sem layout, e dito ao DA (nunca "salvo"
          calado). O texto sai do estado do servidor (briefing.refazer_layout e briefing.sem_layout, em
          atualizarSalvarAgora): o aviso fica ate o layout ser montado, e o botao volta ligado quando falta layout */
       atualizarSalvar();
@@ -8947,16 +8943,16 @@
     };
   }
 
-  /* ---------------------------------------------------------------- render e aprovacao (M7b, B5)
+  /* ---------------------------------------------------------------- render e aprovacao
      Uma linha por formato com a situacao que o motor mede (vapt/tela/estado.py, painel_dos_formatos), o motivo
      numa frase e a marca de quem pede render. O formato escolhido mostra a imagem (o master em dia pela rota /render,
      ou a previa do layout) com a caixa de antes tracejada e a de depois cheia, e a lista "o que mudou" da ultima versao
-     do briefing que mexeu nele. "Renderizar todos" pede o render de todos os que pedem render, com uma
-     confirmacao so (Q3 e Q4); "Marcar todos" marca os que podem ser aprovados (0.17.3, um clique do DA, nada vem
-     marcado); "Aprovar" pede a aprovacao dos formatos marcados, com o arquivo final de cada um na
-     janela (Q11), e pergunta antes o lado do giro do formato que vai girado sem lado gravado (Q13). Os dois atos rodam
-     como tarefa no servidor: a pagina acompanha a etapa e o formato por /api/tarefa, e Cancelar corta o formato em
-     andamento (Q14). Nada vem marcado, e o render nunca parte sozinho. O historico de versoes e so para leitura (Q12).
+     do briefing que mexeu nele. "Renderizar todos" pede o render de todos os que pedem render, com uma confirmacao so;
+     "Marcar todos" marca os que podem ser aprovados (decisao 211, um clique do DA, nada vem marcado); "Aprovar" pede a
+     aprovacao dos formatos marcados, com o arquivo final de cada um na janela, e pergunta antes o lado do giro do
+     formato que vai girado sem lado gravado (decisao 180). Os dois atos rodam como tarefa no servidor: a pagina
+     acompanha a etapa e o formato por /api/tarefa, e Cancelar corta o formato em andamento. Nada vem marcado, e o
+     render nunca parte sozinho. O historico de versoes e so para leitura.
      Todo texto do job entra por textContent; as caixas vao pelo CSSOM, em % do tamanho do master. */
   const pn = { escolhido: null, marcados: new Set(), ocupado: false, acompanhando: null, vistaDoRender: null };
   const ESPERA_TAREFA_MS = 400;
@@ -8967,8 +8963,7 @@
   const PAINEL_SO_VER = 'Nesta janela a tela só mostra. O render e a aprovação ficam para a janela que o Vapt abre para você.';
   const PEDE_RENDER = 'Pede render';
   const PODE_APROVAR = 'Pode aprovar';
-  // 0.15.0: a folha nao diz JPEG ou PNG (escolha no passo 1). F8 (5.6): a falta vai ao motivo da linha, nunca num
-  // segundo chip
+  // a folha nao diz JPEG ou PNG (escolha no passo 1): a falta vai ao motivo da linha, nunca num segundo chip
   const FALTA_TIPO_NO_MOTIVO = 'Falta o tipo de arquivo. Escolha JPEG ou PNG em O que eu li, nos valores de spec.';
   const ESCOLHA_UM_FORMATO = 'Escolha um formato na lista para ver o que mudou nele.';
   const IMAGEM_RENDER = 'Último render';
@@ -8981,12 +8976,12 @@
   const SEM_VERSOES = 'Nenhum salvamento ainda.';
   const ERRO_PEDIDO = 'A tela não conseguiu pedir o trabalho. Tente de novo.';
   const ERRO_TAREFA = 'A tela perdeu o andamento do trabalho. Confira os formatos de novo.';
-  // o rascunho que nao gravou antes do render ou da aprovacao: o pedido nao sai, e o rodape diz o motivo. 0.38.0 (n 248
-  // (1), revisa a frase da n 219): o DA nao tem botao de salvar o rascunho; a frase leva ao selo do rodape
+  // o rascunho que nao gravou antes do render ou da aprovacao: o pedido nao sai, e o rodape diz o motivo. O DA nao tem
+  // botao de salvar o rascunho: a frase leva ao selo do rodape (n 248 (1), que revisa a frase da n 219)
   const PAINEL_SEM_GRAVAR = 'O trabalho não foi pedido porque a sua última escolha não foi salva. A frase embaixo, à ' +
     'esquerda, diz o que fazer.';
-  // 0.38.0 (n 248 (1)): o Vapt salvou sozinho depois: a caixa vira nota neutra e nomeia o botao do ato pedido
-  // 0.39.0 (n 249 (5)): o pedido que saiu do "Aprovar este formato" do detalhe nomeia esse botao (o "Aprovar" do
+  // n 248 (1): o Vapt salvou sozinho depois: a caixa vira nota neutra e nomeia o botao do ato pedido
+  // n 249 (5): o pedido que saiu do "Aprovar este formato" do detalhe nomeia esse botao (o "Aprovar" do
   // painel fica desligado sem formato marcado)
   const PAINEL_SALVOU = { render: 'A sua última escolha foi salva. Clique em Renderizar todos de novo.',
     aprovar: 'A sua última escolha foi salva. Clique em Aprovar de novo.',
@@ -9001,10 +8996,9 @@
     Object.keys(attrs).forEach(function (k) { n.setAttribute(k, attrs[k]); });
     return n;
   }
-  /* F3 da critica de 10/12 (S4): o formato sem layout de familia sem confirmacao no briefing segue a confirmacao do
-     rascunho da pagina. Confirmada, espera o "Salvar e seguir"; desfeita por uma edicao, espera a confirmacao. O
-     servidor manda uma das duas frases, e a pagina mostra a de agora, sem esperar um estado novo (a edicao grava o
-     rascunho sem montar o estado de novo) */
+  /* o formato sem layout de familia sem confirmacao no briefing segue a confirmacao do rascunho da pagina. Confirmada,
+     espera o "Salvar e seguir"; desfeita por uma edicao, espera a confirmacao. O servidor manda uma das duas frases, e
+     a pagina mostra a de agora, sem esperar um estado novo (a edicao grava o rascunho sem montar o estado de novo) */
   function doRascunho(f) {
     if (f.situacao !== V.codigos.SITUACAO_SEM_DERIVACAO ||
         (f.motivo !== V.textos.painel_sem_layout && f.motivo !== V.textos.painel_confirmada_sem_salvar)) return f;
@@ -9028,14 +9022,14 @@
     delete no.dataset.semGravar;
     delete no.dataset.salvou;
   }
-  /* 0.38.0 (n 248 (1)): a caixa da gravacao que falhou guarda o ato pedido; quando o rascunho grava depois (o Vapt
-     tenta sozinho, ou a mudanca seguinte), ela vira nota neutra com o botao a clicar de novo. 0.39.0 (n 249 (5)): o
+  /* n 248 (1): a caixa da gravacao que falhou guarda o ato pedido; quando o rascunho grava depois (o Vapt
+     tenta sozinho, ou a mudanca seguinte), ela vira nota neutra com o botao a clicar de novo. n 249 (5): o
      caminho do pedido (o "Aprovar este formato" do detalhe guarda "detalhe") escolhe o botao da nota */
   function painelSemGravar(nome) {
     mensagemDoPainel(PAINEL_SEM_GRAVAR, 'parou');
     document.getElementById('painel-mensagem').dataset.semGravar = nome;
   }
-  /* revisao da 0.39.0 (n 249, por que): a nota so nomeia um botao ligado. Se o DA desmarcou o formato (ou fechou o
+  /* n 249: a nota so nomeia um botao ligado. Se o DA desmarcou o formato (ou fechou o
      detalhe) enquanto a escolha nao gravava, o botao do pedido esta desligado ou fora, e a caixa fica vazia */
   const BOTAO_DO_PEDIDO = { render: '#renderizar-afetados', aprovar: '#aprovar-marcados',
     detalhe: '#formato-detalhe .detalhe-aprovar' };
@@ -9048,7 +9042,7 @@
     mensagemDoPainel(ligado ? (PAINEL_SALVOU[nome] || '') : '', '');
     if (ligado && PAINEL_SALVOU[nome]) no.dataset.salvou = '1';
   }
-  /* 0.39.0 (n 249 (6)): a nota "A sua última escolha foi salva." fica ate o proximo gesto no painel (um botao dele ou a
+  /* n 249 (6): a nota "A sua última escolha foi salva." fica ate o proximo gesto no painel (um botao dele ou a
      marca de um formato). Ela nao sai com o tempo nem com o estado novo do servidor */
   function painelGesto() {
     const no = document.getElementById('painel-mensagem');
@@ -9063,7 +9057,7 @@
     Array.from(pn.marcados).forEach(function (fid) { if (!podem.has(fid)) pn.marcados.delete(fid); });
     if (!document.getElementById('passo-formatos').hidden) montarPainel();
   }
-  /* F8 (5.6): cada parte numa peca so (o numero nunca fica longe do que conta), e o render e a aprovacao com o ponto
+  /* cada parte numa peca so (o numero nunca fica longe do que conta), e o render e a aprovacao com o ponto
      da cor do chip: o resumo e a legenda das cores, sem texto novo */
   function contagens(fs) {
     const n = function (teste) { return fs.filter(teste).length; };
@@ -9090,7 +9084,7 @@
     const lista = document.getElementById('lista-formatos');
     limpar(lista);
     mostrarResumo(document.getElementById('painel-resumo'), fs);
-    // 0.9.2 (M8): sem formato, o passo e um estado normal: sem os botoes do render, com o caminho para as familias
+    // sem formato, o passo e um estado normal: sem os botoes do render, com o caminho para as familias
     document.querySelector('.painel-acoes').hidden = !fs.length;
     document.querySelector('.lista-formatos-topo').hidden = !fs.length;
     if (!fs.length) {
@@ -9142,13 +9136,13 @@
     const nome = el('span', null, 'linha-nome');
     nome.appendChild(el('span', f.nome, 'linha-medida'));
     if (f.giro) nome.appendChild(el('span', 'girado ' + f.giro + ' graus', 'linha-giro'));
-    // 0.37.0 (n 247, R8): o selo some quando a unica mudanca e a entrada do formato no job; o detalhe segue com o item
+    // n 247: o selo some quando a unica mudanca e a entrada do formato no job; o detalhe segue com o item
     if (f.mudou && f.mudou.itens.length && !f.mudou.itens.every(function (x) { return x.tipo === 'formato_novo'; })) {
       nome.appendChild(el('span', plural(f.mudou.itens.length, 'mudança', 'mudanças'), 'conta-mudancas'));
     }
     textos.appendChild(nome);
     textos.appendChild(el('span', motivoDoFormato(f), 'linha-motivo'));
-    /* 0.9.6 (aprovacao soberana): o aviso que o DA aceitou ao confirmar a familia, discreto, nunca "Sem layout" */
+    /* decisao 198: o aviso que o DA aceitou ao confirmar a familia, discreto, nunca "Sem layout" */
     if (f.avisos_aceitos && f.avisos_aceitos.length) {
       textos.appendChild(el('span', AVISO_ACEITO_PAINEL + ' ' + f.avisos_aceitos.join(' '), 'linha-aviso-aceito'));
     }
@@ -9168,7 +9162,7 @@
     linha.appendChild(marcas);
     return linha;
   }
-  /* F8 (5.6): um estado so por linha. O chip leva o rotulo do servidor, e a cor diz a acao: ambar no que pede render,
+  /* n 246: um estado so por linha. O chip leva o rotulo do servidor, e a cor diz a acao: ambar no que pede render,
      azul no que pode ser aprovado. So o layout pronto ganha o nome da pagina, "Pronto para render" (a situacao e
      comparada, nunca o texto do servidor). A falta do tipo de arquivo vai para o motivo da linha */
   const PRONTO_PARA_RENDER = 'Pronto para render';
@@ -9203,14 +9197,14 @@
   const APROVAR_ESTE_FORMATO = 'Aprovar este formato';
   const PAINEL_NADA_A_APROVAR = 'Nenhum formato está pronto para aprovar. Renderize os formatos primeiro.';
   const PAINEL_FORMATO_SEM_APROVAR = 'Este formato ainda não pode ser aprovado. Veja o motivo ao lado.';
-  // 03/12 (n 225): a frase do motor para o formato de familia sem confirmacao, que vem da tabela
+  // n 225: a frase do motor para o formato de familia sem confirmacao, que vem da tabela
   // (vapt.tela.estado.FALTA_CONFIRMAR_A_FAMILIA). Com o render desligado, "Renderize os formatos primeiro" mandaria o
   // DA a um botao travado
   const PAINEL_FALTA_FAMILIA = V.textos.painel_falta_familia;
-  /* F3 da critica de 10/12 (5.3): com os botoes desligados, uma nota a vista diz por que (o title continua) */
+  /* com os botoes desligados, uma nota a vista diz por que (o title tambem) */
   const PAINEL_SALVE_PARA_O_LAYOUT = 'Salve o briefing para montar o layout.';
   const PAINEL_NADA_A_FAZER = 'Nada a renderizar nem a aprovar agora.';
-  /* 0.37.0 (n 247, R7): com todos os formatos aprovados, a faixa verde fecha o trabalho na tela, e o rodape diz o
+  /* n 247: com todos os formatos aprovados, a faixa verde fecha o trabalho na tela, e o rodape diz o
      mesmo no lugar da frase do briefing salvo. A faixa "O render terminou." sai, para nao ficarem duas faixas verdes */
   const PAINEL_TUDO_APROVADO = 'Todos os formatos estão aprovados. O trabalho na tela terminou. Pode fechar esta janela.';
   const AVISO_TUDO_APROVADO = 'Todos os formatos estão aprovados.';
@@ -9227,17 +9221,17 @@
     if (sim && msg.dataset.tipo === V.codigos.TAREFA_FEITA) msg.hidden = true;
     if (sim !== antes && salvoNaTela) document.getElementById('salvo').textContent = textoDoSalvo();
   }
-  /* 0.37.0 (n 247, R1 e R2): o visor do tamanho real, por cima da janela de aprovar ou do painel. A imagem abre em
+  /* n 247: o visor do tamanho real, por cima da janela de aprovar ou do painel. A imagem abre em
      pixels reais (1 px da peca, 1 px da tela), com rolagem; "Caber na janela" mostra a peca inteira e diz a escala.
-     Voltar e Esc fecham so o visor e devolvem o foco para onde estava; a janela de aprovar segue aberta. Revisao da
-     0.37.0: o botao troca o nome, sem aria-pressed (o leitor de tela diria "Tamanho real, pressionado" no modo caber),
-     e a nota da escala e lida quando muda (role=status, em tela.html) */
+     Voltar e Esc fecham so o visor e devolvem o foco para onde estava; a janela de aprovar segue aberta. O botao troca
+     o nome, sem aria-pressed (o leitor de tela diria "Tamanho real, pressionado" no modo caber), e a nota da escala e
+     lida quando muda (role=status, em tela.html) */
   const VISOR_DICA_RENDER = 'Clique na imagem para ver em tamanho real.';
   const VISOR_DICA_FINAL = 'Clique num arquivo para ver em tamanho real.';
   function legendaDoRender(k) { return IMAGEM_RENDER + ', mostrado a ' + k + '% do tamanho real. ' + VISOR_DICA_RENDER; }
   const VISOR_REAL = 'Tamanho real';
   const VISOR_CABER = 'Caber na janela';
-  /* 0.38.0 (n 248 (7)): a imagem que nao abre. O visor diz qual imagem e oferece tentar de novo; na janela de aprovar,
+  /* n 248 (7): a imagem que nao abre. O visor diz qual imagem e oferece tentar de novo; na janela de aprovar,
      a caixa do arquivo final diz o que fazer, e o Confirmar fica desligado enquanto algum arquivo final nao abriu */
   const VISOR_TENTAR = 'Tentar de novo';
   const VISOR_FINAL_NAO_ABRIU = 'O arquivo final não abriu. Tente de novo.';
@@ -9262,7 +9256,7 @@
     const nota = document.getElementById('visor-nota');
     const escala = document.getElementById('visor-escala');
     const voltar = document.getElementById('visor-voltar');
-    // revisao da 0.37.0: o visor ja aberto (aberto no preparo e coberto depois pela janela de aprovar) fecha antes, sem
+    // o visor ja aberto (aberto no preparo e coberto depois pela janela de aprovar) fecha antes, sem
     // devolver o foco, e abre de novo no topo, com um so ouvinte em cada botao
     const antes = document.activeElement;
     if (d.fecharVisor) d.fecharVisor(false);
@@ -9314,7 +9308,7 @@
       img = esta;
       // a peca que cabe inteira ja abre no tamanho real sem rolagem; a maior abre no tamanho real, com rolagem
       esta.addEventListener('load', function () { if (img === esta) aplicar(); }, { once: true });
-      // 0.38.0 (n 248 (7)): a imagem que nao vem sai, a nota diz qual imagem nao abriu, e o botao da escala vira
+      // n 248 (7): a imagem que nao vem sai, a nota diz qual imagem nao abriu, e o botao da escala vira
       // "Tentar de novo". O visor fica aberto
       esta.addEventListener('error', function () {
         if (img !== esta) return;
@@ -9399,15 +9393,15 @@
       if (n) b.appendChild(el('span', n, 'contagem-botao'));
       b.setAttribute('aria-label', n ? texto + ', ' + plural(n, um, varios) : texto);
     }
-    // 0.17.3: "Renderizar todos" (antes "Renderizar os afetados"): todos os que pedem render. O renderizado e o
-    // aprovado ficam de fora, como antes, porque o render de novo derrubaria a aprovacao (Q3 e Q4)
+    // decisao 211: "Renderizar todos" renderiza todos os que pedem render. O renderizado e o aprovado ficam de fora,
+    // porque o render de novo derrubaria a aprovacao
     rotular(r, 'Renderizar todos', afetados.length, 'formato', 'formatos');
     if (afetados.length) r.setAttribute('aria-label', 'Renderizar todos, ' + plural(afetados.length, 'formato', 'formatos') + ' que pedem render');
     rotular(a, 'Aprovar', pn.marcados.size, 'formato marcado', 'formatos marcados');
     r.disabled = !escrita || ocupado || !afetados.length;
     a.disabled = !escrita || ocupado || !pn.marcados.size;
-    // 0.17.3: "Marcar todos" marca de uma vez os formatos que podem ser aprovados (so marca: o Aprovar continua
-    // abrindo a janela com o arquivo final de cada um, Q11); com todos marcados, vira "Desmarcar todos"
+    // "Marcar todos" marca de uma vez os formatos que podem ser aprovados (so marca: o Aprovar abre a janela com o
+    // arquivo final de cada um); com todos marcados, vira "Desmarcar todos"
     const t = document.getElementById('aprovar-todos');
     const podem = fs.filter(function (f) { return f.pode_aprovar; });
     const tudo = podem.length > 0 && podem.every(function (f) { return pn.marcados.has(f.id); });
@@ -9416,20 +9410,20 @@
     t.setAttribute('aria-label', t.textContent + (podem.length ? ', ' + plural(podem.length, 'formato', 'formatos') +
       (podem.length === 1 ? ' que pode ser aprovado' : ' que podem ser aprovados') : ''));
     t.disabled = !escrita || ocupado || !podem.length;
-    // revisao do 0.9.2: o botao desligado diz por que, no title (o mesmo texto vale para o leitor de tela)
+    // o botao desligado diz por que, no title (o mesmo texto vale para o leitor de tela)
     const algumAprova = podem.length > 0;
     // nada pede render e algum formato espera a confirmacao da familia: o title manda confirmar, nao renderizar;
-    // F3 (5.3): todos sem layout com a familia confirmada mandam salvar, e a mesma frase fica a vista
+    // todos sem layout com a familia confirmada mandam salvar, e a mesma frase fica a vista
     const parado = motivoDoPainelParado(fs, afetados);
     const nadaAprova = parado || PAINEL_NADA_A_APROVAR;
     const nota = document.getElementById('painel-motivo');
-    // 0.37.0 (n 247, R4 e R7): com formato para aprovar e nada marcado, a nota diz o que falta; com todos aprovados,
+    // n 247: com formato para aprovar e nada marcado, a nota diz o que falta; com todos aprovados,
     // a nota sai e a faixa do fim entra
     const todosAprovados = todosAprovadosNoPainel();
     const marque = algumAprova && !pn.marcados.size ? PAINEL_MARQUE : '';
     nota.textContent = escrita && !ocupado && !todosAprovados ? (parado || marque) : '';
     nota.hidden = !nota.textContent;
-    // revisao da 0.37.0: a faixa do fim espera o briefing salvo; com uma mudanca da tela sem "Salvar e seguir", o
+    // a faixa do fim espera o briefing salvo; com uma mudanca da tela sem "Salvar e seguir", o
     // trabalho ainda nao terminou
     mostrarFim(todosAprovados && escrita && !ocupado && salvoNaTela);
     document.querySelectorAll('#formato-detalhe .detalhe-aprovar').forEach(function (b) {
@@ -9458,12 +9452,12 @@
     h.forEach(function (v) {
       const li = el('li', null, 'versao');
       const topo = el('div', null, 'versao-topo');
-      // F8 (5.4, S13): o historico conta salvamentos; "Versao" fica so para as versoes do Vapt na galeria
+      // o historico conta salvamentos; "Versao" fica so para as versoes do Vapt na galeria
       topo.appendChild(el('span', 'Salvamento ' + v.versao, 'versao-numero'));
       if (v.quando_texto) topo.appendChild(el('span', v.quando_texto, 'versao-data'));
       li.appendChild(topo);
       li.appendChild(el('span', v.origem_texto, 'versao-origem'));
-      // F8 (S13): sem os formatos registrados (formatos nulo), a linha nao diz nada ao DA e fica de fora
+      // sem os formatos registrados (formatos nulo), a linha nao diz nada ao DA e fica de fora
       if (v.formatos !== null && v.formatos !== undefined) li.appendChild(el('span', v.formatos_texto, 'versao-formatos'));
       ol.appendChild(li);
     });
@@ -9480,17 +9474,17 @@
     const fig = el('figure', null, 'antes-depois');
     const quadro = el('div', null, 'ad-quadro carregando');
     const W = f.composicao[0] || 1, H = f.composicao[1] || 1;
-    // F8 (5.5): o tamanho de partida; o certo sai em medirPrevia, com o detalhe inteiro montado e antes da imagem
+    // o tamanho de partida; o certo sai em medirPrevia, com o detalhe inteiro montado e antes da imagem
     quadro.dataset.largura = W;
     quadro.dataset.altura = H;
     // o quadro vazio (sem layout) usa a mesma caixa: o painel nao pula de tamanho de uma linha para a outra
     caixaMini(quadro, W, H, Math.max(160, aside.clientWidth - 48), PREVIA_MIN_PX);
     fig.appendChild(quadro);
     const itens = ((f.mudou && f.mudou.itens) || []).filter(function (x) { return x.antes && x.depois; });
-    /* F8 (5.5): a legenda ja tem a altura dela na medida (medirPrevia): a origem guarda o lugar, escondida, com a frase
+    /* a legenda ja tem a altura dela na medida (medirPrevia): a origem guarda o lugar, escondida, com a frase
        mais longa, ate a imagem chegar; o tracejado e o continuo entram logo */
     const legenda = el('figcaption', null, 'ad-legenda');
-    // 0.37.0 (n 247, R2): com o render em dia, o lugar guardado e o da legenda do render, com a escala
+    // n 247: com o render em dia, o lugar guardado e o da legenda do render, com a escala
     const origem = el('span', f.render_em_dia ? legendaDoRender(100) : IMAGEM_PREVIA, 'ad-origem');
     origem.style.visibility = 'hidden';
     legenda.appendChild(origem);
@@ -9528,11 +9522,11 @@
     function comPrevia() {
       if (f.situacao === V.codigos.SITUACAO_SEM_DERIVACAO) { pronto(IMAGEM_SEM); return; }
       const mini = el('div', null, 'mini-palco ad-previa');
-      /* revisao da F8: a previa e so desenho (a legenda e o motivo dizem o que ela e). O painel tem aria-live, e o
+      /* a previa e so desenho (a legenda e o motivo dizem o que ela e). O painel tem aria-live, e o
          leitor de tela nao le o texto das pecas */
       mini.setAttribute('aria-hidden', 'true');
       quadro.appendChild(mini);
-      /* a previa se desenha uma vez, na caixa do quadro. Revisao da F8: a janela ou o painel que muda de tamanho so
+      /* a previa se desenha uma vez, na caixa do quadro. A janela ou o painel que muda de tamanho so
          muda a escala dela no lugar (reajustarPrevia), sem montar as pecas de novo */
       quadro.reescalar = function () {
         mini.style.width = quadro.style.width;
@@ -9556,7 +9550,7 @@
         img.className = 'ad-imagem';
         img.alt = 'Último render do formato ' + f.nome;
         img.addEventListener('load', function () { pronto(IMAGEM_RENDER); });
-        // 0.38.0 (n 248 (7)): o render em dia que nao abre diz isso, sem fingir que e a previa do layout
+        // n 248 (7): o render em dia que nao abre diz isso, sem fingir que e a previa do layout
         img.addEventListener('error', function () { img.remove(); pronto(IMAGEM_RENDER_NAO_ABRIU); });
         quadro.appendChild(img);
         carregarImagem(img, '/render/' + encodeURIComponent(f.id));
@@ -9566,9 +9560,9 @@
     };
     return fig;
   }
-  /* F8 (5.5): a previa ocupa a altura util do painel do lado: a altura dele menos o resto do detalhe (o nome, o giro,
-     a legenda, o motivo e o que mudou), com no minimo os 300 px de antes, e a largura do painel menos o respiro dos
-     lados. Sem rolagem de lado; com muito o que mudou, o painel rola para baixo como antes */
+  /* a previa ocupa a altura util do painel do lado: a altura dele menos o resto do detalhe (o nome, o giro, a legenda,
+     o motivo e o que mudou), com no minimo 300 px, e a largura do painel menos o respiro dos lados. Sem rolagem de
+     lado; com muito o que mudou, o painel rola para baixo */
   const PREVIA_MIN_PX = 300;
   function tamanhoDaPrevia(aside) {
     const quadro = aside.querySelector('.ad-quadro');
@@ -9613,7 +9607,7 @@
     const f = fid ? formatoDoPainel(fid) : null;
     aside.dataset.formato = f ? f.id : '';
     if (!f) {
-      // 0.9.2 (M8): sem formato, o detalhe e so o quadro tracejado; a frase ja esta na lista ao lado
+      // sem formato, o detalhe e so o quadro tracejado; a frase ja esta na lista ao lado
       aside.appendChild(el('p', formatosDoPainel().length ? ESCOLHA_UM_FORMATO : 'O formato escolhido aparece aqui.', 'detalhe-vazio'));
       return;
     }
@@ -9630,7 +9624,7 @@
     const figura = antesEDepois(f, aside);
     aside.appendChild(figura);
     aside.appendChild(el('p', motivoDoFormato(f), 'detalhe-motivo'));
-    // 0.37.0 (n 247, R4): o formato aberto que pode ser aprovado tem o seu botao. Ele abre a mesma janela de aprovar,
+    // n 247: o formato aberto que pode ser aprovado tem o seu botao. Ele abre a mesma janela de aprovar,
     // so com ele, pelo mesmo pedido do Aprovar
     if (f.pode_aprovar && escrita) {
       const ap = botao(APROVAR_ESTE_FORMATO, 'botao botao-primario detalhe-aprovar');
@@ -9673,7 +9667,7 @@
     aside.appendChild(sec);
     medirPrevia(aside);
     figura.iniciar();
-    // revisao da 0.37.0: o detalhe aberto no meio do render ja nasce com a linha do render, sem esperar a proxima
+    // o detalhe aberto no meio do render ja nasce com a linha do render, sem esperar a proxima
     // leitura da tarefa
     if (pn.vistaDoRender) linhasDoRender(pn.vistaDoRender);
   }
@@ -9698,7 +9692,7 @@
     pn.vistaDoRender = v.nome === 'render' && tarefaViva(v) ? v : null;
     if (pn.vistaDoRender) linhasDoRender(v);
   }
-  /* 0.37.0 (n 247, R5): durante o render, cada linha do lote (e o detalhe aberto) diz se o formato saiu, esta saindo
+  /* n 247: durante o render, cada linha do lote (e o detalhe aberto) diz se o formato saiu, esta saindo
      ou espera a vez, pela propria tarefa (o formato em curso e os prontos), ate o estado novo chegar no fim. A imagem
      do detalhe so troca no fim do lote */
   const LINHA_RENDERIZADO = 'Renderizado';
@@ -9707,7 +9701,7 @@
   const MOTIVO_RENDERIZADO = 'O render deste formato saiu. Confira quando o lote terminar.';
   const MOTIVO_RENDERIZANDO = 'O Vapt está renderizando este formato.';
   const MOTIVO_NA_FILA = 'Espera a vez dele no render.';
-  /* revisao da 0.37.0: o formato que o render ja passou sem renderizar (mudou, parou ou ficou sem arte) nao esta na
+  /* o formato que o render ja passou sem renderizar (mudou, parou ou ficou sem arte) nao esta na
      fila. A linha e o detalhe voltam ao que o servidor mandou: o chip, a acao para o leitor de tela e o motivo */
   function linhaDoServidor(fid) {
     const f = formatoDoPainel(fid);
@@ -9787,20 +9781,20 @@
     }).catch(function () { return null; });
   }
   function nomesDaResposta(r) {
-    /* 0.15.0: o texto do aprovar que parou no portao ja diz os formatos e o motivo de cada um (com_falha fica fora) */
+    /* o texto do aprovar que parou no portao ja diz os formatos e o motivo de cada um (com_falha fica fora) */
     const lista = (r && (r.bloqueados || r.recusados || r.mudaram)) || [];
     return lista.map(function (x) { return typeof x === 'string' ? nomeDoFormato(x) : x.nome; });
   }
   function textoDoFim(v) {
-    // 0.37.0 (n 247, R6): a frase do formato que mudou depois da confirmacao ja traz os nomes (tarefas.texto_do_motivo).
-    // 0.38.0 (n 248 (6)): todo fim do render vem pronto do servidor, com quem parou e quem tambem mudou; a pagina
+    // n 247: a frase do formato que mudou depois da confirmacao ja traz os nomes (tarefas.texto_do_motivo).
+    // n 248 (6): todo fim do render vem pronto do servidor, com quem parou e quem tambem mudou; a pagina
     // mostra o texto como vem, sem juntar "Formato:" (o preparo e o aprovar seguem com os nomes no fim)
     if (v.motivo === 'contrato_mudou' || v.nome === 'render') return v.texto;
     const ns = nomesDaResposta(v.resposta);
     if (!ns.length) return v.texto;
     return v.texto + ' ' + (ns.length === 1 ? 'Formato: ' : 'Formatos: ') + listaDeNomes(ns) + '.';
   }
-  /* 0.38.0 (n 248 (7)): o arquivo final que nao abre na janela de aprovar. A imagem quebrada e o "carregando" saem, a
+  /* n 248 (7): o arquivo final que nao abre na janela de aprovar. A imagem quebrada e o "carregando" saem, a
      caixa diz o que fazer e deixa de abrir o visor, e o Confirmar da janela fica desligado, com a frase embaixo dos
      botoes. A janela de agora so: a falha que chega depois de a janela fechar nao toca a seguinte */
   function finalNaoAbriu(caixa, img) {
@@ -9809,7 +9803,7 @@
     ['role', 'tabindex', 'aria-label', 'title'].forEach(function (a) { caixa.removeAttribute(a); });
     img.remove();
     caixa.appendChild(el('p', FINAL_NAO_ABRIU, 'nota final-falhou'));
-    // revisao da 0.38.0: "Clique num arquivo para ver em tamanho real." so enquanto algum arquivo abre o visor
+    // "Clique num arquivo para ver em tamanho real." so enquanto algum arquivo abre o visor
     const lista = caixa.closest('.finais-com-dica');
     const dica = lista && lista.querySelector('.finais-dica');
     if (dica && !lista.querySelector('.final-caixa.visivel-grande')) dica.hidden = true;
@@ -9824,7 +9818,7 @@
     const fs = p.formatos || [];
     if (!fs.length) return null;
     if (nome === 'aprovar') {
-      // 0.37.0 (n 247, R1): o arquivo final grande; um formato ocupa a janela, varios ficam lado a lado, e o clique
+      // n 247: o arquivo final grande; um formato ocupa a janela, varios ficam lado a lado, e o clique
       // abre o visor do tamanho real
       const grade = el('div', null, 'finais ' + (fs.length === 1 ? 'finais-um' : 'finais-varios'));
       fs.forEach(function (f) {
@@ -9876,7 +9870,7 @@
     s.appendChild(noSvg('rect', { x: String(direita ? depois.x + depois.l - 5 : depois.x), y: String(depois.y), width: '5', height: String(depois.a), rx: '2', 'class': 'giro-topo' }));
     return s;
   }
-  /* a janela do lado do giro (Q13): nada vem marcado; Seguir so com o lado de cada formato escolhido */
+  /* a janela do lado do giro (decisao 180): nada vem marcado; Seguir so com o lado de cada formato escolhido */
   function escolherSentido(lista) {
     const d = document.getElementById('sentido');
     const corpo = document.getElementById('sentido-formatos');
@@ -9934,7 +9928,7 @@
   }
   /* o pedido de um ato longo (render ou aprovar): o preparo roda no servidor e, no fim, a confirmacao na janela; o
      Confirmar inicia a tarefa, que a pagina acompanha ate o fim, e o estado novo redesenha o painel. origem: o botao
-     do pedido quando nao e o do painel ('detalhe', o "Aprovar este formato"; 0.39.0, n 249 (5)) */
+     do pedido quando nao e o do painel ('detalhe', o "Aprovar este formato"; n 249 (5)) */
   function pedirAtoLongo(nome, dados, origem) {
     if (pn.ocupado) return Promise.resolve(null);
     pn.ocupado = true;
@@ -9976,7 +9970,7 @@
         }).then(function (fim) {
           esconderTarefa();
           mensagemDoPainel(textoDoFim(fim), fim.situacao);
-          // revisao da 0.37.0: so as marcas dos formatos aprovados saem. O "Aprovar este formato" leva um formato, e
+          // so as marcas dos formatos aprovados saem. O "Aprovar este formato" leva um formato, e
           // as marcas dos outros ficam
           if (fim.situacao === V.codigos.TAREFA_FEITA && nome === 'aprovar') {
             (dados.formatos || []).forEach(function (fid) { pn.marcados.delete(fid); });
@@ -9992,7 +9986,7 @@
       raiz.dataset.estadoAto = 'erro';
       if (semGravar) painelSemGravar(origem || nome); else mensagemDoPainel(emTarefa ? ERRO_TAREFA : ERRO_PEDIDO, 'parou');
       pn.acompanhando = null;
-      // revisao da 0.37.0: a tarefa perdida no meio deixa as linhas do render presas; o estado do servidor as refaz
+      // a tarefa perdida no meio deixa as linhas do render presas; o estado do servidor as refaz
       recarregar = emTarefa;
     }).then(function () {
       pn.ocupado = false;
@@ -10004,7 +9998,7 @@
     });
   }
   function ligarPainel() {
-    // 0.39.0 (n 249 (6)): o gesto no painel do passo 5 (um botao dele ou a marca de um formato) tira a nota de salvo.
+    // n 249 (6): o gesto no painel do passo 5 (um botao dele ou a marca de um formato) tira a nota de salvo.
     // Na captura, antes do botao: o que ele pede escreve a caixa depois
     const passo5 = document.getElementById('passo-formatos');
     passo5.addEventListener('click', function (ev) {
@@ -10054,18 +10048,18 @@
     document.getElementById('um-por-um').addEventListener('click', function () { zoom(1); });
     document.getElementById('aproximar').addEventListener('click', function () { zoom(atual() * PASSO_ZOOM); });
     document.getElementById('afastar').addEventListener('click', function () { zoom(atual() / PASSO_ZOOM); });
-    // Nomes (pedido de 11/11): sem as etiquetas o DA clica no elemento quando o palco esta cheio; as caixas ficam
+    // Nomes (decisao 184): sem as etiquetas o DA clica no elemento quando o palco esta cheio; as caixas ficam
     const nomes = document.getElementById('ver-nomes');
     nomes.setAttribute('aria-pressed', vista.nomes ? 'true' : 'false');
     nomes.addEventListener('click', function () {
       vista.nomes = !vista.nomes;
       nomes.setAttribute('aria-pressed', vista.nomes ? 'true' : 'false');
       document.getElementById('palco').classList.toggle('sem-nomes', !vista.nomes);
-      // F1 (4.7, 10/12): os nomes abrem desligados; escondidos, eles nao tem medida. Ao ligar, o palco refaz a
+      // os nomes abrem desligados; escondidos, eles nao tem medida. Ao ligar, o palco refaz a
       // exibicao, para cada etiqueta achar o lado e o lugar dela sem cobrir outra nem sair do palco
       reajustar(document.getElementById('palco'));
     });
-    // F1 (4.1): "Ver o que passa da borda" enquadra o mundo inteiro; desligado, o Ajustar volta a enquadrar a peca
+    // "Ver o que passa da borda" enquadra o mundo inteiro; desligado, o Ajustar volta a enquadrar a peca
     const sangria = document.getElementById('ver-sangria');
     sangria.addEventListener('click', function () {
       vista.sangria = !vista.sangria;
@@ -10083,8 +10077,8 @@
       b.addEventListener('click', function () { mostrarPasso(b.dataset.passo); });
     });
     ['passos', 'orientacoes', 'composicoes'].forEach(function (id) { navegarComSetas(document.getElementById(id)); });
-    navegarComSetas(document.getElementById('variantes'), true); // revisao da F7: a galeria e uma grade
-    // revisao da F6: a altura da previa da prancheta vem da largura da janela na hora de montar; quando a janela passa
+    navegarComSetas(document.getElementById('variantes'), true); // a galeria e uma grade
+    // a altura da previa da prancheta vem da largura da janela na hora de montar; quando a janela passa
     // de um lado para o outro dos 1360 px, os cartoes sao montados de novo, com o foco no mesmo cartao
     if (window.matchMedia) {
       const baixa = window.matchMedia(PREVIA_BAIXA);
@@ -10103,7 +10097,7 @@
     window.addEventListener('resize', function () {
       clearTimeout(espera);
       espera = setTimeout(function () {
-        ed.kDaEdicao = null; // a janela mudou: o palco se ajusta de novo (revisao da 0.9.5)
+        ed.kDaEdicao = null; // a janela mudou: o palco se ajusta de novo
         const coluna = faixaEmColuna();
         const mesa = document.querySelector('.mesa-palco');
         if (mesa && mesa.classList.contains('faixa-coluna') !== coluna) {
@@ -10113,11 +10107,11 @@
         reajustar(document.getElementById('palco'));
         reajustar(document.getElementById('palco-kv'));
         reajustar(document.getElementById('palco-ds'));
-        reajustarPrevia(); // F8 (5.5): a previa do passo 5 acompanha a altura do painel
-        redesenharMiniaturas(); // F7 (4.11): a janela que passa dos 740 px de altura muda a miniatura da galeria
+        reajustarPrevia(); // a previa do passo 5 acompanha a altura do painel
+        redesenharMiniaturas(); // a janela que passa dos 740 px de altura muda a miniatura da galeria
       }, 100);
     });
-    /* revisao da F8 (5.5): o painel do passo 5 tambem muda de altura com a janela parada (a faixa de avisos do topo
+    /* o painel do passo 5 tambem muda de altura com a janela parada (a faixa de avisos do topo
        que entra ou sai depois de um render, o aviso do rodape). A previa acompanha, com a mesma espera */
     const detalhe = document.getElementById('formato-detalhe');
     if (detalhe && window.ResizeObserver) {

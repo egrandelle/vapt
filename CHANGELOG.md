@@ -2,6 +2,15 @@
 
 O que muda em cada versão, em palavras simples. O detalhe técnico de cada mudança está em `docs/historico-tecnico.md`, o que vale hoje no motor está em `docs/contrato.md`, e o resto fica no histórico do git.
 
+## 0.48.2 (25/12/2026): Os comentários da página dizem a regra que vale
+
+Terceira entrega do plano do C14. Nada muda para o DA.
+
+- Os comentários do código da tela contavam em que versão, etapa ou crítica cada regra entrou. Agora dizem só a regra e o porquê dela.
+- Alguns comentários diziam algo que a tela já não faz. Foram corrigidos pelo que o código faz.
+- O teste que impede a volta da história no motor passa a ler também a página.
+- A tela, os textos, as perguntas e os arquivos gravados ficam iguais.
+
 ## 0.48.1 (25/12/2026): Os comentários do motor dizem a regra que vale
 
 Segunda entrega do plano do C14. Nada muda para o DA.

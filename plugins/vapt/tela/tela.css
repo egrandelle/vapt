@@ -1,6 +1,5 @@
-/* Tela de briefing do Vapt, direcao A (Vidro). Moldura neutra (cinzas da Apple, um azul de acento) para nunca
-   disputar com as cores do cliente; a peca no palco e a protagonista. Fonte da moldura: a do sistema; as fontes do job
-   so no palco.
+/* Tela de briefing do Vapt. Moldura neutra (cinzas da Apple, um azul de acento) para nunca disputar com as cores do
+   cliente; a peca no palco e a protagonista. Fonte da moldura: a do sistema; as fontes do job so no palco.
    O tema: claro ou escuro. O servidor escreve data-theme no <html> quando o DA ja escolheu; sem ele, a tela segue o
    tema do Windows. Cada cor da moldura leva o par claro e escuro (light-dark) e o color-scheme decide qual vale. As
    cores da peca nunca mudam com o tema: o papel atras dela (--papel) e o desenho por cima dela ficam fixos */
@@ -23,8 +22,8 @@
   --seg: light-dark(#ffffff, #636366);
   --seg-sh: 0 1px 3px light-dark(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.4)), 0 0 0 0.5px light-dark(rgba(0, 0, 0, 0.06), transparent);
   --chip: light-dark(#ededf0, #3a3a3c);
-  /* F8 (contraste): o cinza do texto sobre o --chip. No escuro o --text2 dava 4,41:1; este da 5,1:1. O botao desligado
-     segue com o --text2 */
+  /* o cinza do texto sobre o --chip. No escuro o --text2 daria 4,41:1; este da 5,1:1. O botao
+     desligado segue com o --text2 */
   --text2-sobre-chip: light-dark(#66666b, #aeaeb2);
   --hover: light-dark(rgba(0, 0, 0, 0.04), rgba(255, 255, 255, 0.06));
   --float: light-dark(rgba(255, 255, 255, 0.94), rgba(44, 44, 46, 0.94));
@@ -72,7 +71,7 @@
   --papel: #ffffff; /* o papel atras das partes transparentes da peca: fixo, a peca nunca muda com o tema */
   --veu: light-dark(rgba(0, 0, 0, 0.32), rgba(0, 0, 0, 0.55));
   --fora: light-dark(rgba(232, 232, 237, 0.8), rgba(15, 15, 17, 0.9)); /* no escuro mais forte: le como mesa, nunca como painel */
-  /* 0.13.0 (P1): a sangria do mockup 03, o tom azulado e o tracejado em volta da parte da peca fora do formato */
+  /* a sangria: o tom azulado e o tracejado em volta da parte da peca fora do formato */
   --bleed: light-dark(rgba(120, 120, 230, 0.26), rgba(120, 120, 255, 0.2));
   --bleed-stroke: light-dark(rgba(60, 60, 200, 0.55), rgba(150, 150, 255, 0.6));
   --hachura: rgba(24, 24, 27, 0.22); /* fixa: a hachura fica sobre a peca, que nunca muda com o tema */
@@ -80,9 +79,9 @@
   /* tipografia: a do sistema na moldura; as fontes do job so no palco */
   --fonte: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --fonte-titulo: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
-  /* F8 (T6): o menor texto que o DA le tem 13 px. O nome --t-12 fica para nao mexer nas regras que o usam; os sinais
-     dentro dos circulos (o numero do passo, o "!" do aviso, o circulo da prancheta e o da versao) e o texto da peca
-     no palco ficam fora */
+  /* o menor texto que o DA le tem 13 px. O nome --t-12 fica para nao mexer nas regras que o usam; os sinais
+     dentro dos circulos (o numero do passo, o "!" do aviso, o circulo da prancheta e o da versao) e o texto
+     da peca no palco ficam fora */
   --t-12: 13px; /* meta, contagens, selos, notas, etiquetas, cabecalhos de tabela, legendas */
   --t-13: 13px; /* barras de ferramenta, listas densas */
   --t-14: 14px; /* corpo dos passos de leitura */
@@ -134,7 +133,8 @@ h1, h2, h3, p { margin: 0; }
 h1, h2 { font-family: var(--fonte-titulo); font-optical-sizing: auto; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* 0.9.2 (B5): no botao escuro (aba, chip ou opcao escolhida) o anel escuro sumia; ali o anel e do acento */
+/* no botao cheio de azul e no escolhido (aba, chip ou opcao), o anel do acento leva um vao da cor do fundo por
+   dentro, para nao sumir no azul */
 .botao-primario:focus-visible, .botao-acento:focus-visible, .opcao[aria-pressed="true"]:focus-visible,
 .botao-vista[aria-pressed="true"]:focus-visible, .passos button[aria-selected="true"]:focus-visible,
 .arvore button:is([aria-current="true"], [aria-pressed="true"]):focus-visible { outline: none; box-shadow: var(--anel-foco); }
@@ -159,7 +159,7 @@ h1, h2 { font-family: var(--fonte-titulo); font-optical-sizing: auto; }
   flex: none;
 }
 .marca { display: flex; align-items: center; gap: 10px; min-width: 0; }
-/* o logo do Vapt (0.14.0, docs/marca/vapt.svg): o "v" fica no azul da marca nos dois temas; o "apt" segue a cor do texto */
+/* o logo do Vapt (docs/marca/vapt.svg): o "v" fica no azul da marca nos dois temas; o "apt" segue a cor do texto */
 .marca-logo { height: 22px; width: auto; aspect-ratio: 1580 / 562; flex: none; color: var(--text); }
 .marca-logo .marca-v { fill: #017afa; }
 .marca-logo .marca-apt { fill: currentColor; }
@@ -214,17 +214,17 @@ h1, h2 { font-family: var(--fonte-titulo); font-optical-sizing: auto; }
   box-shadow: var(--seg-sh);
 }
 .passos button[aria-selected="true"]::before { border-color: var(--text2); color: var(--text); }
-/* 0.9.2 (M9): a aba diz o que ja esta feito (o visto verde no lugar do numero) e o que falta (o numero no ambar) */
+/* a aba diz o que ja esta feito (o visto verde no lugar do numero) e o que falta (o numero no ambar) */
 .passos button { position: relative; }
 .passos button[data-estado="feito"]::before {
   content: "\2713"; border-color: var(--ok-visto); background: var(--ok-visto); color: var(--on-ok); font-weight: 700;
 }
 .passos button[data-estado="falta"]::before { border-color: var(--badge-dot); background: var(--badge-bg); color: var(--badge); }
 .topo-direita { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-width: 0; }
-/* F5 (2.8): o aviso de um instante embaixo do Faltam quando o numero sobe por uma funcao nova */
+/* o aviso de um instante embaixo do Faltam quando o numero sobe por uma funcao nova */
 .topo-direita { position: relative; }
-/* F5: o balao tem o tom do Faltam, como se saisse dele. A regiao viva existe desde a partida: vazia,
-   fica transparente e sem mouse, mas continua na arvore de acessibilidade */
+/* o balao tem o tom do Faltam, como se saisse dele. A regiao viva existe desde a partida: vazia, fica transparente e
+   sem mouse, mas continua na arvore de acessibilidade */
 .mais-faltam {
   position: absolute; top: calc(100% + 10px); right: 0; z-index: 30; margin: 0; padding: 8px 13px; white-space: nowrap;
   border-radius: 10px; background: var(--badge-bg); box-shadow: 0 0 0 1px var(--warn-stroke), var(--sombra-pop);
@@ -240,8 +240,8 @@ h1, h2 { font-family: var(--fonte-titulo); font-optical-sizing: auto; }
 .mais-faltam, .mais-faltam::before { background: linear-gradient(var(--badge-bg), var(--badge-bg)), var(--card); }
 .mais-faltam.entrando { animation: surgir 0.22s var(--curva) both; }
 @media (prefers-reduced-motion: reduce) { .mais-faltam.entrando, .outras-funcoes { animation: none; } }
-/* 0.13.0 (P3): a frase do rascunho mora no rodape, depois do passo, como no mockup: uma linha no tom do passo, com a
-   frase inteira no title quando a janela aperta */
+/* a frase do rascunho mora no rodape, depois do passo: uma linha no tom do passo, com a frase inteira no title quando a
+   janela aperta */
 .selo-leitura {
   flex: 0 1 auto;
   min-width: 0;
@@ -335,7 +335,7 @@ h1, h2 { font-family: var(--fonte-titulo); font-optical-sizing: auto; }
 }
 .lista-faltam li + li { border-top: 1px solid var(--sep); }
 .lista-faltam li::before { content: counter(falta); color: var(--text2); font-variant-numeric: tabular-nums; }
-/* 0.9.2 (M6): o primeiro item de cada passo leva o nome do passo em cima, para a lista se ler por partes */
+/* o primeiro item de cada passo leva o nome do passo em cima, para a lista se ler por partes */
 .lista-faltam li.abre-grupo { padding-top: 14px; }
 .lista-faltam .grupo-item {
   grid-column: 1 / -1; grid-row: 1; margin-bottom: 4px; color: var(--text2); font-size: var(--t-12); font-weight: 600;
@@ -348,7 +348,7 @@ h1, h2 { font-family: var(--fonte-titulo); font-optical-sizing: auto; }
 .lista-faltam .texto-item { grid-column: 2; }
 .lista-faltam .detalhe-item { grid-column: 2; color: var(--text2); font-size: var(--t-12); overflow-wrap: anywhere; }
 .lista-faltam .ir { grid-column: 3; grid-row: 1 / span 2; }
-/* F2 (T2, 11/12): o mesmo pedido em varias camadas numa linha; "Ver as N" abre os nomes embaixo, cada um leva a ela */
+/* o mesmo pedido em varias camadas numa linha; "Ver as N" abre os nomes embaixo, cada um leva a ela */
 .lista-faltam .ver-grupo {
   grid-column: 2; justify-self: start; padding: 2px 0; border: 0; background: none; color: var(--link);
   font: inherit; font-size: var(--t-12); cursor: pointer;
@@ -356,7 +356,7 @@ h1, h2 { font-family: var(--fonte-titulo); font-optical-sizing: auto; }
 .lista-faltam .ver-grupo:hover { text-decoration: underline; }
 .lista-faltam .sub-faltam { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 6px; padding-top: 6px; }
 .lista-faltam .sub-faltam[hidden] { display: none; }
-/* o nome inteiro sempre: o nome longo quebra a linha, como o detalhe de um item solto (revisao da F2) */
+/* o nome inteiro sempre: o nome longo quebra a linha, como o detalhe de um item solto */
 .lista-faltam .ir-um {
   padding: 3px 10px; border: 1px solid var(--sep); border-radius: var(--raio-p); background: var(--card);
   color: var(--text); font: inherit; font-size: var(--t-12); cursor: pointer; max-width: 100%;
@@ -389,7 +389,7 @@ h1, h2 { font-family: var(--fonte-titulo); font-optical-sizing: auto; }
 .ir { height: 26px; padding: 0 10px; font-size: var(--t-12); font-weight: 500; background: var(--chip); border-color: transparent; }
 .botao-primario { background: var(--acao); border-color: var(--acao); color: var(--on-acao); font-weight: 600; }
 .botao-primario:hover:not(:disabled) { background: var(--acao-hover); border-color: var(--acao-hover); }
-/* 0.9.2 (A5): o botao desligado com cor propria, sem a transparencia que deixava o texto em 2,6:1 */
+/* o botao desligado com cor propria: a transparencia deixaria o texto em 2,6:1 */
 .botao:disabled { cursor: not-allowed; color: var(--text2); background: var(--chip); border-color: transparent; }
 .botao-primario:disabled, .botao-acento:disabled { color: var(--text2); background: var(--chip); border-color: var(--chip); }
 
@@ -417,7 +417,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .passos-trilho[data-n="3"] span:nth-child(-n+3), .passos-trilho[data-n="4"] span:nth-child(-n+4),
 .passos-trilho[data-n="5"] span { background: var(--accent); }
 .acoes-esquerda > .salvo { padding-left: 12px; border-left: 1px solid var(--sep); }
-/* 0.13.0 (P3): o fio entre o passo e a frase do rascunho, como no mockup */
+/* o fio entre o passo e a frase do rascunho */
 .acoes-divisor { flex: none; width: 1px; height: 14px; background: var(--sep); }
 /* o briefing salvo: uma faixa calma ao lado do passo, com o ponto do acento, nunca um alerta */
 .salvo {
@@ -443,7 +443,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .salvo[hidden] { display: none; }
 .acoes-direita { display: flex; align-items: center; gap: 10px; min-width: 0; }
 @media (min-width: 1440px) { .acoes-direita { gap: 14px; } }
-/* 0.9.2 (A6): o motivo do botao desligado fica junto dele, em tinta, com o ponto do acento e o "Ir até lá" ao lado */
+/* o motivo do botao desligado fica junto dele, em tinta, com o ponto do acento e o "Ir até lá" ao lado */
 .dica-acoes {
   display: flex; align-items: baseline; gap: 8px; min-width: 0; margin-right: 4px;
   color: var(--text2); font-size: var(--t-13); text-align: right;
@@ -458,23 +458,23 @@ main { flex: 1; min-height: 0; display: flex; }
 /* o "Confirmar família" e o "Salvar e seguir" do rodape, maiores, em pilula */
 #confirmar-familia { height: 34px; padding: 0 16px; }
 #salvar-seguir { height: 36px; padding: 0 20px; font-size: var(--t-14); }
-/* 0.13.0 (P2): a tecla Enter ao lado do "Salvar e seguir", como no mockup. Ela so aparece quando o Enter aciona o
-   botao: desligado ou conferindo, a tecla sai */
+/* a tecla Enter ao lado do "Salvar e seguir". Ela so aparece quando o Enter aciona o botao: desligado ou conferindo, a
+   tecla sai */
 .tecla {
   flex: none; padding: 2px 6px; border-radius: 5px; background: var(--card); box-shadow: 0 0 0 1px var(--stroke);
   color: var(--text2); font: var(--t-12)/1.35 var(--fonte); white-space: nowrap;
 }
 .acoes-direita:has(#salvar-seguir:disabled) .tecla, .acoes-direita:has(#salvar-seguir[aria-busy="true"]) .tecla,
 .acoes-direita:has(#salvar-seguir[hidden]) .tecla { display: none; }
-/* revisao da 0.13.0: a tecla segue a regra do Enter (ligarEnterDoSalvar). Com uma janela, um painel, o editor de texto,
-   o controle da quebra ou o texto no palco abertos, o Enter e deles, e a tecla sai */
+/* a tecla segue a regra do Enter (ligarEnterDoSalvar). Com uma janela, um painel, o editor de texto, o controle da
+   quebra ou o texto no palco abertos, o Enter e deles, e a tecla sai */
 :root:has(dialog[open], #lista-faltam:not([hidden]), #ed-ajuda-painel:not([hidden]), #editor-texto:not([hidden]),
   #editor-quebra:not([hidden]), #palco .texto-no-palco) .tecla { display: none; }
 .dica-ir { flex: none; }
-/* revisao 0.9.3: a frase do motivo cabe em duas linhas no rodape; a frase inteira fica no title e na espera */
+/* a frase do motivo cabe em duas linhas no rodape; a frase inteira fica no title e na espera */
 .dica-acoes { line-height: 1.35; max-height: calc(2 * 1.35em); overflow: hidden; max-width: 64ch; }
-/* revisao 0.9.3: a recusa do clique ou a escolha que nao foi salva, logo acima do "Salvar e seguir", com o motivo que
-   o Vapt deu. Fica por cima do conteudo, sem mudar a altura do rodape */
+/* a recusa do clique ou a escolha que nao foi salva, logo acima do "Salvar e seguir", com o motivo que o Vapt deu. Fica
+   por cima do conteudo, sem mudar a altura do rodape */
 .acoes { position: relative; }
 .aviso-acoes {
   position: absolute; right: 24px; bottom: calc(100% + 8px); z-index: 30;
@@ -491,7 +491,7 @@ main { flex: 1; min-height: 0; display: flex; }
 }
 .aviso-acoes[hidden] { display: none; }
 .botao.trabalhando { cursor: progress; }
-/* revisao 0.9.3: o motivo do servidor no alto do Design system e os cartoes das funcoes dele */
+/* o motivo do servidor no alto do Design system e os cartoes das funcoes dele */
 .aviso-design {
   margin: 0 0 16px; padding: 12px 14px; color: var(--text); background: var(--warn-bg);
   border: 0; border-radius: var(--raio); box-shadow: 0 0 0 1px var(--warn-stroke);
@@ -513,7 +513,7 @@ main { flex: 1; min-height: 0; display: flex; }
   padding: 32px 40px 40px;
   align-content: start;
 }
-/* 0.9.2 (M1): os passos de leitura (1, Design system e 5) em 14 px; barras de ferramenta e o palco seguem em 13 */
+/* os passos de leitura (1, Design system e 5) em 14 px; barras de ferramenta e o palco seguem em 13 */
 .passo-lido, .design-lista, .painel-coluna, .formato-detalhe { font-size: var(--t-14); line-height: var(--altura-linha); }
 .cabeca-passo { margin-bottom: var(--e-5); }
 .sobretitulo { color: var(--text2); font-size: var(--t-12); font-weight: 600; letter-spacing: 0.02em; margin-bottom: var(--e-1); }
@@ -527,8 +527,8 @@ main { flex: 1; min-height: 0; display: flex; }
 .bloco li.aviso { color: var(--bad); }
 .bloco li.aviso::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor; margin-right: 8px; vertical-align: 1px; }
 .vazio-calmo { color: var(--text2); }
-/* F6 (1.2): a frase do que espera o DA no alto de Valores de spec, no lugar dos quatro numeros, com o botao que leva
-   a tabela. O valor com mais de uma leitura vem no tom de aviso, so quando existe */
+/* a frase do que espera o DA no alto de Valores de spec, com o botao que leva a tabela. O valor com mais de uma leitura
+   vem no tom de aviso, so quando existe */
 .resumo-spec {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--e-2) var(--e-4);
   margin-bottom: var(--e-3); padding: 12px 16px; background: var(--card); border-radius: var(--raio-g);
@@ -539,7 +539,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .resumo-principal { color: var(--text); font-size: var(--t-14); font-weight: 600; }
 .resumo-aviso { position: relative; padding-left: 14px; color: var(--warn); font-weight: 500; }
 .resumo-aviso .resumo-ir-valor { margin-left: 8px; vertical-align: 1px; font-weight: 500; }
-/* revisao da F6: o nome da linha na frase ("300 x 600") nao parte no meio da medida */
+/* o nome da linha na frase ("300 x 600") nao parte no meio da medida */
 .resumo-aviso .resumo-nome { white-space: nowrap; }
 .resumo-aviso::before {
   content: ""; position: absolute; left: 0; top: 0.5em; width: 7px; height: 7px; border-radius: 50%; background: currentColor;
@@ -553,15 +553,16 @@ main { flex: 1; min-height: 0; display: flex; }
 .pares dt { color: var(--text2); }
 .pares dd { margin: 0; }
 .lido-fontes { align-self: start; position: sticky; top: 0; padding-top: 60px; }
-/* F8 (texto minimo de 13 px): abaixo de 1100 px a tabela dos formatos fica com os 720 px dela, e as Fontes do job
-   descem para baixo dela. Lado a lado, a 1000 px, a Spec ficava com 80 px e o "Confirmar" partia no meio */
+/* abaixo de 1100 px a tabela dos formatos fica com os 720 px dela, e as Fontes do job descem para baixo dela. Lado a
+   lado, a 1000 px sobrariam 520 px para a tabela, menos que as larguras fixas das outras colunas, e a Spec ficaria sem
+   lugar */
 @media (max-width: 1100px) {
   .lido-grade { grid-template-columns: minmax(0, 720px); gap: 0; }
   .lido-fontes { position: static; padding-top: 0; }
 }
 
-/* 0.9.2 (A4): a faixa do topo do passo 1. Diz o que trava o job (bloqueio, no tom de aviso) e o que falta para as
-   familias (formato, no tom do acento), cada linha com o botao que leva ao lugar onde ela se resolve */
+/* a faixa do topo do passo 1. Diz o que trava o job (bloqueio, no tom de aviso) e o que falta para as familias
+   (formato, no tom do acento), cada linha com o botao que leva ao lugar onde ela se resolve */
 .faixa-lido { display: grid; gap: var(--e-2); margin: 0 0 var(--e-5); }
 .faixa-linha {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--e-1) var(--e-4);
@@ -580,12 +581,12 @@ main { flex: 1; min-height: 0; display: flex; }
 /* o lugar para onde o "Resolver aqui" leva fica marcado por um instante */
 .chegou-aqui { animation: chegou 1.4s var(--curva); border-radius: var(--raio); }
 @keyframes chegou { 0%, 40% { box-shadow: 0 0 0 3px var(--accent-stroke); } 100% { box-shadow: 0 0 0 3px transparent; } }
-/* revisao do 0.9.2: sem movimento, a marca fica parada pelo mesmo instante (o JS tira a classe) */
+/* sem movimento, a marca fica parada pelo mesmo instante (o JS tira a classe) */
 @media (prefers-reduced-motion: reduce) {
   .chegou-aqui { outline: 3px solid var(--accent-stroke); outline-offset: 2px; }
 }
 
-/* M7c, S4 (decisao 190, Q4): a frase que o DA escreve ao Claude, com o pedido destacado como algo para digitar */
+/* decisao 190: a frase que o DA escreve ao Claude, com o pedido destacado como algo para digitar */
 .pedir-sugestoes { color: var(--text3); line-height: 1.5; max-width: 62ch; }
 .pedir-sugestoes .pedido {
   display: inline-block;
@@ -600,7 +601,7 @@ main { flex: 1; min-height: 0; display: flex; }
   white-space: nowrap;
 }
 .passo-pedido { margin-top: 12px; font-size: 13px; }
-/* F5 (S7): a frase e o botao que copia o pedido, num cartao leve; o "Copiado" aparece ao lado do botao */
+/* a frase e o botao que copia o pedido, num cartao leve; o "Copiado" aparece ao lado do botao */
 .pedir-sugestoes.passo-pedido {
   display: grid; gap: 10px; margin-top: 16px; padding: 12px 14px; border-radius: var(--raio);
   background: var(--tip-bg); box-shadow: 0 0 0 1px var(--accent-stroke); color: var(--text);
@@ -609,7 +610,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .pedir-linha { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-width: 0; }
 .copiar-pedido { flex: none; height: 28px; padding: 0 14px; font-size: var(--t-12); background: var(--card); }
 .pedido-copiado { min-width: 0; color: var(--ok); font-size: var(--t-12); font-weight: 600; line-height: 1.35; }
-/* F5: a regiao viva fica sempre na arvore; vazia, ela so nao ocupa lugar */
+/* a regiao viva fica sempre na arvore; vazia, ela so nao ocupa lugar */
 .pedido-copiado:empty { width: 0; margin-left: -10px; }
 .pedido-copiado.falhou { color: var(--text3); font-weight: 400; }
 .pedido-copiado:not(:empty)::before {
@@ -617,16 +618,16 @@ main { flex: 1; min-height: 0; display: flex; }
   border-bottom: 2px solid currentColor; transform: translateY(-3px) rotate(-45deg);
 }
 .pedido-copiado.falhou::before { display: none; }
-/* o campo do copiar antigo, fora da tela */
+/* o campo que copia sem a area de transferencia do navegador (tela.js, copiarTexto), fora da tela */
 .copia-escondida { position: fixed; top: 0; left: -9999px; width: 1px; height: 1px; opacity: 0; }
-/* F5 (S8): o aviso da miniatura logo abaixo, em letra de nota */
+/* o aviso da miniatura logo abaixo, em letra de nota */
 .aviso-miniatura { margin-top: 12px; font-size: var(--t-12); line-height: 1.45; }
-/* 0.9.2 (A2): o fim do Design system, com o caminho para as familias */
+/* o fim do Design system, com o caminho para as familias */
 .design-fim { display: grid; gap: var(--e-2); justify-items: start; margin-top: var(--e-4); padding-top: var(--e-4); border-top: 1px solid var(--sep); }
 
-/* 0.9.2: formatos digitados, sem folha de spec (passo 1, Valores de spec) */
+/* formatos digitados, sem folha de spec (passo 1, Valores de spec) */
 .digitados-lugar { margin-top: var(--e-3); }
-/* F6 (1.3): com formato no job, a caixa fica fechada atras deste link, que a abre */
+/* com formato no job, a caixa fica fechada atras deste link, que a abre */
 .link-botao {
   display: inline-flex; align-items: center; gap: 6px; padding: 4px 2px; border: 0; background: none; color: var(--link);
   font: inherit; font-size: var(--t-13); font-weight: 500; cursor: pointer; border-radius: var(--raio-s);
@@ -717,8 +718,8 @@ main { flex: 1; min-height: 0; display: flex; }
 #bloco-specs .formatos-cabeca .subtitulo { margin: 0; font-size: var(--t-14); }
 #bloco-specs .formatos-cabeca .subtitulo:focus:not(:focus-visible),
 #bloco-specs .cel-estado .chip:focus:not(:focus-visible) { outline: none; }
-/* a barra de lote fica presa no alto enquanto o DA rola a tabela (como a barra do lote da 0.9.6): com muitos
-   formatos, o "Confirmar os N" segue a vista */
+/* a barra de lote fica presa no alto enquanto o DA rola a tabela: com muitos formatos, o
+   "Confirmar os N" segue a vista */
 #bloco-specs .lote-barra {
   position: sticky; top: 0; z-index: 1;
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-bottom: 10px; padding: 8px 12px;
@@ -739,23 +740,22 @@ main { flex: 1; min-height: 0; display: flex; }
 #bloco-specs .formatos-tabela th:first-child, #bloco-specs .formatos-tabela td:first-child { padding-left: 12px; }
 #bloco-specs .formatos-tabela th:last-child, #bloco-specs .formatos-tabela td:last-child { padding-right: 12px; }
 #bloco-specs .formatos-tabela tbody tr:last-child td { border-bottom: 0; }
-/* as larguras (a 720 px da coluna do passo 1). F6 (1.4, 1.5, 1.8): a spec fica com o resto, porque os valores ficam
-   a vista na linha; o giro tem os quatro desenhos numa linha so; o estado tem a largura minima para a etiqueta caber
-   numa linha */
+/* as larguras (a 720 px da coluna do passo 1): a spec fica com o resto, porque os valores ficam a vista na linha; o
+   giro tem os quatro desenhos numa linha so; o estado tem a largura minima para a etiqueta caber numa linha */
 #bloco-specs .formatos-tabela .col-formato { width: 104px; }
 #bloco-specs .formatos-tabela .col-tipo { width: 100px; }
-/* F8: os quatro desenhos do giro numa linha so com o texto de 13 px ("270°" nunca desce): 196 px */
+/* os quatro desenhos do giro numa linha so com o texto de 13 px ("270°" nunca desce): 196 px */
 #bloco-specs .formatos-tabela .col-giro { width: 196px; }
-/* F8 (texto minimo de 13 px): a etiqueta mais longa ("Falta: spec, tipo, giro") pede 146 px com 6 px de folga */
+/* a etiqueta mais longa ("Falta: spec, tipo, giro") pede 146 px com 6 px de folga, no texto de 13 px */
 #bloco-specs .formatos-tabela .col-estado { width: 166px; }
 #bloco-specs .formato-nome { display: block; font-weight: 600; font-variant-numeric: tabular-nums; }
-/* F8: a medida do formato numa linha so ("1080 x" e "1920" nunca se separam) */
+/* a medida do formato numa linha so ("1080 x" e "1920" nunca se separam) */
 #bloco-specs .formato-nome.formato-medida { white-space: nowrap; overflow-wrap: normal; }
 #bloco-specs .formato-origem { display: block; color: var(--text2); font-size: var(--t-12); }
 #bloco-specs .cel-nota { display: block; color: var(--text2); font-size: var(--t-12); margin-top: 4px; }
 #bloco-specs .cel-aviso { color: var(--warn); font-weight: 600; }
 #bloco-specs .cel-texto { display: block; padding-top: 4px; }
-/* F6 (1.4): os valores do lote a vista na linha, o nome do campo em cinza e o valor da folha, e o Confirmar da linha */
+/* os valores do lote a vista na linha, o nome do campo em cinza e o valor da folha, e o Confirmar da linha */
 #bloco-specs .spec-na-linha { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 #bloco-specs .spec-na-linha li { padding: 0; line-height: 1.35; }
 #bloco-specs .spec-na-linha .spec-valor-campo { display: block; }
@@ -776,16 +776,16 @@ main { flex: 1; min-height: 0; display: flex; }
 /* os segmentados compactos: 28 px de altura, botoes estreitos, e o que nao cabe passa para a linha de baixo */
 #bloco-specs .seg-compacto { display: inline-flex; flex-wrap: wrap; max-width: 100%; }
 #bloco-specs .seg-compacto .botao-vista { height: 28px; padding: 0 6px; font-size: var(--t-12); }
-/* F6: dentro da tabela o trilho e o do cartao (no escuro, um tom acima da linha), para os botoes lerem como botoes */
+/* dentro da tabela o trilho e o do cartao (no escuro, um tom acima da linha), para os botoes lerem como botoes */
 #bloco-specs .formatos-tabela .seg-compacto .botao-vista:not([aria-pressed="true"]) { background: var(--track-cartao); }
-/* F6: o tipo de cada linha empilhado, um por linha, na largura da coluna */
+/* o tipo de cada linha empilhado, um por linha, na largura da coluna */
 #bloco-specs .cel-tipo .seg-compacto { display: flex; flex-direction: column; width: 100%; }
 #bloco-specs .cel-tipo .seg-compacto .botao-vista { width: 100%; margin-left: 0; border-radius: 0; justify-content: center; }
 #bloco-specs .cel-tipo .seg-compacto .botao-vista:first-child { border-radius: var(--raio-p) var(--raio-p) 0 0; }
 #bloco-specs .cel-tipo .seg-compacto .botao-vista:last-child { border-radius: 0 0 var(--raio-p) var(--raio-p); }
 #bloco-specs .seg-compacto + .seg-compacto { margin-top: 4px; }
 #bloco-specs .spec-valor-campo { color: var(--text2); font-size: var(--t-12); }
-/* F6 (1.5): cada botao do giro com o desenho do formato ja girado em cima do texto */
+/* cada botao do giro com o desenho do formato ja girado em cima do texto */
 #bloco-specs .giro-seg .giro-opcao {
   flex-direction: column; gap: 2px; height: auto; min-height: 44px; min-width: 36px; padding: 4px 4px;
 }
@@ -801,20 +801,19 @@ main { flex: 1; min-height: 0; display: flex; }
 #bloco-specs .giro-opcao[aria-pressed="true"] .giro-ponta { fill: var(--accent); }
 #bloco-specs .giro-opcao[aria-pressed="true"] .giro-arco { stroke: var(--accent); }
 #bloco-specs .giro-texto { font-size: var(--t-12); line-height: 1.1; }
-/* F6 (1.8): a etiqueta numa linha so */
+/* a etiqueta numa linha so */
 #bloco-specs .chip { white-space: nowrap; height: auto; min-height: 22px; padding: 2px 6px; line-height: 1.3; font-size: var(--t-12); }
 #bloco-specs .chip-pronto { background: var(--ok-bg); color: var(--ok); }
 #bloco-specs .chip-falta { background: var(--warn-bg); color: var(--warn); }
 .spec-lista-janela { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 13px; overflow-wrap: anywhere; }
-/* F6: o valor num bloco so, que vai inteiro para a linha de baixo quando nao cabe ao lado do nome */
+/* o valor num bloco so, que vai inteiro para a linha de baixo quando nao cabe ao lado do nome */
 .spec-lista-janela .spec-janela-valor { display: inline-block; max-width: 100%; }
 .spec-vazio { margin: 0; }
 #confirmacao-extra:has(.spec-lista-janela) { max-height: 50vh; overflow-y: auto; }
-/* na coluna estreita, o formato e a spec ganham espaco e os segmentados do tipo e do giro quebram a linha dentro da
-   celula (flex-wrap), sem a pagina correr para o lado */
+/* quando a tabela nao chega aos 720 px, so a Spec encolhe, porque as outras colunas tem largura fixa */
 @media (max-width: 1100px) {
-  /* revisao da F6: a 1000 px a Spec fica com 88 px. Os botoes dela ("Confirmar os N", "Usar este valor") quebram a
-     linha e cabem na celula, sem cobrir a coluna do tipo */
+  /* os botoes da Spec ("Confirmar os N", "Usar este valor") quebram a linha e cabem na celula, sem cobrir a coluna do
+     tipo */
   #bloco-specs .cel-spec .botao-mini {
     white-space: normal; height: auto; min-height: 24px; max-width: 100%; padding: 3px 10px; line-height: 1.25;
     text-align: center; border-radius: var(--raio-p);
@@ -826,15 +825,15 @@ main { flex: 1; min-height: 0; display: flex; }
 .subtitulo { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
 .bloco .paradas { display: grid; gap: 8px; }
 .bloco .parada { display: grid; gap: 2px; padding: 12px 14px; background: var(--bad-bg); border-radius: var(--raio); box-shadow: 0 0 0 1px var(--bad-stroke); }
-/* 0.9.2 (A4): cada bloqueio com o botao que leva ao lugar onde ele se resolve, ou a frase de que nao se resolve aqui */
+/* cada bloqueio com o botao que leva ao lugar onde ele se resolve, ou a frase de que nao se resolve aqui */
 .bloco .parada .ir { justify-self: start; margin-top: 6px; }
 .parada-sem-acao { color: var(--text2); font-size: var(--t-12); margin-top: 2px; }
 
-/* passo 1, revisao do M7a: a prancheta da peca e o giro de cada formato, escolhas do DA sem nada marcado */
+/* passo 1: a prancheta da peca e o giro de cada formato, escolhas do DA sem nada marcado */
 .bloco-nota { margin-bottom: 10px; max-width: 62ch; }
 .quadros { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
-/* F6 (1.1): cada prancheta num cartao, como as versoes da galeria: a previa grande, o circulo de escolha e a frase do
-   que o clique faz. A escolhida com o anel do acento e o visto azul. A oculta no PSD fica apagada e com o selo, e
+/* cada prancheta num cartao, como as versoes da galeria: a previa grande, o circulo de escolha e a frase do que o
+   clique faz. A escolhida com o anel do acento e o visto azul. A oculta no PSD fica apagada e com o selo, e
    continua um botao como as outras */
 .quadro {
   display: grid;
@@ -888,7 +887,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .quadro.oculta .quadro-acao { color: var(--text2); }
 /* so para ver (sem escrita): o cartao nao convida ao clique, sem o circulo nem a frase da escolha */
 .quadro:disabled:not([aria-pressed="true"]) .quadro-circulo, .quadro:disabled:not([aria-pressed="true"]) .quadro-acao { display: none; }
-/* F6: um cartao so fica deitado, a previa a esquerda e o circulo com o texto a direita, na largura toda */
+/* um cartao so fica deitado, a previa a esquerda e o circulo com o texto a direita, na largura toda */
 .quadros.um { grid-template-columns: minmax(0, 1fr); }
 .quadros.um .quadro { grid-template-columns: 252px minmax(0, 1fr); align-items: center; gap: 16px; }
 .quadros.um .quadro-texto { padding: 0; }
@@ -897,7 +896,7 @@ main { flex: 1; min-height: 0; display: flex; }
   .quadro-previa { height: 120px; }
 }
 .quadro.oculta[aria-pressed="true"] .quadro-acao { color: var(--link); }
-/* 0.9.2 (A3): sem formato e um estado normal do job novo, nunca um erro: o cartao neutro com a saida */
+/* sem formato e um estado normal do job novo, nunca um erro: o cartao neutro com a saida */
 .vazio-formatos {
   display: grid; gap: var(--e-2); justify-items: start; padding: var(--e-4) 18px;
   border: 1px dashed var(--stroke-forte); border-radius: var(--raio-g); background: var(--card);
@@ -921,10 +920,10 @@ main { flex: 1; min-height: 0; display: flex; }
 .especime .rotulo-fonte { color: var(--text2); font-size: var(--t-12); font-family: var(--fonte); }
 .especime .nome-fonte { font-weight: 600; font-size: var(--t-14); margin-bottom: 2px; font-family: var(--fonte); }
 .especime .amostra { font-size: 38px; line-height: 1.1; margin-top: 10px; overflow-wrap: anywhere; color: var(--text); }
-/* 0.9.2 (M10): a amostra com letra que a fonte nao tem avisa, para o DA nao achar que a fonte esta errada */
+/* a amostra com letra que a fonte nao tem avisa, para o DA nao achar que a fonte esta errada */
 .amostra-nota { margin-top: 8px; color: var(--text2); font-size: var(--t-12); font-family: var(--fonte); }
 .fonte-falta { color: var(--bad); background: var(--bad-bg); border-radius: var(--raio); padding: 10px 12px; margin-bottom: 8px; }
-/* 0.9.1, texto como imagem: o botao do DA na fonte que falta, o cartao da decisao e o selo no palco */
+/* texto como imagem: o botao do DA na fonte que falta, o cartao da decisao e o selo no palco */
 .fonte-falta .nota { color: var(--text2); margin: 6px 0 8px; }
 .fonte-falta-texto { margin: 0; }
 .botao-como-imagem { white-space: normal; text-align: left; height: auto; min-height: 32px; padding-top: 6px; padding-bottom: 6px; }
@@ -945,7 +944,7 @@ main { flex: 1; min-height: 0; display: flex; }
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr) 300px;
 }
-/* 0.9.2 (M5): a coluna das camadas com a busca, o filtro das que faltam e a contagem em cima da lista */
+/* a coluna das camadas com a busca, o filtro das que faltam e a contagem em cima da lista */
 .coluna-arvore { display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--panel); border-right: 1px solid var(--sep); }
 .arvore-ferramentas { flex: none; display: grid; gap: var(--e-3); padding: var(--e-4) var(--e-3) var(--e-2); }
 .arvore-busca {
@@ -953,7 +952,7 @@ main { flex: 1; min-height: 0; display: flex; }
   background: var(--track); font-size: 13.5px; transition: border-color var(--t-medio) var(--curva);
 }
 .arvore-busca:hover { border-color: var(--stroke); }
-/* 0.13.0 (P5): a lupa dentro do campo, como no mockup 02; o texto comeca depois dela */
+/* a lupa dentro do campo; o texto comeca depois dela */
 .busca-caixa { position: relative; display: block; min-width: 0; }
 .busca-lupa { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--text2); pointer-events: none; }
 .busca-caixa .arvore-busca { padding-left: 32px; }
@@ -963,13 +962,13 @@ main { flex: 1; min-height: 0; display: flex; }
 #arvore-so-falta { font-weight: 500; flex: none; }
 #arvore-so-falta[aria-pressed="true"] { background: var(--acao); border-color: var(--acao); color: var(--on-acao); }
 .arvore-filtro { display: flex; align-items: center; justify-content: space-between; gap: var(--e-2); min-width: 0; }
-/* F5 (2.5): o Escolher várias embaixo do filtro, com a dica do teclado ao lado */
+/* o Escolher várias embaixo do filtro, com a dica do teclado ao lado */
 .arvore-varias-linha { display: grid; justify-items: start; gap: 4px; min-width: 0; }
 #arvore-varias { flex: none; font-weight: 500; }
 #arvore-varias[aria-pressed="true"] { background: var(--acao); border-color: var(--acao); color: var(--on-acao); }
 .arvore-varias-dica { min-width: 0; padding-left: 2px; color: var(--text2); font-size: var(--t-12); line-height: 1.3; }
 .arvore-varias-dica .sem-quebra { white-space: nowrap; }
-/* F5: a contagem quebra a linha em vez de sair cortada ("8 de 8 sem fun...") */
+/* a contagem quebra a linha em vez de sair cortada ("8 de 8 sem fun...") */
 .arvore-conta {
   color: var(--text2); font-size: var(--t-12); font-variant-numeric: tabular-nums; text-align: right; min-width: 0;
   line-height: 1.3;
@@ -1015,7 +1014,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .detalhe dd { margin: 2px 0 10px; overflow-wrap: anywhere; }
 .detalhe .nota { line-height: 1.5; }
 
-/* ---------------------------------------------------------------- passo 4: design system (M7a, fatia 3) */
+/* ---------------------------------------------------------------- passo 3: design system */
 .passo-design { display: grid; grid-template-columns: minmax(380px, 520px) minmax(0, 1fr); }
 .resumo { width: 100%; max-width: 1100px; margin: 0 auto; padding: 32px 40px 40px; }
 .resumo h1 { font-size: var(--t-34); font-weight: 600; letter-spacing: -0.025em; line-height: 1.1; margin-bottom: 8px; }
@@ -1047,8 +1046,8 @@ main { flex: 1; min-height: 0; display: flex; }
   transition: background-color 0.15s var(--curva);
 }
 .funcao-ds-topo:hover { background: var(--hover); }
-/* revisao da 0.32.0: o topo do cartao aberto nao fecha nada (aria-disabled), e o anel de foco dele fica por dentro,
-   sem dobrar com o anel azul do cartao. O estado desce inteiro para a linha de baixo quando o nome e longo */
+/* o topo do cartao aberto nao fecha nada (aria-disabled), e o anel de foco dele fica por dentro, sem dobrar com o anel
+   azul do cartao. O estado desce inteiro para a linha de baixo quando o nome e longo */
 .funcao-ds-topo[aria-disabled="true"] { cursor: default; }
 .funcao-ds-topo[aria-disabled="true"]:hover { background: transparent; }
 .funcao-ds.atual > .funcao-ds-topo:focus-visible { outline-offset: -3px; }
@@ -1057,13 +1056,13 @@ main { flex: 1; min-height: 0; display: flex; }
 .funcao-ds.atual { box-shadow: 0 0 0 2px var(--accent); padding-bottom: 14px; }
 .funcao-ds.feita .decisao-estado { color: var(--ok); }
 .funcao-ds.feita.em-conflito .decisao-estado { color: var(--text2); }
-/* 0.17.2: Tamanho em cima e Âncora embaixo, com a grade de pontos à esquerda e o texto à direita. Antes as duas iam
-   lado a lado, a coluna do texto da Âncora espremia os botões de Tamanho e o nome deles quebrava por cima. Desde a
-   F4 (0.32.0), Tamanho vem em 4 x 2, com a explicação entre o título e a grade */
+/* Tamanho em cima e Âncora embaixo, com a grade de pontos à esquerda e o texto à direita: lado a lado, a coluna do
+   texto da Âncora espremeria os botões de Tamanho, e o nome deles quebraria. Tamanho vem em 4 x 2, com a
+   explicação entre o título e a grade */
 .funcao-ds-corpo { display: grid; gap: 14px; padding-top: 8px; container-type: inline-size; container-name: cartao-ds; }
 .bloco-ds .subtitulo { color: var(--text2); font-size: var(--t-12); font-weight: 600; margin-bottom: 6px; }
-/* F4 da critica de 10/12 (3.2): os 8 tamanhos a vista, em 4 x 2, cada um com o desenho do elemento num formato
-   estreito e num largo. A explicacao fica entre o titulo e a grade: ao passar o mouse ela muda, sem sair da vista */
+/* os 8 tamanhos a vista, em 4 x 2, cada um com o desenho do elemento num formato estreito e num largo. A explicacao
+   fica entre o titulo e a grade: ao passar o mouse ela muda, sem sair da vista */
 .regras { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .regras .opcao.regra {
   display: flex;
@@ -1082,7 +1081,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .regra-nome { text-wrap: balance; }
 .desenho-regra { width: 100%; max-width: 100px; height: 50px; }
 .desenho-quadro { fill: var(--stage); }
-/* revisao da 0.32.0: o contorno do formato com o contraste do texto secundário (3:1 ou mais nos dois temas) */
+/* o contorno do formato com o contraste do texto secundário (3:1 ou mais nos dois temas) */
 .desenho-borda { fill: none; stroke: var(--text2); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .desenho-elemento { fill: var(--accent); opacity: 0.85; }
 .desenho-pedido {
@@ -1096,16 +1095,16 @@ main { flex: 1; min-height: 0; display: flex; }
 .opcao.regra[aria-pressed="true"] .desenho-borda { stroke: var(--on-acao); }
 .opcao.regra[aria-pressed="true"] .desenho-elemento { fill: var(--on-acao); opacity: 0.95; }
 .opcao.regra[aria-pressed="true"] .desenho-pedido { stroke: var(--on-acao); }
-/* revisao da 0.32.0: mais forte que .explica (que vem depois): a explicação usa a largura toda e guarda três linhas,
-   e a grade não pula ao passar o mouse. F8 (texto minimo de 13 px): a explicação mais longa (a da regra "cobre a
-   peça inteira") pede quatro linhas no cartão de 359 px (janela de 1280 para baixo); com 370 px ou mais, cabe em
-   três. Revisao da F8: a reserva de quatro linhas fica só no cartão estreito, e o largo guarda as três de antes */
+/* mais forte que .explica (que vem depois): a explicação usa a largura toda e guarda três linhas, e a grade não pula ao
+   passar o mouse. No texto de 13 px, a explicação mais longa (a da regra "cobre a peça inteira") pede quatro linhas no
+   cartão de 359 px (janela de 1280 para baixo); com 370 px ou mais, cabe em três. Por isso a reserva de quatro linhas
+   fica só no cartão estreito */
 .explica.explica-regra { margin: 0 0 8px; min-height: calc(3 * 1.45em); max-width: none; line-height: 1.45; }
 @container cartao-ds (max-width: 399px) {
   .explica.explica-regra { min-height: calc(4 * 1.45em); }
 }
 .explica.lendo { color: var(--text); }
-/* decisao do Duda em 11/12: o limite da imagem e do grafismo soltos, acima da explicacao */
+/* o limite da imagem e do grafismo soltos, acima da explicacao */
 .bloco-ds .nota-parte-solta { margin: 0 0 6px; max-width: none; font-size: var(--t-12); }
 .resumo > .nota.legenda-design { margin: -12px 0 14px; color: var(--text2); font-size: var(--t-12); }
 .bloco-ancora {
@@ -1161,7 +1160,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .ponto[aria-pressed="true"]::after { background: var(--accent); opacity: 1; transform: scale(1.4); }
 .ponto:hover:not(:disabled)::after { opacity: 0.8; }
 .ponto:disabled { cursor: default; }
-/* 0.15.0: a ancora sugerida pelo KV, tracejada como as outras sugestoes (so o clique do DA grava) */
+/* a ancora sugerida pelo KV, tracejada como as outras sugestoes (so o clique do DA grava) */
 .ponto.sugerido { outline: 1.5px dashed var(--accent); outline-offset: -3px; }
 .ponto.sugerido::after { background: var(--accent); opacity: 0.7; }
 /* o anel de foco do teclado vence o tracejado enquanto a celula tem foco */
@@ -1173,31 +1172,30 @@ main { flex: 1; min-height: 0; display: flex; }
 .vazio-design { border: 1px dashed var(--stroke-forte); border-radius: var(--raio-g); background: var(--card); padding: 20px; display: grid; gap: 8px; justify-items: start; }
 .vazio-titulo { font-weight: 600; }
 
-/* ---------------------------------------------------------------- passo 2: escolhas (M7a, fatia 3) */
+/* ---------------------------------------------------------------- passo 2: escolhas */
 .passo-funcoes { grid-template-columns: 300px minmax(0, 1fr) 340px; }
 .arvore li.pasta > button .nome { font-weight: 600; }
 .arvore button.falta .funcao { color: var(--warn); }
 .arvore button.falta .funcao::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--warn); vertical-align: 0; }
 .arvore button.propria:not([aria-current="true"], [aria-pressed="true"]) .funcao { color: var(--text3); }
-/* o nome da funcao na cor da classe, como no mockup; na camada escolhida fica o branco sobre o azul */
+/* o nome da funcao na cor da classe; na camada escolhida fica o branco sobre o azul */
 .arvore button[data-classe]:not([aria-current="true"], [aria-pressed="true"]):not(.falta) .funcao { color: var(--cor-classe); }
 .arvore button:is([aria-current="true"], [aria-pressed="true"]).falta .funcao { color: var(--on-acao); }
 .arvore button:is([aria-current="true"], [aria-pressed="true"]).falta .funcao::before { background: var(--on-acao); }
 .estado-funcao { color: var(--text2); padding: 12px 2px; border-top: 1px solid var(--sep); }
 .classe-funcao { margin-bottom: 12px; }
-/* F5 (S10): a explicacao da funcao num lugar fixo em cima da grade, como a das regras de Tamanho */
+/* a explicacao da funcao num lugar fixo em cima da grade, como a das regras de Tamanho */
 .grade-funcoes { padding-top: 4px; }
 .explica-funcao {
   display: grid; margin: 0 0 14px; padding: 8px 10px; border: 1px dashed var(--stroke-forte); border-radius: 9px;
   color: var(--text2); font-size: var(--t-12); line-height: 1.45;
 }
-/* F5: todas as linhas ficam empilhadas no mesmo lugar e so uma aparece. A caixa tem a altura da mais
-   longa na largura de agora, e a grade embaixo nao se mexe. Vazia, a caixa e so o fio tracejado; com a explicacao, o
-   fundo cinza */
+/* todas as linhas ficam empilhadas no mesmo lugar e so uma aparece. A caixa tem a altura da mais longa na largura de
+   agora, e a grade embaixo nao se mexe. Vazia, a caixa e so o fio tracejado; com a explicacao, o fundo cinza */
 .explica-linha { grid-area: 1 / 1; margin: 0; visibility: hidden; }
 .explica-linha.atual { visibility: visible; }
 .explica-funcao.lendo { border-color: transparent; background: var(--track); color: var(--text); }
-/* F5 (2.1): o resto das funcoes atras de um botao, a um clique; o numero diz quantas ha atras */
+/* o resto das funcoes atras de um botao, a um clique; o numero diz quantas ha atras */
 .abrir-outras {
   display: flex; align-items: center; gap: 8px; width: 100%; height: 34px; margin: 2px 0 10px; padding: 0 10px;
   border: 0; border-radius: 9px; background: var(--chip); color: var(--text); font-size: var(--t-13); font-weight: 500;
@@ -1211,7 +1209,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .abrir-outras[aria-expanded="true"]::after { transform: translateY(3px) rotate(-135deg); }
 .abrir-outras-conta { margin-left: -4px; color: var(--text2); font-weight: 400; font-variant-numeric: tabular-nums; }
 .outras-funcoes { animation: surgir 0.2s var(--curva) both; }
-/* F5 (2.5): os nomes das camadas escolhidas juntas, em texto corrido, e a saida logo embaixo */
+/* os nomes das camadas escolhidas juntas, em texto corrido, e a saida logo embaixo */
 .nomes-escolhidas { margin: -6px 0 4px; overflow-wrap: anywhere; }
 .nota-varias { margin: 0 0 14px; font-size: var(--t-12); }
 .classe-funcao .subtitulo { color: var(--text2); font-size: var(--t-12); font-weight: 600; margin: 2px 2px 6px; }
@@ -1262,7 +1260,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .erro-campo { color: var(--bad); font-size: var(--t-12); }
 .tirar { margin-top: 4px; }
 
-/* M7c, S4: a sugestao do Claude ao lado da funcao. Borda tracejada: e sugestao, nunca valor, ate o clique em Usar */
+/* a sugestao do Claude ao lado da funcao. Borda tracejada: e sugestao, nunca valor, ate o clique em Usar */
 .sugestao {
   display: grid;
   gap: 6px;
@@ -1305,7 +1303,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .chegaram .botao { flex: none; height: 28px; padding: 0 14px; font-size: var(--t-12); }
 
 /* camadas marcadas no KV e o ponto da ancora, no mundo do palco */
-/* F5 (2.4): a camada sob o mouse, fora das escolhidas, fica com a marca tracejada */
+/* a camada sob o mouse, fora das escolhidas, fica com a marca tracejada */
 .area-palco.passando .marca-peca { outline-style: dashed; background: color-mix(in srgb, var(--accent) 6%, transparent); animation: none; }
 .marca-peca {
   position: absolute;
@@ -1336,7 +1334,7 @@ main { flex: 1; min-height: 0; display: flex; }
 /* ---------------------------------------------------------------- passo 4: trilho de composicoes */
 /* a linha unica na altura do passo, nunca pelo conteudo: a mesa (palco e barra de edicao) cabe entre o topo e o rodape */
 .passo-pecas { display: grid; grid-template-columns: 264px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
-/* 0.9.2 (A1): sem familia, o passo explica o que falta e leva ao passo certo; trilho, controles e palco saem */
+/* sem familia, o passo explica o que falta e leva ao passo certo; trilho, controles e palco saem */
 .segmentos:empty, .miniaturas:empty { display: none; }
 .passo-pecas.esperando { grid-template-columns: minmax(0, 1fr); }
 .passo-pecas.esperando .trilho, .passo-pecas.esperando .mesa > :not(.espera) { display: none; }
@@ -1435,7 +1433,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .mini-medidas { font-weight: 600; font-size: var(--t-13); overflow-wrap: anywhere; }
 .mini-arquivos { color: var(--text2); font-size: var(--t-12); white-space: nowrap; }
 .mini-selo { margin-top: 6px; }
-/* a familia que ganhou ou perdeu formatos desde que o DA mexeu nela (revisao do M7b, fase A) */
+/* a familia que ganhou ou perdeu formatos desde que o DA mexeu nela */
 .mini-mudou { display: flex; align-items: baseline; gap: 6px; margin-top: 4px; color: var(--warn); font-size: var(--t-12); }
 .mini-mudou::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--warn); transform: translateY(-1px); }
 
@@ -1451,8 +1449,8 @@ main { flex: 1; min-height: 0; display: flex; }
   border-bottom: 1px solid var(--sep);
   flex: none;
 }
-/* nas Funcoes e no Design system, a faixa "Mestre do KV" e uma pilula sobre a mesa pontilhada, na mesma altura de
-   antes (o palco nao muda de tamanho) */
+/* nas Funcoes e no Design system, a faixa "Mestre do KV" e uma pilula sobre a mesa pontilhada, na altura da barra de
+   cima das Familias (o palco nao muda de tamanho) */
 .passo-funcoes .mesa, .passo-design .mesa {
   background-color: var(--stage); background-image: radial-gradient(var(--dot) 1px, transparent 1.3px); background-size: 20px 20px;
 }
@@ -1473,8 +1471,8 @@ main { flex: 1; min-height: 0; display: flex; }
 .passo-funcoes .mesa-topo .selo, .passo-design .mesa-topo .selo { height: 22px; padding: 0 10px; color: var(--text); background: var(--chip); }
 .passo-funcoes .mesa-topo .selo::before, .passo-design .mesa-topo .selo::before { background: var(--accent); opacity: 1; }
 .passo-funcoes .mesa-topo .medida, .passo-design .mesa-topo .medida { font-size: var(--t-12); }
-/* revisao da F5: a legenda do KV nas Funcoes ensina a passar o mouse num nome. Na janela estreita ela quebra em duas
-   linhas e a pilula cresce, em vez de cortar a frase com reticencias */
+/* a legenda do KV nas Funcoes ensina a passar o mouse num nome. Na janela estreita ela quebra em duas linhas e a pilula
+   cresce, em vez de cortar a frase com reticencias */
 .passo-funcoes .mesa-topo { height: auto; min-height: 32px; padding-block: 4px; }
 .passo-funcoes .mesa-topo .medida { white-space: normal; line-height: 1.35; }
 /* nas Familias, a barra de cima e o cabecalho ficam no fundo da tela, e o palco na mesa */
@@ -1483,7 +1481,8 @@ main { flex: 1; min-height: 0; display: flex; }
 .nome-palco { font-weight: 600; font-size: var(--t-14); letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
 .medida { color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1000 auto; }
 .controles { margin-left: auto; display: flex; align-items: center; gap: 2px; padding: 2px; flex: none; background: var(--track); border-radius: 8px; }
-/* o peso da letra fica o de antes: a barra de edicao foi medida com ele (a 1024 px os botoes cabem numa linha so) */
+/* sem o peso 500 do .botao: a barra de edicao foi medida com a letra no peso normal (a 1024 px os
+   botoes cabem numa linha so) */
 .botao-vista { height: 28px; padding: 0 10px; font-size: var(--t-12); border-color: var(--stroke-forte); }
 .botao-icone { width: 28px; padding: 0; }
 /* o botao ligado fora de um trilho: o tom azul claro com o anel */
@@ -1496,8 +1495,8 @@ main { flex: 1; min-height: 0; display: flex; }
 .controles .botao-vista[aria-pressed="true"] { background: var(--seg); box-shadow: var(--seg-sh); font-weight: 600; }
 .controles .botao-vista[aria-pressed="false"] { color: var(--text3); }
 .controles .controles-divisor { margin: 0 3px; background: var(--stroke-forte); }
-/* decisao 199 (0.10.0): o cabecalho da familia diz o arquivo que o DA edita e quantos seguem o layout dele. As fichas
-   "Arquivo desta familia" sairam: o palco e so do arquivo de edicao */
+/* decisao 199: o cabecalho da familia diz o arquivo que o DA edita e quantos seguem o layout dele. O palco
+   e so do arquivo de edicao */
 .cabecalho-familia {
   display: flex;
   flex-wrap: wrap;
@@ -1509,8 +1508,8 @@ main { flex: 1; min-height: 0; display: flex; }
   border-bottom: 1px solid var(--sep);
   flex: none;
 }
-/* F8 (texto minimo de 13 px): a frase quebra dentro dela e os botoes ficam juntos a direita, numa linha so (o palco
-   nao perde a altura de uma segunda fileira de botoes) */
+/* a frase quebra dentro dela e os botoes ficam juntos a direita, numa linha so (o palco nao perde a altura de uma
+   segunda fileira de botoes) */
 .cabecalho-texto { color: var(--text3); font-size: var(--t-13); flex: 1 1 200px; min-width: 0; }
 .trocar-arquivo > summary, .copiar-layout > summary { white-space: nowrap; }
 .cabecalho-arquivo { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -1541,7 +1540,7 @@ main { flex: 1; min-height: 0; display: flex; }
   z-index: 5;
   display: grid;
   gap: 6px;
-  /* revisao da 0.10.0: a lista nunca passa da borda direita da janela; o nome e o giro quebram linha */
+  /* a lista nunca passa da borda direita da janela; o nome e o giro quebram linha */
   width: min(340px, calc(100vw - 32px));
   padding: 12px;
   border: 0;
@@ -1597,8 +1596,8 @@ main { flex: 1; min-height: 0; display: flex; }
    baixo do rodape */
 .mesa-corpo { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr); }
 .mesa-palco { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
-/* 0.13.0 (P5): o palco das Familias num quadro de raio 14 com a mesa em volta, como no mockup 03. A margem fica por
-   fora do palco: a escala do Ajustar mede o palco e ja encolhe com ela */
+/* o palco das Familias num quadro de raio 14 com a mesa em volta. A margem fica por fora do palco: a escala do Ajustar
+   mede o palco e ja encolhe com ela */
 .passo-pecas #palco { margin: 14px 16px 8px; border-radius: var(--raio-g); }
 @media (max-height: 800px) { .passo-pecas #palco { margin: 8px 12px 4px; } }
 .variante-palco {
@@ -1616,9 +1615,9 @@ main { flex: 1; min-height: 0; display: flex; }
 .var-palco-aviso { display: inline-flex; align-items: baseline; gap: 6px; color: var(--badge); font-size: var(--t-12); }
 .var-palco-aviso::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; transform: translateY(-1px); }
 .var-palco-aviso.forte { color: var(--bad); }
-/* M7b, D5: a decisao do DA e informacao, nunca alerta: a tinta neutra, com o valor a vista */
+/* a decisao do DA e informacao, nunca alerta: a tinta neutra, com o valor a vista */
 .var-palco-aviso.do-da { color: var(--text2); }
-/* 0.9.6: o aviso que o DA aceitou ao confirmar a familia: tinta neutra, nunca o vermelho de erro */
+/* o aviso que o DA aceitou ao confirmar a familia: tinta neutra, nunca o vermelho de erro */
 .var-palco-aviso.aceito { color: var(--text2); }
 .galeria {
   width: 300px;
@@ -1628,15 +1627,15 @@ main { flex: 1; min-height: 0; display: flex; }
   background: var(--panel);
   border-left: 1px solid var(--sep);
 }
-/* F8 (texto minimo de 13 px): menos respiro no topo e nas linhas do texto, para as quatro versoes seguirem inteiras
-   com a oferta aberta na janela de 1440 x 900 */
+/* menos respiro no topo e nas linhas do texto, para as quatro versoes seguirem inteiras com a oferta
+   aberta na janela de 1440 x 900 */
 .galeria-topo { padding: 12px 16px 8px; flex: none; }
 .galeria-topo h2 { font-size: var(--t-15); font-weight: 600; letter-spacing: -0.01em; margin-bottom: 4px; }
 .motivo-galeria { color: var(--text2); font-size: var(--t-12); line-height: 1.35; margin-bottom: 6px; text-wrap: pretty; }
 .motivo-galeria:empty { display: none; }
 .galeria-topo .nota { font-size: var(--t-12); line-height: 1.35; color: var(--text3); text-wrap: pretty; }
-/* F7 (4.11, "Duas por linha"): os cartoes das versoes lado a lado, dois por linha, para as quatro versoes caberem juntas
-   a vista. A galeria continua com 300 px; a ordem dos cartoes (e dos filhos de cada um) e a de antes */
+/* os cartoes das versoes lado a lado, dois por linha, para as quatro versoes caberem juntas a
+   vista nos 300 px da galeria */
 .variantes {
   flex: 1;
   min-height: 0;
@@ -1678,8 +1677,8 @@ main { flex: 1; min-height: 0; display: flex; }
 }
 .variante:hover { box-shadow: 0 0 0 1px var(--text2); }
 .variante:active { transform: scale(0.99); }
-/* revisao da F7: o anel de foco por dentro do cartao; a lista rola e tem 2 px de folga em cima, e o anel de fora (4 px)
-   ficava cortado nas versoes 1 e 2 */
+/* o anel de foco por dentro do cartao; a lista rola e tem 2 px de folga em cima, e o anel de fora (4 px) ficaria
+   cortado nas versoes 1 e 2 */
 .variante:focus-visible { outline-offset: -2px; }
 .variante[aria-selected="true"] { box-shadow: 0 0 0 2px var(--accent); }
 .variante[aria-selected="true"]::after { content: "\2713" / ""; border-color: var(--acao); background: var(--acao); }
@@ -1687,7 +1686,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .variante[aria-disabled="true"] { opacity: 0.55; cursor: default; }
 .variante[aria-disabled="true"]:hover { box-shadow: 0 0 0 1px var(--stroke); }
 .variante[aria-disabled="true"]:active { transform: none; }
-/* F7 (4.11): o quadro abraca a miniatura (ate 104 x 96 px, ou 104 x 72 na janela de ate 740 px de altura; tela.js, MINI_VARIANTE),
+/* o quadro abraca a miniatura (ate 104 x 96 px, ou 104 x 72 na janela de ate 740 px de altura; tela.js, MINI_VARIANTE),
    com 4 px em volta: a peca em pe fica com o quadro alto, a faixa deitada com o quadro baixo, e nenhuma e cortada */
 .var-quadro { display: grid; place-items: center; min-height: 32px; padding: 4px; border-radius: 7px; background: var(--stage); overflow: hidden; }
 /* decisao 219: as ofertas dos apagados de outra familia, abaixo dos cartoes, no molde do cartao da versao */
@@ -1703,8 +1702,8 @@ main { flex: 1; min-height: 0; display: flex; }
 }
 .ofertas[hidden] { display: none; }
 .ofertas-titulo { font-size: var(--t-13); font-weight: 600; color: var(--text); padding: 0 4px; }
-/* F7 (4.11): a oferta e um item so e fica na largura inteira, abaixo dos cartoes: a miniatura na mesma medida da do
-   cartao (tela.js, caixaMiniVariante), a esquerda, e a frase com o botao ao lado */
+/* a oferta e um item so e fica na largura inteira, abaixo dos cartoes: a miniatura na mesma medida da do cartao
+   (tela.js, caixaMiniVariante), a esquerda, e a frase com o botao ao lado */
 .oferta {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -1732,7 +1731,7 @@ main { flex: 1; min-height: 0; display: flex; }
   overflow: hidden;
 }
 .var-marcas { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; min-width: 0; }
-/* F7 (4.11): no cartao estreito, a marca longa termina em reticencias; o texto inteiro fica no title dela */
+/* no cartao estreito, a marca longa termina em reticencias; o texto inteiro fica no title dela */
 .var-marcas .marca-aviso { max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: inline-block; line-height: 18px; }
 .marca-aviso {
   display: inline-flex;
@@ -1749,7 +1748,7 @@ main { flex: 1; min-height: 0; display: flex; }
 }
 .marca-aviso.forte { background: var(--bad-bg); color: var(--bad); }
 .marca-aviso.do-da { background: var(--chip); color: var(--text); }
-/* 0.9.6: o aviso aceito pelo DA na familia confirmada, sem cor de erro */
+/* o aviso aceito pelo DA na familia confirmada, sem cor de erro */
 .marca-aviso.aceito { border-color: var(--stroke-forte); background: transparent; color: var(--text2); font-weight: 500; }
 
 /* selos: discretos, texto em minuscula, um so acento para a proposta */
@@ -1794,11 +1793,13 @@ main { flex: 1; min-height: 0; display: flex; }
 .peca { position: absolute; display: block; }
 img.peca { user-select: none; pointer-events: none; }
 .peca.sem-imagem { outline: 1px dashed #63636b; background: rgba(24, 24, 27, 0.04); }
+/* Linhas do DA: o texto editado nunca quebra sozinho; a caixa cresce ate a linha mais longa (white-space: pre, como o
+   texto do KV), em volta da ancora do texto (medirTexto) */
 .texto { white-space: pre; }
 .texto .linha { display: block; position: relative; white-space: pre; }
 .texto .linha .marco { display: inline-block; width: 0; height: 0; vertical-align: baseline; }
 .texto.sem-fonte .trecho { font-family: var(--fonte); }
-/* 0.9.4: o texto escrito no palco. O campo fica fora do .mundo, em px da tela; o texto do palco some embaixo dele */
+/* o texto escrito no palco. O campo fica fora do .mundo, em px da tela; o texto do palco some embaixo dele */
 .texto-no-palco {
   position: absolute; z-index: 3; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent;
   resize: none; overflow: hidden; white-space: pre; overflow-wrap: normal; font-kerning: normal;
@@ -1812,20 +1813,20 @@ img.peca { user-select: none; pointer-events: none; }
 #palco .recorte.em-escrita .texto { visibility: hidden; }
 #palco .rotulo.em-escrita, #palco .rotulo.em-escrita .etiqueta { pointer-events: none; }
 #palco .rotulo.em-escrita .alca { display: none; }
-/* revisao 0.9.4: o contorno do campo passava por cima da etiqueta e parecia risca-la. O nome do elemento segue no
-   aria-label do campo e na linha "Escolhido" */
+/* o contorno do campo passa por cima da etiqueta e parece risca-la, por isso ela some enquanto o DA escreve. O nome do
+   elemento segue no aria-label do campo e na linha "Escolhido" */
 #palco .rotulo.em-escrita .etiqueta { visibility: hidden; }
 @media (prefers-reduced-motion: no-preference) { .texto-no-palco { transition: outline-color 0.2s var(--curva); } }
 .peca.fantasma { opacity: 0.35; }
 /* o papel atras da peca e sempre branco (--papel): no tema escuro, so a mesa em volta escurece */
 .quadro-fundo { position: absolute; background: var(--papel); box-shadow: var(--paper); }
-/* 0.13.0 (P1): a sangria. O tom do mockup (--bleed) por cima da mesa (--fora); sobre a mesa vazia a cor e a do mockup
-   nos dois temas, e a parte da peca fora do formato continua apagada. A peca embaixo nunca muda */
+/* a sangria: o tom azulado (--bleed) por cima da cor da mesa (--fora), que apaga a parte da peca fora do formato. Na
+   mesa vazia so o tom azulado aparece, porque o --fora tem a cor dela. A peca embaixo nunca muda */
 .fora { position: absolute; background: linear-gradient(var(--bleed), var(--bleed)), var(--fora); pointer-events: none; }
-/* o tracejado em volta da sangria: a borda de fora da caixa da escala, que tem a medida do mundo na tela. Fica por
-   fora da caixa, sem cobrir a peca e sem entrar no clique. Revisao da 0.13.0: so nos lados em que a peca passa do
-   formato (data-sangria); no lado em que o mundo e o formato coincidem, so o fio da moldura. No ::before, que pinta
-   antes do mundo: a etiqueta que passa da borda fica por cima do traco */
+/* o tracejado em volta da sangria: a borda de fora da caixa da escala, que tem a medida do mundo na tela. Fica por fora
+   da caixa, sem cobrir a peca e sem entrar no clique. So nos lados em que a peca passa do formato (data-sangria); no
+   lado em que o mundo e o formato coincidem, so o fio da moldura. No ::before, que pinta antes do mundo: a etiqueta que
+   passa da borda fica por cima do traco */
 .escala.com-sangria::before {
   content: ""; position: absolute; inset: -1.5px; border: 0 dashed var(--bleed-stroke); pointer-events: none;
 }
@@ -1834,18 +1835,18 @@ img.peca { user-select: none; pointer-events: none; }
 .escala[data-sangria~="esquerda"]::before { border-left-width: 1.5px; }
 .escala[data-sangria~="direita"]::before { border-right-width: 1.5px; }
 .limpo .escala.com-sangria::before { display: none; }
-/* F1 (4.1): enquadrada a peca, o tracejado da sangria sai (a caixa tem a medida da peca), e o que passa da borda fica
-   cortado pela beira do palco, sem rolagem */
+/* enquadrada a peca, o tracejado da sangria sai (a caixa tem a medida da peca), e o que passa da borda fica cortado
+   pela beira do palco, sem rolagem */
 .escala.na-peca::before { display: none; }
 .area-palco.enquadra-peca { overflow: clip; }
-/* F1 (4.4): a faixa no meio do palco enquanto a previa nao chega */
+/* a faixa no meio do palco enquanto a previa nao chega */
 .espera-palco {
   position: absolute; inset: 0; margin: auto; width: fit-content; height: fit-content; max-width: 80%;
   display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 18px;
   background: var(--seg); color: var(--text); border-radius: 10px; box-shadow: var(--seg-sh); text-align: center;
 }
 .espera-palco[hidden] { display: none; }
-/* revisao da F1: enquanto a previa nova monta, o desenho de antes fica apagado, para nao passar pelo arquivo novo */
+/* enquanto a previa nova monta, o desenho de antes fica apagado, para nao passar pelo arquivo novo */
 .area-palco.montando > .escala, .area-palco.montando > .aviso-apoio { opacity: 0.25; }
 .espera-palco p { margin: 0; font-size: var(--t-13); }
 .espera-palco[data-tipo="erro"] p { color: var(--bad); font-weight: 600; }
@@ -1873,14 +1874,14 @@ img.peca { user-select: none; pointer-events: none; }
   border-radius: 5px 5px 5px 0;
   white-space: nowrap;
 }
-/* 0.13.0 (P5): o ponto da cor da classe na etiqueta (mockup 03); na etiqueta cheia de azul ele fica branco */
+/* o ponto da cor da classe na etiqueta; na etiqueta cheia de azul ele fica branco */
 .rotulo .etiqueta[data-classe]::before {
   content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%;
   background: var(--cor-classe); vertical-align: 1px;
 }
 .rotulo.destaque .etiqueta[data-classe]::before, .rotulo.selecionado .etiqueta[data-classe]::before { background: var(--on-acao); }
 .rotulo .etiqueta.pela-direita { left: auto; right: 0; transform-origin: 100% 0; border-radius: 5px 5px 0 5px; }
-/* revisao do 0.9.2 (M2): a etiqueta que cobriria outra sai da vista; a do escolhido sempre aparece */
+/* a etiqueta que cobriria outra sai da vista; a do escolhido sempre aparece */
 .rotulo .etiqueta.etiqueta-encoberta { visibility: hidden; }
 .rotulo.selecionado .etiqueta.etiqueta-encoberta, .rotulo.destaque .etiqueta.etiqueta-encoberta { visibility: visible; }
 .rotulo.fantasma {
@@ -1893,7 +1894,7 @@ img.peca { user-select: none; pointer-events: none; }
 .rotulo.destaque .etiqueta { background: var(--acao); color: var(--on-acao); box-shadow: none; }
 .limpo .rotulo, .limpo .fora, .limpo .fantasma { display: none; }
 /* Nomes desligado: so as etiquetas saem; a caixa de cada elemento continua para o clique, e o escolhido mantem o nome */
-/* F1 (4.7): sem os nomes, a etiqueta aparece no elemento sob o mouse, no que tem o foco e no escolhido. Escondida pela
+/* sem os nomes, a etiqueta aparece no elemento sob o mouse, no que tem o foco e no escolhido. Escondida pela
    visibilidade, ela guarda a medida e o lugar (separarEtiquetas); a que so aparece no mouse nao pega o clique nem o
    arraste, que ficam com o elemento */
 .sem-nomes .rotulo:not(.selecionado):not(.no-grupo):not(.destaque) .etiqueta { pointer-events: none; }
@@ -1905,7 +1906,7 @@ img.peca { user-select: none; pointer-events: none; }
 @keyframes entrar { from { opacity: 0; } to { opacity: 1; } }
 @keyframes surgir { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 @keyframes subir { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-/* 0.9.2 (B1): o brilho do carregando anda por transform, nunca por background-position */
+/* o brilho do carregando anda por transform, nunca por background-position */
 @keyframes brilho { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 @keyframes vai-e-vem { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 .mini-palco.carregando::after, .ad-quadro.carregando::after, .final-caixa.carregando::after {
@@ -1928,28 +1929,25 @@ img.peca { user-select: none; pointer-events: none; }
   #confirmar-familia { height: 32px; }
   .cabecalho-familia { min-height: 38px; padding: 5px 16px; }
   .mini-quadro { height: 84px; }
-  /* F7 (4.11): saiu o quadro de 60 px, que cortava a miniatura de 64 (a peca mais estreita que 1,375:1). O quadro
-     abraca a miniatura: 72 px de altura na janela de ate 740 px (tela.js, MINI_VARIANTE); a frase fica em ate
-     duas linhas, como nas outras janelas */
+  /* o quadro abraca a miniatura: 72 px de altura na janela de ate 740 px (tela.js, MINI_VARIANTE). Um quadro de altura
+     fixa cortaria a miniatura mais alta que ele. A frase fica em ate duas linhas, como nas outras janelas */
   .galeria-topo { padding: 10px 16px 8px; }
   .motivo-galeria { margin-bottom: 4px; }
   .variante-palco { padding: 6px 16px; }
   .lido-grade, .resumo { padding-top: 20px; }
 }
-/* revisao da 0.13.0: no rodape a frase do rascunho cabe ate 1100 px (a 1280 sobra espaco, como no mockup); o ponto
-   fica so na janela estreita */
+/* no rodape a frase do rascunho cabe ate 1100 px (a 1280 sobra espaco); o ponto fica so na janela estreita */
 @media (max-width: 1100px) {
-  /* 0.9.2 (B6): sem espaco para a frase, o estado do rascunho vira um ponto (desde a 0.13.0, no rodape, depois do
-     passo), com a frase no title */
+  /* sem espaco para a frase, o estado do rascunho vira um ponto no rodape, depois do passo, com a frase no title */
   .selo-leitura { flex: none; width: 8px; max-width: none; height: 8px; font-size: 0; border-radius: 50%; background: var(--text2); }
   .selo-leitura[data-estado="salvo"], .selo-leitura[data-estado="pronto"] { background: var(--ok-fill); }
 }
 @media (max-width: 1280px) {
-  /* revisao do 0.9.2: o erro do rascunho e as escolhas de outra leitura nunca viram so um ponto; a frase aparece numa
-     etiqueta de aviso (o resto no title), porque o DA precisa saber que nada grava. Revisao da 0.13.0: no rodape a
-     etiqueta tem a largura das duas linhas da frase inteira e nao encolhe; o grupo da esquerda so encolhe ate ela, e o
-     trilho dos passos sai (o "Passo N de 5" fica). Quem encolhe e o motivo ao lado do botao, que tem o title. Este
-     bloco vem depois do ponto (max-width 1100) para valer sobre ele */
+  /* o erro do rascunho e as escolhas de outra leitura nunca viram so um ponto; a frase aparece numa etiqueta de aviso
+     (o resto no title), porque o DA precisa saber que nada grava. No rodape a etiqueta tem a largura das duas linhas
+     da frase inteira e nao encolhe; o grupo da esquerda so encolhe ate ela, e o trilho dos passos sai (o "Passo N de
+     5" fica). Quem encolhe e o motivo ao lado do botao, que tem o title. Este bloco vem depois do ponto (max-width
+     1100) para valer sobre ele */
   .selo-leitura[data-estado="erro"], .selo-leitura[data-estado="outro_laudo"] {
     flex: none; width: min(360px, 36vw); height: auto; max-width: none; padding: 4px 10px;
     font-size: var(--t-12); line-height: 1.35; text-align: left; border-radius: var(--raio-p); background: var(--bad-bg);
@@ -1960,12 +1958,12 @@ img.peca { user-select: none; pointer-events: none; }
   .acoes-esquerda:has(> .selo-leitura[data-estado="erro"]) > .passos-trilho,
   .acoes-esquerda:has(> .selo-leitura[data-estado="outro_laudo"]) > .passos-trilho { display: none; }
   .passo-funcoes { grid-template-columns: 240px minmax(0, 1fr) 300px; }
-  /* a coluna das funcoes com 440 px: os tamanhos cabem em duas ou tres por linha ao lado da ancora */
+  /* a coluna do Design system com 440 px: os tamanhos cabem em quatro por linha, acima da ancora */
   .passo-design { grid-template-columns: 440px minmax(0, 1fr); }
   .passos button { padding: 0 10px 0 8px; }
 }
 
-/* ---------------------------------------------------------------- rascunho e confirmacao na janela (M7a, fatia 1) */
+/* ---------------------------------------------------------------- rascunho e confirmacao na janela */
 .selo-leitura[data-estado="salvando"] { color: var(--text2); }
 .selo-leitura[data-estado="erro"] { color: var(--bad); }
 .confirmacao {
@@ -1978,7 +1976,7 @@ img.peca { user-select: none; pointer-events: none; }
   box-shadow: var(--sombra-pop);
 }
 .confirmacao[open] { animation: subir 0.24s var(--curva); }
-/* revisao do 0.9.2: o que tira algo do job (remover) leva a cor de aviso no Confirmar */
+/* o que tira algo do job (remover) leva a cor de aviso no Confirmar */
 .botao-perigo, .botao-primario.botao-perigo { background: var(--perigo); border-color: var(--perigo); color: var(--on-acao); }
 .botao-primario.botao-perigo:hover:not(:disabled) {
   background: color-mix(in srgb, var(--perigo) 85%, black); border-color: color-mix(in srgb, var(--perigo) 85%, black);
@@ -1990,13 +1988,13 @@ img.peca { user-select: none; pointer-events: none; }
 /* as duas respostas com o mesmo peso: nenhuma vem marcada nem em destaque (decisoes-v1.md, 159) */
 .confirmacao-acoes { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 
-/* ---------------------------------------------------------------- edicao por familia (M7a, fatia 4) */
+/* ---------------------------------------------------------------- edicao por familia */
 .rotulo.editavel { pointer-events: auto; cursor: grab; touch-action: none; transition: border-color 0.2s var(--curva); }
 .rotulo.editavel.de-conteudo { z-index: 1; }
 .rotulo.editavel:hover { border-color: var(--accent); }
 .rotulo.editavel.arrastando { cursor: grabbing; will-change: transform; }
-/* revisao 2 da fase D: a etiqueta de quem nao esta escolhido escolhe com o clique (o arraste nela desenha o retangulo);
-   a mao de arrastar fica so na etiqueta do escolhido, que anda por ela */
+/* a etiqueta de quem nao esta escolhido escolhe com o clique (o arraste nela desenha o retangulo); a mao de arrastar
+   fica so na etiqueta do escolhido, que anda por ela */
 .rotulo.editavel .etiqueta { cursor: pointer; }
 .rotulo.editavel.selecionado .etiqueta { cursor: grab; }
 .rotulo.editavel.arrastando .etiqueta { cursor: grabbing; }
@@ -2012,8 +2010,8 @@ img.peca { user-select: none; pointer-events: none; }
 /* a barrinha fica no meio da borda, onde a etiqueta de um elemento de dentro (o copo dentro do circulo) pode cair: as
    alcas do escolhido ficam por cima das etiquetas dos outros */
 .rotulo.selecionado .alca { z-index: 2; }
-/* o grupo (M7b, D1): cada escolhido com a borda do acento e a etiqueta clara; uma caixa so em volta de todos, com os
-   cantos para mudar o tamanho juntos. O retangulo de selecao e so desenho */
+/* o grupo: cada escolhido com a borda do acento e a etiqueta clara; uma caixa so em volta de todos, com os cantos para
+   mudar o tamanho juntos. O retangulo de selecao e so desenho */
 .rotulo.no-grupo { border-style: solid; }
 .rotulo.no-grupo .etiqueta { background: var(--float); color: var(--link); box-shadow: 0 0 0 1.5px var(--accent); }
 .caixa-grupo {
@@ -2035,17 +2033,14 @@ img.peca { user-select: none; pointer-events: none; }
 }
 .recorte { will-change: auto; }
 .guia { position: absolute; background: var(--accent); opacity: 0.75; pointer-events: none; animation: entrar 0.12s var(--curva); }
-/* Linhas do DA (0.9.4): o texto editado nunca quebra sozinho; a caixa cresce ate a linha mais longa (white-space: pre,
-   como o texto do KV), em volta da ancora do texto (medirTexto) */
 .selo-confirmada { background: var(--ok-bg); color: var(--ok); }
 .selo-confirmada::before { background: var(--ok-fill); opacity: 1; }
-/* melhoria t4: a barra e uma grade de quatro linhas, uma embaixo da outra e todas no mesmo eixo (o respiro de 16 px
-   dos lados): 1) os botoes do elemento, em blocos nomeados (.barra-bloco); 2) Alinhar pela, sempre numa linha propria;
-   3) o nome do escolhido (o grupo pelos nomes curtos, inteiro) com "Como editar" na ponta direita; 4) a frase da
-   ultima mudanca. Antes (revisao 1 da fase D) as linhas 1 e 2 dividiam uma linha quando cabiam e a 2 encostava a
-   direita: os botoes nao se alinhavam entre si. O Duda prefere a grade e aceita o palco um pouco mais baixo. As
-   linhas ficam reservadas: escolher um elemento ou a frase que some nunca mudam a altura da barra, e o palco nao pula
-   embaixo do mouse */
+/* decisao 210: a barra e uma grade de quatro linhas, uma embaixo da outra e todas no mesmo eixo (o respiro de 16 px dos
+   lados): 1) os botoes do elemento, em blocos nomeados (.barra-bloco); 2) Posicao, sempre numa linha propria; 3) o nome
+   do escolhido (o grupo pelos nomes curtos, inteiro) com "Como editar" na ponta direita; 4) a frase da ultima mudanca.
+   Com as linhas 1 e 2 numa so, os botoes nao se alinham entre si, e o alinhamento vale mais que a altura de palco que a
+   grade ocupa. As linhas ficam reservadas: escolher um elemento ou a frase que some nunca mudam a altura da barra, e o
+   palco nao pula embaixo do mouse */
 .barra-edicao {
   display: flex;
   flex-direction: column;
@@ -2057,12 +2052,11 @@ img.peca { user-select: none; pointer-events: none; }
   flex: none;
   position: relative;
 }
-/* revisao 2 da fase D: a linha do nome leva "Como editar" no fim; a lista dos gestos abre por cima do palco, sem
-   mudar a altura da barra */
+/* a linha do nome leva "Como editar" no fim; a lista dos gestos abre por cima do palco, sem mudar a altura da barra */
 .linha-escolhido { order: 3; flex: none; min-width: 0; display: flex; align-items: center; gap: 12px; height: 18px; }
 .botao-ajuda {
   flex: none;
-  height: 24px; /* revisao do 0.9.2: alvo de 24 px */
+  height: 24px; /* o alvo de clique minimo (WCAG 2.5.8) */
   padding: 0;
   border: 0;
   background: none;
@@ -2079,7 +2073,7 @@ img.peca { user-select: none; pointer-events: none; }
   right: 16px;
   bottom: calc(100% + 8px);
   z-index: 3;
-  /* 0.20.0: 520 px (antes 440), para os tres gestos novos da decisao 222 caberem acima da barra na tela baixa */
+  /* 520 px, para os gestos da decisao 222 caberem acima da barra na tela baixa */
   width: min(520px, calc(100% - 32px));
   box-sizing: border-box;
   padding: 14px 16px 12px;
@@ -2092,7 +2086,7 @@ img.peca { user-select: none; pointer-events: none; }
 .ajuda-titulo { margin: 0 0 6px; font-weight: 600; color: var(--text); }
 .ajuda-lista { margin: 0 0 10px; padding-left: 18px; color: var(--text2); font-size: var(--t-12); line-height: 1.5; }
 .ajuda-lista li + li { margin-top: 4px; }
-/* F7 (4.9): as quatro dicas dos gestos sem botao ficam a vista; o resto, recolhido em Mais dicas */
+/* as quatro dicas dos gestos sem botao ficam a vista; o resto, recolhido em Mais dicas */
 .ajuda-mais { margin: -2px 0 10px; }
 .ajuda-mais > summary {
   display: inline-flex;
@@ -2113,7 +2107,8 @@ img.peca { user-select: none; pointer-events: none; }
 .ajuda-mais > summary:hover { color: var(--accent); }
 .ajuda-mais > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
 .ajuda-mais > .ajuda-lista { margin: 6px 0 0; overflow-y: auto; overscroll-behavior: contain; }
-/* o painel nunca passa do alto do palco (tela.js, medirAjuda): o que nao cabe rola dentro de Mais dicas */
+/* o painel abre acima da barra em toda janela, sem cobrir o proprio botao, e nunca passa do alto do palco (tela.js,
+   medirAjuda): o que nao cabe rola dentro de Mais dicas */
 .ajuda-painel { overflow-y: auto; }
 .elemento-escolhido {
   flex: 1 1 auto;
@@ -2126,37 +2121,37 @@ img.peca { user-select: none; pointer-events: none; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* melhoria t4: as linhas 1 e 2 sao fileiras de blocos. Dentro do bloco, 6 px entre os controles; entre dois blocos,
-   12 px ao todo: o gap de 6 px da fileira, a borda esquerda de 1 px do bloco seguinte (que faz as vezes do divisor,
-   no meio do espaco) e 5 px de folga depois dela. Os botoes tem borda propria, por isso a linha nao encosta neles
-   (revisao da t4: a primeira versao somava 12 + 1 + 12 e abria 25 px). Todos os controles tem 28 px de altura. O
-   ultimo bloco da linha 1 (Apagar) vai para a ponta direita */
+/* as linhas 1 e 2 sao fileiras de blocos. Dentro do bloco, 6 px entre os controles; entre dois blocos, 12 px ao
+   todo: o gap de 6 px da fileira, a borda esquerda de 1 px do bloco seguinte (que faz as vezes do divisor, no meio
+   do espaco) e 5 px de folga depois dela. Os botoes tem borda propria, por isso a linha nao encosta neles; com 12 px
+   de cada lado dela, o vao seria de 25 px. Todos os controles tem 28 px de altura. O ultimo bloco da linha 1
+   (Apagar) vai para a ponta direita */
 .barra-grupo { order: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .barra-edicao .barra-bloco { display: flex; align-items: center; gap: 6px; height: 28px; }
 .barra-edicao .barra-bloco + .barra-bloco { border-left: 1px solid var(--sep); padding-left: 5px; }
 .barra-grupo > .barra-bloco:last-child { margin-left: auto; }
 .barra-grupo .botao-vista:disabled, .barra-alinhar .botao-vista:disabled { cursor: not-allowed; color: var(--text2); background: var(--chip); border-color: transparent; }
 .barra-grupo .botao-vista:disabled svg, .barra-alinhar .botao-vista:disabled svg { opacity: 0.6; }
-/* 0.9.2 (M3): sem nada escolhido, so Desfazer, Escolher vários e a frase ficam a vista. Os outros guardam o lugar
-   (visibility), para a barra nunca mudar de altura e o palco nao pular embaixo do mouse ao escolher. Desde a melhoria
-   t4 o que some sao os blocos inteiros que nao sao os de Desfazer e Escolher vários */
+/* sem nada escolhido, so Desfazer, Escolher vários e a frase ficam a vista. Os outros guardam o lugar (visibility),
+   para a barra nunca mudar de altura e o palco nao pular embaixo do mouse ao escolher. O que some sao os blocos
+   inteiros que nao sao os de Desfazer e Escolher vários */
 .barra-edicao.sem-escolha .barra-grupo > .barra-bloco:not(:has(#ed-varios)):not(:has(#ed-desfazer)), .barra-edicao.sem-escolha .barra-alinhar { visibility: hidden; }
 .barra-edicao.sem-escolha .elemento-escolhido { color: var(--text); font-weight: 500; }
-/* F7 (4.8): com um escolhido, o bloco Texto so aparece no elemento de texto (com-texto, posto pela tela); no grupo,
-   o Apagar sai da vista e guarda o lugar na ponta. A altura da barra nao muda: a linha 1 continua com 28 px */
+/* com um escolhido, o bloco Texto so aparece no elemento de texto (com-texto, posto pela tela); no grupo, o Apagar sai
+   da vista e guarda o lugar na ponta. A altura da barra nao muda: a linha 1 continua com 28 px */
 .barra-edicao:not(.sem-escolha):not(.com-texto) .bloco-texto { display: none; }
 .barra-edicao.em-grupo .bloco-apagar { visibility: hidden; }
 /* o nome de cada bloco a vista (Tamanho, Texto e Posicao), antes dos controles dele: o titulo do bloco, em peso 600 e
    na tinta do texto, para nunca ler como um botao desligado (esses ficam no cinza da tinta 2, no fundo do chip) */
 .barra-edicao .bloco-nome { flex: none; white-space: nowrap; margin-right: 2px; font-weight: 600; color: var(--text); }
-/* F7 (4.8): o "pela" antes de Margem e Area segura: o par diz por onde os botoes de Posicao alinham */
+/* o "pela" antes de Margem e Area segura: o par diz por onde os botoes de Posicao alinham */
 .barra-pela { flex: none; color: var(--text2); font-size: var(--t-12); white-space: nowrap; }
-/* F7 (4.8): Diminuir e Aumentar com o sinal do zoom (o nome no aria-label, a dica no title); 28 px em toda largura */
+/* Diminuir e Aumentar com o sinal do zoom (o nome no aria-label, a dica no title); 28 px em toda largura */
 .barra-grupo .botao-vista.botao-sinal { width: 28px; padding: 0; justify-content: center; }
 .barra-grupo .botao-sinal svg { width: 16px; height: 16px; flex: none; }
-/* F7 (4.8): a Area segura desligada (a familia sem area segura na folha) tem cara de desligada, e nao de opcao nao
-   escolhida do par: sem o fundo do trilho, com a borda tracejada e o cursor de proibido. O motivo fica no title. A
-   tinta 2 sobre o fundo da barra passa de 4,5:1 nos dois temas */
+/* a Area segura desligada (a familia sem area segura na folha) tem cara de desligada, e nao de opcao nao escolhida do
+   par: sem o fundo do trilho, com a borda tracejada e o cursor de proibido. O motivo fica no title. A tinta 2 sobre o
+   fundo da barra passa de 4,5:1 nos dois temas */
 .barra-alinhar .segmentado .botao-vista:disabled { background: transparent; border: 1px dashed var(--borda-campo); color: var(--text2); cursor: not-allowed; }
 /* decisao 222: a largura e a altura do escolhido esticado, na linha do nome (antes de Como editar). Sempre no DOM; vazia,
    so some da vista (visibility), e a linha nunca muda de altura. O nome encolhe primeiro (reticencias) */
@@ -2189,8 +2184,8 @@ img.peca { user-select: none; pointer-events: none; }
 .botao-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
 .botao-apagar:not(:disabled) { color: var(--bad); }
 .botao-apagar:not(:disabled):hover { border-color: var(--bad); }
-/* o tamanho por numero (M7b, D3): o rotulo, o campo com o % colado e o Aplicar, juntos depois de Aumentar no bloco
-   Tamanho; sem margens proprias (melhoria t4), o espaco e o gap do bloco */
+/* o tamanho por numero: o campo com o % colado e o Aplicar, juntos depois de Aumentar no bloco Tamanho; sem margens
+   proprias, o espaco e o gap do bloco */
 .campo-tamanho { display: inline-flex; align-items: center; gap: 6px; }
 .tamanho-caixa {
   display: inline-flex;
@@ -2217,30 +2212,29 @@ img.peca { user-select: none; pointer-events: none; }
   outline: none;
 }
 .tamanho-caixa input::placeholder { color: var(--text2); }
-/* revisao do 0.9.2: o foco pelo teclado aparece no proprio campo (o anel da caixa, em ocre claro, quase nao se via) */
+/* o foco pelo teclado aparece no proprio campo (o anel da caixa, no tom claro do --tip-bg, quase nao se ve) */
 .tamanho-caixa input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 2px; }
 .tamanho-caixa input:disabled { cursor: not-allowed; }
 .tamanho-caixa:has(input:disabled) { background: var(--chip); border-color: transparent; color: var(--text2); }
 .tamanho-caixa:has(input[aria-invalid="true"]) { border-color: var(--bad); box-shadow: 0 0 0 3px var(--bad-bg); }
 .tamanho-unidade { color: var(--text2); font-size: var(--t-12); }
-/* alinhar no quadro (M7b, D2): a referencia em dois botoes colados e os seis alvos, com o desenho do alinhamento e o
-   nome escrito; a linha fica abaixo dos botoes do elemento, no mesmo eixo esquerdo (melhoria t4) */
+/* alinhar no quadro: a referencia em dois botoes colados e os seis alvos, com o desenho do alinhamento e o nome
+   escrito; a linha fica abaixo dos botoes do elemento, no mesmo eixo esquerdo */
 .barra-alinhar { order: 2; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-/* os rotulos Tamanho e Alinhar pela sem largura minima (revisao da t4): o Tamanho fica no meio da linha 1 e o
-   Alinhar pela no comeco da linha 2, uma largura igual nao alinhava nada e abria um vazio de 24 px antes da caixa do
-   numero. Sem ela, o rotulo escondido abaixo de 1280 px tambem volta a medir 1 x 1 px, como todo texto so do leitor
-   de tela */
+/* os rotulos Tamanho e Posicao sem largura minima: o Tamanho fica no meio da linha 1 e o Posicao no comeco da linha 2,
+   e uma largura igual nao alinha nada, so abre um vazio depois do nome. Sem ela, o rotulo escondido abaixo de 1280 px
+   mede 1 x 1 px, como todo texto so do leitor de tela */
 .barra-rotulo { color: var(--text2); font-size: var(--t-12); }
 .segmentado { display: inline-flex; }
 .segmentado .botao-vista { border-radius: 0; }
 .segmentado .botao-vista:first-child { border-radius: var(--raio-p) 0 0 var(--raio-p); }
 .segmentado .botao-vista:last-child { border-radius: 0 var(--raio-p) var(--raio-p) 0; }
-/* 0.12.0: os botoes colados dividem a borda (o do alinhamento do texto tem tres, o do meio quadrado), e o escolhido
-   fica por cima da borda dos vizinhos */
+/* os botoes colados dividem a borda (menos na barra de edicao, abaixo), o do meio fica quadrado, e o escolhido fica por
+   cima da borda dos vizinhos */
 .segmentado .botao-vista + .botao-vista { margin-left: -1px; }
 .segmentado .botao-vista[aria-pressed="true"] { position: relative; z-index: 1; }
-/* os botoes colados leem como os outros trilhos: o fundo do trilho e o escolhido em relevo. As medidas ficam as de
-   antes (a borda so fica transparente), porque a barra foi medida com elas */
+/* os botoes colados leem como os outros trilhos: o fundo do trilho e o escolhido em relevo. A borda continua,
+   transparente, porque a barra foi medida com ela */
 .segmentado .botao-vista { background: var(--track); border-color: transparent; color: var(--text3); }
 .segmentado .botao-vista:hover:not(:disabled) { border-color: transparent; color: var(--text); }
 .segmentado .botao-vista[aria-pressed="true"] { background: var(--seg); border-color: transparent; box-shadow: var(--seg-sh); color: var(--text); font-weight: 400; }
@@ -2248,18 +2242,17 @@ img.peca { user-select: none; pointer-events: none; }
 .segmentado .botao-vista:disabled + .botao-vista:disabled { border-left-color: var(--stroke); }
 .botao-alinhar svg { width: 14px; height: 14px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; }
 .botao-alinhar svg rect { fill: currentColor; stroke: none; opacity: 0.55; }
-/* melhoria t4: os botoes colados da barra nao se sobrepoem (sem o -1 px), para cada desenho ter os mesmos 28 px.
-   So aqui: .segmentado tambem e o filtro do Conferir */
+/* os botoes colados da barra nao se sobrepoem (sem o -1 px), para cada desenho ter os mesmos 28 px. So aqui:
+   .segmentado tambem e o filtro do Conferir */
 .barra-edicao .segmentado .botao-vista + .botao-vista { margin-left: 0; }
-/* 0.12.0: o alinhamento das linhas do texto, tres botoes so com o desenho, colados, depois de Quebrar linha. O
-   desenho e o das linhas de texto (sem a guia dos botoes de Alinhar pela, que mexem o elemento no quadro) */
+/* o alinhamento das linhas do texto, tres botoes so com o desenho, colados, depois de Quebrar linha. O desenho e o das
+   linhas de texto (sem a guia dos botoes de Posicao, que mexem o elemento no quadro) */
 .alinhar-texto .botao-vista { width: 28px; padding: 0; justify-content: center; }
 .alinhar-texto svg { width: 16px; height: 16px; flex: none; }
-/* 0.9.2 (M3): abaixo de 1280 px os seis botoes de alinhar ficam so com o desenho (28 px de largura, como os outros
-   desenhos da barra); o nome segue no leitor de tela e no title, e a linha de alinhar cabe numa linha so. Os botoes
-   do elemento cabem numa linha a 1024 px (a barra tem 728 px de miolo ali) com menos folga dentro de cada botao e
-   entre eles (os 12 px entre blocos ficam), e os tres desenhos do alinhamento do texto com 24 px (0.12.0, melhoria
-   t4) */
+/* abaixo de 1280 px os seis botoes de alinhar ficam so com o desenho (28 px de largura, como os outros desenhos da
+   barra); o nome segue no leitor de tela e no title, e a linha de alinhar cabe numa linha so. Os botoes do elemento
+   cabem numa linha a 1024 px (a barra tem 728 px de miolo ali) com menos folga dentro de cada botao e entre eles (os
+   12 px entre blocos ficam), e os tres desenhos do alinhamento do texto com 24 px */
 @media (max-width: 1279px) {
   .barra-edicao .botao-alinhar { position: relative; width: 28px; padding: 0; }
   .barra-edicao .botao-alinhar .rotulo-botao, .barra-grupo .bloco-nome { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -2268,32 +2261,33 @@ img.peca { user-select: none; pointer-events: none; }
   .barra-grupo .botao-vista { padding: 0 4px; }
   .barra-grupo .alinhar-texto .botao-vista { width: 24px; padding: 0; }
 }
-/* a barra e um container (barra): a galeria de versoes ao lado a estreita numa janela comum (abaixo, 980 px) */
+/* a barra e um container (barra): a galeria de versoes ao lado a estreita numa janela comum
+   (abaixo, @container barra) */
 .barra-edicao { container-type: inline-size; container-name: barra; }
-/* M4: o nome do formato fica inteiro; o selo e a medida encolhem primeiro, com reticencias */
+/* o nome do formato fica inteiro; o selo e a medida encolhem primeiro, com reticencias */
 .mesa-info .selo { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 20px; }
 .mesa-info .selo::before { display: inline-block; margin-right: 6px; vertical-align: 1px; }
 .mesa-info .selo:empty { display: none; }
 .mesa-info .nome-palco { flex: 0 0 auto; max-width: 50%; }
-/* F7 (4.10): o selo ficou mais longo. A medida so ocupa o espaco que sobra (base 0): ela encolhe inteira antes do selo,
-   e o selo so ganha reticencias quando nem ele cabe (o texto inteiro fica no title). O 1 px a mais a direita e a folga
-   do arredondamento: com a largura exata do texto, o Chromium cortava a ultima letra */
+/* a medida so ocupa o espaco que sobra (base 0): ela encolhe inteira antes do selo, e o selo so ganha reticencias
+   quando nem ele cabe (o texto inteiro fica no title). O 1 px a mais a direita e a folga do arredondamento: com a
+   largura exata do texto, o Chromium corta a ultima letra */
 .mesa-info .medida { flex: 1 1 0; }
-/* F8 (texto minimo de 13 px): abaixo de 1280 px a barra do passo 4 nao cabe o chip e a exibicao juntos; o chip fica
-   inteiro e a exibicao sai (o texto inteiro segue no elemento, e o Ajustar e o 1:1 dizem a vista) */
+/* abaixo de 1280 px a barra do passo 4 nao cabe o chip e a exibicao juntos; o chip fica inteiro e a exibicao sai (o
+   texto inteiro segue no elemento, e o Ajustar e o 1:1 dizem a vista) */
 @media (max-width: 1279px) {
   #passo-pecas .mesa-info .medida { display: none; }
-  /* 0.38.0 (n 248 (3)): o selo ainda cortava em 1024 e 1100 px. O nome do arquivo sai do topo (o cabecalho logo abaixo
-     diz "Voce edita o ..."), e o selo pode ter duas linhas, dentro da altura da faixa (o palco nao perde altura) */
+  /* n 248 (3): em 1024 e 1100 px, o selo nao cabe ao lado do nome do arquivo. O nome sai do topo (o
+     cabecalho logo abaixo diz "Voce edita o ..."), e o selo pode ter duas linhas, dentro da altura da faixa
+     (o palco nao perde altura) */
   #passo-pecas .mesa-info .nome-palco { display: none; }
   #passo-pecas .mesa-info .selo { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; height: auto; line-height: 16px; padding: 2px 9px 2px 8px; border-radius: 8px; }
 }
-/* F7 (4.10): o tamanho que o nome do arquivo ja diz sai da vista; a porcentagem da exibicao aparece antes do corte */
+/* o tamanho que o nome do arquivo ja diz sai da vista; a porcentagem da exibicao aparece antes do corte */
 .medida-repete { display: none; }
 .mesa-info .selo { padding-right: 9px; }
-/* revisao 2 da fase D: a frase tem altura fixa (o palco nunca pula entre um gesto e outro). Na tela larga, uma linha;
-   na estreita, duas, onde a frase do Tamanho quebra. O que passar disso termina em reticencias, e a frase inteira
-   fica no title */
+/* a frase tem altura fixa (o palco nunca pula entre um gesto e outro). Na tela larga, uma linha; na estreita, duas,
+   onde a frase do Tamanho quebra. O que passar disso termina em reticencias, e a frase inteira fica no title */
 .ed-mensagem {
   order: 4;
   flex: none;
@@ -2344,14 +2338,13 @@ img.peca { user-select: none; pointer-events: none; }
 .erro-campo { color: var(--bad); font-size: var(--t-12); }
 .erro-campo:empty { display: none; }
 .editor-acoes { display: flex; justify-content: flex-end; gap: 8px; }
-/* ---------------------------------------------------------------- quebra de linha (M7b, C4)
+/* ---------------------------------------------------------------- quebra de linha
    O controle fica embaixo do palco, como o editor de texto: o texto na fonte do job, em linhas, com um vao clicavel
    entre as palavras e a marca da quebra no fim de cada linha. A quebra do KV fica discreta, a do DA no acento e a
-   faixa de aviso diz quando o texto editado passa da borda de um formato (Linhas do DA, 0.9.4). Com o controle
-   aberto (.quebrando, revisao do C), o
-   palco guarda a altura para o DA ler a quebra: as miniaturas passam para uma coluna ao lado do palco (revisao 2 do
-   C: o DA ve a quebra em cada membro), a frase "Com as suas edicoes" sem aviso sai da frente, so a etiqueta do
-   escolhido e a do texto que passa da borda aparecem, e o controle e baixo, com o texto a esquerda e a situacao e os botoes a
+   faixa de aviso diz quando o texto editado passa da borda de um formato (Linhas do DA). Com o controle aberto
+   (.quebrando), o palco guarda a altura para o DA ler a quebra: as miniaturas passam para uma coluna ao lado do palco
+   (o DA ve a quebra em cada membro), a frase "Com as suas edicoes" sem aviso sai da frente, so a etiqueta do escolhido
+   e a do texto que passa da borda aparecem, e o controle e baixo, com o texto a esquerda e a situacao e os botoes a
    direita na janela larga. */
 .faixa-quebra {
   display: flex;
@@ -2447,8 +2440,8 @@ img.peca { user-select: none; pointer-events: none; }
 .quebra-situacao { flex: 1; min-width: 0; color: var(--text2); font-size: var(--t-12); }
 .rotulo.passa-da-borda { border: 1.5px dashed var(--bad); }
 .rotulo.passa-da-borda .etiqueta { background: var(--float); color: var(--bad); box-shadow: 0 0 0 1px var(--bad); }
-/* com o controle aberto, as miniaturas dos membros viram uma coluna ao lado do palco (revisao 2 do C): o DA ve a
-   quebra em cada arquivo da familia enquanto clica, e o palco so cede largura, que sobra quando a peca e baixa */
+/* com o controle aberto, as miniaturas dos membros viram uma coluna ao lado do palco: o DA ve a quebra em cada arquivo
+   da familia enquanto clica, e o palco so cede largura, que sobra quando a peca e baixa */
 .mesa-palco.quebrando {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -2503,8 +2496,8 @@ img.peca { user-select: none; pointer-events: none; }
 .membros-topo { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 6px; }
 .membros-topo h2 { font-size: var(--t-13); font-weight: 600; letter-spacing: -0.01em; }
 .resumo-edicao { color: var(--text2); font-size: var(--t-12); }
-/* decisao 199 (0.10.0): cada arquivo legivel, com cerca de 200 px de altura, e o selo em palavras. O arquivo de edicao
-   abre a faixa, com fio do acento; os outros abrem o "Ver grande" no clique, so para ver */
+/* decisao 199: cada arquivo legivel, com cerca de 200 px de altura, e o selo em palavras. O arquivo de edicao abre a
+   faixa, com fio do acento; os outros abrem o "Ver grande" no clique, so para ver */
 .membros-lista { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x proximity; }
 .membro {
   flex: none;
@@ -2555,9 +2548,9 @@ button.membro:active { transform: scale(0.98); }
 .selo-seu .selo-rotulo { color: var(--link); }
 .selo-ajustado .selo-rotulo { color: var(--badge); }
 .selo-copia .marca-aviso { display: inline; padding: 0 6px; }
-/* revisao da 0.10.0: o aviso do Vapt embaixo do selo aparece inteiro, nunca cortado em reticencias (nada calado).
-   0.38.0 (n 248 (4)): na faixa de "Como fica em cada arquivo", no maximo duas linhas (a nota sem limite apertava o
-   palco); o texto inteiro fica no title e no "Ver grande". A janela Conferir e o "Ver grande" seguem inteiros */
+/* o aviso do Vapt embaixo do selo aparece inteiro, nunca cortado em reticencias (nada calado). n 248 (4): na faixa de
+   "Como fica em cada arquivo", no maximo duas linhas (a nota sem limite apertaria o palco); o texto inteiro fica no
+   title e no "Ver grande". A janela Conferir e o "Ver grande" seguem inteiros */
 .selo-nota { font-size: var(--t-12); color: var(--text2); line-height: 1.4; overflow-wrap: anywhere; }
 .membros .selo-nota { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 
@@ -2580,8 +2573,8 @@ button.membro:active { transform: scale(0.98); }
 .ver-grande-frases { margin: 0; padding-left: 18px; display: grid; gap: 6px; color: var(--text2); }
 .ver-grande-frases .frase-falha { color: var(--bad); }
 .ver-grande-atos { display: grid; gap: 8px; justify-items: start; padding-top: 12px; border-top: 1px solid var(--sep); }
-/* revisao da 0.10.0: "Mostrar o seu por cima" desenha o contorno de cada elemento do seu arquivo levado a este pela
-   mesma conta da copia; no arquivo igual ao seu, o contorno cai em cima do elemento */
+/* "Mostrar o seu por cima" desenha o contorno de cada elemento do seu arquivo levado a este pela mesma conta da copia;
+   no arquivo igual ao seu, o contorno cai em cima do elemento */
 .por-cima { position: absolute; inset: 0; pointer-events: none; animation: entrar 0.2s var(--curva); }
 .contorno-seu { position: absolute; outline: 1.5px dashed #18181b; outline-offset: 0; border-radius: 1px; background: rgba(255, 255, 255, 0.08); }
 .contornos { position: absolute; inset: 0; pointer-events: none; }
@@ -2601,13 +2594,13 @@ button.membro:active { transform: scale(0.98); }
 .conferir-quadro { display: grid; place-items: center; width: 80px; height: 80px; border-radius: var(--raio-p); background: var(--stage); overflow: hidden; }
 .conferir-textos { display: grid; gap: 4px; min-width: 0; }
 .conferir-textos .selo-copia { -webkit-line-clamp: 4; }
-/* F3 (4.5): a familia de 1 arquivo, com o arquivo maior */
+/* a familia de 1 arquivo, com o arquivo maior */
 .conferir-um .conferir-item { grid-template-columns: 216px minmax(0, 1fr); }
 .conferir-um .conferir-quadro { width: 216px; height: 216px; }
 .conferir-iguais > summary { cursor: pointer; color: var(--text2); font-weight: 600; padding: 6px 0; }
 .conferir-iguais[open] > summary { margin-bottom: 4px; }
 
-/* ---------------------------------------------------------------- render e aprovacao (M7b, B5)
+/* ---------------------------------------------------------------- render e aprovacao
    Lista por linhas, sem cartoes: cada formato numa faixa separada por fio. O detalhe a direita mostra a imagem com a
    caixa de antes tracejada (cor de aviso) e a de depois cheia (o acento). Verde so para o aprovado. */
 .passo-formatos { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(380px, 0.85fr); }
@@ -2615,13 +2608,13 @@ button.membro:active { transform: scale(0.98); }
 .painel-cabeca { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 20px; }
 .painel-titulo { min-width: 0; }
 .painel-titulo h1 { font-size: var(--t-34); font-weight: 600; letter-spacing: -0.025em; line-height: 1.1; margin-bottom: 8px; }
-/* 0.17.3: com o "Marcar todos", tres botoes. Eles quebram a linha quando a coluna aperta (a 1024 px), em vez de
-   espremer o titulo; o "Marcar todos" tem a largura do "Desmarcar todos", para os vizinhos nao andarem no clique */
+/* com o "Marcar todos", tres botoes. Eles quebram a linha quando a coluna aperta (a 1024 px), em vez de espremer o
+   titulo; o "Marcar todos" tem a largura do "Desmarcar todos", para os vizinhos nao andarem no clique */
 .painel-acoes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; flex: 0 1 auto; min-width: 0; }
-/* F3 (5.3): o botao desligado do passo 5 com cara de desligado, e o motivo a vista embaixo */
+/* o botao desligado do passo 5 com cara de desligado, e o motivo a vista embaixo */
 .painel-acoes .botao:disabled { background: transparent; border: 1px dashed var(--stroke-forte); color: var(--text2); }
 .painel-motivo { flex-basis: 100%; contain: inline-size; margin: 0; text-align: right; color: var(--text2); font-size: var(--t-12); }
-/* F3 (5.2): a mudanca feita depois do briefing salvo */
+/* a mudanca feita depois do briefing salvo */
 .faixa-salvo { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 10px 14px; border-radius: var(--raio); background: var(--warn-bg); color: var(--text); }
 .faixa-salvo::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
 .faixa-salvo p { margin: 0; flex: 1 1 auto; min-width: 0; }
@@ -2675,11 +2668,10 @@ button.membro:active { transform: scale(0.98); }
 .linha-formato:hover { background: var(--hover); }
 .linha-formato:has(.linha-abrir[aria-pressed="true"]) { background: var(--tip-bg); }
 .linha-formato:has(.linha-abrir[aria-pressed="true"])::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 0 2px 2px 0; background: var(--accent); }
-/* revisao do 0.9.2: alvo de clique de 24 px (WCAG 2.5.8) */
+/* alvo de clique de 24 px (WCAG 2.5.8) */
 .linha-marca { width: 24px; height: 24px; margin: 0; accent-color: var(--acao); cursor: pointer; }
 .linha-marca:disabled { cursor: not-allowed; opacity: 0.6; }
-/* 0.37.0 (n 247, R10): a caixa desligada e vazia fica invisivel. A coluna guarda o lugar (24 px), e os nomes nao
-   pulam */
+/* n 247: a caixa desligada e vazia fica invisivel. A coluna guarda o lugar (24 px), e os nomes nao pulam */
 .linha-marca:disabled:not(:checked) { visibility: hidden; }
 .linha-abrir { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 12px; padding: 2px 0; border: 0; background: transparent; text-align: left; cursor: pointer; min-width: 0; transition: transform 0.15s var(--curva); }
 .linha-abrir:active { transform: scale(0.99); }
@@ -2690,7 +2682,7 @@ button.membro:active { transform: scale(0.98); }
 .linha-medida { font-weight: 600; font-variant-numeric: tabular-nums; }
 .linha-giro { color: var(--text2); font-size: var(--t-12); white-space: nowrap; }
 .linha-motivo { color: var(--text2); font-size: var(--t-12); overflow-wrap: anywhere; }
-/* 0.9.6 (aprovacao soberana): o aviso que o DA aceitou, discreto e sem cor de erro */
+/* aprovacao soberana: o aviso que o DA aceitou, discreto e sem cor de erro */
 .linha-aviso-aceito, .detalhe-aviso-aceito {
   display: block; padding-left: 8px; border-left: 2px solid var(--stroke-forte); color: var(--text2);
   font-size: var(--t-12); overflow-wrap: anywhere;
@@ -2698,7 +2690,7 @@ button.membro:active { transform: scale(0.98); }
 .detalhe-aviso-aceito { max-width: 60ch; margin: 0; }
 .conta-mudancas { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; background: var(--tip-bg); color: var(--link); font-size: var(--t-12); font-weight: 600; white-space: nowrap; }
 .linha-marcas { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
-/* 0.9.2 (M8): sem formato no passo 5 e um estado normal: a frase em tinta, o quadro tracejado e o botao para as familias */
+/* sem formato no passo 5 e um estado normal: a frase em tinta, o quadro tracejado e o botao para as familias */
 .painel-vazio {
   display: grid; gap: var(--e-3); justify-items: start; margin-top: var(--e-4); padding: var(--e-6);
   border: 1px dashed var(--stroke-forte); border-radius: var(--raio-g); background: var(--card); color: var(--text2);
@@ -2728,15 +2720,15 @@ button.membro:active { transform: scale(0.98); }
 /* n 225: a familia sem confirmacao (o render pula, o aprovar recusa) pede atencao como o render que falta */
 .chip-desatualizado, .chip-pede_render,
 .chip-familia_sem_confirmacao { background: var(--warn-bg); color: var(--warn); }
-/* F8 (5.6): no passo 5 o ambar quer dizer "pede render"; a familia sem confirmacao (a acao fica em Familias, e o
-   motivo da linha diz qual) fica no neutro do "Sem layout" (decisao 246, 3: cinza sem acao) */
+/* no passo 5 o ambar quer dizer "pede render"; a familia sem confirmacao (a acao fica em Familias, e o motivo da linha
+   diz qual) fica no neutro do "Sem layout" (decisao 246, 3: cinza sem acao) */
 #lista-formatos .chip-familia_sem_confirmacao,
 #formato-detalhe .chip-familia_sem_confirmacao { background: var(--chip); color: var(--text2-sobre-chip); }
 .chip-aprovacao_caida { background: var(--bad-bg); color: var(--bad); }
 .chip-sem_derivacao { color: var(--text2-sobre-chip); }
-/* F8 (5.6): um chip so por linha, e a cor diz a acao. Ambar: pede render (layout pronto, render desatualizado ou
-   interrompido, aprovacao que caiu sem render em dia). Azul: pode aprovar (renderizado, aprovacao que caiu com o render
-   em dia). Estas duas regras vem depois das da situacao para valer sobre elas */
+/* um chip so por linha, e a cor diz a acao. Ambar: pede render (layout pronto, render desatualizado ou interrompido,
+   aprovacao que caiu sem render em dia). Azul: pode aprovar (renderizado, aprovacao que caiu com o render em dia).
+   Estas duas regras vem depois das da situacao para valer sobre elas */
 .chip.chip-pede { background: var(--warn-bg); color: var(--warn); }
 /* o azul do pode aprovar um tom acima do --tip-bg (o fundo da linha aberta), sem contorno (nao parece botao), e o texto
    puxado para o --text (mais contraste nos dois temas). O mesmo chip na linha, na linha aberta e no detalhe */
@@ -2815,13 +2807,13 @@ button.membro:active { transform: scale(0.98); }
 .final-legenda { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: var(--t-12); }
 .final-nome { font-weight: 600; font-variant-numeric: tabular-nums; }
 .final-tipo { color: var(--text2); font-size: var(--t-12); font-weight: 600; letter-spacing: 0.04em; }
-/* 0.37.0 (n 247, R1): a janela de aprovar larga, com o arquivo final grande. Um formato ocupa a janela; varios ficam
-   lado a lado e crescem com a altura da janela. So a janela com os arquivos finais (a da familia fica como estava) */
+/* n 247: a janela de aprovar larga, com o arquivo final grande. Um formato ocupa a janela; varios ficam lado a lado e
+   crescem com a altura da janela. So a janela com os arquivos finais (a da familia e a do giro ficam em 760 px) */
 .confirmacao.confirmacao-larga:has(.finais-com-dica) { width: min(1180px, calc(100vw - 32px)); }
 .confirmacao-larga .confirmacao-extra:has(.finais-com-dica) { max-height: none; overflow: visible; }
 .finais-com-dica { display: grid; gap: 8px; }
 .finais-dica { margin: 0; }
-/* 0.38.0 (n 248 (7)): o arquivo final que nao abriu, a frase no lugar da imagem; o aviso embaixo dos botoes */
+/* n 248 (7): o arquivo final que nao abriu, a frase no lugar da imagem; o aviso embaixo dos botoes */
 .final-caixa .final-falhou { margin: 0; padding: 0 16px; text-align: center; max-width: 40ch; }
 .confirmacao-aviso { margin: 12px 0 0 auto; text-align: right; }
 .finais.finais-varios { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); max-height: calc(100vh - 290px); overflow: auto; }
@@ -2834,7 +2826,7 @@ button.membro:active { transform: scale(0.98); }
 .visivel-grande { cursor: zoom-in; }
 .visivel-grande:focus-visible { outline: 2px solid var(--acao); outline-offset: 2px; }
 .final-caixa.visivel-grande:hover { background: color-mix(in srgb, var(--stage) 86%, var(--acao)); }
-/* R2: o render do painel se clica para o tamanho real */
+/* o render do painel se clica para o tamanho real */
 .ad-quadro.visivel-grande:hover { box-shadow: var(--paper), 0 0 0 2px var(--acao); }
 /* o visor do tamanho real, por cima de tudo (inclusive da janela de aprovar) */
 .confirmacao.visor { width: calc(100vw - 32px); max-width: none; height: calc(100vh - 32px); max-height: none; padding: 16px 20px; display: none; }
@@ -2846,15 +2838,15 @@ button.membro:active { transform: scale(0.98); }
 .visor-area { overflow: auto; border-radius: var(--raio-p); background-color: var(--stage); background-image: radial-gradient(var(--dot) 1px, transparent 1.3px); background-size: 12px 12px; display: grid; place-items: start center; padding: 16px; }
 .visor-imagem { display: block; max-width: none; box-shadow: var(--paper); }
 .visor-area.visor-caber { place-items: center; overflow: hidden; }
-/* R4: o aprovar do formato aberto */
+/* o aprovar do formato aberto */
 .detalhe-aprovar { justify-self: start; }
-/* R5: as linhas durante o render. "Renderizando" com contorno e o ponto que pisca, para nao se confundir com
+/* as linhas durante o render. "Renderizando" com contorno e o ponto que pisca, para nao se confundir com
    "Renderizado"; "Na fila" em cinza */
 .chip.chip-rodando { background: transparent; color: var(--link); box-shadow: inset 0 0 0 1px currentColor; }
 .chip.chip-fila { background: var(--chip); color: var(--text2-sobre-chip); }
 @media (prefers-reduced-motion: no-preference) { .chip-rodando::before { animation: piscar 1s ease-in-out infinite alternate; } }
 @keyframes piscar { from { opacity: 0.25; } to { opacity: 1; } }
-/* R7: o fechamento com tudo aprovado */
+/* o fechamento com tudo aprovado */
 .painel-fim { margin: 0 0 16px; padding: 12px 14px; background: var(--ok-bg); color: var(--text); border-radius: var(--raio); max-width: 80ch; font-weight: 500; }
 
 /* a janela do lado do giro: a figura mostra a peca deitada, a seta e a peca de pe com o topo marcado */
@@ -2889,7 +2881,7 @@ button.membro:active { transform: scale(0.98); }
 
 /* ---------------------------------------------------------------- janelas com grupos
    O que a janela de confirmacao mostra alem do texto do motor, em grupos com titulo e conta: as camadas do texto
-   como imagem e os valores do lote de specs. Da 0.19.0 em diante, sem o registro do padrao da marca (nº213). */
+   como imagem e os valores do lote de specs. Nenhum grupo registra padrao da marca (nº213). */
 .registro-extra { display: grid; gap: 18px; }
 .registro-grupo-topo { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
 .registro-grupo h3 { font-size: var(--t-12); font-weight: 600; color: var(--text2); margin: 0; }
@@ -2899,19 +2891,17 @@ button.membro:active { transform: scale(0.98); }
   .registro-extra > .registro-grupo:nth-child(3) { grid-column: 1 / -1; }
 }
 
-/* 0.10.0 (decisao 199): na janela baixa e estreita, a faixa "Como fica em cada arquivo" fica embaixo do palco, e o
-   "Como editar" abre preso ao alto da janela, com rolagem, para caber inteiro */
+/* decisao 199: na janela baixa e estreita, o selo de cada arquivo tem ate duas linhas, para a faixa "Como fica em cada
+   arquivo" pedir menos altura */
 @media (max-height: 800px) and (max-width: 1499px) {
-  /* F7 (4.9): o "Como editar" abre acima da barra, como nas outras janelas, sem cobrir o topo do palco nem o proprio
-     botao (antes, preso ao alto da janela); a altura vem da conta da tela (medirAjuda), e Mais dicas rola dentro */
   .membros .selo-copia { -webkit-line-clamp: 2; }
 }
 
-/* 0.10.0 (decisao 199): a faixa "Como fica em cada arquivo" vira uma coluna a direita do palco (faixa-coluna, posta
-   pela tela): na janela de 1500 px ou mais (a do Duda e 2048 x 720, decisao 157) e, desde a revisao da 0.10.0, na
-   janela deitada com o arquivo de edicao em pe ou quadrado (1366 x 768, 1280 x 800, 1440 x 900). O palco guarda a
-   altura, e cada arquivo continua legivel, um embaixo do outro. Na janela em pe, ou com o arquivo deitado na janela
-   estreita, a faixa fica embaixo do palco, com a altura das miniaturas tirada do que sobra */
+/* decisao 199: a faixa "Como fica em cada arquivo" vira uma coluna a direita do palco (faixa-coluna, posta pela tela):
+   na janela de 1500 px ou mais (a da prova da decisao 157 tem 2048 x 720) e na janela deitada com o arquivo de edicao
+   em pe ou quadrado (1366 x 768, 1280 x 800, 1440 x 900). O palco guarda a altura, e cada arquivo continua legivel, um
+   embaixo do outro. Na janela em pe, ou com o arquivo deitado na janela estreita, a faixa fica embaixo do palco, com a
+   altura das miniaturas tirada do que sobra */
 .mesa-palco.faixa-coluna {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -2952,7 +2942,7 @@ button.membro:active { transform: scale(0.98); }
 .mesa-palco.faixa-coluna.escrevendo > .membros { display: none; }
 .mesa-palco.faixa-coluna.escrevendo .editor-texto { grid-template-columns: minmax(0, 1fr); }
 .mesa-palco.faixa-coluna.escrevendo .editor-texto textarea { min-height: 96px; }
-/* o controle da quebra aberto manda na coluna, como antes da coluna da faixa (revisao 2 do C) */
+/* o controle da quebra aberto manda na coluna: ela fica so ao lado do palco, como na janela sem a faixa em coluna */
 .mesa-palco.faixa-coluna.quebrando {
   grid-template-areas: "aviso aviso" "palco membros" "faixa faixa" "barra barra" "texto texto" "quebra quebra";
 }
@@ -2963,21 +2953,15 @@ button.membro:active { transform: scale(0.98); }
   .mesa-palco.faixa-coluna.escrevendo > .editor-texto { width: 300px; }
 }
 
-/* a barra de edicao estreita (a galeria de versoes ao lado, numa janela comum). F7 (4.8): cada linha encolhe pela
-   largura que ela pede, medida na maquete (sonda_larguras.py) com o bloco Texto a vista, o caso mais largo, e e a
-   mesma para todo tipo de elemento (nada pula ao trocar a escolha). Diminuir e Aumentar com o sinal abriram a linha 1
-   (839 px com os nomes, antes 921):
-   - linha 1: ate 838 px, 7 px de folga nos botoes (803 px com os nomes); ate 802 px, os nomes Tamanho e Texto vao so
-     ao leitor de tela (696 px); ate 695 px (a galeria aberta na janela de 1280), 5 px de folga, com 6 px entre os
-     botoes e os 12 px entre os blocos (672 px);
-   - linha 2 (Posicao, 889 px com os nomes): ate 888 px, 7 px de folga (841 px); ate 840 px, 6 px e 4 px entre os
-     botoes (815 px); ate 814 px, os seis de alinhar ficam so com o desenho (444 px).
-   Assim o Apagar e o Na base nao descem sozinhos para uma linha so deles; o nome segue no title e no leitor de tela.
-   F8 (texto minimo de 13 px): a letra maior pede mais largura; os limites sobem na mesma conta (linha 1: 872, 838
-   e 723 px, este com 4 px de folga e 4 px entre os botoes; linha 2: 934, 888 e 860 px), medidos na maquete da F8.
-   Revisao da F8: com a galeria aberta na janela de 1440 (844 px de miolo), os seis nomes de Posicao saiam da vista,
-   e a nº245 os quer a vista ali. De 835 a 860 px, 4 px de folga nos botoes da linha 2 (828 px com os nomes); os
-   nomes saem so ate 834 px, e ali Margem e Area segura ficam com os 6 px da maquete */
+/* a barra de edicao estreita (a galeria de versoes ao lado, numa janela comum). Cada linha encolhe pela largura que
+   ela pede, medida com o texto de 13 px e o bloco Texto a vista, o caso mais largo, e e a mesma para todo tipo de
+   elemento (nada pula ao trocar a escolha):
+   - linha 1: ate 872 px, 7 px de folga nos botoes; ate 838 px, os nomes Tamanho e Texto vao so ao leitor de tela; ate
+     723 px (a galeria aberta na janela de 1280), 4 px de folga e 4 px entre os botoes;
+   - linha 2 (Posicao): ate 934 px, 7 px de folga; ate 888 px, 6 px e 4 px entre os botoes; de 835 a 860 px, 4 px de
+     folga (828 px com os nomes), para os seis nomes ficarem a vista com a galeria aberta na janela de 1440 (844 px de
+     miolo; nº245); ate 834 px, os seis ficam so com o desenho, e Margem e Area segura com 6 px de folga.
+   Assim o Apagar e o Na base nao descem sozinhos para uma linha so deles; o nome segue no title e no leitor de tela */
 @container barra (max-width: 872px) {
   .barra-grupo .botao-vista { padding: 0 7px; }
 }
@@ -3004,9 +2988,9 @@ button.membro:active { transform: scale(0.98); }
   .barra-edicao .botao-alinhar { position: relative; width: 28px; padding: 0; }
   .barra-edicao .botao-alinhar .rotulo-botao { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
-/* F8 (texto minimo de 13 px): com a galeria de versoes aberta na janela de 1024 (a barra tem 428 px de miolo ali), a
-   linha de Posicao pedia 432 px com a letra de 13 px e descia o ultimo bloco. Menos folga em Margem e Area segura e
-   4 px entre os blocos: 418 px, a mesma linha de antes */
+/* com a galeria de versoes aberta na janela de 1024 (a barra tem 428 px de miolo ali), a linha de Posicao pediria
+   432 px com a letra de 13 px e desceria o ultimo bloco. Menos folga em Margem e Area segura e 4 px entre os
+   blocos: 418 px, numa linha so */
 @container barra (max-width: 480px) {
   .barra-alinhar { gap: 4px; }
   .barra-alinhar .botao-vista:not(.botao-alinhar) { padding: 0 4px; }
@@ -3020,12 +3004,12 @@ button.membro:active { transform: scale(0.98); }
   }
   .digitados, .especime, .fonte-como-imagem, .miniatura, .variante, .funcao-ds, .tarefa, .lista-formatos,
   .lista-faltam, .faltam { border: 1px solid CanvasText; }
-  /* revisao da 0.13.0: a tecla Enter e desenhada so com fundo e sombra, que o alto contraste tira: ela ganha a borda */
+  /* a tecla Enter e desenhada so com fundo e sombra, que o alto contraste tira: ela ganha a borda */
   .tecla { border: 1px solid CanvasText; }
-  /* revisao da F5: o balao "Mais N", o cartao do pedido e o "Outras funções" tinham o contorno so na sombra (ou
-     nenhum). A ponta do balao, feita de fundo e sombra, sai */
+  /* o balao "Mais N", o cartao do pedido e o "Outras funções" tem o contorno so na sombra (ou nenhum) e ganham a borda.
+     A ponta do balao, feita de fundo e sombra, sai */
   .mais-faltam, .pedir-sugestoes.passo-pedido, .abrir-outras { border: 1px solid CanvasText; }
-  /* revisao da F6: o cartao da prancheta, a caixa da frase do topo e a lista dos formatos escritos tambem tinham o
+  /* o cartao da prancheta, a caixa da frase do topo e a lista dos formatos escritos tambem tem o
      contorno so na sombra */
   .quadro, .resumo-spec, .digitados-lista-bloco { border: 1px solid CanvasText; }
   .mais-faltam::before { display: none; }

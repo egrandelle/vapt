@@ -2,6 +2,40 @@
 
 Este é o diário técnico de cada versão do Vapt, a mais nova em cima. Ele conta o caso, o que mudou no motor e na tela, os testes, as revisões e a suíte de cada entrega. O contrato de hoje, que diz só o que vale hoje, fica em `docs/contrato.md`. O CHANGELOG fala com o DA, em palavras simples. Quando este diário e o contrato divergem, vale o contrato; quando o contrato e o código divergem, vale o código.
 
+## 0.48.2 (25/12/2026): a página sem história nos comentários (nº283)
+
+Caso: a terceira entrega do plano `plano-c14-2026-12-24.md`. Nada muda para o DA: mudam só comentários, documentos e um teste. Na página, 613 comentários contavam a versão, o marco, a etapa, a data, a crítica ou o pedido em que a regra entrou: 444 no `tela.js`, 166 no `tela.css` e 3 no `tela.html`.
+
+Comentários (635 mudados: 458, 174 e 3):
+- A etiqueta sai e o número de decisão fica: "F8 (T4): a falha da gravacao mora so no selo do rodape" perde só o começo. As etiquetas F da crítica do Impeccable saem dos três arquivos.
+- A frase que contava a mudança vira a regra que vale, lida no código. O defeito que a regra evita fica dito no presente ("sem isto, quem faz o Design system por ultimo ve nas Familias a espera velha").
+- O cabeçalho do `tela.js` deixa de ser um diário de fatias e vira um resumo por assunto: segurança, palco, rascunho, passo 1, funções e Design system, edição e avisos.
+- Onde o código confirma, a etiqueta de versão vira o número da decisão que diz a regra: 180, 184, 196, 198, 210 e 211, e a 246.
+- As duas marcas `numero-neutro` do `tela.js` saem: a do corpo mínimo do campo de texto vira comentário comum, e a da grade só repetia o código.
+- As citações do desenho de referência (mockup) saem do `tela.css`, porque ele não está no repositório; fica o porquê do valor.
+- Comentários que não batiam com o código foram corrigidos: as Famílias são o passo 4, e não o 3; o "seu por cima" desenha o contorno de cada elemento, e não o arquivo transparente; as larguras da tabela de formatos e da barra de edição; `texto/desenho.py` no lugar de `render/texto.py`; e a citação de `montarTiposDeArquivo`, que não existe.
+- Três comentários foram para junto do que descrevem: o de `aceitarOferta`, o de `pedirPrevia` e o das linhas do DA no `tela.css`.
+
+Guarda (`test_comentarios_sem_historia.py`):
+- `AREAS_LIMPAS` ganha a pasta `tela`, e `LEITORES` ganha `.js`, `.css` e `.html`. Quem separa comentário de código na página é `dev/so_comentarios.py`, aberto pelo caminho, para a regra de ler ter uma dona só.
+- Fora do `.py`, a marca `numero-neutro` também falha, porque o `test_limites` só lê `.py`.
+- Os padrões recusam mais formas: o subitem com ponto entre parênteses, "UX 1", "P1", "melhoria t4", "pedido 3", "antes da decisao 209" e "mockup". Nenhum afrouxa: os de agora acham tudo o que os da 0.48.1 achavam em 12.319 comentários do repositório.
+- A tecla F2 é uma exceção do `tela.js`, só no trecho "a tecla F2".
+- O achado depois de uma linha vazia sai com a linha certa, e o erro de leitura diz o arquivo.
+- O arquivo vai de 127 para 222 testes.
+
+Provas, fora do repositório:
+- `dev/so_comentarios.py`, da cópia do HEAD 4dc6fa1 para a árvore da entrega: só comentários nos três arquivos da página, nenhum arquivo contra. O código muda só no teste da guarda.
+- Os 1.031 comentários que o leitor de JS acha no `tela.js` da partida são os mesmos que o acorn acha, no node.
+- Quatro revisões independentes, só de leitura, leram todos os trechos mudados contra o código e a guarda nova, e acharam 50 pontos, tratados antes da suíte.
+- Mutações na guarda e nos leitores: 84 antes da revisão, com uma viva e equivalente, e 27 nas mudanças da revisão, todas mortas.
+
+Fica fora, de propósito:
+- a história nos comentários dos testes, da próxima entrega do C14;
+- a largura da coluna Spec no passo 1 entre 1101 e cerca de 1190 px de janela, que pela conta fica estreita: é comportamento, já era assim e não foi medida no navegador.
+
+Suíte inteira: 5805 passed, 9 skipped e 15 xfailed, em 2h05, em dois processos, sem falha.
+
 ## 0.48.1 (25/12/2026): o motor sem história nos comentários (nº282)
 
 Caso: a segunda entrega do plano `plano-c14-2026-12-24.md`. Nada muda para o DA: mudam só comentários, docstrings, documentos e testes. No motor, 788 comentários e docstrings, em 95 arquivos, contavam a versão, o marco, a data ou o pedido em que a regra entrou. Das 557 marcas `numero-neutro`, 346 não eram pedidas por guarda nenhuma ou repetiam a marca da mesma declaração.

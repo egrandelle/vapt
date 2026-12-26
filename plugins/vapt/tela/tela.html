@@ -185,7 +185,7 @@
             </div>
             <div id="ed-ajuda-painel" class="ajuda-painel" role="dialog" aria-labelledby="t-ajuda" hidden>
               <p id="t-ajuda" class="ajuda-titulo">Como editar</p>
-              <!-- F7 (4.9): a vista, so os gestos que nao tem botao; o resto fica recolhido em Mais dicas, na ordem da barra
+              <!-- a vista, so os gestos que nao tem botao; o resto fica recolhido em Mais dicas, na ordem da barra
                    (Tamanho, Texto, Posicao, o teclado e a familia). Cada botao da barra diz o que faz no title -->
               <ul class="ajuda-lista">
                 <li>Clique num elemento para escolher. Arraste para mover.</li>
@@ -209,11 +209,10 @@
               </details>
               <button type="button" id="ed-ajuda-fechar" class="botao-vista">Fechar</button>
             </div>
-            <!-- melhoria t4: a barra em grade de blocos nomeados. Linha 1, os botoes do elemento em cinco blocos; o
-                 limite entre blocos e a borda esquerda do bloco seguinte (sem divisores soltos), e o Apagar fica no
-                 bloco do fim, encostado a direita. So os blocos com mais de um controle sao grupos para o leitor de
-                 tela (revisao da t4): um grupo de um botao so, ou um grupo dentro de outro com o mesmo nome, repetia o
-                 nome ao chegar com Tab -->
+            <!-- a barra em grade de blocos nomeados. Linha 1, os botoes do elemento em cinco blocos; o limite entre
+                 blocos e a borda esquerda do bloco seguinte (sem divisores soltos), e o Apagar fica no bloco do fim,
+                 encostado a direita. So os blocos com mais de um controle sao grupos para o leitor de tela: um grupo de
+                 um botao so, ou um grupo dentro de outro com o mesmo nome, repetiria o nome ao chegar com Tab -->
             <div class="barra-grupo">
               <div class="barra-bloco bloco-desfazer">
                 <button type="button" id="ed-desfazer" class="botao-vista" disabled title="Não há edição para desfazer nesta família.">Desfazer</button>
@@ -247,8 +246,8 @@
                 <button type="button" id="ed-apagar" class="botao-vista botao-apagar" disabled>Apagar</button>
               </div>
             </div>
-            <!-- linha 2: o bloco Posicao (F7, antes "Alinhar pela"), sempre numa linha propria, com o rotulo e tres blocos no
-                 mesmo eixo da linha 1 -->
+            <!-- linha 2: o bloco Posicao, sempre numa linha propria, com o rotulo e tres blocos
+                 no mesmo eixo da linha 1 -->
             <div id="barra-alinhar" class="barra-alinhar" role="group" aria-labelledby="t-alinhar">
               <span id="t-alinhar" class="barra-rotulo bloco-nome">Posição</span>
               <div class="barra-bloco">
